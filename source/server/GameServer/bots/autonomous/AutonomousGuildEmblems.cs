@@ -8,7 +8,7 @@ namespace DOL.GS
     /// Emblems for the guilds the autonomous gamebots found (owner 2026-11-04): random, valid, and never the same as another
     /// guild's. A standalone generator: it knows nothing of guilds, the caller says which emblem numbers are taken.
     /// The emblem number is the client's: <c>logo &lt;&lt; 9 | pattern &lt;&lt; 7 | primary &lt;&lt; 3 | secondary</c>
-    /// (see source/new-client/godot/game/emblems.gd and pipeline/build_emblems.py): 4 patterns, 16 dark primary colours, 8 light
+    /// : 4 patterns, 16 dark primary colours, 8 light
     /// secondary colours, and a logo from the client's insignia list. The logos shown by the realm's own emblem editor are the
     /// ones used here (Albion B_, Midgard N_, Hibernia H_ files); the three "guard" logos (121-123) are left out.
     /// 0 means no emblem, so a generated emblem is never 0.

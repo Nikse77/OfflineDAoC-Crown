@@ -8,7 +8,7 @@ namespace DOL.GS
     /// the icon number it is sent as a row of its icons.csv, and these songs carry spells.csv row numbers instead
     /// (3608.. for speed, 1111.. for life, 5171.. for power). The icons.csv rows that draw the right pictures
     /// (wing 132, star 42, ring 228, with the rank border) are 320.., 1370.. and 1460..; they are sent for these songs
-    /// only. The new client resolves the number through spells.csv, so it needs its own mapping for them.
+    /// only.
     /// Owner 2026-11-05: the spell list and the quick bar read the number as a spells.csv row, so the same mapping on a
     /// spell of a class without songs (the Sorcerer's Amplify, the Animist's Winds, the Runemaster's Movement, the
     /// Healer's, Enchanter's and Warden's speed spells, Saint's Vigor, Attack Unending) showed fire icons, empty frames
