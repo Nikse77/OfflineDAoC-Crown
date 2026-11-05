@@ -1,9 +1,10 @@
-# Working on Offline DAoC: every command, from zero
+# Working on Offline DAoC Crown: every command, from zero
 
 This is the hand-over document. It assumes nothing: a person or an AI agent that has never seen the project should be able to
-start a session, change the code, build it, install it, check the logs and update the new client and the launcher by following it.
-It complements [AGENTS.md](../AGENTS.md) (the rules) and [DEVELOPMENT.md](DEVELOPMENT.md) (the layout and the release pipeline).
-Everything below was done this way during the 2026-10-26 .. 2026-11-01 sessions; where a step was *not* run recently, it says so.
+start a session, change the code, build it, install it and check the logs by following it.
+It complements [AGENTS.md](../AGENTS.md) (the rules) and [DEVELOPMENT.md](DEVELOPMENT.md) (the layout).
+It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous setup and brought to the new one (the repository
+`OfflineDAoC-Crown`, no new client, no release system yet) on 2026-11-05; a step that was *not* run again in the new layout says so.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -11,17 +12,19 @@ Everything below was done this way during the 2026-10-26 .. 2026-11-01 sessions;
 
 - The owner is the only person who plays the game. They write in **Italian**: answer in Italian, but keep code, comments, commit
   messages and documents in **English**.
-- They play the **original client** (`game.dll`, the DAoC 1.65 client), not the new Godot client.
+- They play the **original client** (`game.dll`, the DAoC 1.65 client). This project has no other client.
 - They run the server themselves through the launcher. **Never start the server without being asked, and never copy a build over a
   running server.** Before installing, ask "server fermo?" and wait for a yes (do not try to detect it yourself and decide for them;
   you may look at the process list only to confirm what they told you).
 - Standing rules of the owner (each one was a correction at some point):
-  1. **One commit per change**, with its test, then push. Do it when the owner asks for the change, without further questions.
+  1. **One commit per change**, with its test, and the commit stays **local**: **never push** to any remote (tags included) until the
+     owner says so (2026-11-05, "non pushare niente di niente"). When they do say it, ask which branch and push only that.
   2. **A check or an investigation is read-only.** When asked "controlla i log" / "come sta andando" / "controlla che..." you report
      what you found, the cause and a proposal, and you change nothing until the owner says "fix it". (Changes the owner explicitly
      asked for are made at once.)
   3. **No backup copies when installing** `GameServer.dll` / `.pdb` ("non servono a niente"). Verify the hash after copying.
-  4. **No bulk merge of the original author's work** (see section 4.4). Take single items only when the owner says so.
+     Install only in the dedicated folder `playable\` of this project (2026-11-05), never in the old `playable-v0.37c-classic`.
+  4. **This project takes nothing more from the original project** (see section 4.4): no merges, no cherry-picks, no world updates.
   5. **Be honest in reports:** say which results are automated tests and which were seen in the game. Say what you did not check.
   6. **Never invent a rule and attribute it to the owner.** If you are unsure whether the owner said something, say so.
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
@@ -40,30 +43,31 @@ Everything below was done this way during the 2026-10-26 .. 2026-11-01 sessions;
 
 | Tool | Version used | Notes |
 |---|---|---|
-| .NET SDK | 10.0.403 (`dotnet --version`) | builds the server, the launcher and the new client's C# part |
+| .NET SDK | 10.0.403 (`dotnet --version`) | builds the server, the launcher and the dashboard |
 | Python | 3.13 | all helper scripts. **Always run them as `python -I script.py`** (isolated mode: no stray modules from the current directory) |
 | Git | any recent | remotes below. `gh` (GitHub CLI) is **not** installed |
-| Godot | 4.7.2 stable **mono**, only inside the install: `new-client\tools\godot_net\Godot_v4.7.2-stable_mono_win64*.exe` | not needed for the server |
 | Shells | Git Bash (POSIX) and PowerShell 5.1 | see the pitfalls in 1.4 |
 
 `dotnet` prints its messages **in Italian** on this machine ("Errori", "Avvisi", "Superato!", "Non superato"). Grep for those words.
 
 ### 1.2 The two folders (do not confuse them)
 
+Everything lives under `D:\Giochi\OfflineDAoC-Crown\`:
+
 | What | Path | Role |
 |---|---|---|
-| **The repository** | `D:\Giochi\OfflineDAoC\svil` (Git Bash: `/d/Giochi/OfflineDAoC/svil`) | where you edit, build and commit. Branch `mod-0.37` |
-| **The playable install** | `D:\Giochi\OfflineDAoC\playable-v0.37c-classic` | the game the owner plays. You only *copy tested builds into it* and read its logs/database |
+| **The repository** | `D:\Giochi\OfflineDAoC-Crown\repo` (Git Bash: `/d/Giochi/OfflineDAoC-Crown/repo`) | where you edit, build and commit. Branch `main`, remote `origin` = `Nikse77/OfflineDAoC-Crown` |
+| **The playable install** | `D:\Giochi\OfflineDAoC-Crown\playable` | the game the owner plays. You only *copy tested builds into it* and read its logs/database |
 
-The install contains its own `source\`, `tools\`, `docs\` copies (they came with the download). **Ignore them; edit only the repository.**
-A second copy, `D:\Giochi\OfflineDAoC\playable-test`, exists for experiments; do not touch it unless asked.
+The install contains its own `source\`, `tools\`, `docs\` copies (they came with the first download). **Ignore them; edit only the repository.**
+The old setup (`D:\Giochi\OfflineDAoC\svil`, `playable-v0.37c-classic`, `playable-test`, the backup
+`backup-playable-v0.37c-2026-11-05`) is not used any more; do not touch it unless asked.
 
 ### 1.3 What is inside the install
 
 ```
-playable-v0.37c-classic\
+playable\
   START OFFLINE DAOC.cmd                 starts runtime\OfflineDAoC.exe (the launcher) with the bundled .NET (tools\dotnet)
-  START OFFLINE DAOC - NEW CLIENT.cmd    starts new-client\runtime\OfflineDAoC.exe (same launcher, new-client mode)
   runtime\
     OfflineDAoC.exe / .dll / .pdb / .deps.json / .runtimeconfig.json    the launcher
     server\                              CoreServer.exe, GameServer.dll (+ .pdb), all server libraries, navmesh\, bot-goals.json,
@@ -72,7 +76,7 @@ playable-v0.37c-classic\
     data\opendaoc.sqlite3.db             THE WORLD AND THE SAVES (never commit it, never overwrite it)
     account.txt                          the local account (never commit)
     client-opendaoc\app\                 the original game client (5 GB; never edit)
-  new-client\                            godot\ (the Godot project, content 33 GB), runtime\ (launcher), tools\godot_net\, save\
+    dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe), when installed
   tools\dotnet\                          the bundled .NET runtime the launcher scripts use
 ```
 
@@ -94,11 +98,11 @@ playable-v0.37c-classic\
 Run these in order and read the output before touching anything.
 
 ```bash
-cd /d/Giochi/OfflineDAoC/svil
+cd /d/Giochi/OfflineDAoC-Crown/repo
 git status --short                    # must be empty, otherwise find out whose changes these are before editing
-git branch --show-current             # mod-0.37
+git branch --show-current             # main
 git log --oneline -15                 # what was done last
-git remote -v                         # origin = Nikse77/OfflineDAoC (push here), upstream = shadowofze/OfflineDAoC (read only)
+git remote -v                         # origin = Nikse77/OfflineDAoC-Crown; base = shadowofze/OfflineDAoC (read only, push disabled)
 cat AGENTS.md docs/DEVELOPMENT.md docs/WORKFLOW-AND-COMMANDS.md   # the rules, the layout, this file
 ```
 
@@ -112,7 +116,7 @@ Get-NetTCPConnection -State Listen -LocalPort 10300 -ErrorAction SilentlyContinu
 
 ```bash
 # Which build is installed? Compare with the last build you made (section 5/6).
-sha256sum /d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/server/GameServer.dll
+sha256sum /d/Giochi/OfflineDAoC-Crown/playable/runtime/server/GameServer.dll
 git log -1 --format="%h %ad %s" --date=format:"%d/%m %H:%M"
 ```
 
@@ -132,7 +136,8 @@ document is written so that nothing in it is required, but it records rules the 
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
 | Launcher and the RvR/battleground dashboards | `source/tools/OfflineDaoc.Launcher/` (`MainForm.cs`, `RealmEventsPanel.cs`, `BattlegroundsPanel.cs`) |
 | Launcher tests | `source/tools/OfflineDaoc.Launcher.Tests/` |
-| The new client | `source/new-client/godot/game/` (GDScript + `net/DaocClient.cs`) |
+| The WPF dashboard | `source/tools/OfflineDaoc.Dashboard.Desktop/` |
+| The product version | the `VERSION` file at the root (read by `Version.props`; never write a version number in the code) |
 | Database helper scripts (world changes) | `tools/claude-version/` |
 | Settings stored in the database | tables `offline_population_settings`, `offline_local_options`; file `runtime/server/bot-goals.json` |
 
@@ -147,15 +152,15 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
 
 ### 4.1 Remotes and branches
 
-- `origin` = `https://github.com/Nikse77/OfflineDAoC.git` (the owner's fork, **push here**).
-- `upstream` = `https://github.com/shadowofze/OfflineDAoC.git` (the original author; read only).
-- `main` mirrors `upstream/main` (never commit on it). **`mod-0.37` is the working branch** = the release tag `v0.37` + the owner's changes.
-- Pull requests to the author get their own branch from `upstream/main` (`pr/<topic>`), only when needed.
+- `origin` = `https://github.com/Nikse77/OfflineDAoC-Crown.git` (this project; private for now).
+- `base` = `https://github.com/shadowofze/OfflineDAoC.git` (the original project this one came from; **read only**: its push address
+  is disabled on purpose). Nothing is fetched from it unless the owner asks to look at something.
+- `main` is the working branch. There are no tags. The full history of the original project is part of `main`.
 
-### 4.2 Commit and push (one commit per change)
+### 4.2 Commit (one commit per change, local)
 
 ```bash
-cd /d/Giochi/OfflineDAoC/svil
+cd /d/Giochi/OfflineDAoC-Crown/repo
 git add <only the files of this change, with their test>
 git commit -F - <<'E'
 Short imperative title that says what the bot/system does now
@@ -165,32 +170,25 @@ Why (owner request with date, the symptom seen), what changed, what was not veri
 Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>
 Claude-Session: https://claude.ai/code/session_<id of the current session>
 E
-GIT_TERMINAL_PROMPT=0 timeout 100 git push origin mod-0.37 2>&1 | tail -1
 ```
 
 - The two trailer lines are given by the tool for the current session; use the ones the harness shows. Another agent uses its own.
-- `GIT_TERMINAL_PROMPT=0` makes a missing credential fail instead of hanging; `timeout 100` bounds the push.
+- **Do not push** until the owner says so (see section 0). When they do: `GIT_TERMINAL_PROMPT=0 timeout 100 git push origin main 2>&1 | tail -1`
+  (`GIT_TERMINAL_PROMPT=0` makes a missing credential fail instead of hanging; `timeout 100` bounds the push).
 - Never commit: a played database, `account.txt`, logs, rosters, backups, credentials, dumps (`.gitignore` is only a safety net).
   Run `git diff --cached --stat` before committing.
 
 ### 4.3 Not on this machine
 
-`gh` is not installed. Pull requests are made by the owner on the web.
+`gh` is not installed. Repositories and pull requests are made by the owner on the web.
 
-### 4.4 The original author's work (upstream)
+### 4.4 The original project
 
-The owner decided on 2026-10-30 to stop following the author's line: **no `git merge upstream/main`**. After `git fetch upstream`,
-read the new commits, propose the items one by one (what it fixes, overlap with our files, recommendation) and take one **only when the
-owner says so**, as its own commit (`git cherry-pick -x`), our side winning where they clash. The new client is the exception: keep it
-aligned by cherry-picking upstream's commits that touch **only** `source/new-client` (check with `git show <sha> --name-only`).
+The owner decided on 2026-11-05 that this project goes its own way and **inherits nothing more** from the original project (the
+repository was created with its history, and that is all). Do not merge, cherry-pick or compare worlds with it. The `base` remote exists
+only to read its history if the owner asks.
 
-```bash
-git fetch upstream --tags
-git log --oneline HEAD..upstream/main
-python -I source/tools/check_upstream_world_changes.py          # read-only: do the new commits imply database changes?
-```
-
-The database is not in Git: the author ships database fixes inside release patches; a code merge never changes the owner's database.
+The database is not in Git: the world is a fixed base plus numbered world SQL scripts (see section 13).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -199,7 +197,7 @@ The database is not in Git: the author ships database fixes inside release patch
 All commands from `source/server`. The build writes into `source/server/build/...` (ignored by Git).
 
 ```bash
-cd /d/Giochi/OfflineDAoC/svil/source/server
+cd /d/Giochi/OfflineDAoC-Crown/repo/source/server
 # one-time on a fresh checkout: the build needs CoreServer/config/serverconfig.xml to exist (it is local and git-ignored)
 cp -n CoreServer/config/serverconfig.example.xml CoreServer/config/serverconfig.xml
 
@@ -211,7 +209,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   **`source/server/build/Tests/Release/lib/GameServer.dll`** and its `.pdb`. (DEVELOPMENT.md also describes building the whole
   solution `"Dawn of Light.sln"`; in this workflow the Tests project is always the one built, so the installed file and the tested file are the same.)
 - The build prints several hundred warnings (about 640). That is normal; only errors matter.
-- At the time of writing (2026-11-03): **3,442 server tests pass**, 0 fail. The count grows with every change.
+- At the time of writing (2026-11-05): **3,551 server tests pass**, 0 fail. The count grows with every change.
 - A failing test after your change means either you broke something or the test documented the behaviour you changed on purpose. In the
   second case update the test to the new rule and say so in the commit message (an example: the old "the army marches at the deadline"
   test became "a rally under the army minimum fails" plus "the minimum gathered march"; the minimum was 16 and is 20
@@ -225,7 +223,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
 Launcher tests (separate project, expect no local server running):
 
 ```bash
-dotnet test /d/Giochi/OfflineDAoC/svil/source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo
+dotnet test /d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo
 ```
 
 ---------------------------------------------------------------------------------------------------
@@ -233,14 +231,15 @@ dotnet test /d/Giochi/OfflineDAoC/svil/source/tools/OfflineDaoc.Launcher.Tests/O
 ## 6. Install a server build into the game
 
 Preconditions: the change is committed, the build has 0 errors, the tests pass, and **the owner has said the server is stopped**.
+The target is always the dedicated folder `playable\`.
 
 ```bash
-cd /d/Giochi/OfflineDAoC/svil/source/server
+cd /d/Giochi/OfflineDAoC-Crown/repo/source/server
 git status --short                                  # clean
 git log -1 --format=%h                              # the commit you are installing
 dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "Errori"     # 0
 
-R=/d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/server
+R=/d/Giochi/OfflineDAoC-Crown/playable/runtime/server
 for d in "$R" "$R/lib" "$R/win-x64"; do
   cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb "$d/"
 done
@@ -268,10 +267,10 @@ launcher process.
 
 ```powershell
 # stop (waits up to 240 s; presses OK on the "Shutdown pending" box; never kills anything)
-powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC\svil\tools\dev-workflow\stop_server.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC-Crown\repo\tools\dev-workflow\stop_server.ps1
 # start (waits for port 10300 to listen, up to 480 s; answers "Yes" to the "Low available memory" box;
 #        stops if a dialog needs a person: "Unsaved bot goals", "Invalid bot goals", "Cannot start")
-powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC\svil\tools\dev-workflow\start_server.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC-Crown\repo\tools\dev-workflow\start_server.ps1
 ```
 
 - Exit codes: 0 ok, 2 wrong number of launcher/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
@@ -300,7 +299,7 @@ Look at the data without the launcher:
 ```bash
 python -I - <<'E'
 import json
-d=json.load(open('/d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/server/rvr-world.json',encoding='utf-8'))
+d=json.load(open('/d/Giochi/OfflineDAoC-Crown/playable/runtime/server/rvr-world.json',encoding='utf-8'))
 print(d['UpdatedUtc'], d['Running'])
 for o in d['Objectives']: print(o['Kind'],'|',o['Name'],'|',o['Owner'],'|',o['State'],'|',o['Forces'].replace('\n',' / ')[:120])
 print(len(d.get('Participants') or []),'participants')
@@ -309,90 +308,54 @@ E
 
 ### 8.1 Build the launcher
 
-Not re-run in the 2026-10-31/11-01 session; this is the procedure of DEVELOPMENT.md and of the 2026-10-30 install (the installed
-launcher is dated 2026-10-30 22:28 and includes the keyboard-tooltip crash fix and the log-writer fix). Verify before relying on it.
+Built and tested on 2026-11-05 (0 errors; 111 launcher tests passed in the old folder, the build from the clean clone was 0 errors).
 
 ```bash
-cd /d/Giochi/OfflineDAoC/svil/source/tools
+cd /d/Giochi/OfflineDAoC-Crown/repo/source/tools
 dotnet build OfflineDaoc.Launcher/OfflineDaoc.Launcher.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori"
 ls -la OfflineDaoc.Launcher/bin/Release/net10.0-windows/OfflineDAoC.*          # exe, dll, pdb, deps.json, runtimeconfig.json
-dotnet test OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo 2>&1 | tail -3
+dotnet test OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo 2>&1 | tail -3     # about 6 minutes
 ```
 
 The launcher compiles three server files directly into itself (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the
-`.csproj`), so changing those also changes the launcher.
+`.csproj`), so changing those also changes the launcher. The version it shows ("VERSION 0.1") comes from the `VERSION` file at the root of
+the repository (`Version.props`, `AppVersion.cs`).
 
 ### 8.2 Install the launcher
 
 1. The owner **closes the launcher** (the running exe cannot be overwritten). Stop the server first (section 7), then ask the owner to close it.
-2. Copy the five `OfflineDAoC.*` files from `bin/Release/net10.0-windows` into `runtime\` of the install, and, because the same launcher
-   is the new client's launcher, into `new-client\runtime\` as well:
+2. Copy the five `OfflineDAoC.*` files from `bin/Release/net10.0-windows` into `runtime\` of `playable\`:
 
 ```bash
-S=/d/Giochi/OfflineDAoC/svil/source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows
-I=/d/Giochi/OfflineDAoC/playable-v0.37c-classic
-for d in "$I/runtime" "$I/new-client/runtime"; do
-  cp "$S"/OfflineDAoC.exe "$S"/OfflineDAoC.dll "$S"/OfflineDAoC.pdb "$S"/OfflineDAoC.deps.json "$S"/OfflineDAoC.runtimeconfig.json "$d/"
-done
-sha256sum "$S/OfflineDAoC.dll" "$I/runtime/OfflineDAoC.dll" "$I/new-client/runtime/OfflineDAoC.dll" | cut -c1-12 | sort | uniq -c   # one line, 3
+S=/d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows
+I=/d/Giochi/OfflineDAoC-Crown/playable
+cp "$S"/OfflineDAoC.exe "$S"/OfflineDAoC.dll "$S"/OfflineDAoC.pdb "$S"/OfflineDAoC.deps.json "$S"/OfflineDAoC.runtimeconfig.json "$I/runtime/"
+sha256sum "$S/OfflineDAoC.dll" "$I/runtime/OfflineDAoC.dll" | cut -c1-12 | sort | uniq -c   # one line, 2
 ```
 
-3. The owner starts it with `START OFFLINE DAOC.cmd` (it sets `DOTNET_ROOT` to the bundled runtime). The in-game version label is
-   `MainForm.DisplayVersion`.
+3. The owner starts it with `START OFFLINE DAOC.cmd` (it sets `DOTNET_ROOT` to the bundled runtime).
 
 ---------------------------------------------------------------------------------------------------
 
-## 9. The new client (Godot 4.7.2 mono, C#)
+---------------------------------------------------------------------------------------------------
 
-The owner plays the original client; the new client is kept aligned with upstream and refreshed on request. Rules: it **must not**
-change the server or the original client (`runtime/client-opendaoc/app`). The converted content (`new-client/godot/content`, about
-33 GB) is not in Git and is **never rebuilt**: keep the installed one.
+## 9. The WPF dashboard
 
-Source: `source/new-client/godot` (project), `source/new-client/tools/build_csharp.ps1` (developer build of the C# network client).
-Install: `D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\godot`.
-
-Procedure used on 2026-10-30 (twice). Do it with the new client **closed**; the server may run.
-
-```powershell
-# 1. close a stuck client (it keeps files and the cache open)
-Get-Process | Where-Object { $_.ProcessName -like 'Godot_v4.7.2-stable_mono_win64*' } | Stop-Process     # only if the owner agrees
-
-# 2. back up what you replace to a scratch folder (NOT into the install)
-$bk = "$env:TEMP\newclient_backup"; New-Item -ItemType Directory -Force $bk | Out-Null
-Copy-Item D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\godot\game "$bk\game" -Recurse
-Copy-Item D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\godot\.godot\mono\temp\bin\Debug "$bk\Debug" -Recurse
-```
+`source/tools/OfflineDaoc.Dashboard.Desktop` is the launcher's dashboard in a WPF window (see its README). It behaves like the launcher:
+the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
+the Realm Exchange, the event records and the bot goals. It compiles some of the launcher's own source files and takes its version from
+the `VERSION` file.
 
 ```bash
-# 3. copy the fork's client code into the install and compare every tracked file
-SRC=/d/Giochi/OfflineDAoC/svil/source/new-client/godot
-DST=/d/Giochi/OfflineDAoC/playable-v0.37c-classic/new-client/godot
-cp -r "$SRC/game/." "$DST/game/"
-cd "$SRC" && git ls-files game | while read f; do cmp -s "$f" "$DST/$f" || echo "DIFFERENT: $f"; done
+cd /d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Dashboard.Desktop
+dotnet build -c Release --nologo -v q -nodeReuse:false 2>&1 | grep -E "error|Errori|Avvisi"     # 0 and 0
+# output: bin/Release/net10.0-windows
 ```
 
-```powershell
-# 4. build the C# network client (needs only the system .NET 10 SDK; a throw-away package cache avoids lock-ups)
-$env:NUGET_PACKAGES = "$env:TEMP\nuget-newclient"
-dotnet build D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\godot\MMOEngine.csproj -c Debug -v q --nologo
-#    output: new-client\godot\.godot\mono\temp\bin\Debug\MMOEngine.dll   (run it again after EVERY change to a .cs file)
-
-# 5. refresh Godot's global class cache (new class_name files are otherwise "not declared" and the game will not load); about a minute
-$env:APPDATA = 'D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\save'
-& 'D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\tools\godot_net\Godot_v4.7.2-stable_mono_win64_console.exe' --headless --path 'D:\Giochi\OfflineDAoC\playable-v0.37c-classic\new-client\godot' --import
-```
-
-6. Start with `START OFFLINE DAOC - NEW CLIENT.cmd`: START SERVER in the launcher, wait for RUNNING, then ENTER REALM. Both clients use the
-   same account (`runtime\account.txt`), characters and bots. One launcher at a time.
-7. If it does not load, read `new-client\save\Godot\app_userdata\MMOEngine\logs\godot.log`.
-
-Known limits: `content/crafting/recipes.json` is missing from the install (crafting window recipes), zone fixes need reconverted zones, the
-song icons are wrong in the new client (decided: leave), the engine in the install is stock Godot 4.7.2 (a call such as
-`BaseMaterial3D.get_shader_rid()` that the author's own patched engine has must be guarded with `has_method`). The last refresh was
-**not started in the game**; say so if asked.
-
-Updating from the author: `git fetch upstream`, `git log --oneline HEAD..upstream/main -- source/new-client`, then
-`git cherry-pick -x <sha>` one commit at a time after confirming `git show <sha> --name-only` touches only `source/new-client`.
+Install it in `playable\runtime\dashboard` (the exe, the dll, the `.deps.json`, the `.runtimeconfig.json`, `System.Data.SQLite.dll`,
+the `runtimes\win-x64` and `win-x86` native files and `START DASHBOARD.cmd`), with the dashboard closed. It decides that the server is
+running by the game port (10300), so run it on a copy of the install if the real server must not be seen.
+The owner's own test of it was still to come on 2026-11-05.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -412,7 +375,7 @@ inventories, economy). It is not in Git and a played copy never leaves the machi
 ```bash
 python -I - <<'E'
 import sqlite3
-c=sqlite3.connect('file:/d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/data/opendaoc.sqlite3.db?mode=ro',uri=True,timeout=5)
+c=sqlite3.connect('file:/d/Giochi/OfflineDAoC-Crown/playable/runtime/data/opendaoc.sqlite3.db?mode=ro',uri=True,timeout=5)
 # the autonomous bots: one row each. Columns include Name, Realm (1 Alb, 2 Mid, 3 Hib), Level, Activity, ObjectiveKind (RvR, SoloPve, GroupPve...),
 # ObjectivePhase, CurrentGoal, ObjectiveProgress, RegionId, ZoneName, X, Y, Z, IsOnline, IsAlive, LastUpdateUtc, DeathCount, MoneyCopper
 print(c.execute("select ObjectiveKind,count(*) from offline_world_bots where IsRetired=0 and IsOnline=1 group by 1").fetchall())
@@ -431,7 +394,7 @@ Files in `runtime/server/logs/`: `server.log` (current, size-rotated into `serve
 the early part is in the dated files, so concatenate: `cat server.2026-10-31.3.log server.log > /tmp/n.log`.
 
 ```bash
-cd /d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/server/logs
+cd /d/Giochi/OfflineDAoC-Crown/playable/runtime/server/logs
 S=$(grep -n "Current directory is" server.log | tail -1 | cut -d: -f1); tail -n +$S server.log > /tmp/run.log
 grep -oE "RVR_[A-Z_]+" /tmp/run.log | sort | uniq -c | sort -rn | head -30         # what RvR did, by marker
 grep -E "RVR_SIEGE_MARCH|RVR_SIEGE_STARTED|RVR_KEEP_TAKEN|RVR_EVENT_ENDED" /tmp/run.log | cut -c1-230
@@ -499,12 +462,14 @@ a proposal, and what you could *not* verify. Do not fix until the owner says to.
 
 ---------------------------------------------------------------------------------------------------
 
-## 13. The release pipeline, in one paragraph
+## 13. Releases (not written yet)
 
-Public packages are built only by `source/tools/build_release_037.py`, `assemble_release_037.py`, `build_newclient_037.py`, patched with
-`make_patch.py` and the `OfflineDaoc.Patcher` (see DEVELOPMENT.md and `source/tools/release-baselines/README.md`). They empty every
-saved-progress table, restore the default world, and never ship `account.txt`, DXVK, diagnostics or `dev_mode.txt`. A fork change does
-not need this: it needs only sections 5 and 6.
+There is no release and no release system yet. The first release will be **0.1**. The plan decided on 2026-11-05: the world database is a
+fixed base (the owner's own game database with his progress removed) kept in the project's Releases, never in Git, plus numbered world SQL
+scripts kept in Git; a ledger table in the database records which scripts were applied; a check proves that the base plus all the scripts
+equals the clean world of a version. `source/tools/OfflineDaoc.ProgressImport/progress-policy.json` lists the tables that hold a player's
+saves and `source/tools/release-world-defaults.json` the default keeps, doors and relics of a clean world. A public package must never ship
+`account.txt`, a played database, DXVK or diagnostics. A normal change does not need any of this: it needs only sections 5 and 6.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -517,8 +482,6 @@ not need this: it needs only sections 5 and 6.
 | Hash of an installed copy differs | rebuild and copy again; check that you copied `build/Tests/Release/lib`, not `bin/` |
 | `dotnet test` fails with launcher tests | a local server is running (they expect none) |
 | `database is locked` in the log | a background save collided with another writer; a few per hour are known. Do not edit the database while the server runs |
-| New client: "class not declared" at start | run the headless `--import` of section 9 step 5 |
-| New client does not compile C# changes | `--path` does not compile; run `dotnet build ...MMOEngine.csproj` again |
 | `start_server.ps1` aborts with exit 7 | a dialog needs the owner (unsaved/invalid bot goals) |
 | A scheduled job did not run | scheduled prompts live only while the Claude session is open and idle |
 | Bots stand still / groups do not form | check the first 5 minutes after a start (RvR groups are held back by design) and the first 30 of a group (patrol), then the logs of section 11 |
@@ -529,13 +492,13 @@ not need this: it needs only sections 5 and 6.
 
 ```bash
 # state
-cd /d/Giochi/OfflineDAoC/svil && git status --short && git log --oneline -5
+cd /d/Giochi/OfflineDAoC-Crown/repo && git status --short && git log --oneline -5
 # build + test
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
 # install (server stopped, owner confirmed)
-R=/d/Giochi/OfflineDAoC/playable-v0.37c-classic/runtime/server; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
-# commit + push
-git add <files> && git commit -F - <<'E' ... E ; GIT_TERMINAL_PROMPT=0 timeout 100 git push origin mod-0.37 2>&1 | tail -1
+R=/d/Giochi/OfflineDAoC-Crown/playable/runtime/server; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
+# commit (local; never push until the owner says so)
+git add <files> && git commit -F - <<'E' ... E
 # logs of the current run
 cd $R/logs; S=$(grep -n "Current directory is" server.log | tail -1 | cut -d: -f1); tail -n +$S server.log > /tmp/run.log
 ```
