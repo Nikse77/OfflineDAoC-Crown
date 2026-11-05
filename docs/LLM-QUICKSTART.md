@@ -7,8 +7,8 @@ don't need the author's permission to fork it.
 
 1. **Fork it:** click **Fork** on this GitHub page, then clone your fork, or use **Code > Download
    ZIP**.
-2. **Get a playable folder:** download the matching playable release (0.36, 0.36b or 0.36c) as described
-   in [PLAY.md](PLAY.md). The source alone isn't the playable game.
+2. **Get a playable folder:** the source alone isn't the playable game. This project has no release yet (the
+   first one will be 0.1); until then you need a playable folder of your own.
 3. **Keep two folders:** the source checkout, where you edit code, and a separate playable folder,
    where you test builds.
 

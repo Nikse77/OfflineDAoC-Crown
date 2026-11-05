@@ -1,7 +1,6 @@
 # Developing Offline DAoC
 
-This guide is for people (and AI assistants) who change the code. Players only need
-[PLAY.md](PLAY.md).
+This guide is for people (and AI assistants) who change the code.
 
 ## Layout
 

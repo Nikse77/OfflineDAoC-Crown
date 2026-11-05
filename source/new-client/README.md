@@ -2,9 +2,7 @@
 
 The new client is a game client for the Offline DAoC server, built in Godot 4.7 (.NET). It speaks the DAoC
 network protocol of the original client (game client version 1.127) to the same server as 0.36b, so it needs no
-server changes: everything it shows is decoded from packets the server already sends. Players get it ready to
-play from the [v0.36c release](https://github.com/shadowofze/OfflineDAoC/releases/tag/v0.36c); see
-[docs/NEW-CLIENT.md](../../docs/NEW-CLIENT.md).
+server changes: everything it shows is decoded from packets the server already sends. It will be offered ready to play with the first release of this project (0.1).
 
 ## Layout
 
