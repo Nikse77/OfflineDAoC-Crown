@@ -399,7 +399,7 @@ The newest version is first. For the full detail of every earlier update, see
 
 ## 0.37 / 0.37b / 0.37c — 2026-10-18
 
-The first version that comes as an update to 0.36: the overview is in [docs/RELEASE-0.37.md](docs/RELEASE-0.37.md);
+The first version that comes as an update to 0.36: the overview is in `docs/RELEASE-0.37.md`;
 every change is listed below.
 
 **Updating and installing**
@@ -680,7 +680,7 @@ every change is listed below.
 ## 0.36 / 0.36b / 0.36c — 2026-10-16
 
 Everything added since 0.35, in one complete download, and a new game client. The overview is in
-[docs/RELEASE-0.36.md](docs/RELEASE-0.36.md); every change is listed below.
+`docs/RELEASE-0.36.md`; every change is listed below.
 
 **Download and setup**
 - Three editions of the same game on the same server:
@@ -693,7 +693,7 @@ Everything added since 0.35, in one complete download, and a new game client. Th
   settings and a client settings profile that is new for 0.36. Every keep, relic and battleground keep starts with
   its original owner and level, and every keep door whole.
 - The progress transfer tool now also imports **0.35 and 0.35b** saves, as well as every earlier version.
-  See [docs/TRANSFER-PROGRESS.md](docs/TRANSFER-PROGRESS.md).
+  See `docs/TRANSFER-PROGRESS.md`.
 - Every database and client change listed below is already in the download.
 
 **The new client (0.36c)**
@@ -712,7 +712,7 @@ Everything added since 0.35, in one complete download, and a new game client. Th
 - The new client's download comes in independent, checked parts: each is unpacked and deleted before the next, so
   the install never needs twice its size on disk.
 - It needs a graphics card that supports Vulkan or DirectX 12. It does not need the .NET Framework 3.5 feature.
-- Its source code is in [source/new-client](source/new-client); see [docs/NEW-CLIENT.md](docs/NEW-CLIENT.md).
+- Its source code is in `source/new-client`; see `docs/NEW-CLIENT.md`.
 
 **Bots and raids**
 - Forced Darkness Falls raids start again for all three realms. A quest monster added to Darkness Falls with the
@@ -1018,7 +1018,7 @@ Everything added since 0.34, in one complete download. The overview is in
 - Every install still gets its own account on the first ENTER REALM, an empty world for its own bots and
   default launcher settings, and a client settings profile that is new for 0.35.
 - The progress transfer tool now also imports **0.34 and 0.34b** saves, as well as every earlier version.
-  See [docs/TRANSFER-PROGRESS.md](docs/TRANSFER-PROGRESS.md).
+  See `docs/TRANSFER-PROGRESS.md`.
 - Every database and client change listed below is already in the download.
 - Quest Guide walkthroughs are the Allakhazam (camelot.allakhazam.com) quest pages as archived in 2001-2004,
   written by Allakhazam's contributors; each guide names its source.
@@ -1441,7 +1441,7 @@ Everything added since 0.34, in one complete download. The overview is in
 ## 0.34 / 0.34b — 2026-10-03
 
 Everything added since 0.33, in one complete download. The overview is in
-[docs/RELEASE-0.34.md](docs/RELEASE-0.34.md); every change is listed below.
+`docs/RELEASE-0.34.md`; every change is listed below.
 
 **Download and setup**
 - One complete download, about 5 GB in checked parts, with two editions, as in 0.33:
@@ -1453,7 +1453,7 @@ Everything added since 0.33, in one complete download. The overview is in
   install never reuses a 0.33 copy's client settings.
 - The progress transfer tool now also imports **0.33 and 0.33b** saves, as well as every earlier
   version. The 0.33 world database has the same layout as 0.34, so every saved table comes across
-  as it is. See [docs/TRANSFER-PROGRESS.md](docs/TRANSFER-PROGRESS.md).
+  as it is. See `docs/TRANSFER-PROGRESS.md`.
 - Every database and client change listed below is already in the download. The scripts that
   made them are kept for modders; see "For modders" at the end of this entry.
 
@@ -1568,7 +1568,7 @@ Everything added since 0.33, in one complete download. The overview is in
 - Shamans no longer root the monster being killed, since the first hit breaks the root. Solo
   Shamans never root in PvE; in a group, a Shaman roots an add that is still running at the party
   while the group fights something else. Roots in PvP are unchanged.
-- [PLAY.md](docs/PLAY.md) now recommends bot populations (500, 1000, 1500 or 2000 per realm)
+- `PLAY.md` now recommends bot populations (500, 1000, 1500 or 2000 per realm)
   and explains the name-generation ceiling of about 18,800 bots.
 
 **Gamebots and companions: parry, block and evade**
