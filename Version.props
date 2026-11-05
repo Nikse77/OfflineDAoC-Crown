@@ -1,0 +1,12 @@
+<Project>
+  <!--
+    The one place the product version is defined is the VERSION file next to this one. Every program that imports
+    this file gets that number as its assembly version and reads it back at run time (AppVersion), so no number
+    is written in the code.
+  -->
+  <PropertyGroup>
+    <AppVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</AppVersionText>
+    <Version>$(AppVersionText)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+</Project>

@@ -9,7 +9,7 @@ namespace OfflineDaoc.Launcher;
 
 internal sealed partial class MainForm : Form
 {
-    internal const string DisplayVersion = "0.37";
+    internal static string DisplayVersion => AppVersion.Current;
     internal const int AutoRefreshMilliseconds = 5 * 60 * 1000;
     internal const int RvrSnapshotRefreshMilliseconds = 30 * 1000;
     internal const int LiveBotSnapshotMaxAgeMilliseconds = 20_000;
@@ -179,7 +179,7 @@ internal sealed partial class MainForm : Form
         }
         _logsDirectory = Path.Combine(_root, "logs");
 
-        Text = _newClient ? $"Offline DAoC {DisplayVersion}c — New client" : "Offline DAoC — Classic + Shrouded Isles";
+        Text = _newClient ? $"Offline DAoC {DisplayVersion} — New client" : "Offline DAoC — Classic + Shrouded Isles";
         MinimumSize = new Size(960, 620);
         Size = new Size(1100, 700);
         StartPosition = FormStartPosition.CenterScreen;
@@ -387,7 +387,7 @@ internal sealed partial class MainForm : Form
         titlePanel.Controls.Add(new Label
         {
             AutoSize = true,
-            Text = _newClient ? $"VERSION {DisplayVersion}c" : VersionLabel(InstalledEditionHasCustomClass(_database)),
+            Text = VersionLabel(),
             Font = new Font("Georgia", 12f, FontStyle.Bold),
             ForeColor = DaocTheme.GoldLight,
             Location = new Point(97, 79),
@@ -2330,10 +2330,8 @@ internal sealed partial class MainForm : Form
         }
     }
 
-    // "VERSION 0.35b" with the custom Sluaghbinder class (the default), "VERSION 0.35" in the
-    // edition without it, so the label always names the edition that is installed.
-    internal static string VersionLabel(bool customClass) =>
-        customClass ? $"VERSION {DisplayVersion}b" : $"VERSION {DisplayVersion}";
+    // "VERSION 0.1": the version comes from the VERSION file through the assembly (see AppVersion).
+    internal static string VersionLabel() => $"VERSION {DisplayVersion}";
 
     private static bool InstalledEditionHasCustomClass(string database)
     {

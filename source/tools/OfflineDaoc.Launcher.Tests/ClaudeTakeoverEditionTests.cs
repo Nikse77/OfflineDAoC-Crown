@@ -54,12 +54,11 @@ public sealed class ClaudeTakeoverEditionTests
         Assert.That(enabled, Does.Not.Contain(63), "the discontinued Sluaghbinder is never rolled, whatever enable_sluaghbinder says");
     }
 
-    [TestCase(true, "VERSION 0.37b")]
-    [TestCase(false, "VERSION 0.37")]
-    public void VersionLabelNamesTheInstalledEdition(bool customClass, string expected)
+    [Test]
+    public void VersionLabelShowsTheVersionOfTheVersionFile()
     {
         MethodInfo label = Launcher.GetType("OfflineDaoc.Launcher.MainForm")!.GetMethod("VersionLabel", HiddenStatic)!;
-        Assert.That(label.Invoke(null, [customClass]), Is.EqualTo(expected));
+        Assert.That(label.Invoke(null, []), Is.EqualTo("VERSION " + RepositoryVersion.Text));
     }
 
     [TestCase(null, true)]
