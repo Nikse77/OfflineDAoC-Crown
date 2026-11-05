@@ -63,9 +63,6 @@ public static class ImportEngine
         using var q=c.CreateCommand();q.CommandText=$"PRAGMA {schema}.table_info({Q(table)})";
         using var r=q.ExecuteReader();var result=new List<string>();while(r.Read())result.Add(r.GetString(1));return result;
     }
-    // 0.36c: the new client's launcher (new-client\runtime) shares the game's runtime, so it must be closed too.
-    static string[] WithNewClient(params string[] runtimes) =>
-        runtimes.SelectMany(r=>new[]{r,Path.GetFullPath(Path.Combine(r,"..","new-client","runtime"))}).ToArray();
     static void CheckClosed(params string[] roots)
     {
         if(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Any(p=>p.Port==10300))
@@ -183,7 +180,7 @@ public static class ImportEngine
     {
         string old=LocateRuntime(oldFolder),current=LocateRuntime(newFolder);
         if(string.Equals(old,current,StringComparison.OrdinalIgnoreCase))throw new InvalidOperationException("Old and new folders must be different.");
-        CheckClosed(WithNewClient(old,current));
+        CheckClosed(old,current);
         string oldDb=Path.Combine(old,"data","opendaoc.sqlite3.db"),newDb=Path.Combine(current,"data","opendaoc.sqlite3.db");
         var summary=Inspect(old);
         var notes=new List<string>{$"Source: {old} (launcher version {summary.Version}{(summary.SluaghbinderClient?", Sluaghbinder client":"")})."};
@@ -306,7 +303,7 @@ public static class ImportEngine
                 Exec(c,"COMMIT; DETACH DATABASE old;");Integrity(c);
             }
             if(!keepNewCredentials)File.WriteAllText(credentialStage,$"Account: {account}\r\nPassword: {password}\r\n");
-            CheckClosed(WithNewClient(old,current));
+            CheckClosed(old,current);
             progress("Installing verified progress. Please do not close this window…");
             using(var c=Open(newDb,false))Exec(c,"PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE;");
             File.Replace(staged,newDb,null);swapped=true;
