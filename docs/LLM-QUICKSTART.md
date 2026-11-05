@@ -30,7 +30,6 @@ don't need the author's permission to fork it.
 | Companion bots and class combat AI | `source/server/GameServer/bots` |
 | Commands, combat, spells, pets | `source/server/GameServer` |
 | The launcher | `source/tools/OfflineDaoc.Launcher` |
-| The new client (0.36c): interface, world, controls | `source/new-client/godot/game` (see its [README](../source/new-client/README.md)) |
 | Progress transfer | `source/tools/OfflineDaoc.ProgressImport` |
 | Pet art, weapons, spell effects | `tools/pet-art` (see its README) |
 | World data (spawns, spells, items) | the playable folder's `runtime/data/opendaoc.sqlite3.db`. Write changes as a script with a backup, and never commit a played database |

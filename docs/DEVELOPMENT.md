@@ -7,10 +7,9 @@ This guide is for people (and AI assistants) who change the code.
 | Where | What |
 |---|---|
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
-| `source/tools/OfflineDaoc.Launcher` | Windows launcher (server control, bot creation, dashboards) with tests in `OfflineDaoc.Launcher.Tests`. The same program is the new client's launcher in 0.36c. |
+| `source/tools/OfflineDaoc.Launcher` | Windows launcher (server control, bot creation, dashboards) with tests in `OfflineDaoc.Launcher.Tests`. |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
-| `source/new-client` | The new client (Godot 4, C#) and its content pipeline. See its [README](../source/new-client/README.md). |
 | `source/development-tools` | Navigation mesh builder and pathing source |
 | `tools/pet-art`, `tools/asset-tool` | Client art pipeline and the MPK and texture helpers |
 | `tools/claude-version` | Small database and client helpers used since 0.33 |
@@ -21,7 +20,6 @@ A playable folder has:
 - `runtime/client-opendaoc/app`: the original game client
 - `runtime/OfflineDAoC.exe`: the launcher
 - `runtime/account.txt`: the local account (made on the first ENTER REALM)
-- in 0.36c, `new-client/`: the new client, its engine, its launcher and its settings (see below)
 
 ## Build and test
 
@@ -39,8 +37,6 @@ dotnet test source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.c
 - At 0.38 development (2026-11-01): 3,328 server tests and 114 launcher tests pass, 0 fail in both.
   (0.37 shipped with 2,790 server and 107 launcher tests; see [RELEASE VERIFICATION.txt](../RELEASE%20VERIFICATION.txt).)
 
-The new client builds separately; see [source/new-client/README.md](../source/new-client/README.md).
-
 ## Deploy a build into a playable folder
 
 1. **Stop everything:** the launcher, the game and the server.
@@ -48,8 +44,7 @@ The new client builds separately; see [source/new-client/README.md](../source/ne
 3. **Copy the server build:** `source/server/Release/lib/GameServer.dll` (and its `.pdb`) goes to
    `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
 4. **Copy the launcher build** if you changed it: the `OfflineDAoC.*` files from
-   `source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows` go to `runtime/` (and, in 0.36c, to
-   `new-client/runtime/`).
+   `source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows` go to `runtime/`.
 5. **Test in game.** Automated tests are not a substitute for an in-game check.
 
 ## Editions and the custom class
@@ -67,24 +62,6 @@ The new client builds separately; see [source/new-client/README.md](../source/ne
   and `patch_quest_journal_button_client.py` applied, in that order.
 - **0.36b** uses the Sluaghbinder client `game.dll` (`e1d471bb…`), which relabels the Mauler slot.
 - **The launcher** reads the same switch and shows VERSION 0.36b or VERSION 0.36.
-
-## The new client and the shared server (0.36c)
-
-- A 0.36c folder is a 0.36b or 0.36 folder plus `new-client\`:
-  - `godot\` (the Godot project with converted content and the built C# network client)
-  - `tools\godot_net\` (the Godot .NET engine)
-  - `runtime\` (the launcher, plus `server_root.txt` = `..\..\runtime`)
-  - `save\` (the new client's settings, keybinds and logs; the engine's `APPDATA`)
-- The launcher switches to its new-client mode when `..\godot\project.godot` exists beside it. In that
-  mode it runs the server named in `server_root.txt`, reads that folder's `account.txt`, and starts
-  the engine with `--path godot -- --server=127.0.0.1 --account=… --password=…` on the game's bundled
-  .NET (`tools\dotnet`).
-- So both launchers use one server, one database and one account: a character, bot roster and world
-  continue from one client to the other. Only one launcher may run at a time (one server, port 10300).
-- On a 0.36 game (`classes / enable_sluaghbinder` = `False`) the launcher adds `--custom-class=off`, and the
-  new client leaves the Sluaghbinder (class 63) out of character creation (`game/net/server.gd`). The server is
-  the same program in both editions, so nothing else differs.
-- The progress importer also checks that the new client is closed before it changes a save.
 
 ## Releases
 

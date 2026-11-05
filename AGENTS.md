@@ -1,7 +1,7 @@
 # Offline DAoC — instructions for AI assistants and developers
 
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
-stop/start the server, launcher, new client, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by
+stop/start the server, launcher, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by
 Claude Code as `CLAUDE.md`.
 
 ## What this is
@@ -10,8 +10,7 @@ Offline DAoC Crown is a single-player DAoC server (OpenDAoC fork, .NET 10, SQLit
 gamebots, companion bots and a Windows launcher. It continues on its own from the original Offline DAoC
 (`shadowofze/OfflineDAoC`) and takes nothing more from it. There is no release yet: the first one will be **0.1**,
 and this project will have its own release system (not written yet). Releases 0.3 to 0.37c belong to the original
-project. The game comes with the original client and, in `new-client\`, an optional new client (Godot 4, C#) that
-shares the same account, bot roster and world.
+project. The game plays with the original DAoC client.
 
 ## Layout
 
@@ -23,7 +22,6 @@ shares the same account, bot roster and world.
 | `source/tools/OfflineDaoc.Launcher` | Launcher (the in-game version label is `MainForm.DisplayVersion`) |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool (`progress-policy.json` lists the saved-progress tables) |
 | `source/tools/release-world-defaults.json` | The default keep owners, levels and doors a clean world starts with |
-| `source/new-client` | The new client: Godot 4 project (`godot/`), its C# network client and the content pipeline. Converted game content is not in Git. |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |
 | `tools/pet-art` | Art pipeline for the private pet models and skins, pet weapons and spell effects. Each install step has a rollback. |
 | `docs/` | Player and developer guides |
@@ -32,8 +30,6 @@ In a playable folder:
 - `runtime/server`: the server binaries and navigation meshes
 - `runtime/data/opendaoc.sqlite3.db`: world data plus the player's saves
 - `runtime/client-opendaoc/app`: the original game client
-- `new-client/` (0.37c only): `godot/` (the new client), `tools/godot_net/` (the engine),
-  `runtime/` (its launcher; `server_root.txt` points it at `..\..\runtime`) and `save/` (its settings)
 
 ## Rules
 
@@ -43,8 +39,7 @@ In a playable folder:
   - Public packages are built only by the project's release system (not written yet), which must empty every
     saved-progress table (`progress-policy.json`), restore the default world (keeps, doors, relics) and verify it.
     No account ships; automatic account creation is on.
-  - Never ship DXVK (`d3d9.dll`, `dxvk.conf`), diagnostics switches or the new client's
-    `dev_mode.txt`.
+  - Never ship DXVK (`d3d9.dll`, `dxvk.conf`) or diagnostics switches.
 - **Keep the owner's gameplay rules.** Preserve these unless the owner asks otherwise:
   - real loot, inventories, coins and equipment upgrades
   - the Realm Exchange
@@ -92,10 +87,6 @@ In a playable folder:
   limits, every tool, and past mistakes.
 - **Helmets with no face:** see [docs/HELMET-FACE-FIX.md](docs/HELMET-FACE-FIX.md) and
   `tools/claude-version/helmet_face_check.py`.
-- **Two clients, one server (0.36c and later):** the launcher switches to its new-client mode when
-  `..\godot\project.godot` exists beside it (`MainForm.IsNewClientFolder`). Both launchers read
-  the same `runtime/account.txt` (`PortableCredentials`), so either client logs in to the same
-  account.
 - **Server settings:** Offline-specific settings are in the database tables
   `offline_population_settings` and `offline_local_options`, and in `runtime/server/bot-goals.json`.
 

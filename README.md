@@ -6,7 +6,7 @@
 > This is a free, non-commercial fan project. It is not a product and it is not for sale. No donations
 > are accepted, and the project owner has not made, and will not make, any money from it. The client
 > files are the same publicly available ones every free shard uses; the work original to this
-> repository is the bot system, the server customizations and the new client's code. Because the code is open source, the
+> repository is the bot system, the server customizations. Because the code is open source, the
 > owner cannot control what forks or other people do with it.
 >
 > This "time capsule" of the 2002-2003 game was never meant to compete with the current retail Dark Age
@@ -47,8 +47,6 @@ not maintained here.
 - **Where the code is:**
   - `source/server`: the game server and all bot AI.
   - `source/tools`: the launcher, the progress importer and the release tools.
-  - `source/new-client`: the new client (Godot 4 project and its content pipeline). See its
-    [README](source/new-client/README.md).
   - `tools/pet-art`: the art pipeline used for the custom pets, weapons and spell effects.
 - **Forking:** you don't need permission to fork this repository and make it your own. Keep the
   existing licenses and credits ([THIRD_PARTY.md](THIRD_PARTY.md)).
@@ -71,9 +69,7 @@ not maintained here.
 - **AI-written code can have bugs.** Keep a backup of your save before installing a new build or
   mod. There's no guarantee against regressions.
 - **Licensing:** the original game client is a binary dependency. This repository has the server,
-  tools, customization source and the new client's source, not the original client's source code.
-  The new client's content is converted from the original client's files and ships only in the 0.36c
-  download. The server's license doesn't
+  tools and customization source, not the original client's source code. The server's license doesn't
   relicense third-party client assets or dependencies. See [THIRD_PARTY.md](THIRD_PARTY.md).
 - **Local only:** the default setup is for one PC. Running a public multiplayer server would need
   its own security work.
