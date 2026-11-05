@@ -37,14 +37,57 @@ namespace DOL.UnitTests
             DbMob[] input = Enumerable.Range(0, 24).Select(i => new DbMob { Name = "mob " + i, Level = 30 }).ToArray();
             DbMob[] pool = PlayerGeneratedCharmPolicy.SelectTemplates(input.Concat(input), 30);
             Assert.That(pool, Has.Length.EqualTo(24));
-            string first = PlayerCharmSelectionMenu.BuildPage(pool, 0, 30);
-            string second = PlayerCharmSelectionMenu.BuildPage(pool, 1, 30);
+            Assert.That(PlayerCharmSelectionMenu.Pages(pool), Has.Count.EqualTo(1), "24 short names fit on one page");
+            string only = PlayerCharmSelectionMenu.BuildPage(pool, 0, 30);
             foreach (int index in Enumerable.Range(0, 24))
-                Assert.That(index < 12 ? first : second, Does.Contain("[" + PlayerCharmSelectionMenu.ChoiceLabel(index, pool[index]) + "]"));
-            Assert.That(first, Does.Contain("[Next]").And.Not.Contain("[Previous]"));
-            Assert.That(second, Does.Contain("[Previous]").And.Not.Contain("[Next]"));
-            Assert.That(first, Does.Contain("level 30"));
+                Assert.That(only, Does.Contain("[" + PlayerCharmSelectionMenu.ChoiceLabel(index, pool[index]) + "]"));
+            Assert.That(only, Does.Not.Contain("[Next]").And.Not.Contain("[Previous]"));
+            Assert.That(only, Does.Contain("level 30"));
             Assert.That(PlayerCharmSelectionMenu.LifetimeMilliseconds, Is.EqualTo(600_000));
+        }
+
+        private static DbMob[] Creatures(int count, string prefix = "a creature with a fairly long name ") =>
+            Enumerable.Range(0, count).Select(i => new DbMob { Name = prefix + i, Level = 30 }).ToArray();
+
+        [Test]
+        public void ThePagesHoldEveryCreatureInOrderAndTheLinksWorkOnTheirOwnPage()
+        {
+            DbMob[] pool = Creatures(120);
+
+            var pages = PlayerCharmSelectionMenu.Pages(pool);
+
+            Assert.That(pages.Count, Is.GreaterThan(1));
+            Assert.That(pages[0].Start, Is.EqualTo(0));
+            for (int p = 1; p < pages.Count; p++)
+                Assert.That(pages[p].Start, Is.EqualTo(pages[p - 1].Start + pages[p - 1].Count), "no gap, no overlap");
+            Assert.That(pages.Sum(page => page.Count), Is.EqualTo(120));
+            for (int p = 0; p < pages.Count; p++)
+            {
+                string text = PlayerCharmSelectionMenu.BuildPage(pool, p, 30);
+                foreach (int index in Enumerable.Range(pages[p].Start, pages[p].Count))
+                    Assert.That(text, Does.Contain("[" + PlayerCharmSelectionMenu.ChoiceLabel(index, pool[index]) + "]"));
+            }
+        }
+
+        [Test]
+        public void AFullPageWithItsHeaderAndButtonsStaysUnderOnePacket()
+        {
+            DbMob[] pool = Creatures(200, new string('x', 60));
+
+            for (int p = 0; p < PlayerCharmSelectionMenu.Pages(pool).Count; p++)
+                Assert.That(PlayerCharmSelectionMenu.BuildPage(pool, p, 50).Length, Is.LessThan(2_048));
+        }
+
+        [Test]
+        public void NoCreatureGivesOneEmptyPageAndAHugeNameStillGetsItsOwn()
+        {
+            var none = PlayerCharmSelectionMenu.Pages(Creatures(0));
+            Assert.That(none, Has.Count.EqualTo(1));
+            Assert.That(none[0].Count, Is.EqualTo(0));
+
+            var huge = PlayerCharmSelectionMenu.Pages(new[] { new DbMob { Name = new string('y', 3_000), Level = 30 } });
+            Assert.That(huge, Has.Count.EqualTo(1));
+            Assert.That(huge[0].Count, Is.EqualTo(1));
         }
 
         [Test]

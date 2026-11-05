@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading;
@@ -11,7 +12,12 @@ namespace DOL.GS.Spells
     public sealed class PlayerCharmSelectionMenu : GameNPC
     {
         public const int LifetimeMilliseconds = 600_000;
-        public const int PageSize = 12;
+        /// <summary>
+        /// A popup message may not pass 2,048 bytes in one packet. The lines of a page fill at most this many characters,
+        /// so a page holds as many creatures as fit (the same budget as the Master of Looks); the header and the buttons
+        /// stay in the remainder.
+        /// </summary>
+        public const int PageCharacters = 1_500;
         private const string MenuKey = "OfflineDAoC.PlayerCharmMenu";
         private const string ChoiceKey = "OfflineDAoC.PlayerCharmChoice";
         private sealed record Choice(int SpellId, int Level, ushort Region, long Expires, DbMob Template);
@@ -19,6 +25,7 @@ namespace DOL.GS.Spells
         private readonly Spell _spell;
         private readonly SpellLine _line;
         private readonly DbMob[] _choices;
+        private readonly IReadOnlyList<(int Start, int Count)> _pages;
         private readonly int _level;
         private readonly long _expires;
         private readonly GameObject _previousTarget;
@@ -32,6 +39,7 @@ namespace DOL.GS.Spells
             _spell = spell;
             _line = line;
             _choices = choices;
+            _pages = Pages(choices);
             _level = owner.Level;
             _expires = GameLoop.GameLoopTime + LifetimeMilliseconds;
             _previousTarget = owner.TargetObject;
@@ -101,13 +109,41 @@ namespace DOL.GS.Spells
         public static string ChoiceLabel(int index, DbMob mob) =>
             $"{ChoiceLabel(index, mob.Name)} ({CharmCreatureRoles.Label(CharmCreatureRoles.Classify(mob))})";
 
+        /// <summary>One line of a page: the creature link, which the player clicks.</summary>
+        public static string LineOf(int index, DbMob mob) => $"[{ChoiceLabel(index, mob)}]\n";
+
+        /// <summary>
+        /// The creatures split into pages (start index and count), each as many lines as fit in <paramref name="characters"/>
+        /// (at least one), keeping their order. There is always at least one page, empty when there is no creature.
+        /// </summary>
+        public static IReadOnlyList<(int Start, int Count)> Pages(DbMob[] choices, int characters = PageCharacters)
+        {
+            var pages = new List<(int Start, int Count)>();
+            int start = 0, used = 0;
+            for (int i = 0; i < choices.Length; i++)
+            {
+                int length = LineOf(i, choices[i]).Length;
+                if (i > start && used + length > characters)
+                {
+                    pages.Add((start, i - start));
+                    start = i;
+                    used = 0;
+                }
+                used += length;
+            }
+            if (choices.Length > start || pages.Count == 0)
+                pages.Add((start, choices.Length - start));
+            return pages;
+        }
+
         public static string BuildPage(DbMob[] choices, int page, int petLevel)
         {
-            int pages = Math.Max(1, (choices.Length + PageSize - 1) / PageSize);
+            IReadOnlyList<(int Start, int Count)> list = Pages(choices);
+            int pages = list.Count;
             page = Math.Clamp(page, 0, pages - 1);
             var text = new StringBuilder($"Choose your level {petLevel} pet. Nothing is summoned until you select it.\nPage {page + 1}/{pages}\n\n");
-            for (int i = page * PageSize; i < Math.Min(choices.Length, (page + 1) * PageSize); i++)
-                text.Append('[').Append(ChoiceLabel(i, choices[i])).Append("]\n");
+            for (int i = list[page].Start; i < list[page].Start + list[page].Count; i++)
+                text.Append(LineOf(i, choices[i]));
             if (page > 0) text.Append("[Previous]  ");
             if (page + 1 < pages) text.Append("[Next]  ");
             text.Append("[Cancel]\nMenu expires after 10 minutes, or when you leave this location.");
@@ -129,12 +165,12 @@ namespace DOL.GS.Spells
             if (text == "Cancel") { Close(); return true; }
             if (text == "Next" || text == "Previous")
             {
-                _page = Math.Clamp(_page + (text == "Next" ? 1 : -1), 0, (_choices.Length - 1) / PageSize);
+                _page = Math.Clamp(_page + (text == "Next" ? 1 : -1), 0, _pages.Count - 1);
                 ShowPage();
                 return true;
             }
             int index = -1;
-            for (int i = _page * PageSize; i < Math.Min(_choices.Length, (_page + 1) * PageSize); i++)
+            for (int i = _pages[_page].Start; i < _pages[_page].Start + _pages[_page].Count; i++)
                 if (string.Equals(text, ChoiceLabel(i, _choices[i]), StringComparison.OrdinalIgnoreCase)) { index = i; break; }
             if (index < 0) return false;
             // Recheck spell ownership after any training/respec while this menu was open.
