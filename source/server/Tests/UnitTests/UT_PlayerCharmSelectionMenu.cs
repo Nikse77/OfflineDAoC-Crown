@@ -91,6 +91,26 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheCastersComeFirstThenTheOthersEachGroupByName()
+        {
+            var roles = new System.Collections.Generic.Dictionary<string, CharmCreatureRole>
+            {
+                ["zeta mage"] = CharmCreatureRole.Caster,
+                ["alpha warrior"] = CharmCreatureRole.Melee,
+                ["beta archer"] = CharmCreatureRole.Archer,
+                ["Delta shaman"] = CharmCreatureRole.Caster | CharmCreatureRole.Melee,
+                ["gamma brute"] = CharmCreatureRole.Melee,
+                ["Alpha seer"] = CharmCreatureRole.Caster,
+            };
+            DbMob[] mobs = roles.Keys.Select(name => new DbMob { Name = name, Level = 30 }).ToArray();
+
+            DbMob[] ordered = PlayerCharmSelectionMenu.Ordered(mobs, mob => roles[mob.Name]);
+
+            Assert.That(ordered.Select(mob => mob.Name), Is.EqualTo(new[]
+                { "Alpha seer", "Delta shaman", "zeta mage", "alpha warrior", "beta archer", "gamma brute" }));
+        }
+
+        [Test]
         public void NamesCannotInjectMenuLinks()
         {
             var choices = new[] { new DbMob { Name = "strange [Next]\nname", Level = 30 } };

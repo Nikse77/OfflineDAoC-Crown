@@ -74,8 +74,7 @@ namespace DOL.GS.Spells
                 Tell(owner, "Release your existing pet first, and use this charm while alive outside a capital city.");
                 return;
             }
-            DbMob[] choices = AutonomousPetSupport.GetPlayerCharmChoices(owner, spell)
-                .OrderBy(mob => mob.Name, StringComparer.OrdinalIgnoreCase).ToArray();
+            DbMob[] choices = Ordered(AutonomousPetSupport.GetPlayerCharmChoices(owner, spell), CharmCreatureRoles.Classify);
             if (choices.Length == 0)
             {
                 Tell(owner, "No eligible creatures are available for this charm rank at your current level.");
@@ -108,6 +107,15 @@ namespace DOL.GS.Spells
         /// <summary>The menu line: name plus how it fights, e.g. "3: drakoran mage (Caster)".</summary>
         public static string ChoiceLabel(int index, DbMob mob) =>
             $"{ChoiceLabel(index, mob.Name)} ({CharmCreatureRoles.Label(CharmCreatureRoles.Classify(mob))})";
+
+        /// <summary>
+        /// The order of the menu (owner 2026-11-05): the casters first, then the others, each group by name. A creature that
+        /// can roll a caster shape ("Caster or Melee") counts as a caster.
+        /// </summary>
+        public static DbMob[] Ordered(IEnumerable<DbMob> mobs, Func<DbMob, CharmCreatureRole> roles) => mobs
+            .OrderBy(mob => roles(mob).HasFlag(CharmCreatureRole.Caster) ? 0 : 1)
+            .ThenBy(mob => mob.Name, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
 
         /// <summary>One line of a page: the creature link, which the player clicks.</summary>
         public static string LineOf(int index, DbMob mob) => $"[{ChoiceLabel(index, mob)}]\n";
