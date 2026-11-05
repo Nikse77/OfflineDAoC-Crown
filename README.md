@@ -158,6 +158,19 @@ example `release/v0.36` and `v0.36b`), so older code is always there to compare.
 - **Local only:** the default setup is for one PC. Running a public multiplayer server would need
   its own security work.
 
+## Origin and license
+
+This project continues on its own from [Offline DAoC](https://github.com/shadowofze/OfflineDAoC) by
+`shadowofze`, which is built on [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core) and, before it,
+Dawn of Light. It began as a fork of that project and keeps its full commit history, with its authors,
+up to the point where it went its own way; it no longer takes anything from it. Releases up to 0.36c
+remain on the original project's Releases page.
+
+The server and its tools are licensed under the **GNU General Public License v3**: see [LICENSE](LICENSE) and
+[source/server/LICENSE](source/server/LICENSE). Keep the license texts and the notices in the source files
+whenever you copy or change this code. Third-party components and their licenses are listed in
+[THIRD_PARTY.md](THIRD_PARTY.md).
+
 ## Videos
 
 [![Optional Hibernian Sluaghbinder class](https://i.ytimg.com/vi/EowrCcjigBY/hqdefault.jpg)](https://www.youtube.com/watch?v=EowrCcjigBY)
