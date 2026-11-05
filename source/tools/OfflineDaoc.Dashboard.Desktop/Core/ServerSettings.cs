@@ -1,0 +1,177 @@
+using System.Data.SQLite;
+using System.Globalization;
+using System.IO;
+using OfflineDaoc.Launcher;
+
+namespace OfflineDaoc.Dashboard.Desktop;
+
+/// <summary>
+/// The options the launcher's Options tab saves into the world database. The server reads them once at
+/// startup, so every write first proves that no server of this installation is alive.
+/// </summary>
+internal sealed class ServerSettings
+{
+    private readonly Install _install;
+    private readonly ServerControl _server;
+
+    public ServerSettings(Install install, ServerControl server)
+    {
+        _install = install;
+        _server = server;
+    }
+
+    private SQLiteConnection Open()
+    {
+        if (_server.IsRunningOrPresent())
+            throw new InvalidOperationException("The server must be fully stopped.");
+        if (!File.Exists(_install.Database))
+            throw new InvalidOperationException("The prepared world database is missing.");
+        return Sql.OpenWritable(_install.Database);
+    }
+
+    public void PersistXpRate(string key, double multiplier)
+    {
+        if (key is not ("xp_rate" or "bot_xp_rate") || multiplier is not (1 or 2 or 3 or 5 or 10))
+            throw new InvalidOperationException("Unsupported experience-rate selection.");
+        if (_server.IsRunningOrPresent())
+            throw new InvalidOperationException("The server started before the rate could be saved. Stop it and try again.");
+
+        string stored = multiplier.ToString("0.###", CultureInfo.InvariantCulture);
+        string description = key == "xp_rate"
+            ? "Real player character experience rate selected in the Offline DAoC launcher."
+            : "Autonomous player-bot experience rate selected in the Offline DAoC launcher.";
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('rates', @key, @description, '1', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@key", key);
+        command.Parameters.AddWithValue("@description", description);
+        command.Parameters.AddWithValue("@value", stored);
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        // ServerProperty_ID has a unique index: an empty id on a second new row would fail with a UNIQUE constraint error.
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    public void PersistLoginRange(int minimum, int maximum)
+    {
+        if (minimum < 1 || minimum > 50 || maximum < 0 || maximum > 50 || maximum != 0 && maximum < minimum)
+            throw new InvalidOperationException("The login level range is not valid.");
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach ((string key, int value, string description, string defaultValue) in new[]
+        {
+            ("login_minimum_level", minimum, "Lowest level a gamebot may have to enter the world at login (Offline DAoC launcher).", "1"),
+            ("login_maximum_level", maximum, "Highest level a gamebot may have to enter the world at login; 0 means no upper limit (Offline DAoC launcher).", "0"),
+        })
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+                VALUES ('autonomous_population', @key, @description, @default, @value, @updated, @id)
+                ON CONFLICT(`Key`) DO UPDATE SET
+                    Value=excluded.Value,
+                    LastTimeRowUpdated=excluded.LastTimeRowUpdated
+                """;
+            command.Parameters.AddWithValue("@key", key);
+            command.Parameters.AddWithValue("@description", description);
+            command.Parameters.AddWithValue("@default", defaultValue);
+            // ServerProperty_ID has a unique index: an empty id on a second new row fails with a UNIQUE constraint error.
+            command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+            command.Parameters.AddWithValue("@value", value.ToString(CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
+    public void PersistStartupRamp(int minutes)
+    {
+        if (minutes < 0 || minutes > 60)
+            throw new InvalidOperationException("The startup ramp is not valid.");
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('autonomous_population', 'startup_ramp_minutes', @description, '15', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description", "Startup ramp duration in minutes for 2,000 bots or more (Offline DAoC launcher).");
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.Parameters.AddWithValue("@value", minutes.ToString(CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.ExecuteNonQuery();
+    }
+
+    // Two switches (owner 2026-10-07): RvR and battleground, and PvE realm events, both default on. The single
+    // game_wide_announcements switch they replace is removed.
+    public void PersistAnnouncements(bool rvr, bool pve)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('autonomous', @key, @description, 'True', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        var key = command.Parameters.AddWithValue("@key", "");
+        var description = command.Parameters.AddWithValue("@description", "");
+        var value = command.Parameters.AddWithValue("@value", "");
+        var rowId = command.Parameters.AddWithValue("@id", "");
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        foreach (var (name, text, on) in new[]
+        {
+            ("rvr_battleground_announcements", "RvR and battleground announcements (keeps, relics, sieges), set in the Offline DAoC launcher.", rvr),
+            ("pve_realm_event_announcements", "PvE realm event announcements (raids forming, raid final bosses), set in the Offline DAoC launcher.", pve),
+        })
+        {
+            key.Value = name;
+            description.Value = text;
+            value.Value = on ? "True" : "False";
+            rowId.Value = Guid.NewGuid().ToString();
+            command.ExecuteNonQuery();
+        }
+
+        using var retire = connection.CreateCommand();
+        retire.Transaction = transaction;
+        retire.CommandText = "DELETE FROM ServerProperty WHERE `Key`='game_wide_announcements'";
+        retire.ExecuteNonQuery();
+        transaction.Commit();
+    }
+
+    public void PersistGm(bool enabled)
+    {
+        string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "CREATE TABLE IF NOT EXISTS offline_local_options (Key TEXT PRIMARY KEY,Value TEXT NOT NULL)";
+        command.ExecuteNonQuery();
+        command.CommandText = "INSERT INTO offline_local_options VALUES ('MakeMeGM',@value) ON CONFLICT(Key) DO UPDATE SET Value=excluded.Value";
+        command.Parameters.AddWithValue("@value", enabled ? "true" : "false");
+        command.ExecuteNonQuery();
+        command.CommandText = "UPDATE Account SET PrivLevel=@privilege WHERE Name=@account";
+        command.Parameters.AddWithValue("@privilege", enabled ? 2 : 1);
+        command.Parameters.AddWithValue("@account", account);
+        if (command.ExecuteNonQuery() != 1)
+            throw new InvalidOperationException("Your local account must exist before changing GM access. Enter the game once, then stop the server and retry.");
+        transaction.Commit();
+    }
+}

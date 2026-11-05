@@ -1,0 +1,67 @@
+# Offline DAoC · World Dashboard (WPF)
+
+The launcher's dashboard in a native WPF window. It shows and does what the launcher's dashboard
+does, with the same rules, and it shares the launcher's own source files for the logic that must not
+drift between the two programs.
+
+Run it from `runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe` (or `START DASHBOARD.cmd` in the
+source folder, which builds on first run). It finds the installation by walking up from its own
+folder; `--runtime=<folder>` or the `OFFLINEDAOC_RUNTIME` variable override that. `--tab=<name>`
+opens a tab (`population`, `groups`, `rvr`, `battlegrounds`, `events`, `records`, `options`,
+`goals`, `exchange`, `log`).
+
+## What it shows, tab by tab (the launcher's order)
+
+| Tab | Content |
+|---|---|
+| Active Population | Every character of the roster, online or not: race, gender, class, level, zone, task clock, activity, state. Realm filter, search, "online only", create (Lv.1 / Lv.50 per realm, Shift = 10, Control = 100), delete one or all, teleport to a bot |
+| Active Groups | Every playerbot party (PvE and RvR): phase, shared goal, status, leader, puller, town, roles, meet-up and task clocks; search by bot, zone or faction |
+| Active RvR | Roaming bots and warbands with formation, phase and task clock; **Reset Keeps & Relics** (server stopped, with a row backup) |
+| Battlegrounds | Level bracket, central keep, holder, bots inside and on their way |
+| Realm Events | Keeps, relics, dragons, epic dungeons and neutral raids with readiness, cooldown and stage; the bots assigned to the selected event; START EVENT / RESET COOLDOWN / STOP EVENT through `realm-events.request.json` |
+| Realm Records | The event ledger (`realm-event-records.sqlite3`), filterable, paged, with DELETE ALL RECORDS |
+| Options | Player and bot XP, GM access, announcements, bot login level range, startup ramp; saved the moment they change, only with the server fully stopped |
+| Bot Goals Setting | The twelve goal percentages (`bot-goals.json`); a start is refused while there are unsaved edits |
+| Realm Exchange | What is for sale, by realm, plus the 50 most recent sales |
+| Server Log | The tail of `runtime\logs\server-console.log` (the one tab the launcher does not have) |
+
+Header and footer: START SERVER, STOP SERVER, ENTER REALM,
+the six cards (server, online bots, the three realms with their create buttons, bot AI delay),
+the 5-minute auto-refresh countdown and DELETE ALL BOTS.
+
+## How it stays equal to the launcher
+
+- **Live roster.** A running server only publishes who is online and what each bot is doing when asked, so
+  every refresh writes `bot-world.request` and waits for the matching `bot-world.json`, exactly as the
+  launcher does. Without it the roster would show everybody as parked.
+- **Refresh rhythm.** The whole picture every 5 minutes (or REFRESH), the realm-at-war snapshot every 30
+  seconds, and the clocks every second from the published deadlines, with no database read.
+- **The server.** Started and stopped the launcher's way: `CoreServer.exe` of this installation (found by its
+  full path), console in a bounded rolling `server-console.log`, "exit" on its console to stop a server this
+  program started, a confirmation before force-closing one it did not. Ready when it listens on port 10300.
+- **Locks.** Options, Bot Goals, keep and relic reset and the XP/GM/announcement/login/ramp writes all refuse to
+  run while any server of this installation is starting, running or stopping.
+- **Shared source.** `OfflineDaoc.Dashboard.Desktop.csproj` compiles these launcher files instead of copying
+  them: `BotCharacterGenerator`, `ClientSessionDiagnostics`, `KeepRelicReset`, `PortableCredentials`,
+  `RollingServerLog`, `TaskTimerDisplay`, and the server's `BotGoalSettings`, `RealmEventRecordStore` and
+  `BotAiDelayReport`.
+
+## Layout
+
+```
+Core/Install.cs            the installation's folders and how they are found
+Core/Sql.cs                database helpers and the ServerProperty readers
+Core/Text.cs               the launcher's wording and number formats
+Core/Models.cs             the roster row (with its clocks), groups, events, objectives, snapshots
+Core/SnapshotReader.cs     the roster, the live snapshot request, the realm-at-war file, the exchange
+Core/ServerControl.cs      start, stop and recognise the server
+Core/ServerSettings.cs     the options written to the world database
+Core/RosterAdmin.cs        create, delete and teleport characters
+Core/ClientLauncher.cs     ENTER REALM for the classic client
+MainWindow.xaml            the window; MainWindow.*.cs one partial per tab, plus the shell
+SalesWindow.xaml           the 50 most recent sales
+Theme.xaml                 palette and control styles
+```
+
+Requires the .NET 10 SDK to build (the runtime to run). No network access; the only package is
+`System.Data.SQLite.Core`, which the launcher already uses.

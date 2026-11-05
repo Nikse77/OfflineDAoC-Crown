@@ -1,0 +1,244 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using OfflineDaoc.Launcher;
+
+namespace OfflineDaoc.Dashboard.Desktop;
+
+/// <summary>The "Active Population" tab and the roster administration around it (create, delete, teleport).</summary>
+public partial class MainWindow
+{
+    private List<BotRow> _shownBots = [];
+
+    private void SetUpPopulation()
+    {
+        RealmFilter.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
+        RealmFilter.SelectedIndex = 0;
+        RealmFilter.SelectionChanged += (_, _) => ApplyFilter();
+        SearchBox.TextChanged += (_, _) => ApplyFilter();
+        OnlineOnlyCheck.Click += (_, _) => ApplyFilter();
+        DeleteBotButton.Click += async (_, _) => await DeleteSelectedBotAsync();
+        BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
+
+        TeleportItem.Click += async (_, _) => await TeleportToSelectedBotAsync();
+        DeleteItem.Click += async (_, _) => await DeleteSelectedBotAsync();
+        // A right click has to select the row first, or the menu acts on whatever was selected before.
+        BotGrid.PreviewMouseRightButtonDown += (_, e) =>
+        {
+            DataGridRow? row = FindAncestor<DataGridRow>(e.OriginalSource as DependencyObject);
+            if (row != null)
+            {
+                BotGrid.SelectedItem = row.Item;
+                row.IsSelected = true;
+            }
+        };
+        BotGrid.ContextMenuOpening += (_, e) =>
+        {
+            BotRow? bot = SelectedBot();
+            bool canTeleport = bot is { BotId: not null, IsOnline: true, DeletionQueued: false } && _server.IsListening();
+            bool canDelete = bot?.CanDelete == true;
+            TeleportItem.IsEnabled = canTeleport;
+            TeleportItem.ToolTip = canTeleport ? $"Teleport your logged-in character to {bot!.Name}." : "The server and selected playerbot must both be online.";
+            DeleteItem.IsEnabled = canDelete;
+            if (bot == null || !canTeleport && !canDelete) e.Handled = true;
+        };
+
+        Wire(GrowAlbion1, 1, "Albion", 1);
+        Wire(GrowAlbion50, 1, "Albion", 50);
+        Wire(GrowMidgard1, 2, "Midgard", 1);
+        Wire(GrowMidgard50, 2, "Midgard", 50);
+        Wire(GrowHibernia1, 3, "Hibernia", 1);
+        Wire(GrowHibernia50, 3, "Hibernia", 50);
+    }
+
+    private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
+    {
+        while (element != null)
+        {
+            if (element is T match) return match;
+            element = VisualTreeHelper.GetParent(element);
+        }
+
+        return null;
+    }
+
+    private BotRow? SelectedBot() => BotGrid.SelectedItem as BotRow;
+
+    private void ApplyFilter()
+    {
+        if (BotGrid == null) return;
+        string realm = RealmFilter.SelectedItem?.ToString() ?? "All realms";
+        string search = SearchBox.Text.Trim();
+        bool onlineOnly = OnlineOnlyCheck.IsChecked == true;
+        long? selectedId = SelectedBot()?.BotId;
+        string? selectedName = SelectedBot()?.Name;
+
+        _shownBots = _bots
+            .Where(bot => (!onlineOnly || bot.IsOnline) &&
+                          (realm == "All realms" || bot.Realm == realm) &&
+                          (search.Length == 0 ||
+                           $"{bot.Name} {bot.Realm} {bot.RaceName} {bot.Gender} {bot.ClassName} {bot.ZoneName} {bot.Activity}"
+                               .Contains(search, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        BotGrid.ItemsSource = _shownBots;
+        BotRow? again = _shownBots.FirstOrDefault(bot => selectedId != null ? bot.BotId == selectedId : bot.Name == selectedName);
+        if (again != null && selectedName != null) BotGrid.SelectedItem = again;
+    }
+
+    private void UpdateDeleteButtons()
+    {
+        bool serverRunning = _server.IsRunningOrPresent();
+        DeleteBotButton.IsEnabled = SelectedBot() is { CanDelete: true } selected && (!selected.DeletionQueued || !serverRunning);
+        DeleteAllButton.IsEnabled = _bots.Any(bot => bot.BotId.HasValue && (!bot.DeletionQueued || !serverRunning));
+    }
+
+    /* ---------------- create ---------------- */
+
+    private void Wire(Button button, int realm, string realmName, int level)
+    {
+        button.ToolTip = $"Create 5 level {level} {realmName} characters. Hold Shift for 10, Control for 100.";
+        button.Click += async (_, _) => await GenerateAsync(realm, realmName, level);
+    }
+
+    // A click makes five bots at a time (owner 2026-10-28), so the roster keeps the proportions of a party of eight.
+    private static int GenerationBatchSize() =>
+        Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? 100
+        : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10
+        : 5;
+
+    private void SetRealmGenerationEnabled(bool enabled)
+    {
+        foreach (Button button in new[] { GrowAlbion1, GrowAlbion50, GrowMidgard1, GrowMidgard50, GrowHibernia1, GrowHibernia50 })
+            button.IsEnabled = enabled;
+    }
+
+    private async Task GenerateAsync(int realm, string realmName, int level)
+    {
+        if (_generatingBot) return;
+
+        int batchSize = GenerationBatchSize();
+        _generatingBot = true;
+        SetRealmGenerationEnabled(false);
+        SetFooter(batchSize == 1
+            ? $"Rolling a new level {level} {realmName} character…"
+            : $"Creating {batchSize} level {level} {realmName} characters as one protected batch…");
+        try
+        {
+            IReadOnlyList<BotCharacterGenerator.Identity> identities =
+                await Task.Run(() => _roster.Generate(realm, batchSize, level));
+            RealmFilter.SelectedItem = realmName;
+            await RefreshDashboardAsync();
+            BotCharacterGenerator.Identity last = identities[^1];
+            SelectBot(last.Name);
+            SetFooter(batchSize == 1
+                ? $"Created {last.Name}, a level {level} {last.RaceName} {last.ClassName}. Queued for staggered login."
+                : $"Created all {batchSize} level {level} {realmName} characters. All are queued for staggered login.");
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to generate bot", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _generatingBot = false;
+            SetRealmGenerationEnabled(true);
+        }
+    }
+
+    private void SelectBot(string name)
+    {
+        BotRow? match = _shownBots.FirstOrDefault(bot => bot.Name.Equals(name, StringComparison.OrdinalIgnoreCase));
+        if (match == null) return;
+        BotGrid.SelectedItem = match;
+        BotGrid.ScrollIntoView(match);
+    }
+
+    /* ---------------- delete and teleport ---------------- */
+
+    private async Task DeleteSelectedBotAsync()
+    {
+        BotRow? bot = SelectedBot();
+        bool serverRunning = _server.IsRunningOrPresent();
+        if (bot?.CanDelete != true || bot.BotId is null || bot.DeletionQueued && serverRunning)
+            return;
+
+        string warning = $"Permanently delete {bot.Name}, the level {bot.Level} {bot.RaceName} {bot.ClassName}?\n\n" +
+                         "This removes the character, equipment, backpack, bank contents, coins, and Realm Exchange listings. This cannot be undone.";
+        if (MessageBox.Show(this, warning, "Delete bot character forever", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            long id = bot.BotId.Value;
+            bool queued = await Task.Run(() => _roster.DeleteBot(id));
+            await RefreshDashboardAsync();
+            MessageBox.Show(this,
+                queued
+                    ? $"{bot.Name} was marked for deletion. The server will boot the live bot first, then permanently remove its character data."
+                    : $"{bot.Name} and all owned character data were permanently deleted.",
+                queued ? "Deletion queued" : "Character deleted", MessageBoxButton.OK,
+                queued ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to delete character", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task DeleteAllBotsAsync()
+    {
+        bool serverRunning = _server.IsRunningOrPresent();
+        int count = _bots.Count(bot => bot.BotId.HasValue && (!bot.DeletionQueued || !serverRunning));
+        if (count <= 0)
+            return;
+
+        string warning = $"Are you sure you want to permanently delete all {count:N0} bot characters?\n\n" +
+                         "This removes every bot's character progress, equipment, backpack, bank contents, coins, and associated Realm Exchange records. " +
+                         "Your player account and player characters are not affected. This cannot be undone.";
+        if (MessageBox.Show(this, warning, "Delete every bot forever?", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            bool queued = await Task.Run(() => _roster.DeleteAllBots());
+            await RefreshDashboardAsync();
+            MessageBox.Show(this,
+                queued
+                    ? "All bot characters were marked for permanent deletion. The running server will remove each live world actor before deleting its saved data."
+                    : "All bot characters and all of their owned data were permanently deleted.",
+                queued ? "Delete-all queued" : "All bots deleted", MessageBoxButton.OK,
+                queued ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to delete all bots", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task TeleportToSelectedBotAsync()
+    {
+        BotRow? bot = SelectedBot();
+        if (bot is not { BotId: not null, IsOnline: true, DeletionQueued: false } || !_server.IsListening())
+        {
+            MessageBox.Show(this, "The server and selected playerbot must both be online.", "Teleport unavailable",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        try
+        {
+            string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;
+            long id = bot.BotId.Value;
+            await Task.Run(() => _roster.QueueTeleport(id, account));
+            SetFooter($"Teleport requested — your logged-in character will move to {bot.Name}.");
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to teleport", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+}

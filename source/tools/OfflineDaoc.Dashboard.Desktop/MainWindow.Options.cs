@@ -1,0 +1,277 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+
+namespace OfflineDaoc.Dashboard.Desktop;
+
+/// <summary>
+/// The "Options" tab. Every option is saved the moment it changes, but only with the server fully stopped,
+/// because the server reads these values once at startup.
+/// </summary>
+public partial class MainWindow
+{
+    private sealed record XpRateOption(double Multiplier, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    private bool _loadingOptions;
+    private bool _savingOptions;
+    private int _appliedLoginMinimum = 1, _appliedLoginMaximum, _appliedStartupRamp = 15;
+
+    private void SetUpOptions()
+    {
+        foreach (ComboBox selector in new[] { PlayerXpRate, BotXpRate })
+        {
+            selector.Items.Add(new XpRateOption(1, "1×  Original"));
+            selector.Items.Add(new XpRateOption(2, "2×"));
+            selector.Items.Add(new XpRateOption(3, "3×"));
+            selector.Items.Add(new XpRateOption(5, "5×"));
+            selector.Items.Add(new XpRateOption(10, "10×"));
+        }
+
+        PlayerXpRate.SelectionChanged += async (_, _) => await SaveXpRateAsync("xp_rate", PlayerXpRate);
+        BotXpRate.SelectionChanged += async (_, _) => await SaveXpRateAsync("bot_xp_rate", BotXpRate);
+        MakeMeGm.Click += async (_, _) => await SaveGmSettingAsync();
+        RvrAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
+        PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
+
+        CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
+        CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
+        CommitOnLeave(StartupRampMinutes, 0, 60, async () => await SaveStartupRampAsync());
+    }
+
+    /// <summary>A number box that clamps to its range (as the launcher's spin boxes do) and saves when it is left or Enter is pressed.</summary>
+    private void CommitOnLeave(TextBox box, int minimum, int maximum, Func<Task> save)
+    {
+        async Task Commit()
+        {
+            if (_loadingOptions) return;
+            int value = int.TryParse(box.Text.Trim(), out int parsed) ? parsed : minimum;
+            value = Math.Clamp(value, minimum, maximum);
+            box.Text = value.ToString();
+            int applied = ReferenceEquals(box, LoginMinimumLevel) ? _appliedLoginMinimum
+                : ReferenceEquals(box, LoginMaximumLevel) ? _appliedLoginMaximum : _appliedStartupRamp;
+            if (value == applied) return;
+            await save();
+        }
+
+        box.LostFocus += async (_, _) => await Commit();
+        box.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            await Commit();
+        };
+    }
+
+    private int Number(TextBox box, int minimum, int maximum) =>
+        Math.Clamp(int.TryParse(box.Text.Trim(), out int value) ? value : minimum, minimum, maximum);
+
+    private void UpdateOptionControls(DashboardSnapshot snapshot)
+    {
+        _loadingOptions = true;
+        try
+        {
+            SelectXpRate(PlayerXpRate, snapshot.PlayerXpRate);
+            SelectXpRate(BotXpRate, snapshot.BotXpRate);
+            bool editable = snapshot.ServerState == "Stopped" && !_savingOptions;
+            PlayerXpRate.IsEnabled = editable;
+            BotXpRate.IsEnabled = editable;
+            _appliedLoginMinimum = Math.Clamp(snapshot.LoginMinimumLevel, 1, 50);
+            _appliedLoginMaximum = Math.Clamp(snapshot.LoginMaximumLevel, 0, 50);
+            _appliedStartupRamp = Math.Clamp(snapshot.StartupRampMinutes, 0, 60);
+            LoginMinimumLevel.Text = _appliedLoginMinimum.ToString();
+            LoginMaximumLevel.Text = _appliedLoginMaximum.ToString();
+            StartupRampMinutes.Text = _appliedStartupRamp.ToString();
+            LoginMinimumLevel.IsEnabled = editable;
+            LoginMaximumLevel.IsEnabled = editable;
+            StartupRampMinutes.IsEnabled = editable;
+            PopulationState.Text = snapshot.PopulationEnabled ? "ON" : "OFF";
+            MakeMeGm.IsChecked = snapshot.MakeMeGm;
+            MakeMeGm.IsEnabled = editable;
+            RvrAnnouncements.IsChecked = snapshot.RvrAnnouncements;
+            RvrAnnouncements.IsEnabled = editable;
+            PveAnnouncements.IsChecked = snapshot.PveAnnouncements;
+            PveAnnouncements.IsEnabled = editable;
+            if (_savingOptions)
+            {
+                OptionsStatus.Foreground = Res("Ok");
+                return;
+            }
+
+            OptionsStatus.Text = editable
+                ? "Server stopped — changes are saved for the next startup."
+                : "OPTIONS LOCKED — stop the server before changing these settings.";
+            OptionsStatus.Foreground = editable ? Res("Ok") : Res("Muted");
+        }
+        finally
+        {
+            _loadingOptions = false;
+        }
+    }
+
+    private static void SelectXpRate(ComboBox selector, double rate)
+    {
+        XpRateOption? match = selector.Items.Cast<XpRateOption>().FirstOrDefault(option => Math.Abs(option.Multiplier - rate) < 0.001);
+        if (match == null)
+        {
+            match = new XpRateOption(rate, $"{rate:0.###}×  Custom");
+            selector.Items.Add(match);
+        }
+
+        selector.SelectedItem = match;
+    }
+
+    private async Task SaveXpRateAsync(string key, ComboBox selector)
+    {
+        if (_loadingOptions || _savingOptions || selector.SelectedItem is not XpRateOption option)
+            return;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Experience rates can only be changed while the server is fully stopped.",
+                "Server is running", MessageBoxButton.OK, MessageBoxImage.Information);
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        PlayerXpRate.IsEnabled = BotXpRate.IsEnabled = MakeMeGm.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Foreground = Res("Ok");
+        OptionsStatus.Text = $"APPLYING {option.Label} TO {(key == "xp_rate" ? "YOUR PLAYER XP" : "AUTONOMOUS BOT XP")}…";
+        try
+        {
+            await Task.Run(() => _settings.PersistXpRate(key, option.Multiplier));
+            OptionsStatus.Text = $"APPLIED {option.Label}. It will be used on the next server startup.";
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to save XP rate", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private async Task SaveAnnouncementSettingAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool rvr = RvrAnnouncements.IsChecked == true;
+        bool pve = PveAnnouncements.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing announcements.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        RvrAnnouncements.IsEnabled = PveAnnouncements.IsEnabled = MakeMeGm.IsEnabled = PlayerXpRate.IsEnabled = BotXpRate.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING ANNOUNCEMENT SETTINGS…";
+        OptionsStatus.Foreground = Res("Ok");
+        try { await Task.Run(() => _settings.PersistAnnouncements(rvr, pve)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save announcement setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    // Owner 2026-11-03: the level range of the gamebots that may log in (server properties login_minimum_level and
+    // login_maximum_level, read by AutonomousPopulationController). Saved with the server stopped, used at the next startup.
+    private async Task SaveLoginRangeAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        int minimum = Number(LoginMinimumLevel, 1, 50);
+        int maximum = Number(LoginMaximumLevel, 0, 50);
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the login level range.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        if (maximum != 0 && maximum < minimum)
+        {
+            OptionsStatus.Text = "The upper login level is below the lower one; 0 means no upper limit.";
+            OptionsStatus.Foreground = Res("Muted");
+            return;
+        }
+
+        _savingOptions = true;
+        LoginMinimumLevel.IsEnabled = LoginMaximumLevel.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING THE LOGIN LEVEL RANGE…";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistLoginRange(minimum, maximum));
+            OptionsStatus.Text = maximum == 0
+                ? $"APPLIED: bots from level {minimum} log in. It will be used on the next server startup."
+                : $"APPLIED: bots from level {minimum} to {maximum} log in. It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the login level range"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    // Owner 2026-11-04: startup_ramp_minutes, saved with the server stopped like the login level range, used at the next startup.
+    private async Task SaveStartupRampAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        int minutes = Number(StartupRampMinutes, 0, 60);
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the startup ramp.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        StartupRampMinutes.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING THE STARTUP RAMP…";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistStartupRamp(minutes));
+            OptionsStatus.Text = minutes == 0
+                ? "APPLIED: all the bots log in at once. It will be used on the next server startup."
+                : $"APPLIED: the bots log in over {minutes} minutes (fewer bots, less time). It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the startup ramp"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private async Task SaveGmSettingAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool enabled = MakeMeGm.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing GM access.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        MakeMeGm.IsEnabled = PlayerXpRate.IsEnabled = BotXpRate.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING GM SETTING…";
+        OptionsStatus.Foreground = Res("Ok");
+        try { await Task.Run(() => _settings.PersistGm(enabled)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save GM setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+}

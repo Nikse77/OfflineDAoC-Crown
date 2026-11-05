@@ -1,0 +1,45 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\..\Version.props" />
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OfflineDaoc.Dashboard.Desktop</AssemblyName>
+    <RootNamespace>OfflineDaoc.Dashboard.Desktop</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Description>World dashboard for the Offline DAoC server: the launcher's dashboard in a WPF window.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="app.ico" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <!-- WPF projects leave System.IO out of the implicit usings; the shared launcher files rely on it. -->
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <!--
+    The launcher's own source files, compiled into this program instead of copied, so the logic that
+    creates and deletes characters, resets keeps and relics, keeps the server log, validates the bot
+    goals and reads the event ledger has one owner and cannot drift between the two programs.
+  -->
+  <ItemGroup>
+    <Compile Include="..\OfflineDaoc.Launcher\BotCharacterGenerator.cs" Link="Shared\Launcher\BotCharacterGenerator.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\ClientSessionDiagnostics.cs" Link="Shared\Launcher\ClientSessionDiagnostics.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\KeepRelicReset.cs" Link="Shared\Launcher\KeepRelicReset.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\PortableCredentials.cs" Link="Shared\Launcher\PortableCredentials.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\AppVersion.cs" Link="Shared\Launcher\AppVersion.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\RollingServerLog.cs" Link="Shared\Launcher\RollingServerLog.cs" />
+    <Compile Include="..\OfflineDaoc.Launcher\TaskTimerDisplay.cs" Link="Shared\Launcher\TaskTimerDisplay.cs" />
+    <Compile Include="..\..\server\GameServer\bots\autonomous\BotGoalSettings.cs" Link="Shared\Server\BotGoalSettings.cs" />
+    <Compile Include="..\..\server\GameServer\bots\autonomous\RealmEventRecordStore.cs" Link="Shared\Server\RealmEventRecordStore.cs" />
+    <Compile Include="..\..\server\GameServer\Managers\GameLoop\BotAiDelayReport.cs" Link="Shared\Server\BotAiDelayReport.cs" />
+  </ItemGroup>
+
+</Project>

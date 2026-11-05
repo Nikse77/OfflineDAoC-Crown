@@ -1,0 +1,596 @@
+<Window x:Class="OfflineDaoc.Dashboard.Desktop.MainWindow"
+        Icon="app.ico"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Offline DAoC · World Dashboard"
+        Height="900" Width="1500" MinHeight="620" MinWidth="1100"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBrush}"
+        FontFamily="Segoe UI">
+
+  <Window.Resources>
+    <!-- Realm names are coloured as in the game: Albion red, Midgard blue, Hibernia green. -->
+    <Style x:Key="RealmCell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Realm}" Value="Albion">
+          <Setter Property="Foreground" Value="{StaticResource Alb}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Realm}" Value="Midgard">
+          <Setter Property="Foreground" Value="{StaticResource Mid}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Realm}" Value="Hibernia">
+          <Setter Property="Foreground" Value="{StaticResource Hib}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- Battle status: red for battle or drop, purple for a relic carrier, gold for a rally. -->
+    <Style x:Key="StatusCell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding StatusKind}" Value="Battle">
+          <Setter Property="Foreground" Value="{StaticResource Bad}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusKind}" Value="Carrier">
+          <Setter Property="Foreground" Value="#C4A0F0" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding StatusKind}" Value="Rally">
+          <Setter Property="Foreground" Value="{StaticResource Gold2}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A character that is not online is shown dimmed. -->
+    <Style x:Key="BotRowStyle" TargetType="DataGridRow">
+      <Setter Property="ToolTip" Value="{Binding Activity}" />
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsOnline}" Value="False">
+          <Setter Property="Opacity" Value="0.55" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <Style x:Key="CardCaption" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="10" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style x:Key="CardValue" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="19" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Fg}" />
+    </Style>
+    <Style x:Key="CardBorder" TargetType="Border">
+      <Setter Property="Background" Value="{StaticResource PanelBrush}" />
+      <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+      <Setter Property="BorderThickness" Value="1" />
+      <Setter Property="CornerRadius" Value="12" />
+      <Setter Property="Padding" Value="14,10" />
+      <Setter Property="Margin" Value="0,0,10,0" />
+    </Style>
+    <Style x:Key="SectionLabel" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="11" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Gold2}" />
+    </Style>
+    <Style x:Key="MutedText" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+    </Style>
+    <Style x:Key="OptionName" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="FontWeight" Value="SemiBold" />
+      <Setter Property="Foreground" Value="{StaticResource Gold2}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+    <Style x:Key="OptionHelp" TargetType="TextBlock">
+      <Setter Property="FontSize" Value="12" />
+      <Setter Property="Foreground" Value="{StaticResource Muted}" />
+      <Setter Property="VerticalAlignment" Value="Center" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+  </Window.Resources>
+
+  <Grid Margin="22,16,22,12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="Auto" />
+    </Grid.RowDefinitions>
+
+    <!-- Header: title, edition, server and client buttons -->
+    <Grid Grid.Row="0" Margin="0,0,0,12">
+      <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left">
+        <TextBlock Text="OFFLINE DAoC" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TitleBrush}" />
+        <TextBlock Text="CLASSIC + SHROUDED ISLES  •  PLAY ALONE OR ADVENTURE WITH LIVING PLAYER BOTS" FontSize="10.5"
+                   Foreground="{StaticResource Gold}" FontWeight="SemiBold" />
+        <TextBlock x:Name="VersionText" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Gold2}" Margin="0,2,0,0" />
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button x:Name="StartButton" Content="START SERVER" Style="{StaticResource GoldButton}" Margin="0,0,6,0" MinWidth="130" />
+        <Button x:Name="StopButton" Content="STOP SERVER" Style="{StaticResource FlatButton}" Margin="0,0,6,0" MinWidth="130" />
+        <Button x:Name="PlayButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" MinWidth="130" />
+      </StackPanel>
+    </Grid>
+
+    <!-- Cards -->
+    <Grid Grid.Row="1" Margin="0,0,0,12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="16*" />
+        <ColumnDefinition Width="13*" />
+        <ColumnDefinition Width="19*" />
+        <ColumnDefinition Width="19*" />
+        <ColumnDefinition Width="19*" />
+        <ColumnDefinition Width="14*" />
+      </Grid.ColumnDefinitions>
+
+      <Border Grid.Column="0" Style="{StaticResource CardBorder}">
+        <StackPanel>
+          <TextBlock Text="SERVER" Style="{StaticResource CardCaption}" />
+          <TextBlock x:Name="ServerStateText" Text="—" Style="{StaticResource CardValue}" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="1" Style="{StaticResource CardBorder}">
+        <StackPanel>
+          <TextBlock Text="ONLINE BOTS" Style="{StaticResource CardCaption}" />
+          <TextBlock x:Name="OnlineText" Text="0" Style="{StaticResource CardValue}" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="2" Style="{StaticResource CardBorder}">
+        <StackPanel>
+          <TextBlock Text="ALBION" Style="{StaticResource CardCaption}" Foreground="{StaticResource Alb}" />
+          <TextBlock x:Name="AlbionText" Text="0 ROSTER&#x0a;0 ONLINE" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" />
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="GrowAlbion1" Content="+ Lv.1" Style="{StaticResource FlatButton}" Padding="12,3" Margin="0,0,4,0" />
+            <Button x:Name="GrowAlbion50" Content="+ Lv.50" Style="{StaticResource FlatButton}" Padding="12,3" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="3" Style="{StaticResource CardBorder}">
+        <StackPanel>
+          <TextBlock Text="MIDGARD" Style="{StaticResource CardCaption}" Foreground="{StaticResource Mid}" />
+          <TextBlock x:Name="MidgardText" Text="0 ROSTER&#x0a;0 ONLINE" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" />
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="GrowMidgard1" Content="+ Lv.1" Style="{StaticResource FlatButton}" Padding="12,3" Margin="0,0,4,0" />
+            <Button x:Name="GrowMidgard50" Content="+ Lv.50" Style="{StaticResource FlatButton}" Padding="12,3" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="4" Style="{StaticResource CardBorder}">
+        <StackPanel>
+          <TextBlock Text="HIBERNIA" Style="{StaticResource CardCaption}" Foreground="{StaticResource Hib}" />
+          <TextBlock x:Name="HiberniaText" Text="0 ROSTER&#x0a;0 ONLINE" FontSize="13" FontWeight="SemiBold" Margin="0,4,0,6" />
+          <StackPanel Orientation="Horizontal">
+            <Button x:Name="GrowHibernia1" Content="+ Lv.1" Style="{StaticResource FlatButton}" Padding="12,3" Margin="0,0,4,0" />
+            <Button x:Name="GrowHibernia50" Content="+ Lv.50" Style="{StaticResource FlatButton}" Padding="12,3" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+
+      <Border Grid.Column="5" Style="{StaticResource CardBorder}" Margin="0">
+        <StackPanel>
+          <TextBlock Text="BOT AI DELAY" Style="{StaticResource CardCaption}" />
+          <TextBlock x:Name="DelayText" Text="—" Style="{StaticResource CardValue}" Margin="0,4,0,0" />
+        </StackPanel>
+      </Border>
+    </Grid>
+
+    <!-- Tabs, in the launcher's order -->
+    <TabControl Grid.Row="2" x:Name="Tabs" Style="{StaticResource TabStrip}">
+
+      <!-- ACTIVE POPULATION -->
+      <TabItem Header="ACTIVE POPULATION">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <ComboBox x:Name="RealmFilter" Width="130" Margin="0,0,8,0" />
+            <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,8,0"
+                     ToolTip="Search name, class, zone or activity" />
+            <Button x:Name="RefreshButton" Content="REFRESH" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
+            <Button x:Name="DeleteBotButton" Content="DELETE CHARACTER…" Style="{StaticResource FlatButton}" Margin="0,0,12,0" IsEnabled="False" />
+            <CheckBox x:Name="OnlineOnlyCheck" Content="ONLINE ONLY" VerticalAlignment="Center" FontWeight="SemiBold"
+                      Foreground="{StaticResource Gold2}"
+                      ToolTip="Show only online bots in the current realm and search results. Uncheck to show all bots." />
+          </StackPanel>
+          <DataGrid Grid.Row="1" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
+            <DataGrid.ContextMenu>
+              <ContextMenu>
+                <MenuItem x:Name="TeleportItem" Header="Teleport to" />
+                <Separator />
+                <MenuItem x:Name="DeleteItem" Header="Delete character forever…" />
+              </ContextMenu>
+            </DataGrid.ContextMenu>
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="140" />
+              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="85"
+                                  ElementStyle="{StaticResource RealmCell}" />
+              <DataGridTextColumn Header="RACE" Binding="{Binding RaceName}" SortMemberPath="RaceName" Width="100" />
+              <DataGridTextColumn Header="GENDER" Binding="{Binding Gender}" SortMemberPath="Gender" Width="72" />
+              <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="115" />
+              <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="52" />
+              <DataGridTextColumn Header="ZONE" Binding="{Binding ZoneName}" SortMemberPath="ZoneName" Width="140" />
+              <DataGridTextColumn Header="TASK LEFT" Binding="{Binding TaskRemaining}" SortMemberPath="TaskSortKey" Width="115" />
+              <DataGridTextColumn Header="ACTIVITY" Binding="{Binding Activity}" SortMemberPath="Activity" Width="*" />
+              <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="85" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+
+      <!-- ACTIVE GROUPS -->
+      <TabItem Header="ACTIVE GROUPS">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" Text="⚔  ACTIVE GROUPS  •  Name (MM:SS) shows the meet-up deadline"
+                     Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,10" />
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBox x:Name="GroupSearch" Style="{StaticResource SearchBox}" Width="340" Margin="0,0,8,0"
+                     ToolTip="Search bot, zone or faction" />
+            <Button x:Name="GroupSearchClear" Content="CLEAR" Style="{StaticResource FlatButton}" Margin="0,0,12,0" />
+            <TextBlock x:Name="GroupSearchStatus" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+          </StackPanel>
+          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="GroupsHost" />
+          </ScrollViewer>
+        </Grid>
+      </TabItem>
+
+      <!-- ACTIVE RVR -->
+      <TabItem Header="ACTIVE RVR">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <Button x:Name="ResetKeepsButton" DockPanel.Dock="Right" Content="Reset Keeps &amp; Relics" Style="{StaticResource GoldButton}"
+                    IsEnabled="False" />
+            <TextBlock Text="ACTIVE RVR — roaming bots and warbands · keeps and relics are in Realm Events"
+                       Style="{StaticResource SectionLabel}" FontSize="12.5" VerticalAlignment="Center" />
+          </DockPanel>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="Filter:" Foreground="{StaticResource Gold2}" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <ComboBox x:Name="RvrRealm" Width="130" Margin="0,0,8,0" />
+            <TextBox x:Name="RvrSearch" Style="{StaticResource SearchBox}" Width="260" Margin="0,0,10,0"
+                     ToolTip="Search RvR name, zone or task" />
+            <TextBlock Text="Click column headings to sort · uses the main Refresh" Style="{StaticResource MutedText}"
+                       VerticalAlignment="Center" />
+          </StackPanel>
+          <DataGrid Grid.Row="2" x:Name="RvrGrid">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="NAME / MEET-UP" Binding="{Binding NameWithMeetUpTimer}" SortMemberPath="NameWithMeetUpTimer" Width="170" />
+              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="85"
+                                  ElementStyle="{StaticResource RealmCell}" />
+              <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="115" />
+              <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="52" />
+              <DataGridTextColumn Header="ZONE" Binding="{Binding ZoneName}" SortMemberPath="ZoneName" Width="140" />
+              <DataGridTextColumn Header="FORMATION" Binding="{Binding RvrFormation}" SortMemberPath="RvrFormation" Width="130" />
+              <DataGridTextColumn Header="PHASE" Binding="{Binding ObjectivePhase}" SortMemberPath="ObjectivePhase" Width="110" />
+              <DataGridTextColumn Header="TASK LEFT" Binding="{Binding TaskRemaining}" SortMemberPath="TaskSortKey" Width="115" />
+              <DataGridTextColumn Header="CURRENT OBJECTIVE" Binding="{Binding Activity}" SortMemberPath="Activity" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+
+      <!-- BATTLEGROUNDS -->
+      <TabItem Header="BATTLEGROUNDS">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,10" />
+          <DataGrid Grid.Row="1" x:Name="BattlegroundGrid">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="BATTLEGROUND" Binding="{Binding Battleground}" Width="150" />
+              <DataGridTextColumn Header="LEVELS" Binding="{Binding Levels}" Width="85" />
+              <DataGridTextColumn Header="CENTRAL KEEP" Binding="{Binding CentralKeep}" Width="170" />
+              <DataGridTextColumn Header="HELD BY" Binding="{Binding HeldBy}" Width="105" />
+              <DataGridTextColumn Header="ALBION BOTS" Binding="{Binding Albion}" Width="105" />
+              <DataGridTextColumn Header="MIDGARD BOTS" Binding="{Binding Midgard}" Width="115" />
+              <DataGridTextColumn Header="HIBERNIA BOTS" Binding="{Binding Hibernia}" Width="115" />
+              <DataGridTextColumn Header="TOTAL INSIDE" Binding="{Binding Total}" Width="105" />
+              <DataGridTextColumn Header="ON THEIR WAY (ALB / MID / HIB)" Binding="{Binding OnTheirWay}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="6,10,6,0" MaxWidth="1100" HorizontalAlignment="Left"
+                     Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this with Battlegrounds % on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
+        </Grid>
+      </TabItem>
+
+      <!-- REALM EVENTS -->
+      <TabItem Header="REALM EVENTS">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="55*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="45*" />
+          </Grid.RowDefinitions>
+          <TextBlock Grid.Row="0" x:Name="EventsUpdated" Style="{StaticResource SectionLabel}" FontSize="12" Margin="2,0,0,8" />
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+            <ComboBox x:Name="EventRealm" Width="120" Margin="0,0,8,0" />
+            <ComboBox x:Name="EventKind" Width="130" Margin="0,0,8,0" />
+            <TextBox x:Name="EventSearch" Style="{StaticResource SearchBox}" Width="240" Margin="0,0,10,0"
+                     ToolTip="Search objective, zone or bot" />
+            <CheckBox x:Name="EventActiveOnly" Content="Active Events" VerticalAlignment="Center" Foreground="{StaticResource Gold2}" Margin="0,0,12,0" />
+            <TextBlock Text="Select an event to inspect its assigned bots below" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
+          </StackPanel>
+          <DataGrid Grid.Row="2" x:Name="EventGrid">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
+              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
+              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
+              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
+                                  ElementStyle="{StaticResource StatusCell}" />
+              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
+              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
+              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
+              <DataGridTextColumn Header="RALLY ATTENDANCE / BATTLE" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
+              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <StackPanel Grid.Row="3" Margin="0,10,0,10">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock Text="Acting realm:" Foreground="{StaticResource Gold2}" VerticalAlignment="Center" Margin="0,0,8,0" />
+              <ComboBox x:Name="EventActingRealm" Width="120" Margin="0,0,10,0" />
+              <Button x:Name="EventStartButton" Content="START EVENT" Style="{StaticResource GoldButton}" Margin="0,0,6,0" MinWidth="130" />
+              <Button x:Name="EventResetButton" Content="RESET COOLDOWN…" Style="{StaticResource GoldButton}" Margin="0,0,6,0" MinWidth="150" />
+              <Button x:Name="EventStopButton" Content="STOP EVENT…" Style="{StaticResource FlatButton}" MinWidth="130" />
+            </StackPanel>
+            <TextBlock x:Name="EventStatus" Style="{StaticResource MutedText}" Margin="2,8,0,0" TextWrapping="Wrap" />
+          </StackPanel>
+          <DataGrid Grid.Row="4" x:Name="EventMembers">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="150" />
+              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="90"
+                                  ElementStyle="{StaticResource RealmCell}" />
+              <DataGridTextColumn Header="GROUP" Binding="{Binding GroupId}" SortMemberPath="GroupId" Width="150" />
+              <DataGridTextColumn Header="ZONE" Binding="{Binding Location}" SortMemberPath="Location" Width="150" />
+              <DataGridTextColumn Header="X" Binding="{Binding X}" SortMemberPath="X" Width="80" />
+              <DataGridTextColumn Header="Y" Binding="{Binding Y}" SortMemberPath="Y" Width="80" />
+              <DataGridTextColumn Header="Z" Binding="{Binding Z}" SortMemberPath="Z" Width="70" />
+              <DataGridTextColumn Header="CURRENT ACTIVITY" Binding="{Binding Activity}" SortMemberPath="Activity" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+
+      <!-- REALM RECORDS -->
+      <TabItem Header="REALM RECORDS">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="110" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <ComboBox x:Name="RecordRealm" Width="120" Margin="0,0,6,0" />
+            <ComboBox x:Name="RecordKind" Width="135" Margin="0,0,6,0" />
+            <ComboBox x:Name="RecordOutcome" Width="175" Margin="0,0,6,0" />
+            <TextBox x:Name="RecordSearch" Style="{StaticResource SearchBox}" Width="240" Margin="0,0,6,0"
+                     ToolTip="Search event or outcome details" />
+            <Button x:Name="RecordRefresh" Content="REFRESH" Style="{StaticResource GoldButton}" Margin="0,0,6,0" />
+            <Button x:Name="RecordDeleteAll" Content="DELETE ALL RECORDS" Style="{StaticResource FlatButton}" />
+          </StackPanel>
+          <DataGrid Grid.Row="1" x:Name="RecordGrid">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="STARTED (LOCAL)" Binding="{Binding Started}" Width="160" />
+              <DataGridTextColumn Header="ENDED (LOCAL)" Binding="{Binding Ended}" Width="160" />
+              <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" Width="115" />
+              <DataGridTextColumn Header="EVENT" Binding="{Binding Name}" Width="*" />
+              <DataGridTextColumn Header="INITIATING REALM" Binding="{Binding Realm}" Width="130" ElementStyle="{StaticResource RealmCell}" />
+              <DataGridTextColumn Header="OUTCOME" Binding="{Binding Outcome}" Width="190" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <TextBox Grid.Row="2" x:Name="RecordDetails" Style="{StaticResource SearchBox}" IsReadOnly="True" AcceptsReturn="True"
+                   TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Margin="0,10,0,0" FontFamily="Consolas" FontSize="12" />
+          <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,0">
+            <Button x:Name="RecordPrevious" Content="Previous" Style="{StaticResource FlatButton}" Margin="0,0,6,0" IsEnabled="False" />
+            <Button x:Name="RecordNext" Content="Next" Style="{StaticResource FlatButton}" Margin="0,0,12,0" IsEnabled="False" />
+            <TextBlock x:Name="RecordStatus" Foreground="{StaticResource Gold2}" FontSize="12" VerticalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </TabItem>
+
+      <!-- OPTIONS -->
+      <TabItem Header="OPTIONS">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12"
+                  Padding="22,16" HorizontalAlignment="Left" MaxWidth="1200">
+            <Grid>
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230" />
+                <ColumnDefinition Width="130" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="40" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Text="OPTIONS" FontSize="15" FontWeight="Bold"
+                         Foreground="{StaticResource Gold2}" VerticalAlignment="Center" />
+
+              <TextBlock Grid.Row="1" Grid.Column="0" Text="YOUR PLAYER XP" Style="{StaticResource OptionName}" />
+              <ComboBox Grid.Row="1" Grid.Column="1" x:Name="PlayerXpRate" Width="110" HorizontalAlignment="Left" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="1" Grid.Column="2" Text="Applies to real player characters only." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="2" Grid.Column="0" Text="AUTONOMOUS BOT XP" Style="{StaticResource OptionName}" />
+              <ComboBox Grid.Row="2" Grid.Column="1" x:Name="BotXpRate" Width="110" HorizontalAlignment="Left" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="2" Grid.Column="2" Text="Applies to persistent player bots only; companion helpers remain XP-neutral." Style="{StaticResource OptionHelp}" />
+
+              <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="MakeMeGm" Content="Make Me a GM" FontWeight="SemiBold"
+                        VerticalAlignment="Center" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Text="Applies to your account at the next server startup. (Mobs will not attack you with /gmstealth on.)" Style="{StaticResource OptionHelp}" />
+
+              <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="RvrAnnouncements" Content="RvR and battleground announcements"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Text="Screen and chat announcements to every realm when frontier or battleground keeps and relics fall, or sieges start." Style="{StaticResource OptionHelp}" />
+
+              <CheckBox Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PveAnnouncements" Content="PvE realm event announcements"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
+              <TextBlock Grid.Row="5" Grid.Column="2" Text="Screen announcements when realm raids form, and to every realm when a final boss (epic dungeons, Summoner's Hall, Darkness Falls) is defeated." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="6" Grid.Column="0" Text="BOT LOGIN FROM LEVEL" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="6" Grid.Column="1" x:Name="LoginMinimumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="1" />
+              <TextBlock Grid.Row="6" Grid.Column="2" Text="Only autonomous bots at or above this level enter the world at login. 1 admits everybody; 50 keeps the others parked." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="7" Grid.Column="0" Text="BOT LOGIN UP TO LEVEL" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="7" Grid.Column="1" x:Name="LoginMaximumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="0" />
+              <TextBlock Grid.Row="7" Grid.Column="2" Text="0 means no upper limit. Bots already online are not logged out by this setting." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="8" Grid.Column="0" Text="BOT STARTUP RAMP (MIN)" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="8" Grid.Column="1" x:Name="StartupRampMinutes" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="15" />
+              <TextBlock Grid.Row="8" Grid.Column="2" Text="Minutes the autonomous bots take to enter the world after a startup: 15 is for 2,000 bots or more, fewer bots (a login level range) enter in less, four minutes at least. 0 means all at once." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="9" Grid.Column="0" Text="AUTONOMOUS BOTS" Style="{StaticResource OptionName}" />
+              <TextBlock Grid.Row="9" Grid.Column="1" x:Name="PopulationState" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="9" Grid.Column="2" Text="Master switch (server property population_enabled): shown here, not changed." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="10" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+                         Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
+            </Grid>
+          </Border>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- BOT GOALS SETTING -->
+      <TabItem Header="BOT GOALS SETTING">
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+          <StackPanel Margin="4,0,0,0" MaxWidth="980" HorizontalAlignment="Left">
+            <TextBlock Text="Bot Goals Setting" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Gold2}" />
+            <TextBlock Margin="0,10,0,14" TextWrapping="Wrap" Foreground="{StaticResource Fg}"
+                       Text="Choose the goal mix for each level bracket. Each row must total 100%.&#x0a;0% disables a goal; 100% selects only that goal. Applies to autonomous gamebots in all three realms." />
+            <Grid x:Name="GoalsGrid" HorizontalAlignment="Left" Margin="0,0,0,14">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="150" />
+                <ColumnDefinition Width="125" />
+                <ColumnDefinition Width="125" />
+                <ColumnDefinition Width="125" />
+                <ColumnDefinition Width="140" />
+                <ColumnDefinition Width="190" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+              </Grid.RowDefinitions>
+            </Grid>
+            <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                       Text="Levels 1–19 cannot do RvR. Saved settings replace forced PvE after RvR, allowing back-to-back RvR.&#x0a;Battlegrounds % sends bots to the battleground of their level: Abermenai 15–19, Thidranki 20–24, Murdaigean 25–29,&#x0a;Caledonia 30–35. Bots outside those levels (1–14 and 36–49) do solo or group PvE with that share instead. Level 50 cannot.&#x0a;Percentages are population targets, not exact head counts at every moment. Existing allowed tasks finish normally.&#x0a;Group-only bots wait for a complete eight-member role roster; they never fall back to a 0% goal.&#x0a;Normal training, selling, recovery and town breaks remain. Player characters and /spawn companions are unchanged." />
+            <StackPanel Orientation="Horizontal" Margin="0,16,0,10">
+              <Button x:Name="GoalsSave" Content="Save settings" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
+              <Button x:Name="GoalsUndo" Content="Undo edits" Style="{StaticResource FlatButton}" Margin="0,0,8,0" />
+              <Button x:Name="GoalsDefaults" Content="Restore defaults" Style="{StaticResource FlatButton}" />
+            </StackPanel>
+            <TextBlock x:Name="GoalsStatus" TextWrapping="Wrap" Foreground="{StaticResource Gold2}" />
+          </StackPanel>
+        </ScrollViewer>
+      </TabItem>
+
+      <!-- REALM EXCHANGE -->
+      <TabItem Header="REALM EXCHANGE">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <DockPanel Grid.Row="0" Margin="0,0,0,10">
+            <Button x:Name="ExchangeRefresh" DockPanel.Dock="Right" Content="REFRESH REALM EXCHANGE" Style="{StaticResource GoldButton}" Margin="6,0,0,0" />
+            <Button x:Name="ExchangeSales" DockPanel.Dock="Right" Content="50 MOST RECENTLY SOLD" Style="{StaticResource GoldButton}" />
+            <TextBlock Text="✦  THE REALM EXCHANGE  ✦    Camelot • Jordheim • Tir na Nog" Style="{StaticResource SectionLabel}" FontSize="13"
+                       VerticalAlignment="Center" />
+          </DockPanel>
+          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBox x:Name="ExchangeSearch" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,10,0"
+                     ToolTip="Search item, seller or state" />
+            <Button x:Name="ExchangeAlbion" Content="Albion" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
+            <Button x:Name="ExchangeMidgard" Content="Midgard" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
+            <Button x:Name="ExchangeHibernia" Content="Hibernia" Style="{StaticResource FlatButton}" Margin="0,0,12,0" />
+            <TextBlock Text="Listings expire after 24h • startup/manual refresh only" Style="{StaticResource MutedText}" VerticalAlignment="Center" FontStyle="Italic" />
+          </StackPanel>
+          <DataGrid Grid.Row="2" x:Name="ExchangeGrid">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="ITEM" Binding="{Binding ItemName}" SortMemberPath="ItemName" Width="*" />
+              <DataGridTextColumn Header="SELLER" Binding="{Binding Seller}" SortMemberPath="Seller" Width="160" />
+              <DataGridTextColumn Header="LEVEL" Binding="{Binding ItemLevel}" SortMemberPath="ItemLevel" Width="70" />
+              <DataGridTextColumn Header="QTY" Binding="{Binding Quantity}" SortMemberPath="Quantity" Width="60" />
+              <DataGridTextColumn Header="SALE TYPE" Binding="{Binding CurrentBid}" SortMemberPath="CurrentBid" Width="115" />
+              <DataGridTextColumn Header="PRICE" Binding="{Binding Buyout}" SortMemberPath="BuyoutCopper" Width="130" />
+              <DataGridTextColumn Header="EXPIRES / REMAINING" Binding="{Binding Expires}" SortMemberPath="Expires" Width="230" />
+              <DataGridTextColumn Header="REALM" Binding="{Binding State}" SortMemberPath="State" Width="95" />
+            </DataGrid.Columns>
+          </DataGrid>
+        </Grid>
+      </TabItem>
+
+      <!-- SERVER LOG: the console log the launcher keeps -->
+      <TabItem Header="SERVER LOG">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBox x:Name="LogFilter" Style="{StaticResource SearchBox}" Width="300" />
+            <Button x:Name="LogAll" Content="All" Style="{StaticResource FlatButton}" Margin="10,0,4,0" />
+            <Button x:Name="LogRvr" Content="RvR" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
+            <Button x:Name="LogErrors" Content="Errors" Style="{StaticResource FlatButton}" />
+            <TextBlock x:Name="LogCount" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="14,0,0,0" />
+          </StackPanel>
+          <Border Grid.Row="1" Background="#080B10" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="12,10">
+            <RichTextBox x:Name="LogBox" Background="Transparent" BorderThickness="0" IsReadOnly="True" Foreground="#A9B4C4"
+                         FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
+          </Border>
+        </Grid>
+      </TabItem>
+    </TabControl>
+
+    <!-- Footer -->
+    <Grid Grid.Row="3" Margin="0,10,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Column="0" x:Name="FooterText" Foreground="{StaticResource Muted}" FontSize="11.5" VerticalAlignment="Center"
+                 TextTrimming="CharacterEllipsis" />
+      <TextBlock Grid.Column="1" Text="Auto-refresh in" Foreground="{StaticResource Muted}" FontSize="11.5" VerticalAlignment="Center" Margin="12,0,6,0" />
+      <TextBlock Grid.Column="2" x:Name="CountdownText" Text="5:00" Foreground="{StaticResource Gold2}" FontWeight="SemiBold" FontSize="11.5"
+                 VerticalAlignment="Center" Margin="0,0,14,0" />
+      <Button Grid.Column="3" x:Name="DeleteAllButton" Content="DELETE ALL BOTS…" Style="{StaticResource FlatButton}" IsEnabled="False" />
+    </Grid>
+  </Grid>
+</Window>

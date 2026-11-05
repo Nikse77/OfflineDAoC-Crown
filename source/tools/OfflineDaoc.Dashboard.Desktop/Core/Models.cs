@@ -1,0 +1,210 @@
+using System.ComponentModel;
+using DOL.GS;
+using OfflineDaoc.Launcher;
+
+namespace OfflineDaoc.Dashboard.Desktop;
+
+/// <summary>
+/// One character of the roster, as the launcher shows it. The task clocks are display-only: they are
+/// recomputed from the published deadlines every second and never contact the server.
+/// </summary>
+internal sealed class BotRow : INotifyPropertyChanged
+{
+    public BotRow(long? botId, string name, string realm, string raceName, string gender, string className, int level,
+        string zoneName, string activity, bool isOnline, bool canDelete, bool deletionQueued,
+        string groupId, string groupPhase, string groupGoal, string groupStatus,
+        string objectiveKind, string objectiveAssignmentId, string objectiveAssignedUtc, string objectivePhase)
+    {
+        BotId = botId;
+        Name = name;
+        Realm = realm;
+        RaceName = raceName;
+        Gender = gender;
+        ClassName = className;
+        Level = level;
+        ZoneName = zoneName;
+        Activity = activity;
+        IsOnline = isOnline;
+        CanDelete = canDelete;
+        DeletionQueued = deletionQueued;
+        GroupId = groupId;
+        GroupPhase = groupPhase;
+        GroupGoal = groupGoal;
+        GroupStatus = groupStatus;
+        ObjectiveKind = objectiveKind;
+        ObjectiveAssignmentId = objectiveAssignmentId;
+        ObjectiveAssignedUtc = objectiveAssignedUtc;
+        ObjectivePhase = objectivePhase;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
+    public long? BotId { get; }
+    public string Name { get; }
+    public string Realm { get; }
+    public string RaceName { get; }
+    public string Gender { get; }
+    public string ClassName { get; }
+    public int Level { get; }
+    public string ZoneName { get; }
+    public string Activity { get; }
+    public bool IsOnline { get; }
+    public bool CanDelete { get; }
+    public bool DeletionQueued { get; }
+    public string GroupId { get; }
+    public string GroupPhase { get; }
+    public string GroupGoal { get; }
+    public string GroupStatus { get; }
+    public string ObjectiveKind { get; }
+    public string ObjectiveAssignmentId { get; }
+    public string ObjectiveAssignedUtc { get; }
+    public string ObjectivePhase { get; }
+
+    public string ObjectiveExpiresUtc { get; init; } = string.Empty;
+    public bool HasGroupTaskClock { get; init; }
+    public bool TaskTimerPaused { get; init; }
+    public long TaskRemainingMilliseconds { get; init; }
+    public string GroupTaskExpiresUtc { get; init; } = string.Empty;
+    public string MeetUpDeadlineUtc { get; init; } = string.Empty;
+    public string GroupLeaderName { get; init; } = string.Empty;
+    public string GroupRendezvousName { get; init; } = string.Empty;
+    public string GroupPullerName { get; init; } = string.Empty;
+    public string GroupRole { get; init; } = string.Empty;
+
+    public long? AssemblyRemainingMilliseconds => IsOnline &&
+        GroupPhase is "Leader staging" or "Meeting up"
+            ? TaskTimerDisplay.Remaining(MeetUpDeadlineUtc, DateTime.UtcNow) : null;
+
+    public long? RemainingMilliseconds => !IsOnline || DeletionQueued || GroupPhase == "Player-led" ? null :
+        AssemblyRemainingMilliseconds ?? (HasGroupTaskClock && TaskTimerPaused
+            ? TaskRemainingMilliseconds
+            : TaskTimerDisplay.Remaining(HasGroupTaskClock ? GroupTaskExpiresUtc : ObjectiveExpiresUtc, DateTime.UtcNow));
+
+    public string TaskRemaining => !IsOnline ? "Offline" : GroupPhase == "Player-led" ? "Player-led" :
+        GroupPhase == "Leader staging" && AssemblyRemainingMilliseconds is long staging
+            ? TaskTimerDisplay.Format(staging) + " (staging)" :
+        GroupPhase == "Meeting up" && AssemblyRemainingMilliseconds is long meetup
+            ? TaskTimerDisplay.Format(meetup) + " (meetup)" :
+        ObjectiveAssignmentId.StartsWith("between-pve-services-", StringComparison.Ordinal)
+            ? "Town " + TaskTimerDisplay.Format(RemainingMilliseconds ?? 0) :
+        RemainingMilliseconds is long remaining
+            ? TaskTimerDisplay.Format(remaining) + (HasGroupTaskClock && TaskTimerPaused ? " (paused)" : string.Empty) : "—";
+
+    /// <summary>What the "task left" column sorts by: bots without a deadline go last.</summary>
+    public long TaskSortKey => RemainingMilliseconds ?? long.MaxValue;
+
+    public string GroupTimerText => GroupPhase switch
+    {
+        "Leader staging" => "LEADER STAGING: " + TaskTimerDisplay.Format(AssemblyRemainingMilliseconds ?? 0),
+        "Meeting up" => "MEETUP LEFT: " + TaskTimerDisplay.Format(AssemblyRemainingMilliseconds ?? 0),
+        _ => "TASK LEFT: " + TaskRemaining,
+    };
+
+    public string NameWithMeetUpTimer => IsOnline && GroupPhase == "Meeting up" &&
+        TaskTimerDisplay.Remaining(MeetUpDeadlineUtc, DateTime.UtcNow) is long remaining
+            ? $"{Name} ({TaskTimerDisplay.Format(remaining)})" : Name;
+
+    public string State => DeletionQueued ? "Deleting…" : IsOnline ? "Online" : "Offline";
+    public string RvrFormation => GroupId.Length > 0 ? $"Warband {GroupId}" : "Solo roamer";
+
+    /// <summary>Tells the grids that the clocks moved. Cells that are not on screen have no listener.</summary>
+    public void TickClocks()
+    {
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(TaskRemaining)));
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NameWithMeetUpTimer)));
+    }
+}
+
+internal sealed record GroupRow(string GroupId, string Realm, string Phase, string SharedGoal, string Status,
+    string LeaderName, string RendezvousName, string PullerName, List<BotRow> Members);
+
+/// <summary>The group description a bot publishes in its itinerary (<c>offline-group-v1:</c> + JSON).</summary>
+internal sealed class GroupMetadata
+{
+    public string GroupId { get; set; } = string.Empty;
+    public string Phase { get; set; } = string.Empty;
+    public string SharedGoal { get; set; } = string.Empty;
+    public string Status { get; set; } = string.Empty;
+    public bool HasTaskClock { get; set; }
+    public bool TaskTimerPaused { get; set; }
+    public long TaskRemainingMilliseconds { get; set; }
+    public string TaskExpiresUtc { get; set; } = string.Empty;
+    public string MeetUpDeadlineUtc { get; set; } = string.Empty;
+    public string LeaderName { get; set; } = string.Empty;
+    public string RendezvousName { get; set; } = string.Empty;
+    public string PullerName { get; set; } = string.Empty;
+    public string MemberRole { get; set; } = string.Empty;
+}
+
+internal sealed record LiveBotStatus(long BotId, int Level, string ZoneName, string Activity,
+    string CurrentGoal, string TargetName, string TravelDestination, string ObjectiveProgress,
+    bool IsAlive, string ItineraryJson, string ObjectiveKind, string ObjectiveAssignmentId,
+    string ObjectiveAssignedUtc, string ObjectivePhase, string ObjectiveExpiresUtc);
+
+internal sealed record LiveBotSnapshot(DateTime UpdatedUtc, bool Running, string RequestId, List<LiveBotStatus> Bots);
+
+internal sealed record RvrObjective(string Kind, string Name, string Owner, string State, string Location, string Carrier,
+    string Forces, string Id = "", long CooldownMilliseconds = 0, bool IsCatalogOnly = false,
+    long PhaseRemainingMilliseconds = 0, string Phase = "")
+{
+    // Countdown reaching zero does not end an event: arrivals, landing and
+    // interior staging can still be in progress. Older keep/relic snapshots
+    // provide State rather than Phase, so recognize their published states too.
+    public bool IsActiveEvent => !IsCatalogOnly && !IsProtectedPortal &&
+        (Phase is "Muster" or "Staging" or "Waiting" or "Battle" ||
+         State.StartsWith("Raid rally", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("Keep siege rally", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("Relic siege rally", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("SIEGE", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("RAID —", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("ESCORT", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("DROPPED", StringComparison.OrdinalIgnoreCase) ||
+         State.StartsWith("Under attack", StringComparison.OrdinalIgnoreCase));
+
+    public string Marker => Kind == "Dragon" ? "◆ DRAGON" : Kind == "Epic dungeon" ? "◆ DUNGEON" : Kind == "Neutral raid" ? "◆ NEUTRAL RAID"
+        : Kind == "Relic" ? "◆ RELIC" : Kind == "Relic keep" ? "▣ RELIC KEEP" : "▣ KEEP";
+
+    // Compatibility with the last-known JSON generated by older servers.
+    // Current publishers filter by the authoritative server keep flag.
+    public bool IsProtectedPortal => Kind.Equals("Portal keep", StringComparison.OrdinalIgnoreCase) ||
+        Name.EndsWith("Portal Keep", StringComparison.OrdinalIgnoreCase);
+}
+
+internal sealed record EventParticipant(string EventId, string GroupId, string Name, string Realm, string Location,
+    string Activity, int X, int Y, int Z);
+
+internal sealed record BattlegroundStatus(string Name, int MinLevel, int MaxLevel, string CentralKeep, string Owner,
+    int AlbionInside, int MidgardInside, int HiberniaInside, int AlbionTravelling, int MidgardTravelling,
+    int HiberniaTravelling, int Monsters);
+
+internal sealed record RvrWorldSnapshot(DateTime UpdatedUtc, bool Running, List<RvrObjective> Objectives,
+    List<EventParticipant>? Participants = null, List<BattlegroundStatus>? Battlegrounds = null);
+
+internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, List<GroupRow> Groups,
+    int Active, double ServerMemoryMb, BotAiDelayReport? BotAiDelay, double PlayerXpRate, double BotXpRate,
+    bool MakeMeGm = false, RvrWorldSnapshot? RvrWorld = null, bool RvrAnnouncements = true, bool PveAnnouncements = true,
+    int LoginMinimumLevel = 1, int LoginMaximumLevel = 0, int StartupRampMinutes = 15, bool PopulationEnabled = false);
+
+internal sealed record AuctionRow(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid,
+    string Buyout, long BuyoutCopper, string Expires, string State);
+
+internal sealed record SaleRow(string Sold, string Realm, string ItemName, int Quantity, string Seller, string Buyer, string Price);
+
+/// <summary>The "BATTLEGROUNDS" tab rows, exactly as the launcher builds them.</summary>
+internal sealed record BattlegroundRow(string Battleground, string Levels, string CentralKeep, string HeldBy,
+    int Albion, int Midgard, int Hibernia, int Total, string OnTheirWay);
+
+/// <summary>The "REALM RECORDS" tab rows.</summary>
+internal sealed record EventRecordRow(RealmEventRecord Record)
+{
+    private static string Local(string value) =>
+        DateTimeOffset.TryParse(value, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AssumeUniversal, out var time) ? time.ToLocalTime().ToString("g") : "Unknown / not ended";
+
+    public string Started => Local(Record.StartedUtc);
+    public string Ended => Local(Record.EndedUtc);
+    public string Name => Record.Name;
+    public string Kind => Record.Kind;
+    public string Realm => Record.Realm;
+    public string Outcome => Record.Outcome;
+}
