@@ -30,8 +30,6 @@ dotnet test Tests/Tests.csproj --filter "FullyQualifiedName~UT_SessionIdAllocato
 # Run tests matching a pattern
 dotnet test Tests/Tests.csproj --filter "FullyQualifiedName~UT_CharacterStat"
 
-# Docker (local dev with MariaDB)
-docker-compose up
 ```
 
 ## Solution Structure
