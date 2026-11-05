@@ -130,7 +130,7 @@ public partial class MainWindow
             .ThenBy(o => o.Owner).ThenBy(o => o.Kind).ThenBy(o => o.Name)
             .Select(o => new EventView(o, EventElapsedMilliseconds))
             .ToList();
-        EventGrid.ItemsSource = _shownEvents;
+        SetGridItems(EventGrid, _shownEvents);
         if (!string.IsNullOrEmpty(selected))
         {
             EventView? again = _shownEvents.FirstOrDefault(view => view.Id == selected);
@@ -144,8 +144,8 @@ public partial class MainWindow
     {
         if (EventMembers == null) return;
         var selected = EventGrid.SelectedItem as EventView;
-        EventMembers.ItemsSource = _rvrWorld?.Participants?.Where(p => p.EventId == selected?.Id)
-            .OrderBy(p => p.Realm).ThenBy(p => p.GroupId).ThenBy(p => p.Name).ToList();
+        SetGridItems(EventMembers, _rvrWorld?.Participants?.Where(p => p.EventId == selected?.Id)
+            .OrderBy(p => p.Realm).ThenBy(p => p.GroupId).ThenBy(p => p.Name).ToList());
         bool enabled = !_eventRequestPending && _rvrServerRunning && selected?.Objective.IsCatalogOnly == false &&
                        selected.Objective.Kind != "Relic" && !string.IsNullOrEmpty(selected.Id);
         EventStartButton.IsEnabled = enabled;

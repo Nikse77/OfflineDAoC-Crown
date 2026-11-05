@@ -83,7 +83,7 @@ public partial class MainWindow
                 return;
             }
 
-            RecordGrid.ItemsSource = result.Rows.Select(r => new EventRecordRow(r)).ToList();
+            SetGridItems(RecordGrid, result.Rows.Select(r => new EventRecordRow(r)).ToList());
             RecordDetails.Text = result.Rows.Count == 0
                 ? "No matching records. Older events may have incomplete evidence; interrupted is not a defeat."
                 : result.Rows[0].Details;

@@ -2,7 +2,7 @@
         Icon="app.ico"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Offline DAoC · World Dashboard"
+        Title="OFFLINE DAoC - CROWN"
         Height="900" Width="1500" MinHeight="620" MinWidth="1100"
         WindowStartupLocation="CenterScreen"
         Background="{StaticResource WindowBrush}"
@@ -39,8 +39,68 @@
       </Style.Triggers>
     </Style>
 
+    <!-- A row takes its realm's background, the colour of that realm's Active Groups card headings. -->
+    <Style x:Key="RealmRowStyle" TargetType="DataGridRow">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Realm}" Value="Albion">
+          <Setter Property="Background" Value="{StaticResource AlbRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Realm}" Value="Midgard">
+          <Setter Property="Background" Value="{StaticResource MidRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Realm}" Value="Hibernia">
+          <Setter Property="Background" Value="{StaticResource HibRow}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- The same for an event, by the realm that owns it. -->
+    <Style x:Key="EventRowStyle" TargetType="DataGridRow">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding Owner}" Value="Albion">
+          <Setter Property="Background" Value="{StaticResource AlbRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Owner}" Value="Midgard">
+          <Setter Property="Background" Value="{StaticResource MidRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding Owner}" Value="Hibernia">
+          <Setter Property="Background" Value="{StaticResource HibRow}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- A battleground row takes the colour of the realm that holds its central keep. -->
+    <Style x:Key="HolderRowStyle" TargetType="DataGridRow">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Albion">
+          <Setter Property="Background" Value="{StaticResource AlbRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Midgard">
+          <Setter Property="Background" Value="{StaticResource MidRow}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Hibernia">
+          <Setter Property="Background" Value="{StaticResource HibRow}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
+    <!-- The holder of a battleground's central keep, coloured like the realm names. -->
+    <Style x:Key="HeldByCell" TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Albion">
+          <Setter Property="Foreground" Value="{StaticResource Alb}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Midgard">
+          <Setter Property="Foreground" Value="{StaticResource Mid}" />
+        </DataTrigger>
+        <DataTrigger Binding="{Binding HeldBy}" Value="Hibernia">
+          <Setter Property="Foreground" Value="{StaticResource Hib}" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
     <!-- A character that is not online is shown dimmed. -->
-    <Style x:Key="BotRowStyle" TargetType="DataGridRow">
+    <Style x:Key="BotRowStyle" TargetType="DataGridRow" BasedOn="{StaticResource RealmRowStyle}">
       <Setter Property="ToolTip" Value="{Binding Activity}" />
       <Style.Triggers>
         <DataTrigger Binding="{Binding IsOnline}" Value="False">
@@ -98,10 +158,23 @@
       <RowDefinition Height="Auto" />
     </Grid.RowDefinitions>
 
-    <!-- Header: title, edition, server and client buttons -->
+    <!-- Logo on the left, as tall as the title and the cards together; the right side keeps the old header and cards. -->
     <Grid Grid.Row="0" Margin="0,0,0,12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <!-- Its height follows the right side, so the logo can never make the window taller. -->
+      <Image Grid.Column="0" Source="logo.png" VerticalAlignment="Top" Stretch="Uniform" Margin="0,0,16,0"
+             Height="{Binding ActualHeight, ElementName=HeaderSide}"
+             RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" />
+      <!-- Top, not stretched: its height must be that of its content, or the logo and the row chase each other. -->
+      <StackPanel Grid.Column="1" x:Name="HeaderSide" VerticalAlignment="Top">
+
+    <!-- Header: title, edition, server and client buttons -->
+    <Grid Margin="0,0,0,12">
       <StackPanel VerticalAlignment="Bottom" HorizontalAlignment="Left">
-        <TextBlock Text="OFFLINE DAoC" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TitleBrush}" />
+        <TextBlock Text="OFFLINE DAoC - CROWN" FontSize="26" FontWeight="Bold" Foreground="{StaticResource TitleBrush}" />
         <TextBlock Text="CLASSIC + SHROUDED ISLES  •  PLAY ALONE OR ADVENTURE WITH LIVING PLAYER BOTS" FontSize="10.5"
                    Foreground="{StaticResource Gold}" FontWeight="SemiBold" />
         <TextBlock x:Name="VersionText" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Gold2}" Margin="0,2,0,0" />
@@ -114,7 +187,7 @@
     </Grid>
 
     <!-- Cards -->
-    <Grid Grid.Row="1" Margin="0,0,0,12">
+    <Grid>
       <Grid.ColumnDefinitions>
         <ColumnDefinition Width="16*" />
         <ColumnDefinition Width="13*" />
@@ -179,6 +252,9 @@
       </Border>
     </Grid>
 
+      </StackPanel>
+    </Grid>
+
     <!-- Tabs, in the launcher's order -->
     <TabControl Grid.Row="2" x:Name="Tabs" Style="{StaticResource TabStrip}">
 
@@ -202,9 +278,7 @@
           <DataGrid Grid.Row="1" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
             <DataGrid.ContextMenu>
               <ContextMenu>
-                <MenuItem x:Name="TeleportItem" Header="Teleport to" />
-                <Separator />
-                <MenuItem x:Name="DeleteItem" Header="Delete character forever…" />
+                <MenuItem x:Name="TeleportItem" Header="Teleport to" ToolTipService.ShowOnDisabled="True" />
               </ContextMenu>
             </DataGrid.ContextMenu>
             <DataGrid.Columns>
@@ -268,7 +342,7 @@
             <TextBlock Text="Click column headings to sort · uses the main Refresh" Style="{StaticResource MutedText}"
                        VerticalAlignment="Center" />
           </StackPanel>
-          <DataGrid Grid.Row="2" x:Name="RvrGrid">
+          <DataGrid Grid.Row="2" x:Name="RvrGrid" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="NAME / MEET-UP" Binding="{Binding NameWithMeetUpTimer}" SortMemberPath="NameWithMeetUpTimer" Width="170" />
               <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="85"
@@ -285,30 +359,76 @@
         </Grid>
       </TabItem>
 
-      <!-- BATTLEGROUNDS -->
-      <TabItem Header="BATTLEGROUNDS">
+      <!-- FRONTIERS: battlegrounds, keeps with their claims, realm points ranking -->
+      <TabItem Header="FRONTIERS">
         <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-          </Grid.RowDefinitions>
-          <TextBlock Grid.Row="0" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,10" />
-          <DataGrid Grid.Row="1" x:Name="BattlegroundGrid">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="BATTLEGROUND" Binding="{Binding Battleground}" Width="150" />
-              <DataGridTextColumn Header="LEVELS" Binding="{Binding Levels}" Width="85" />
-              <DataGridTextColumn Header="CENTRAL KEEP" Binding="{Binding CentralKeep}" Width="170" />
-              <DataGridTextColumn Header="HELD BY" Binding="{Binding HeldBy}" Width="105" />
-              <DataGridTextColumn Header="ALBION BOTS" Binding="{Binding Albion}" Width="105" />
-              <DataGridTextColumn Header="MIDGARD BOTS" Binding="{Binding Midgard}" Width="115" />
-              <DataGridTextColumn Header="HIBERNIA BOTS" Binding="{Binding Hibernia}" Width="115" />
-              <DataGridTextColumn Header="TOTAL INSIDE" Binding="{Binding Total}" Width="105" />
-              <DataGridTextColumn Header="ON THEIR WAY (ALB / MID / HIB)" Binding="{Binding OnTheirWay}" Width="*" />
-            </DataGrid.Columns>
-          </DataGrid>
-          <TextBlock Grid.Row="2" Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="6,10,6,0" MaxWidth="1100" HorizontalAlignment="Left"
-                     Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this with Battlegrounds % on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="62*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="38*" />
+          </Grid.ColumnDefinitions>
+
+          <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,8">
+              <TextBlock.ToolTip>
+                <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="520"
+                           Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this with Battlegrounds % on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
+              </TextBlock.ToolTip>
+            </TextBlock>
+            <DataGrid Grid.Row="1" x:Name="BattlegroundGrid" RowHeight="28" MaxHeight="190" RowStyle="{StaticResource HolderRowStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="BATTLEGROUND" Binding="{Binding Battleground}" SortMemberPath="Battleground" Width="125" />
+                <DataGridTextColumn Header="LEVELS" Binding="{Binding Levels}" SortMemberPath="Levels" Width="70" />
+                <DataGridTextColumn Header="CENTRAL KEEP" Binding="{Binding CentralKeep}" SortMemberPath="CentralKeep" Width="150" />
+                <DataGridTextColumn Header="HELD BY" Binding="{Binding HeldBy}" SortMemberPath="HeldBy" Width="85" ElementStyle="{StaticResource HeldByCell}" />
+                <DataGridTextColumn Header="ALBION" Binding="{Binding Albion}" SortMemberPath="Albion" Width="68" />
+                <DataGridTextColumn Header="MIDGARD" Binding="{Binding Midgard}" SortMemberPath="Midgard" Width="78" />
+                <DataGridTextColumn Header="HIBERNIA" Binding="{Binding Hibernia}" SortMemberPath="Hibernia" Width="78" />
+                <DataGridTextColumn Header="TOTAL" Binding="{Binding Total}" SortMemberPath="Total" Width="62" />
+                <DataGridTextColumn Header="ON THEIR WAY (A / M / H)" Binding="{Binding OnTheirWay}" Width="*" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Grid.Row="2" Text="KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
+                       FontSize="12.5" Margin="2,14,0,8" />
+            <DataGrid Grid.Row="3" x:Name="KeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="KEEP" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="135" />
+                <DataGridTextColumn Header="OWNER" Binding="{Binding Realm}" SortMemberPath="Realm" Width="85"
+                                    ElementStyle="{StaticResource RealmCell}" />
+                <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="48" />
+                <DataGridTextColumn Header="CLAIMED BY" Binding="{Binding ClaimedBy}" SortMemberPath="ClaimedBy" Width="220" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
+
+          <Grid Grid.Column="2">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" x:Name="LeaderSummary" Text="REALM POINTS  ·  TOP 20, PLAYERS AND BOTS" Style="{StaticResource SectionLabel}"
+                       FontSize="12.5" Margin="2,0,0,8" />
+            <DataGrid Grid.Row="1" x:Name="LeaderGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
+                <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80"
+                                    ElementStyle="{StaticResource RealmCell}" />
+                <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" SortMemberPath="Kind" Width="60" />
+                <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="100" />
+                <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="44" />
+                <DataGridTextColumn Header="RANK" Binding="{Binding RealmRank}" SortMemberPath="RealmPoints" Width="54" />
+                <DataGridTextColumn Header="REALM POINTS" Binding="{Binding RealmPoints, StringFormat=N0}" SortMemberPath="RealmPoints" Width="105" />
+              </DataGrid.Columns>
+            </DataGrid>
+          </Grid>
         </Grid>
       </TabItem>
 
@@ -331,7 +451,7 @@
             <CheckBox x:Name="EventActiveOnly" Content="Active Events" VerticalAlignment="Center" Foreground="{StaticResource Gold2}" Margin="0,0,12,0" />
             <TextBlock Text="Select an event to inspect its assigned bots below" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
           </StackPanel>
-          <DataGrid Grid.Row="2" x:Name="EventGrid">
+          <DataGrid Grid.Row="2" x:Name="EventGrid" RowStyle="{StaticResource EventRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
               <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
@@ -355,7 +475,7 @@
             </StackPanel>
             <TextBlock x:Name="EventStatus" Style="{StaticResource MutedText}" Margin="2,8,0,0" TextWrapping="Wrap" />
           </StackPanel>
-          <DataGrid Grid.Row="4" x:Name="EventMembers">
+          <DataGrid Grid.Row="4" x:Name="EventMembers" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="150" />
               <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="90"
@@ -389,7 +509,7 @@
             <Button x:Name="RecordRefresh" Content="REFRESH" Style="{StaticResource GoldButton}" Margin="0,0,6,0" />
             <Button x:Name="RecordDeleteAll" Content="DELETE ALL RECORDS" Style="{StaticResource FlatButton}" />
           </StackPanel>
-          <DataGrid Grid.Row="1" x:Name="RecordGrid">
+          <DataGrid Grid.Row="1" x:Name="RecordGrid" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="STARTED (LOCAL)" Binding="{Binding Started}" Width="160" />
               <DataGridTextColumn Header="ENDED (LOCAL)" Binding="{Binding Ended}" Width="160" />

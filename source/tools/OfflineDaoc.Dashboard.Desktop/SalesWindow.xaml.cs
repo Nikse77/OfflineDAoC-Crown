@@ -48,7 +48,7 @@ public partial class SalesWindow : Window
     {
         string selected = RealmBox.SelectedItem?.ToString() ?? "All realms";
         List<SaleRow> visible = _rows.Where(row => selected == "All realms" || row.Realm == selected).ToList();
-        SalesGrid.ItemsSource = visible;
+        MainWindow.SetGridItems(SalesGrid, visible);
         StatusText.Text = _rows.Count == 0
             ? "No completed sales recorded yet. Tracking begins with the updated server; earlier trades cannot be reconstructed."
             : $"Showing {visible.Count} of the latest {_rows.Count} recorded sales across all realms. Refresh reads history only; no automatic polling.";

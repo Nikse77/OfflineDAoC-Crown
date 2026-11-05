@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         _client = new ClientLauncher(install);
 
         InitializeComponent();
-        Title = "Offline DAoC — Classic + Shrouded Isles";
+        Title = "OFFLINE DAoC - CROWN";
         VersionText.Text = VersionLabel();
 
         SetUpPopulation();
@@ -103,7 +103,7 @@ public partial class MainWindow : Window
                 "--tab=population" => TabPopulation,
                 "--tab=groups" => TabGroups,
                 "--tab=rvr" => TabRvr,
-                "--tab=battlegrounds" => TabBattlegrounds,
+                "--tab=battlegrounds" or "--tab=frontiers" => TabBattlegrounds,
                 "--tab=events" => TabEvents,
                 "--tab=records" => TabRecords,
                 "--tab=options" => TabOptions,
@@ -137,6 +137,23 @@ public partial class MainWindow : Window
     }
 
     private Brush Res(string key) => (Brush)FindResource(key);
+
+    /// <summary>
+    /// Replaces a table's rows and keeps the sort the person chose by clicking a column heading: assigning a new
+    /// ItemsSource drops the sort, so every refresh used to bring the default order back.
+    /// </summary>
+    internal static void SetGridItems(DataGrid grid, System.Collections.IEnumerable? items)
+    {
+        var sorts = grid.Items.SortDescriptions.ToList();
+        var directions = grid.Columns.Select(column => (column, column.SortDirection)).ToList();
+        grid.ItemsSource = items;
+        if (sorts.Count == 0) return;
+        grid.Items.SortDescriptions.Clear();
+        foreach (System.ComponentModel.SortDescription sort in sorts)
+            grid.Items.SortDescriptions.Add(sort);
+        foreach (var (column, direction) in directions)
+            column.SortDirection = direction;
+    }
 
     private void SetFooter(string text) => FooterText.Text = text;
 
@@ -193,6 +210,8 @@ public partial class MainWindow : Window
             _rvrWorld = snapshot.RvrWorld;
             _rvrServerRunning = snapshot.ServerState.Equals("Running", StringComparison.OrdinalIgnoreCase);
             ShowBattlegrounds(_rvrWorld?.Battlegrounds, _rvrServerRunning);
+            ShowKeeps(snapshot.Keeps);
+            ShowLeaders(snapshot.Leaders);
 
             bool snapshotStarting = snapshot.ServerState.Equals("Starting", StringComparison.OrdinalIgnoreCase);
             string displayedState = _server.Stopping ? "Stopping…" : snapshotStarting ? "Starting…" : snapshot.ServerState;

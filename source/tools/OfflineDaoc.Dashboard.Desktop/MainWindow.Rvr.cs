@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
-/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Battlegrounds" tab.</summary>
+/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Frontiers" tab (battlegrounds, keeps, realm points).</summary>
 public partial class MainWindow
 {
     private List<BotRow> _shownRvr = [];
@@ -28,11 +28,28 @@ public partial class MainWindow
             // The launcher's table opens sorted by name (its default sort replaces any other order).
             .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        RvrGrid.ItemsSource = _shownRvr;
+        SetGridItems(RvrGrid, _shownRvr);
         RenderRealmEvents();
         EventsUpdated.Text = _rvrWorld == null
             ? "REALM EVENTS — awaiting the server's first snapshot"
             : $"REALM EVENTS  ·  {(_rvrServerRunning ? DateTime.UtcNow - _rvrWorld.UpdatedUtc > TimeSpan.FromMinutes(6) ? "Old snapshot" : "Snapshot" : "Server stopped — last known state")} {_rvrWorld.UpdatedUtc.ToLocalTime():g}  ·  Red: battle/drop  ·  Purple: relic carrier  ·  Gold: rally";
+    }
+
+    private void ShowKeeps(IReadOnlyList<KeepRow>? keeps)
+    {
+        if (KeepGrid == null) return;
+        SetGridItems(KeepGrid, (keeps ?? [])
+            .OrderBy(keep => keep.Location, StringComparer.OrdinalIgnoreCase).ThenBy(keep => keep.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList());
+    }
+
+    private void ShowLeaders(IReadOnlyList<LeaderRow>? leaders)
+    {
+        if (LeaderGrid == null) return;
+        SetGridItems(LeaderGrid, (leaders ?? []).ToList());
+        LeaderSummary.Text = leaders == null || leaders.Count == 0
+            ? "REALM POINTS  ·  nobody has earned any yet"
+            : $"REALM POINTS  ·  TOP {leaders.Count}, PLAYERS AND BOTS  ·  as last saved";
     }
 
     private void ShowBattlegrounds(IReadOnlyList<BattlegroundStatus>? battlegrounds, bool serverRunning)
@@ -51,7 +68,7 @@ public partial class MainWindow
             string.IsNullOrEmpty(bg.CentralKeep) ? "(none)" : bg.CentralKeep, string.IsNullOrEmpty(bg.Owner) ? "—" : bg.Owner,
             bg.AlbionInside, bg.MidgardInside, bg.HiberniaInside, bg.AlbionInside + bg.MidgardInside + bg.HiberniaInside,
             $"{bg.AlbionTravelling} / {bg.MidgardTravelling} / {bg.HiberniaTravelling}")).ToList();
-        BattlegroundGrid.ItemsSource = rows;
+        SetGridItems(BattlegroundGrid, rows);
         int inside = rows.Sum(row => row.Total);
         int active = rows.Count(row => row.Total > 0);
         BattlegroundSummary.Text = serverRunning

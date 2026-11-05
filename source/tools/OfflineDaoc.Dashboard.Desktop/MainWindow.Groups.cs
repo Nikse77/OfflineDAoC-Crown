@@ -38,12 +38,13 @@ public partial class MainWindow
         return $"{member.NameWithMeetUpTimer}{role}   •   Level {member.Level} {member.ClassName}   •   {member.ZoneName}";
     }
 
-    private static Brush RealmGroupBrush(string realm) => new SolidColorBrush(realm switch
+    // Theme.xaml: the same brushes colour the rows of Active Population and Realm Events.
+    private Brush RealmGroupBrush(string realm) => Res(realm switch
     {
-        "Albion" => Color.FromRgb(76, 42, 35),
-        "Midgard" => Color.FromRgb(37, 54, 75),
-        "Hibernia" => Color.FromRgb(43, 66, 38),
-        _ => Color.FromRgb(61, 54, 43),
+        "Albion" => "AlbRow",
+        "Midgard" => "MidRow",
+        "Hibernia" => "HibRow",
+        _ => "NoRealmRow",
     });
 
     private void RenderActiveGroups()

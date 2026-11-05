@@ -56,11 +56,11 @@ public partial class MainWindow
         if (ExchangeGrid == null) return;
         string search = ExchangeSearch.Text.Trim();
         HighlightExchangeRealm();
-        ExchangeGrid.ItemsSource = _auctions
+        SetGridItems(ExchangeGrid, _auctions
             .Where(row => row.State.Equals(_exchangeRealm, StringComparison.OrdinalIgnoreCase) &&
                           (search.Length == 0 || $"{row.ItemName} {row.Seller} {row.State}".Contains(search, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(row => row.ItemName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            .ToList());
     }
 
     private async Task RefreshRealmExchangeAsync()

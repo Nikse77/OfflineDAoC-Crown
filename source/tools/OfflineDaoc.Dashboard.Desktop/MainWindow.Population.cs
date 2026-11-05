@@ -22,7 +22,6 @@ public partial class MainWindow
         BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
 
         TeleportItem.Click += async (_, _) => await TeleportToSelectedBotAsync();
-        DeleteItem.Click += async (_, _) => await DeleteSelectedBotAsync();
         // A right click has to select the row first, or the menu acts on whatever was selected before.
         BotGrid.PreviewMouseRightButtonDown += (_, e) =>
         {
@@ -37,11 +36,9 @@ public partial class MainWindow
         {
             BotRow? bot = SelectedBot();
             bool canTeleport = bot is { BotId: not null, IsOnline: true, DeletionQueued: false } && _server.IsListening();
-            bool canDelete = bot?.CanDelete == true;
             TeleportItem.IsEnabled = canTeleport;
             TeleportItem.ToolTip = canTeleport ? $"Teleport your logged-in character to {bot!.Name}." : "The server and selected playerbot must both be online.";
-            DeleteItem.IsEnabled = canDelete;
-            if (bot == null || !canTeleport && !canDelete) e.Handled = true;
+            if (bot == null) e.Handled = true;
         };
 
         Wire(GrowAlbion1, 1, "Albion", 1);
@@ -82,7 +79,7 @@ public partial class MainWindow
                                .Contains(search, StringComparison.OrdinalIgnoreCase)))
             .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
-        BotGrid.ItemsSource = _shownBots;
+        SetGridItems(BotGrid, _shownBots);
         BotRow? again = _shownBots.FirstOrDefault(bot => selectedId != null ? bot.BotId == selectedId : bot.Name == selectedName);
         if (again != null && selectedName != null) BotGrid.SelectedItem = again;
     }
