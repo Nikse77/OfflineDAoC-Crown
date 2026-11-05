@@ -6,20 +6,12 @@ Claude Code as `CLAUDE.md`.
 
 ## What this is
 
-Offline DAoC is a single-player DAoC server (OpenDAoC fork, .NET 10, SQLite) with autonomous
-gamebots, companion bots and a Windows launcher. The current release is **0.37**, the first one
-shipped as an **update** to the 0.36 base (0.36 / 0.36b / 0.36c stay the full downloads). It comes in
-three editions:
-- **0.37b:** the custom Hibernian Sluaghbinder class is on.
-- **0.37:** the class is off. The server setting `classes / enable_sluaghbinder` is `False`, and
-  the client is the 0.37b `game.dll` without its two Sluaghbinder patches.
-- **0.37c:** the 0.37b or 0.37 game plus the **new client** (Godot 4, C#) in `new-client\`. Its launcher
-  runs that game's own server, so both clients share one account, bot roster and world. On a 0.37
-  game the launcher starts it with `--custom-class=off` and it offers the classic classes only.
-
-From 0.37 on a version is a game patch (both editions) plus a new-client patch, built by
-`source/tools/make_patch.py` against `source/tools/release-baselines/0.36/` and applied by
-`source/tools/OfflineDaoc.Patcher` (see [release-baselines/README.md](source/tools/release-baselines/README.md)).
+Offline DAoC Crown is a single-player DAoC server (OpenDAoC fork, .NET 10, SQLite) with autonomous
+gamebots, companion bots and a Windows launcher. It continues on its own from the original Offline DAoC
+(`shadowofze/OfflineDAoC`) and takes nothing more from it. There is no release yet: the first one will be **0.1**,
+and this project will have its own release system (not written yet). Releases 0.3 to 0.37c belong to the original
+project. The game comes with the original client and, in `new-client\`, an optional new client (Godot 4, C#) that
+shares the same account, bot roster and world.
 
 ## Layout
 
@@ -30,14 +22,7 @@ From 0.37 on a version is a game patch (both editions) plus a new-client patch, 
 | `source/server/GameServer/bots/autonomous` | Autonomous gamebots: goals, camps, groups, travel, watchdog |
 | `source/tools/OfflineDaoc.Launcher` | Launcher (the in-game version label is `MainForm.DisplayVersion`) |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool (`progress-policy.json` lists the saved-progress tables) |
-| `source/tools/build_release_037.py` | Builds the clean 0.37 reference package from a local install (then `assemble_release_037.py`); `*_036.py` built the 0.36 full downloads |
-| `source/tools/make_patch.py` | Builds the update patches (game + new client, world updates per edition) and their download manifests |
-| `source/tools/OfflineDaoc.Patcher` | The patcher shipped in every patch: checks, backs up, applies files and world updates, rolls back |
-| `source/tools/find_changes_since_release.py` | Lists what changed since a released base (input for the next patch) |
-| `source/tools/build_newclient_037.py` | Builds the 0.37c new-client reference package (`build_newclient_036.py` + `seal_newclient_036.py` made the 0.36c full download) |
-| `source/tools/make_downloaders_037.py` | Makes the downloader zips (`Download-OfflineDAoC-v0.37*.zip`) |
-| `source/tools/smoke_release_037.py` | Starts a package's server and logs in, as a player would |
-| `source/tools/release-world-defaults.json` | The default keep owners, levels and doors every release world starts with |
+| `source/tools/release-world-defaults.json` | The default keep owners, levels and doors a clean world starts with |
 | `source/new-client` | The new client: Godot 4 project (`godot/`), its C# network client and the content pipeline. Converted game content is not in Git. |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |
 | `tools/pet-art` | Art pipeline for the private pet models and skins, pet weapons and spell effects. Each install step has a rollback. |
@@ -55,9 +40,9 @@ In a playable folder:
 - **Protect player data.**
   - Never commit or publish a played database, `account.txt`, logs, bot rosters, backups or
     credentials.
-  - Public packages are built only by `build_release_0xx.py`, which empties every saved-progress
-    table, restores the default world (keeps, doors, relics) and verifies it. No account ships;
-    automatic account creation is on.
+  - Public packages are built only by the project's release system (not written yet), which must empty every
+    saved-progress table (`progress-policy.json`), restore the default world (keeps, doors, relics) and verify it.
+    No account ships; automatic account creation is on.
   - Never ship DXVK (`d3d9.dll`, `dxvk.conf`), diagnostics switches or the new client's
     `dev_mode.txt`.
 - **Keep the owner's gameplay rules.** Preserve these unless the owner asks otherwise:
