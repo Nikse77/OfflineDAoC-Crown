@@ -147,7 +147,7 @@ example `release/v0.36` and `v0.36b`), so older code is always there to compare.
   own.
 - **Raids are still being tuned.** Bot raids have finished Darkness Falls, Summoner's Hall and
   Tuscaran Glacier, but not yet every epic dungeon to its last boss, and no relic has been captured
-  by a bot army yet. See [Known issues](https://github.com/shadowofze/OfflineDAoC/discussions/4).
+  by a bot army yet.
 - **AI-written code can have bugs.** Keep a backup of your save before installing a new build or
   mod. There's no guarantee against regressions.
 - **Licensing:** the original game client is a binary dependency. This repository has the server,
