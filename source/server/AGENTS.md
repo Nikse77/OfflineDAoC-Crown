@@ -1,10 +1,13 @@
 # AGENTS.md - Guidance for AI Agents
 
-This file provides guidance for AI coding agents working in the OpenDAoC-Core-Bots repository.
+This file provides guidance for AI coding agents working in the server folder (`source/server`). The project rules (the owner's
+gameplay rules, the protection of player data, no push until the owner says so) are in the root [AGENTS.md](../../AGENTS.md):
+read it first.
 
 ## Project Overview
 
-OpenDAoC-Core-Bots is a .NET 10.0 Dark Age of Camelot server emulator with player-controlled bot companions. It's a fork of [OpenDAoC-Core](https://github.com/OpenDAoC/OpenDAoC-Core).
+The server of Offline DAoC Crown: a .NET 10 Dark Age of Camelot server emulator for one player, with autonomous gamebots and
+companion bots. It is built on OpenDAoC through the original Offline DAoC project (see [README.md](README.md)).
 
 ## Build Commands
 
