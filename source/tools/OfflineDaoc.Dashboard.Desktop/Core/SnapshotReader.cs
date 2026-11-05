@@ -1,3 +1,4 @@
+using System.Data.SQLite;
 using System.Globalization;
 using System.IO;
 using System.Text.Json;
@@ -156,10 +157,74 @@ internal sealed class SnapshotReader
             makeMeGm = string.Equals(gm.ExecuteScalar()?.ToString(), "true", StringComparison.OrdinalIgnoreCase);
         }
 
+        List<KeepRow> keeps = ReadKeeps(connection);
+        List<LeaderRow> leaders = ReadRealmPointLeaders(connection);
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
-            ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled);
+            ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders);
+    }
+
+    /* ---------------- frontiers: keeps and realm points ---------------- */
+
+    /// <summary>Every keep but the portal keeps (they never change hands), from the rows the server saves at each capture and claim.</summary>
+    private static List<KeepRow> ReadKeeps(SQLiteConnection connection)
+    {
+        var keeps = new List<KeepRow>();
+        if (!Sql.TableExists(connection, "Keep")) return keeps;
+        bool hasRegions = Sql.TableExists(connection, "Regions");
+        using var command = connection.CreateCommand();
+        command.CommandText = $@"SELECT k.Name, k.Region, k.Realm, k.OriginalRealm, k.Level, COALESCE(k.ClaimedGuildName, ''),
+                {(hasRegions ? "COALESCE(r.Description, '')" : "''")}
+            FROM Keep k {(hasRegions ? "LEFT JOIN Regions r ON r.RegionID = k.Region" : string.Empty)}
+            WHERE k.Name NOT LIKE '%Portal Keep'
+            ORDER BY k.Name";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            int region = reader.GetInt32(1);
+            string description = reader.GetString(6);
+            // The three home regions are the realms' frontiers; the others are the battlegrounds and Cathal Valley.
+            string location = region is 1 or 100 or 200 ? $"{description} frontier" : description.Length > 0 ? description : $"Region {region}";
+            keeps.Add(new KeepRow(reader.GetString(0), location, KeepRealm(reader.GetInt32(2)), KeepRealm(reader.GetInt32(3)),
+                reader.GetInt32(4), reader.GetString(5)));
+        }
+
+        return keeps;
+    }
+
+    private static string KeepRealm(int realm) => realm is >= 1 and <= 3 ? Text.RealmName(realm) : "Neutral";
+
+    /// <summary>The 20 characters with most realm points, players and gamebots together (retired bots left out).</summary>
+    private static List<LeaderRow> ReadRealmPointLeaders(SQLiteConnection connection)
+    {
+        var candidates = new List<(string Name, string Realm, string Kind, string ClassName, int Level, long Points)>();
+        if (Sql.TableExists(connection, "DOLCharacters"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, Class, Level, RealmPoints FROM DOLCharacters WHERE RealmPoints > 0 ORDER BY RealmPoints DESC LIMIT 20";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Player", Text.ClassInfo(reader.GetInt32(2)).Name,
+                    reader.GetInt32(3), reader.GetInt64(4)));
+        }
+
+        if (Sql.TableExists(connection, "offline_world_bots"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, ClassId, Level, RealmPoints FROM offline_world_bots WHERE IsRetired = 0 AND RealmPoints > 0 ORDER BY RealmPoints DESC LIMIT 20";
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot", Text.ClassInfo(reader.GetInt32(2)).Name,
+                    reader.GetInt32(3), reader.GetInt64(4)));
+        }
+
+        int position = 0;
+        return candidates.OrderByDescending(candidate => candidate.Points).ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(20)
+            .Select(candidate => new LeaderRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
+                candidate.Level, Text.RealmRankName(Text.RealmLevelFor(candidate.Points)), candidate.Points))
+            .ToList();
     }
 
     private LiveBotSnapshot? RequestLiveBotSnapshot()

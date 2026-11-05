@@ -183,7 +183,15 @@ internal sealed record RvrWorldSnapshot(DateTime UpdatedUtc, bool Running, List<
 internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, List<GroupRow> Groups,
     int Active, double ServerMemoryMb, BotAiDelayReport? BotAiDelay, double PlayerXpRate, double BotXpRate,
     bool MakeMeGm = false, RvrWorldSnapshot? RvrWorld = null, bool RvrAnnouncements = true, bool PveAnnouncements = true,
-    int LoginMinimumLevel = 1, int LoginMaximumLevel = 0, int StartupRampMinutes = 15, bool PopulationEnabled = false);
+    int LoginMinimumLevel = 1, int LoginMaximumLevel = 0, int StartupRampMinutes = 15, bool PopulationEnabled = false,
+    List<KeepRow>? Keeps = null, List<LeaderRow>? Leaders = null);
+
+/// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
+internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
+
+/// <summary>One line of the realm points ranking: a player character or a gamebot.</summary>
+internal sealed record LeaderRow(int Position, string Name, string Realm, string Kind, string ClassName, int Level,
+    string RealmRank, long RealmPoints);
 
 internal sealed record AuctionRow(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid,
     string Buyout, long BuyoutCopper, string Expires, string State);
