@@ -15,7 +15,6 @@ This guide is for people (and AI assistants) who change the code. Players only n
 | `source/tools/build_release_037.py`, `assemble_release_037.py`, `build_newclient_037.py` | Build the 0.37 reference packages (what a fresh install of 0.37 is; never uploaded) |
 | `source/tools/make_patch.py`, `OfflineDaoc.Patcher`, `make_downloaders_037.py` | Build the 0.37 update patches, the patcher they carry, and the downloader zips |
 | `source/tools/release-baselines/`, `find_changes_since_release.py` | What each full release shipped, and what changed since |
-| `source/tools/make_downloaders_036.py` | Makes the small downloader zips of the three release pages |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/new-client` | The new client (Godot 4, C#) and its content pipeline. See its [README](../source/new-client/README.md). |
 | `source/development-tools` | Navigation mesh builder and pathing source |

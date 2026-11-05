@@ -150,6 +150,5 @@ progress (account, characters, items, money, houses and bots) over, following
 
 ## Older versions
 
-Every earlier release (v0.3 to v0.35b) is still on the
-[Releases page](https://github.com/shadowofze/OfflineDAoC/releases). Their helpers are in the
-repository's [older-versions](../older-versions/) folder.
+The releases 0.3 to 0.37c belong to the original project and stay on its
+[Releases page](https://github.com/shadowofze/OfflineDAoC/releases).

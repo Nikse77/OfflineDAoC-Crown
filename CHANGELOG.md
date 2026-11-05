@@ -1,7 +1,7 @@
 # Changelog
 
 The newest version is first. For the full detail of every earlier update, see
-[docs/history/CHANGELOG-0.3-to-0.32b.md](docs/history/CHANGELOG-0.3-to-0.32b.md).
+[CHANGELOG-0.3-to-0.32b.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/CHANGELOG-0.3-to-0.32b.md) in the original project.
 
 ## 0.38 / 0.38b / 0.38c (not released yet)
 
@@ -1006,7 +1006,7 @@ Everything added since 0.35, in one complete download, and a new game client. Th
 ## 0.35 / 0.35b — 2026-10-08
 
 Everything added since 0.34, in one complete download. The overview is in
-[docs/history/RELEASE-0.35.md](docs/history/RELEASE-0.35.md); every change is listed below.
+[RELEASE-0.35.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/RELEASE-0.35.md) in the original project; every change is listed below.
 
 **Download and setup**
 - One complete download in checked parts, with two editions, as in 0.34:
@@ -1789,7 +1789,7 @@ know these changes.
 
 ## 0.33 / 0.33b — 2026-09-30
 
-The full notes are in [docs/history/RELEASE-0.33.md](docs/history/RELEASE-0.33.md). In short:
+The full notes are in [RELEASE-0.33.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/RELEASE-0.33.md) in the original project. In short:
 
 **Download and setup**
 - One complete download, about 5 GB in checked parts, with two editions:

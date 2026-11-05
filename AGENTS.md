@@ -41,7 +41,7 @@ From 0.37 on a version is a game patch (both editions) plus a new-client patch, 
 | `source/new-client` | The new client: Godot 4 project (`godot/`), its C# network client and the content pipeline. Converted game content is not in Git. |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |
 | `tools/pet-art` | Art pipeline for the private pet models and skins, pet weapons and spell effects. Each install step has a rollback. |
-| `docs/` | Player and developer guides; `docs/history/` holds earlier versions' notes |
+| `docs/` | Player and developer guides |
 
 In a playable folder:
 - `runtime/server`: the server binaries and navigation meshes
