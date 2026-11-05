@@ -10,11 +10,6 @@ This guide is for people (and AI assistants) who change the code. Players only n
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
 | `source/tools/OfflineDaoc.Launcher` | Windows launcher (server control, bot creation, dashboards) with tests in `OfflineDaoc.Launcher.Tests`. The same program is the new client's launcher in 0.36c. |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool |
-| `source/tools/build_release_036.py`, `assemble_release_036.py`, `seal_release_036.py`, `smoke_release_036.py`, `test_release_import_036.py` | Build, assemble, seal and test the public 0.36 / 0.36b package |
-| `source/tools/build_newclient_036.py`, `seal_newclient_036.py` | Build and seal the 0.36c new-client package |
-| `source/tools/build_release_037.py`, `assemble_release_037.py`, `build_newclient_037.py` | Build the 0.37 reference packages (what a fresh install of 0.37 is; never uploaded) |
-| `source/tools/make_patch.py`, `OfflineDaoc.Patcher`, `make_downloaders_037.py` | Build the 0.37 update patches, the patcher they carry, and the downloader zips |
-| `source/tools/release-baselines/`, `find_changes_since_release.py` | What each full release shipped, and what changed since |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/new-client` | The new client (Godot 4, C#) and its content pipeline. See its [README](../source/new-client/README.md). |
 | `source/development-tools` | Navigation mesh builder and pathing source |
@@ -92,58 +87,14 @@ The new client builds separately; see [source/new-client/README.md](../source/ne
   the same program in both editions, so nothing else differs.
 - The progress importer also checks that the new client is closed before it changes a save.
 
-## Building the public packages
+## Releases
 
-`source/tools/build_release_036.py` takes a 1:1 snapshot of a development install and produces a
-clean 0.36b package with the 0.36 edition files.
-
-What it copies and changes:
-- It copies the runtime without logs, backups, accounts, dumps, DXVK files or run-state and
-  diagnostics switches.
-- It empties every saved-progress table and resets relics, houses and guild earnings.
-- It restores every keep's owner and level and every keep door from `release-world-defaults.json`.
-- It sets the public defaults: zero bots, GM off, 1× XP and automatic account creation.
-- It installs the release server and launcher builds.
-- It bundles the .NET runtime.
-- It writes the 0.36 edition files.
-
-Checks:
-- Everything it copies is recorded with a hash; it verifies the cleaned world (no accounts,
-  characters or bots, default keeps and doors, relics at home) and the shipped world data.
-- `assemble_release_036.py` adds the player files, docs, source and tools, and
-  `seal_release_036.py` scans for anything personal, hashes every file, zips the package, re-checks
-  every zip entry and splits it into release parts with their download manifests.
-- `smoke_release_036.py` then starts the server with only the bundled .NET and logs in through
-  `connect.exe`, confirming that a fresh account is created.
-- `test_release_import_036.py` imports earlier versions' saves into the package.
-
-`source/tools/build_newclient_036.py` builds the 0.36c package from a new-client development copy
-(no developer mode, debug probes or `save` folder; the network client must be built from the current
-code), and `seal_newclient_036.py` packs it into independent, verified zip parts below 2 GB. Each part
-unpacks on its own, so the downloader removes a part as soon as it is unpacked.
-
-## Updates (patches) from 0.37 on
-
-0.36 / 0.36b / 0.36c are the full downloads; later versions are patches on that base, so players never download
-the whole game again. [source/tools/release-baselines/README.md](../source/tools/release-baselines/README.md) has the
-design. To make one:
-1. `find_changes_since_release.py --baseline 0.36 …` lists what the server and client have changed.
-2. Build the reference packages of the new version exactly as a full release (`build_release_037.py`,
-   `assemble_release_037.py`, `build_newclient_037.py`): they are what a fresh install must equal.
-3. `make_patch.py --version 0.37 …` diffs them against the baseline into a game patch (both editions; world updates
-   per edition, checked by applying them to the released world) and a client patch, packs verified zip parts and
-   writes the three releases' download manifests; `make_downloaders_037.py` adds the downloader zips.
-4. The patcher (`OfflineDaoc.Patcher`, run with the game's bundled .NET) checks every file it replaces against its
-   released fingerprints, backs up to `patch-backups\`, applies the world update once (recorded in
-   `offline_patch_log`; a world row changes only if it still has its released values, save tables never), writes
-   the files with the launcher last, and rolls back on any failure. Exit codes: 0 updated, 2 already up to date,
-   3 changed files (listed), 4 unknown folder, 5 game running, 1 failed and restored.
-5. `Get-OfflineDAoC.ps1` mode `patch`: `-Update <folder|pick>` updates a game (and its new client, or offers to add
-   one with 0.37c); without it, a new install of the 0.36 base and then the update. Changed files lead to an offer of
-   a fresh install with the progress importer.
-
-Patches are cumulative from the base: the next one (0.38) is built against the same 0.36 baseline, with the
-previous patch's file fingerprints accepted too.
+This project has no release yet and no release system: the first release will be **0.1**, with its own system to be
+written. The plan is a fixed clean world database (the first base: the owner's own game database with his progress
+removed) plus numbered world SQL scripts kept in Git. The tables that hold a player's saves are listed in
+`source/tools/OfflineDaoc.ProgressImport/progress-policy.json`, and the default keep owners, levels and doors of a
+clean world in `source/tools/release-world-defaults.json`. The old builders, patcher and downloader of the original
+project's releases (0.2 to 0.37) were removed; they are in the Git history.
 
 ## Gamebot guilds
 
