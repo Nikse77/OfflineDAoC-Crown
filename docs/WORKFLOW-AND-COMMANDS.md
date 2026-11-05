@@ -123,7 +123,7 @@ Then find out the state of the running game (read-only):
 
 ```powershell
 Get-Process CoreServer -ErrorAction SilentlyContinue | Select-Object Id,StartTime      # is the server running, since when
-Get-Process OfflineDAoC -ErrorAction SilentlyContinue | Select-Object Id,StartTime     # is the launcher open (it must be, to start/stop)
+Get-Process OfflineDaoc.Dashboard.Desktop,OfflineDAoC -ErrorAction SilentlyContinue | Select-Object Name,Id,StartTime   # is the dashboard or the launcher open (one must be, to start/stop)
 Get-NetTCPConnection -State Listen -LocalPort 10300 -ErrorAction SilentlyContinue       # the game port
 ```
 
@@ -271,23 +271,25 @@ sha256sum build/Tests/Release/lib/GameServer.dll "$R/GameServer.dll" "$R/lib/Gam
 
 ## 7. Stop and start the server
 
-The server is started and stopped from the launcher (`runtime\OfflineDAoC.exe`, button **START SERVER** / **STOP SERVER**). One launcher at a
-time: the game port is **10300** and a second server cannot use it. The launcher must be open for the scripts below.
+The server is started and stopped with the buttons **START SERVER** / **STOP SERVER** of the dashboard (`runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe`)
+or of the launcher (`runtime\OfflineDAoC.exe`). One server at a time: the game port is **10300** and a second server cannot use it. The
+dashboard or the launcher must be open for the scripts below.
 
-Two PowerShell scripts drive the launcher's buttons through Windows UI Automation (they click the buttons the owner would click):
-`tools/dev-workflow/stop_server.ps1` and `tools/dev-workflow/start_server.ps1`. They refuse to run when there is not exactly one
-launcher process.
+Two PowerShell scripts drive those buttons through Windows UI Automation (they click the buttons the owner would click):
+`tools/dev-workflow/stop_server.ps1` and `tools/dev-workflow/start_server.ps1`. They drive the dashboard when it is open, otherwise the
+launcher, and refuse to run when there is not exactly one such process. Stop a server with the same program that started it: the dashboard
+asks "Stop server" (force-close?) for a server started by another program, and the script never agrees to that.
 
 ```powershell
-# stop (waits up to 240 s; presses OK on the "Shutdown pending" box; never kills anything)
+# stop (waits up to 240 s; presses OK on the "Shutdown pending" box; never kills anything; exit 8 if the dashboard asks "Stop server")
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\stop_server.ps1"
 # start (waits for port 10300 to listen, up to 480 s; answers "Yes" to the "Low available memory" box;
 #        stops if a dialog needs a person: "Unsaved bot goals", "Invalid bot goals", "Cannot start")
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\start_server.ps1"
 ```
 
-- Exit codes: 0 ok, 2 wrong number of launcher/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
-  6 port not listening after 480 s, 7 a dialog needs the owner.
+- Exit codes: 0 ok, 2 wrong number of dashboard-or-launcher/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
+  6 port not listening after 480 s, 7 a dialog needs the owner, 8 the dashboard asks to force-close a server it did not start.
 - Only run them when the owner asked you to start/stop (or authorised a scheduled shutdown). Usually the owner says "avvio io".
 - A server start takes about a minute for the world to load, then the bots enter in the **staggered login queue** (highest level first)
   over many minutes; groups of RvR bots do not form in the first 5 minutes.

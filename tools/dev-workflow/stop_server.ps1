@@ -9,8 +9,11 @@ $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
 function Log($m) { Write-Output ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $m) }
 
-$launcher = Get-Process -Name 'OfflineDAoC' -ErrorAction SilentlyContinue
-if (@($launcher).Count -ne 1) { Log "ABORT: expected exactly one launcher process, found $(@($launcher).Count)"; exit 2 }
+# The program that holds the START SERVER / STOP SERVER buttons: the dashboard, or the launcher when only that is open.
+$launcher = Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue
+if (-not $launcher) { $launcher = Get-Process -Name 'OfflineDAoC' -ErrorAction SilentlyContinue }
+if (@($launcher).Count -ne 1) { Log "ABORT: expected exactly one dashboard or launcher process, found $(@($launcher).Count)"; exit 2 }
+Log "driving $($launcher.ProcessName) pid $($launcher.Id)"
 $server = Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue
 if (@($server).Count -ne 1) { Log "ABORT: expected exactly one CoreServer, found $(@($server).Count)"; exit 2 }
 $lpid = $launcher.Id
@@ -37,9 +40,13 @@ function Click-Button($el) {
     if ($h -ne [IntPtr]::Zero) { [Win32]::SendMessage($h, $BM_CLICK, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null; return "bm_click" }
     throw "cannot click"
 }
-# the launcher shows this box when the exit takes more than 10 seconds; it only says the stop goes on
+# the launcher and the dashboard show 'Shutdown pending' when the exit takes more than 10 seconds; it only says the stop goes on.
+# The dashboard asks 'Stop server' (force-close?) for a server that another program started: never agree to that, stop and tell the owner.
 function Handle-Dialogs {
     foreach ($w in (Get-LauncherWindows)) {
+        if ($w.Current.Name -eq 'Stop server') {
+            Log "DIALOG 'Stop server': this server was started by another program; nothing was force-closed. Press STOP SERVER in the program that started it."; exit 8
+        }
         if ($w.Current.Name -eq 'Shutdown pending') {
             $b = $w.FindFirst($TS::Descendants, (New-Object System.Windows.Automation.PropertyCondition($AE::NameProperty, 'OK')))
             if ($b) { Log "dialog 'Shutdown pending' -> OK"; Click-Button $b | Out-Null; Start-Sleep -Milliseconds 500 }
