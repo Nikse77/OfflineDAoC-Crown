@@ -52,12 +52,24 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
 
 ### 1.2 The two folders (do not confuse them)
 
-Everything lives under `D:\Giochi\OfflineDAoC-Crown\`:
+Everything lives in one project folder (on the owner's machine `D:\Giochi\OfflineDAoC-Crown\`) with two folders in it. The commands below never write that path: they use two variables, set once per shell from any folder inside the repository.
+
+```bash
+# Git Bash
+export REPO=$(git rev-parse --show-toplevel)     # the repository
+export PLAY="$REPO/../playable"                  # the playable install, next to it
+```
+
+```powershell
+# PowerShell
+$Repo = git rev-parse --show-toplevel
+$Play = Join-Path $Repo '..\playable'
+```
 
 | What | Path | Role |
 |---|---|---|
-| **The repository** | `D:\Giochi\OfflineDAoC-Crown\repo` (Git Bash: `/d/Giochi/OfflineDAoC-Crown/repo`) | where you edit, build and commit. Branch `main`, remote `origin` = `Nikse77/OfflineDAoC-Crown` |
-| **The playable install** | `D:\Giochi\OfflineDAoC-Crown\playable` | the game the owner plays. You only *copy tested builds into it* and read its logs/database |
+| **The repository** `$REPO` | `repo\` | where you edit, build and commit. Branch `main`, remote `origin` = `Nikse77/OfflineDAoC-Crown` |
+| **The playable install** `$PLAY` | `playable\` | the game the owner plays. You only *copy tested builds into it* and read its logs/database |
 
 The install contains its own `source\`, `tools\`, `docs\` copies (they came with the first download). **Ignore them; edit only the repository.**
 The old setup (`D:\Giochi\OfflineDAoC\svil`, `playable-v0.37c-classic`, `playable-test`, the backup
@@ -82,7 +94,8 @@ playable\
 
 ### 1.4 Shell pitfalls (these cost time; read them)
 
-- **Git Bash:** `cd` does not persist between calls, use absolute paths (`/d/Giochi/...`). Windows switches like `/s` are turned into
+- **Git Bash:** neither `cd` nor variables persist between calls of a tool-driven shell: begin each call with the two `export` lines of section 1.2
+  (from a folder inside the repository) and use `"$REPO"` / `"$PLAY"`. Windows switches like `/s` are turned into
   paths: `shutdown /s /t 60` **fails in Git Bash** ("Sintassi: shutdown.exe ..."). Run such commands in **PowerShell**.
 - **Heredocs with apostrophes** inside a tool-driven bash command can break. For anything non-trivial write the script to a file
   (a scratch folder), then run `python -I that_file.py`.
@@ -98,7 +111,7 @@ playable\
 Run these in order and read the output before touching anything.
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo
+cd "$REPO"
 git status --short                    # must be empty, otherwise find out whose changes these are before editing
 git branch --show-current             # main
 git log --oneline -15                 # what was done last
@@ -116,7 +129,7 @@ Get-NetTCPConnection -State Listen -LocalPort 10300 -ErrorAction SilentlyContinu
 
 ```bash
 # Which build is installed? Compare with the last build you made (section 5/6).
-sha256sum /d/Giochi/OfflineDAoC-Crown/playable/runtime/server/GameServer.dll
+sha256sum "$PLAY/runtime/server/GameServer.dll"
 git log -1 --format="%h %ad %s" --date=format:"%d/%m %H:%M"
 ```
 
@@ -160,7 +173,7 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
 ### 4.2 Commit (one commit per change, local)
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo
+cd "$REPO"
 git add <only the files of this change, with their test>
 git commit -F - <<'E'
 Short imperative title that says what the bot/system does now
@@ -197,7 +210,7 @@ The database is not in Git: the world is a fixed base plus numbered world SQL sc
 All commands from `source/server`. The build writes into `source/server/build/...` (ignored by Git).
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo/source/server
+cd "$REPO/source/server"
 # one-time on a fresh checkout: the build needs CoreServer/config/serverconfig.xml to exist (it is local and git-ignored)
 cp -n CoreServer/config/serverconfig.example.xml CoreServer/config/serverconfig.xml
 
@@ -223,7 +236,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
 Launcher tests (separate project, expect no local server running):
 
 ```bash
-dotnet test /d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo
+dotnet test "$REPO/source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj" -c Release --nologo
 ```
 
 ---------------------------------------------------------------------------------------------------
@@ -234,12 +247,12 @@ Preconditions: the change is committed, the build has 0 errors, the tests pass, 
 The target is always the dedicated folder `playable\`.
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo/source/server
+cd "$REPO/source/server"
 git status --short                                  # clean
 git log -1 --format=%h                              # the commit you are installing
 dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "Errori"     # 0
 
-R=/d/Giochi/OfflineDAoC-Crown/playable/runtime/server
+R="$PLAY/runtime/server"
 for d in "$R" "$R/lib" "$R/win-x64"; do
   cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb "$d/"
 done
@@ -267,10 +280,10 @@ launcher process.
 
 ```powershell
 # stop (waits up to 240 s; presses OK on the "Shutdown pending" box; never kills anything)
-powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC-Crown\repo\tools\dev-workflow\stop_server.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\stop_server.ps1"
 # start (waits for port 10300 to listen, up to 480 s; answers "Yes" to the "Low available memory" box;
 #        stops if a dialog needs a person: "Unsaved bot goals", "Invalid bot goals", "Cannot start")
-powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC-Crown\repo\tools\dev-workflow\start_server.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\start_server.ps1"
 ```
 
 - Exit codes: 0 ok, 2 wrong number of launcher/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
@@ -297,9 +310,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File D:\Giochi\OfflineDAoC-Crown\
 Look at the data without the launcher:
 
 ```bash
-python -I - <<'E'
+cd "$PLAY/runtime/server" && python -I - <<'E'
 import json
-d=json.load(open('/d/Giochi/OfflineDAoC-Crown/playable/runtime/server/rvr-world.json',encoding='utf-8'))
+d=json.load(open('rvr-world.json',encoding='utf-8'))
 print(d['UpdatedUtc'], d['Running'])
 for o in d['Objectives']: print(o['Kind'],'|',o['Name'],'|',o['Owner'],'|',o['State'],'|',o['Forces'].replace('\n',' / ')[:120])
 print(len(d.get('Participants') or []),'participants')
@@ -311,7 +324,7 @@ E
 Built and tested on 2026-11-05 (0 errors; 111 launcher tests passed in the old folder, the build from the clean clone was 0 errors).
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo/source/tools
+cd "$REPO/source/tools"
 dotnet build OfflineDaoc.Launcher/OfflineDaoc.Launcher.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori"
 ls -la OfflineDaoc.Launcher/bin/Release/net10.0-windows/OfflineDAoC.*          # exe, dll, pdb, deps.json, runtimeconfig.json
 dotnet test OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo 2>&1 | tail -3     # about 6 minutes
@@ -327,8 +340,8 @@ the repository (`Version.props`, `AppVersion.cs`).
 2. Copy the five `OfflineDAoC.*` files from `bin/Release/net10.0-windows` into `runtime\` of `playable\`:
 
 ```bash
-S=/d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows
-I=/d/Giochi/OfflineDAoC-Crown/playable
+S="$REPO/source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows"
+I="$PLAY"
 cp "$S"/OfflineDAoC.exe "$S"/OfflineDAoC.dll "$S"/OfflineDAoC.pdb "$S"/OfflineDAoC.deps.json "$S"/OfflineDAoC.runtimeconfig.json "$I/runtime/"
 sha256sum "$S/OfflineDAoC.dll" "$I/runtime/OfflineDAoC.dll" | cut -c1-12 | sort | uniq -c   # one line, 2
 ```
@@ -347,7 +360,7 @@ the Realm Exchange, the event records and the bot goals. It compiles some of the
 the `VERSION` file.
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/repo/source/tools/OfflineDaoc.Dashboard.Desktop
+cd "$REPO/source/tools/OfflineDaoc.Dashboard.Desktop"
 dotnet build -c Release --nologo -v q -nodeReuse:false 2>&1 | grep -E "error|Errori|Avvisi"     # 0 and 0
 # output: bin/Release/net10.0-windows
 ```
@@ -373,9 +386,9 @@ inventories, economy). It is not in Git and a played copy never leaves the machi
 - **Reading** the database while the server runs is fine if you open it read-only:
 
 ```bash
-python -I - <<'E'
+cd "$PLAY/runtime/data" && python -I - <<'E'
 import sqlite3
-c=sqlite3.connect('file:/d/Giochi/OfflineDAoC-Crown/playable/runtime/data/opendaoc.sqlite3.db?mode=ro',uri=True,timeout=5)
+c=sqlite3.connect('file:opendaoc.sqlite3.db?mode=ro',uri=True,timeout=5)
 # the autonomous bots: one row each. Columns include Name, Realm (1 Alb, 2 Mid, 3 Hib), Level, Activity, ObjectiveKind (RvR, SoloPve, GroupPve...),
 # ObjectivePhase, CurrentGoal, ObjectiveProgress, RegionId, ZoneName, X, Y, Z, IsOnline, IsAlive, LastUpdateUtc, DeathCount, MoneyCopper
 print(c.execute("select ObjectiveKind,count(*) from offline_world_bots where IsRetired=0 and IsOnline=1 group by 1").fetchall())
@@ -394,7 +407,7 @@ Files in `runtime/server/logs/`: `server.log` (current, size-rotated into `serve
 the early part is in the dated files, so concatenate: `cat server.2026-10-31.3.log server.log > /tmp/n.log`.
 
 ```bash
-cd /d/Giochi/OfflineDAoC-Crown/playable/runtime/server/logs
+cd "$PLAY/runtime/server/logs"
 S=$(grep -n "Current directory is" server.log | tail -1 | cut -d: -f1); tail -n +$S server.log > /tmp/run.log
 grep -oE "RVR_[A-Z_]+" /tmp/run.log | sort | uniq -c | sort -rn | head -30         # what RvR did, by marker
 grep -E "RVR_SIEGE_MARCH|RVR_SIEGE_STARTED|RVR_KEEP_TAKEN|RVR_EVENT_ENDED" /tmp/run.log | cut -c1-230
@@ -492,11 +505,11 @@ saves and `source/tools/release-world-defaults.json` the default keeps, doors an
 
 ```bash
 # state
-cd /d/Giochi/OfflineDAoC-Crown/repo && git status --short && git log --oneline -5
+cd "$REPO" && git status --short && git log --oneline -5
 # build + test
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
 # install (server stopped, owner confirmed)
-R=/d/Giochi/OfflineDAoC-Crown/playable/runtime/server; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
+R="$PLAY/runtime/server"; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
 # commit (local; never push until the owner says so)
 git add <files> && git commit -F - <<'E' ... E
 # logs of the current run
