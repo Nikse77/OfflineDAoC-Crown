@@ -572,7 +572,8 @@ namespace DOL.GS
 
                 if (_groupDirective?.IsDynamic == true &&
                     AutonomousBotGroupCoordinator.ShouldPauseForGroupPullRecovery(_groupDirective.Phase,
-                        _groupDirective.GroupCombatActive, _groupDirective.RecoveringBetweenPulls) &&
+                        _groupDirective.GroupCombatActive, _groupDirective.RecoveringBetweenPulls,
+                        _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR) &&
                     (AutonomousRealmRaid.GetView(bot.Group) == null ||
                      _groupDirective.Leader?.CurrentRegionID == bot.CurrentRegionID && bot.GetDistanceTo(_groupDirective.Leader) <= 1800))
                 {

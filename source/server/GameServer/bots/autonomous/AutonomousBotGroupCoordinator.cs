@@ -1160,9 +1160,11 @@ public static partial class AutonomousBotGroupCoordinator
     // A casualty regroup must travel to the rendezvous before the party can
     // recover together. Holding for full resources here strands survivors in
     // the dungeon after their released group members return to town.
+    // Owner 2026-11-06: an RvR party does not stop to rest before it goes on (pull recovery belongs to the PvE puller). Its flag was
+    // only recomputed outside a regroup, so a stale "true" held two wiped parties at their border keep for an hour.
     public static bool ShouldPauseForGroupPullRecovery(string phase, bool groupCombatActive,
-        bool recoveringBetweenPulls) =>
-        phase != "Regrouping" && !IsAssemblyPhase(phase) &&
+        bool recoveringBetweenPulls, bool rvr = false) =>
+        !rvr && phase != "Regrouping" && !IsAssemblyPhase(phase) &&
         (groupCombatActive || recoveringBetweenPulls);
 
     public static string PhaseAfterCasualty(string previousPhase, bool regrouping) =>

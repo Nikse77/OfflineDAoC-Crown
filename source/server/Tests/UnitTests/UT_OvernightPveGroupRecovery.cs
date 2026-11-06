@@ -89,6 +89,13 @@ public sealed class UT_OvernightPveGroupRecovery
             Is.EqualTo("Grinding"));
     }
 
+    [TestCase("Choosing group target", false, true)]
+    [TestCase("Traveling", false, true)]
+    [TestCase("Traveling", true, false)]
+    public void AnRvrPartyNeverPausesToRestBeforeGoingOn(string phase, bool combat, bool recovering) =>
+        Assert.That(AutonomousBotGroupCoordinator.ShouldPauseForGroupPullRecovery(phase, combat, recovering, rvr: true),
+            Is.False, "Owner 2026-11-06: a stale between-pull flag held two wiped RvR parties at their border keep for an hour");
+
     [Test]
     public void RegroupTravelTakesPriorityOverBetweenPullRecovery()
     {
