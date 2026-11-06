@@ -2123,7 +2123,28 @@ public static partial class AutonomousBotGroupCoordinator
         {
             // Owner 2026-11-01: a keep taken, a siege defended or a rally that failed does not dissolve the group. It goes back to
             // patrolling its zone and ends only when its tenure runs out (the TaskClock check below).
-            if (session.Phase == "Siege in progress") session.Phase = "Choosing group target";
+            if (session.Phase == "Siege in progress")
+            {
+                session.Phase = "Choosing group target";
+                // Owner 2026-11-06: a regroup that was open when the party joined the siege is still open when the siege ends,
+                // and with the phase at "Choosing group target" nobody walks to its point any more: albion-c60e10-009 stood 104,000
+                // units from its border keep for ten minutes. The regroup resumes where the leader is; the comrades who wait at the
+                // border keep are fetched afterwards by the leader (ChooseRvrDestination), who then goes on from there.
+                if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && session.Recovery.IsRegrouping)
+                {
+                    session.Phase = "Regrouping";
+                    session.LeaderReadyForAssembly = false;
+                    session.RecoveryRendezvousChosen = false;
+                    session.RegroupAtKeep = false;
+                    session.TeleportedToRendezvous.Clear();
+                    session.HeldUnreachableMembers.Clear();
+                    session.UnreachableSince.Clear();
+                    session.UnreachableRetried.Clear();
+                    ChooseRecoveryRendezvous(session, members[0].Realm);
+                    Log.Info($"RVR_REGROUP_RESUMED_AFTER_SIEGE group={session.Id} rendezvous={session.RendezvousRegion}:" +
+                             $"{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y} waitingAtKeep={members.Count(m => m.IsAlive && m.WaitingAtFrontierKeep)}");
+                }
+            }
             Log.Info($"AUTONOMOUS_GROUP_RVR_EVENT_OVER group={session.Id} size={members.Length} reason=\"{eventReason}\" " +
                      $"remainingSeconds={session.TaskClock.RemainingMilliseconds(GameLoop.GameLoopTime) / 1000}; the group goes back to patrol");
         }
