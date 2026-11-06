@@ -97,10 +97,12 @@ namespace DOL.GS
         {
             (eRealm.Albion, 200) => new GateSpot(474679, 342496, 4080, -0.7045, -0.7097),
             (eRealm.Albion, 100) => new GateSpot(597274, 629875, 5971, 0.4868, -0.8735),
-            (eRealm.Midgard, 1) => new GateSpot(654013, 294113, 4879, -0.7981, 0.6026),
+            // Z 4831 is the mesh floor (UT_FrontierPocketProbe); 4879 was 48 above it, TryFloor refused the spot and every route from it failed.
+            (eRealm.Midgard, 1) => new GateSpot(654013, 294113, 4831, -0.7981, 0.6026),
             (eRealm.Midgard, 200) => new GateSpot(473000, 296290, 3871, -0.7123, 0.7019),
             (eRealm.Hibernia, 1) => new GateSpot(606664, 295125, 4839, 0.5366, 0.8439),
-            (eRealm.Hibernia, 100) => new GateSpot(596891, 582904, 6031, 0.4858, 0.8741),
+            // Z 5996 is the mesh floor (UT_FrontierPocketProbe); 6031 was 35 above it and TryFloor refused the spot.
+            (eRealm.Hibernia, 100) => new GateSpot(596891, 582904, 5996, 0.4858, 0.8741),
             // Owner 2026-11-02: "tiri una linea dal centro del pad all'hastener e siccome l'hastener sta davanti al keep
             // sai in quale direzione devi aggiungere i 500 punti". The pad-to-hastener line is the outward direction, so
             // the five hundred are added past the hastener along it, home keeps included.
