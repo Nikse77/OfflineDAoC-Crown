@@ -22,8 +22,13 @@ namespace DOL.GS
             if (!Enabled || caster is not GamePlayer player || target == null || target == player ||
                 player.IsTurningDisabled || player.CurrentRegionID != target.CurrentRegionID)
                 return false;
+            // Owner 2026-11-06: like /face, a character that runs stops on the spot. A heading-only packet leaves the client
+            // running; the full one (position and heading, as the grind command sends it) stops it where the server has it.
+            bool running = player.IsMoving;
             player.Heading = player.GetHeading(target);
-            player.Out.SendPlayerJump(true);
+            if (running)
+                player.CurrentSpeed = 0;
+            player.Out.SendPlayerJump(!running);
             return true;
         }
 
