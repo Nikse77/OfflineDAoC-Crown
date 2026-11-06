@@ -2669,6 +2669,8 @@ public static partial class AutonomousBotGroupCoordinator
                     sameRegion, distance, waited)) continue;
             Vector3 rally = session.Rendezvous;
             session.TeleportedToRendezvous.Add(MemberKey(member));
+            string taskBefore = DescribeMemberTask(member);
+            member.TempProperties.SetProperty(StragglerMovedAtKey, now);
             // Owner 2026-11-06: the member keeps no route from where it stood. Its own turn drops the old route state
             // (FollowDynamicGroupLeader reads this mark) and it starts from the rendezvous.
             member.StopMovingOnPath();
@@ -2678,8 +2680,31 @@ public static partial class AutonomousBotGroupCoordinator
                     (int)rally.X, (int)rally.Y, (int)rally.Z)))
                 Log.Warn($"RVR_STRAGGLER_MOVED_TO_RENDEZVOUS group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} " +
                          $"distance={(int)distance} waitedSeconds={waited / 1000} to={(int)rally.X},{(int)rally.Y},{(int)rally.Z} " +
-                         $"region={session.RendezvousRegion}");
+                         $"region={session.RendezvousRegion} taskBefore={taskBefore}");
         }
+
+        // Diagnostics: 30 seconds after the move, where is the straggler and what is it doing (it used to walk away again).
+        foreach (GameBot member in members)
+        {
+            long movedAt = member.TempProperties.GetProperty<long>(StragglerMovedAtKey);
+            if (movedAt == 0 || now - movedAt < 30_000) continue;
+            member.TempProperties.RemoveProperty(StragglerMovedAtKey);
+            double away = member.CurrentRegionID == session.RendezvousRegion
+                ? Math.Sqrt(Math.Pow(member.X - session.Rendezvous.X, 2) + Math.Pow(member.Y - session.Rendezvous.Y, 2)) : double.MaxValue;
+            Log.Warn($"RVR_STRAGGLER_AFTER_MOVE group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} secondsAfter={(now - movedAt) / 1000} " +
+                     $"distanceToRendezvous={(away == double.MaxValue ? -1 : (int)away)} region={member.CurrentRegionID} " +
+                     $"at={member.X},{member.Y},{member.Z} moving={member.IsMoving} onStableRoute={member.IsOnStableMasterRoute} " +
+                     $"task={DescribeMemberTask(member)}");
+        }
+    }
+
+    private const string StragglerMovedAtKey = "StragglerMovedAt";
+
+    private static string DescribeMemberTask(GameBot member)
+    {
+        var record = member.PersistentRecord;
+        return $"activity=\"{record?.Activity}\" phase=\"{record?.ObjectivePhase}\" goal=\"{record?.CurrentGoal}\" " +
+               $"destination=\"{record?.TravelDestination}\" progress=\"{record?.ObjectiveProgress}\" target=\"{record?.TargetName}\"";
     }
 
     private static void ExpelRendezvousNoShows(Session session, GameBot[] members)
