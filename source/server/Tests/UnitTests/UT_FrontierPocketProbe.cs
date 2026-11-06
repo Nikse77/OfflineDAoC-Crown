@@ -312,5 +312,94 @@ namespace DOL.UnitTests
             File.WriteAllLines(output, lines);
             foreach (string l in lines) TestContext.Progress.WriteLine(l);
         }
+
+        [Test]
+        public void ProbeSeam211To207()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            try
+            {
+                // 211 Cruachan Gorge and 207 Connacht: 211 offset (OffX, OffY) and 207 lie one above the other at y = 417792.
+                var za = new Zone(null, 211, "Cruachan Gorge", 0, 0, 65536, 65536, 211, false, 0, false, 0, 0, 0, 0, 0);
+                var zb = new Zone(null, 207, "Connacht", 0, 0, 65536, 65536, 207, false, 0, false, 0, 0, 0, 0, 0);
+                string dbPath = Environment.GetEnvironmentVariable("OFFLINE_DAOC_DB_PATH");
+                int offAx = 0, offAy = 0, offBx = 0, offBy = 0;
+                using (var db = new System.Data.SQLite.SQLiteConnection($"Data Source={dbPath};Read Only=True;Pooling=False;"))
+                {
+                    db.Open();
+                    using var q = db.CreateCommand();
+                    q.CommandText = "select ZoneID,OffsetX,OffsetY from Zones where ZoneID in (211,207)";
+                    using var r = q.ExecuteReader();
+                    while (r.Read())
+                    {
+                        if (r.GetInt32(0) == 211) { offAx = r.GetInt32(1) * 8192; offAy = r.GetInt32(2) * 8192; }
+                        else { offBx = r.GetInt32(1) * 8192; offBy = r.GetInt32(2) * 8192; }
+                    }
+                }
+                za = new Zone(null, 211, "Cruachan Gorge", offAx, offAy, 65536, 65536, 211, false, 0, false, 0, 0, 0, 0, 0);
+                zb = new Zone(null, 207, "Connacht", offBx, offBy, 65536, 65536, 207, false, 0, false, 0, 0, 0, 0, 0);
+                lines.Add($"211 offset {offAx},{offAy}; 207 offset {offBx},{offBy}");
+                LocalPathfindingMgr.LoadNavMesh(za);
+                LocalPathfindingMgr.LoadNavMesh(zb);
+                try
+                {
+                    var nodes = new WrappedPathfindingNode[512];
+                    bool Reach(Zone zone, Vector3 a, Vector3 b)
+                    {
+                        for (int segment = 0; segment < 40; segment++)
+                        {
+                            var res = nav.GetPathStraight(zone, a, b, nav.DefaultFilters, nodes);
+                            if (res.NodeCount < 1) return false;
+                            Vector3 last = nodes[res.NodeCount - 1].Position;
+                            if (Vector3.Distance(last, b) <= 48) return true;
+                            if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return false;
+                            a = last;
+                        }
+                        return false;
+                    }
+
+                    var leader = new Vector3(334880, 417728, 6528);
+                    var member = new Vector3(334650, 418030, 5850);
+                    Zone ZoneOf(Vector3 p) => p.Y < 417792 ? za : zb;
+                    Vector3? leaderFloor = nav.GetClosestPoint(za, leader, 64, 64, 600, nav.DefaultFilters);
+                    Vector3? memberFloor = nav.GetClosestPoint(zb, member, 64, 64, 600, nav.DefaultFilters);
+                    lines.Add($"leader {leader} floor {leaderFloor}; member {member} floor {memberFloor}");
+                    lines.Add($"TryFloor leader {AutonomousNavigationSurface.TryFloor(nav, za, leader, out _)}, member {AutonomousNavigationSurface.TryFloor(nav, zb, member, out _)}");
+
+                    // The border at y = 417792: every 64 units along x, a point on each side.
+                    int pairs = 0, fromLeader = 0, fromMember = 0, usable = 0;
+                    var usableList = new List<string>();
+                    float edge = 417792;
+                    for (int x = (int)Math.Max(offAx, offBx); x < Math.Min(offAx, offBx) + 65536; x += 64)
+                    {
+                        Vector3? inside = nav.GetClosestPoint(za, new Vector3(x, edge - 48, 6000), 24, 24, 8000, nav.DefaultFilters);
+                        Vector3? outside = nav.GetClosestPoint(zb, new Vector3(x, edge + 48, 6000), 24, 24, 8000, nav.DefaultFilters);
+                        if (!inside.HasValue || !outside.HasValue || Math.Abs(inside.Value.Z - outside.Value.Z) > 64) continue;
+                        pairs++;
+                        bool l = leaderFloor.HasValue && Reach(za, leaderFloor.Value, inside.Value);
+                        bool m = memberFloor.HasValue && Reach(zb, memberFloor.Value, outside.Value);
+                        if (x >= 334500 && x <= 335300)
+                            lines.Add($"  detail x={x} inside {inside.Value.X:0},{inside.Value.Y:0},{inside.Value.Z:0} outside {outside.Value.Z:0}: leader reaches inside {l}, member reaches outside {m}");
+                        if (l) fromLeader++;
+                        if (m) fromMember++;
+                        if (l && m) { usable++; if (usableList.Count < 40) usableList.Add($"x={x} Z {inside.Value.Z:0}/{outside.Value.Z:0}"); }
+                    }
+                    lines.Add($"border pairs (matching floor) {pairs}; reachable from the leader (211 side) {fromLeader}; from the member (207 side) {fromMember}; usable by both {usable}");
+                    foreach (string u in usableList) lines.Add("  " + u);
+                    // Direct: the member to the leader within each mesh (the leader sits in 211, the member in 207).
+                    lines.Add($"member -> leader inside 207: {(leaderFloor.HasValue && memberFloor.HasValue ? Reach(zb, memberFloor.Value, new Vector3(leaderFloor.Value.X, edge + 48, leaderFloor.Value.Z)) : false)}");
+                }
+                finally { LocalPathfindingMgr.UnloadNavMesh(za); LocalPathfindingMgr.UnloadNavMesh(zb); }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
     }
 }
