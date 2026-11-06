@@ -123,7 +123,8 @@ namespace DOL.GS
 
             try
             {
-                if (GetPropertyIndexer(Owner, category)?[property] is not < 0)
+                // Every start and stop for a player (a few lines a minute), for a companion only a negative total.
+                if (Owner is not GamePlayer && GetPropertyIndexer(Owner, category)?[property] is not < 0)
                     return;
 
                 RegenLog.Info($"ENDURANCE_REGEN_BONUS what={what} owner=\"{Owner.Name}\" caster=\"{SpellHandler?.Caster?.Name}\" " +
@@ -141,7 +142,14 @@ namespace DOL.GS
         protected readonly AppliedBonusLedger AppliedBonuses = new();
 
         /// <summary>This effect replaces another one of the same spell: the bonus the old one applied is now this one's.</summary>
-        public void TakeOverAppliedBonuses(ECSGameSpellEffect replaced) => AppliedBonuses.TakeOver(replaced?.AppliedBonuses);
+        public void TakeOverAppliedBonuses(ECSGameSpellEffect replaced)
+        {
+            // A renewal that finds nothing to take over leaves a live effect with no bonus (diagnostics, players only).
+            if (replaced != null && replaced.AppliedBonuses.IsEmpty && Owner is GamePlayer && EffectType is eEffect.EnduranceRegenBuff)
+                LogEnduranceRegen($"renewal-of-empty(replacedCaster={replaced.SpellHandler?.Caster?.Name},replacedActive={replaced.IsActive})",
+                    eProperty.EnduranceRegenerationAmount, eBuffBonusCategory.BaseBuff);
+            AppliedBonuses.TakeOver(replaced?.AppliedBonuses);
+        }
 
         /// <summary>Applies a bonus and records it, so that stopping takes back exactly that.</summary>
         protected void ApplyTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property, double value, bool isSubtracted)

@@ -52,6 +52,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ARenewalBeforeTheQueuedStartStillOwnsTheBonus()
+        {
+            // The list already holds the renewal when the start of the effect it replaced finally runs from the queue.
+            var bonus = new PropertyIndexer();
+            var first = new AppliedBonusLedger();
+            var second = new AppliedBonusLedger();
+            second.TakeOver(first);   // renewal: nothing recorded yet
+            Start(bonus, first, 5);   // the queued start of the replaced effect
+            first.Revert();           // the replaced effect ends: it takes back nothing
+            Assert.That(bonus[Regen], Is.EqualTo(5));
+            second.Revert();
+            Assert.That(bonus[Regen], Is.EqualTo(0), "the renewal takes back what the replaced effect applied");
+        }
+
+        [Test]
         public void ADisabledEffectStartedAgainAppliesItsBonusAgain()
         {
             var bonus = new PropertyIndexer();
