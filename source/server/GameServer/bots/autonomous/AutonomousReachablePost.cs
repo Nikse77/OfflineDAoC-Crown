@@ -18,7 +18,14 @@ public static class AutonomousReachablePost
 
     /// <summary>Pure rule: the wanted post when the path reaches it (or there is no answer), else the end of the path.</summary>
     public static Vector3 Decide(Vector3 wanted, Vector3? pathEnd) =>
-        pathEnd is not { } end || Vector2.Distance(new(end.X, end.Y), new(wanted.X, wanted.Y)) <= Tolerance ? wanted : end;
+        pathEnd is not { } end || Reaches(wanted, end) ? wanted : end;
+
+    /// <summary>Owner 2026-11-06: height counts too. The path of four bots at Castle Sauvage and Hadrian's Wall ended 111 and 114 units
+    /// from the post across the ground but 128 and 139 units above it, on a ledge with no way down, and was taken as arrived.</summary>
+    public const float HeightTolerance = 48f;
+
+    private static bool Reaches(Vector3 wanted, Vector3 end) =>
+        Vector2.Distance(new(end.X, end.Y), new(wanted.X, wanted.Y)) <= Tolerance && MathF.Abs(end.Z - wanted.Z) <= HeightTolerance;
 
     /// <summary>The post the path from <paramref name="from"/> can reach; the wanted one when the mesh gives no answer.</summary>
     public static Vector3 Resolve(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 wanted)
