@@ -17,9 +17,12 @@ namespace DOL.GS
 
         private const string Key = "auto_face";
         private const int StopMilliseconds = 300;
+        // Owner 2026-11-06: the client keeps its autorun on, so a short stop is followed by running again. The character is held
+        // (maximum speed 0) for the whole cast, as it must stand still to cast anyway.
+        private const int MaxHoldMilliseconds = 6000;
 
         /// <summary>Turns the player to the target (as /faceloc does). False when it may not or need not turn.</summary>
-        public static bool TryFace(GameLiving caster, GameObject target)
+        public static bool TryFace(GameLiving caster, GameObject target, int holdMilliseconds = StopMilliseconds)
         {
             if (!Enabled || caster is not GamePlayer player || target == null || target == player ||
                 player.IsTurningDisabled || player.CurrentRegionID != target.CurrentRegionID)
@@ -46,7 +49,7 @@ namespace DOL.GS
                     if (player.ObjectState == GameObject.eObjectState.Active)
                         player.Out.SendUpdateMaxSpeed();
                     return 0;
-                }, StopMilliseconds);
+                }, Math.Clamp(holdMilliseconds, StopMilliseconds, MaxHoldMilliseconds));
             }
             return true;
         }
