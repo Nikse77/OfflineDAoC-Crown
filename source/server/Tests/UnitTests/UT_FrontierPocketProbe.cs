@@ -403,6 +403,65 @@ namespace DOL.UnitTests
         }
 
         /// <summary>
+        /// Tool: where two stragglers (Oseisred, Osenalwell) ended after being put on the Castle Sauvage rendezvous (zone 11):
+        /// floor under each point and reachability to and from the rendezvous. Read only.
+        /// </summary>
+        [Test]
+        public void ProbeStragglerSpots()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            var zone = new Zone(null, 11, "Castle Sauvage", 565248, 417792, 65536, 65536, 11, false, 0, false, 0, 0, 0, 0, 0);
+            LocalPathfindingMgr.LoadNavMesh(zone);
+            try
+            {
+                var nodes = new WrappedPathfindingNode[512];
+                bool Reach(Vector3 a, Vector3 b)
+                {
+                    for (int segment = 0; segment < 40; segment++)
+                    {
+                        var res = nav.GetPathStraight(zone, a, b, nav.DefaultFilters, nodes);
+                        if (res.NodeCount < 1) return false;
+                        Vector3 last = nodes[res.NodeCount - 1].Position;
+                        if (Vector3.Distance(last, b) <= 48) return true;
+                        if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return false;
+                        a = last;
+                    }
+                    return false;
+                }
+                string F(Vector3? v) => v.HasValue ? $"{v.Value.X:0},{v.Value.Y:0},{v.Value.Z:0}" : "none";
+                Vector3? Snap(Vector3 p) => nav.GetClosestPoint(zone, p, 64, 64, 400, nav.DefaultFilters);
+                var spots = new (string Name, Vector3 Point)[]
+                {
+                    ("rendezvous", new(586044, 477221, 2624)),
+                    ("Oseisred", new(587416, 474710, 2651)),
+                    ("Osenalwell", new(586702, 473844, 2721)),
+                    ("keep pad", new(585937, 474850, 2718)),
+                    ("keep login", new(586100, 475392, 2653)),
+                    ("gate", new(585685, 475450, 2602)),
+                    ("Leofenenwin", new(586058, 477336, 2624)),
+                };
+                var floors = spots.Select(s => (s.Name, Floor: Snap(s.Point))).ToArray();
+                foreach (var a in floors)
+                    lines.Add($"{a.Name}: floor {F(a.Floor)}");
+                foreach (var a in floors)
+                foreach (var b in floors)
+                {
+                    if (a.Name == b.Name || !a.Floor.HasValue || !b.Floor.HasValue) continue;
+                    lines.Add($"   {a.Name} -> {b.Name}: {Reach(a.Floor.Value, b.Floor.Value)}");
+                }
+            }
+            finally { LocalPathfindingMgr.UnloadNavMesh(zone); Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
+
+        /// <summary>
         /// Tool: the muster posts where bots fail (Castle Sauvage, zone 11; Svasud Faste side, zone 15). For each case: the bot's
         /// stuck point, the post it cannot reach and the gate spot; floor under each and reachability both ways. Read only.
         /// </summary>
