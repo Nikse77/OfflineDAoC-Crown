@@ -1257,7 +1257,26 @@ public static partial class AutonomousBotGroupCoordinator
             if (leader == null) return "no-leader";
             List<string> reasons = new();
             if (IsAssemblyPhase(session.Phase)) reasons.Add("assembly");
-            if (session.Recovery.IsRegrouping) reasons.Add("regrouping");
+            if (session.Recovery.IsRegrouping)
+            {
+                reasons.Add("regrouping");
+                // Which member keeps the regroup open (the conditions of AutonomousGroupRecoveryState.TryComplete), diagnostics only.
+                foreach (AutonomousGroupRecoveryState.Member m in RecoveryMembers(session, members, true))
+                {
+                    GameBot who = members.FirstOrDefault(b => (b.DatabaseID > 0 ? b.DatabaseID : b.ObjectID) == m.Id);
+                    List<string> unmet = new();
+                    if (!m.Alive) unmet.Add("dead");
+                    if (m.Returning) unmet.Add("returning");
+                    if (m.Riding) unmet.Add("riding");
+                    if (!m.AtRendezvous) unmet.Add("notAtRendezvous");
+                    if (m.Busy) unmet.Add("busy");
+                    if (!m.ResourcesReady) unmet.Add("resources");
+                    if (unmet.Count > 0)
+                        reasons.Add($"regroupWaitsFor({who?.Name} {string.Join("+", unmet)} hp={who?.HealthPercent} power={who?.ManaPercent} end={who?.EndurancePercent} region={who?.CurrentRegionID} at={who?.X},{who?.Y})");
+                }
+                if (!session.LeaderReadyForAssembly) reasons.Add("leaderNotReadyForAssembly");
+                reasons.Add($"rendezvous={session.RendezvousRegion}:{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y}");
+            }
             if (session.Recovery.HasCasualty(RecoveryMembers(session, members, false))) reasons.Add("casualty");
             if (session.RecoveringBetweenPulls) reasons.Add("recoveringBetweenPulls");
             foreach (GameBot member in members)
