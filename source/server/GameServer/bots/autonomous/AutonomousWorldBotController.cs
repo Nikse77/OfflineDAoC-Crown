@@ -1975,6 +1975,13 @@ namespace DOL.GS
             if (leader == null || !leader.IsAlive)
                 return true;
 
+            // A member put on the rendezvous (straggler) forgets the route it followed from where it stood.
+            if (bot.TempProperties.GetProperty<bool>(AutonomousBotGroupCoordinator.StragglerRouteResetKey))
+            {
+                bot.TempProperties.RemoveProperty(AutonomousBotGroupCoordinator.StragglerRouteResetKey);
+                ResetRouteOrderState();
+            }
+
             // A member stalled for minutes (a pocket of the navigation mesh) is brought to its leader.
             if (AutonomousGroupMemberStall.TryRecoverToLeader(bot, leader))
             {

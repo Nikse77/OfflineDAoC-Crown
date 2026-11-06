@@ -2637,6 +2637,8 @@ public static partial class AutonomousBotGroupCoordinator
 
     /// <summary>How long a member may keep the party waiting, with the leader ready, before it is put on the rendezvous.</summary>
     public const long StragglerWaitMilliseconds = 2 * 60_000;
+    /// <summary>Set on a member put on the rendezvous; its controller then drops the route it was following.</summary>
+    public const string StragglerRouteResetKey = "StragglerRouteReset";
     /// <summary>A straggler nearer than this walks the last stretch itself.</summary>
     public const int StragglerFarDistance = 12_000;
 
@@ -2667,6 +2669,11 @@ public static partial class AutonomousBotGroupCoordinator
                     sameRegion, distance, waited)) continue;
             Vector3 rally = session.Rendezvous;
             session.TeleportedToRendezvous.Add(MemberKey(member));
+            // Owner 2026-11-06: the member keeps no route from where it stood. Its own turn drops the old route state
+            // (FollowDynamicGroupLeader reads this mark) and it starts from the rendezvous.
+            member.StopMovingOnPath();
+            member.StopMoving();
+            member.TempProperties.SetProperty(StragglerRouteResetKey, true);
             if (member.MoveTo(new GameLocation($"{session.RendezvousName} rally", session.RendezvousRegion,
                     (int)rally.X, (int)rally.Y, (int)rally.Z)))
                 Log.Warn($"RVR_STRAGGLER_MOVED_TO_RENDEZVOUS group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} " +
