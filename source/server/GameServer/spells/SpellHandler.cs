@@ -722,6 +722,9 @@ namespace DOL.GS.Spells
 								return true;
 
 							// Pet spells (shade) don't require the target to be in front.
+							if (m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180))
+								AutoFace.TryFace(m_caster, Target);
+
 							if ((m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180)) ||
 								(playerCaster != null && !playerCaster.CanDetect(Target)))
 							{
@@ -936,6 +939,9 @@ namespace DOL.GS.Spells
 							break;
 
 						// Pet spells (shade) don't require the target to be in front.
+						if (m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180, Caster.TargetInViewAlwaysTrueMinRange))
+							AutoFace.TryFace(m_caster, Target);
+
 						if ((m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180, Caster.TargetInViewAlwaysTrueMinRange)) ||
 							(m_caster is GamePlayer playerCaster && !playerCaster.CanDetect(Target)))
 						{

@@ -1,0 +1,71 @@
+using System;
+using DOL.Database;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-11-06: a real player's spell or arrow turns the character to the target by itself when the target is not
+    /// in front (what /face does by hand). Players only: companions and gamebots are not touched. Server property
+    /// <c>auto_face</c>, off by default; the dashboard's Options tab sets it with the server stopped and /autoface changes it in game.
+    /// </summary>
+    public static class AutoFace
+    {
+        [ServerProperties.ServerProperty("controls_automation", "auto_face",
+            "A player's spells and arrows turn the character to the target first when it is not in front. Set in the dashboard Options tab or in game with /autoface.", false)]
+        public static bool Enabled;
+
+        private const string Key = "auto_face";
+
+        /// <summary>Turns the player to the target (as /faceloc does). False when it may not or need not turn.</summary>
+        public static bool TryFace(GameLiving caster, GameObject target)
+        {
+            if (!Enabled || caster is not GamePlayer player || target == null || target == player ||
+                player.IsTurningDisabled || player.CurrentRegionID != target.CurrentRegionID)
+                return false;
+            player.Heading = player.GetHeading(target);
+            player.Out.SendPlayerJump(true);
+            return true;
+        }
+
+        /// <summary>Changes the setting for the running server and saves it where the dashboard reads it.</summary>
+        public static void Set(bool enabled)
+        {
+            Enabled = enabled;
+            foreach (DbServerProperty row in GameServer.Database.SelectAllObjects<DbServerProperty>())
+            {
+                if (!row.Key.Equals(Key, StringComparison.OrdinalIgnoreCase)) continue;
+                row.Value = enabled ? "True" : "False";
+                GameServer.Database.SaveObject(row);
+                return;
+            }
+        }
+    }
+}
+
+namespace DOL.GS.Commands
+{
+    [CmdAttribute("&autoface", ePrivLevel.Player,
+        "Your spells and arrows turn you to the target first when it is not in front",
+        "/autoface", "/autoface on", "/autoface off")]
+    public sealed class AutoFaceCommandHandler : AbstractCommandHandler, ICommandHandler
+    {
+        public void OnCommand(GameClient client, string[] args)
+        {
+            if (client?.Player == null)
+                return;
+            if (args.Length == 2 && args[1].Equals("on", StringComparison.OrdinalIgnoreCase))
+                AutoFace.Set(true);
+            else if (args.Length == 2 && args[1].Equals("off", StringComparison.OrdinalIgnoreCase))
+                AutoFace.Set(false);
+            else if (args.Length != 1)
+            {
+                DisplayMessage(client, "Use /autoface, /autoface on or /autoface off.");
+                return;
+            }
+
+            DisplayMessage(client, AutoFace.Enabled
+                ? "Auto face is on: your spells and arrows turn you to the target first. /autoface off turns it off."
+                : "Auto face is off. /autoface on makes your spells and arrows turn you to the target first.");
+        }
+    }
+}

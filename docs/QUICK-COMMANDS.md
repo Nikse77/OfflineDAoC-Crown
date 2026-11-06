@@ -37,6 +37,7 @@ modifier, create five bots. Start small and increase population for your PC's ca
 | `/raid 80` | Enable an 80-member companion raid. Use **before** `/spawn`. Requires level 50; the total includes you. |
 | `/aggressive` | Companions automatically engage what you attack, while retaining defensive reactions. |
 | `/defensive` | Companions stay near you and engage nearby threats, letting you pull mobs back to the group; useful for harder content. |
+| `/autoface` | Show, or with `on` / `off` change, whether your spells and arrows turn your character to the target first when it is not in front (like `/face`). Players only; off by default. Also an option of the dashboard Options tab. |
 
 `/spawn 40` and `/spawn 80` are **not** the raid-size commands. Use `/raid` first.
 The aggressive/defensive commands control your companions, not autonomous gamebots.
