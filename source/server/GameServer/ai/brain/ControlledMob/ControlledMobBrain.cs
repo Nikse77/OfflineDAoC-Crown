@@ -811,21 +811,22 @@ namespace DOL.AI.Brain
 		/// </summary>
 		protected virtual GameLiving CheckAttackOrderTarget()
 		{
-			if (m_orderAttackTarget != null && !CompanionEngagementMode.Allows(Body, m_orderAttackTarget))
-                m_orderAttackTarget = null;
-			if (m_orderAttackTarget == null)
+			// Read the field once: another thread can clear it between the checks.
+			GameLiving target = m_orderAttackTarget;
+			if (target == null)
 				return null;
 
-			if (!m_orderAttackTarget.IsAlive ||
-				m_orderAttackTarget.ObjectState is not GameObject.eObjectState.Active ||
-				LosesStealthedTarget(m_orderAttackTarget) ||
-				!GameServer.ServerRules.IsAllowedToAttack(Body, m_orderAttackTarget, true))
+			if (!CompanionEngagementMode.Allows(Body, target) ||
+				!target.IsAlive ||
+				target.ObjectState is not GameObject.eObjectState.Active ||
+				LosesStealthedTarget(target) ||
+				!GameServer.ServerRules.IsAllowedToAttack(Body, target, true))
 			{
 				m_orderAttackTarget = null;
 				return null;
 			}
 
-			return m_orderAttackTarget;
+			return target;
 		}
 
 		protected override GameLiving CalculateNextAttackTarget()

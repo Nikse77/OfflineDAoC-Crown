@@ -5433,9 +5433,10 @@ namespace DOL.AI.Brain
             // Cure Mezz/Disease/Poison
             if (spellToCast == null)
             {
-                if (Body.Group != null)
+                Group cureGroup = Body.Group; // read once: the group can disband between two reads
+                if (cureGroup != null)
                 {
-                    foreach (GameLiving member in Body.Group.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                    foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
                     {
                         if (member.IsMezzed && member != Body && InSupportReach(member) && CheckHealSpell(BotBody.CureMezz))
                         {
@@ -5447,7 +5448,7 @@ namespace DOL.AI.Brain
 
                     if (spellToCast == null && nextCureTime < GameLoop.GameLoopTime)
                     {
-                        foreach (GameLiving member in Body.Group.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                        foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
                         {
                             if (!InSupportReach(member))
                                 continue;
@@ -5747,12 +5748,13 @@ namespace DOL.AI.Brain
                 }
                 ReportResurrectionBlock(resurrection, null);
             }
-            if (resurrection == null || Body.Group == null || Body.InCombat || Body.Group.GetMembersInTheGroup().Any(m => m.IsAlive && m.InCombat) || Body.IsCasting || !CheckHealSpell(resurrection))
+            Group resurrectGroup = Body.Group; // read once: the group can disband between two reads
+            if (resurrection == null || resurrectGroup == null || Body.InCombat || resurrectGroup.GetMembersInTheGroup().Any(m => m.IsAlive && m.InCombat) || Body.IsCasting || !CheckHealSpell(resurrection))
                 return false;
 
             int range = BotBody.castingComponent.CalculateSpellRange(resurrection);
             bool regrouping = AutonomousBotGroupCoordinator.IsRecovering(BotBody);
-            GameLiving deadMember = Body.Group.GetMembersInTheGroup()
+            GameLiving deadMember = resurrectGroup.GetMembersInTheGroup()
                 .Where(member => member != Body && !member.IsAlive && member.ObjectState is GameObject.eObjectState.Active &&
                                  member.CurrentRegionID == Body.CurrentRegionID)
                 // Raise nearby casualties, but do not abandon recovery to chase
