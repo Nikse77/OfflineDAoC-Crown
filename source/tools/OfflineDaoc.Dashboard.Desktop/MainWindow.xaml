@@ -551,6 +551,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
@@ -596,7 +597,11 @@
               <TextBlock Grid.Row="9" Grid.Column="1" x:Name="PopulationState" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" />
               <TextBlock Grid.Row="9" Grid.Column="2" Text="Master switch (server property population_enabled): shown here, not changed." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="10" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <CheckBox Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AutoFace" Content="Auto face (spells and arrows)"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="10" Grid.Column="2" Text="Your spells and arrows turn your character to the target first when it is not in front, as /face does. Players only. Also /autoface on and /autoface off in game." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="11" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

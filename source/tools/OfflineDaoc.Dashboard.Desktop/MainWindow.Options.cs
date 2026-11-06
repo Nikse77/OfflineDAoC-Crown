@@ -35,6 +35,7 @@ public partial class MainWindow
         MakeMeGm.Click += async (_, _) => await SaveGmSettingAsync();
         RvrAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
+        AutoFace.Click += async (_, _) => await SaveAutoFaceSettingAsync();
 
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
@@ -94,6 +95,8 @@ public partial class MainWindow
             RvrAnnouncements.IsEnabled = editable;
             PveAnnouncements.IsChecked = snapshot.PveAnnouncements;
             PveAnnouncements.IsEnabled = editable;
+            AutoFace.IsChecked = snapshot.AutoFace;
+            AutoFace.IsEnabled = editable;
             if (_savingOptions)
             {
                 OptionsStatus.Foreground = Res("Ok");
@@ -173,6 +176,30 @@ public partial class MainWindow
         OptionsStatus.Foreground = Res("Ok");
         try { await Task.Run(() => _settings.PersistAnnouncements(rvr, pve)); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save announcement setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private async Task SaveAutoFaceSettingAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool enabled = AutoFace.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing auto face (in game, use /autoface on or /autoface off).", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        AutoFace.IsEnabled = RvrAnnouncements.IsEnabled = PveAnnouncements.IsEnabled = MakeMeGm.IsEnabled = PlayerXpRate.IsEnabled = BotXpRate.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING AUTO FACE SETTING…";
+        OptionsStatus.Foreground = Res("Ok");
+        try { await Task.Run(() => _settings.PersistAutoFace(enabled)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the auto face setting"); }
         finally
         {
             _savingOptions = false;

@@ -155,6 +155,25 @@ internal sealed class ServerSettings
         transaction.Commit();
     }
 
+    /// <summary>Server property auto_face (off by default): a player's spells and arrows turn the character to the target first.</summary>
+    public void PersistAutoFace(bool enabled)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('controls_automation', 'auto_face', @description, 'False', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description", "A player's spells and arrows turn the character to the target first when it is not in front. Set in the dashboard Options tab or in game with /autoface.");
+        command.Parameters.AddWithValue("@value", enabled ? "True" : "False");
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     public void PersistGm(bool enabled)
     {
         string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;

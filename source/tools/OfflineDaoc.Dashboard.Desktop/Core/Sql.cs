@@ -73,6 +73,11 @@ internal static class Sql
         return !string.Equals(ReadServerText(connection, key), "false", StringComparison.OrdinalIgnoreCase);
     }
 
+    /// <summary>A switch that is off unless the server property says true (a missing row is off).</summary>
+    public static bool ReadFlag(SQLiteConnection connection, string key) =>
+        TableExists(connection, "ServerProperty") &&
+        string.Equals(ReadServerText(connection, key), "true", StringComparison.OrdinalIgnoreCase);
+
     public static double ReadServerRate(SQLiteConnection connection, string key, double fallback)
     {
         string? value = ReadServerText(connection, key);
