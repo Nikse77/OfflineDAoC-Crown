@@ -1,0 +1,46 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-11-06: which race (and sex) the Albion companions of /spawn may have. Cleric and Friar: Briton females only;
+    /// Paladin: Briton only; Armsman and Mercenary: Briton or Highlander; an Avalonian only as a mage. Companions only: the
+    /// autonomous gamebots keep their own identity generator, and the other realms have no rule.
+    /// </summary>
+    public static class CompanionRacePolicy
+    {
+        private static readonly HashSet<eCharacterClass> AlbionMages =
+        [
+            eCharacterClass.Cabalist, eCharacterClass.Necromancer, eCharacterClass.Sorcerer,
+            eCharacterClass.Theurgist, eCharacterClass.Wizard,
+        ];
+
+        /// <summary>The sex a class must have, or null when it is free.</summary>
+        public static eGender? RequiredGender(eRealm realm, eCharacterClass characterClass) =>
+            realm == eRealm.Albion && characterClass is eCharacterClass.Cleric or eCharacterClass.Friar
+                ? eGender.Female
+                : null;
+
+        /// <summary>The races a companion of this class may have, out of the races the class can be. Never empty: a class the rules
+        /// leave without any race keeps its own list.</summary>
+        public static IReadOnlyCollection<eRace> AllowedRaces(eRealm realm, eCharacterClass characterClass,
+            IReadOnlyCollection<eRace> eligible)
+        {
+            if (realm != eRealm.Albion || eligible == null || eligible.Count == 0)
+                return eligible;
+
+            IEnumerable<eRace> allowed = characterClass switch
+            {
+                eCharacterClass.Cleric or eCharacterClass.Friar or eCharacterClass.Paladin => eligible.Where(race => race == eRace.Briton),
+                eCharacterClass.Armsman or eCharacterClass.Mercenary => eligible.Where(race => race is eRace.Briton or eRace.Highlander),
+                _ => eligible,
+            };
+            if (!AlbionMages.Contains(characterClass))
+                allowed = allowed.Where(race => race != eRace.Avalonian);
+
+            eRace[] result = allowed.ToArray();
+            return result.Length > 0 ? result : eligible;
+        }
+    }
+}

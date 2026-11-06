@@ -290,9 +290,13 @@ namespace DOL.GS.Commands
                 return;
             }
 
-            eGender gender = Random.Shared.Next(2) == 0 ? eGender.Male : eGender.Female;
+            // Owner 2026-11-06: race and sex rules of the Albion companions (CompanionRacePolicy).
+            eGender gender = CompanionRacePolicy.RequiredGender(player.Realm, characterClass) ??
+                             (Random.Shared.Next(2) == 0 ? eGender.Male : eGender.Female);
             AutonomousBotIdentityGenerator.Identity identity =
-                AutonomousBotIdentityGenerator.GenerateForClass(player.Realm, gender, characterClass);
+                AutonomousBotIdentityGenerator.GenerateForClass(player.Realm, gender, characterClass,
+                    allowedRaces: CompanionRacePolicy.AllowedRaces(player.Realm, characterClass,
+                        AutonomousBotIdentityGenerator.GetEligibleRaces(characterClass)));
             byte gearLevel = player.Level == 50 ? (byte)50 :
                 (byte)Random.Shared.Next(Math.Max(1, player.Level - 10), player.Level + 1);
             GameBot helper;

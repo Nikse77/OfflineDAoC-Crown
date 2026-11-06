@@ -1,0 +1,67 @@
+using System.Linq;
+using DOL.GS;
+using NUnit.Framework;
+
+namespace DOL.UnitTests
+{
+    /// <summary>Owner 2026-11-06: race and sex rules of the Albion companions.</summary>
+    [TestFixture]
+    public class UT_CompanionRacePolicy
+    {
+        private static eRace[] Allowed(eCharacterClass characterClass) =>
+            CompanionRacePolicy.AllowedRaces(eRealm.Albion, characterClass,
+                AutonomousBotIdentityGenerator.GetEligibleRaces(characterClass)).ToArray();
+
+        [TestCase(eCharacterClass.Cleric)]
+        [TestCase(eCharacterClass.Friar)]
+        public void ClericsAndFriarsAreBritonFemales(eCharacterClass characterClass)
+        {
+            Assert.That(Allowed(characterClass), Is.EqualTo(new[] { eRace.Briton }));
+            Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Albion, characterClass), Is.EqualTo(eGender.Female));
+        }
+
+        [Test]
+        public void ThePaladinIsABriton()
+        {
+            Assert.That(Allowed(eCharacterClass.Paladin), Is.EqualTo(new[] { eRace.Briton }));
+            Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Albion, eCharacterClass.Paladin), Is.Null);
+        }
+
+        [TestCase(eCharacterClass.Armsman)]
+        [TestCase(eCharacterClass.Mercenary)]
+        public void ArmsmenAndMercenariesAreBritonsOrHighlanders(eCharacterClass characterClass) =>
+            Assert.That(Allowed(characterClass), Is.EquivalentTo(new[] { eRace.Briton, eRace.Highlander }));
+
+        [Test]
+        public void AnAvalonianIsAMageOrNothing()
+        {
+            foreach (var characterClass in AutonomousBotIdentityGenerator.GetEraClasses(eRealm.Albion))
+            {
+                bool mage = characterClass is eCharacterClass.Wizard or eCharacterClass.Sorcerer or eCharacterClass.Theurgist
+                    or eCharacterClass.Cabalist or eCharacterClass.Necromancer;
+                if (!mage) Assert.That(Allowed(characterClass), Does.Not.Contain(eRace.Avalonian), characterClass.ToString());
+            }
+            Assert.That(Allowed(eCharacterClass.Wizard), Does.Contain(eRace.Avalonian));
+        }
+
+        [Test]
+        public void OtherRealmsAndOtherClassesKeepTheirOwnRaces()
+        {
+            var midgard = AutonomousBotIdentityGenerator.GetEligibleRaces(eCharacterClass.Warrior);
+            Assert.That(CompanionRacePolicy.AllowedRaces(eRealm.Midgard, eCharacterClass.Warrior, midgard), Is.EquivalentTo(midgard));
+            Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Midgard, eCharacterClass.Healer), Is.Null);
+            Assert.That(Allowed(eCharacterClass.Scout), Is.EquivalentTo(AutonomousBotIdentityGenerator.GetEligibleRaces(eCharacterClass.Scout)));
+        }
+
+        [Test]
+        public void TheGeneratorHonoursTheAllowedRaces()
+        {
+            for (int i = 0; i < 200; i++)
+            {
+                var identity = AutonomousBotIdentityGenerator.GenerateForClass(eRealm.Albion, eGender.Female, eCharacterClass.Paladin,
+                    allowedRaces: Allowed(eCharacterClass.Paladin));
+                Assert.That(identity.Race, Is.EqualTo(eRace.Briton));
+            }
+        }
+    }
+}

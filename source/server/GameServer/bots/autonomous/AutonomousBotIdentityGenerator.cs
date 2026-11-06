@@ -125,7 +125,8 @@ namespace DOL.GS
             eGender gender,
             eCharacterClass characterClass,
             ISet<string> reservedNames = null,
-            Random random = null)
+            Random random = null,
+            IReadOnlyCollection<eRace> allowedRaces = null)
         {
             if (!Choices.TryGetValue(realm, out ClassChoice[] realmChoices))
                 throw new ArgumentOutOfRangeException(nameof(realm));
@@ -136,7 +137,10 @@ namespace DOL.GS
                 throw new ArgumentOutOfRangeException(nameof(gender));
 
             random ??= Random.Shared;
-            eRace race = choice.Races[random.Next(choice.Races.Length)];
+            // Companions: the races the owner allows (CompanionRacePolicy), out of the ones the class can be.
+            eRace[] races = allowedRaces == null ? choice.Races : choice.Races.Where(allowedRaces.Contains).ToArray();
+            if (races.Length == 0) races = choice.Races;
+            eRace race = races[random.Next(races.Length)];
             return new Identity(
                 GenerateUniqueName(realm, gender, reservedNames, random),
                 realm,
