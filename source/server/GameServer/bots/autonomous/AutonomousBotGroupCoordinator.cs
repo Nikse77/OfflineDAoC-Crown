@@ -2469,6 +2469,12 @@ public static partial class AutonomousBotGroupCoordinator
                 session.RendezvousName = "its border keep";
                 session.LeaderReadyForAssembly = false;
                 session.TeleportedToRendezvous.Clear();
+                // Owner 2026-11-06: the new point is a new route for everybody. A leader (or a chain of successors) marked as
+                // unreachable at the old point stayed held for good: 26 of 73 regroups moved to the keep after the leader was
+                // ready never became ready again, some for 80 minutes.
+                session.HeldUnreachableMembers.Clear();
+                session.UnreachableSince.Clear();
+                session.UnreachableRetried.Clear();
                 TryBuildRendezvousSlots(session, members);
                 Log.Info($"RVR_REGROUP_AT_BORDER_KEEP group={session.Id} leader=\"{leader.Name}\" region={session.RendezvousRegion} " +
                          $"at={keepGate.X},{keepGate.Y}");
