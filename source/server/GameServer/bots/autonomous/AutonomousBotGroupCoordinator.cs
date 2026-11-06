@@ -1272,7 +1272,10 @@ public static partial class AutonomousBotGroupCoordinator
                     if (m.Busy) unmet.Add("busy");
                     if (!m.ResourcesReady) unmet.Add("resources");
                     if (unmet.Count > 0)
-                        reasons.Add($"regroupWaitsFor({who?.Name} {string.Join("+", unmet)} hp={who?.HealthPercent} power={who?.ManaPercent} end={who?.EndurancePercent} region={who?.CurrentRegionID} at={who?.X},{who?.Y})");
+                        reasons.Add($"regroupWaitsFor({who?.Name} {string.Join("+", unmet)} hp={who?.HealthPercent} power={who?.ManaPercent} end={who?.EndurancePercent} region={who?.CurrentRegionID} at={who?.X},{who?.Y},{who?.Z} " +
+                                     $"activity=\"{who?.PersistentRecord?.Activity}\" waitingAtKeep={who?.WaitingAtFrontierKeep} returning={who?.IsReturningAfterRelease} " +
+                                     $"stableRoute={who?.IsOnStableMasterRoute} moving={who?.IsMoving} resting={who?.IsRecoveryResting} " +
+                                     $"slot={(who != null && session.RendezvousSlots.TryGetValue(MemberKey(who), out Vector3 mySlot) ? $"{(int)mySlot.X},{(int)mySlot.Y},{(int)mySlot.Z} distance={(int)who.GetDistanceTo(new Point3D(mySlot.X, mySlot.Y, mySlot.Z))}" : "none")} isLeader={who == leader})");
                 }
                 if (!session.LeaderReadyForAssembly) reasons.Add("leaderNotReadyForAssembly");
                 reasons.Add($"rendezvous={session.RendezvousRegion}:{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y}");
