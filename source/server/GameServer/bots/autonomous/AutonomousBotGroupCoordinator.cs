@@ -1213,8 +1213,15 @@ public static partial class AutonomousBotGroupCoordinator
                 (session.ObjectiveKind != eAutonomousObjectiveKind.GroupPve ||
                     HasActivePveComposition(session, members)) &&
                 pullMembers.Length >= MinimumPullMembers(pullMembers.Length, members.Length) && pullMembers.All(member => !member.IsOnStableMasterRoute &&
-                    member.CurrentRegionID == leader.CurrentRegionID && member.GetDistanceTo(leader) <=
-                        PullCohesionRadius(corridorBlocker, bot.CurrentZone?.IsDungeon == true));
+                    member.CurrentRegionID == leader.CurrentRegionID &&
+                    // Owner 2026-11-06: a member that trails beyond the radius and makes no progress for 45 seconds no longer holds
+                    // the leader (AutonomousGroupMemberStall), and after three minutes it is moved to the leader. The march gates
+                    // (IsCohesive, FarthestMemberDistance) already did this; this one did not, so Eilinaena's party stood more than
+                    // ten minutes at the Cruachan Gorge / Connacht pass, the leader waiting and seven members not walking.
+                    (member.GetDistanceTo(leader) is var distance &&
+                        distance <= PullCohesionRadius(corridorBlocker, bot.CurrentZone?.IsDungeon == true) ||
+                     AutonomousGroupMemberStall.Release(member, leader, distance,
+                        PullCohesionRadius(corridorBlocker, bot.CurrentZone?.IsDungeon == true), GameLoop.GameLoopTime)));
         }
     }
 
