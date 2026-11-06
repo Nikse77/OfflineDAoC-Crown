@@ -2299,13 +2299,14 @@ namespace DOL.AI.Brain
         /// </summary>
         private GameLiving FindOutOfRangeBuffTarget(Spell spell)
         {
-            if (Body.Group == null || spell.IsPulsing ||
+            Group buffGroup = Body.Group; // read once: the group can disband between two reads
+            if (buffGroup == null || spell.IsPulsing ||
                 spell.Target is not (eSpellTarget.REALM or eSpellTarget.GROUP))
                 return null;
             int range = spell.Target == eSpellTarget.GROUP
                 ? Math.Max(350, spell.Range)
                 : spell.CalculateEffectiveRange(Body);
-            return Body.Group.GetMembersInTheGroup()
+            return buffGroup.GetMembersInTheGroup()
                 .Where(member => member != Body && member.IsAlive && InSupportReach(member) &&
                     !Body.IsWithinRadius(member, range) && !LivingHasEffect(member, spell))
                 .OrderBy(member => Body.GetDistanceTo(member))
@@ -2857,9 +2858,10 @@ namespace DOL.AI.Brain
         /// </summary>
         private bool GroupmateHasStrongerSpeed(Spell speed)
         {
-            if (Body?.Group == null || speed == null)
+            Group speedGroup = Body?.Group;
+            if (speedGroup == null || speed == null)
                 return false;
-            foreach (GameLiving member in Body.Group.GetMembersInTheGroup())
+            foreach (GameLiving member in speedGroup.GetMembersInTheGroup())
             {
                 if (member == Body || !member.IsAlive)
                     continue;
@@ -4008,13 +4010,13 @@ namespace DOL.AI.Brain
         public bool TryAssistAutonomousPveCombat()
         {
             if (BotBody?.IsAutonomousWorldBot != true || BotBody.IsPlayerLedGroup ||
-                BotBody.IsTemporaryGroupHelper || Body.Group == null)
+                BotBody.IsTemporaryGroupHelper || Body.Group is not Group assistGroup)
                 return false;
 
             // Use the party's actual combat targets, not a new camp search.
             // The controller must then yield to the normal combat FSM so support,
             // pet attacks and movement into spell/melee range can execute.
-            GameLiving target = Body.Group.GetMembersInTheGroup()
+            GameLiving target = assistGroup.GetMembersInTheGroup()
                 .Where(member => member != Body && member?.IsAlive == true &&
                     member.CurrentRegion == Body.CurrentRegion &&
                     (member.InCombat || member.IsAttacking))
@@ -4033,14 +4035,15 @@ namespace DOL.AI.Brain
 
         private GameLiving FindProtectionTarget()
         {
-            if (!IsTankClass || Body?.Group == null)
+            Group protectGroup = Body?.Group;
+            if (!IsTankClass || protectGroup == null)
                 return null;
 
             GamePlayer leader = AssistedPlayer;
             // Owner 2026-10-26: the tank is not on its own protection list. The
             // monster hitting it was always the nearest candidate and so beat a
             // monster on a caster or any other non-healer member every time.
-            HashSet<GameLiving> protectedMembers = Body.Group.GetMembersInTheGroup()
+            HashSet<GameLiving> protectedMembers = protectGroup.GetMembersInTheGroup()
                 .Where(member => member != Body && member?.IsAlive == true && member.CurrentRegionID == Body.CurrentRegionID &&
                                  Body.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS))
                 .ToHashSet();
@@ -4070,8 +4073,8 @@ namespace DOL.AI.Brain
 
         private bool TryPriorityTaunt(GameLiving target)
         {
-            if (!IsTankClass || target?.TargetObject is not GameLiving victim || Body.Group == null ||
-                victim.Group != Body.Group || !Body.Group.IsInTheGroup(victim) ||
+            if (!IsTankClass || target?.TargetObject is not GameLiving victim || Body.Group is not Group tauntGroup ||
+                victim.Group != tauntGroup || !tauntGroup.IsInTheGroup(victim) ||
                 victim.CurrentRegionID != Body.CurrentRegionID ||
                 !Body.IsWithinRadius(victim, GROUP_DEFENSE_ASSIST_RADIUS))
                 return false;
@@ -4847,11 +4850,11 @@ namespace DOL.AI.Brain
                         break;
                     }
 
-                    if (Body.Group != null)
+                    if (Body.Group is Group buffMembers)
                     {
                         if (spell.Target == eSpellTarget.REALM || spell.Target == eSpellTarget.GROUP)
                         {
-                            foreach (GameLiving groupMember in Body.Group.GetMembersInTheGroup())
+                            foreach (GameLiving groupMember in buffMembers.GetMembersInTheGroup())
                             {
                                 if (groupMember != Body)
                                 {
@@ -4880,9 +4883,9 @@ namespace DOL.AI.Brain
                         break;
                     }
 
-                    if (Body.Group != null)
+                    if (Body.Group is Group diseaseGroup)
                     {
-                        foreach (GameLiving groupMember in Body.Group.GetMembersInTheGroup())
+                        foreach (GameLiving groupMember in diseaseGroup.GetMembersInTheGroup())
                         {
                             if (groupMember != Body && groupMember.IsDiseased && Body.IsWithinRadius(groupMember, spell.Range))
                             {
@@ -4900,9 +4903,9 @@ namespace DOL.AI.Brain
                         break;
                     }
 
-                    if (Body.Group != null)
+                    if (Body.Group is Group poisonGroup)
                     {
-                        foreach (GameLiving groupMember in Body.Group.GetMembersInTheGroup())
+                        foreach (GameLiving groupMember in poisonGroup.GetMembersInTheGroup())
                         {
                             if (groupMember != Body && groupMember.IsPoisoned && Body.IsWithinRadius(groupMember, spell.Range))
                             {
@@ -4914,9 +4917,9 @@ namespace DOL.AI.Brain
                     break;
 
                 case eSpellType.CureMezz:
-                    if (Body.Group != null)
+                    if (Body.Group is Group mezzGroup)
                     {
-                        foreach (GameLiving groupMember in Body.Group.GetMembersInTheGroup())
+                        foreach (GameLiving groupMember in mezzGroup.GetMembersInTheGroup())
                         {
                             if (groupMember != Body && groupMember.IsMezzed && Body.IsWithinRadius(groupMember, spell.Range))
                             {
@@ -5045,9 +5048,9 @@ namespace DOL.AI.Brain
                         break;
                     }
 
-                    if (Body.Group != null && (spell.Target == eSpellTarget.REALM || spell.Target == eSpellTarget.GROUP))
+                    if (Body.Group is Group bodyGroup && (spell.Target == eSpellTarget.REALM || spell.Target == eSpellTarget.GROUP))
                     {
-                        foreach (GameLiving groupMember in Body.Group.GetMembersInTheGroup())
+                        foreach (GameLiving groupMember in bodyGroup.GetMembersInTheGroup())
                         {
                             if (groupMember != Body && !LivingHasEffect(groupMember, spell) && Body.IsWithinRadius(groupMember, spell.Range) && groupMember.IsAlive)
                             {
@@ -5202,7 +5205,7 @@ namespace DOL.AI.Brain
             AlreadyCheckedHeals = true;
 
             // The first heal after someone gets hurt waits a moment (BotReactionDelay.Heal); a resurrection does not.
-            bool hurt = Body.HealthPercent < 90 || Body.Group != null && Body.Group.GetMembersInTheGroup()
+            bool hurt = Body.HealthPercent < 90 || Body.Group is Group hurtGroup && hurtGroup.GetMembersInTheGroup()
                 .Any(member => member.IsAlive && member.HealthPercent < 90 && InSupportReach(member));
             if (!hurt)
                 _reactionHurtSeen = false;
@@ -5244,9 +5247,9 @@ namespace DOL.AI.Brain
             bool startedCasting = false;
 
             // Check group health
-            if (Body.Group != null)
+            if (Body.Group is Group bodyGroup)
             {
-                foreach (GameLiving member in Body.Group.GetMembersInTheGroup())
+                foreach (GameLiving member in bodyGroup.GetMembersInTheGroup())
                 {
                     if (!member.IsAlive || !InSupportReach(member))
                         continue;
@@ -5325,7 +5328,7 @@ namespace DOL.AI.Brain
                 // leader needs a heal, prefer that player over autonomous bot members;
                 // healthy leaders do not prevent the healer from tending the rest.
                 GamePlayer assistedPlayer = AssistedPlayer;
-                if (BotBody.IsPlayerLedGroup && assistedPlayer?.IsAlive == true && Body.Group.IsInTheGroup(assistedPlayer) &&
+                if (BotBody.IsPlayerLedGroup && assistedPlayer?.IsAlive == true && Body.Group?.IsInTheGroup(assistedPlayer) == true &&
                     InSupportReach(assistedPlayer))
                 {
                     bool playerNeedsHealing = assistedPlayer.HealthPercent < 65 || (IsHealer && assistedPlayer.HealthPercent < 80);
@@ -5340,7 +5343,7 @@ namespace DOL.AI.Brain
                 GameLiving relicCarrier = RelicMgr.GetRelics()
                     .Select(relic => relic?.CurrentCarrier)
                     .FirstOrDefault(carrier => carrier?.IsAlive == true && carrier.Realm == BotBody.Realm &&
-                                               (Body.Group.IsInTheGroup(carrier) || BotBody.IsAutonomousWorldBot &&
+                                               (Body.Group?.IsInTheGroup(carrier) == true || BotBody.IsAutonomousWorldBot &&
                                                 AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR)) && CanHealRelicCarrier(carrier));
                 if (relicCarrier != null && relicCarrier.HealthPercent < 100 &&
                     (!BotBody.IsTemporaryGroupHelper ||
@@ -5636,10 +5639,11 @@ namespace DOL.AI.Brain
         // minute, and only while a dead group member is actually within spell range.
         private void ReportResurrectionBlock(Spell resurrection, string reason, GameLiving corpse = null)
         {
-            if (Body.Group == null || !BotBody.IsAutonomousWorldBot || GameLoop.GameLoopTime < _nextResurrectionBlockReportTick)
+            Group reportGroup = Body.Group;
+            if (reportGroup == null || !BotBody.IsAutonomousWorldBot || GameLoop.GameLoopTime < _nextResurrectionBlockReportTick)
                 return;
             int range = BotBody.castingComponent.CalculateSpellRange(resurrection);
-            corpse ??= Body.Group.GetMembersInTheGroup().FirstOrDefault(member => member != Body && !member.IsAlive &&
+            corpse ??= reportGroup.GetMembersInTheGroup().FirstOrDefault(member => member != Body && !member.IsAlive &&
                 member.ObjectState == GameObject.eObjectState.Active && member.CurrentRegionID == Body.CurrentRegionID &&
                 Body.IsWithinRadius(member, range));
             if (corpse == null)
