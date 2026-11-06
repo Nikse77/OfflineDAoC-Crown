@@ -137,5 +137,180 @@ namespace DOL.UnitTests
             File.WriteAllLines(output, lines);
             foreach (string l in lines) TestContext.Progress.WriteLine(l);
         }
+
+        [Test]
+        public void ProbeEmainMidgardMarch()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            try
+            {
+                var zone = new Zone(null, 214, "Emain Macha", 51 * 8192, 35 * 8192, 65536, 65536, 214, false, 0, false, 0, 0, 0, 0, 0);
+                LocalPathfindingMgr.LoadNavMesh(zone);
+                try
+                {
+                    var planning = new AutonomousKeepApproachNavigation(nav, []);
+                    var keep = new Vector3(437607, 368014, 4088);
+                    var origins = new (string Name, Vector3 P)[]
+                    {
+                        ("Midgard gate fan point", new(474107, 295199, 3871)),
+                        ("Midgard gate spot", new(473000, 296290, 3871)),
+                        ("stuck 1", new(438194, 340353, 2492)),
+                        ("stuck 2", new(435584, 342963, 2722)),
+                        ("stuck 3", new(431126, 352197, 2799)),
+                        ("Dun Crauchon area", new(425877, 318720, 4776)),
+                    };
+                    foreach (var o in origins)
+                    {
+                        bool floor = AutonomousNavigationSurface.TryFloor(planning, zone, o.P, out Vector3 start);
+                        Vector3? snap = nav.GetClosestPoint(zone, o.P, 2, 2, 128, nav.DefaultFilters);
+                        bool resolved = AutonomousRvrApproach.TryResolve(planning, zone, o.P, keep, out Vector3 approach);
+                        string corridor = "";
+                        if (floor)
+                        {
+                            Vector3? kf = nav.GetClosestPoint(zone, keep, 96, 96, 4096, nav.DefaultFilters);
+                            if (kf.HasValue) corridor = $", direct corridor to keep floor {AutonomousZoneItinerary.HasCompleteCorridor(planning, zone, start, kf.Value)}";
+                        }
+                        foreach (int radius in new[] { 800, 1200, 1800, 2400, 3200 })
+                        {
+                            int found = 0, exit = 0, ok = 0, far = 0;
+                            for (int deg = 0; deg < 360; deg += 15)
+                            {
+                                double r = deg * Math.PI / 180;
+                                Vector3? f = nav.GetClosestPoint(zone, new Vector3(keep.X + (float)Math.Cos(r) * radius, keep.Y + (float)Math.Sin(r) * radius, start.Z), 96, 96, 4096, nav.DefaultFilters);
+                                if (!f.HasValue) continue;
+                                found++;
+                                float dist = Vector2.Distance(new(f.Value.X, f.Value.Y), new(keep.X, keep.Y));
+                                if (dist is < 650 or > 3500) { far++; continue; }
+                                if (!AutonomousRendezvousNavigation.HasLocalExit(planning, zone, f.Value)) continue;
+                                exit++;
+                                if (floor && AutonomousZoneItinerary.HasCompleteCorridor(planning, zone, start, f.Value)) ok++;
+                            }
+                            lines.Add($"   {o.Name} ring {radius}: floors {found}/24, outside 650-3500 {found - far}, with local exit {exit}, corridor ok {ok}");
+                        }
+                        lines.Add($"{o.Name} {o.P.X:0},{o.P.Y:0},{o.P.Z:0}: TryFloor {floor} (floor {(snap.HasValue ? $"{snap.Value.Z:0}" : "none")}), TryResolve to Dun Crimthain {resolved}{(resolved ? $" approach {approach.X:0},{approach.Y:0},{approach.Z:0}" : "")}{corridor}");
+                    }
+                }
+                finally { LocalPathfindingMgr.UnloadNavMesh(zone); }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
+
+        [Test]
+        public void ProbeSeam214To212()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            try
+            {
+                var z214 = new Zone(null, 214, "Emain Macha", 51 * 8192, 35 * 8192, 65536, 65536, 214, false, 0, false, 0, 0, 0, 0, 0);
+                var z212 = new Zone(null, 212, "Breifine", 47 * 8192, 43 * 8192, 65536, 65536, 212, false, 0, false, 0, 0, 0, 0, 0);
+                LocalPathfindingMgr.LoadNavMesh(z214);
+                LocalPathfindingMgr.LoadNavMesh(z212);
+                try
+                {
+                    var nodes = new WrappedPathfindingNode[512];
+                    bool Reach(Zone zone, Vector3 a, Vector3 b)
+                    {
+                        for (int segment = 0; segment < 40; segment++)
+                        {
+                            var res = nav.GetPathStraight(zone, a, b, nav.DefaultFilters, nodes);
+                            if (res.NodeCount < 1) return false;
+                            Vector3 last = nodes[res.NodeCount - 1].Position;
+                            if (Vector3.Distance(last, b) <= 48) return true;
+                            if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return false;
+                            a = last;
+                        }
+                        return false;
+                    }
+
+                    // Anchors: where the marching bots stall (214) and the keep (212).
+                    Vector3? stall = nav.GetClosestPoint(z214, new Vector3(431126, 352197, 2799), 64, 64, 400, nav.DefaultFilters);
+                    Vector3? keep = nav.GetClosestPoint(z212, new Vector3(437607, 368014, 4088), 400, 400, 4096, nav.DefaultFilters);
+                    Vector3? gate = nav.GetClosestPoint(z214, new Vector3(474107, 295199, 3871), 64, 64, 400, nav.DefaultFilters);
+                    lines.Add($"stall floor {stall}, keep floor {keep}, gate floor {gate}");
+                    lines.Add("zone 214 edge y=352256, zone 212 starts y=352256, 212 x range 385024-450560, 214 x range 417792-483328");
+                    int pairs = 0, fromStall = 0, fromGate = 0, toKeep = 0, both = 0;
+                    var good = new List<string>();
+                    var zs = new List<(int X, float Z, bool S, bool G)>();
+                    for (int x = 417792; x < 450560; x += 128)
+                    {
+                        float edge = 352256;
+                        Vector3? inside = nav.GetClosestPoint(z214, new Vector3(x, edge - 48, 3000), 24, 24, 6000, nav.DefaultFilters);
+                        Vector3? outside = nav.GetClosestPoint(z212, new Vector3(x, edge + 48, 3000), 24, 24, 6000, nav.DefaultFilters);
+                        if (!inside.HasValue || !outside.HasValue) continue;
+                        if (Math.Abs(inside.Value.Z - outside.Value.Z) > 64) continue;
+                        pairs++;
+                        if (x >= 430000 && x <= 432500) lines.Add($"  detail x={x} inside {inside.Value.X:0},{inside.Value.Y:0},{inside.Value.Z:0} outside {outside.Value.X:0},{outside.Value.Y:0},{outside.Value.Z:0}");
+                        bool s = stall.HasValue && Reach(z214, stall.Value, inside.Value);
+                        bool g = gate.HasValue && Reach(z214, gate.Value, inside.Value);
+                        bool k = keep.HasValue && Reach(z212, outside.Value, keep.Value);
+                        if (s) fromStall++;
+                        if (g) fromGate++;
+                        if (k) toKeep++;
+                        if ((s || g) && k) { both++; zs.Add((x, inside.Value.Z, s, g)); if (good.Count < 0) good.Add($"x={x} inside {inside.Value.Z:0} outside {outside.Value.Z:0} stall={s} gate={g}"); }
+                    }
+                    lines.Add($"border pairs with matching floor: {pairs}; reachable from the stall point {fromStall}, from the gate {fromGate}; outside point reaches the keep {toKeep}; usable crossings {both}");
+                    {
+                        var planning = new AutonomousKeepApproachNavigation(nav, []);
+                        var keepPoint = new Vector3(437607, 368014, 4088);
+                        var across = new Vector3(431104, 352304, 2794);
+                        bool resolved = AutonomousRvrApproach.TryResolve(planning, z212, across, keepPoint, out Vector3 approach);
+                        lines.Add($"TryResolve inside zone 212 from the crossing {across.X:0},{across.Y:0},{across.Z:0} to Dun Crimthain: {resolved}{(resolved ? $" approach {approach.X:0},{approach.Y:0},{approach.Z:0}" : "")}");
+                        bool hasStart = AutonomousNavigationSurface.TryFloor(planning, z212, across, out Vector3 start);
+                        foreach (int radius in new[] { 800, 1200, 1800, 2400, 3200 })
+                        {
+                            int found = 0, exit = 0, ok = 0;
+                            for (int deg = 0; deg < 360; deg += 15)
+                            {
+                                double r = deg * Math.PI / 180;
+                                Vector3? f = nav.GetClosestPoint(z212, new Vector3(keepPoint.X + (float)Math.Cos(r) * radius, keepPoint.Y + (float)Math.Sin(r) * radius, start.Z), 96, 96, 4096, nav.DefaultFilters);
+                                if (!f.HasValue) continue;
+                                found++;
+                                if (!AutonomousRendezvousNavigation.HasLocalExit(planning, z212, f.Value)) continue;
+                                exit++;
+                                if (hasStart && AutonomousZoneItinerary.HasCompleteCorridor(planning, z212, start, f.Value)) ok++;
+                            }
+                            lines.Add($"   zone 212 ring {radius}: floors {found}/24, with local exit {exit}, strict corridor from the crossing ok {ok}");
+                        }
+                    }
+                    {
+                        var from = new Vector3(432480, 352320, 2794);
+                        var waypoint = new Vector3(432856, 359486, 2307);
+                        Vector3? fromFloor = nav.GetClosestPoint(z212, from, 64, 64, 400, nav.DefaultFilters);
+                        Vector3? wpFloor = nav.GetClosestPoint(z212, waypoint, 64, 64, 400, nav.DefaultFilters);
+                        Vector3? wpWide = nav.GetClosestPoint(z212, waypoint, 400, 400, 4096, nav.DefaultFilters);
+                        lines.Add($"waypoint 432856,359486,2307 in zone 212: floor near {(wpFloor.HasValue ? $"{wpFloor.Value.X:0},{wpFloor.Value.Y:0},{wpFloor.Value.Z:0}" : "none")}, floor wide {(wpWide.HasValue ? $"{wpWide.Value.X:0},{wpWide.Value.Y:0},{wpWide.Value.Z:0}" : "none")}");
+                        if (fromFloor.HasValue && wpFloor.HasValue)
+                            lines.Add($"  crossing floor {fromFloor.Value.X:0},{fromFloor.Value.Y:0},{fromFloor.Value.Z:0} -> waypoint: there {Reach(z212, fromFloor.Value, wpFloor.Value)}, back {Reach(z212, wpFloor.Value, fromFloor.Value)}");
+                        if (fromFloor.HasValue && wpWide.HasValue)
+                            lines.Add($"  crossing floor -> wide floor: there {Reach(z212, fromFloor.Value, wpWide.Value)}");
+                    }
+                    foreach (string g in good) lines.Add("  " + g);
+                    foreach (var band in new[] { (0, 3500), (3500, 4500), (4500, 5500), (5500, 6500), (6500, 8000) })
+                    {
+                        var inBand = zs.Where(c => c.Z >= band.Item1 && c.Z < band.Item2).ToList();
+                        lines.Add($"  crossings with Z {band.Item1}-{band.Item2}: {inBand.Count} (from stall {inBand.Count(c => c.S)}, from gate {inBand.Count(c => c.G)})" +
+                                  (inBand.Count > 0 ? $", x {inBand.Min(c => c.X)}-{inBand.Max(c => c.X)}" : ""));
+                    }
+                }
+                finally { LocalPathfindingMgr.UnloadNavMesh(z214); LocalPathfindingMgr.UnloadNavMesh(z212); }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
     }
 }
