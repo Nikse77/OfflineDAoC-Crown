@@ -113,8 +113,8 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-11-06: a sorcerer with two paladins in the group ends with a negative endurance regeneration bonus and
-        /// the endurance bar stays at zero. One line per add or subtract on that property names the effect, its caster and
-        /// state, and the total, so the sequence that unbalances it is readable. Diagnostics only.
+        /// the endurance bar stays at zero. A line names the effect, its caster and state, and the total, but only when that
+        /// total goes below zero (it never should), so the sequence that unbalances it is readable. Diagnostics only.
         /// </summary>
         protected void LogEnduranceRegen(string what, eProperty property, eBuffBonusCategory category)
         {
@@ -123,6 +123,9 @@ namespace DOL.GS
 
             try
             {
+                if (GetPropertyIndexer(Owner, category)?[property] is not < 0)
+                    return;
+
                 RegenLog.Info($"ENDURANCE_REGEN_BONUS what={what} owner=\"{Owner.Name}\" caster=\"{SpellHandler?.Caster?.Name}\" " +
                               $"spell=\"{SpellHandler?.Spell?.Name}\" id={SpellHandler?.Spell?.ID} value={SpellHandler?.Spell?.Value} " +
                               $"effectiveness={Effectiveness:0.##} category={category} state={(IsDisabled ? "disabled" : IsActive ? "active" : "other")} " +
