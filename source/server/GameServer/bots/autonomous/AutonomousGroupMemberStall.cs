@@ -21,7 +21,7 @@ namespace DOL.GS
         public const long StallMilliseconds = 45_000;
         public const float ProgressUnits = 100f;
         // Owner 2026-11-06, for every party (RvR and PvE): the leader waits; a member that does nothing for 45 seconds
-        // (resting included) is moved to the leader. The leader no longer moves on without it, except as a last resort
+        // (but not one that is resting) is moved to the leader. The leader no longer moves on without it, except as a last resort
         // when the member still has not been brought after LastResortReleaseMilliseconds.
         public const long RecoverMilliseconds = 45_000;
         public const long RecoverCooldownMilliseconds = 60_000;
@@ -85,7 +85,9 @@ namespace DOL.GS
                 trail.Radius = cohesionRadius;
                 float moved = System.MathF.Sqrt((member.X - trail.AnchorX) * (member.X - trail.AnchorX) +
                     (member.Y - trail.AnchorY) * (member.Y - trail.AnchorY));
-                if (distance <= cohesionRadius || trail.Since == 0 || moved >= ProgressUnits)
+                // Owner 2026-11-06: a member that is resting is not stalled and is never moved; its clock restarts when it
+                // gets up (the leader waits for it).
+                if (distance <= cohesionRadius || trail.Since == 0 || moved >= ProgressUnits || member.IsRecoveryResting)
                 {
                     trail.AnchorX = member.X;
                     trail.AnchorY = member.Y;
@@ -138,7 +140,7 @@ namespace DOL.GS
                 if (!trail.RecoverRequested)
                     return false;
                 if (!member.IsAlive || !leader.IsAlive || member.CurrentRegionID != leader.CurrentRegionID ||
-                    member.IsOnStableMasterRoute || member.InCombat || member.IsCasting ||
+                    member.IsOnStableMasterRoute || member.InCombat || member.IsCasting || member.IsRecoveryResting ||
                     member.GetDistanceTo(leader) <= trail.Radius)
                 {
                     trail.RecoverRequested = false;
