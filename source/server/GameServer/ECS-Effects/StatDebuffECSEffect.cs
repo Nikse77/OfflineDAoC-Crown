@@ -59,7 +59,8 @@ namespace DOL.GS
                 if (SpellHandler is not PropertyChangingSpell propertyChangingSpell)
                     return;
 
-                AppliedBonuses.Revert();
+                foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
+                    ReleaseTrackedBonus(_isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property);
             }
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.

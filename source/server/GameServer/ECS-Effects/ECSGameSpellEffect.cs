@@ -123,8 +123,7 @@ namespace DOL.GS
 
             try
             {
-                // Every start and stop for a player (a few lines a minute), for a companion only a negative total.
-                if (Owner is not GamePlayer && GetPropertyIndexer(Owner, category)?[property] is not < 0)
+                if (GetPropertyIndexer(Owner, category)?[property] is not < 0)
                     return;
 
                 RegenLog.Info($"ENDURANCE_REGEN_BONUS what={what} owner=\"{Owner.Name}\" caster=\"{SpellHandler?.Caster?.Name}\" " +
@@ -138,24 +137,37 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>What this effect added to its owner (see <see cref="AppliedBonusLedger"/>).</summary>
-        protected readonly AppliedBonusLedger AppliedBonuses = new();
-
-        /// <summary>This effect replaces another one of the same spell: the bonus the old one applied is now this one's.</summary>
-        public void TakeOverAppliedBonuses(ECSGameSpellEffect replaced)
-        {
-            // A renewal that finds nothing to take over leaves a live effect with no bonus (diagnostics, players only).
-            if (replaced != null && replaced.AppliedBonuses.IsEmpty && Owner is GamePlayer && EffectType is eEffect.EnduranceRegenBuff)
-                LogEnduranceRegen($"renewal-of-empty(replacedCaster={replaced.SpellHandler?.Caster?.Name},replacedActive={replaced.IsActive})",
-                    eProperty.EnduranceRegenerationAmount, eBuffBonusCategory.BaseBuff);
-            AppliedBonuses.TakeOver(replaced?.AppliedBonuses);
-        }
-
-        /// <summary>Applies a bonus and records it, so that stopping takes back exactly that.</summary>
+        /// <summary>Applies this effect's bonus unless a live effect of the same spell already holds it (see <see cref="StatBonusBook"/>).</summary>
         protected void ApplyTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property, double value, bool isSubtracted)
         {
-            int applied = ApplyBonus(Owner, bonusCategory, property, value, Effectiveness, isSubtracted);
-            AppliedBonuses.Record(GetPropertyIndexer(Owner, bonusCategory), property, applied);
+            if (property is eProperty.Undefined || Owner?.effectListComponent == null)
+                return;
+
+            int effectiveValue = EffectiveBonus(Owner, bonusCategory, property, isSubtracted ? -value : value, Effectiveness);
+            Owner.effectListComponent.StatBonuses.TryApply(SpellHandler.Spell.ID, property, bonusCategory,
+                GetPropertyIndexer(Owner, bonusCategory), effectiveValue);
+        }
+
+        /// <summary>Takes this effect's bonus back, unless another live effect of the same spell still holds it.</summary>
+        protected void ReleaseTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property)
+        {
+            if (property is eProperty.Undefined || Owner?.effectListComponent == null)
+                return;
+
+            int spellId = SpellHandler.Spell.ID;
+            Owner.effectListComponent.StatBonuses.TryRelease(spellId, property, bonusCategory, GetPropertyIndexer(Owner, bonusCategory),
+                () => Owner.effectListComponent.HasOtherActiveEffectOfSpell(this, spellId));
+        }
+
+        /// <summary>The value a bonus really has on its owner (the value is signed), with the detailed combat log line.</summary>
+        private static int EffectiveBonus(GameLiving owner, eBuffBonusCategory bonusCategory, eProperty property, double value, double effectiveness)
+        {
+            int effectiveValue = (int) (value * effectiveness);
+
+            if (owner is GamePlayer player && player.UseDetailedCombatLog)
+                player.Out.SendMessage($"BonusCategory: {bonusCategory} | Property: {property}\nValue: {value:0.##} | Effectiveness: {effectiveness:0.##} | EffectiveValue: {effectiveValue}", eChatType.CT_DamageAdd, eChatLoc.CL_SystemWindow);
+
+            return effectiveValue;
         }
 
         protected static int ApplyBonus(GameLiving owner, eBuffBonusCategory bonusCategory, eProperty property, double value, double effectiveness, bool isSubtracted)
@@ -166,10 +178,7 @@ namespace DOL.GS
             if (isSubtracted)
                 value = -value;
 
-            int effectiveValue = (int) (value * effectiveness);
-
-            if (owner is GamePlayer player && player.UseDetailedCombatLog)
-                player.Out.SendMessage($"BonusCategory: {bonusCategory} | Property: {property}\nValue: {value:0.##} | Effectiveness: {effectiveness:0.##} | EffectiveValue: {effectiveValue}", eChatType.CT_DamageAdd, eChatLoc.CL_SystemWindow);
+            int effectiveValue = EffectiveBonus(owner, bonusCategory, property, value, effectiveness);
 
             GetPropertyIndexer(owner, bonusCategory)[property] += effectiveValue;
             return effectiveValue;

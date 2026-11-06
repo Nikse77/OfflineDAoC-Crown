@@ -40,11 +40,12 @@ namespace DOL.GS
             if (SpellHandler is not PropertyChangingSpell propertyChangingSpell)
                 return;
 
-            // Only what this effect (or the one it replaced) really applied is taken back, once.
-            bool hadBonus = !AppliedBonuses.IsEmpty;
-            AppliedBonuses.Revert();
+            // Taken back only when no other live effect of the same spell holds it (a chant renewed by another caster).
             foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                LogEnduranceRegen(hadBonus ? "subtract" : "subtract-nothing", property, propertyChangingSpell.BonusCategory1);
+            {
+                ReleaseTrackedBonus(propertyChangingSpell.BonusCategory1, property);
+                LogEnduranceRegen("release", property, propertyChangingSpell.BonusCategory1);
+            }
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.
             // This will also update health, endurance, and power if they're above their max amount.
