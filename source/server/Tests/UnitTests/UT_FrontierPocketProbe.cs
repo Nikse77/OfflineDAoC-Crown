@@ -401,5 +401,75 @@ namespace DOL.UnitTests
             File.WriteAllLines(output, lines);
             foreach (string l in lines) TestContext.Progress.WriteLine(l);
         }
+
+        /// <summary>
+        /// Tool: the muster posts where bots fail (Castle Sauvage, zone 11; Svasud Faste side, zone 15). For each case: the bot's
+        /// stuck point, the post it cannot reach and the gate spot; floor under each and reachability both ways. Read only.
+        /// </summary>
+        [Test]
+        public void ProbeMusterPosts()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            var cases = new (string Name, ushort ZoneId, int OffX, int OffY, Vector3 Stuck, Vector3 Post, Vector3 Gate)[]
+            {
+                ("Albion Castle Sauvage", 11, 565248, 417792, new(583984, 478179, 2784), new(583984, 478068, 2656), new(585685, 475450, 2602)),
+                ("Albion Castle Sauvage 2", 11, 565248, 417792, new(584253, 478082, 2612), new(584253, 478082, 2612), new(585685, 475450, 2602)),
+                ("Midgard Hadrian", 15, 598016, 286720, new(656047, 292227, 4990), new(656121, 292140, 4851), new(654013, 294113, 4831)),
+                ("Midgard Hadrian 2", 15, 598016, 286720, new(655873, 292201, 4870), new(655873, 292201, 4870), new(654013, 294113, 4831)),
+            };
+            try
+            {
+                foreach (var c in cases)
+                {
+                    var zone = new Zone(null, c.ZoneId, c.Name, c.OffX, c.OffY, 65536, 65536, c.ZoneId, false, 0, false, 0, 0, 0, 0, 0);
+                    LocalPathfindingMgr.LoadNavMesh(zone);
+                    try
+                    {
+                        var nodes = new WrappedPathfindingNode[512];
+                        bool Reach(Vector3 a, Vector3 b)
+                        {
+                            for (int segment = 0; segment < 40; segment++)
+                            {
+                                var res = nav.GetPathStraight(zone, a, b, nav.DefaultFilters, nodes);
+                                if (res.NodeCount < 1) return false;
+                                Vector3 last = nodes[res.NodeCount - 1].Position;
+                                if (Vector3.Distance(last, b) <= 48) return true;
+                                if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return false;
+                                a = last;
+                            }
+                            return false;
+                        }
+                        string F(Vector3? v) => v.HasValue ? $"{v.Value.X:0},{v.Value.Y:0},{v.Value.Z:0}" : "none";
+                        Vector3? Snap(Vector3 p) => nav.GetClosestPoint(zone, p, 64, 64, 400, nav.DefaultFilters);
+                        Vector3? s = Snap(c.Stuck), p = Snap(c.Post), g = Snap(c.Gate);
+                        lines.Add($"== {c.Name}: stuck {F(c.Stuck)} floor {F(s)}; post {F(c.Post)} floor {F(p)}; gate {F(c.Gate)} floor {F(g)}");
+                        if (s.HasValue && p.HasValue) lines.Add($"   stuck->post {Reach(s.Value, p.Value)}, post->stuck {Reach(p.Value, s.Value)}");
+                        if (s.HasValue && g.HasValue) lines.Add($"   stuck->gate {Reach(s.Value, g.Value)}, gate->stuck {Reach(g.Value, s.Value)}");
+                        if (p.HasValue && g.HasValue) lines.Add($"   post->gate {Reach(p.Value, g.Value)}, gate->post {Reach(g.Value, p.Value)}");
+                        // How the mesh around the post looks: floors at the ring, and which of them the gate reaches.
+                        int ok = 0, no = 0;
+                        for (int radius = 100; radius <= 1000; radius += 150)
+                        for (int deg = 0; deg < 360; deg += 30)
+                        {
+                            double r = deg * Math.PI / 180;
+                            Vector3? f = nav.GetClosestPoint(zone, new Vector3(c.Post.X + (float)Math.Cos(r) * radius, c.Post.Y + (float)Math.Sin(r) * radius, c.Post.Z), 48, 48, 200, nav.DefaultFilters);
+                            if (!f.HasValue || !g.HasValue) continue;
+                            if (Reach(g.Value, f.Value)) ok++; else no++;
+                        }
+                        lines.Add($"   floors within 1000 of the post: reachable from the gate {ok}, not reachable {no}");
+                    }
+                    finally { LocalPathfindingMgr.UnloadNavMesh(zone); }
+                }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
     }
 }
