@@ -471,5 +471,54 @@ namespace DOL.UnitTests
             File.WriteAllLines(output, lines);
             foreach (string l in lines) TestContext.Progress.WriteLine(l);
         }
+
+        /// <summary>
+        /// Tool: can a regroup at a border keep gate build its formation slots? For each gate spot, every angle (5 degrees) of the
+        /// 8-member ring (radius 88) goes through the game's own slot resolver. Read only.
+        /// </summary>
+        [Test]
+        public void ProbeGateSlots()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            var spots = new (string Name, ushort Zone, int OffX, int OffY, Vector3 P)[]
+            {
+                ("Alb200", 214, 417792, 286720, new(474679, 342496, 4080)), ("Alb100", 115, 589824, 573440, new(597274, 629875, 5971)),
+                ("Mid1", 15, 598016, 286720, new(654013, 294113, 4831)), ("Mid200", 214, 417792, 286720, new(473000, 296290, 3871)),
+                ("Hib1", 15, 598016, 286720, new(606664, 295125, 4839)), ("Hib100", 115, 589824, 573440, new(596891, 582904, 5996)),
+                ("Alb1", 11, 565248, 417792, new(585685, 475450, 2602)), ("Mid100", 111, 720896, 606208, new(766219, 667345, 5736)),
+                ("Hib200", 207, 286720, 417792, new(332862, 418660, 5184)),
+            };
+            try
+            {
+                foreach (var s in spots)
+                {
+                    var zone = new Zone(null, s.Zone, s.Name, s.OffX, s.OffY, 65536, 65536, s.Zone, false, 0, false, 0, 0, 0, 0, 0);
+                    LocalPathfindingMgr.LoadNavMesh(zone);
+                    try
+                    {
+                        int ok = 0, bad = 0;
+                        var badAngles = new List<int>();
+                        for (int deg = 0; deg < 360; deg += 5)
+                        {
+                            double r = deg * Math.PI / 180;
+                            var desired = new Vector3(s.P.X + (float)Math.Cos(r) * 88, s.P.Y + (float)Math.Sin(r) * 88, s.P.Z);
+                            if (AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, s.P, desired, out _)) ok++;
+                            else { bad++; badAngles.Add(deg); }
+                        }
+                        lines.Add($"{s.Name} {s.P.X:0},{s.P.Y:0},{s.P.Z:0}: ring slots ok {ok}, failing {bad}" + (bad > 0 ? $" at {string.Join(",", badAngles)}" : ""));
+                    }
+                    finally { LocalPathfindingMgr.UnloadNavMesh(zone); }
+                }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
     }
 }
