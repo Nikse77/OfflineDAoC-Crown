@@ -722,7 +722,8 @@ namespace DOL.GS.Spells
 								return true;
 
 							// Pet spells (shade) don't require the target to be in front.
-							if (m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180))
+							// Owner 2026-11-06: in range and in sight, the player's character faces the target (and stops) in front or not.
+							if (m_spell.SpellType is not eSpellType.PetSpell)
 								AutoFace.TryFace(m_caster, Target);
 
 							if ((m_spell.SpellType is not eSpellType.PetSpell && !m_caster.IsObjectInFront(Target, 180)) ||

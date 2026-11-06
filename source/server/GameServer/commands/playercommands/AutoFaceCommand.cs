@@ -25,7 +25,12 @@ namespace DOL.GS
             // Owner 2026-11-06: like /face, a character that runs stops on the spot. A heading-only packet leaves the client
             // running; the full one (position and heading, as the grind command sends it) stops it where the server has it.
             bool running = player.IsMoving;
-            player.Heading = player.GetHeading(target);
+            ushort heading = player.GetHeading(target);
+            int off = Math.Abs(heading - player.Heading) % 4096;
+            // Already facing it and standing still: nothing to send (no needless jump on every cast).
+            if (!running && Math.Min(off, 4096 - off) < 40)
+                return true;
+            player.Heading = heading;
             if (running)
                 player.CurrentSpeed = 0;
             player.Out.SendPlayerJump(!running);

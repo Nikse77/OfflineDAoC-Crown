@@ -118,6 +118,10 @@ namespace DOL.GS
                     // Clean the RangeAttackTarget at the first shot try even if failed.
                     AutoFireTarget = null;
 
+                    // Owner 2026-11-06: in range and in view, the archer faces the target (and stops) in front or not; out of range nothing happens.
+                    if (target is GameLiving && playerOwner.TargetInView && playerOwner.IsWithinRadius(target, playerOwner.attackComponent.AttackRange))
+                        AutoFace.TryFace(playerOwner, target);
+
                     if (target is null or not GameLiving)
                     {
                         // Volley check to avoid spam.
@@ -130,7 +134,7 @@ namespace DOL.GS
                         playerOwner.Out.SendMessage(LanguageMgr.GetTranslation(playerOwner.Client.Account.Language, "GamePlayer.Attack.TooFarAway", target.GetName(0, true)), eChatType.CT_System, eChatLoc.CL_SystemWindow);
                     else if (!playerOwner.TargetInView)  // TODO: Wrong, must be checked with the target parameter and not with the targetObject.
                         playerOwner.Out.SendMessage(LanguageMgr.GetTranslation(playerOwner.Client.Account.Language, "GamePlayer.Attack.CantSeeTarget"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                    else if (!playerOwner.IsObjectInFront(target, 90) && !AutoFace.TryFace(playerOwner, target))
+                    else if (!playerOwner.IsObjectInFront(target, 90))
                         playerOwner.Out.SendMessage(LanguageMgr.GetTranslation(playerOwner.Client.Account.Language, "GamePlayer.Attack.NotInView", target.GetName(0, true)), eChatType.CT_System, eChatLoc.CL_SystemWindow);
                     else if (UpdateAmmo(playerOwner.ActiveWeapon) == null)
                         // Another check for ammo just before firing.
