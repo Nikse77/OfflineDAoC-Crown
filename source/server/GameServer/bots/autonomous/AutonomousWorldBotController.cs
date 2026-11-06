@@ -5192,6 +5192,33 @@ namespace DOL.GS
             IsSiegeBackLineHealer(bot) && bot.GetNPCsInRadius(SiegeBackLineArmyRadius).OfType<GameBot>()
                 .Any(friend => friend != bot && friend.IsAlive && friend.Realm == bot.Realm && friend.IsAutonomousWorldBot);
 
+        /// <summary>
+        /// Diagnostics for AUTONOMOUS_ROUTE_RECOVERY: which of the controller's own plans the failed destination belongs to,
+        /// and how far it sits above the walkable floor (TryFloor refuses a start more than 32 units above it).
+        /// </summary>
+        private string DescribeRecoveryDestination(GameBot bot, Vector3 destination)
+        {
+            string source = "other";
+            if (_rvrTravelWaypoint.HasValue && Vector3.DistanceSquared(_rvrTravelWaypoint.Value, destination) < 4)
+                source = "rvrTravelWaypoint";
+            else if (_rvrApproachDestination.HasValue && Vector3.DistanceSquared(_rvrApproachDestination.Value, destination) < 4)
+                source = "rvrApproach";
+            else if (_keepTravelPoints != null && _keepTravelPoints.Any(point => Vector3.DistanceSquared(point, destination) < 4))
+                source = "keepTravelPoint";
+            else if (_camp != null && Math.Abs(_camp.X - destination.X) < 2 && Math.Abs(_camp.Y - destination.Y) < 2)
+                source = "camp";
+            string above = "noMesh";
+            Zone zone = bot.CurrentRegion?.GetZone((int)destination.X, (int)destination.Y);
+            if (zone != null && PathfindingProvider.Instance.IsAvailable && PathfindingProvider.Instance.HasNavmesh(zone))
+            {
+                Vector3? floor = PathfindingProvider.Instance.GetClosestPoint(zone, destination, 8, 8, 600,
+                    PathfindingProvider.Instance.DefaultFilters);
+                above = floor.HasValue ? ((int)(destination.Z - floor.Value.Z)).ToString() : "noFloor";
+            }
+
+            return $"destinationSource={source} destinationAboveFloor={above} destinationZone={zone?.ID ?? 0}";
+        }
+
         private bool TryBeginLocalRouteRecovery(
             GameBot bot,
             Vector3 current,
@@ -5271,7 +5298,8 @@ namespace DOL.GS
                          $"region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
                          $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
                          $"failedDestination={(int)failedDestination.X},{(int)failedDestination.Y},{(int)failedDestination.Z} " +
-                         $"pathStatus={failureStatus} reason=\"three verified local recovery attempts failed; selecting a new goal\"");
+                         $"pathStatus={failureStatus} {DescribeRecoveryDestination(bot, destination)} " +
+                         $"reason=\"three verified local recovery attempts failed; selecting a new goal\"");
                 RejectPendingBoarding(bot, "The boarding approach exhausted collision-safe recovery");
                 // Service and trainer interiors in the installed client meshes
                 // sometimes live on a disconnected decorative component.  Once
