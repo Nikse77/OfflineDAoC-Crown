@@ -109,6 +109,31 @@ namespace DOL.GS
             };
         }
 
+        private static readonly DOL.Logging.Logger RegenLog = DOL.Logging.LoggerManager.Create(typeof(ECSGameSpellEffect));
+
+        /// <summary>
+        /// Owner 2026-11-06: a sorcerer with two paladins in the group ends with a negative endurance regeneration bonus and
+        /// the endurance bar stays at zero. One line per add or subtract on that property names the effect, its caster and
+        /// state, and the total, so the sequence that unbalances it is readable. Diagnostics only.
+        /// </summary>
+        protected void LogEnduranceRegen(string what, eProperty property, eBuffBonusCategory category)
+        {
+            if (property is not eProperty.EnduranceRegenerationAmount || Owner is not (GamePlayer or GameBot))
+                return;
+
+            try
+            {
+                RegenLog.Info($"ENDURANCE_REGEN_BONUS what={what} owner=\"{Owner.Name}\" caster=\"{SpellHandler?.Caster?.Name}\" " +
+                              $"spell=\"{SpellHandler?.Spell?.Name}\" id={SpellHandler?.Spell?.ID} value={SpellHandler?.Spell?.Value} " +
+                              $"effectiveness={Effectiveness:0.##} category={category} state={(IsDisabled ? "disabled" : IsActive ? "active" : "other")} " +
+                              $"replaced={IsBeingReplaced} instance={GetHashCode()} total={GetPropertyIndexer(Owner, category)?[property]}");
+            }
+            catch (System.Exception)
+            {
+                // A log line must never stop an effect.
+            }
+        }
+
         protected static void ApplyBonus(GameLiving owner, eBuffBonusCategory bonusCategory, eProperty property, double value, double effectiveness, bool isSubtracted)
         {
             if (property is eProperty.Undefined)
