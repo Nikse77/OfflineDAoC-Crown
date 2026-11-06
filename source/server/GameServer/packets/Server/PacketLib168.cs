@@ -1252,13 +1252,22 @@ namespace DOL.GS.PacketHandler
 
 		public virtual void SendUpdateMaxSpeed()
 		{
+			if (m_gameClient.Player == null)
+				return;
+
+			SendMaxSpeedPercent(m_gameClient.Player.movementComponent.MaxSpeedPercent);
+		}
+
+		/// <summary>Sends the client its maximum speed as a percent (0 stops it, which also ends its autorun); the server's own speed is untouched.</summary>
+		public virtual void SendMaxSpeedPercent(int percent)
+		{
 			//Speed is in % not a fixed value!
 			if (m_gameClient.Player == null)
 				return;
 
 			using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.MaxSpeed)))
 			{
-				ushort maxSpeedPercent = (ushort) m_gameClient.Player.movementComponent.MaxSpeedPercent;
+				ushort maxSpeedPercent = (ushort) Math.Max(0, percent);
 				pak.WriteShort(maxSpeedPercent);
 				pak.WriteByte((byte) (m_gameClient.Player.IsTurningDisabled ? 0x01 : 0x00));
 				pak.WriteByte((byte) m_gameClient.Player.GetModified(eProperty.WaterSpeed));

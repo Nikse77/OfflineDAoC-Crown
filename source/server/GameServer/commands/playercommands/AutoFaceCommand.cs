@@ -1,5 +1,6 @@
 using System;
 using DOL.Database;
+using DOL.GS.PacketHandler;
 
 namespace DOL.GS
 {
@@ -15,6 +16,7 @@ namespace DOL.GS
         public static bool Enabled;
 
         private const string Key = "auto_face";
+        private const int StopMilliseconds = 300;
 
         /// <summary>Turns the player to the target (as /faceloc does). False when it may not or need not turn.</summary>
         public static bool TryFace(GameLiving caster, GameObject target)
@@ -34,6 +36,18 @@ namespace DOL.GS
             if (running)
                 player.CurrentSpeed = 0;
             player.Out.SendPlayerJump(!running);
+            if (running && player.Out is PacketLib168 packets)
+            {
+                // Owner 2026-11-06: the jump alone does not end the client's autorun. A moment at maximum speed 0 does (it is what a
+                // root does); the real speed goes back at once, so the character can run again as soon as the player wants.
+                packets.SendMaxSpeedPercent(0);
+                _ = new ECSGameTimer(player, _ =>
+                {
+                    if (player.ObjectState == GameObject.eObjectState.Active)
+                        player.Out.SendUpdateMaxSpeed();
+                    return 0;
+                }, StopMilliseconds);
+            }
             return true;
         }
 
