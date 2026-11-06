@@ -1132,6 +1132,28 @@ public static partial class AutonomousBotGroupCoordinator
         return true;
     }
 
+    /// <summary>
+    /// A regroup that was open when the party joined a siege is still open when it leaves it (siege over, or the party wiped):
+    /// with the phase at "Choosing group target" nobody walks to its point any more. The regroup resumes where the leader is; the
+    /// comrades who wait at the border keep are fetched afterwards by the leader (ChooseRvrDestination), who then goes on from there.
+    /// </summary>
+    private static void ResumeRegroupAfterSiege(Session session, GameBot[] members, string why)
+    {
+        if (session.ObjectiveKind != eAutonomousObjectiveKind.RvR || !session.Recovery.IsRegrouping || members.Length == 0)
+            return;
+        session.Phase = "Regrouping";
+        session.LeaderReadyForAssembly = false;
+        session.RecoveryRendezvousChosen = false;
+        session.RegroupAtKeep = false;
+        session.TeleportedToRendezvous.Clear();
+        session.HeldUnreachableMembers.Clear();
+        session.UnreachableSince.Clear();
+        session.UnreachableRetried.Clear();
+        ChooseRecoveryRendezvous(session, members[0].Realm);
+        Log.Info($"RVR_REGROUP_RESUMED_AFTER_SIEGE group={session.Id} why={why} rendezvous={session.RendezvousRegion}:" +
+                 $"{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y} waitingAtKeep={members.Count(m => m.IsAlive && m.WaitingAtFrontierKeep)}");
+    }
+
     public static bool IsAssemblyPhase(string phase) =>
         phase is "Leader staging" or "Meeting up";
 
@@ -2130,20 +2152,7 @@ public static partial class AutonomousBotGroupCoordinator
                 // and with the phase at "Choosing group target" nobody walks to its point any more: albion-c60e10-009 stood 104,000
                 // units from its border keep for ten minutes. The regroup resumes where the leader is; the comrades who wait at the
                 // border keep are fetched afterwards by the leader (ChooseRvrDestination), who then goes on from there.
-                if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && session.Recovery.IsRegrouping)
-                {
-                    session.Phase = "Regrouping";
-                    session.LeaderReadyForAssembly = false;
-                    session.RecoveryRendezvousChosen = false;
-                    session.RegroupAtKeep = false;
-                    session.TeleportedToRendezvous.Clear();
-                    session.HeldUnreachableMembers.Clear();
-                    session.UnreachableSince.Clear();
-                    session.UnreachableRetried.Clear();
-                    ChooseRecoveryRendezvous(session, members[0].Realm);
-                    Log.Info($"RVR_REGROUP_RESUMED_AFTER_SIEGE group={session.Id} rendezvous={session.RendezvousRegion}:" +
-                             $"{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y} waitingAtKeep={members.Count(m => m.IsAlive && m.WaitingAtFrontierKeep)}");
-                }
+                ResumeRegroupAfterSiege(session, members, "event over");
             }
             Log.Info($"AUTONOMOUS_GROUP_RVR_EVENT_OVER group={session.Id} size={members.Length} reason=\"{eventReason}\" " +
                      $"remainingSeconds={session.TaskClock.RemainingMilliseconds(GameLoop.GameLoopTime) / 1000}; the group goes back to patrol");
@@ -2364,6 +2373,9 @@ public static partial class AutonomousBotGroupCoordinator
         {
             Log.Info($"AUTONOMOUS_GROUP_RVR_WIPED group={session.Id} size={members.Length}; the group leaves the siege and goes back to patrol");
             session.Phase = "Choosing group target";
+            // Owner 2026-11-06: a wiped party whose regroup was already open (albion-67aad7-035 and midgard-67aad7-046 stood at their
+            // border keep for an hour in "Recovering before travel") keeps the phase of its regroup, as at the end of a siege.
+            ResumeRegroupAfterSiege(session, members, "wiped");
         }
         if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
             AutonomousRvrEventLayer.IsEventForce(session.Id, GameLoop.GameLoopTime))
