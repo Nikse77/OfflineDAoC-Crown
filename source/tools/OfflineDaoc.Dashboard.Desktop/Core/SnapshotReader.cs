@@ -167,7 +167,8 @@ internal sealed class SnapshotReader
 
     /* ---------------- frontiers: keeps and realm points ---------------- */
 
-    /// <summary>Every keep but the portal keeps (they never change hands), from the rows the server saves at each capture and claim.</summary>
+    /// <summary>The keeps a player or bot can reach, from the rows the server saves at each capture and claim: the three frontiers (regions 1, 100, 200) and the four
+    /// battlegrounds (250 to 253). Portal keeps never change hands, and the other regions with keeps (Cathal Valley, Killaloe, Braemar, Molvik, Leirvik) are closed.</summary>
     private static List<KeepRow> ReadKeeps(SQLiteConnection connection)
     {
         var keeps = new List<KeepRow>();
@@ -178,6 +179,7 @@ internal sealed class SnapshotReader
                 {(hasRegions ? "COALESCE(r.Description, '')" : "''")}
             FROM Keep k {(hasRegions ? "LEFT JOIN Regions r ON r.RegionID = k.Region" : string.Empty)}
             WHERE k.Name NOT LIKE '%Portal Keep'
+              AND k.Region IN (1, 100, 200, 250, 251, 252, 253)
             ORDER BY k.Name";
         using var reader = command.ExecuteReader();
         while (reader.Read())
