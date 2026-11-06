@@ -2489,7 +2489,9 @@ namespace DOL.GS
         {
             if (AutonomousBotGroupCoordinator.TryGetDungeonInteriorStaging(bot, _groupDirective,
                     out Vector3 staging) && bot.CurrentZone != null &&
-                Vector2.DistanceSquared(new(bot.X, bot.Y), new(staging.X, staging.Y)) > 150 * 150)
+                (Vector2.DistanceSquared(new(bot.X, bot.Y), new(staging.X, staging.Y)) > 150 * 150 ||
+                 // Owner 2026-11-06: a dungeon has floors; the same spot one floor up or down is not the staging.
+                 MathF.Abs(bot.Z - staging.Z) > AutonomousRouteRecoveryPolicy.ArrivalHeightTolerance))
             {
                 // MoveAlongGround only clips a straight segment at the first
                 // wall. That clipped point is not arrival at an entrance around
