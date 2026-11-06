@@ -33,6 +33,19 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AnotherLevelIsNotAnArrival()
+        {
+            float height = AutonomousRouteRecoveryPolicy.ArrivalHeightTolerance;
+            // 2026-11-06: position Z 6156, destination Z 6009 (147 apart), 79 across the ground.
+            Assert.That(AutonomousRouteRecoveryPolicy.IsInPlaceArrival(
+                new(0f, 0f, 6156f), new(79f, 0f, 6009f), clearLineOfSight: true), Is.False);
+            Assert.That(AutonomousRouteRecoveryPolicy.IsInPlaceArrival(
+                new(0f, 0f, 3_000f), new(79f, 0f, 3_000f + height), clearLineOfSight: true), Is.True);
+            Assert.That(AutonomousRouteRecoveryPolicy.IsInPlaceArrival(
+                new(0f, 0f, 3_000f), new(79f, 0f, 3_000f + height + 1f), clearLineOfSight: true), Is.False);
+        }
+
+        [Test]
         public void AWallBetweenTheTwoPointsIsNeverAnArrival()
         {
             Assert.That(AutonomousRouteRecoveryPolicy.IsInPlaceArrival(

@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 
 namespace DOL.GS;
@@ -27,9 +28,14 @@ public static class AutonomousRouteRecoveryPolicy
     // stopping short is the honest answer.
     public const float InPlaceArrivalRadius = 256f;
 
+    /// <summary>Owner 2026-11-06: height counts too. Of 442 arrivals in place in one run, 41 were more than 96 units above or below
+    /// the destination (a bridge over it, a ledge above it), where a clear line of sight is no way down.</summary>
+    public const float ArrivalHeightTolerance = 96f;
+
     public static bool IsInPlaceArrival(Vector3 current, Vector3 destination, bool clearLineOfSight) =>
         clearLineOfSight &&
-        Vector2.Distance(new(current.X, current.Y), new(destination.X, destination.Y)) <= InPlaceArrivalRadius;
+        Vector2.Distance(new(current.X, current.Y), new(destination.X, destination.Y)) <= InPlaceArrivalRadius &&
+        MathF.Abs(current.Z - destination.Z) <= ArrivalHeightTolerance;
 
     // Owner 2026-11-02: a fight is never interrupted by a relocation. The pocket step and the floor correction already
     // refused to touch a bot in combat; the ladder that ends in a teleport did not, so a bot could vanish from the
