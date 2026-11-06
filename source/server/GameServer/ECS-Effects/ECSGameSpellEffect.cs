@@ -137,7 +137,7 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>Applies this effect's bonus unless a live effect of the same spell already holds it (see <see cref="StatBonusBook"/>).</summary>
+        /// <summary>Applies this effect's bonus, or raises the one a live effect of the same spell holds (see <see cref="StatBonusBook"/>).</summary>
         protected void ApplyTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property, double value, bool isSubtracted)
         {
             if (property is eProperty.Undefined || Owner?.effectListComponent == null)
@@ -148,15 +148,19 @@ namespace DOL.GS
                 GetPropertyIndexer(Owner, bonusCategory), effectiveValue);
         }
 
-        /// <summary>Takes this effect's bonus back, unless another live effect of the same spell still holds it.</summary>
-        protected void ReleaseTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property)
+        /// <summary>The value of a bonus of this spell at the given effectiveness (no log line).</summary>
+        public static int ScaledBonus(double spellValue, double effectiveness, bool isSubtracted) =>
+            (int) ((isSubtracted ? -spellValue : spellValue) * effectiveness);
+
+        /// <summary>This effect ended: the bonus is taken back, or settles on the strongest live effect of the same spell that is left.</summary>
+        protected void ReleaseTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property, bool isSubtracted)
         {
             if (property is eProperty.Undefined || Owner?.effectListComponent == null)
                 return;
 
             int spellId = SpellHandler.Spell.ID;
             Owner.effectListComponent.StatBonuses.TryRelease(spellId, property, bonusCategory, GetPropertyIndexer(Owner, bonusCategory),
-                () => Owner.effectListComponent.HasOtherActiveEffectOfSpell(this, spellId));
+                () => Owner.effectListComponent.StrongestOtherActiveBonus(this, spellId, isSubtracted));
         }
 
         /// <summary>The value a bonus really has on its owner (the value is signed), with the detailed combat log line.</summary>

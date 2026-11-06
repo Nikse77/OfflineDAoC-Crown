@@ -83,22 +83,30 @@ namespace DOL.GS
         /// <summary>The stat bonuses this character holds from spell effects, one per spell id (see <see cref="StatBonusBook"/>).</summary>
         public StatBonusBook StatBonuses { get; } = new();
 
-        /// <summary>True when the list holds another live (active) effect of this spell: the bonus stays applied.</summary>
-        public bool HasOtherActiveEffectOfSpell(ECSGameSpellEffect ending, int spellId)
+        /// <summary>
+        /// The strongest bonus among the other live (active) effects of this spell, or null when there is none: the bonus then ends.
+        /// Two casters of one chant are one effect renewed; the stronger of them counts.
+        /// </summary>
+        public int? StrongestOtherActiveBonus(ECSGameSpellEffect ending, int spellId, bool isSubtracted)
         {
             lock (_effectsLock)
             {
                 if (!_effects.TryGetValue(ending.EffectType, out List<ECSGameEffect> effects))
-                    return false;
+                    return null;
 
+                int? strongest = null;
                 foreach (ECSGameEffect other in effects)
                 {
-                    if (!ReferenceEquals(other, ending) && other.IsActive && other is ECSGameSpellEffect spellEffect &&
-                        spellEffect.SpellHandler?.Spell?.ID == spellId)
-                        return true;
+                    if (ReferenceEquals(other, ending) || !other.IsActive || other is not ECSGameSpellEffect spellEffect ||
+                        spellEffect.SpellHandler?.Spell?.ID != spellId)
+                        continue;
+
+                    int value = ECSGameSpellEffect.ScaledBonus(spellEffect.SpellHandler.Spell.Value, spellEffect.Effectiveness, isSubtracted);
+                    if (strongest == null || Math.Abs(value) > Math.Abs(strongest.Value))
+                        strongest = value;
                 }
 
-                return false;
+                return strongest;
             }
         }
 

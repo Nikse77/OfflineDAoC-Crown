@@ -23,15 +23,41 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TheBonusStaysWhileAnotherLiveEffectOfTheSpellHoldsIt()
+        public void TheStrongestCasterCounts()
         {
             var book = new StatBonusBook();
             var bonus = new PropertyIndexer();
             book.TryApply(Chant, Regen, Base, bonus, 5);
-            Assert.That(book.TryRelease(Chant, Regen, Base, bonus, () => true), Is.False, "the other paladin's effect is still live");
+            Assert.That(book.TryApply(Chant, Regen, Base, bonus, 7), Is.True);
+            Assert.That(bonus[Regen], Is.EqualTo(7));
+            Assert.That(book.TryApply(Chant, Regen, Base, bonus, 4), Is.False, "a weaker one changes nothing");
+            Assert.That(bonus[Regen], Is.EqualTo(7));
+        }
+
+        [Test]
+        public void WhenTheStrongestEndsTheBonusSettlesOnTheStrongestLeft()
+        {
+            var book = new StatBonusBook();
+            var bonus = new PropertyIndexer();
+            book.TryApply(Chant, Regen, Base, bonus, 7);
+            Assert.That(book.TryRelease(Chant, Regen, Base, bonus, () => 5), Is.True);
             Assert.That(bonus[Regen], Is.EqualTo(5));
-            Assert.That(book.TryRelease(Chant, Regen, Base, bonus, () => false), Is.True);
+            Assert.That(book.TryRelease(Chant, Regen, Base, bonus, () => 5), Is.False);
+            Assert.That(bonus[Regen], Is.EqualTo(5));
+            Assert.That(book.TryRelease(Chant, Regen, Base, bonus, () => null), Is.True);
             Assert.That(bonus[Regen], Is.EqualTo(0));
+        }
+
+        [Test]
+        public void ADebuffKeepsTheLargerMagnitude()
+        {
+            var book = new StatBonusBook();
+            var bonus = new PropertyIndexer();
+            book.TryApply(Chant, Regen, Base, bonus, -5);
+            book.TryApply(Chant, Regen, Base, bonus, -8);
+            Assert.That(bonus[Regen], Is.EqualTo(-8));
+            book.TryRelease(Chant, Regen, Base, bonus, () => -5);
+            Assert.That(bonus[Regen], Is.EqualTo(-5));
         }
 
         [Test]
@@ -41,7 +67,7 @@ namespace DOL.UnitTests
             var bonus = new PropertyIndexer();
             book.TryApply(Chant, Regen, Base, bonus, 5);
             for (int i = 0; i < 6; i++)
-                book.TryRelease(Chant, Regen, Base, bonus, () => false);
+                book.TryRelease(Chant, Regen, Base, bonus, () => null);
             Assert.That(bonus[Regen], Is.EqualTo(0));
         }
 
@@ -52,7 +78,7 @@ namespace DOL.UnitTests
             var bonus = new PropertyIndexer();
             book.TryApply(Chant, Regen, Base, bonus, 5);
             // The old effect stops while the new one is already in the list (its start is still queued): the bonus stays.
-            book.TryRelease(Chant, Regen, Base, bonus, () => true);
+            book.TryRelease(Chant, Regen, Base, bonus, () => 5);
             // The queued start of the new effect finds the bonus in place.
             Assert.That(book.TryApply(Chant, Regen, Base, bonus, 5), Is.False);
             Assert.That(bonus[Regen], Is.EqualTo(5));
@@ -66,7 +92,7 @@ namespace DOL.UnitTests
             book.TryApply(Chant, Regen, Base, bonus, 5);
             book.TryApply(8080, Regen, Base, bonus, 3);
             Assert.That(bonus[Regen], Is.EqualTo(8));
-            book.TryRelease(Chant, Regen, Base, bonus, () => false);
+            book.TryRelease(Chant, Regen, Base, bonus, () => null);
             Assert.That(bonus[Regen], Is.EqualTo(3));
         }
     }

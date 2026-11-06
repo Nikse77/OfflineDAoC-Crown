@@ -43,7 +43,7 @@ namespace DOL.GS
             // Taken back only when no other live effect of the same spell holds it (a chant renewed by another caster).
             foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
             {
-                ReleaseTrackedBonus(propertyChangingSpell.BonusCategory1, property);
+                ReleaseTrackedBonus(propertyChangingSpell.BonusCategory1, property, false);
                 LogEnduranceRegen("release", property, propertyChangingSpell.BonusCategory1);
             }
 

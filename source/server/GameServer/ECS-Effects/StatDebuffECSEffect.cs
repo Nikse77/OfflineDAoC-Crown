@@ -60,7 +60,7 @@ namespace DOL.GS
                     return;
 
                 foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                    ReleaseTrackedBonus(_isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property);
+                    ReleaseTrackedBonus(_isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property, true);
             }
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.
