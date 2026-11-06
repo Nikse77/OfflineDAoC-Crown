@@ -180,6 +180,7 @@
         <TextBlock x:Name="VersionText" FontSize="13" FontWeight="Bold" Foreground="{StaticResource Gold2}" Margin="0,2,0,0" />
       </StackPanel>
       <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+        <Button x:Name="RefreshButton" Content="REFRESH" Style="{StaticResource FlatButton}" Margin="0,0,6,0" MinWidth="130" />
         <Button x:Name="StartButton" Content="START SERVER" Style="{StaticResource GoldButton}" Margin="0,0,6,0" MinWidth="130" />
         <Button x:Name="StopButton" Content="STOP SERVER" Style="{StaticResource FlatButton}" Margin="0,0,6,0" MinWidth="130" />
         <Button x:Name="PlayButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" MinWidth="130" />
@@ -269,7 +270,6 @@
             <ComboBox x:Name="RealmFilter" Width="130" Margin="0,0,8,0" />
             <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,8,0"
                      ToolTip="Search name, class, zone or activity" />
-            <Button x:Name="RefreshButton" Content="REFRESH" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
             <Button x:Name="DeleteBotButton" Content="DELETE CHARACTER…" Style="{StaticResource FlatButton}" Margin="0,0,12,0" IsEnabled="False" />
             <CheckBox x:Name="OnlineOnlyCheck" Content="ONLINE ONLY" VerticalAlignment="Center" FontWeight="SemiBold"
                       Foreground="{StaticResource Gold2}"
