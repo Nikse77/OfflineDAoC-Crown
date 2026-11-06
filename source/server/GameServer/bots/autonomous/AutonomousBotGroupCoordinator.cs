@@ -1262,11 +1262,17 @@ public static partial class AutonomousBotGroupCoordinator
                 if (member.IsOnStableMasterRoute) reasons.Add($"stableRoute({member.Name})");
                 if (member.CurrentRegionID != leader.CurrentRegionID) reasons.Add($"otherRegion({member.Name})");
                 else if (member.GetDistanceTo(leader) > PullCohesionRadius(false, bot.CurrentZone?.IsDungeon == true))
-                    reasons.Add($"far({member.Name} {member.GetDistanceTo(leader)})");
+                    reasons.Add($"far({member.Name} {member.GetDistanceTo(leader)} at={member.X},{member.Y},{member.Z} activity=\"{member.PersistentRecord?.Activity}\" moving={member.IsMoving})");
             }
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve && !HasActivePveComposition(session, members))
                 reasons.Add("composition");
             if (members.Length < 2) reasons.Add("alone");
+            // The gates CanInitiateNewPull checks that the loop above does not name (diagnostics only).
+            if (!(AutonomousRvrStaging.UsesIndependentCombatActors(session.ObjectiveKind) || bot == designated))
+                reasons.Add($"notCombatActor(designatedPuller={puller})");
+            GameBot[] counted = PullMembers(session.ObjectiveKind, members);
+            if (counted.Length < MinimumPullMembers(counted.Length, members.Length))
+                reasons.Add($"fewCounted({counted.Length}/{members.Length})");
             return reasons.Count == 0 ? "none" : string.Join(",", reasons);
         }
     }

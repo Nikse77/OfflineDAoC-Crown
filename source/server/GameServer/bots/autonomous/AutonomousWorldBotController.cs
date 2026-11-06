@@ -1799,12 +1799,16 @@ namespace DOL.GS
                     return;
                 }
             }
-            if (now - _pullHoldSinceTick < 180_000 || now < _nextPullHoldTraceTick) return;
+            // Owner 2026-11-06 (Godimund's group stood 7 minutes at Dun Crimthain after the siege, waiting for its complete
+            // party, and nothing was logged): an RvR party that holds says why after one minute, every two minutes, with no
+            // idle-time condition (the shared-progress clock never reached three minutes there).
+            bool rvrHold = directive.ObjectiveKind == eAutonomousObjectiveKind.RvR;
+            if (now - _pullHoldSinceTick < (rvrHold ? 60_000 : 180_000) || now < _nextPullHoldTraceTick) return;
             // A leader that is not the puller always waits while the puller fights (43 such lines in 47 minutes, all with no
             // reason): only a party without shared progress (experience, leader moving) for three minutes is worth a line.
             long idle = AutonomousBotGroupCoordinator.GroupIdleSeconds(bot);
-            if (idle < 180) return;
-            _nextPullHoldTraceTick = now + 300_000;
+            if (idle < 180 && !rvrHold) return;
+            _nextPullHoldTraceTick = now + (rvrHold ? 120_000 : 300_000);
             string veto = AutonomousBotGroupCoordinator.DescribePullVeto(bot, out string puller);
             // 2026-10-29: the veto above is the leader's view and read "none" for a party of seven that stood 30 minutes at its
             // camp with no kill after one failed ranged pull; the puller's own view and its pull state say what it waits for.
