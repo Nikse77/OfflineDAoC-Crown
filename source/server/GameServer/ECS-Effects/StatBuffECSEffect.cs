@@ -17,7 +17,7 @@ namespace DOL.GS
                 return;
 
             foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                { ApplyBonus(Owner, propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, Effectiveness, false); LogEnduranceRegen("add", property, propertyChangingSpell.BonusCategory1); }
+                { ApplyTrackedBonus(propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, false); LogEnduranceRegen("add", property, propertyChangingSpell.BonusCategory1); }
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.
             // This will also update health, endurance, and power if they're above their max amount.
@@ -40,8 +40,11 @@ namespace DOL.GS
             if (SpellHandler is not PropertyChangingSpell propertyChangingSpell)
                 return;
 
+            // Only what this effect (or the one it replaced) really applied is taken back, once.
+            bool hadBonus = !AppliedBonuses.IsEmpty;
+            AppliedBonuses.Revert();
             foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                { ApplyBonus(Owner, propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, Effectiveness, true); LogEnduranceRegen("subtract", property, propertyChangingSpell.BonusCategory1); }
+                LogEnduranceRegen(hadBonus ? "subtract" : "subtract-nothing", property, propertyChangingSpell.BonusCategory1);
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.
             // This will also update health, endurance, and power if they're above their max amount.

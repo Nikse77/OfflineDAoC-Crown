@@ -134,10 +134,23 @@ namespace DOL.GS
             }
         }
 
-        protected static void ApplyBonus(GameLiving owner, eBuffBonusCategory bonusCategory, eProperty property, double value, double effectiveness, bool isSubtracted)
+        /// <summary>What this effect added to its owner (see <see cref="AppliedBonusLedger"/>).</summary>
+        protected readonly AppliedBonusLedger AppliedBonuses = new();
+
+        /// <summary>This effect replaces another one of the same spell: the bonus the old one applied is now this one's.</summary>
+        public void TakeOverAppliedBonuses(ECSGameSpellEffect replaced) => AppliedBonuses.TakeOver(replaced?.AppliedBonuses);
+
+        /// <summary>Applies a bonus and records it, so that stopping takes back exactly that.</summary>
+        protected void ApplyTrackedBonus(eBuffBonusCategory bonusCategory, eProperty property, double value, bool isSubtracted)
+        {
+            int applied = ApplyBonus(Owner, bonusCategory, property, value, Effectiveness, isSubtracted);
+            AppliedBonuses.Record(GetPropertyIndexer(Owner, bonusCategory), property, applied);
+        }
+
+        protected static int ApplyBonus(GameLiving owner, eBuffBonusCategory bonusCategory, eProperty property, double value, double effectiveness, bool isSubtracted)
         {
             if (property is eProperty.Undefined)
-                return;
+                return 0;
 
             if (isSubtracted)
                 value = -value;
@@ -148,6 +161,7 @@ namespace DOL.GS
                 player.Out.SendMessage($"BonusCategory: {bonusCategory} | Property: {property}\nValue: {value:0.##} | Effectiveness: {effectiveness:0.##} | EffectiveValue: {effectiveValue}", eChatType.CT_DamageAdd, eChatLoc.CL_SystemWindow);
 
             GetPropertyIndexer(owner, bonusCategory)[property] += effectiveValue;
+            return effectiveValue;
         }
     }
 }

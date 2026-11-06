@@ -683,6 +683,10 @@ namespace DOL.GS
                         existingEffect.IsBeingReplaced = true; // Will be checked by the parent pulse effect so that it doesn't call `Stop` on it.
                         ServiceObjectStore.Add(effect);
                         existingEffects[i] = effect;
+                        // A renewal is never started: the bonus the replaced effect applied now belongs to the new one, which is
+                        // the one that will take it back (two casters of one chant replace each other's effect every pulse).
+                        if (effect is ECSGameSpellEffect renewed && existingEffect is ECSGameSpellEffect replacedEffect)
+                            renewed.TakeOverAppliedBonuses(replacedEffect);
                         result = existingEffect.IsActive ? AddEffectResult.RenewedActive : AddEffectResult.RenewedDisabled;
                         if (existingEffect != effect && existingEffect is SpeedEnhancementECSEffect oldSpeed)
                             oldSpeed.IsSuperseded = true;

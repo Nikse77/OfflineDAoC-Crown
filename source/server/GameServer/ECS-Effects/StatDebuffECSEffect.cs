@@ -37,7 +37,7 @@ namespace DOL.GS
                     return;
 
                 foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                    ApplyBonus(Owner, _isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, Effectiveness, true);
+                    ApplyTrackedBonus(_isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, true);
             }
 
             // "Your agility is suppressed!"
@@ -59,8 +59,7 @@ namespace DOL.GS
                 if (SpellHandler is not PropertyChangingSpell propertyChangingSpell)
                     return;
 
-                foreach (eProperty property in EffectHelper.GetPropertiesFromEffect(EffectType))
-                    ApplyBonus(Owner, _isForcedToSpecDebuff ? eBuffBonusCategory.SpecDebuff : propertyChangingSpell.BonusCategory1, property, SpellHandler.Spell.Value, Effectiveness, false);
+                AppliedBonuses.Revert();
             }
 
             // Let's not bother checking the effect type and simply attempt to start every regeneration timer instead.
