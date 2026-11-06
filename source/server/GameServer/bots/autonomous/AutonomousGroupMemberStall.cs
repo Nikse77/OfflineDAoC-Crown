@@ -20,8 +20,12 @@ namespace DOL.GS
     {
         public const long StallMilliseconds = 45_000;
         public const float ProgressUnits = 100f;
-        public const long RecoverMilliseconds = 180_000;
-        public const long RecoverCooldownMilliseconds = 300_000;
+        // Owner 2026-11-06, for every party (RvR and PvE): the leader waits; a member that does nothing for 45 seconds
+        // (resting included) is moved to the leader. The leader no longer moves on without it, except as a last resort
+        // when the member still has not been brought after LastResortReleaseMilliseconds.
+        public const long RecoverMilliseconds = 45_000;
+        public const long RecoverCooldownMilliseconds = 60_000;
+        public const long LastResortReleaseMilliseconds = 300_000;
         private const long SampleEveryMilliseconds = 30_000;
         private const int SampleCount = 6;
 
@@ -33,6 +37,7 @@ namespace DOL.GS
             public long Since;
             public bool Logged;
             public bool RecoverRequested;
+            public int Radius;
             public long LastRecovered;
             public long NextSample;
             public readonly (long Tick, int X, int Y, int Z, ushort Zone)[] Samples = new (long, int, int, int, ushort)[SampleCount];
@@ -77,6 +82,7 @@ namespace DOL.GS
                         (now, member.X, member.Y, member.Z, (ushort)(member.CurrentZone?.ID ?? 0));
                     trail.SampleTotal++;
                 }
+                trail.Radius = cohesionRadius;
                 float moved = System.MathF.Sqrt((member.X - trail.AnchorX) * (member.X - trail.AnchorX) +
                     (member.Y - trail.AnchorY) * (member.Y - trail.AnchorY));
                 if (distance <= cohesionRadius || trail.Since == 0 || moved >= ProgressUnits)
@@ -106,9 +112,11 @@ namespace DOL.GS
                              $"casting={member.IsCasting} spell=\"{member.castingComponent?.SpellHandler?.Spell?.Name}\" " +
                              $"inCombat={member.InCombat} aggro={brain?.HasAggro} resting={member.IsRecoveryResting} " +
                              $"crowdControlled={member.IsCrowdControlled} fsm={brain?.FSM?.GetCurrentState()?.StateType} " +
-                             $"activity=\"{member.PersistentRecord?.Activity}\"; the leader moves on without waiting");
+                             $"activity=\"{member.PersistentRecord?.Activity}\"; the leader waits and the member is moved to it");
                 }
-                return true;
+                // The leader keeps waiting: the member is brought to it on its own AI turn (TryRecoverToLeader). Only a member
+                // that still has not been brought after five minutes (it cannot be moved, or its turns do not run) is let go.
+                return now - trail.Since >= LastResortReleaseMilliseconds;
             }
         }
 
@@ -131,7 +139,7 @@ namespace DOL.GS
                     return false;
                 if (!member.IsAlive || !leader.IsAlive || member.CurrentRegionID != leader.CurrentRegionID ||
                     member.IsOnStableMasterRoute || member.InCombat || member.IsCasting ||
-                    member.GetDistanceTo(leader) <= 600)
+                    member.GetDistanceTo(leader) <= trail.Radius)
                 {
                     trail.RecoverRequested = false;
                     return false;
