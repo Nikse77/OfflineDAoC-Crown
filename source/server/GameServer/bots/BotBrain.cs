@@ -2142,7 +2142,7 @@ namespace DOL.AI.Brain
                     continue;
                 if (!bot.CanAffordConcentration(spell))
                     continue;
-                if (spell.NeedInstrument && !TryEquipRealInstrument(bot, spell.InstrumentRequirement))
+                if (spell.NeedInstrument && !TryEquipRealInstrument(bot, 0))
                     continue;
 
                 // Owner 2026-11-01: "NO buff mentre si è in movimento tra la partenza e la destinazione. Buff solo mentre
@@ -2445,7 +2445,7 @@ namespace DOL.AI.Brain
                 return false;
             }
 
-            if (song.NeedInstrument && !TryEquipRealInstrument(bot, song.InstrumentRequirement))
+            if (song.NeedInstrument && !TryEquipRealInstrument(bot, 0))
             {
                 _nextSongTwistTick = GameLoop.GameLoopTime + 5_000;
                 return false;
@@ -2455,8 +2455,10 @@ namespace DOL.AI.Brain
             // not its lingering child buffs. Otherwise let the native effect
             // list replace the old source only when the new song actually takes;
             // an asynchronously rejected request must not silence the anchor.
+            // Owner 2026-11-06: a performer has one instrument that plays every song (patch 1.97, SpellHandler.CheckInstrument),
+            // so a song never needs another one; its pulse ends only when the instrument is no longer in hand.
             if (activePulse?.SpellHandler.Spell is Spell previousSong && previousSong.NeedInstrument &&
-                bot.ActiveWeapon?.DPS_AF != previousSong.InstrumentRequirement)
+                bot.ActiveWeapon?.Object_Type != (int)eObjectType.Instrument)
                 activePulse.End();
 
             GameObject previousTarget = bot.TargetObject;
@@ -4545,7 +4547,7 @@ namespace DOL.AI.Brain
             if (spell == null || Body.Mana < BotBody.PowerCost(spell))
                 return false;
 
-            if (spell.NeedInstrument && !TryEquipRealInstrument(BotBody, spell.InstrumentRequirement))
+            if (spell.NeedInstrument && !TryEquipRealInstrument(BotBody, 0))
                 return false;
 
             bool casted = false;

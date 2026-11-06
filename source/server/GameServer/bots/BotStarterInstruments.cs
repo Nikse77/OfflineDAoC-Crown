@@ -14,6 +14,7 @@ namespace DOL.GS
             eInstrumentType.Drum => 228,
             eInstrumentType.Lute => 227,
             eInstrumentType.Flute => 325,
+            eInstrumentType.Harp => 2116,
             _ => throw new ArgumentOutOfRangeException(nameof(type)),
         };
 
@@ -22,14 +23,16 @@ namespace DOL.GS
             if (bot?.Inventory == null || bot.CharacterClass == null ||
                 !Applies((eCharacterClass)bot.CharacterClass.ID)) return false;
             bool added = false;
-            foreach (eInstrumentType type in new[] { eInstrumentType.Drum, eInstrumentType.Flute, eInstrumentType.Lute })
+            // Owner 2026-11-06: a Minstrel or Bard has one instrument, the harp, and it plays every song (a lute, drum or
+            // flute a bot already carries is left alone but no longer needed or swapped in).
+            foreach (eInstrumentType type in new[] { eInstrumentType.Harp })
             {
                 if (bot.Inventory.AllItems.Any(item => item.Object_Type == (int)eObjectType.Instrument &&
-                    item.DPS_AF == (int)type && item.Model > 0 &&
+                    item.Model > 0 &&
                     (item.SlotPosition == Slot.RANGED || item.SlotPosition == Slot.TWOHAND ||
                      item.SlotPosition >= (int)eInventorySlot.FirstBackpack && item.SlotPosition <= (int)eInventorySlot.LastBackpack))) continue;
 
-                eInventorySlot preferred = type == eInstrumentType.Drum ? eInventorySlot.DistanceWeapon : eInventorySlot.TwoHandWeapon;
+                eInventorySlot preferred = eInventorySlot.TwoHandWeapon;
                 eInventorySlot alternate = preferred == eInventorySlot.DistanceWeapon ? eInventorySlot.TwoHandWeapon : eInventorySlot.DistanceWeapon;
                 eInventorySlot slot = bot.Inventory.GetItem(preferred) == null ? preferred :
                     bot.Inventory.GetItem(alternate) == null ? alternate :
