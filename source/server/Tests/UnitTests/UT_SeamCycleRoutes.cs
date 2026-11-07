@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data.SQLite;
 using System.IO;
+using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -162,6 +163,22 @@ public class UT_SeamCycleRoutes
                     if (AutonomousZoneItinerary.HasCompleteCorridor(nav, z14, from.Value, g.Value, true)) { reached++; if (reachedAt.Count < 12) reachedAt.Add($"{g.Value.X:0},{g.Value.Y:0},{g.Value.Z:0}"); }
                 }
                 lines.Add($"grid of floors in zone 14 reached from the crossing at 614000: {reached} of {tried}; first: {string.Join(" ", reachedAt)}");
+            }
+            {
+                // Who reaches the muster posts? Every floor of a grid in zone 14 to the keep's post, by band of Y.
+                Vector3? post = nav.GetClosestPoint(z14, new Vector3(620918, 370752, 6137), 96, 96, 4096, nav.DefaultFilters);
+                var byBand = new SortedDictionary<int, (int Tried, int Reached)>();
+                for (int x = 570000; x < 630000; x += 6000)
+                for (int y = 356000; y < 417000; y += 6000)
+                {
+                    Vector3? g = nav.GetClosestPoint(z14, new Vector3(x, y, 4500), 96, 96, 9000, nav.DefaultFilters);
+                    if (!g.HasValue || !post.HasValue) continue;
+                    int band = y / 12000 * 12000;
+                    byBand.TryGetValue(band, out var entry);
+                    bool ok = AutonomousZoneItinerary.HasCompleteCorridor(nav, z14, g.Value, post.Value, true);
+                    byBand[band] = (entry.Tried + 1, entry.Reached + (ok ? 1 : 0));
+                }
+                lines.Add($"post {post:0}: " + string.Join("; ", byBand.Select(b => $"y {b.Key}-{b.Key + 12000}: {b.Value.Reached}/{b.Value.Tried}")));
             }
         }
         finally
