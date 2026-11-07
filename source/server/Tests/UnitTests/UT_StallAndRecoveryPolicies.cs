@@ -48,6 +48,14 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ThePetOfAFightingBotOrAPetInCombatIsNotPutBackBesideItsOwner()
+        {
+            Assert.That(BotPetStuckRecovery.IsWatched(false, false), Is.True);
+            Assert.That(BotPetStuckRecovery.IsWatched(true, false), Is.False, "stunned, mezzed, rooted or fighting pet");
+            Assert.That(BotPetStuckRecovery.IsWatched(false, true), Is.False, "owner in combat");
+        }
+
+        [Test]
         public void RallyMemberEscapesAfterThreeFailedRoutes()
         {
             Assert.That(RealmRaidHubEscape.ShouldEscape(2), Is.False);

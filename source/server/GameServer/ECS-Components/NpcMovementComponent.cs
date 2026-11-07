@@ -1094,7 +1094,8 @@ namespace DOL.GS
         private bool TryRecoverStuckBotPet(Vector3 ownerTarget, float distance)
         {
             if (Owner.Brain is not IControlledBrain { Owner: GameBot bot } || FollowTarget != bot ||
-                distance <= BotPetStuckRecovery.MinimumDistance)
+                distance <= BotPetStuckRecovery.MinimumDistance ||
+                !BotPetStuckRecovery.IsWatched(Owner.InCombat, bot.InCombat))
             {
                 _petStuckSince = 0;
                 return false;
@@ -1126,7 +1127,7 @@ namespace DOL.GS
                 $"apart={(int) distance} petSpeed={CurrentSpeed}/{MaxSpeed} ownerMoving={bot.IsMoving} ownerSpeed={bot.CurrentSpeed} " +
                 $"flags={(IsFlagSet(MovementState.Pathfinding) ? "path," : "")}{(IsFlagSet(MovementState.OnPath) ? "onpath," : "")}" +
                 $"{(IsFlagSet(MovementState.Follow) ? "follow," : "")}{(IsFlagSet(MovementState.WalkTo) ? "walkto," : "")} " +
-                $"combat={Owner.InCombat} attacking={Owner.IsAttacking} target={Owner.TargetObject?.Name ?? "none"} " +
+                $"stunned={Owner.IsStunned} mezzed={Owner.IsMezzed} speedBase={Owner.MaxSpeedBase} ownerCombat={bot.InCombat} combat={Owner.InCombat} attacking={Owner.IsAttacking} target={Owner.TargetObject?.Name ?? "none"} " +
                 $"aggression={petBrain?.AggressionState} walk={petBrain?.WalkState} group={bot.Group != null}");
             return true;
         }
