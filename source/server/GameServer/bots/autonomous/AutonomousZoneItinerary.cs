@@ -36,6 +36,8 @@ namespace DOL.GS
             public readonly Dictionary<Edge, SeamStep[]> SeamSteps = new();
             public readonly Dictionary<Edge, SeamStep[][]> SeamAreas = new();
             public readonly Dictionary<Edge, SeamStep[][]> SeamPairAreas = new();
+            /// <summary>Planned-chain look-ahead answers by border, chain, far-side point and mesh revision (bounded).</summary>
+            public readonly Dictionary<(Edge Edge, string Chain, Vector3 Outside, long Revision), bool> LookAhead = new();
             public readonly ushort RegionId;
             public readonly bool Seams;
             public Topology(IReadOnlyList<Zone> zones, ushort regionId = 0)
@@ -520,7 +522,7 @@ namespace DOL.GS
                 // A crossing on listed ground whose far-side ground the seam file says continues, yet from which the mesh reaches no
                 // crossing of the next border, is kept for last: Lough Derg's ledge at y=486688 (Bri Leith side) sent a bot
                 // back across the border again and again (2026-11-07). Never refused, so no route that worked is lost.
-                if ((listed || area != null) && !Contains(edge.To, goal) && !ContinuesToward(topology, edge, candidate.Outside, goal, nav, route))
+                if ((listed || area != null) && !Contains(edge.To, goal) && !ContinuesPlanned(topology, edge, candidate.Outside, goal, nav, route))
                 {
                     _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} {(listed ? "seam" : "sample")} {candidate.Outside} reaches no crossing of the next border; kept for last");
                     lastResort ??= candidate;
@@ -711,6 +713,21 @@ namespace DOL.GS
                          .Take(ContinuationChecks))
                 if (HasCompleteCorridor(nav, edge.To, outside, sample.Inside)) return true;
             return false;
+        }
+
+        /// <summary>The planned-chain look-ahead, remembered: the answer is the same for every bot at the same crossing.</summary>
+        private static bool ContinuesPlanned(Topology topology, Edge edge, Vector3 outside, Vector3 goal, IPathfindingMgr nav, Zone[] route)
+        {
+            var key = (edge, string.Join(">", route.Select(z => z.ID)), outside, NavigationGeometryRevision.Read(edge.To));
+            lock (topology.LookAhead)
+                if (topology.LookAhead.TryGetValue(key, out bool known)) return known;
+            bool answer = ContinuesToward(topology, edge, outside, goal, nav, route);
+            lock (topology.LookAhead)
+            {
+                if (topology.LookAhead.Count >= 4096) topology.LookAhead.Clear();
+                topology.LookAhead[key] = answer;
+            }
+            return answer;
         }
 
         public static bool HasCompleteCorridor(IPathfindingMgr nav, Zone zone, Vector3 start, Vector3 end,
