@@ -5221,6 +5221,10 @@ namespace DOL.GS
                 source = "keepTravelPoint";
             else if (_camp != null && Math.Abs(_camp.X - destination.X) < 2 && Math.Abs(_camp.Y - destination.Y) < 2)
                 source = "camp";
+            // Owner 2026-11-07: 256 of 262 recoveries with a destination 200-500 units off the floor said "other". The RvR objective's own
+            // point (a keep anchor, a patrol clearing, a march point) is named by its id so the next run says which kind it is.
+            else if (_rvrDestination != null && Math.Abs(_rvrDestination.X - destination.X) < 2 && Math.Abs(_rvrDestination.Y - destination.Y) < 2)
+                source = "rvrDestination:" + _rvrDestination.Id;
             string above = "noMesh";
             Zone zone = bot.CurrentRegion?.GetZone((int)destination.X, (int)destination.Y);
             if (zone != null && PathfindingProvider.Instance.IsAvailable && PathfindingProvider.Instance.HasNavmesh(zone))
