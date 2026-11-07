@@ -462,6 +462,114 @@ namespace DOL.UnitTests
         }
 
         /// <summary>
+        /// Tool: the three zone seams where the 2026-11-07 overnight run saw bots turn back (zone seam cycle): 0|11 in region 1,
+        /// 100|111 in region 100, 200|206 in region 200. For each seam, the crossings along the border are grouped by what
+        /// connects them on each side (real Detour); the report shows the groups, the crossings that join the largest group of
+        /// both sides, and the stuck point. Read only.
+        /// </summary>
+        [Test]
+        public void ProbeSeamCycles()
+        {
+            string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+            string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+            Assume.That(root != null && output != null);
+            string previous = Environment.CurrentDirectory;
+            Environment.CurrentDirectory = root;
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            var lines = new List<string>();
+            try
+            {
+                var cases = new (string Label, (int Id, string Name, int X, int Y) In, (int Id, string Name, int X, int Y) Out, bool Horizontal, int Border, int Sign, int Stuck, int From, int To)[]
+                {
+                    ("region 1: Camelot Hills (0) to Forest Sauvage (11)", (0, "Camelot Hills", 67, 59), (11, "Forest Sauvage", 69, 51), true, 483328, 1, 586528, 565248, 614400),
+                    ("region 100: Vale of Mularn (100) to Uppland (111)", (100, "Vale of Mularn", 92, 82), (111, "Uppland", 88, 74), true, 671744, 1, 763680, 753664, 786432),
+                    ("region 200: Lough Derg (200) to Valley of Bri Leith (206)", (200, "Lough Derg", 39, 59), (206, "Valley of Bri Leith", 47, 59), false, 385024, -1, 486688, 483328, 495000),
+                };
+                foreach (var c in cases)
+                {
+                    var zin = new Zone(null, (ushort)c.In.Id, c.In.Name, c.In.X * 8192, c.In.Y * 8192, 65536, 65536, (ushort)c.In.Id, false, 0, false, 0, 0, 0, 0, 0);
+                    var zout = new Zone(null, (ushort)c.Out.Id, c.Out.Name, c.Out.X * 8192, c.Out.Y * 8192, 65536, 65536, (ushort)c.Out.Id, false, 0, false, 0, 0, 0, 0, 0);
+                    LocalPathfindingMgr.LoadNavMesh(zin);
+                    LocalPathfindingMgr.LoadNavMesh(zout);
+                    try
+                    {
+                        var nodes = new WrappedPathfindingNode[512];
+                        bool Reach(Zone zone, Vector3 a, Vector3 b)
+                        {
+                            for (int segment = 0; segment < 40; segment++)
+                            {
+                                var res = nav.GetPathStraight(zone, a, b, nav.DefaultFilters, nodes);
+                                if (res.NodeCount < 1) return false;
+                                Vector3 last = nodes[res.NodeCount - 1].Position;
+                                if (Vector3.Distance(last, b) <= 48) return true;
+                                if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return false;
+                                a = last;
+                            }
+                            return false;
+                        }
+
+                        lines.Add("== " + c.Label);
+                        var samples = new List<(int Along, Vector3 In, Vector3 Out)>();
+                        for (int along = c.From; along < c.To; along += 128)
+                        {
+                            Vector3 ProbePoint(int offset) => c.Horizontal
+                                ? new Vector3(along, c.Border + offset, 3000)
+                                : new Vector3(c.Border + offset, along, 3000);
+                            Vector3? inside = nav.GetClosestPoint(zin, ProbePoint(c.Sign * 48), 24, 24, 9000, nav.DefaultFilters);
+                            Vector3? outside = nav.GetClosestPoint(zout, ProbePoint(-c.Sign * 48), 24, 24, 9000, nav.DefaultFilters);
+                            if (inside.HasValue && outside.HasValue) samples.Add((along, inside.Value, outside.Value));
+                        }
+
+                        List<int> Group(Func<(int Along, Vector3 In, Vector3 Out), Vector3> pick, Zone zone, out List<int> sizes)
+                        {
+                            var reps = new List<Vector3>();
+                            var ids = new List<int>();
+                            sizes = new List<int>();
+                            foreach (var s in samples)
+                            {
+                                Vector3 point = pick(s);
+                                int found = -1;
+                                for (int i = 0; i < reps.Count && found < 0; i++)
+                                    if (Reach(zone, point, reps[i])) found = i;
+                                if (found < 0) { reps.Add(point); sizes.Add(0); found = reps.Count - 1; }
+                                sizes[found]++;
+                                ids.Add(found);
+                            }
+                            return ids;
+                        }
+
+                        var inGroups = Group(s => s.In, zin, out var inSizes);
+                        var outGroups = Group(s => s.Out, zout, out var outSizes);
+                        lines.Add($"   crossings with floor on both sides: {samples.Count}; inside groups (sizes) {string.Join(",", inSizes)}; outside groups (sizes) {string.Join(",", outSizes)}");
+                        int bigIn = inSizes.IndexOf(inSizes.Max()), bigOut = outSizes.IndexOf(outSizes.Max());
+                        int good = 0, goodWalk = 0;
+                        for (int i = 0; i < samples.Count; i++)
+                        {
+                            var s = samples[i];
+                            float dz = Math.Abs(s.In.Z - s.Out.Z);
+                            bool main = inGroups[i] == bigIn && outGroups[i] == bigOut;
+                            if (main) good++;
+                            if (main && dz <= 64) goodWalk++;
+                            bool nearStuck = Math.Abs(s.Along - c.Stuck) <= 400;
+                            if (nearStuck || (main && dz <= 64 && goodWalk <= 12))
+                                lines.Add($"   along={s.Along} in z={s.In.Z:0} (group {inGroups[i]}) out z={s.Out.Z:0} (group {outGroups[i]}) dz={dz:0} main-main={main}{(nearStuck ? "  <- near the stuck point" : "")}");
+                        }
+                        lines.Add($"   crossings joining the largest group of both sides: {good}; of those with a step of at most 64 units: {goodWalk}");
+                        if (good > 0)
+                        {
+                            var mains = Enumerable.Range(0, samples.Count).Where(i => inGroups[i] == bigIn && outGroups[i] == bigOut).Select(i => samples[i].Along).ToList();
+                            lines.Add($"   main-main crossings run from {mains.Min()} to {mains.Max()}; nearest to the stuck point {c.Stuck}: {mains.OrderBy(a => Math.Abs(a - c.Stuck)).First()}");
+                        }
+                    }
+                    finally { LocalPathfindingMgr.UnloadNavMesh(zin); LocalPathfindingMgr.UnloadNavMesh(zout); }
+                }
+            }
+            finally { Environment.CurrentDirectory = previous; }
+            File.WriteAllLines(output, lines);
+            foreach (string l in lines) TestContext.Progress.WriteLine(l);
+        }
+
+        /// <summary>
         /// Tool: the muster posts where bots fail (Castle Sauvage, zone 11; Svasud Faste side, zone 15). For each case: the bot's
         /// stuck point, the post it cannot reach and the gate spot; floor under each and reachability both ways. Read only.
         /// </summary>
