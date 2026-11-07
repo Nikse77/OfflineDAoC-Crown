@@ -117,9 +117,7 @@ namespace DOL.GS
                 return FinishTownIdle(bot, "Less than fifteen minutes remain after maintenance/travel");
             if (_townIdleDestination == null)
             {
-                _townCandidates ??= IdleTownCatalog().Where(town => town.Realm == bot.Realm &&
-                    IsIdleTownLevelAppropriate(bot.Level, town.Capital, town.MinimumLevel, town.MaximumLevel))
-                    .OrderBy(town => CapitalFirstRank(bot.Level, town.Capital)).ThenBy(_ => Random.Shared.Next()).ToArray();
+                _townCandidates ??= IdleTownCandidates(bot);
                 SetStatus(bot, "Choosing a reachable town", "Take an optional 15-30 minute town break",
                     "Validating a same-realm town route within the original maintenance deadline");
 
@@ -292,22 +290,54 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>
+        /// The towns a bot may take its break in. A level-50 bot is a frontier bot: its break is in the realm capital
+        /// (owner 2026-11-07), so the capital leads the list - taken from the realm's capital location rather than from an NPC
+        /// anchor, since in the 2026-11-05/06 logs not one of 1,000 level-50 breaks was ever held in a capital. The other towns
+        /// stay behind it as the fallback.
+        /// </summary>
+        private static IdleTown[] IdleTownCandidates(GameBot bot)
+        {
+            IEnumerable<IdleTown> towns = IdleTownCatalog().Where(town => town.Realm == bot.Realm &&
+                IsIdleTownLevelAppropriate(bot.Level, town.Capital, town.MinimumLevel, town.MaximumLevel));
+            if (PrefersCapitalServices(bot.Level))
+            {
+                AutonomousStuckWatchdog.CapitalLocation capital = AutonomousStuckWatchdog.CapitalFor(bot.Realm);
+                if (capital.RegionId != 0)
+                    towns = towns.Where(town => !town.Capital)
+                        .Prepend(new IdleTown(bot.Realm, capital.RegionId, capital.Name, null, null, true, 1, 50));
+            }
+            return towns.OrderBy(town => CapitalFirstRank(bot.Level, town.Capital)).ThenBy(_ => Random.Shared.Next()).ToArray();
+        }
+
         private static bool TryChooseTownPoint(GameBot bot, IdleTown town, out Vector3 point)
         {
             point = default;
             GameNPC anchor = town.Anchor;
             IPathfindingMgr nav = PathfindingProvider.Instance;
-            if (anchor?.ObjectState != GameObject.eObjectState.Active || !nav.IsAvailable || !nav.HasNavmesh(anchor.CurrentZone)) return false;
-            Vector3 center = new(anchor.X, anchor.Y, anchor.Z);
+            Region region = anchor?.CurrentRegion;
+            Zone zone = anchor?.CurrentZone;
+            Vector3 center = anchor != null ? new(anchor.X, anchor.Y, anchor.Z) : default;
+            if (anchor == null && town.Capital)
+            {
+                // The capital taken from its location, snapped onto the mesh; a capital has no monsters to avoid.
+                AutonomousStuckWatchdog.CapitalLocation capital = AutonomousStuckWatchdog.SafeCapitalFor(town.Realm);
+                region = WorldMgr.GetRegion(capital.RegionId);
+                zone = region?.GetZone(capital.X, capital.Y);
+                center = new(capital.X, capital.Y, capital.Z);
+            }
+            else if (anchor?.ObjectState != GameObject.eObjectState.Active)
+                return false;
+            if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return false;
             for (int attempt = 0; attempt < 4; attempt++)
             {
-                Vector3? candidate = nav.GetRandomPoint(anchor.CurrentZone, center, town.Capital ? 900 : 600, nav.DefaultFilters);
-                if (!candidate.HasValue || anchor.CurrentRegion.GetZone((int)candidate.Value.X, (int)candidate.Value.Y) != anchor.CurrentZone ||
+                Vector3? candidate = nav.GetRandomPoint(zone, center, town.Capital ? 900 : 600, nav.DefaultFilters);
+                if (!candidate.HasValue || region.GetZone((int)candidate.Value.X, (int)candidate.Value.Y) != zone ||
                     !town.Capital && town.Area?.IsContaining(new Point3D((int)candidate.Value.X, (int)candidate.Value.Y, (int)candidate.Value.Z), false) != true)
                     continue;
                 // Safe PvP areas need not exclude aggressive monsters. Reject a
                 // resting spot that lies in a currently live monster's aggro bubble.
-                bool dangerous = anchor.GetNPCsInRadius(3_500).Any(npc => npc.IsAlive && IsExperienceMonster(npc) && npc.IsAggressive &&
+                bool dangerous = anchor != null && anchor.GetNPCsInRadius(3_500).Any(npc => npc.IsAlive && IsExperienceMonster(npc) && npc.IsAggressive &&
                     npc.Brain is StandardMobBrain mobBrain &&
                     Vector3.DistanceSquared(candidate.Value, new(npc.X, npc.Y, npc.Z)) <= (double)mobBrain.AggroRange * mobBrain.AggroRange);
                 if (dangerous) continue;
