@@ -314,6 +314,7 @@ public static class AutonomousStuckWatchdog
             return false;
 
         DateTime now = nowUtc ?? DateTime.UtcNow;
+        AutonomousBotGroupCoordinator.TraceStragglerAfterMove(bot);
         // Owner 2026-11-02: "il watchdog non deve mai toccare gente in rvr". An RvR bot is in a state its party controls -
         // waiting at the frontier keep for the leader, regrouping around a wipe, holding a post, standing at the pad -
         // and the time-based recoveries read all of them as a freeze: the 15-minute clock sent 28 of them in seventeen

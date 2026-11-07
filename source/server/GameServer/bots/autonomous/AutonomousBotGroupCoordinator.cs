@@ -2742,6 +2742,30 @@ public static partial class AutonomousBotGroupCoordinator
         }
     }
 
+    private const string StragglerTraceAtKey = "StragglerTraceAt";
+
+    /// <summary>
+    /// Owner 2026-11-07: 28% of the members put on the rendezvous (89 of 322) stood more than 300 units from it 30 seconds later, 40
+    /// of them over 1,000, two of them in the void for 18 minutes. For fifteen seconds after the move, once a second, where the member
+    /// is, how fast it moves, where it heads and what its mover holds. Called from the member's own turn.
+    /// </summary>
+    public static void TraceStragglerAfterMove(GameBot member)
+    {
+        long movedAt = member.TempProperties.GetProperty<long>(StragglerMovedAtKey);
+        if (movedAt == 0) return;
+        long now = GameLoop.GameLoopTime;
+        long since = now - movedAt;
+        if (since < 0 || since > 15_000) return;
+        if (now - member.TempProperties.GetProperty<long>(StragglerTraceAtKey) < 1_000) return;
+        member.TempProperties.SetProperty(StragglerTraceAtKey, now);
+        string route = member.movementComponent is NpcMovementComponent mover ? mover.DescribeRouteState() : "-";
+        string heading = member.movementComponent is NpcMovementComponent { IsDestinationValid: true } moving
+            ? $"{(int)moving.Destination.X},{(int)moving.Destination.Y},{(int)moving.Destination.Z}" : "none";
+        Log.Warn($"RVR_STRAGGLER_TRACE bot=\"{member.Name}\" id={member.DatabaseID} msAfter={since} at={member.X},{member.Y},{member.Z} " +
+                 $"moving={member.IsMoving} speed={member.CurrentSpeed} heading={heading} follow={member.movementComponent?.FollowTarget?.Name} " +
+                 $"route={route} activity=\"{member.PersistentRecord?.Activity}\"");
+    }
+
     private const string StragglerMovedAtKey = "StragglerMovedAt";
 
     private static string DescribeMemberTask(GameBot member)
