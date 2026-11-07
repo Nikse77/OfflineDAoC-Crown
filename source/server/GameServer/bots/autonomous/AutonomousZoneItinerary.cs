@@ -463,6 +463,7 @@ namespace DOL.GS
                 }
             }
             int preferred = candidates.Count;
+            AutonomousZoneBoundaryRouting.Step? lastResort = null;
             if (Resolve(edge.At(coordinate, start.Z), out var direct)) candidates.Add(direct);
             candidates.AddRange(Samples(topology, edge, start.Z, nav));
             _probeTrace?.Add($" edge {edge.From.ID}>{edge.To.ID} start={start} seams={preferred} candidates={candidates.Count}");
@@ -516,8 +517,23 @@ namespace DOL.GS
                     _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} sample {candidate.Outside} does not continue");
                     continue;
                 }
+                // A crossing on listed ground whose far-side ground the seam file says continues, yet from which the mesh reaches no
+                // crossing of the next border, is kept for last: Lough Derg's ledge at y=486688 (Bri Leith side) sent a bot
+                // back across the border again and again (2026-11-07). Never refused, so no route that worked is lost.
+                if ((listed || area != null) && !Contains(edge.To, goal) && !ContinuesToward(topology, edge, candidate.Outside, goal, nav, route))
+                {
+                    _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} {(listed ? "seam" : "sample")} {candidate.Outside} reaches no crossing of the next border; kept for last");
+                    lastResort ??= candidate;
+                    continue;
+                }
                 _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} {(listed ? "seam" : "sample")} chosen {candidate.Inside} > {candidate.Outside}");
                 step = candidate;
+                return true;
+            }
+            if (lastResort.HasValue)
+            {
+                _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} seam chosen (last resort) {lastResort.Value.Inside} > {lastResort.Value.Outside}");
+                step = lastResort.Value;
                 return true;
             }
             return false;
@@ -672,13 +688,24 @@ namespace DOL.GS
         /// One zone of look-ahead: from a crossing's far side, a complete corridor to at least one of
         /// the next border's crossings toward the goal (the closest few only). Unknown topology passes.
         /// </summary>
-        private static bool ContinuesToward(Topology topology, Edge edge, Vector3 outside, Vector3 goal, IPathfindingMgr nav)
+        private static bool ContinuesToward(Topology topology, Edge edge, Vector3 outside, Vector3 goal, IPathfindingMgr nav,
+            Zone[] planned = null)
         {
             Zone goalZone = topology.Zones.FirstOrDefault(zone => Contains(zone, goal));
             if (goalZone == null || goalZone == edge.To || !nav.HasNavmesh(edge.To)) return true;
-            Zone[] route = FindZoneRoute(topology, edge.To, goalZone, null);
+            // The planned chain says which border comes next; without it the shortest zone route does.
+            Zone[] route = planned != null && planned.Length >= 3 && planned[1] == edge.To
+                ? planned[1..] : FindZoneRoute(topology, edge.To, goalZone, null);
             if (route.Length < 2 || !TryGetSharedEdge(edge.To, route[1], out Edge next) || !nav.HasNavmesh(next.To)) return true;
-            var samples = SeamSteps(topology, next, nav)?.Select(s => s.Step).ToArray() ?? Samples(topology, next, outside.Z, nav);
+            var listedSteps = SeamSteps(topology, next, nav);
+            // With a planned chain only the crossings the next leg itself may take count: those whose far-side ground
+            // reaches the last zone's main area (a crossing the bot can reach but the next leg refuses proves nothing).
+            if (planned != null && listedSteps != null)
+            {
+                var useful = listedSteps.Where(s => ChainReachesMain(topology, route, s.OutsideArea) != false).ToArray();
+                if (useful.Length > 0) listedSteps = useful;
+            }
+            var samples = listedSteps?.Select(s => s.Step).ToArray() ?? Samples(topology, next, outside.Z, nav);
             if (samples.Length == 0) return true;
             foreach (var sample in samples.OrderBy(s => Vector3.DistanceSquared(outside, s.Inside) + Vector3.DistanceSquared(s.Outside, goal))
                          .Take(ContinuationChecks))
