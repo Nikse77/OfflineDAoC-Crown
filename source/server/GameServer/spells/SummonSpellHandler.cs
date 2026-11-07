@@ -97,7 +97,10 @@ namespace DOL.GS.Spells
 			EDtPolyFlags[] filters = PathfindingProvider.Instance.DefaultFilters;
 			Vector3? closestPoint = PathfindingProvider.Instance.GetClosestPoint(zone, new(ahead.X, ahead.Y, ownerZ), 32f, 32f, 64f, filters);
 
-			if (closestPoint.HasValue && PathfindingProvider.Instance.HasLineOfSight(zone, closestPoint.Value, new(ownerX, ownerY, ownerZ), filters))
+			// A closed door between the owner and the spot is a wall: the pet used to appear behind Dun Crauchon's postern door, a bot's
+			// pet that cannot pass friendly doors, and died there while its owner summoned a new one (2026-11-07).
+			EDtPolyFlags[] sight = PathfindingProvider.Instance.BlockingDoorAvoidanceFilters ?? filters;
+			if (closestPoint.HasValue && PathfindingProvider.Instance.HasLineOfSight(zone, closestPoint.Value, new(ownerX, ownerY, ownerZ), sight))
 				return ((int) Math.Round(closestPoint.Value.X), (int) Math.Round(closestPoint.Value.Y), (int) Math.Round(closestPoint.Value.Z));
 
 			return (ownerX, ownerY, ownerZ);
