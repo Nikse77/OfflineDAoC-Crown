@@ -1350,6 +1350,7 @@ namespace DOL.GS
             bool exchange = kind == eWorldServiceKind.RealmExchange;
             GameNPC best = null;
             double bestMinutes = double.MaxValue;
+            int bestRank = int.MaxValue;
             if (kind == eWorldServiceKind.SealMerchant)
             {
                 // Only the bot's own realm's seal merchants in Darkness Falls that have something it can pay for.
@@ -1397,8 +1398,12 @@ namespace DOL.GS
                 if (AutonomousServiceReachability.IsSkipped(AutonomousServiceReachability.Key(npc), bot.DatabaseID, GameLoop.GameLoopTime))
                     return;
                 double minutes = EstimateTravelMinutes(bot, npc.CurrentRegionID, npc.X, npc.Y);
-                if (minutes < bestMinutes)
+                // Owner 2026-11-07: a level-50 bot sells its loot at a merchant of its realm capital first (the brokers and the
+                // dye merchants are there already); the nearest by travel time decides among the equals.
+                int rank = CapitalFirstRank(bot.Level, npc.CurrentRegion?.IsCapitalCity == true);
+                if (rank < bestRank || rank == bestRank && minutes < bestMinutes)
                 {
+                    bestRank = rank;
                     bestMinutes = minutes;
                     best = npc;
                 }
