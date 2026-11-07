@@ -180,6 +180,114 @@ public class UT_SeamCycleRoutes
                 }
                 lines.Add($"post {post:0}: " + string.Join("; ", byBand.Select(b => $"y {b.Key}-{b.Key + 12000}: {b.Value.Reached}/{b.Value.Tried}")));
             }
+            {
+                // Caer Erasleigh itself (keep 52 at 621137,370619,6136): which rings of floor around it reach its centre and its post.
+                var keep = new Vector3(621137, 370619, 6136);
+                Vector3? centre = nav.GetClosestPoint(z14, keep, 160, 160, 800, nav.DefaultFilters);
+                Vector3? postFloor = nav.GetClosestPoint(z14, new Vector3(620918, 370752, 6137), 96, 96, 4096, nav.DefaultFilters);
+                lines.Add($"keep centre floor {centre?.ToString("0")}, post floor {postFloor?.ToString("0")}; centre to post {(centre.HasValue && postFloor.HasValue ? AutonomousZoneItinerary.HasDirectCorridor(nav, z14, centre.Value, postFloor.Value) : false)}, post to centre {(centre.HasValue && postFloor.HasValue ? AutonomousZoneItinerary.HasDirectCorridor(nav, z14, postFloor.Value, centre.Value) : false)}");
+                foreach (int radius in new[] { 300, 600, 900, 1200, 1800, 2500, 3500, 5000, 8000 })
+                {
+                    int found = 0, toCentre = 0, fromCentre = 0;
+                    for (int deg = 0; deg < 360; deg += 15)
+                    {
+                        double r = deg * Math.PI / 180;
+                        Vector3? f = nav.GetClosestPoint(z14, new Vector3(keep.X + (float)Math.Cos(r) * radius, keep.Y + (float)Math.Sin(r) * radius, keep.Z), 96, 96, 1500, nav.DefaultFilters);
+                        if (!f.HasValue || !centre.HasValue) continue;
+                        found++;
+                        if (AutonomousZoneItinerary.HasDirectCorridor(nav, z14, f.Value, centre.Value)) toCentre++;
+                        if (AutonomousZoneItinerary.HasDirectCorridor(nav, z14, centre.Value, f.Value)) fromCentre++;
+                    }
+                    lines.Add($"   ring {radius}: floors {found}/24, reach the keep centre {toCentre}, reached from the centre {fromCentre}");
+                }
+            }
+            {
+                // How far from the keep does the corridor check still reach its centre? Points on the line from the border crossing to the keep.
+                var keep = new Vector3(621137, 370619, 6136);
+                Vector3? centre = nav.GetClosestPoint(z14, keep, 160, 160, 800, nav.DefaultFilters);
+                Vector3 crossing = new(614000, 417744, 4440);
+                float total = Vector3.Distance(new Vector3(crossing.X, crossing.Y, 0), new Vector3(keep.X, keep.Y, 0));
+                lines.Add($"line from the border crossing to the keep: {total:0} units");
+                for (float away = 3000; away < total + 1; away += 3000)
+                {
+                    float t = Math.Min(1f, away / total);
+                    var p = new Vector3(keep.X + (crossing.X - keep.X) * t, keep.Y + (crossing.Y - keep.Y) * t, keep.Z + (crossing.Z - keep.Z) * t);
+                    Vector3? f = nav.GetClosestPoint(z14, p, 200, 200, 1500, nav.DefaultFilters);
+                    if (!f.HasValue || !centre.HasValue) { lines.Add($"   {away:0} away: no floor"); continue; }
+                    bool direct = AutonomousZoneItinerary.HasDirectCorridor(nav, z14, f.Value, centre.Value);
+                    bool roads = AutonomousZoneItinerary.HasCompleteCorridor(nav, z14, f.Value, centre.Value, true);
+                    lines.Add($"   {away:0} away at {f.Value:0}: direct {direct}, with roads {roads}");
+                }
+            }
+            {
+                // Is the check transitive? crossing -> point 2600 north -> keep centre, against crossing -> keep centre.
+                var keep = new Vector3(621137, 370619, 6136);
+                Vector3? centre = nav.GetClosestPoint(z14, keep, 160, 160, 800, nav.DefaultFilters);
+                Vector3? crossing = nav.GetClosestPoint(z14, new Vector3(614000, 417744, 4440), 96, 96, 1500, nav.DefaultFilters);
+                Vector3? mid = nav.GetClosestPoint(z14, new Vector3(614399, 415112, 4854), 96, 96, 1500, nav.DefaultFilters);
+                Vector3? mid2 = nav.GetClosestPoint(z14, new Vector3(616196, 403247, 5862), 96, 96, 1500, nav.DefaultFilters);
+                bool D(Vector3? a, Vector3? b) => a.HasValue && b.HasValue && AutonomousZoneItinerary.HasDirectCorridor(nav, z14, a.Value, b.Value);
+                float L(Vector3? a, Vector3? b) => a.HasValue && b.HasValue ? AutonomousZoneItinerary.CorridorLength(nav, z14, a.Value, b.Value) : float.NaN;
+                lines.Add($"crossing {crossing?.ToString("0")}, mid {mid?.ToString("0")}, mid2 {mid2?.ToString("0")}, centre {centre?.ToString("0")}");
+                lines.Add($"crossing->mid {D(crossing, mid)} ({L(crossing, mid):0}), mid->centre {D(mid, centre)} ({L(mid, centre):0}), crossing->mid2 {D(crossing, mid2)} ({L(crossing, mid2):0}), mid2->centre {D(mid2, centre)} ({L(mid2, centre):0}), crossing->centre {D(crossing, centre)} ({L(crossing, centre):0}), centre->crossing {D(centre, crossing)}");
+            }
+            {
+                // From the crossing to the floors around the keep, ring by ring, and to the muster goals.
+                var keep = new Vector3(621137, 370619, 6136);
+                Vector3? crossing = nav.GetClosestPoint(z14, new Vector3(614000, 417744, 4440), 96, 96, 1500, nav.DefaultFilters);
+                foreach (int radius in new[] { 0, 150, 300, 450, 700, 1000, 1500 })
+                {
+                    int found = 0, ok = 0;
+                    for (int deg = 0; deg < 360; deg += (radius == 0 ? 360 : 15))
+                    {
+                        double r = deg * Math.PI / 180;
+                        Vector3? f = nav.GetClosestPoint(z14, new Vector3(keep.X + (float)Math.Cos(r) * radius, keep.Y + (float)Math.Sin(r) * radius, keep.Z), 96, 96, 400, nav.DefaultFilters);
+                        if (!f.HasValue || !crossing.HasValue) continue;
+                        found++;
+                        if (AutonomousZoneItinerary.HasDirectCorridor(nav, z14, crossing.Value, f.Value)) ok++;
+                    }
+                    lines.Add($"   from the crossing to the floors at radius {radius} around the keep: {ok}/{found}");
+                }
+                foreach (var goal in new[] { new Vector3(620918, 370752, 6137), new Vector3(621465, 370787, 6137), new Vector3(621670, 370688, 6137), new Vector3(621195, 370300, 6137) })
+                {
+                    Vector3? g = nav.GetClosestPoint(z14, goal, 96, 96, 400, nav.DefaultFilters);
+                    lines.Add($"   crossing -> goal {goal:0}: floor {g?.ToString("0")} {(g.HasValue && crossing.HasValue ? AutonomousZoneItinerary.HasDirectCorridor(nav, z14, crossing.Value, g.Value) : false)}; ringed distance to keep {Vector2.Distance(new Vector2(goal.X, goal.Y), new Vector2(keep.X, keep.Y)):0}");
+                }
+            }
+            {
+                // Plain Detour, as far as it goes: follow the partial paths up to 120 times, no other rule. And the path's last node.
+                var keep = new Vector3(621137, 370619, 6136);
+                var nodes = new WrappedPathfindingNode[512];
+                (bool Ok, Vector3 Last, int Hops) Walk(Vector3 a, Vector3 b)
+                {
+                    Vector3 last = a;
+                    for (int hop = 0; hop < 120; hop++)
+                    {
+                        var res = nav.GetPathStraight(z14, a, b, nav.DefaultFilters, nodes);
+                        if (res.NodeCount < 1) return (false, last, hop);
+                        last = nodes[res.NodeCount - 1].Position;
+                        if (Vector3.Distance(last, b) <= 48) return (true, last, hop);
+                        if (res.Status != PathfindingStatus.PartialPathFound || Vector3.Distance(last, a) < 1) return (false, last, hop);
+                        a = last;
+                    }
+                    return (false, last, 120);
+                }
+                Vector3? crossing = nav.GetClosestPoint(z14, new Vector3(614000, 417744, 4440), 96, 96, 1500, nav.DefaultFilters);
+                Vector3? centre = nav.GetClosestPoint(z14, keep, 160, 160, 800, nav.DefaultFilters);
+                foreach (var goal in new[] { new Vector3(620918, 370752, 6137), new Vector3(621465, 370787, 6137), new Vector3(621670, 370688, 6137), new Vector3(621195, 370300, 6137) })
+                {
+                    Vector3? g = nav.GetClosestPoint(z14, goal, 96, 96, 400, nav.DefaultFilters);
+                    if (!g.HasValue || !crossing.HasValue || !centre.HasValue) continue;
+                    var viaPlain = Walk(crossing.Value, g.Value);
+                    var toCentre = Walk(crossing.Value, centre.Value);
+                    var centreToGoal = Walk(centre.Value, g.Value);
+                    {
+                        Vector3? along = nav.GetMoveAlongSurface(z14, viaPlain.Last, g.Value, nav.DefaultFilters);
+                        lines.Add($"   move along the surface from the path's end {viaPlain.Last:0} toward {g.Value:0}: {(along.HasValue ? along.Value.ToString("0") : "null")}; flat distance left {(along.HasValue ? Vector2.Distance(new Vector2(along.Value.X, along.Value.Y), new Vector2(g.Value.X, g.Value.Y)) : -1):0}");
+                    }
+                    lines.Add($"   plain Detour crossing -> goal {g.Value:0}: {viaPlain.Ok} in {viaPlain.Hops} hops, ends at {viaPlain.Last:0} ({Vector3.Distance(viaPlain.Last, g.Value):0} from it); crossing -> centre {toCentre.Ok} in {toCentre.Hops} hops, ends {toCentre.Last:0}; centre -> goal {centreToGoal.Ok}");
+                }
+            }
         }
         finally
         {
