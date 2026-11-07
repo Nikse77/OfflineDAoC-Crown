@@ -322,6 +322,14 @@ public static class AutonomousStuckWatchdog
         if (!CoversObjective(AutonomousObjectiveAssignments.KindFor(bot)))
         {
             MarkProgress(bot, eAutonomousProgressKind.Movement, now);
+            // Owner 2026-11-07: the one thing it does touch is a bot standing where nothing walkable exists around it. Two
+            // stragglers (Ysaenine, Saoininbhe) stood 18 minutes in the void after being put on the rendezvous, retrying a
+            // route that cannot exist, until their party's 20-minute no-show clock expelled them. They go back to the army's
+            // muster at once, never to a capital.
+            if (AutonomousObjectiveAssignments.KindFor(bot) == eAutonomousObjectiveKind.RvR &&
+                ShouldValidatePosition(bot.DatabaseID, now) && TryDescribeInvalidPosition(bot, out string voidReason) &&
+                IsOffMesh(voidReason))
+                TryReturnOffMeshRvrBot(bot, voidReason);
             return false;
         }
 
@@ -694,6 +702,29 @@ public static class AutonomousStuckWatchdog
         if (now - previous < PositionValidationInterval)
             return false;
         LastPositionValidation[botId] = now;
+        return true;
+    }
+
+    /// <summary>True for the reason <see cref="TryDescribeInvalidPosition"/> gives when no walkable mesh is anywhere near the bot.</summary>
+    public static bool IsOffMesh(string reason) =>
+        reason != null && reason.StartsWith("no walkable mesh exists within", StringComparison.Ordinal);
+
+    private static bool TryReturnOffMeshRvrBot(GameBot bot, string reason)
+    {
+        Vector3 current = new(bot.X, bot.Y, bot.Z);
+        if (!AutonomousRvrRecovery.TryPick(true, current, AutonomousRvrRecovery.Candidates(bot, current), out var rally))
+            return false;
+        ushort oldRegion = bot.CurrentRegionID;
+        bot.StopMovingOnPath();
+        bot.StopMoving();
+        bool moved = rally.RegionId == bot.CurrentRegionID
+            ? bot.MoveInRegion(rally.RegionId, (int)rally.Position.X, (int)rally.Position.Y, (int)rally.Position.Z, bot.Heading, true)
+            : bot.MoveTo(rally.RegionId, (int)rally.Position.X, (int)rally.Position.Y, (int)rally.Position.Z, bot.Heading);
+        if (!moved) return false;
+        Log.Warn($"RVR_OFF_MESH_RETURNED bot=\"{bot.Name}\" id={bot.DatabaseID} from={oldRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
+                 $"to={rally.RegionId}:{(int)rally.Position.X},{(int)rally.Position.Y},{(int)rally.Position.Z} place=\"{rally.Name}\" reason=\"{reason}\" " +
+                 $"activity=\"{bot.PersistentRecord?.Activity}\"");
+        MarkProgress(bot, eAutonomousProgressKind.Recovery);
         return true;
     }
 
