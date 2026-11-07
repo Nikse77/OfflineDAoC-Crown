@@ -119,7 +119,7 @@ namespace DOL.GS
             {
                 _townCandidates ??= IdleTownCatalog().Where(town => town.Realm == bot.Realm &&
                     IsIdleTownLevelAppropriate(bot.Level, town.Capital, town.MinimumLevel, town.MaximumLevel))
-                    .OrderBy(_ => Random.Shared.Next()).ToArray();
+                    .OrderBy(town => CapitalFirstRank(bot.Level, town.Capital)).ThenBy(_ => Random.Shared.Next()).ToArray();
                 SetStatus(bot, "Choosing a reachable town", "Take an optional 15-30 minute town break",
                     "Validating a same-realm town route within the original maintenance deadline");
 

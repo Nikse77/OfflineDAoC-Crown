@@ -1530,6 +1530,12 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>A level-50 bot belongs to the frontier: its trainer visit and its town break are in the realm capital.</summary>
+        public static bool PrefersCapitalServices(int level) => level >= 50;
+
+        /// <summary>Sort key for a service place: 0 for the capital of a bot that prefers it, 1 for every other place.</summary>
+        public static int CapitalFirstRank(int level, bool inCapital) => PrefersCapitalServices(level) && inCapital ? 0 : 1;
+
         private GameTrainer FindReachableClassTrainer(GameBot bot)
         {
             foreach (GameTrainer expired in _failedTrainerAnchors
@@ -1538,11 +1544,10 @@ namespace DOL.GS
             HashSet<ushort> reachable = ReachableRegions(bot.Realm, bot.CurrentRegionID);
             eCharacterClass characterClass = (eCharacterClass)bot.CharacterClass.ID;
             // Owner 2026-11-07: after a restart 48 RvR bots left their border keep for a trainer in the Shrouded Isles (the nearest
-            // by travel time) and lost minutes coming back (POCKET_ESCAPE, CAPITAL_EGRESS_RECOVERY). An RvR bot trains in its
-            // realm's capital, where the Master Trainer teaches every class; the other trainers stay as the fallback.
-            ushort capitalRegion = AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR)
-                ? AutonomousStuckWatchdog.SafeCapitalFor(bot.Realm).RegionId
-                : (ushort)0;
+            // by travel time) and lost minutes coming back (POCKET_ESCAPE, CAPITAL_EGRESS_RECOVERY). A level-50 bot trains in its
+            // realm's capital, where the Master Trainer teaches every class; the other trainers stay as the fallback. The test is
+            // the level, not the objective: at a task boundary an RvR bot is still carrying its last PvE assignment.
+            ushort capitalRegion = PrefersCapitalServices(bot.Level) ? AutonomousStuckWatchdog.SafeCapitalFor(bot.Realm).RegionId : (ushort)0;
             GameTrainer[] candidates = WorldMgr.GetAllRegions()
                 .Where(region => region != null &&
                                  AutonomousCapnBryGoalCatalog.IsClassicOrShroudedIslesExpansion(region.Expansion) &&
