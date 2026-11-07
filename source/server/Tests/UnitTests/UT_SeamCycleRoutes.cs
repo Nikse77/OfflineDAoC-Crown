@@ -41,6 +41,10 @@ public class UT_SeamCycleRoutes
                 {
                     ("stuck in Camelot Hills", new Vector3(586528, 483392, 2549)),
                     ("stuck in Forest Sauvage", new Vector3(586528, 483264, 2640)),
+                    ("Castle Sauvage rendezvous (zone 11)", new Vector3(586044, 477221, 2624)),
+                    ("Castle Sauvage gate (zone 11)", new Vector3(585685, 475450, 2602)),
+                    ("zone 11 middle", new Vector3(600000, 450000, 3500)),
+                    ("zone 11 north", new Vector3(605000, 425000, 5000)),
                 }),
                 (100, eRealm.Midgard, new Vector3(702552, 628648, 4401), new[]
                 {
@@ -87,6 +91,77 @@ public class UT_SeamCycleRoutes
                     foreach (string line in trace)
                         lines.Add("      TRACE " + line);
                 }
+            }
+        }
+        finally
+        {
+            foreach (var z in loaded) LocalPathfindingMgr.UnloadNavMesh(z);
+            Environment.CurrentDirectory = previous;
+        }
+        File.WriteAllLines(output, lines);
+        foreach (string l in lines) TestContext.Progress.WriteLine(l);
+    }
+
+    [Test]
+    public void TheCorridorFromTheForestSauvageBorderToCaerErasleighInPennine()
+    {
+        string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+        string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+        Assume.That(root != null && output != null);
+        string previous = Environment.CurrentDirectory;
+        var lines = new List<string>();
+        var loaded = new List<Zone>();
+        try
+        {
+            NativeLibrary.SetDllImportResolver(typeof(LocalPathfindingMgr).Assembly,
+                (name, asm, search) => name == "lib/Detour" ? NativeLibrary.Load(Path.Combine(root, "lib", "Detour.dll")) : IntPtr.Zero);
+            Environment.CurrentDirectory = root;
+            using var db = new SQLiteConnection($"Data Source={Path.GetFullPath("../data/opendaoc.sqlite3.db")};Read Only=True;Pooling=False;");
+            db.Open();
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            Region region = (Region)typeof(UT_AuditedDungeonInstalledMesh)
+                .GetMethod("BuildRegion", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { db, 1, loaded });
+            Zone z14 = region.GetZone(620000, 370000);
+            lines.Add($"zone {z14?.ID} {z14?.Description}");
+            var goals = new[] { new Vector3(620918, 370752, 6137), new Vector3(621670, 370688, 6137), new Vector3(621195, 370300, 6137) };
+            var starts = new List<(string Label, Vector3 Point)>
+            {
+                ("bots seen in zone 14 at the border", new Vector3(614112, 417733, 4486)),
+                ("bots seen higher up", new Vector3(611942, 409072, 6205)),
+                ("bots seen higher up 2", new Vector3(612128, 413188, 4389)),
+            };
+            for (int x = 596000; x <= 616000; x += 2000)
+                starts.Add(($"border crossing x={x}", new Vector3(x, 417744, 4500)));
+            foreach (var (label, point) in starts)
+            {
+                Vector3? floor = nav.GetClosestPoint(z14, point, 96, 96, 4096, nav.DefaultFilters);
+                if (!floor.HasValue) { lines.Add($"{label}: no floor near {point:0}"); continue; }
+                var results = new List<string>();
+                foreach (var goal in goals)
+                {
+                    Vector3? goalFloor = nav.GetClosestPoint(z14, goal, 96, 96, 4096, nav.DefaultFilters);
+                    if (!goalFloor.HasValue) { results.Add("goal has no floor"); continue; }
+                    bool direct = AutonomousZoneItinerary.HasDirectCorridor(nav, z14, floor.Value, goalFloor.Value);
+                    bool withRoads = AutonomousZoneItinerary.HasCompleteCorridor(nav, z14, floor.Value, goalFloor.Value, true);
+                    results.Add($"goal {goalFloor.Value:0}: direct {direct}, with roads {withRoads}");
+                }
+                lines.Add($"{label}: floor {floor.Value:0}; " + string.Join(" | ", results));
+            }
+            {
+                // Is the border usable at all? From the crossing the bots used, to a grid of floors across the whole zone 14.
+                Vector3? from = nav.GetClosestPoint(z14, new Vector3(614000, 417744, 4440), 96, 96, 4096, nav.DefaultFilters);
+                int tried = 0, reached = 0;
+                var reachedAt = new List<string>();
+                for (int x = 570000; x < 630000; x += 6000)
+                for (int y = 356000; y < 417000; y += 6000)
+                {
+                    Vector3? g = nav.GetClosestPoint(z14, new Vector3(x, y, 4500), 96, 96, 9000, nav.DefaultFilters);
+                    if (!g.HasValue || !from.HasValue) continue;
+                    tried++;
+                    if (AutonomousZoneItinerary.HasCompleteCorridor(nav, z14, from.Value, g.Value, true)) { reached++; if (reachedAt.Count < 12) reachedAt.Add($"{g.Value.X:0},{g.Value.Y:0},{g.Value.Z:0}"); }
+                }
+                lines.Add($"grid of floors in zone 14 reached from the crossing at 614000: {reached} of {tried}; first: {string.Join(" ", reachedAt)}");
             }
         }
         finally
