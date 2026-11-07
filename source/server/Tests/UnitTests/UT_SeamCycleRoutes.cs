@@ -297,4 +297,56 @@ public class UT_SeamCycleRoutes
         File.WriteAllLines(output, lines);
         foreach (string l in lines) TestContext.Progress.WriteLine(l);
     }
+
+    [Test]
+    public void TheMusterPostsOfCaerErasleighJudgedFromEveryBorder()
+    {
+        string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
+        string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+        Assume.That(root != null && output != null);
+        string previous = Environment.CurrentDirectory;
+        var lines = new List<string>();
+        var loaded = new List<Zone>();
+        try
+        {
+            NativeLibrary.SetDllImportResolver(typeof(LocalPathfindingMgr).Assembly,
+                (name, asm, search) => name == "lib/Detour" ? NativeLibrary.Load(Path.Combine(root, "lib", "Detour.dll")) : IntPtr.Zero);
+            Environment.CurrentDirectory = root;
+            using var db = new SQLiteConnection($"Data Source={Path.GetFullPath("../data/opendaoc.sqlite3.db")};Read Only=True;Pooling=False;");
+            db.Open();
+            var nav = PathfindingProvider.LocalPathfindingMgr;
+            Region region = (Region)typeof(UT_AuditedDungeonInstalledMesh)
+                .GetMethod("BuildRegion", BindingFlags.NonPublic | BindingFlags.Static)
+                .Invoke(null, new object[] { db, 1, loaded });
+            Zone z14 = region.GetZone(620000, 370000);
+            var keep = new Vector3(621137, 370619, 6136);
+            Vector3[] borders = AutonomousReachablePost.BorderPoints(nav, region, z14, eRealm.Albion);
+            lines.Add($"border points of zone {z14.ID} for Albion: {borders.Length}");
+            foreach (Vector3 b in borders)
+            {
+                int ok = 0;
+                lines.Add($"   {b:0}");
+            }
+            for (int slot = 0; slot < 24; slot++)
+            {
+                double angle = slot * 2.39996323;
+                float radius = 450 + 120 * MathF.Sqrt(slot);
+                var raw = keep + new Vector3((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
+                Vector3? floor = nav.GetClosestPoint(z14, raw, 160, 160, 800, nav.DefaultFilters);
+                Vector3 wanted = floor ?? keep;
+                int atBorders = borders.Count(b => AutonomousZoneItinerary.HasDirectCorridor(nav, z14, b, wanted));
+                Vector3 resolved = AutonomousReachablePost.Resolve(nav, z14, keep, wanted);
+                Vector3 chosen = AutonomousReachablePost.ResolveFromBorders(nav, region, z14, eRealm.Albion, keep, wanted);
+                int chosenFrom = borders.Count(b => AutonomousZoneItinerary.HasDirectCorridor(nav, z14, b, chosen));
+                lines.Add($"slot {slot}: wanted {wanted:0} reached from {atBorders}/{borders.Length}; from the keep {resolved:0}; chosen {chosen:0} reached from {chosenFrom}/{borders.Length}");
+            }
+        }
+        finally
+        {
+            foreach (var z in loaded) LocalPathfindingMgr.UnloadNavMesh(z);
+            Environment.CurrentDirectory = previous;
+        }
+        File.WriteAllLines(output, lines);
+        foreach (string l in lines) TestContext.Progress.WriteLine(l);
+    }
 }
