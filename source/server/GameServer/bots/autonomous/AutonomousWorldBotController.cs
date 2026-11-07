@@ -1537,6 +1537,12 @@ namespace DOL.GS
                 _failedTrainerAnchors.Remove(expired);
             HashSet<ushort> reachable = ReachableRegions(bot.Realm, bot.CurrentRegionID);
             eCharacterClass characterClass = (eCharacterClass)bot.CharacterClass.ID;
+            // Owner 2026-11-07: after a restart 48 RvR bots left their border keep for a trainer in the Shrouded Isles (the nearest
+            // by travel time) and lost minutes coming back (POCKET_ESCAPE, CAPITAL_EGRESS_RECOVERY). An RvR bot trains in its
+            // realm's capital, where the Master Trainer teaches every class; the other trainers stay as the fallback.
+            ushort capitalRegion = AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR)
+                ? AutonomousStuckWatchdog.SafeCapitalFor(bot.Realm).RegionId
+                : (ushort)0;
             GameTrainer[] candidates = WorldMgr.GetAllRegions()
                 .Where(region => region != null &&
                                  AutonomousCapnBryGoalCatalog.IsClassicOrShroudedIslesExpansion(region.Expansion) &&
@@ -1547,7 +1553,8 @@ namespace DOL.GS
                 .Where(trainer => !_failedTrainerAnchors.ContainsKey(trainer))
                 .Where(trainer => trainer.TrainedClass == characterClass || trainer.TrainedClass == eCharacterClass.Unknown)
                 .Where(trainer => trainer.CurrentZone == null || IsZoneAccessible(bot.Realm, trainer.CurrentZone))
-                .OrderBy(trainer => trainer.TrainedClass == characterClass ? 0 : 1)
+                .OrderBy(trainer => capitalRegion != 0 && trainer.CurrentRegionID == capitalRegion ? 0 : 1)
+                .ThenBy(trainer => trainer.TrainedClass == characterClass ? 0 : 1)
                 .ThenBy(trainer => EstimateTravelMinutes(bot, trainer.CurrentRegionID, trainer.X, trainer.Y))
                 .ToArray();
             foreach (GameTrainer trainer in candidates)
