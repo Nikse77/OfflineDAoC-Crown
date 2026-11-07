@@ -22,6 +22,7 @@
 			keepFileOpen="true"
 			archiveFileName="${logDirectory}/server.log"
 			archiveSuffixFormat=".{1:yyyy-MM-dd}.{0:0}"
+			archiveOldFileOnStartup="true"
 			archiveAboveSize="104857600"
 			archiveEvery="Day"
 			maxArchiveDays="7" />
@@ -31,6 +32,7 @@
 			keepFileOpen="true"
 			archiveFileName="${logDirectory}/warn.log"
 			archiveSuffixFormat=".{1:yyyy-MM-dd}.{0:0}"
+			archiveOldFileOnStartup="true"
 			archiveAboveSize="104857600"
 			archiveEvery="Day"
 			maxArchiveDays="7" />
@@ -40,6 +42,7 @@
 			keepFileOpen="true"
 			archiveFileName="${logDirectory}/error.log"
 			archiveSuffixFormat=".{1:yyyy-MM-dd}.{0:0}"
+			archiveOldFileOnStartup="true"
 			archiveAboveSize="104857600"
 			archiveEvery="Day"
 			maxArchiveDays="7" />
