@@ -270,6 +270,9 @@ public sealed partial class AutonomousWorldBotController
     /// Albion's 64 on Blendrake Faste each walked 50,000+ units one by one and lost half their strength to roaming
     /// enemies before either reached its camp. Only for the long march; inside the camp radius each bot takes its post.
     /// </summary>
+    // The column slot this bot was last ordered to, so a terminal route failure can mark it (AutonomousMarchSlotMemory).
+    private Vector3? _marchSlotOrdered;
+
     private bool TryMarchWithArmy(GameBot bot, AbstractGameKeep keep, string targetId)
     {
         // Any march turn counts as leading, also while the leader is still travelling to the keep's region (run 3:
@@ -436,9 +439,17 @@ public sealed partial class AutonomousWorldBotController
             }
             // Owner 2026-11-04: it replanned on every turn (about 170 ms each; 213 of 235 long ticks in an hour were marching
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.
+            if (AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now))
+            {
+                // A member that could not reach its slot marked it; the others walk to the keep (2026-11-08).
+                FollowKeepTravel(bot, _rvrDestination);
+                SetRvrStatus(bot, "Marching with the army", keep.Name, "The place beside the leader is out of reach; walking to the keep");
+                return true;
+            }
             if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, now, _nextMarchRepath))
             {
                 _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
+                _marchSlotOrdered = formation;
                 IssuePath(bot, formation, retargetWhileMoving: true);
             }
         }
