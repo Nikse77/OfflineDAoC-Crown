@@ -62,6 +62,9 @@ public class UT_ZoneCrossingProbe
                 lines.Add("   stop -> inside: " + Describe(nav, fromZone, from, next.Inside));
                 Zone nextZone = region.GetZone((int)next.Outside.X, (int)next.Outside.Y);
                 lines.Add($"   outside zone {nextZone?.ID}; outside -> goal: " + (nextZone == goalZone ? Describe(nav, nextZone, next.Outside, goal) : "another zone in between"));
+                if (nextZone == goalZone)
+                    lines.Add($"   the itinerary's own proof (up to 16 partial legs): complete={AutonomousZoneItinerary.HasDirectCorridor(nav, nextZone, next.Outside, goal)}, " +
+                              $"walk length {AutonomousZoneItinerary.CorridorLength(nav, nextZone, next.Outside, goal):0}");
             }
         }
         finally

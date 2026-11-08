@@ -5491,6 +5491,12 @@ namespace DOL.GS
                 _lastTerminalRouteFailureRegion, bot.CurrentRegionID,
                 _lastTerminalRouteFailurePosition, current, now - _lastTerminalRouteFailureTick);
             _terminalRouteFailuresInPocket = repeated ? _terminalRouteFailuresInPocket + 1 : 1;
+            // 2026-11-08: 96 escapes from x=720832 (region 100) came with no ROUTE_RECOVERY line, so nothing said which route failed.
+            Log.Info($"AUTONOMOUS_ROUTE_TERMINAL_FAILURE bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
+                     $"position={(int)current.X},{(int)current.Y},{(int)current.Z} count={_terminalRouteFailuresInPocket} repeated={repeated} " +
+                     $"caller={_lastIssuePathCaller} issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y},{(int)_issuedRouteDestination.Value.Z}" : "none")} " +
+                     $"pathStatus={(bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus} moving={bot.IsMoving} " +
+                     $"activity=\"{bot.PersistentRecord?.Activity}\"");
             _lastTerminalRouteFailureRegion = bot.CurrentRegionID;
             // Anchor the pocket at its first failure; moving it with every
             // failure let a bot alternating between two spots reset the count.
