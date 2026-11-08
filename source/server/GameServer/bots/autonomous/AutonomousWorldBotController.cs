@@ -2943,8 +2943,6 @@ namespace DOL.GS
                     Vector3[] points = AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone);
                     for (int index = 0; index < points.Length; index++)
                     {
-                        if (AutonomousMarchSlotMemory.IsUnreachable(patrolZone.Region, points[index].X, points[index].Y, GameLoop.GameLoopTime))
-                            continue;
                         string id = $"rvr-camp-patrol-{patrolZone.Region}-{patrolZone.Zone}-{index}";
                         string name = $"frontier patrol in {zoneName}";
                         int x = (int)points[index].X, y = (int)points[index].Y, z = (int)points[index].Z;
@@ -5500,11 +5498,6 @@ namespace DOL.GS
             if (_lastIssuePathCaller == "TryMarchWithArmy" && _issuedRouteDestination.HasValue && _marchSlotOrdered.HasValue &&
                 Vector3.DistanceSquared(_issuedRouteDestination.Value, _marchSlotOrdered.Value) < 96 * 96)
                 AutonomousMarchSlotMemory.MarkUnreachable(bot.CurrentRegionID, _marchSlotOrdered.Value.X, _marchSlotOrdered.Value.Y, GameLoop.GameLoopTime);
-            // A fixed patrol point that a bot could not reach is left out of the patrol list for a while (2026-11-08: 5 failures to
-            // 678297,655360 in Jamtland Mountains, two bots, NoPathFound).
-            if (_lastIssuePathCaller == "IssueVariedRvrPath" && _rvrDestination != null &&
-                _rvrDestination.Id.StartsWith("rvr-camp-patrol-", StringComparison.Ordinal))
-                AutonomousMarchSlotMemory.MarkUnreachable(_rvrDestination.RegionId, _rvrDestination.X, _rvrDestination.Y, GameLoop.GameLoopTime);
             // 2026-11-08: 96 escapes from x=720832 (region 100) came with no ROUTE_RECOVERY line, so nothing said which route failed.
             Log.Info($"AUTONOMOUS_ROUTE_TERMINAL_FAILURE bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
                      $"position={(int)current.X},{(int)current.Y},{(int)current.Z} count={_terminalRouteFailuresInPocket} repeated={repeated} " +
