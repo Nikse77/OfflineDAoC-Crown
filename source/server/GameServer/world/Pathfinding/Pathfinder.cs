@@ -512,6 +512,17 @@ namespace DOL.GS
             {
                 Vector3 next = _activePath.Nodes.Peek(0).Position;
                 text.Append($" next={next.X:0},{next.Y:0},{next.Z:0}");
+                // 2026-11-08: a straggler put on the rendezvous held 74 nodes whose next node was the far destination and walked
+                // straight at it through a wall. The second and third node, the last one and the replot flag tell whether the
+                // buffer is a stale route or a reversed one.
+                text.Append(" then=");
+                for (int i = 1; i <= 2 && i < _activePath.Nodes.Count; i++)
+                {
+                    Vector3 following = _activePath.Nodes.Peek(i).Position;
+                    text.Append($"{following.X:0},{following.Y:0},{following.Z:0};");
+                }
+                Vector3 last = _activePath.Nodes.Peek(_activePath.Nodes.Count - 1).Position;
+                text.Append($" last={last.X:0},{last.Y:0},{last.Z:0} replot={ForceReplot}");
             }
             text.Append($" target={_lastTarget.X:0},{_lastTarget.Y:0},{_lastTarget.Z:0} doors=");
             int listed = 0;
