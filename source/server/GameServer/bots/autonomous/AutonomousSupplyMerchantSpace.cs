@@ -18,6 +18,37 @@ namespace DOL.GS
         /// <summary>A failed search (all 18 candidates) waits this long before the next one.</summary>
         public const int RetryAfterFailureMs = 30_000;
 
+        /// <summary>
+        /// Owner 2026-11-08: a bot this close to its merchant that has not come closer for this long is put beside it
+        /// (MoveTo) instead of failing the route three times and being relocated. Merchants sit on mesh islands (6 spots
+        /// in the 2026-11-08 run: 21 terminal failures of "Collecting frontier medallion").
+        /// </summary>
+        public const int SnapAfterStalledMs = 10_000;
+
+        /// <summary>Progress that restarts the stall clock.</summary>
+        public const int ProgressUnits = 48;
+
+        /// <summary>Whether the bot has stood still long enough, close enough, to be placed beside the merchant. Pure.</summary>
+        public static bool ShouldSnap(float distanceToMerchant, long stalledMilliseconds, bool inCombat) =>
+            !inCombat && ShouldResolveSpot(distanceToMerchant) && stalledMilliseconds >= SnapAfterStalledMs;
+
+        /// <summary>A floor point beside the merchant, with no route requirement (the bot is placed there, not walked).</summary>
+        public static bool TryResolveForSnap(IPathfindingMgr nav, Region region, Vector3 center, long botId,
+            int interactionRadius, out Vector3 point)
+        {
+            point = default;
+            Zone zone = region?.GetZone((int)center.X, (int)center.Y);
+            if (zone == null || nav == null || !nav.IsAvailable || !nav.HasNavmesh(zone) || interactionRadius <= ClearRadius + 32) return false;
+            for (int attempt = 0; attempt < 18; attempt++)
+            {
+                Vector3? floor = nav.GetClosestPoint(zone, center + Offset(botId, attempt, interactionRadius), 24, 24, 128, nav.DefaultFilters);
+                if (!floor.HasValue || !IsInteractionSpot(center, floor.Value, interactionRadius - 8)) continue;
+                point = floor.Value;
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>Whether to look for an interaction spot now. Pure.</summary>
         public static bool ShouldResolveSpot(float distanceToMerchant) => distanceToMerchant <= SpotSearchRange;
 
@@ -62,6 +93,8 @@ namespace DOL.GS
         private Vector3? _supplySpacePoint;
         private Zone _supplySpaceOriginZone;
         private long _nextSupplySpaceSearch;
+        private float _supplyBestDistance = float.MaxValue;
+        private long _supplyProgressTick;
 
         // Returns true only when a real transaction is in range and the bot
         // is clear of the NPC. Cached per visit; no population scan per AI turn.
@@ -84,6 +117,14 @@ namespace DOL.GS
                 _nextSupplySpaceSearch = 0;
             }
             int distance = bot.GetDistanceTo(merchant);
+            long now = GameLoop.GameLoopTime;
+            if (distance < _supplyBestDistance - AutonomousSupplyMerchantSpace.ProgressUnits || now - _supplyProgressTick > 60_000)
+            {
+                _supplyBestDistance = distance;
+                _supplyProgressTick = now;
+            }
+            if (AutonomousSupplyMerchantSpace.ShouldSnap(distance, now - _supplyProgressTick, bot.InCombat) &&
+                TrySnapBesideSupplyMerchant(bot, merchant, center, radius, distance)) return true;
             if (!_supplySpacePoint.HasValue && AutonomousSupplyMerchantSpace.ShouldResolveSpot(distance) &&
                 GameLoop.GameLoopTime >= _nextSupplySpaceSearch)
             {
@@ -102,6 +143,28 @@ namespace DOL.GS
                 bot.StopMoving();
             }
             return false;
+        }
+
+        private bool TrySnapBesideSupplyMerchant(GameBot bot, GameMerchant merchant, Vector3 center, int radius, int distance)
+        {
+            _supplyProgressTick = GameLoop.GameLoopTime; // one attempt per stall period, whatever the outcome
+            if (!AutonomousSupplyMerchantSpace.TryResolveForSnap(PathfindingProvider.Instance, bot.CurrentRegion, center,
+                    bot.DatabaseID, radius, out Vector3 point)) return false;
+            int oldX = bot.X, oldY = bot.Y, oldZ = bot.Z;
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            if (!bot.MoveTo(bot.CurrentRegionID, (int)Math.Round(point.X), (int)Math.Round(point.Y), (int)Math.Round(point.Z), bot.Heading))
+                return false;
+            bot.TryConsumeAutonomousPathFailure(out _, out _);
+            bot.ForcePathReplot();
+            ResetRouteOrderState();
+            _supplyBestDistance = float.MaxValue;
+            AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
+            bot.MarkAutonomousStateDirty();
+            AutonomousBotStatusPersistence.Queue(bot);
+            Log.Info($"AUTONOMOUS_SUPPLY_MERCHANT_SNAP bot=\"{bot.Name}\" id={bot.DatabaseID} merchant=\"{merchant.Name}\" " +
+                     $"region={bot.CurrentRegionID} from={oldX},{oldY},{oldZ} to={bot.X},{bot.Y},{bot.Z} distance={distance} activity=\"{bot.PersistentRecord?.CurrentGoal}\"");
+            return true;
         }
     }
 }
