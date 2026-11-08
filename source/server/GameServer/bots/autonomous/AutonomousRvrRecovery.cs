@@ -19,14 +19,19 @@ public static class AutonomousRvrRecovery
     /// The army's muster in this frontier first (the portal outpost attackers gather at), then the realm's own border
     /// keep in the same region. Both are places the realm already holds, so a bot put there can rejoin its group.
     /// </summary>
-    public static RecoveryPoint[] Candidates(GameBot bot, Vector3 current)
+    public static RecoveryPoint[] Candidates(GameBot bot, Vector3 current) => Candidates(bot.Realm, bot.CurrentRegionID, current);
+
+    /// <summary>
+    /// A bot in a foreign frontier has no keep of its own in that region (2026-11-08: 95 RvR bots standing at the portal
+    /// outpost, the muster itself, were sent to their capital in 6 hours). Its realm's border keep in its own frontier is
+    /// the last candidate: the place its group forms, reached through the same portals.
+    /// </summary>
+    public static RecoveryPoint[] Candidates(eRealm realm, ushort regionId, Vector3 current)
     {
         var points = new List<RecoveryPoint>(2);
-        if (AutonomousRvrStaging.TryGetSiegeMuster(bot.Realm, bot.CurrentRegionID, out var muster) &&
-            muster.RegionId == bot.CurrentRegionID)
+        if (AutonomousRvrStaging.TryGetSiegeMuster(realm, regionId, out var muster) && muster.RegionId == regionId)
             points.Add(new(muster.RegionId, muster.Position, muster.Name));
-        if (AutonomousRvrStaging.TryGetBorderKeepNear(bot.Realm, bot.CurrentRegionID,
-                new Vector2(current.X, current.Y), out var keep) && keep.RegionId == bot.CurrentRegionID)
+        if (AutonomousRvrStaging.TryGetBorderKeepNear(realm, regionId, new Vector2(current.X, current.Y), out var keep))
             points.Add(new(keep.RegionId, keep.Position, keep.Name));
         return points.ToArray();
     }

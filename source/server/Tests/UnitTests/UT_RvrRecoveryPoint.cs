@@ -38,6 +38,28 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ABotAtTheMusterOfAForeignFrontierGoesToItsOwnBorderKeepNotItsCapital()
+        {
+            // Midgard at the Hadrian portal outpost of Albion's frontier (region 1): the muster is underfoot and Midgard has
+            // no keep in region 1; its own border keep is Svasud Faste.
+            var current = new Vector3(655_200f, 293_217f, 4_879f);
+            var candidates = AutonomousRvrRecovery.Candidates(DOL.GS.eRealm.Midgard, 1, current);
+
+            Assert.That(AutonomousRvrRecovery.TryPick(rvrDuty: true, current, candidates, out var chosen), Is.True);
+            Assert.That(chosen.RegionId, Is.EqualTo((ushort)100));
+            Assert.That(chosen.Name, Is.EqualTo("Svasud Faste"));
+        }
+
+        [Test]
+        public void ABotInItsOwnFrontierStillStaysInThatRegion()
+        {
+            var candidates = AutonomousRvrRecovery.Candidates(DOL.GS.eRealm.Hibernia, 200, new Vector3(425_000f, 480_000f, 2_000f));
+
+            Assert.That(AutonomousRvrRecovery.TryPick(rvrDuty: true, new Vector3(425_000f, 480_000f, 2_000f), candidates, out var chosen), Is.True);
+            Assert.That(chosen.RegionId, Is.EqualTo((ushort)200));
+        }
+
+        [Test]
         public void APointUnderTheBotNeverCountsAsRepair()
         {
             bool picked = AutonomousRvrRecovery.TryPick(rvrDuty: true, Muster.Position,
