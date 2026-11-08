@@ -66,6 +66,9 @@ public class UT_PetStuckProbe
                         Vector3 end = result.NodeCount > 0 ? nodes[result.NodeCount - 1].Position : snapFrom;
                         lines.Add($"   path: {result.Status}, {result.NodeCount} nodes, ends {Vector3.Distance(end, snapTo):0} from the owner");
                         lines.Add($"   line of sight: {nav.HasLineOfSight(zoneFrom, snapFrom, snapTo, nav.DefaultFilters)}");
+                        if (Environment.GetEnvironmentVariable("OFFLINE_DAOC_NODES") == "1")
+                            for (int n = 0; n < result.NodeCount; n++)
+                                lines.Add($"   node {n}: {nodes[n].Position:0}");
                     }
                     finally { ArrayPool<WrappedPathfindingNode>.Shared.Return(nodes); }
                 }
