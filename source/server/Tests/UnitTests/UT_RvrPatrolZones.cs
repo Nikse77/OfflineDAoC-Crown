@@ -1,38 +1,69 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using DOL.GS;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-10-31, step 3 of the RvR plan: the patrol zones are shared equally per realm, Emain first, then Odin, then Hadrian.</summary>
+    /// <summary>
+    /// Owner 2026-10-31, step 3 of the RvR plan, and 2026-11-08: at most three patrol groups of a realm per zone; the portal
+    /// zones fill first (Emain, Odin, Hadrian, in turn), then the zones that border them, then the other frontier zones at
+    /// random; a group with no zone left has no patrol.
+    /// </summary>
     [TestFixture]
     public class UT_RvrPatrolZones
     {
+        private static readonly AutonomousRvrRoamZones.PatrolZone Emain = new(200, 214), Odin = new(100, 115), Hadrian = new(1, 15);
+
+        private static List<AutonomousRvrRoamZones.PatrolZone?> Fill(int groups, Random random)
+        {
+            var counts = new Dictionary<AutonomousRvrRoamZones.PatrolZone, int>();
+            var order = new List<AutonomousRvrRoamZones.PatrolZone?>();
+            for (int i = 0; i < groups; i++)
+            {
+                var zone = AutonomousRvrRoamZones.ChooseZone(counts, random);
+                order.Add(zone);
+                if (zone.HasValue) counts[zone.Value] = counts.GetValueOrDefault(zone.Value) + 1;
+            }
+            return order;
+        }
+
         [Test]
         public void TheOrderIsEmainThenOdinThenHadrian() =>
             Assert.That(AutonomousRvrRoamZones.PatrolOrder, Is.EqualTo(new ushort[] { 200, 100, 1 }));
 
         [Test]
-        public void TheFirstForcesGoToEmainThenOdinThenHadrianAndThenAgainFromEmain()
-        {
-            var counts = new Dictionary<ushort, int> { [200] = 0, [100] = 0, [1] = 0 };
-            var order = new List<ushort>();
-            for (int i = 0; i < 7; i++)
-            {
-                ushort region = AutonomousRvrRoamZones.LeastUsed(AutonomousRvrRoamZones.PatrolOrder, counts);
-                order.Add(region);
-                counts[region]++;
-            }
+        public void TheFirstGroupsGoToEmainThenOdinThenHadrianAndThenAgainFromEmain() =>
+            Assert.That(Fill(7, new Random(1)), Is.EqualTo(new AutonomousRvrRoamZones.PatrolZone?[] { Emain, Odin, Hadrian, Emain, Odin, Hadrian, Emain }));
 
-            Assert.That(order, Is.EqualTo(new ushort[] { 200, 100, 1, 200, 100, 1, 200 }));
+        [Test]
+        public void ThePortalZonesHoldThreeGroupsEachAndTheBorderingZonesTakeTheNextNine()
+        {
+            var zones = Fill(18, new Random(1));
+
+            Assert.That(zones.Take(9).GroupBy(z => z).Select(g => g.Count()), Is.All.EqualTo(3));
+            Assert.That(zones.Take(9).Select(z => z.Value), Is.EquivalentTo(AutonomousRvrRoamZones.PortalZones.SelectMany(z => new[] { z, z, z })));
+            Assert.That(zones.Skip(9).Select(z => z.Value), Is.EquivalentTo(AutonomousRvrRoamZones.BorderingZones.SelectMany(z => new[] { z, z, z })));
+            Assert.That(zones.Skip(9).Take(3).Select(z => z.Value), Is.EqualTo(new AutonomousRvrRoamZones.PatrolZone[] { new(200, 212), new(100, 113), new(1, 14) }));
+        }
+
+        [Test]
+        public void AfterEighteenGroupsTheOtherFrontierZonesAreFilledAtRandomAndTheThirtySeventhHasNoPatrol()
+        {
+            var zones = Fill(37, new Random(7));
+
+            Assert.That(zones.Skip(18).Take(18).Select(z => z.Value), Is.All.AnyOf(AutonomousRvrRoamZones.OtherZones.Cast<object>().ToArray()));
+            Assert.That(zones.Skip(18).Take(18).GroupBy(z => z).Select(g => g.Count()), Is.All.EqualTo(3));
+            Assert.That(zones[36], Is.Null, "every zone holds three groups: the group is free for the other RvR work");
         }
 
         [Test]
         public void AFreedZoneIsFilledBeforeAnyOther()
         {
-            var counts = new Dictionary<ushort, int> { [200] = 3, [100] = 2, [1] = 3 };
+            var counts = new Dictionary<AutonomousRvrRoamZones.PatrolZone, int> { [Emain] = 3, [Odin] = 2, [Hadrian] = 3 };
 
-            Assert.That(AutonomousRvrRoamZones.LeastUsed(AutonomousRvrRoamZones.PatrolOrder, counts), Is.EqualTo((ushort)100));
+            Assert.That(AutonomousRvrRoamZones.ChooseZone(counts, new Random(1)), Is.EqualTo(Odin));
         }
 
         [Test]
@@ -40,14 +71,14 @@ namespace DOL.UnitTests
         {
             long now = 1_000_000;
             string a = "test-rvr-a", b = "test-rvr-b", c = "test-rvr-c", d = "test-rvr-d";
-            ushort first = AutonomousRvrRoamZones.PatrolRegionFor(a, eRealm.Albion, now);
-            ushort second = AutonomousRvrRoamZones.PatrolRegionFor(b, eRealm.Albion, now);
-            ushort third = AutonomousRvrRoamZones.PatrolRegionFor(c, eRealm.Albion, now);
+            var first = AutonomousRvrRoamZones.PatrolZoneFor(a, eRealm.Albion, now);
+            var second = AutonomousRvrRoamZones.PatrolZoneFor(b, eRealm.Albion, now);
+            var third = AutonomousRvrRoamZones.PatrolZoneFor(c, eRealm.Albion, now);
 
-            Assert.That(new[] { first, second, third }, Is.EquivalentTo(new ushort[] { 200, 100, 1 }), "three Albion forces cover the three zones");
-            Assert.That(AutonomousRvrRoamZones.PatrolRegionFor(a, eRealm.Albion, now + 60_000), Is.EqualTo(first), "a force keeps its zone");
-            Assert.That(AutonomousRvrRoamZones.PatrolRegionFor(d, eRealm.Midgard, now), Is.EqualTo((ushort)200),
-                "another realm starts from Emain again");
+            Assert.That(new[] { first.Value, second.Value, third.Value }, Is.EquivalentTo(AutonomousRvrRoamZones.PortalZones), "three Albion forces cover the three zones");
+            Assert.That(AutonomousRvrRoamZones.PatrolZoneFor(a, eRealm.Albion, now + 60_000), Is.EqualTo(first), "a force keeps its zone");
+            Assert.That(AutonomousRvrRoamZones.PatrolZoneFor(d, eRealm.Midgard, now), Is.EqualTo(Emain), "another realm starts from Emain again");
+            foreach (string force in new[] { a, b, c, d }) AutonomousRvrRoamZones.Release(force);
         }
 
         [Test]
@@ -55,16 +86,17 @@ namespace DOL.UnitTests
         {
             long now = 5_000_000;
             string a = "test-hold-a", b = "test-hold-b", c = "test-hold-c", d = "test-hold-d";
-            ushort first = AutonomousRvrRoamZones.PatrolRegionFor(a, eRealm.Hibernia, now);
-            AutonomousRvrRoamZones.PatrolRegionFor(b, eRealm.Hibernia, now);
-            AutonomousRvrRoamZones.PatrolRegionFor(c, eRealm.Hibernia, now);
+            var first = AutonomousRvrRoamZones.PatrolZoneFor(a, eRealm.Hibernia, now);
+            AutonomousRvrRoamZones.PatrolZoneFor(b, eRealm.Hibernia, now);
+            AutonomousRvrRoamZones.PatrolZoneFor(c, eRealm.Hibernia, now);
 
             // three hours later, with no request in between (a long siege), it still has its zone
-            Assert.That(AutonomousRvrRoamZones.PatrolRegionFor(a, eRealm.Hibernia, now + 3 * 60 * 60_000L), Is.EqualTo(first));
+            Assert.That(AutonomousRvrRoamZones.PatrolZoneFor(a, eRealm.Hibernia, now + 3 * 60 * 60_000L), Is.EqualTo(first));
 
             AutonomousRvrRoamZones.Release(a);
-            Assert.That(AutonomousRvrRoamZones.PatrolRegionFor(d, eRealm.Hibernia, now + 3 * 60 * 60_000L), Is.EqualTo(first),
+            Assert.That(AutonomousRvrRoamZones.PatrolZoneFor(d, eRealm.Hibernia, now + 3 * 60 * 60_000L), Is.EqualTo(first),
                 "the zone its group left is the first to be filled again");
+            foreach (string force in new[] { a, b, c, d }) AutonomousRvrRoamZones.Release(force);
         }
 
         [Test]

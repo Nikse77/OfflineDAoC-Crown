@@ -2933,10 +2933,13 @@ namespace DOL.GS
             var patrolNav = PathfindingProvider.Instance;
             if (patrolNav.IsAvailable)
             {
+                // Owner 2026-11-08: patrols spread over twelve frontier zones now (three groups of a realm in each), so the
+                // sample is taken per zone (three points each) and every zone has points to patrol.
                 foreach (CampCatalogCell cell in CampCatalogSnapshot()
                     .Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && local.Contains(c.RegionId) &&
                         c.Zone != null && IsFrontierRegionPoint(c.RegionId, c.X, c.Y))
-                    .OrderBy(_ => Random.Shared.Next()).Take(24))
+                    .OrderBy(_ => Random.Shared.Next()).GroupBy(c => (c.RegionId, c.Zone.ID))
+                    .SelectMany(zoneCells => zoneCells.Take(3)))
                 {
                     Vector3 raw = new(cell.X, cell.Y, cell.Z);
                     Vector3? floor = patrolNav.GetClosestPoint(cell.Zone, raw, 64, 64, 96, patrolNav.DefaultFilters);

@@ -198,18 +198,25 @@ public static class AutonomousRvrDashboard
             {
                 string force = bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}";
                 if (bot.Group == null || forceTargets.ContainsKey(force) || AutonomousRealmRaid.GetView(bot.Group) != null) return null;
-                ushort? region = AutonomousRvrRoamZones.PatrolRegionOf(force);
-                return region == null ? null : new Participant($"rvr-patrol-{region}", force, bot.Name, GlobalConstants.RealmToName(bot.Realm),
+                AutonomousRvrRoamZones.PatrolZone? patrolZone = AutonomousRvrRoamZones.PatrolZoneOf(force);
+                return patrolZone == null ? null : new Participant($"rvr-patrol-{patrolZone.Value.Region}-{patrolZone.Value.Zone}", force, bot.Name, GlobalConstants.RealmToName(bot.Realm),
                     bot.CurrentZone?.Description ?? "Unknown", bot.PersistentRecord?.Activity ?? "", bot.X, bot.Y, bot.Z);
             }).Where(p => p != null).ToArray();
-            Objective[] patrolRows = AutonomousRvrRoamZones.PatrolOrder.Select(region =>
+            // Owner 2026-11-08: a row for each portal zone, and one for any other zone that holds a patrol.
+            var patrolZones = AutonomousRvrRoamZones.PortalZones.Concat(AutonomousRvrRoamZones.BorderingZones)
+                .Concat(AutonomousRvrRoamZones.OtherZones)
+                .Where(z => AutonomousRvrRoamZones.PortalZones.Contains(z) ||
+                            onPatrol.Any(p => p.EventId == $"rvr-patrol-{z.Region}-{z.Zone}")).ToArray();
+            Objective[] patrolRows = patrolZones.Select(patrolZone =>
             {
-                Participant[] here = onPatrol.Where(p => p.EventId == $"rvr-patrol-{region}").ToArray();
-                string zone = region switch { 200 => "Emain Macha", 100 => "Odin's Gate", _ => "Hadrian's Wall" };
+                ushort region = patrolZone.Region;
+                Participant[] here = onPatrol.Where(p => p.EventId == $"rvr-patrol-{region}-{patrolZone.Zone}").ToArray();
+                string zone = WorldMgr.GetRegion(region)?.Zones?.FirstOrDefault(z => z.ID == patrolZone.Zone)?.Description ??
+                              region switch { 200 => "Emain Macha", 100 => "Odin's Gate", _ => "Hadrian's Wall" };
                 string forces = here.Length == 0 ? "No group on patrol" : string.Join(" | ", here.GroupBy(p => p.Realm).Select(group =>
                     $"{group.Key}: {group.Select(p => p.GroupId).Distinct().Count()} group(s), {group.Count()} bots"));
                 return new Objective("Patrol", "Patrol - " + zone, "-", here.Length == 0 ? "Idle" : "PATROL", WorldMgr.GetRegion(region)?.Description ?? zone,
-                    "", forces, $"rvr-patrol-{region}");
+                    "", forces, $"rvr-patrol-{region}-{patrolZone.Zone}");
             }).ToArray();
             string json = JsonSerializer.Serialize(new Snapshot(DateTime.UtcNow, true,
                 keeps.Concat(relics).Concat(raids).Concat(patrolRows).ToArray(), participants.Concat(onPatrol).ToArray(), BattlegroundStatus()));

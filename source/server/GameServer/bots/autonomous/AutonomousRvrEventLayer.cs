@@ -644,17 +644,10 @@ public static partial class AutonomousRvrEventLayer
         new(Intent, target.Id, target.Name, target.RegionId, target.X, target.Y, target.Z, shared, reason);
 
     /// <summary>
-    /// Owner 2026-10-31: a patrol (Roam) picks its random place among the zones that hold the portal keeps
-    /// (AutonomousRvrRoamZones). A hunt is not limited to them: an enemy force is hunted wherever it is in the frontier, and a
-    /// relic carrier is followed wherever it goes.
-    /// </summary>
-    private static bool RoamsHere(LiveObjective objective) =>
-        objective.IsRelicCarrier || AutonomousRvrRoamZones.IsRoamPoint(objective.RegionId, objective.X, objective.Y);
-
-    /// <summary>
     /// Owner 2026-10-31 (step 3 of the RvR plan): a force patrols the zone it was given (Emain Macha, Odin's Gate or Hadrian's Wall,
-    /// shared equally by the forces of its realm, AutonomousRvrRoamZones.PatrolRegionFor). With nothing to patrol in it, any of the
-    /// three zones will do.
+    /// at most three groups of a realm per zone, AutonomousRvrRoamZones.PatrolZoneFor: the portal-keep zones first,
+    /// then the zones that border them, then the other frontier zones). Owner 2026-11-08: a force without a zone has no patrol and stays
+    /// free for sieges, defenses and the other RvR work.
     /// </summary>
     private static LiveObjective PickPatrol(Force force, IEnumerable<LiveObjective> objectives, LiveObjective previous = null)
     {
@@ -664,8 +657,7 @@ public static partial class AutonomousRvrEventLayer
         Func<LiveObjective, double> fromPrevious = previous == null ? null : candidate =>
             AutonomousRvrPatrolSpacing.Distance(previous.RegionId, previous.X, previous.Y, candidate.RegionId, candidate.X, candidate.Y);
         return AutonomousRvrPatrolSpacing.Choose(patrols.Where(objective => AutonomousRvrRoamZones.IsPatrolPoint(force.GroupId, force.Realm, now,
-                objective.RegionId, objective.X, objective.Y)).ToArray(), fromPrevious)
-            ?? AutonomousRvrPatrolSpacing.Choose(patrols.Where(RoamsHere).ToArray(), fromPrevious);
+                objective.RegionId, objective.X, objective.Y)).ToArray(), fromPrevious);
     }
 
     private static Plan ReservePlan(Force force, IReadOnlyCollection<LiveObjective> objectives, long nowTick,
@@ -673,11 +665,10 @@ public static partial class AutonomousRvrEventLayer
     {
         // Owner 2026-11-03: the patrol point is held until the force reaches it, five minutes pass, or the patrol is
         // interrupted (ChooseOrJoin forgets the point when the plan is anything but a patrol). Called under Sync.
-        // With no patrol or hunt on offer at all the menu entry gives nothing, as before, whatever point was held.
+        // With no patrol on offer (no zone under the limit, or no point in it) the menu entry gives nothing, whatever point was
+        // held. Owner 2026-11-08: hunting an opposing force is gone for good; only the relic carrier is still intercepted.
         PatrolHeld.TryGetValue(force.GroupId, out var previousPoint);
-        LiveObjective fresh = PickPatrol(force, objectives, previousPoint.Target)
-            ?? objectives.Where(objective => objective.Kind == Intent.HuntEnemy && !objective.IsRelicCarrier && objective.EnemyCount > 0)
-                .OrderBy(_ => Random.Shared.Next()).FirstOrDefault();
+        LiveObjective fresh = PickPatrol(force, objectives, previousPoint.Target);
         if (fresh == null)
         {
             PatrolHeld.Remove(force.GroupId);
@@ -724,7 +715,7 @@ public static partial class AutonomousRvrEventLayer
             PatrolHeld[force.GroupId] = (target, since);
         else
             PatrolHeld.Remove(force.GroupId);
-        return ToPlan(target.Kind == Intent.HuntEnemy ? Intent.HuntEnemy : Intent.Roam, target, false,
+        return ToPlan(Intent.Roam, target, false,
             "Keeping a deliberate roaming reserve instead of automatically joining the active event.");
     }
 
