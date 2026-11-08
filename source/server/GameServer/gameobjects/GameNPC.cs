@@ -2180,6 +2180,8 @@ namespace DOL.GS
 
 			// New position.
 			movementComponent.ForceUpdatePosition();
+			if (this is GameBot && movementComponent is NpcMovementComponent botMover)
+				botMover.ForgetRouteAfterTeleport();
 			ClientService.CreateObjectForPlayers(this);
 
 			// Handle sub pets.

@@ -337,6 +337,14 @@ namespace DOL.GS
             _pathfinder.ForceReplot = true;
         }
 
+        /// <summary>
+        /// A bot put somewhere else keeps the nodes planned from where it stood. 2026-11-08: 42 of 45 traced stragglers put on the
+        /// rendezvous held a route whose first node was their old position (up to 46,000 units away) and last node the rendezvous;
+        /// they walked back to node 0 in a straight line, through walls, and ended on mesh fragments that no route leaves
+        /// (Castle Sauvage 587533,474078; Druim Ligen 334880,417728 - 197 pocket escapes in 2 hours 40).
+        /// </summary>
+        public void ForgetRouteAfterTeleport() => _pathfinder.Clear();
+
         /// <summary>Mover and path state for a route stall trace (diagnostics).</summary>
         public string DescribeRouteState() =>
             $"state={_movementState} speed={CurrentSpeed} dest={_destination.X:0},{_destination.Y:0},{_destination.Z:0} " +

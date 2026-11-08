@@ -2907,6 +2907,8 @@ namespace DOL.GS
             try
             {
                 moved = base.MoveTo(regionID, x, y, z, heading);
+                if (moved && movementComponent is NpcMovementComponent botMover)
+                    botMover.ForgetRouteAfterTeleport();
                 return moved;
             }
             finally
