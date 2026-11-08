@@ -2926,30 +2926,30 @@ namespace DOL.GS
                 }
             }
 
-            // Roaming is not limited to the road between keeps. Reuse the
-            // already-built live camp catalog and sample a bounded set of
-            // frontier clearings; this does not query the database or create
-            // PvE goals. Combat remains normal RvR/nearby self-defense.
+            // Roaming is not limited to the road between keeps: each frontier zone has fixed patrol points. This does not
+            // query the database or create PvE goals. Combat remains normal RvR/nearby self-defense.
             var patrolNav = PathfindingProvider.Instance;
             if (patrolNav.IsAvailable)
             {
-                // Owner 2026-11-08: patrols spread over twelve frontier zones now (three groups of a realm in each), so the
-                // sample is taken per zone (three points each) and every zone has points to patrol.
-                foreach (CampCatalogCell cell in CampCatalogSnapshot()
-                    .Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && local.Contains(c.RegionId) &&
-                        c.Zone != null && IsFrontierRegionPoint(c.RegionId, c.X, c.Y))
-                    .OrderBy(_ => Random.Shared.Next()).GroupBy(c => (c.RegionId, c.Zone.ID))
-                    .SelectMany(zoneCells => zoneCells.Take(3)))
+                // Owner 2026-11-08: every frontier zone has its own twelve fixed patrol points, spread over the zone
+                // (AutonomousRvrPatrolPoints); the live clearings only seed their candidates.
+                var patrolZones = AutonomousRvrRoamZones.AllZones.Where(z => local.Contains(z.Region)).ToArray();
+                AutonomousRvrPatrolPoints.BuildSome(patrolZones,
+                    [.. CampCatalogSnapshot().Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && c.Zone != null)
+                        .Select(c => (c.RegionId, c.Zone.ID, new Vector3(c.X, c.Y, c.Z)))], GameLoop.GameLoopTime);
+                foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones)
                 {
-                    Vector3 raw = new(cell.X, cell.Y, cell.Z);
-                    Vector3? floor = patrolNav.GetClosestPoint(cell.Zone, raw, 64, 64, 96, patrolNav.DefaultFilters);
-                    if (!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(patrolNav, cell.Zone, floor.Value)) continue;
-                    string id = "rvr-camp-" + cell.Id;
-                    string name = "frontier patrol near " + cell.MonsterName;
-                    int x = (int)floor.Value.X, y = (int)floor.Value.Y, z = (int)floor.Value.Z;
-                    choices.Add(new(id, name, cell.ZoneName, cell.RegionId, x, y, z, 1, false, true));
-                    objectives.Add(new(id, name, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, cell.RegionId,
-                        x, y, z, false, 0, 0, 0, 0));
+                    string zoneName = WorldMgr.GetRegion(patrolZone.Region)?.Zones.FirstOrDefault(z => z.ID == patrolZone.Zone)?.Description ?? "frontier";
+                    Vector3[] points = AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone);
+                    for (int index = 0; index < points.Length; index++)
+                    {
+                        string id = $"rvr-camp-patrol-{patrolZone.Region}-{patrolZone.Zone}-{index}";
+                        string name = $"frontier patrol in {zoneName}";
+                        int x = (int)points[index].X, y = (int)points[index].Y, z = (int)points[index].Z;
+                        choices.Add(new(id, name, zoneName, patrolZone.Region, x, y, z, 1, false, true));
+                        objectives.Add(new(id, name, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, patrolZone.Region,
+                            x, y, z, false, 0, 0, 0, 0));
+                    }
                 }
             }
 

@@ -40,6 +40,9 @@ public static class AutonomousRvrRoamZones
     /// </summary>
     public const int MaximumForcesPerZone = 3;
 
+    /// <summary>The twelve frontier zones, in filling order.</summary>
+    public static IEnumerable<PatrolZone> AllZones => PortalZones.Concat(BorderingZones).Concat(OtherZones);
+
     /// <summary>Tier 1: the zones of the three portal keeps.</summary>
     public static readonly PatrolZone[] PortalZones = [new(200, 214), new(100, 115), new(1, 15)];
 
