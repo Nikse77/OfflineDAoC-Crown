@@ -39,10 +39,14 @@ namespace DOL.GS
             point = default;
             Zone zone = region?.GetZone((int)center.X, (int)center.Y);
             if (zone == null || nav == null || !nav.IsAvailable || !nav.HasNavmesh(zone) || interactionRadius <= ClearRadius + 32) return false;
+            // The spot must join the ground the merchant stands on: Svasud Faste has a patch of mesh beside Gwulla that joins nothing
+            // (2026-11-08: a bot placed there stayed for 36 minutes).
+            Vector3? merchantFloor = nav.GetClosestPoint(zone, center, 64, 64, 128, nav.DefaultFilters);
             for (int attempt = 0; attempt < 18; attempt++)
             {
                 Vector3? floor = nav.GetClosestPoint(zone, center + Offset(botId, attempt, interactionRadius), 24, 24, 128, nav.DefaultFilters);
                 if (!floor.HasValue || !IsInteractionSpot(center, floor.Value, interactionRadius - 8)) continue;
+                if (merchantFloor.HasValue && !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, floor.Value, merchantFloor.Value)) continue;
                 point = floor.Value;
                 return true;
             }
