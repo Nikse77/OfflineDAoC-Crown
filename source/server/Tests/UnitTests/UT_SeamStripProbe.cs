@@ -82,7 +82,22 @@ public class UT_SeamStripProbe
                         }
                         finally { ArrayPool<WrappedPathfindingNode>.Shared.Return(nodes); }
                     }
-                    lines.Add($"y={y} z={level:0} levels={levels.Count}: east {toInner}; to previous strip point {toPrev}");
+                    string toTarget = "";
+                    string target = Environment.GetEnvironmentVariable("OFFLINE_DAOC_STRIP_TARGET");
+                    if (target != null)
+                    {
+                        string[] t = target.Split(',');
+                        Vector3 goal = new(float.Parse(t[0]), float.Parse(t[1]), float.Parse(t[2]));
+                        var nodes = ArrayPool<WrappedPathfindingNode>.Shared.Rent(512);
+                        try
+                        {
+                            var r = nav.GetPathStraight(zone, strip, goal, nav.DefaultFilters, nodes);
+                            Vector3 end = r.NodeCount > 0 ? nodes[r.NodeCount - 1].Position : strip;
+                            toTarget = $"; to target {r.Status}, ends {Vector3.Distance(end, goal):0} short";
+                        }
+                        finally { ArrayPool<WrappedPathfindingNode>.Shared.Return(nodes); }
+                    }
+                    lines.Add($"y={y} z={level:0} levels={levels.Count}: east {toInner}; to previous strip point {toPrev}{toTarget}");
                     previousStrip = strip;
                 }
             }
