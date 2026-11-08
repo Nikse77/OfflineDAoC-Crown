@@ -4871,10 +4871,14 @@ namespace DOL.GS
             return move;
         }
 
+        // Diagnostics for AUTONOMOUS_ROUTE_RECOVERY (2026-11-08): who ordered the route whose leg failed.
+        private string _lastIssuePathCaller = string.Empty;
+
         private bool IssuePath(GameBot bot, Vector3 destination, Vector3? validatedContinuation = null,
             bool preciseArrival = false, bool retargetWhileMoving = false,
             [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
         {
+            _lastIssuePathCaller = caller;
             // A route order replaces the party formation follow (it resumes on the next follow turn).
             AutonomousGroupFormationFollow.Release(bot);
             TryRepairNavigationFloor(bot);
@@ -5334,6 +5338,8 @@ namespace DOL.GS
                          $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
                          $"failedDestination={(int)failedDestination.X},{(int)failedDestination.Y},{(int)failedDestination.Z} " +
                          $"pathStatus={failureStatus} {DescribeRecoveryDestination(bot, destination)} " +
+                         $"caller={_lastIssuePathCaller} issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y},{(int)_issuedRouteDestination.Value.Z}" : "none")} " +
+                         $"botFloorZ={(int)bot.Z} replans={_routeStallReplans} " +
                          $"reason=\"three verified local recovery attempts failed; selecting a new goal\"");
                 RejectPendingBoarding(bot, "The boarding approach exhausted collision-safe recovery");
                 // Service and trainer interiors in the installed client meshes
