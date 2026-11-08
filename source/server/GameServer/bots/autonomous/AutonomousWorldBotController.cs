@@ -2935,7 +2935,7 @@ namespace DOL.GS
                 // (AutonomousRvrPatrolPoints); the live clearings only seed their candidates.
                 var patrolZones = AutonomousRvrRoamZones.AllZones.Where(z => local.Contains(z.Region)).ToArray();
                 AutonomousRvrPatrolPoints.BuildSome(patrolZones,
-                    [.. CampCatalogSnapshot().Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && c.Zone != null)
+                    () => [.. CampCatalogSnapshot().Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && c.Zone != null)
                         .Select(c => (c.RegionId, c.Zone.ID, new Vector3(c.X, c.Y, c.Z)))], GameLoop.GameLoopTime);
                 foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones)
                 {

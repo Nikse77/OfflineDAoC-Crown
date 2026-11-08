@@ -35,25 +35,27 @@ public static class AutonomousRvrPatrolPoints
     }
 
     /// <summary>Builds (at most <see cref="ZonesPerCall"/>) zones that have no points yet. <paramref name="camps"/> are live clearings with mobs.</summary>
-    public static void BuildSome(IEnumerable<AutonomousRvrRoamZones.PatrolZone> zones, IReadOnlyCollection<(ushort Region, ushort Zone, Vector3 Point)> camps, long now)
+    public static void BuildSome(IEnumerable<AutonomousRvrRoamZones.PatrolZone> zones,
+        Func<IReadOnlyCollection<(ushort Region, ushort Zone, Vector3 Point)>> campsOf, long now)
     {
         var nav = PathfindingProvider.Instance;
-        if (!nav.IsAvailable)
+        if (!nav.IsAvailable || !zones.Any(zone => NeedsBuild(zone, now)))
             return;
+        IReadOnlyCollection<(ushort Region, ushort Zone, Vector3 Point)> camps = campsOf();
         int built = 0;
         foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in zones)
         {
             if (built >= ZonesPerCall)
                 return;
-            lock (Sync)
-                if (Zones.TryGetValue((patrolZone.Region, patrolZone.Zone), out Built old) && (old.Points.Length > 0 || now - old.Tick < RetryMilliseconds))
-                    continue;
+            if (!NeedsBuild(patrolZone, now))
+                continue;
             Zone zone = WorldMgr.GetRegion(patrolZone.Region)?.Zones.FirstOrDefault(z => z.ID == patrolZone.Zone);
             if (zone == null || !nav.HasNavmesh(zone))
                 continue;
             built++;
             Vector3[] points = Spread(Candidates(nav, zone, camps.Where(c => c.Region == patrolZone.Region && c.Zone == patrolZone.Zone)
-                .Select(c => c.Point)), PointsPerZone);
+                .Select(c => c.Point)), PointsPerZone,
+                (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
             lock (Sync)
                 Zones[(patrolZone.Region, patrolZone.Zone)] = new Built(points, now);
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints));
@@ -63,16 +65,25 @@ public static class AutonomousRvrPatrolPoints
         }
     }
 
+    private static bool NeedsBuild(AutonomousRvrRoamZones.PatrolZone patrolZone, long now)
+    {
+        lock (Sync)
+            return !Zones.TryGetValue((patrolZone.Region, patrolZone.Zone), out Built old) || old.Points.Length == 0 && now - old.Tick >= RetryMilliseconds;
+    }
+
     private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, IEnumerable<Vector3> camps)
     {
         var raw = new List<Vector3>(camps);
+        // The grid points start at the typical floor height of the zone (the middle camp), not at zero: the nearest floor to a
+        // point at zero is the lowest one around, which in a mountain zone is a gully or a tunnel.
+        float typicalFloor = raw.Count == 0 ? 0 : raw.OrderBy(p => p.Z).ElementAt(raw.Count / 2).Z;
         for (int i = 0; i < GridSteps; i++)
             for (int j = 0; j < GridSteps; j++)
-                raw.Add(new(zone.XOffset + (i + 0.5f) * zone.Width / GridSteps, zone.YOffset + (j + 0.5f) * zone.Height / GridSteps, 0));
+                raw.Add(new(zone.XOffset + (i + 0.5f) * zone.Width / GridSteps, zone.YOffset + (j + 0.5f) * zone.Height / GridSteps, typicalFloor));
         var result = new List<Vector3>();
         foreach (Vector3 point in raw)
         {
-            Vector3? floor = nav.GetClosestPoint(zone, point, 600, 600, 20_000, nav.DefaultFilters);
+            Vector3? floor = nav.GetClosestPoint(zone, point, 600, 600, typicalFloor == 0 ? 20_000 : 1_500, nav.DefaultFilters);
             if (!floor.HasValue || zone.ZoneRegion?.GetZone((int)floor.Value.X, (int)floor.Value.Y) != zone ||
                 AutonomousZonePockets.Contains(zone.ID, floor.Value.X, floor.Value.Y, floor.Value.Z) ||
                 !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value))
@@ -82,9 +93,14 @@ public static class AutonomousRvrPatrolPoints
         return result;
     }
 
-    /// <summary>Farthest-point sampling: the first point is the candidate nearest the centre of all of them, then each next one is
-    /// the candidate whose distance to the nearest chosen point is greatest. Pure.</summary>
-    public static Vector3[] Spread(IReadOnlyList<Vector3> candidates, int count)
+    /// <summary>
+    /// Farthest-point sampling: the first point is the candidate nearest the centre of all of them, then each next one is
+    /// the candidate whose distance to the nearest chosen point is greatest. With <paramref name="connected"/> a candidate is
+    /// taken only when a way leads to it from the first point (a shelf or an island of the mesh is left out); when the first
+    /// point turns out to sit on an island itself (most candidates refused) the next candidate nearest the centre becomes the
+    /// first point instead, up to three times. Pure.
+    /// </summary>
+    public static Vector3[] Spread(IReadOnlyList<Vector3> candidates, int count, Func<Vector3, Vector3, bool> connected = null)
     {
         var pool = new List<Vector3>();
         foreach (Vector3 candidate in candidates)
@@ -93,14 +109,29 @@ public static class AutonomousRvrPatrolPoints
         if (pool.Count == 0)
             return [];
         var centre = new Vector2(pool.Average(p => p.X), pool.Average(p => p.Y));
-        var chosen = new List<Vector3> { pool.OrderBy(p => Vector2.DistanceSquared(new(p.X, p.Y), centre)).First() };
-        pool.Remove(chosen[0]);
-        while (chosen.Count < count && pool.Count > 0)
+        Vector3[] nearCentre = [.. pool.OrderBy(p => Vector2.DistanceSquared(new(p.X, p.Y), centre)).Take(3)];
+        List<Vector3> best = [];
+        foreach (Vector3 first in nearCentre)
         {
-            Vector3 next = pool.OrderByDescending(p => chosen.Min(c => Vector2.DistanceSquared(new(p.X, p.Y), new(c.X, c.Y)))).First();
-            chosen.Add(next);
-            pool.Remove(next);
+            var chosen = new List<Vector3> { first };
+            var rest = pool.Where(p => p != first).ToList();
+            int refused = 0;
+            while (chosen.Count < count && rest.Count > 0)
+            {
+                Vector3 next = rest.OrderByDescending(p => chosen.Min(c => Vector2.DistanceSquared(new(p.X, p.Y), new(c.X, c.Y)))).First();
+                rest.Remove(next);
+                if (connected != null && !connected(first, next))
+                {
+                    refused++;
+                    continue;
+                }
+                chosen.Add(next);
+            }
+            if (chosen.Count > best.Count)
+                best = chosen;
+            if (chosen.Count >= count || refused <= pool.Count / 2)
+                break;
         }
-        return [.. chosen];
+        return [.. best];
     }
 }
