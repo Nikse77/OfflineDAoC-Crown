@@ -32,7 +32,7 @@ public static partial class AutonomousRvrEventLayer
     public const long RepelMilliseconds = 10 * 60_000;
     public const long StragglerTimeoutMilliseconds = 8 * 60_000L;
     public const long TargetCooldownMilliseconds = 12 * 60_000;
-    public const int OrdinaryAssaultCap = 128;
+    public const int OrdinaryAssaultCap = 32;
     public const int RelicAssaultCap = 240;
     public const int RelicCarrierRealmCap = 240;
 

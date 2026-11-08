@@ -31,14 +31,14 @@ public class UT_PhysicalSiegeRally
     public void EveryRealmConvergesWithoutRequiringPhysicalStaging(bool relic)
     {
         long now = GameLoop.GameLoopTime;
-        int attackers = relic ? 170 : 108;
+        int attackers = relic ? 170 : 27;
         var (target, forces) = Open(relic, now, (attackers + 7) / 8);
         Attend(target, forces, attackers, now + 1);
         Assert.That(AutonomousRvrEventLayer.IsRallying(forces[0].GroupId, now + 1), Is.False);
         long ready = now + RealmEventPolicy.EarliestAssaultMilliseconds;
         Attend(target, forces, attackers, ready);
         Assert.That(AutonomousRvrEventLayer.IsBattleForce(forces[0].GroupId, ready), Is.True, "Opposing attendance cannot hold attackers at a camp.");
-        AddDefenders(target, relic ? 96 : 64, ready + 1);
+        AddDefenders(target, relic ? 96 : 16, ready + 1);
         Assert.That(AutonomousRvrEventLayer.IsBattleForce(forces[0].GroupId, ready + 1), Is.True);
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(forces[0].GroupId, eRealm.Albion, ready + 1), Is.Null);
         var defender = forces[0] with { GroupId = "defender", Realm = eRealm.Hibernia };
@@ -64,9 +64,9 @@ public class UT_PhysicalSiegeRally
     {
         // Run 2026-10-07: Midgard was wiped at Caer Erasleigh, yet the event held Albion's defenders for four hours.
         long now = GameLoop.GameLoopTime;
-        var (target, forces) = Open(false, now, 14);
+        var (target, forces) = Open(false, now, 4);
         long ready = now + RealmEventPolicy.EarliestAssaultMilliseconds;
-        Attend(target, forces, 108, ready);
+        Attend(target, forces, 27, ready);
         Assert.That(AutonomousRvrEventLayer.IsBattleForce(forces[0].GroupId, ready), Is.True);
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(forces[0].GroupId, eRealm.Albion, ready + 1), Is.Null);
         long gone = ready + AutonomousRvrEventLayer.RepelMilliseconds + 30_000;
@@ -144,7 +144,7 @@ public class UT_PhysicalSiegeRally
         AutonomousRvrEventLayer.RemoveForce(forces[^1].GroupId);
         long ready = now + RealmEventPolicy.EarliestAssaultMilliseconds;
         Attend(target, forces, cap - 8, ready);
-        AddDefenders(target, relic ? 96 : 64, ready);
+        AddDefenders(target, relic ? 96 : 16, ready);
         Assert.That(AutonomousRvrEventLayer.IsBattleForce(forces[0].GroupId, ready), Is.True);
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(extra, [target], ready + 1, 0)?.TargetId, Is.EqualTo(target.Id));
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(extra with { GroupId = "over-cap" }, [target], ready + 2, 0), Is.Null);

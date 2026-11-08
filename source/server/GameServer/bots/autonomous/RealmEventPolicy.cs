@@ -35,15 +35,16 @@ namespace DOL.GS
 
         /// <summary>
         /// Dynamic siege sizes (owner, 2026-10-07 evening): a keep siege is up to 128 attackers against 64
-        /// defenders, a relic siege 240 against 120. Attackers start with the edge (walls, doors and keep guards
+        /// defenders, a relic siege 240 against 120. Owner 2026-11-08: a keep siege is now up to 32 attackers against 16
+        /// defenders (third realm 16); the relic siege is unchanged. Attackers start with the edge (walls, doors and keep guards
         /// are the defenders' extra); the defenders gather as one quick rally and go in together instead of
         /// trickling. The third realm interferes half the time, with at most half the attackers (64 / 120).
         /// </summary>
-        public const int KeepAttackers = 128;
+        public const int KeepAttackers = 32;
         public const int RelicAttackers = 240;
 
         [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_defense_ratio",
-            "Bot defenders a siege may draw, as a share of its attacker cap (128 keep / 240 relic); walls, doors and keep guards are extra.", 0.5)]
+            "Bot defenders a siege may draw, as a share of its attacker cap (32 keep / 240 relic); walls, doors and keep guards are extra.", 0.5)]
         public static double DefenseRatio = 0.5;
 
         public static int AttackerCap(bool relic) => relic ? RelicAttackers : KeepAttackers;
@@ -55,7 +56,7 @@ namespace DOL.GS
             deadline ? AttackerCap(relic) / 2 : AttackerCap(relic) * 85 / 100;
 
         public static bool SiegeReady(bool relic, bool deadline, int attackers, int defenders) =>
-            attackers >= (deadline ? relic ? 48 : 32 : relic ? 170 : 108);
+            attackers >= (deadline ? relic ? 48 : 16 : relic ? 170 : 27);
 
         public static bool AttackersReady(long started, long now, int assigned, int present) =>
             now >= started && now - started >= EarliestAssaultMilliseconds &&
