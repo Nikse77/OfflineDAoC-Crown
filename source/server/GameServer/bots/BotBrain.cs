@@ -2128,7 +2128,8 @@ namespace DOL.AI.Brain
                 .Where(spell => BotMaintenancePulsePolicy.CanMaintain(spell, maintenancePulse))
                 .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || traveling)
                 .Where(spell => !leaderMoving || spell.SpellType == eSpellType.SpeedEnhancement)
-                .OrderByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && traveling)
+                .OrderByDescending(spell => BotBuffRules.CastsFirst(bot.CharacterClass, spell))
+                .ThenByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && traveling)
                 .ThenByDescending(BotBuffRules.IsOwnDexterityBuff)
                 .ThenByDescending(spell => spell.Value)
                 .ThenByDescending(spell => spell.Level);
@@ -4976,7 +4977,9 @@ namespace DOL.AI.Brain
                 return false;
 
             GameObject oldTarget = Body.TargetObject;
-            (Spell spell, GameLiving target) spellToCast = BotBody.IsEndgameCompanion
+            (Spell spell, GameLiving target) first = spellsToCast.FirstOrDefault(entry => BotBuffRules.CastsFirst(BotBody.CharacterClass, entry.Item1));
+            (Spell spell, GameLiving target) spellToCast = first.spell != null ? first
+                : BotBody.IsEndgameCompanion
                 ? spellsToCast.OrderByDescending(entry => entry.Item1.Level).ThenByDescending(entry => entry.Item1.ID).First()
                 : spellsToCast[Util.Random(spellsToCast.Count - 1)];
             Body.TargetObject = spellToCast.target;

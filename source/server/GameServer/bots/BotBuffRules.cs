@@ -16,6 +16,13 @@ namespace DOL.GS
             spell != null && spell.SpellType is eSpellType.DexterityBuff or eSpellType.DexterityQuicknessBuff &&
             spell.Target is eSpellTarget.SELF or eSpellTarget.REALM or eSpellTarget.GROUP;
 
+        /// <summary>
+        /// Owner 2026-11-09: a Shaman casts its endurance regeneration buff (Earth Invigoration) before every other buff.
+        /// </summary>
+        public static bool CastsFirst(ICharacterClass characterClass, Spell spell) =>
+            characterClass != null && (eCharacterClass)characterClass.ID == eCharacterClass.Shaman &&
+            spell?.SpellType == eSpellType.EnduranceRegenBuff;
+
         /// <summary>The pure casters (the mages): the only classes that get an acuity buff (owner 2026-10-30).</summary>
         public static readonly System.Collections.Generic.HashSet<eCharacterClass> PureCasters =
         [

@@ -12,6 +12,16 @@ namespace DOL.UnitTests
         private static Spell NewSpell(eSpellType type, eSpellTarget target) =>
             new(new DOL.Database.DbSpell { Type = type.ToString(), Target = target.ToString() }, 1);
 
+        [Test]
+        public void AShamanCastsItsEnduranceRegenerationFirstAndNobodyElseDoes()
+        {
+            Spell endurance = NewSpell(eSpellType.EnduranceRegenBuff, eSpellTarget.REALM);
+            Assert.That(BotBuffRules.CastsFirst(new ClassShaman(), endurance), Is.True);
+            Assert.That(BotBuffRules.CastsFirst(new ClassShaman(), NewSpell(eSpellType.StrengthBuff, eSpellTarget.REALM)), Is.False);
+            Assert.That(BotBuffRules.CastsFirst(new ClassWizard(), endurance), Is.False);
+            Assert.That(BotBuffRules.CastsFirst(null, endurance), Is.False);
+        }
+
         [TestCase(eSpellType.DexterityBuff, eSpellTarget.SELF, true)]
         [TestCase(eSpellType.DexterityQuicknessBuff, eSpellTarget.SELF, true)]
         [TestCase(eSpellType.DexterityBuff, eSpellTarget.REALM, true)]
