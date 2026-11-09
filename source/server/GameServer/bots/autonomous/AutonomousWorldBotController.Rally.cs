@@ -38,6 +38,20 @@ public sealed partial class AutonomousWorldBotController
             System.Threading.Interlocked.CompareExchange(ref _nextMusterPostResolve, now + MusterPostSpacingMilliseconds, next) == next;
     }
 
+    /// <summary>Where member number <paramref name="memberIndex"/> of a group stands: the first member on the group's post, the others on a small ring.</summary>
+    private static Vector3? SpreadAroundGroupPost(Region region, Vector3? groupPost, int memberIndex)
+    {
+        if (!groupPost.HasValue || memberIndex <= 0) return groupPost;
+        double angle = memberIndex * 2.39996323;
+        float radius = 40 + 20 * MathF.Sqrt(memberIndex);
+        Vector3 raw = groupPost.Value + new Vector3((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
+        var nav = PathfindingProvider.Instance;
+        Zone zone = region?.GetZone((int)raw.X, (int)raw.Y);
+        Vector3? floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
+            ? nav.GetClosestPoint(zone, raw, 48, 48, 128, nav.DefaultFilters) : null;
+        return floor ?? groupPost;
+    }
+
     private bool HandleSiegeMuster(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrStaging.BorderKeep home;
@@ -55,17 +69,19 @@ public sealed partial class AutonomousWorldBotController
         bool postDeferred = false;
         // The post depends only on the keep, the realm and the slot, not on the bot or its group: a post proven for one bot serves
         // every other bot with the same slot for ten minutes.
-        (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, slot);
+        // Owner 2026-11-09: one post per GROUP, not per bot: the group takes the post of its first slot and its members stand around it.
+        int groupSlot = order.Slots[0];
+        (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, groupSlot);
         if (!_musterPost.HasValue && region != null && MusterPosts.TryGetValue(postKey, out var knownPost) &&
             GameLoop.GameLoopTime - knownPost.Tick < MusterPostMemoryMilliseconds)
-            _musterPost = knownPost.Post;
+            _musterPost = SpreadAroundGroupPost(region, knownPost.Post, memberIndex);
         else if (!_musterPost.HasValue && region != null && !MayResolveMusterPost(GameLoop.GameLoopTime))
             postDeferred = true;
         else if (!_musterPost.HasValue && region != null)
         {
-            // A sunflower spread around the keep: every slot its own spot, 120 units per ring.
-            double angle = slot * 2.39996323;
-            float radius = 450 + 120 * MathF.Sqrt(slot);
+            // A sunflower spread around the keep: every group its own spot, 120 units per ring.
+            double angle = groupSlot * 2.39996323;
+            float radius = 450 + 120 * MathF.Sqrt(groupSlot);
             var raw = home.Position + new Vector3((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
             Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
             var nav = PathfindingProvider.Instance;
@@ -75,9 +91,11 @@ public sealed partial class AutonomousWorldBotController
             Vector3 wanted = floor ?? home.Position;
             Zone homeZone = region.GetZone((int)home.Position.X, (int)home.Position.Y);
             string previousScope = NavQueryProfile.Enter("MusterPost"); // diagnostics only (2026-11-09)
-            try { _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
+            Vector3? groupPost;
+            try { groupPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
             finally { NavQueryProfile.Leave(previousScope); }
-            MusterPosts[postKey] = (_musterPost, GameLoop.GameLoopTime);
+            MusterPosts[postKey] = (groupPost, GameLoop.GameLoopTime);
+            _musterPost = SpreadAroundGroupPost(region, groupPost, memberIndex);
         }
         Vector3 post = _musterPost ?? home.Position;
         long now = GameLoop.GameLoopTime;
