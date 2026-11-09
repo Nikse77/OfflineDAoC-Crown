@@ -21,6 +21,12 @@ namespace DOL.GS
         // (maximum speed 0) for the whole cast, as it must stand still to cast anyway.
         private const int MaxHoldMilliseconds = 6000;
 
+        /// <summary>
+        /// Owner 2026-11-09: /autoface does not apply to instant spells (they are cast on the move and must not stop the character);
+        /// only spells with a cast time turn the player.
+        /// </summary>
+        public static bool AppliesTo(Spell spell) => spell != null && !spell.IsInstantCast;
+
         /// <summary>Turns the player to the target (as /faceloc does). False when it may not or need not turn.</summary>
         public static bool TryFace(GameLiving caster, GameObject target, int holdMilliseconds = StopMilliseconds)
         {

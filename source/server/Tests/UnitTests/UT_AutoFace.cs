@@ -15,6 +15,15 @@ namespace DOL.UnitTests
             Assert.That(AutoFace.TryFace(null, null), Is.False);
         }
 
+        [TestCase(0, false)]
+        [TestCase(2, true)]
+        public void ItAppliesOnlyToSpellsWithACastTime(int castTime, bool expected) =>
+            Assert.That(AutoFace.AppliesTo(new Spell(new DOL.Database.DbSpell { Type = "DirectDamage", Target = "Enemy", CastTime = castTime }, 1)),
+                Is.EqualTo(expected));
+
+        [Test]
+        public void NoSpellMeansNoTurning() => Assert.That(AutoFace.AppliesTo(null), Is.False);
+
         [Test]
         public void ItNeverTurnsAnythingWithoutACasterEvenWhenOn()
         {
