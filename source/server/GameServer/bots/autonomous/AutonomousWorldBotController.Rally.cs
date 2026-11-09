@@ -38,19 +38,8 @@ public sealed partial class AutonomousWorldBotController
             System.Threading.Interlocked.CompareExchange(ref _nextMusterPostResolve, now + MusterPostSpacingMilliseconds, next) == next;
     }
 
-    /// <summary>Where member number <paramref name="memberIndex"/> of a group stands: the first member on the group's post, the others on a small ring.</summary>
-    private static Vector3? SpreadAroundGroupPost(Region region, Vector3? groupPost, int memberIndex)
-    {
-        if (!groupPost.HasValue || memberIndex <= 0) return groupPost;
-        double angle = memberIndex * 2.39996323;
-        float radius = 40 + 20 * MathF.Sqrt(memberIndex);
-        Vector3 raw = groupPost.Value + new Vector3((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
-        var nav = PathfindingProvider.Instance;
-        Zone zone = region?.GetZone((int)raw.X, (int)raw.Y);
-        Vector3? floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
-            ? nav.GetClosestPoint(zone, raw, 48, 48, 128, nav.DefaultFilters) : null;
-        return floor ?? groupPost;
-    }
+    /// <summary>A member counts as present at the muster when its leader stands on the group's post and it is this near its leader.</summary>
+    public const int MusterFollowerRadius = 600;
 
     private bool HandleSiegeMuster(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
@@ -60,22 +49,49 @@ public sealed partial class AutonomousWorldBotController
         var members = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().OrderBy(member => member.DatabaseID).ToArray() ?? [bot];
         int memberIndex = Array.IndexOf(members, bot);
         if (memberIndex < 0 || memberIndex >= order.Slots.Length) return true;
-        int slot = order.Slots[memberIndex];
-        string key = $"{order.TargetId}:{forceId}:{slot}";
+        // Owner 2026-11-09: one post per GROUP (the post of its first slot), proven once and reused by every bot with the same keep,
+        // realm and slot for ten minutes. Only the leader (or a bot without a leader here) walks to it; the members follow their
+        // leader, and count as present when the leader stands on the post and they are near it - not each on a point of its own.
+        int groupSlot = order.Slots[0];
+        string key = $"{order.TargetId}:{forceId}:{groupSlot}";
         if (_musterKey != key) { _musterKey = key; _musterPost = null; }
         Region region = WorldMgr.GetRegion(home.RegionId);
-        // Owner 2026-11-09: a muster post costs 0.5-1.7 s to prove (74% of the slow turns in 80 minutes), and a delay of up to a minute
-        // is fine: one post is resolved per second across the server; until its turn the bot walks to the keep and is not counted.
-        bool postDeferred = false;
-        // The post depends only on the keep, the realm and the slot, not on the bot or its group: a post proven for one bot serves
-        // every other bot with the same slot for ten minutes.
-        // Owner 2026-11-09: one post per GROUP, not per bot: the group takes the post of its first slot and its members stand around it.
-        int groupSlot = order.Slots[0];
+        long now = GameLoop.GameLoopTime;
         (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, groupSlot);
-        if (!_musterPost.HasValue && region != null && MusterPosts.TryGetValue(postKey, out var knownPost) &&
-            GameLoop.GameLoopTime - knownPost.Tick < MusterPostMemoryMilliseconds)
-            _musterPost = SpreadAroundGroupPost(region, knownPost.Post, memberIndex);
-        else if (!_musterPost.HasValue && region != null && !MayResolveMusterPost(GameLoop.GameLoopTime))
+        bool postKnown = MusterPosts.TryGetValue(postKey, out var knownPost) && now - knownPost.Tick < MusterPostMemoryMilliseconds;
+
+        GameBot leader = _groupDirective?.Leader;
+        bool follower = leader != null && leader != bot && leader.IsAlive && leader.CurrentRegionID == bot.CurrentRegionID &&
+                        bot.CurrentRegionID == home.RegionId;
+        if (follower)
+        {
+            Vector3 groupPost = postKnown ? knownPost.Post ?? home.Position : home.Position;
+            bool leaderOnPost = postKnown &&
+                Vector3.DistanceSquared(new(leader.X, leader.Y, leader.Z), groupPost) <= 160 * 160;
+            bool beside = Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), new(leader.X, leader.Y, leader.Z)) <=
+                          MusterFollowerRadius * MusterFollowerRadius;
+            bool present = leaderOnPost && beside;
+            AutonomousRvrEventLayer.ReportMusterAttendance(order.TargetId, forceId, bot.DatabaseID,
+                present && bot.IsAlive && !bot.InCombat && (bot.Brain as BotBrain)?.HasAggro != true, now, bot, groupPost);
+            FollowDynamicGroupLeader(bot, _groupDirective);
+            if (present)
+            {
+                AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Objective);
+                SetRvrStatus(bot, $"Mustering at {home.Name}", order.TargetId,
+                    "With its leader at the realm's army muster; it marches on the keep together once enough have assembled");
+            }
+            else
+                SetRvrStatus(bot, $"Joining the muster at {home.Name}", order.TargetId,
+                    "Following its leader to the army's muster at the border keep before the march on the siege target");
+            return true;
+        }
+
+        // Owner 2026-11-09: a muster post costs 0.5-1.7 s to prove, and a delay of up to a minute is fine: one post is resolved per
+        // second across the server; until its turn the bot walks to the keep and is not counted.
+        bool postDeferred = false;
+        if (!_musterPost.HasValue && region != null && postKnown)
+            _musterPost = knownPost.Post;
+        else if (!_musterPost.HasValue && region != null && !MayResolveMusterPost(now))
             postDeferred = true;
         else if (!_musterPost.HasValue && region != null)
         {
@@ -91,14 +107,11 @@ public sealed partial class AutonomousWorldBotController
             Vector3 wanted = floor ?? home.Position;
             Zone homeZone = region.GetZone((int)home.Position.X, (int)home.Position.Y);
             string previousScope = NavQueryProfile.Enter("MusterPost"); // diagnostics only (2026-11-09)
-            Vector3? groupPost;
-            try { groupPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
+            try { _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
             finally { NavQueryProfile.Leave(previousScope); }
-            MusterPosts[postKey] = (groupPost, GameLoop.GameLoopTime);
-            _musterPost = SpreadAroundGroupPost(region, groupPost, memberIndex);
+            MusterPosts[postKey] = (_musterPost, now);
         }
         Vector3 post = _musterPost ?? home.Position;
-        long now = GameLoop.GameLoopTime;
         bool atPost = !postDeferred && bot.CurrentRegionID == home.RegionId &&
             Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), post) <= 160 * 160;
         AutonomousRvrEventLayer.ReportMusterAttendance(order.TargetId, forceId, bot.DatabaseID,
