@@ -2937,15 +2937,22 @@ namespace DOL.GS
                 AutonomousRvrPatrolPoints.BuildSome(patrolZones,
                     () => [.. CampCatalogSnapshot().Where(c => c.IsFrontier && !c.IsDungeon && c.LiveMobCount > 0 && c.Zone != null)
                         .Select(c => (c.RegionId, c.Zone.ID, new Vector3(c.X, c.Y, c.Z)))], GameLoop.GameLoopTime);
-                foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones)
+                // Owner 2026-11-09: only the points of the force's own zone that the bot has a complete route to from where it stands
+                // (in another region the group crosses by the teleporter, so nothing is checked there).
+                AutonomousRvrRoamZones.PatrolZone? ownZone = AutonomousRvrRoamZones.PatrolZoneFor(
+                    _groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm, GameLoop.GameLoopTime);
+                foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones.Where(z => ownZone.HasValue && z == ownZone.Value))
                 {
                     string zoneName = WorldMgr.GetRegion(patrolZone.Region)?.Zones.FirstOrDefault(z => z.ID == patrolZone.Zone)?.Description ?? "frontier";
-                    Vector3[] points = AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone);
-                    for (int index = 0; index < points.Length; index++)
+                    List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == patrolZone.Region
+                        ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, patrolNav, bot.Realm, patrolZone.Zone,
+                            new(bot.X, bot.Y, bot.Z), GameLoop.GameLoopTime)
+                        : [.. AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone).Select((p, i) => (i, p))];
+                    foreach ((int index, Vector3 point) in points)
                     {
                         string id = $"rvr-camp-patrol-{patrolZone.Region}-{patrolZone.Zone}-{index}";
                         string name = $"frontier patrol in {zoneName}";
-                        int x = (int)points[index].X, y = (int)points[index].Y, z = (int)points[index].Z;
+                        int x = (int)point.X, y = (int)point.Y, z = (int)point.Z;
                         choices.Add(new(id, name, zoneName, patrolZone.Region, x, y, z, 1, false, true));
                         objectives.Add(new(id, name, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, patrolZone.Region,
                             x, y, z, false, 0, 0, 0, 0));

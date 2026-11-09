@@ -6,16 +6,16 @@ using System.Numerics;
 namespace DOL.GS;
 
 /// <summary>
-/// Owner 2026-11-08: every frontier zone has its own fixed patrol points, twelve of them, spread over the zone so that they are not
+/// Owner 2026-11-08: every frontier zone has its own fixed patrol points, twenty-four of them, spread over the zone so that they are not
 /// all close together. They are built once per server run, one zone at a time, from the live camp clearings plus a grid over the
-/// zone's rectangle, each snapped to the navigation mesh and checked for a way out; the twelve are then picked by farthest-point
+/// zone's rectangle, each snapped to the navigation mesh and checked for a way out; the twenty-four are then picked by farthest-point
 /// sampling (each new point is the candidate farthest from the points already chosen).
 /// </summary>
 public static class AutonomousRvrPatrolPoints
 {
-    public const int PointsPerZone = 12;
+    public const int PointsPerZone = 24;
     /// <summary>Candidates of the grid over a zone, per side.</summary>
-    public const int GridSteps = 10;
+    public const int GridSteps = 12;
     /// <summary>Zones built per call: the first leader review of a run builds the twelve zones over a few reviews, not in one tick.</summary>
     public const int ZonesPerCall = 2;
     /// <summary>A zone that gave no point is tried again after this long.</summary>
@@ -63,6 +63,41 @@ public static class AutonomousRvrPatrolPoints
                 log.Info($"RVR_PATROL_POINTS region={patrolZone.Region} zone={patrolZone.Zone} name=\"{zone.Description}\" points={points.Length} " +
                          $"at={string.Join(";", points.Select(p => $"{p.X:0},{p.Y:0}"))}");
         }
+    }
+
+    /// <summary>A route check is remembered this long, per 2,048-unit cell of the start.</summary>
+    public const long RouteMemoryMilliseconds = 10 * 60_000;
+    /// <summary>Route checks (multi-zone, so costly) made per call; the other points wait for the next call.</summary>
+    public const int RouteChecksPerCall = 6;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort Region, int Ox, int Oy, ushort Zone, int Index), (bool Ok, long Tick)> RouteCache = new();
+
+    /// <summary>
+    /// Owner 2026-11-09: a group patrols only the points of its zone that it has a complete route to from where it stands. In
+    /// another region (the group crosses by the teleporter) the route is not checked. A point not checked yet waits for the next
+    /// call (at most <see cref="RouteChecksPerCall"/> checks per call).
+    /// </summary>
+    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, IPathfindingMgr nav, eRealm realm, ushort zone,
+        Vector3 start, long now)
+    {
+        Vector3[] points = PointsOf(region.ID, zone);
+        var result = new List<(int, Vector3)>();
+        int checks = 0;
+        for (int index = 0; index < points.Length; index++)
+        {
+            var key = (region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
+            if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+            {
+                if (known.Ok) result.Add((index, points[index]));
+                continue;
+            }
+            if (checks >= RouteChecksPerCall)
+                continue;
+            checks++;
+            bool ok = AutonomousRvrRally.HasRoute(region, nav, realm, start, points[index]);
+            RouteCache[key] = (ok, now);
+            if (ok) result.Add((index, points[index]));
+        }
+        return result;
     }
 
     private static bool NeedsBuild(AutonomousRvrRoamZones.PatrolZone patrolZone, long now)
