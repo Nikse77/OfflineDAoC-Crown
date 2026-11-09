@@ -5508,11 +5508,18 @@ namespace DOL.GS
                 Vector3.DistanceSquared(_issuedRouteDestination.Value, _marchSlotOrdered.Value) < 96 * 96)
                 AutonomousMarchSlotMemory.MarkUnreachable(bot.CurrentRegionID, _marchSlotOrdered.Value.X, _marchSlotOrdered.Value.Y, GameLoop.GameLoopTime);
             // 2026-11-08: 96 escapes from x=720832 (region 100) came with no ROUTE_RECOVERY line, so nothing said which route failed.
-            Log.Info($"AUTONOMOUS_ROUTE_TERMINAL_FAILURE bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
-                     $"position={(int)current.X},{(int)current.Y},{(int)current.Z} count={_terminalRouteFailuresInPocket} repeated={repeated} " +
-                     $"caller={_lastIssuePathCaller} issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y},{(int)_issuedRouteDestination.Value.Z}" : "none")} " +
-                     $"pathStatus={(bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus} moving={bot.IsMoving} " +
-                     $"activity=\"{bot.PersistentRecord?.Activity}\"");
+            // Owner 2026-11-09: the line is for bots that really cannot reach their destination. Of 3,330 lines in ten hours, 68%
+            // were bots that were moving (a long walk counted leg by leg) and 15% were bots waiting at a teleporter with no route
+            // order at all; neither is written any more. The failure is still counted and the escape ladder below is unchanged.
+            var pathStatus = (bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus;
+            bool waitingWithoutRoute = !_issuedRouteDestination.HasValue &&
+                (pathStatus == PathfindingStatus.PathFound || pathStatus == PathfindingStatus.NotSet);
+            if (!bot.IsMoving && !waitingWithoutRoute)
+                Log.Info($"AUTONOMOUS_ROUTE_TERMINAL_FAILURE bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
+                         $"position={(int)current.X},{(int)current.Y},{(int)current.Z} count={_terminalRouteFailuresInPocket} repeated={repeated} " +
+                         $"caller={_lastIssuePathCaller} issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y},{(int)_issuedRouteDestination.Value.Z}" : "none")} " +
+                         $"pathStatus={pathStatus} moving={bot.IsMoving} " +
+                         $"activity=\"{bot.PersistentRecord?.Activity}\"");
             _lastTerminalRouteFailureRegion = bot.CurrentRegionID;
             // Anchor the pocket at its first failure; moving it with every
             // failure let a bot alternating between two spots reset the count.
