@@ -25,6 +25,12 @@ public sealed partial class AutonomousWorldBotController
 
     private static long _nextMusterPostResolve;
 
+    /// <summary>A proven muster post is reused by every bot with the same keep, realm and slot for this long.</summary>
+    public const long MusterPostMemoryMilliseconds = 10 * 60_000;
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort, int, int, eRealm, int), (Vector3? Post, long Tick)>
+        MusterPosts = new();
+
     private static bool MayResolveMusterPost(long now)
     {
         long next = System.Threading.Interlocked.Read(ref _nextMusterPostResolve);
@@ -47,7 +53,13 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-09: a muster post costs 0.5-1.7 s to prove (74% of the slow turns in 80 minutes), and a delay of up to a minute
         // is fine: one post is resolved per second across the server; until its turn the bot walks to the keep and is not counted.
         bool postDeferred = false;
-        if (!_musterPost.HasValue && region != null && !MayResolveMusterPost(GameLoop.GameLoopTime))
+        // The post depends only on the keep, the realm and the slot, not on the bot or its group: a post proven for one bot serves
+        // every other bot with the same slot for ten minutes.
+        (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, slot);
+        if (!_musterPost.HasValue && region != null && MusterPosts.TryGetValue(postKey, out var knownPost) &&
+            GameLoop.GameLoopTime - knownPost.Tick < MusterPostMemoryMilliseconds)
+            _musterPost = knownPost.Post;
+        else if (!_musterPost.HasValue && region != null && !MayResolveMusterPost(GameLoop.GameLoopTime))
             postDeferred = true;
         else if (!_musterPost.HasValue && region != null)
         {
@@ -65,6 +77,7 @@ public sealed partial class AutonomousWorldBotController
             string previousScope = NavQueryProfile.Enter("MusterPost"); // diagnostics only (2026-11-09)
             try { _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
             finally { NavQueryProfile.Leave(previousScope); }
+            MusterPosts[postKey] = (_musterPost, GameLoop.GameLoopTime);
         }
         Vector3 post = _musterPost ?? home.Position;
         long now = GameLoop.GameLoopTime;
