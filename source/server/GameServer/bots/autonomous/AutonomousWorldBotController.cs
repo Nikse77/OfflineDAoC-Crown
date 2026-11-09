@@ -2901,6 +2901,19 @@ namespace DOL.GS
                     carrier.CurrentRegionID, carrier.X, carrier.Y, carrier.Z, false, 1, 0, 0, 0, true));
             }
 
+            // Owner 2026-11-09: the patrol zone of this force, and the keeps of that zone offered as patrol anchors only when a complete
+            // route to them is known from the zone the bot stands in (checked a few milliseconds at a time, AutonomousRvrPatrolPoints.Pump).
+            AutonomousRvrRoamZones.PatrolZone? ownZone = AutonomousRvrRoamZones.PatrolZoneFor(
+                _groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm, GameLoop.GameLoopTime);
+            AutonomousRvrPatrolPoints.Pump(PathfindingProvider.Instance, GameLoop.GameLoopTime);
+            bool AnchorUsable(AbstractGameKeep keep, int kind)
+            {
+                if (!ownZone.HasValue || bot.CurrentRegionID != keep.Region || bot.CurrentZone == null ||
+                    ownZone.Value.Region != keep.Region || keep.CurrentRegion?.GetZone(keep.X, keep.Y)?.ID != ownZone.Value.Zone)
+                    return true; // not an anchor of this force's patrol zone, or in another region: nothing to check
+                return AutonomousRvrPatrolPoints.AnchorReachable(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID,
+                    new(bot.X, bot.Y, bot.Z), ownZone.Value.Zone, keep.KeepID * 2 + kind, new(keep.X, keep.Y, keep.Z), GameLoop.GameLoopTime);
+            }
             // Keep/relic locations are live server objectives, not synthesized
             // camps. All legal reachable frontier keeps get equal selection weight.
             foreach (Region region in WorldMgr.GetAllRegions().Where(region => region != null && local.Contains(region.ID)))
@@ -2914,6 +2927,7 @@ namespace DOL.GS
                     choices.Add(destination);
                     int closedDoors = keep.Doors.Values.Count(door => door.IsAlive && door.State == eDoorState.Closed);
                     int guards = keep.Guards.Values.Count(guard => guard.IsAlive);
+                    if (keep.Realm != bot.Realm || AnchorUsable(keep, 0))
                     objectives.Add(new(id, label,
                         keep.Realm == bot.Realm ? AutonomousRvrEventLayer.Intent.Roam :
                         keep.IsRelic ? AutonomousRvrEventLayer.Intent.AssaultRelicKeep : AutonomousRvrEventLayer.Intent.AssaultKeep,
@@ -2926,6 +2940,7 @@ namespace DOL.GS
                     // Every live frontier keep also supplies a patrol anchor;
                     // small warbands can roam there without declaring a siege.
                     string roamId = $"rvr-roam-{keep.KeepID}";
+                    if (!AnchorUsable(keep, 1)) continue;
                     choices.Add(new(roamId, $"frontier near {keep.Name}", keep.Name, keep.Region, keep.X, keep.Y, keep.Z, 1, false, true));
                     objectives.Add(new(roamId, $"frontier near {keep.Name}", AutonomousRvrEventLayer.Intent.Roam,
                         keep.Realm, keep.Region, keep.X, keep.Y, keep.Z, keep.IsRelic, 0, 0, guards, closedDoors));
@@ -2945,15 +2960,12 @@ namespace DOL.GS
                         .Select(c => (c.RegionId, c.Zone.ID, new Vector3(c.X, c.Y, c.Z)))], GameLoop.GameLoopTime);
                 // Owner 2026-11-09: only the points of the force's own zone that the bot has a complete route to from where it stands
                 // (in another region the group crosses by the teleporter, so nothing is checked there).
-                AutonomousRvrRoamZones.PatrolZone? ownZone = AutonomousRvrRoamZones.PatrolZoneFor(
-                    _groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm, GameLoop.GameLoopTime);
                 foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones.Where(z => ownZone.HasValue && z == ownZone.Value))
                 {
                     string zoneName = WorldMgr.GetRegion(patrolZone.Region)?.Zones.FirstOrDefault(z => z.ID == patrolZone.Zone)?.Description ?? "frontier";
                     // The route checks are queued and done a few milliseconds at a time (AutonomousRvrPatrolPoints.Pump).
-                    AutonomousRvrPatrolPoints.Pump(patrolNav, GameLoop.GameLoopTime);
-                    List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == patrolZone.Region
-                        ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, patrolZone.Zone,
+                    List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == patrolZone.Region && bot.CurrentZone != null
+                        ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, patrolZone.Zone,
                             new(bot.X, bot.Y, bot.Z), GameLoop.GameLoopTime)
                         : [.. AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone).Select((p, i) => (i, p))];
                     foreach ((int index, Vector3 point) in points)

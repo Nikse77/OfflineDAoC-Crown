@@ -65,7 +65,7 @@ public static class AutonomousRvrPatrolPoints
         }
     }
 
-    /// <summary>A route check is remembered this long, per 2,048-unit cell of the start.</summary>
+    /// <summary>A route check is remembered this long, per zone of the start.</summary>
     public const long RouteMemoryMilliseconds = 10 * 60_000;
     /// <summary>Time one call of <see cref="Pump"/> may spend on route checks.</summary>
     public const double CallBudgetMilliseconds = 3;
@@ -74,8 +74,11 @@ public static class AutonomousRvrPatrolPoints
     /// <summary>Requests waiting for a check; more than this are dropped and asked again at the next choice.</summary>
     public const int MaximumPending = 2_000;
 
-    private readonly record struct RouteKey(ushort Region, int Ox, int Oy, ushort Zone, int Index);
-    private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start);
+    // Owner 2026-11-09: a check is remembered per ZONE of the start (not per 2,048-unit cell: a moving group left every cell it had
+    // checked and kept only the keep anchors, which were not checked), and per goal: a patrol point (index 0..) or a keep anchor
+    // (negative index).
+    private readonly record struct RouteKey(ushort Region, ushort StartZone, ushort Zone, int Index);
+    private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start, Vector3 Goal);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, byte> Queued = new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<RouteRequest> Pending = new();
@@ -88,14 +91,14 @@ public static class AutonomousRvrPatrolPoints
     /// is offered from the next choice on, once <see cref="Pump"/> has checked it. In another region (the group crosses by the
     /// teleporter) the route is not checked and every point is offered.
     /// </summary>
-    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort zone, Vector3 start, long now)
+    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort startZone, ushort zone, Vector3 start, long now)
     {
         Vector3[] points = PointsOf(region.ID, zone);
         var result = new List<(int, Vector3)>();
         var missing = new List<int>();
         for (int index = 0; index < points.Length; index++)
         {
-            var key = new RouteKey(region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
+            var key = new RouteKey(region.ID, startZone, zone, index);
             if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
             {
                 if (known.Ok) result.Add((index, points[index]));
@@ -108,11 +111,26 @@ public static class AutonomousRvrPatrolPoints
         {
             if (Pending.Count >= MaximumPending)
                 break;
-            var key = new RouteKey(region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
+            var key = new RouteKey(region.ID, startZone, zone, index);
             if (Queued.TryAdd(key, 0))
-                Pending.Enqueue(new RouteRequest(key, region, realm, start));
+                Pending.Enqueue(new RouteRequest(key, region, realm, start, points[index]));
         }
         return result;
+    }
+
+    /// <summary>
+    /// The same check for a keep anchor (a patrol point at a keep): true when a complete route from the start zone is known; an
+    /// anchor with no answer yet is queued and is not offered until it has one. <paramref name="anchor"/> tells the anchors apart.
+    /// </summary>
+    public static bool AnchorReachable(Region region, eRealm realm, ushort startZone, Vector3 start, ushort goalZone, int anchor,
+        Vector3 goal, long now)
+    {
+        var key = new RouteKey(region.ID, startZone, goalZone, -1 - anchor);
+        if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+            return known.Ok;
+        if (Pending.Count < MaximumPending && Queued.TryAdd(key, 0))
+            Pending.Enqueue(new RouteRequest(key, region, realm, start, goal));
+        return false;
     }
 
     /// <summary>
@@ -136,8 +154,7 @@ public static class AutonomousRvrPatrolPoints
         var clock = System.Diagnostics.Stopwatch.StartNew();
         while (clock.Elapsed.TotalMilliseconds < CallBudgetMilliseconds && Pending.TryDequeue(out RouteRequest request))
         {
-            Vector3[] points = PointsOf(request.Key.Region, request.Key.Zone);
-            bool ok = request.Key.Index < points.Length && AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, points[request.Key.Index]);
+            bool ok = AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, request.Goal);
             RouteCache[request.Key] = (ok, now);
             Queued.TryRemove(request.Key, out _);
             lock (Sync)
