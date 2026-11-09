@@ -1255,6 +1255,12 @@ namespace DOL.GS
                         // No way to stand beside this service and no progress toward it for a minute (Grimspound's
                         // Kel and Kuz, 2026-10-17): skip it and choose another instead of searching every turn.
                         // Earlier failures walk toward the authored point as before.
+                        // Owner 2026-11-09: a bot near it is first placed beside it, when a spot joins the service and the bot.
+                        if (TrySnapBesideService(bot, _serviceNpc, rawPoint, Math.Max(16, interactionRadius)))
+                        {
+                            _serviceApproachFailures.Reset();
+                            return true;
+                        }
                         _serviceApproachFailures.Reset();
                         string service = AutonomousServiceReachability.Key(_serviceNpc);
                         bool shared = AutonomousServiceReachability.ReportFailure(service, bot.DatabaseID, GameLoop.GameLoopTime);

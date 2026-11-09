@@ -149,6 +149,36 @@ namespace DOL.GS
             return false;
         }
 
+        /// <summary>
+        /// Owner 2026-11-09: a service (Dyemaster and the like) that a bot close to it cannot walk up to is reached by placing the bot
+        /// beside it (MoveTo), as for the supply merchants - but only on a spot that joins both the service's ground and the bot's
+        /// own: a service that stands on a patch of mesh of its own (Camelot's Dyemaster Kael, 300 units above the street) gets
+        /// no spot, so it is skipped as before and no bot is left on an island.
+        /// </summary>
+        private bool TrySnapBesideService(GameBot bot, GameNPC npc, Vector3 center, int radius)
+        {
+            int distance = bot.GetDistanceTo(npc);
+            var nav = PathfindingProvider.Instance;
+            if (!AutonomousSupplyMerchantSpace.ShouldResolveSpot(distance) ||
+                !AutonomousSupplyMerchantSpace.TryResolveForSnap(nav, bot.CurrentRegion, center, bot.DatabaseID, radius, out Vector3 point) ||
+                !AutonomousRvrRally.HasRoute(bot.CurrentRegion, nav, bot.Realm, new(bot.X, bot.Y, bot.Z), point))
+                return false;
+            int oldX = bot.X, oldY = bot.Y, oldZ = bot.Z;
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            if (!bot.MoveTo(bot.CurrentRegionID, (int)Math.Round(point.X), (int)Math.Round(point.Y), (int)Math.Round(point.Z), bot.Heading))
+                return false;
+            bot.TryConsumeAutonomousPathFailure(out _, out _);
+            bot.ForcePathReplot();
+            ResetRouteOrderState();
+            AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
+            bot.MarkAutonomousStateDirty();
+            AutonomousBotStatusPersistence.Queue(bot);
+            Log.Info($"AUTONOMOUS_SERVICE_SNAP bot=\"{bot.Name}\" id={bot.DatabaseID} service=\"{npc.Name}\" " +
+                     $"region={bot.CurrentRegionID} from={oldX},{oldY},{oldZ} to={bot.X},{bot.Y},{bot.Z} distance={distance}");
+            return true;
+        }
+
         private bool TrySnapBesideSupplyMerchant(GameBot bot, GameMerchant merchant, Vector3 center, int radius, int distance)
         {
             _supplyProgressTick = GameLoop.GameLoopTime; // one attempt per stall period, whatever the outcome
