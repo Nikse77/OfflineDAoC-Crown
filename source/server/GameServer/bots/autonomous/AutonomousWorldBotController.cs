@@ -2361,9 +2361,16 @@ namespace DOL.GS
             {
                 // Owner 2026-11-02: only the living leader computes; everyone else waits in formation for the published
                 // order instead of picking a frontier of its own.
-                if (LeadsRvrParty(bot))
+                // Owner 2026-11-09: a force with no objective (no patrol zone free) is free for sieges and defenses, which reach it as
+                // orders; it looked again on every turn (the whole objective list, 3-8 s apart), so it now waits a while.
+                if (LeadsRvrParty(bot) && _rvrDestination == null && GameLoop.GameLoopTime < _rvrNoObjectiveUntil)
+                {
+                }
+                else if (LeadsRvrParty(bot))
                 {
                     _rvrDestination = ChooseRvrDestination(bot);
+                    _rvrNoObjectiveUntil = _rvrDestination == null
+                        ? GameLoop.GameLoopTime + RvrNoObjectiveWaitMilliseconds + bot.ObjectID % 5_000 : 0;
                     PublishRvrOrder(bot, _rvrDestination);
                     // Owner 2026-11-03: the review is every 90 seconds (it was 45) plus the per-bot spread; with the patrol
                     // point held for five minutes the review only has to notice an event to join.
@@ -3030,6 +3037,11 @@ namespace DOL.GS
 
         /// <summary>The frontier the current patrol is assigned to; see AutonomousRvrPatrolRegion.</summary>
         private ushort _rvrFrontierRegion;
+
+        /// <summary>A leader whose search found no objective looks again after this long (plus a spread of its own).</summary>
+        public const long RvrNoObjectiveWaitMilliseconds = 20_000;
+
+        private long _rvrNoObjectiveUntil;
 
         private AutonomousRvrEventLayer.Intent _rvrIntent;
         private long _nextRvrPlanReview;
