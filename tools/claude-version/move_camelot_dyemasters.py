@@ -12,7 +12,9 @@ street dyers (Edare, Vandras) and NPCs. Heading unchanged.
 import datetime, os, shutil, sqlite3, subprocess, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-DB = os.path.join(ROOT, "runtime", "data", "opendaoc.sqlite3.db")
+# Run from an install (tools/claude-version inside it) or from the repository next to a "playable" install.
+DB = next(path for path in (os.path.join(ROOT, "runtime", "data", "opendaoc.sqlite3.db"),
+                            os.path.join(ROOT, "..", "playable", "runtime", "data", "opendaoc.sqlite3.db")) if os.path.exists(path))
 # Mob_ID, name, platform (x, y, z), street (x, y, z)
 MOVES = [
     ("5a487df7-13a8-4bcc-95fa-f802008f8605", "Dyemaster Kael", (35531, 31173, 8208), (35550, 31200, 7904)),
