@@ -41,6 +41,42 @@ public sealed partial class AutonomousWorldBotController
     /// <summary>A member counts as present at the muster when its leader stands on the group's post and it is this near its leader.</summary>
     public const int MusterFollowerRadius = 600;
 
+    /// <summary>
+    /// Owner 2026-11-09: a leader that has not come closer to its group's muster post for this long is put on the post (MoveTo), so
+    /// the group, which follows it, can be counted.
+    /// </summary>
+    public const long MusterSnapAfterMilliseconds = 90_000;
+
+    /// <summary>Progress toward the post that restarts the stall clock.</summary>
+    public const int MusterProgressUnits = 48;
+
+    /// <summary>Whether a leader that is not on its muster post has stalled long enough to be put there. Pure.</summary>
+    public static bool ShouldSnapToMusterPost(float distanceToPost, long stalledMilliseconds, bool inCombat) =>
+        !inCombat && distanceToPost > 160 && stalledMilliseconds >= MusterSnapAfterMilliseconds;
+
+    private float _musterBestDistance = float.MaxValue;
+    private long _musterProgressTick;
+
+    private bool TrySnapToMusterPost(GameBot bot, Vector3 post, float distance, string keepName)
+    {
+        _musterProgressTick = GameLoop.GameLoopTime; // one attempt per stall period, whatever the outcome
+        int oldX = bot.X, oldY = bot.Y, oldZ = bot.Z;
+        bot.StopMovingOnPath();
+        bot.StopMoving();
+        if (!bot.MoveTo(bot.CurrentRegionID, (int)Math.Round(post.X), (int)Math.Round(post.Y), (int)Math.Round(post.Z), bot.Heading))
+            return false;
+        bot.TryConsumeAutonomousPathFailure(out _, out _);
+        bot.ForcePathReplot();
+        ResetRouteOrderState();
+        _musterBestDistance = float.MaxValue;
+        AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
+        bot.MarkAutonomousStateDirty();
+        AutonomousBotStatusPersistence.Queue(bot);
+        Log.Info($"AUTONOMOUS_MUSTER_SNAP bot=\"{bot.Name}\" id={bot.DatabaseID} keep=\"{keepName}\" region={bot.CurrentRegionID} " +
+                 $"from={oldX},{oldY},{oldZ} to={bot.X},{bot.Y},{bot.Z} distance={(int)distance} activity=\"{bot.PersistentRecord?.CurrentGoal}\"");
+        return true;
+    }
+
     private bool HandleSiegeMuster(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrStaging.BorderKeep home;
@@ -54,7 +90,13 @@ public sealed partial class AutonomousWorldBotController
         // leader, and count as present when the leader stands on the post and they are near it - not each on a point of its own.
         int groupSlot = order.Slots[0];
         string key = $"{order.TargetId}:{forceId}:{groupSlot}";
-        if (_musterKey != key) { _musterKey = key; _musterPost = null; }
+        if (_musterKey != key)
+        {
+            _musterKey = key;
+            _musterPost = null;
+            _musterBestDistance = float.MaxValue;
+            _musterProgressTick = GameLoop.GameLoopTime;
+        }
         Region region = WorldMgr.GetRegion(home.RegionId);
         long now = GameLoop.GameLoopTime;
         (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, groupSlot);
@@ -116,6 +158,19 @@ public sealed partial class AutonomousWorldBotController
             Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), post) <= 160 * 160;
         AutonomousRvrEventLayer.ReportMusterAttendance(order.TargetId, forceId, bot.DatabaseID,
             atPost && bot.IsAlive && !bot.InCombat && (bot.Brain as BotBrain)?.HasAggro != true, now, bot, post);
+        if (!postDeferred && _musterPost.HasValue && bot.IsAlive && bot.CurrentRegionID == home.RegionId)
+        {
+            float distanceToPost = Vector3.Distance(new(bot.X, bot.Y, bot.Z), post);
+            if (atPost || distanceToPost < _musterBestDistance - MusterProgressUnits)
+            {
+                _musterBestDistance = distanceToPost;
+                _musterProgressTick = now;
+            }
+            if (!atPost && ShouldSnapToMusterPost(distanceToPost, now - _musterProgressTick,
+                    bot.InCombat || (bot.Brain as BotBrain)?.HasAggro == true) &&
+                TrySnapToMusterPost(bot, post, distanceToPost, home.Name))
+                return true;
+        }
         if (atPost)
         {
             bot.StopMovingOnPath();
