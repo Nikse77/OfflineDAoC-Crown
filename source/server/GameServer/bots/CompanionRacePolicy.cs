@@ -6,7 +6,7 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-11-06: which race (and sex) the Albion companions of /spawn may have. Cleric and Friar: Briton females only;
     /// Paladin: Briton only; Armsman and Mercenary: Briton or Highlander; an Avalonian only as a mage. Companions only: the
-    /// autonomous gamebots keep their own identity generator, and the other realms have no rule.
+    /// autonomous gamebots keep their own identity generator. Owner 2026-11-09: no Midgard companion is a Troll; Hibernia has no rule.
     /// </summary>
     public static class CompanionRacePolicy
     {
@@ -27,7 +27,14 @@ namespace DOL.GS
         public static IReadOnlyCollection<eRace> AllowedRaces(eRealm realm, eCharacterClass characterClass,
             IReadOnlyCollection<eRace> eligible)
         {
-            if (realm != eRealm.Albion || eligible == null || eligible.Count == 0)
+            if (eligible == null || eligible.Count == 0)
+                return eligible;
+            if (realm == eRealm.Midgard)
+            {
+                eRace[] midgard = eligible.Where(race => race != eRace.Troll).ToArray();
+                return midgard.Length > 0 ? midgard : eligible;
+            }
+            if (realm != eRealm.Albion)
                 return eligible;
 
             IEnumerable<eRace> allowed = characterClass switch

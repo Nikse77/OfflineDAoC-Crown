@@ -44,11 +44,26 @@ namespace DOL.UnitTests
             Assert.That(Allowed(eCharacterClass.Wizard), Does.Contain(eRace.Avalonian));
         }
 
+        [TestCase(eCharacterClass.Warrior)]
+        [TestCase(eCharacterClass.Thane)]
+        [TestCase(eCharacterClass.Skald)]
+        [TestCase(eCharacterClass.Shaman)]
+        [TestCase(eCharacterClass.Bonedancer)]
+        [TestCase(eCharacterClass.Berserker)]
+        [TestCase(eCharacterClass.Savage)]
+        public void NoMidgardCompanionIsATroll(eCharacterClass characterClass)
+        {
+            var eligible = AutonomousBotIdentityGenerator.GetEligibleRaces(characterClass);
+            var allowed = CompanionRacePolicy.AllowedRaces(eRealm.Midgard, characterClass, eligible);
+            Assert.That(allowed, Does.Not.Contain(eRace.Troll));
+            Assert.That(allowed, Is.Not.Empty);
+        }
+
         [Test]
         public void OtherRealmsAndOtherClassesKeepTheirOwnRaces()
         {
-            var midgard = AutonomousBotIdentityGenerator.GetEligibleRaces(eCharacterClass.Warrior);
-            Assert.That(CompanionRacePolicy.AllowedRaces(eRealm.Midgard, eCharacterClass.Warrior, midgard), Is.EquivalentTo(midgard));
+            var hibernia = AutonomousBotIdentityGenerator.GetEligibleRaces(eCharacterClass.Hero);
+            Assert.That(CompanionRacePolicy.AllowedRaces(eRealm.Hibernia, eCharacterClass.Hero, hibernia), Is.EquivalentTo(hibernia));
             Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Midgard, eCharacterClass.Healer), Is.Null);
             Assert.That(Allowed(eCharacterClass.Scout), Is.EquivalentTo(AutonomousBotIdentityGenerator.GetEligibleRaces(eCharacterClass.Scout)));
         }
