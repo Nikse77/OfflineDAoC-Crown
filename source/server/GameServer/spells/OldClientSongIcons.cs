@@ -41,6 +41,18 @@ namespace DOL.GS
             [5171] = 1460, [5172] = 1461, [5173] = 1462, [5174] = 1463, [5175] = 1464,
         };
 
+        /// <summary>
+        /// The Skald's own songs (spell ids 3608-3618: Travel and Rest). Owner 2026-11-09: with these mapped, the Skald's list showed
+        /// no icon for Song of Rest (1370 is no row of the client's spells.csv; a question mark on the bar) and another picture for
+        /// Song of Travel. They are sent with their own database number, which is a spells.csv row that draws the wing and the star.
+        /// The Minstrel's songs carry the same numbers as icons (3608-3612) under other spell ids, and stay mapped.
+        /// </summary>
+        public static bool IsSkaldSong(int spellId) => spellId is >= 3608 and <= 3618;
+
+        /// <summary>The icon number to send for a spell of this type and id (the database's own number when it needs no change).</summary>
+        public static ushort For(ushort icon, string spellType, int spellId) =>
+            IsSkaldSong(spellId) ? icon : For(icon, spellType);
+
         /// <summary>The icon number to send for a spell of this type (the database's own number when it needs no change).</summary>
         public static ushort For(ushort icon, string spellType)
         {

@@ -362,7 +362,7 @@ namespace DOL.GS
         }
 
         public Spell(DbSpell dbspell, int requiredLevel, bool minotaur)
-			: base(dbspell.Name, dbspell.SpellID, OldClientSongIcons.For((ushort) dbspell.Icon, dbspell.Type), requiredLevel, dbspell.TooltipId)
+			: base(dbspell.Name, dbspell.SpellID, OldClientSongIcons.For((ushort) dbspell.Icon, dbspell.Type, dbspell.SpellID), requiredLevel, dbspell.TooltipId)
 		{
 			m_description = dbspell.Description;
 			m_target = Enum.Parse<eSpellTarget>(dbspell.Target, true);

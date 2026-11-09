@@ -42,6 +42,18 @@ namespace DOL.UnitTests
         public void OtherSpellsKeepTheirIcon(int icon, string type) =>
             Assert.That(OldClientSongIcons.For((ushort)icon, type), Is.EqualTo((ushort)icon));
 
+        [TestCase(3609, "SpeedEnhancement")]  // Skald: Song of Travel
+        [TestCase(3608, "SpeedEnhancement")]
+        [TestCase(3614, "HealthRegenBuff")]   // Skald: Song of Rest
+        [TestCase(3618, "HealthRegenBuff")]
+        public void TheSkaldsSongsKeepTheirDatabaseIcon(int spellId, string type) =>
+            Assert.That(OldClientSongIcons.For((ushort)spellId, type, spellId), Is.EqualTo((ushort)spellId));
+
+        [TestCase(1102, 3609, "SpeedEnhancement", 321)]  // Minstrel: Motivational Song carries the Skald's number as its icon
+        [TestCase(1112, 1112, "HealthRegenBuff", 1370)]  // Minstrel: Song of Renewal
+        public void TheMinstrelsSongsStayMapped(int spellId, int icon, string type, int expected) =>
+            Assert.That(OldClientSongIcons.For((ushort)icon, type, spellId), Is.EqualTo((ushort)expected));
+
         [Test]
         public void TheEffectsBarKeepsTheDatabaseIconWhileTheSongBarGetsTheIconsRow()
         {
