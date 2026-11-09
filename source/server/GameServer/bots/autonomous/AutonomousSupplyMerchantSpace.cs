@@ -132,8 +132,16 @@ namespace DOL.GS
             if (!_supplySpacePoint.HasValue && AutonomousSupplyMerchantSpace.ShouldResolveSpot(distance) &&
                 GameLoop.GameLoopTime >= _nextSupplySpaceSearch)
             {
-                if (AutonomousSupplyMerchantSpace.TryResolve(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm,
-                    new(bot.X, bot.Y, bot.Z), center, bot.DatabaseID, radius, out var point)) _supplySpacePoint = point;
+                string previousScope = NavQueryProfile.Enter("SupplySpot"); // diagnostics only (2026-11-09)
+                bool resolved;
+                Vector3 point;
+                try
+                {
+                    resolved = AutonomousSupplyMerchantSpace.TryResolve(PathfindingProvider.Instance, bot.CurrentRegion, bot.Realm,
+                        new(bot.X, bot.Y, bot.Z), center, bot.DatabaseID, radius, out point);
+                }
+                finally { NavQueryProfile.Leave(previousScope); }
+                if (resolved) _supplySpacePoint = point;
                 else
                     _nextSupplySpaceSearch = GameLoop.GameLoopTime + AutonomousSupplyMerchantSpace.RetryAfterFailureMs;
             }

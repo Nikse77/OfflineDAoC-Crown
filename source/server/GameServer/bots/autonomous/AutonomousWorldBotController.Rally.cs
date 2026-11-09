@@ -45,7 +45,9 @@ public sealed partial class AutonomousWorldBotController
             // Owner 2026-11-04: the nearest floor may be a piece of mesh with no way in; keep only a post the army can reach.
             Vector3 wanted = floor ?? home.Position;
             Zone homeZone = region.GetZone((int)home.Position.X, (int)home.Position.Y);
-            _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted);
+            string previousScope = NavQueryProfile.Enter("MusterPost"); // diagnostics only (2026-11-09)
+            try { _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
+            finally { NavQueryProfile.Leave(previousScope); }
         }
         Vector3 post = _musterPost ?? home.Position;
         long now = GameLoop.GameLoopTime;

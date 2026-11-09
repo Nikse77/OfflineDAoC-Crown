@@ -4922,9 +4922,21 @@ namespace DOL.GS
         // Diagnostics for AUTONOMOUS_ROUTE_RECOVERY (2026-11-08): who ordered the route whose leg failed.
         private string _lastIssuePathCaller = string.Empty;
 
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> IssuePathScopes = new();
+
+        // Diagnostics only (2026-11-09): the corridor checks of a route order were credited to nobody ("(unnamed)") in 60% of the long
+        // turns; they now carry the name of the code that ordered the route (corridorBy=IssuePath<-Caller).
         private bool IssuePath(GameBot bot, Vector3 destination, Vector3? validatedContinuation = null,
             bool preciseArrival = false, bool retargetWhileMoving = false,
             [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
+        {
+            string previousScope = NavQueryProfile.Enter(IssuePathScopes.GetOrAdd(caller, name => "IssuePath<-" + name));
+            try { return IssuePathCore(bot, destination, validatedContinuation, preciseArrival, retargetWhileMoving, caller); }
+            finally { NavQueryProfile.Leave(previousScope); }
+        }
+
+        private bool IssuePathCore(GameBot bot, Vector3 destination, Vector3? validatedContinuation,
+            bool preciseArrival, bool retargetWhileMoving, string caller)
         {
             _lastIssuePathCaller = caller;
             // A route order replaces the party formation follow (it resumes on the next follow turn).
