@@ -103,7 +103,19 @@ public static class AutonomousRvrRally
         : landing.HasValue && landingRegionId == keepRegionId ? landing
         : null;
 
-    public static bool HasRoute(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal)
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> RouteScopes = new();
+
+    // Diagnostics only (2026-11-09): the slow turns said "HasRoute" without saying who asked; they now carry the caller's name
+    // (corridorBy=HasRoute<-Caller).
+    public static bool HasRoute(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal,
+        [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
+    {
+        string previousScope = NavQueryProfile.Enter(RouteScopes.GetOrAdd(caller, name => "HasRoute<-" + name));
+        try { return HasRouteCore(region, nav, realm, start, goal); }
+        finally { NavQueryProfile.Leave(previousScope); }
+    }
+
+    private static bool HasRouteCore(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal)
     {
         Zone from = region?.GetZone((int)start.X, (int)start.Y);
         Zone to = region?.GetZone((int)goal.X, (int)goal.Y);
