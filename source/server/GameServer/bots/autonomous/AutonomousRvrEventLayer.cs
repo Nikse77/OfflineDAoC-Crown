@@ -21,7 +21,7 @@ public static partial class AutonomousRvrEventLayer
     public const long RelicMarchMilliseconds = 2 * 60 * 60_000L;
 
     [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_staged_assault",
-        "Keep sieges gather the attackers at a siege camp and assault together (27 present, or a viable force at the one-hour deadline) instead of each warband walking in alone.", true)]
+        "Keep sieges gather the attackers at a siege camp and assault together (34 present, or a viable force at the one-hour deadline) instead of each warband walking in alone.", true)]
     public static bool StagedAssault = true;
     public const long AttendanceFreshnessMilliseconds = 15_000;
     /// <summary>
@@ -32,7 +32,7 @@ public static partial class AutonomousRvrEventLayer
     public const long RepelMilliseconds = 10 * 60_000;
     public const long StragglerTimeoutMilliseconds = 8 * 60_000L;
     public const long TargetCooldownMilliseconds = 12 * 60_000;
-    public const int OrdinaryAssaultCap = 32;
+    public const int OrdinaryAssaultCap = 40;
     public const int RelicAssaultCap = 240;
     public const int RelicCarrierRealmCap = 240;
 

@@ -63,9 +63,9 @@ namespace DOL.Tests
         [Test]
         public void LegacyReadinessNeverRequiresDefenderAttendance()
         {
-            Assert.That(RealmEventPolicy.SiegeReady(false, true, 32, 0), Is.True);
-            Assert.That(RealmEventPolicy.SiegeReady(false, true, 16, 8), Is.True);
-            Assert.That(RealmEventPolicy.SiegeReady(false, false, 27, 16), Is.True);
+            Assert.That(RealmEventPolicy.SiegeReady(false, true, 40, 0), Is.True);
+            Assert.That(RealmEventPolicy.SiegeReady(false, true, 20, 8), Is.True);
+            Assert.That(RealmEventPolicy.SiegeReady(false, false, 34, 16), Is.True);
             Assert.That(RealmEventPolicy.SiegeReady(true, true, 47, 24), Is.False);
             Assert.That(RealmEventPolicy.SiegeReady(true, true, 48, 24), Is.True);
             Assert.That(RealmEventPolicy.SiegeReady(true, false, 170, 96), Is.True);

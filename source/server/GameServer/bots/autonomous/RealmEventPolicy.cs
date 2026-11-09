@@ -35,28 +35,32 @@ namespace DOL.GS
 
         /// <summary>
         /// Dynamic siege sizes (owner, 2026-10-07 evening): a keep siege is up to 128 attackers against 64
-        /// defenders, a relic siege 240 against 120. Owner 2026-11-08: a keep siege is now up to 32 attackers against 16
+        /// defenders, a relic siege 240 against 120. Owner 2026-11-08: a keep siege was up to 32 attackers against 16
         /// defenders (third realm 16); the relic siege is unchanged. Attackers start with the edge (walls, doors and keep guards
         /// are the defenders' extra); the defenders gather as one quick rally and go in together instead of
         /// trickling. The third realm interferes half the time, with at most half the attackers (64 / 120).
         /// </summary>
-        public const int KeepAttackers = 32;
+        public const int KeepAttackers = 40;
+        /// <summary>Owner 2026-11-09: a keep siege is up to 40 attackers against 16 defenders, with 8 of the third realm.</summary>
+        public const int KeepDefenders = 16;
+        public const int KeepThirdRealm = 8;
         public const int RelicAttackers = 240;
 
         [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_defense_ratio",
-            "Bot defenders a siege may draw, as a share of its attacker cap (32 keep / 240 relic); walls, doors and keep guards are extra.", 0.5)]
+            "Bot defenders a siege may draw, as a share of its attacker cap (40 keep / 240 relic); walls, doors and keep guards are extra.", 0.5)]
         public static double DefenseRatio = 0.5;
 
         public static int AttackerCap(bool relic) => relic ? RelicAttackers : KeepAttackers;
-        public static int DefenderCap(bool relic) => Math.Max(8, (int)Math.Round(AttackerCap(relic) * Math.Clamp(DefenseRatio, 0.25, 2.0)));
-        public static int ThirdRealmCap(bool relic) => AttackerCap(relic) / 2;
+        public static int DefenderCap(bool relic) => relic
+            ? Math.Max(8, (int)Math.Round(AttackerCap(relic) * Math.Clamp(DefenseRatio, 0.25, 2.0))) : KeepDefenders;
+        public static int ThirdRealmCap(bool relic) => relic ? AttackerCap(relic) / 2 : KeepThirdRealm;
 
         /// <summary>Attackers needed to start the battle: 85% of the cap at the posts, half of it on a strike or at the deadline.</summary>
         public static int DynamicStartThreshold(bool relic, bool deadline) =>
             deadline ? AttackerCap(relic) / 2 : AttackerCap(relic) * 85 / 100;
 
         public static bool SiegeReady(bool relic, bool deadline, int attackers, int defenders) =>
-            attackers >= (deadline ? relic ? 48 : 16 : relic ? 170 : 27);
+            attackers >= (deadline ? relic ? 48 : 20 : relic ? 170 : 34);
 
         public static bool AttackersReady(long started, long now, int assigned, int present) =>
             now >= started && now - started >= EarliestAssaultMilliseconds &&

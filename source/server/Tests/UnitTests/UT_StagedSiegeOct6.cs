@@ -66,8 +66,9 @@ public class UT_StagedSiegeOct6
         for (int member = 1; member <= AutonomousRvrEventLayer.MinimumArmy; member++)
             AutonomousRvrEventLayer.ReportMusterAttendance(id, member % 2 == 0 ? attacker.GroupId : second.GroupId, 9000 + member, true, opened, null, default);
         long firstDeadline = opened + AutonomousRvrEventLayer.HomeMusterMilliseconds + 1;
-        // Owner 2026-11-08: a keep siege is up to 32 attackers, so sixteen are no longer a thin muster: no extension.
-        var order = AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);
+        AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // the thin muster is extended once
+        long marched = firstDeadline + AutonomousRvrEventLayer.MusterExtensionMilliseconds + 1;
+        var order = AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched);
         Assert.Multiple(() =>
         {
             Assert.That(order?.HomeMuster, Is.False, "two groups, sixteen bots: the army marches at the deadline");
@@ -127,9 +128,9 @@ public class UT_StagedSiegeOct6
             "a single group is not a coalition: the assault is cancelled");
     }
 
-    [TestCase(false, 26, ExpectedResult = false, TestName = "26 attackers at the camp are not yet an assault force")]
-    [TestCase(false, 27, ExpectedResult = true, TestName = "27 attackers at the camp start the assault")]
-    [TestCase(true, 16, ExpectedResult = true, TestName = "At the one-hour deadline 16 attackers still go in")]
+    [TestCase(false, 33, ExpectedResult = false, TestName = "33 attackers at the camp are not yet an assault force")]
+    [TestCase(false, 34, ExpectedResult = true, TestName = "34 attackers at the camp start the assault")]
+    [TestCase(true, 20, ExpectedResult = true, TestName = "At the one-hour deadline 20 attackers still go in")]
     public bool TheAssaultStartsWithAViableForce(bool deadline, int attackers) =>
         RealmEventPolicy.SiegeReady(false, deadline, attackers, 0);
 }
