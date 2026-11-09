@@ -67,10 +67,9 @@ public static class AutonomousRvrPatrolPoints
 
     /// <summary>A route check is remembered this long, per zone of the start.</summary>
     public const long RouteMemoryMilliseconds = 10 * 60_000;
-    /// <summary>Time one call of <see cref="Pump"/> may spend on route checks.</summary>
-    public const double CallBudgetMilliseconds = 3;
-    /// <summary>Time all calls together may spend on route checks in one second (the checks are multi-zone, so costly).</summary>
-    public const double SecondBudgetMilliseconds = 20;
+    /// <summary>The route-check thread rests this long between two checks, and when nothing is queued.</summary>
+    public const int WorkerPauseMilliseconds = 10;
+    public const int WorkerIdleMilliseconds = 250;
     /// <summary>Requests waiting for a check; more than this are dropped and asked again at the next choice.</summary>
     public const int MaximumPending = 2_000;
 
@@ -82,8 +81,7 @@ public static class AutonomousRvrPatrolPoints
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, byte> Queued = new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<RouteRequest> Pending = new();
-    private static long _windowStart;
-    private static double _windowSpent;
+    private static System.Threading.Thread _worker;
 
     /// <summary>
     /// Owner 2026-11-09: a group patrols only the points of its zone that it has a complete route to from where it stands. The
@@ -134,35 +132,45 @@ public static class AutonomousRvrPatrolPoints
     }
 
     /// <summary>
-    /// Checks queued routes until this call has spent <see cref="CallBudgetMilliseconds"/> or the second has spent
-    /// <see cref="SecondBudgetMilliseconds"/>; the rest waits for the next call. A single check is not interrupted.
+    /// Owner 2026-11-09: the queued route checks are done on a thread of their own, never in a bot's AI turn: one multi-zone check can
+    /// last 1-3 s, and run in a turn it stalled the whole server (4 of the 6 stalls in an hour). The first call starts the thread;
+    /// the AI turns only read the answers (<see cref="ReachablePoints"/>, <see cref="AnchorReachable"/>).
     /// </summary>
     public static void Pump(IPathfindingMgr nav, long now)
     {
-        if (!nav.IsAvailable || Pending.IsEmpty)
+        if (_worker != null || !nav.IsAvailable)
             return;
         lock (Sync)
         {
-            if (now - _windowStart >= 1_000)
-            {
-                _windowStart = now;
-                _windowSpent = 0;
-            }
-            if (_windowSpent >= SecondBudgetMilliseconds)
+            if (_worker != null)
                 return;
+            _worker = new System.Threading.Thread(() => RunChecks(nav))
+            {
+                IsBackground = true, Name = "RvrRouteChecks", Priority = System.Threading.ThreadPriority.BelowNormal
+            };
+            _worker.Start();
         }
-        var clock = System.Diagnostics.Stopwatch.StartNew();
-        while (clock.Elapsed.TotalMilliseconds < CallBudgetMilliseconds && Pending.TryDequeue(out RouteRequest request))
+    }
+
+    private static void RunChecks(IPathfindingMgr nav)
+    {
+        while (true)
         {
-            bool ok = AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, request.Goal);
-            RouteCache[request.Key] = (ok, now);
+            if (!Pending.TryDequeue(out RouteRequest request))
+            {
+                System.Threading.Thread.Sleep(WorkerIdleMilliseconds);
+                continue;
+            }
+            bool ok = false;
+            try { ok = AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, request.Goal); }
+            catch (Exception exception)
+            {
+                DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints)).Warn("RVR_ROUTE_CHECK_FAILED", exception);
+            }
+            RouteCache[request.Key] = (ok, GameLoop.GameLoopTime);
             Queued.TryRemove(request.Key, out _);
-            lock (Sync)
-                if (_windowSpent + clock.Elapsed.TotalMilliseconds >= SecondBudgetMilliseconds)
-                    break;
+            System.Threading.Thread.Sleep(WorkerPauseMilliseconds);
         }
-        lock (Sync)
-            _windowSpent += clock.Elapsed.TotalMilliseconds;
     }
 
     private static bool NeedsBuild(AutonomousRvrRoamZones.PatrolZone patrolZone, long now)
