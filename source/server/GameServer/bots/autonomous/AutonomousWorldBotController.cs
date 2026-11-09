@@ -1993,6 +1993,8 @@ namespace DOL.GS
         /// <summary>Within this of its slot a party member formation-follows its leader; farther away it paths there first.</summary>
         public const int FormationFollowReach = 2_500;
 
+        private long _nextFollowRepath;
+
         private bool FollowDynamicGroupLeader(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
         {
             GameBot leader = directive.Leader;
@@ -2115,8 +2117,12 @@ namespace DOL.GS
                 // walking or standing, like companions follow their player (AutonomousGroupFormationFollow).
                 AutonomousGroupFormationFollow.Ensure(bot, leader, formationCenter, formation, tight);
             }
-            else
+            else if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, GameLoop.GameLoopTime, _nextFollowRepath))
             {
+                // Owner 2026-11-09: a member far from its slot replanned the whole route on every turn toward a point that moves with
+                // the leader (700-1,700 ms long ticks in musters). One already walking keeps its route for a few seconds; one that
+                // stands replans at once.
+                _nextFollowRepath = GameLoop.GameLoopTime + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
                 IssuePath(bot, formation, retargetWhileMoving: true);
             }
             // Owner 2026-11-02: a frontier patrol walked Emain reading "the party clears dungeon threats before
