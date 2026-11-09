@@ -67,37 +67,85 @@ public static class AutonomousRvrPatrolPoints
 
     /// <summary>A route check is remembered this long, per 2,048-unit cell of the start.</summary>
     public const long RouteMemoryMilliseconds = 10 * 60_000;
-    /// <summary>Route checks (multi-zone, so costly) made per call; the other points wait for the next call.</summary>
-    public const int RouteChecksPerCall = 6;
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort Region, int Ox, int Oy, ushort Zone, int Index), (bool Ok, long Tick)> RouteCache = new();
+    /// <summary>Time one call of <see cref="Pump"/> may spend on route checks.</summary>
+    public const double CallBudgetMilliseconds = 3;
+    /// <summary>Time all calls together may spend on route checks in one second (the checks are multi-zone, so costly).</summary>
+    public const double SecondBudgetMilliseconds = 20;
+    /// <summary>Requests waiting for a check; more than this are dropped and asked again at the next choice.</summary>
+    public const int MaximumPending = 2_000;
+
+    private readonly record struct RouteKey(ushort Region, int Ox, int Oy, ushort Zone, int Index);
+    private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start);
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, byte> Queued = new();
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<RouteRequest> Pending = new();
+    private static long _windowStart;
+    private static double _windowSpent;
 
     /// <summary>
-    /// Owner 2026-11-09: a group patrols only the points of its zone that it has a complete route to from where it stands. In
-    /// another region (the group crosses by the teleporter) the route is not checked. A point not checked yet waits for the next
-    /// call (at most <see cref="RouteChecksPerCall"/> checks per call).
+    /// Owner 2026-11-09: a group patrols only the points of its zone that it has a complete route to from where it stands. The
+    /// answers known so far are returned at once; a point with no answer yet (or an expired one) is queued, in random order, and
+    /// is offered from the next choice on, once <see cref="Pump"/> has checked it. In another region (the group crosses by the
+    /// teleporter) the route is not checked and every point is offered.
     /// </summary>
-    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, IPathfindingMgr nav, eRealm realm, ushort zone,
-        Vector3 start, long now)
+    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort zone, Vector3 start, long now)
     {
         Vector3[] points = PointsOf(region.ID, zone);
         var result = new List<(int, Vector3)>();
-        int checks = 0;
+        var missing = new List<int>();
         for (int index = 0; index < points.Length; index++)
         {
-            var key = (region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
+            var key = new RouteKey(region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
             if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
             {
                 if (known.Ok) result.Add((index, points[index]));
-                continue;
             }
-            if (checks >= RouteChecksPerCall)
-                continue;
-            checks++;
-            bool ok = AutonomousRvrRally.HasRoute(region, nav, realm, start, points[index]);
-            RouteCache[key] = (ok, now);
-            if (ok) result.Add((index, points[index]));
+            else if (!Queued.ContainsKey(key))
+                missing.Add(index);
+        }
+        // A random order, so that the first points checked are not always the first of the list.
+        foreach (int index in missing.OrderBy(_ => Random.Shared.Next()))
+        {
+            if (Pending.Count >= MaximumPending)
+                break;
+            var key = new RouteKey(region.ID, (int)start.X / 2048, (int)start.Y / 2048, zone, index);
+            if (Queued.TryAdd(key, 0))
+                Pending.Enqueue(new RouteRequest(key, region, realm, start));
         }
         return result;
+    }
+
+    /// <summary>
+    /// Checks queued routes until this call has spent <see cref="CallBudgetMilliseconds"/> or the second has spent
+    /// <see cref="SecondBudgetMilliseconds"/>; the rest waits for the next call. A single check is not interrupted.
+    /// </summary>
+    public static void Pump(IPathfindingMgr nav, long now)
+    {
+        if (!nav.IsAvailable || Pending.IsEmpty)
+            return;
+        lock (Sync)
+        {
+            if (now - _windowStart >= 1_000)
+            {
+                _windowStart = now;
+                _windowSpent = 0;
+            }
+            if (_windowSpent >= SecondBudgetMilliseconds)
+                return;
+        }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        while (clock.Elapsed.TotalMilliseconds < CallBudgetMilliseconds && Pending.TryDequeue(out RouteRequest request))
+        {
+            Vector3[] points = PointsOf(request.Key.Region, request.Key.Zone);
+            bool ok = request.Key.Index < points.Length && AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, points[request.Key.Index]);
+            RouteCache[request.Key] = (ok, now);
+            Queued.TryRemove(request.Key, out _);
+            lock (Sync)
+                if (_windowSpent + clock.Elapsed.TotalMilliseconds >= SecondBudgetMilliseconds)
+                    break;
+        }
+        lock (Sync)
+            _windowSpent += clock.Elapsed.TotalMilliseconds;
     }
 
     private static bool NeedsBuild(AutonomousRvrRoamZones.PatrolZone patrolZone, long now)

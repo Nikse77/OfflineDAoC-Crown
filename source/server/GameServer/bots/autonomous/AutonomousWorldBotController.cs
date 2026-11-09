@@ -2944,8 +2944,10 @@ namespace DOL.GS
                 foreach (AutonomousRvrRoamZones.PatrolZone patrolZone in patrolZones.Where(z => ownZone.HasValue && z == ownZone.Value))
                 {
                     string zoneName = WorldMgr.GetRegion(patrolZone.Region)?.Zones.FirstOrDefault(z => z.ID == patrolZone.Zone)?.Description ?? "frontier";
+                    // The route checks are queued and done a few milliseconds at a time (AutonomousRvrPatrolPoints.Pump).
+                    AutonomousRvrPatrolPoints.Pump(patrolNav, GameLoop.GameLoopTime);
                     List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == patrolZone.Region
-                        ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, patrolNav, bot.Realm, patrolZone.Zone,
+                        ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, patrolZone.Zone,
                             new(bot.X, bot.Y, bot.Z), GameLoop.GameLoopTime)
                         : [.. AutonomousRvrPatrolPoints.PointsOf(patrolZone.Region, patrolZone.Zone).Select((p, i) => (i, p))];
                     foreach ((int index, Vector3 point) in points)
