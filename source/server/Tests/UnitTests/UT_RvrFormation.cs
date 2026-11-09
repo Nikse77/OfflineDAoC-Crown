@@ -16,16 +16,23 @@ namespace DOL.UnitTests
         [TestCase(6, 5 * Minute, 0)]            // six waits ten minutes
         [TestCase(6, 9 * Minute + 59_999, 0)]
         [TestCase(6, 10 * Minute, 6)]
-        [TestCase(5, 10 * Minute, 0)]           // five waits twenty
-        [TestCase(5, 19 * Minute, 0)]
-        [TestCase(5, 20 * Minute, 5)]
-        [TestCase(3, 20 * Minute, 3)]           // after twenty minutes any number from two
-        [TestCase(2, 20 * Minute, 2)]
+        [TestCase(5, 10 * Minute, 0)]           // never fewer than six (owner 2026-11-09)
+        [TestCase(5, 20 * Minute, 0)]
+        [TestCase(5, 120 * Minute, 0)]
+        [TestCase(3, 20 * Minute, 0)]
+        [TestCase(2, 20 * Minute, 0)]
         [TestCase(1, 60 * Minute, 0)]           // one is not a group
         [TestCase(0, 60 * Minute, 0)]
         [TestCase(7, 60 * Minute, 7)]
         public void TheGroupStartsWithEightAndTheWaitLowersTheSize(int candidates, long waited, int expected) =>
             Assert.That(AutonomousRvrFormation.TargetSize(candidates, waited), Is.EqualTo(expected));
+
+        [TestCase(5, true)]
+        [TestCase(2, true)]
+        [TestCase(6, false)]
+        [TestCase(8, false)]
+        public void AGroupBelowSixIsDissolved(int members, bool expected) =>
+            Assert.That(AutonomousRvrFormation.BelowMinimum(members), Is.EqualTo(expected));
 
         [TestCase(false, eCharacterClass.Nightshade, true)]
         [TestCase(true, eCharacterClass.Nightshade, false)]      // in a group it is an ordinary attacker

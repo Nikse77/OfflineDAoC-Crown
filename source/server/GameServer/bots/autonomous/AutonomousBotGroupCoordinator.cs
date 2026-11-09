@@ -314,6 +314,15 @@ public static partial class AutonomousBotGroupCoordinator
                 Sessions[group] = session;
             }
 
+            // Owner 2026-11-09: an RvR group never has fewer than six members; below that it is dissolved and its members go back to
+            // wait for a new group. (A siege party formed in the field keeps its own, smaller minimum.)
+            if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(members.Length) &&
+                session.Camp?.Id.StartsWith("siege-party:", StringComparison.Ordinal) != true)
+            {
+                DissolveSmallRvrGroup(session, members);
+                return null;
+            }
+
             if (!UpdateSession(session, members))
                 return null;
             members = BotMembers(session.Group);
@@ -2824,6 +2833,11 @@ public static partial class AutonomousBotGroupCoordinator
             session.ProcessingAttendanceRemovals = false;
         }
         GameBot[] remaining = BotMembers(session.Group);
+        if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(remaining.Length))
+        {
+            DissolveSmallRvrGroup(session, remaining);
+            return;
+        }
         session.LockedSize = remaining.Length; // Do not backfill and restart the same wait.
         session.Camp = null;
         session.PreferredLevelBonus = RollPreferredLevelBonus(remaining.Length) - session.WipePenalty;
@@ -3007,6 +3021,13 @@ public static partial class AutonomousBotGroupCoordinator
             Log.Info($"AUTONOMOUS_RVR_STATE_RESET bot=\"{member.Name}\" id={member.DatabaseID} " +
                      $"reason=\"{reason}\" wasWaitingAtFrontierKeep=True");
         member.MarkAutonomousStateDirty();
+    }
+
+    private static void DissolveSmallRvrGroup(Session session, GameBot[] members)
+    {
+        FinishGroupTask(session, $"The group fell to {members.Length} members, below the minimum of {AutonomousRvrFormation.SmallestGroup}");
+        foreach (GameBot member in members)
+            AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, "The group was dissolved: fewer than six members");
     }
 
     private static void FinishGroupTask(Session session, string reason)
