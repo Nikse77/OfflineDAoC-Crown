@@ -29,6 +29,16 @@ namespace DOL.GS
             new("lifetap", 31125, "65 body damage, healing you for the same"),
             new("disease", 61028, "diseases the target for 60 seconds"),
             new("stun", 1164, "stuns the target for 9 seconds"),
+            // Owner 2026-11-10: a weapon may also carry an effect on its wielder, cast when it hits (the world has weapons with
+            // haste, ablative shields, heals and damage adds).
+            new("haste", 31148, "25% faster attacks for 60 seconds"),
+            new("heal", 31143, "heals you for 130"),
+            new("ablative 100", 31100, "an ablative shield of 100"),
+            new("thorns", 31156, "damages whoever hits you, 7.5 spirit damage per second"),
+            new("damage add", 31101, "11.3 extra damage on your hits for 30 seconds"),
+            new("endurance", 31146, "restores 20 endurance"),
+            new("regeneration", 31122, "regenerates your health"),
+            new("renewal", 31144, "heals you for 118 over 20 seconds"),
             // Owner 2026-11-10: the effects of the world's bosses too (damage up to 355), weapons only.
             new("boss heat 150", 31219, "150 heat damage"),
             new("boss heat 200", 31206, "200 heat damage"),
@@ -54,7 +64,7 @@ namespace DOL.GS
             new("ablative 100", 31100, "an ablative shield of 100"),
             new("ablative 200", 31147, "an ablative shield of 200"),
             new("heal", 31143, "heals you for 130"),
-            new("thorns", 31156, "damages whoever hits you, 7.5 per second"),
+            new("thorns", 31156, "damages whoever hits you, 7.5 spirit damage per second"),
             new("haste", 31148, "25% faster attacks for 60 seconds"),
             new("regeneration", 31122, "regenerates your health"),
             new("renewal", 31144, "heals you for 118 over 20 seconds"),

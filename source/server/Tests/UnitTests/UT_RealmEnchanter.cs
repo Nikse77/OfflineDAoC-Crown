@@ -15,7 +15,6 @@ namespace DOL.UnitTests.Gameserver
                 Assert.That(list.Select(e => e.Name).Distinct().Count(), Is.EqualTo(list.Length));
                 Assert.That(list.Select(e => e.SpellId).Distinct().Count(), Is.EqualTo(list.Length));
             }
-            Assert.That(RealmEnchanter.WeaponEffects.Select(e => e.SpellId).Intersect(RealmEnchanter.ArmorEffects.Select(e => e.SpellId)), Is.Empty);
         }
 
         [Test]
