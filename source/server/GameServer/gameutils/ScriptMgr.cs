@@ -946,8 +946,15 @@ namespace DOL.GS
                 CacheSpellHandlerConstructor(spellType);
         }
 
+        // Owner 2026-11-10: handlers the cache cannot and need not build. The teleporters create these two themselves, with the
+        // destination as a fourth argument; an abstract handler (ArmorFactorBuff) is only a base for the handlers that are built.
+        private static readonly HashSet<eSpellType> SpellHandlersCreatedDirectly = [eSpellType.UniPortal, eSpellType.UniPortalKeep];
+
         public static Func<GameLiving, Spell, SpellLine, ISpellHandler> CacheSpellHandlerConstructor(eSpellType spellType)
         {
+            if (SpellHandlersCreatedDirectly.Contains(spellType))
+                return null;
+
             Func<GameLiving, Spell, SpellLine, ISpellHandler> handlerConstructor = null;
 
             foreach (Assembly script in GameServerScripts)
@@ -955,6 +962,9 @@ namespace DOL.GS
                 foreach (Type type in script.GetTypes())
                 {
                     if (type.IsClass != true || type.GetInterface("DOL.GS.Spells.ISpellHandler") == null)
+                        continue;
+
+                    if (type.IsAbstract)
                         continue;
 
                     object[] objects = type.GetCustomAttributes(typeof(SpellHandlerAttribute), false);
