@@ -76,13 +76,10 @@ namespace DOL.GS
             var targets = new List<Target>();
             foreach (eProperty stat in stats)
             {
-                targets.Add(new Target(stat, StatCap, 15));
-                if (CapIncreaseOf(stat) is { } increase)
-                    targets.Add(new Target(increase, StatCapIncrease, 9));
+                targets.Add(new Target(stat, StatCap, 15)); // owner 2026-11-10: no cap-increase bonuses
             }
 
             targets.Add(new Target(eProperty.MaxHealth, HitsCap, 40));
-            targets.Add(new Target(eProperty.MaxHealthCapBonus, HitsCapIncrease, 50));
             if (hasPower)
                 targets.Add(new Target(eProperty.MaxMana, PowerFlatCap, 7));
             foreach (eProperty resist in Resists)

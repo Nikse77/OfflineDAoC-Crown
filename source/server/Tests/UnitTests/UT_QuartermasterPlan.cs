@@ -36,10 +36,10 @@ namespace DOL.UnitTests
         {
             var plan = Plan();
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Intelligence), Is.EqualTo(75));
-            Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.IntCapBonus), Is.EqualTo(26));
+            Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.IntCapBonus), Is.EqualTo(0)); // no cap-increase bonuses
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Constitution), Is.EqualTo(75));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxHealth), Is.EqualTo(200));
-            Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxHealthCapBonus), Is.EqualTo(200));
+            Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxHealthCapBonus), Is.EqualTo(0));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxMana), Is.EqualTo(26));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Resist_Body), Is.EqualTo(26));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Resist_Thrust), Is.EqualTo(26));
