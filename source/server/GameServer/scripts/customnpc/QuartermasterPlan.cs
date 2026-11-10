@@ -31,6 +31,7 @@ namespace DOL.GS
         public static int ResistCap => SetLevel / 2 + 1;             // 26
         public static int PowerFlatCap => SetLevel / 2 + 1;          // 26
         public static int SkillCap => SetLevel / 5 + 1;              // 11
+        public static int FocusLevel => SetLevel;                    // fifty levels of focus
 
         /// <summary>The property that raises the item cap of a stat, or null for a stat that has none.</summary>
         public static eProperty? CapIncreaseOf(eProperty stat) =>
@@ -38,12 +39,6 @@ namespace DOL.GS
                 ? eProperty.StatCapBonus_First + (stat - eProperty.Stat_First)
                 : stat == eProperty.Acuity ? eProperty.AcuCapBonus
                 : null;
-
-        /// <summary>The bonuses that raise every skill of a kind; a class uses those of the kinds it has.</summary>
-        public static readonly eProperty[] SkillBonuses =
-        [
-            eProperty.AllMagicSkills, eProperty.AllMeleeWeaponSkills, eProperty.AllDualWieldingSkills, eProperty.AllArcherySkills,
-        ];
 
         private static readonly eProperty[] Resists =
         [
@@ -53,10 +48,9 @@ namespace DOL.GS
 
         /// <summary>
         /// The targets of a class, most important first: its stats (the three it uses and the stat of its power), constitution,
-        /// dexterity and quickness, hit points, power for a class that has a pool, the nine resists and the skill bonuses.
+        /// dexterity and quickness, hit points, power for a class that has a pool, the nine resists and "all skills".
         /// </summary>
-        public static List<Target> TargetsFor(eProperty primary, eProperty secondary, eProperty tertiary, eProperty? manaStat, bool hasPower,
-            IEnumerable<eProperty> skillBonuses)
+        public static List<Target> TargetsFor(eProperty primary, eProperty secondary, eProperty tertiary, eProperty? manaStat, bool hasPower)
         {
             var stats = new List<eProperty>();
             void Add(eProperty? stat)
@@ -84,9 +78,8 @@ namespace DOL.GS
                 targets.Add(new Target(eProperty.MaxMana, PowerFlatCap, 7));
             foreach (eProperty resist in Resists)
                 targets.Add(new Target(resist, ResistCap, 7));
-            // Owner 2026-11-10: the "all skills of a kind" bonuses that concern the class (item cap 11 for each kind).
-            foreach (eProperty skills in skillBonuses)
-                targets.Add(new Target(skills, SkillCap, 4));
+            // Owner 2026-11-10: "all skills" raises every skill of the class, Stealth and Instruments too (item cap 11).
+            targets.Add(new Target(eProperty.AllSkills, SkillCap, 4));
             return targets;
         }
 

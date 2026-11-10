@@ -11,7 +11,8 @@ namespace DOL.GS
     /// wears, jewelry, a shield and the weapons the class uses, each at quality 100 with the largest bonuses the game counts at level
     /// 50 spread over the whole set (<see cref="QuartermasterPlan"/>). A weapon is chosen by kind (slash, thrust...): two of the kind
     /// at different speeds. The pieces cannot be traded or put on the Realm Exchange; they can be sold to a merchant. Only a player
-    /// buys here: gamebots and companions never talk to it.
+    /// buys here: gamebots and companions never talk to it. Owner 2026-11-10: a player of any level may buy; the items are level 50
+    /// and the server does not hold a lower level back from wearing them.
     /// </summary>
     public class RealmQuartermaster : GameNPC
     {
@@ -51,12 +52,6 @@ namespace DOL.GS
                 return false;
 
             TurnTo(player, 500);
-            if (player.Level < QuartermasterPlan.SetLevel)
-            {
-                Say(player, "I outfit only those who have reached level 50. Come back then.");
-                return true;
-            }
-
             string kinds = string.Join(", ", BuildSet(player).Where(entry => entry.Group != "armor" && entry.Group != "jewelry" &&
                 entry.Group != "shield").Select(entry => entry.Group).Distinct().Select(kind => $"[{kind}]"));
             Say(player, $"A full set for a {player.CharacterClass.Name}, made to the best this world allows, one gold a piece.\n\n" +
@@ -74,12 +69,6 @@ namespace DOL.GS
                 return false;
 
             TurnTo(player.X, player.Y);
-            if (player.Level < QuartermasterPlan.SetLevel)
-            {
-                Say(player, "I outfit only those who have reached level 50.");
-                return false;
-            }
-
             string text = (str ?? string.Empty).Trim().ToLowerInvariant();
             if (text == "armour")
                 text = "armor";
@@ -128,9 +117,8 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// The whole set of a player. The bonuses are spread over the pieces of armour and jewelry, the shield (if the class uses
-        /// one) and two weapon places (plus the instrument of a class that plays one); whichever kind of weapon is bought takes the
-        /// lines of those places. Pieces for which no model exists are left out and the bonuses go to the others.
+        /// The whole set of a player. The bonuses are spread over the pieces of armour and jewelry; the shield, weapons and
+        /// instruments carry only their own skill. Pieces for which no model exists are left out and the bonuses go to the others.
         /// </summary>
         private static List<Entry> BuildSet(GamePlayer player)
         {
@@ -148,7 +136,6 @@ namespace DOL.GS
 
             // Weapons by kind: two of the kind at the fastest and the slowest speed there is, each the best of its speed.
             var weapons = new List<(string Group, string Label, DbItemTemplate Model, int Place)>();
-            bool instrumentPlace = false;
             foreach (int itemType in WeaponItemTypes)
             {
                 foreach (IGrouping<int, DbItemTemplate> kind in Candidates(player, itemType, null)
@@ -170,8 +157,7 @@ namespace DOL.GS
                         {
                             string instrumentName = instrument.Key switch { 1 => "drum", 2 => "lute", 3 => "flute", _ => "harp" };
                             weapons.Add((instrumentName, instrumentName, instrument.OrderBy(template => template.Name).First(), 2));
-                            instrumentPlace = true;
-                        }
+                            }
                     }
                     else
                     {
@@ -182,17 +168,46 @@ namespace DOL.GS
                 }
             }
 
-            int plain = models.Count;
-            QuartermasterPlan.Line[][] plan = PlanFor(player.CharacterClass, plain + (weapons.Count > 0 ? 2 : 0) + (instrumentPlace ? 1 : 0));
+            // Owner 2026-11-10: a player wears either the weapons and shield or an instrument, so none of them can hold a bonus the
+            // set depends on: the 14 pieces of armour and jewelry hold all of it. The weapons carry only the skill of their kind.
+            ICharacterClass cls = player.CharacterClass;
+            var fixedModels = models.Where(entry => entry.Group is "armor" or "jewelry").ToList();
+            QuartermasterPlan.Line[][] plan = PlanFor(cls, fixedModels.Count);
             var set = new List<Entry>();
-            for (int i = 0; i < plain; i++)
-                set.Add(new Entry(models[i].Group, models[i].Label, Make(models[i].Model, plan[i])));
+            for (int i = 0; i < fixedModels.Count; i++)
+                set.Add(new Entry(fixedModels[i].Group, fixedModels[i].Label, Make(fixedModels[i].Model, plan[i])));
+            foreach (var entry in models.Where(entry => entry.Group == "shield"))
+                set.Add(new Entry(entry.Group, entry.Label, Make(entry.Model, [])));
             foreach ((string group, string label, DbItemTemplate model, int place) in weapons)
-            {
-                int index = place == 2 ? plain + 2 : plain + place;
-                set.Add(new Entry(group, label, Make(model, plan[index])));
-            }
+                set.Add(new Entry(group, label, Make(model, WeaponLines(cls, model))));
             return set;
+        }
+
+        /// <summary>
+        /// The bonuses a weapon carries: the skill of its kind (+11), the instruments skill on an instrument, and fifty levels of focus
+        /// on every line on the staff of a list caster (as the bots' staffs have).
+        /// </summary>
+        public static List<QuartermasterPlan.Line> WeaponLines(ICharacterClass cls, DbItemTemplate model)
+        {
+            var lines = new List<QuartermasterPlan.Line>();
+            switch ((eObjectType)model.Object_Type)
+            {
+                case eObjectType.Instrument:
+                    lines.Add(new(eProperty.Skill_Instruments, QuartermasterPlan.SkillCap));
+                    break;
+                case eObjectType.Staff:
+                    if (cls.ClassType == eClassType.ListCaster && cls.IsFocusCaster)
+                        lines.Add(new(eProperty.AllFocusLevels, QuartermasterPlan.FocusLevel));
+                    lines.Add(new(eProperty.AllMeleeWeaponSkills, QuartermasterPlan.SkillCap));
+                    break;
+                case eObjectType.Longbow or eObjectType.Fired or eObjectType.Crossbow or eObjectType.CompositeBow or eObjectType.RecurvedBow:
+                    lines.Add(new(eProperty.AllArcherySkills, QuartermasterPlan.SkillCap));
+                    break;
+                default:
+                    lines.Add(new(eProperty.AllMeleeWeaponSkills, QuartermasterPlan.SkillCap));
+                    break;
+            }
+            return lines;
         }
 
         private static string KindName(eObjectType kind) => kind switch
@@ -211,7 +226,7 @@ namespace DOL.GS
         /// <summary>Whether the class has a power pool: it has a stat of power, or it is a caster whose power has none (the Vampiir).</summary>
         public static bool UsesPower(ICharacterClass cls) => cls.ManaStat != eStat.UNDEFINED || cls.ClassType != eClassType.PureTank;
 
-        /// <summary>The bonuses of the pieces of a set of <paramref name="pieces"/> pieces for a class.</summary>
+        /// <summary>The bonuses of the <paramref name="pieces"/> fixed pieces (armour and jewelry) of a set for a class.</summary>
         public static QuartermasterPlan.Line[][] PlanFor(ICharacterClass cls, int pieces)
         {
             // Owner 2026-11-10: the server adds Acuity to the stat of power under the same cap, so a class affected by Acuity gets
@@ -230,31 +245,8 @@ namespace DOL.GS
                     tertiary = tertiary == manaStat ? eProperty.Acuity : tertiary;
                 }
             }
-            var targets = QuartermasterPlan.TargetsFor(primary, secondary, tertiary,
-                mana, UsesPower(cls), SkillBonusesOf(cls));
+            var targets = QuartermasterPlan.TargetsFor(primary, secondary, tertiary, mana, UsesPower(cls));
             return QuartermasterPlan.Distribute(targets, pieces).Select(piece => piece.ToArray()).ToArray();
-        }
-
-        /// <summary>
-        /// The "all skills" bonuses a class can use, from the specializations it has: magic, melee weapons (not for a pure caster),
-        /// dual wield and archery.
-        /// </summary>
-        public static List<eProperty> SkillBonusesOf(ICharacterClass cls)
-        {
-            var kinds = new HashSet<eProperty>();
-            foreach (Specialization spec in SkillBase.GetSpecializationCareer(cls.ID).Keys)
-            {
-                eProperty skill = SkillBase.SpecToSkill(spec.KeyName);
-                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillMagical))
-                    kinds.Add(eProperty.AllMagicSkills);
-                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillMeleeWeapon) && cls.ClassType != eClassType.ListCaster)
-                    kinds.Add(eProperty.AllMeleeWeaponSkills);
-                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillDualWield))
-                    kinds.Add(eProperty.AllDualWieldingSkills);
-                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillArchery))
-                    kinds.Add(eProperty.AllArcherySkills);
-            }
-            return QuartermasterPlan.SkillBonuses.Where(kinds.Contains).ToList();
         }
 
         /// <summary>

@@ -10,7 +10,7 @@ namespace DOL.UnitTests
     {
         private static QuartermasterPlan.Line[][] Plan(eProperty? mana = eProperty.Intelligence, bool power = true)
         {
-            var targets = QuartermasterPlan.TargetsFor(eProperty.Intelligence, eProperty.Constitution, eProperty.Dexterity, mana, power, QuartermasterPlan.SkillBonuses);
+            var targets = QuartermasterPlan.TargetsFor(eProperty.Intelligence, eProperty.Constitution, eProperty.Dexterity, mana, power);
             return QuartermasterPlan.Distribute(targets, 14).Select(piece => piece.ToArray()).ToArray();
         }
 
@@ -43,8 +43,7 @@ namespace DOL.UnitTests
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxMana), Is.EqualTo(26));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Resist_Body), Is.EqualTo(26));
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.Resist_Thrust), Is.EqualTo(26));
-            foreach (eProperty skills in QuartermasterPlan.SkillBonuses)
-                Assert.That(QuartermasterPlan.TotalOf(plan, skills), Is.EqualTo(11));
+            Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.AllSkills), Is.EqualTo(11));
         }
 
         [Test]
@@ -52,6 +51,24 @@ namespace DOL.UnitTests
         {
             var plan = Plan(null, false);
             Assert.That(QuartermasterPlan.TotalOf(plan, eProperty.MaxMana), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void TheStaffOfAFocusCasterHasFiftyLevelsOfFocus()
+        {
+            var staff = new DOL.Database.DbItemTemplate { Object_Type = (int)eObjectType.Staff };
+            var lines = RealmQuartermaster.WeaponLines(new DOL.GS.PlayerClass.ClassWizard(), staff);
+            Assert.That(lines, Does.Contain(new QuartermasterPlan.Line(eProperty.AllFocusLevels, 50)));
+        }
+
+        [Test]
+        public void AnInstrumentHasTheInstrumentsSkillAndASwordTheMeleeOne()
+        {
+            var instrument = new DOL.Database.DbItemTemplate { Object_Type = (int)eObjectType.Instrument };
+            var sword = new DOL.Database.DbItemTemplate { Object_Type = (int)eObjectType.SlashingWeapon };
+            var minstrel = new DOL.GS.PlayerClass.ClassMinstrel();
+            Assert.That(RealmQuartermaster.WeaponLines(minstrel, instrument), Does.Contain(new QuartermasterPlan.Line(eProperty.Skill_Instruments, 11)));
+            Assert.That(RealmQuartermaster.WeaponLines(minstrel, sword), Does.Contain(new QuartermasterPlan.Line(eProperty.AllMeleeWeaponSkills, 11)));
         }
 
         [Test]
