@@ -333,7 +333,7 @@ public static partial class AutonomousRvrEventLayer
             // Anything but a patrol (a defense, an assault, a hunt, nothing) interrupts it: the held point is forgotten.
             if (force?.GroupId != null && (plan == null || plan.Intent != Intent.Roam))
                 PatrolHeld.Remove(force.GroupId);
-            // Owner 2026-11-01: after its thirty minutes of patrol the force chose; an event ends the lock, a patrol renews it.
+            // Owner 2026-11-01: after its patrol (20 to 45 minutes) the force chose; an event ends the lock, a patrol renews it.
             if (patrolOver && plan != null)
                 AutonomousRvrPatrolLock.ChoiceMade(force.GroupId, nowTick, plan.IsSharedEvent);
             // Owner 2026-11-01: a defense interrupts the patrol; the lock is released and a new thirty-minute patrol starts once
@@ -460,7 +460,7 @@ public static partial class AutonomousRvrEventLayer
             if (committed != null)
                 return committed;
 
-            // Owner 2026-11-01: a group begins with thirty minutes of patrol and patrols at least thirty between one objective and
+            // Owner 2026-11-01: a group begins with a patrol (owner 2026-11-10: 20 to 45 minutes, drawn for each) and patrols as long between one objective and
             // the next; the patrol may be broken to defend but never to attack, so an assault or a hunt waits for it to run out.
             // A player's attack or a forced siege (Forced, DefenseReaction) is not held back.
             bool patrolLocked = SiegeScheduling && !Events.Values.Any(entry => entry.Forced || entry.DefenseReaction) &&
@@ -598,7 +598,7 @@ public static partial class AutonomousRvrEventLayer
 
             bool siegeCapable = MayOpenAssault(force);
             // Owner 2026-10-31 (step 4 of the RvR plan): no more roll to open a siege. A capable force first retakes a keep of its own
-            // frontier that another realm holds; with all of them held, and forty minutes after the end of the realm's last conquest attempt, it
+            // frontier that another realm holds; with all of them held, and after the realm's conquest gap (25 to 70 minutes, drawn at the end of each attempt), it
             // goes to conquer a keep in one of the other two frontiers (AutonomousRvrCampaign).
             LiveObjective assault = null;
             bool conquest = false;
@@ -960,7 +960,7 @@ public static partial class AutonomousRvrEventLayer
     public const long DefenseMusterExtensionMilliseconds = 4 * 60_000;
     /// <summary>A player's attack: the defenders gather (80% of the force, at most ten minutes), then march in together.</summary>
     public const long PlayerDefenseMusterMilliseconds = 10 * 60_000;
-    /// <summary>The losing realm musters (80% of its army, at most ten minutes) for its one retake attempt, then fights for 30.</summary>
+    /// <summary>The losing realm musters (80% of its army, at most five minutes) for its one retake attempt, then fights for 30.</summary>
     public const long RetakeMusterMilliseconds = 5 * 60_000;
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 

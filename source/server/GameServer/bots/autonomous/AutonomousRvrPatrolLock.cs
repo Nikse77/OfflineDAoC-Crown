@@ -4,9 +4,11 @@ using System.Collections.Concurrent;
 namespace DOL.GS;
 
 /// <summary>
-/// Owner 2026-11-01: an RvR group begins with thirty minutes of patrol; after that it may retake or conquer a keep, join a defense or
-/// hunt, and when that is over it patrols again for at least thirty minutes before it changes objective once more, and so on until its
-/// tenure ends. A patrol that was chosen again after the thirty minutes also lasts thirty.
+/// Owner 2026-11-01: an RvR group begins with a patrol; after that it may retake or conquer a keep, join a defense or
+/// hunt, and when that is over it patrols again before it changes objective once more, and so on until its
+/// tenure ends. A patrol that was chosen again after the first also lasts as long.
+/// Owner 2026-11-10: every patrol lasts a random time between MinimumMilliseconds and MaximumMilliseconds (it was thirty minutes for all).
+/// A force with no patrol zone is not held by it (see AutonomousRvrEventLayer.PatrolHolds).
 /// Owner 2026-11-01: a patrol may be interrupted to defend (the realm's own keep under assault, a defense response already running), never
 /// to attack: an assault or a hunt waits for the patrol to run out.
 /// </summary>
@@ -44,7 +46,7 @@ public static class AutonomousRvrPatrolLock
         return nowTick < until;
     }
 
-    /// <summary>The thirty minutes are over and the force is free to choose another objective.</summary>
+    /// <summary>The patrol is over and the force is free to choose another objective.</summary>
     public static bool Expired(string forceId, long nowTick) =>
         !string.IsNullOrEmpty(forceId) && Until.TryGetValue(forceId, out long until) && until <= nowTick;
 

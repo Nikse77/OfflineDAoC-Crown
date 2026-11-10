@@ -10,13 +10,14 @@ namespace DOL.GS;
 /// urgent (a defense, an own relic, a siege of its realm already running; those are the event layer's business).
 /// First it retakes a keep of its own frontier that another realm holds. Only when it holds all its own frontier's keeps may it
 /// go to conquer a keep of another realm: in one of the other two frontiers, chosen at random, the keep nearest to the
-/// realm's entry (portal) keep there, and at least forty minutes after the end of the realm's previous conquest attempt.
+/// realm's entry (portal) keep there, and after a gap that follows the end of the realm's previous conquest attempt (owner 2026-11-10: a
+/// random 25 to 70 minutes drawn at the end of each attempt, it was forty for all).
 /// The rest is patrol. This replaces the once-a-minute roll that opened sieges at random.
 /// </summary>
 public static class AutonomousRvrCampaign
 {
     /// <summary>Owner 2026-10-31: at least this long between one conquest attempt of a realm and the next.
-    /// Owner 2026-11-01: forty minutes, counted from the end of the previous attempt (not from its start).</summary>
+    /// Owner 2026-11-01: counted from the end of the previous attempt (not from its start); forty minutes until a realm has drawn its own gap.</summary>
     public const long ConquestGapMilliseconds = 40 * 60_000;
 
     /// <summary>Owner 2026-11-10: the gap is no longer forty minutes for everybody: after each attempt the realm draws its next gap
