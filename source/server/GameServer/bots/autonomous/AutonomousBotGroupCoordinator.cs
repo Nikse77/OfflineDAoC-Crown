@@ -2010,6 +2010,12 @@ public static partial class AutonomousBotGroupCoordinator
             if (leader.Realm == eRealm.Midgard)
                 compatible = AtMostOneBonedancer(leader, compatible, compatiblePool, rolledSize - 1);
 
+            // Owner 2026-11-09: an RvR group has at least six members. The one-Bonedancer rule can leave a Midgard group with two or
+            // three (a pool of waiting bots that is mostly Bonedancers): such a group is not formed - it was formed and dissolved at
+            // once, the same bots again and again (392 groups in 6 hours) - and its bots keep waiting.
+            if (objectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(compatible.Length + 1))
+                continue;
+
             static GameBot[] AtMostOneBonedancer(GameBot leader, GameBot[] candidates, GameBot[] pool, int wanted)
             {
                 bool taken = IsBonedancer(leader);
