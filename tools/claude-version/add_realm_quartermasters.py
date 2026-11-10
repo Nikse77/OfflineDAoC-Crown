@@ -1,6 +1,7 @@
 """Owner 2026-11-10: puts a Realm Quartermaster (DOL.GS.RealmQuartermaster, sells a level 50 set for the player's class, one gold a
-piece) beside the trainer of each capital: Camelot (region 10), Jordheim (101) and Tir na Nog (201). Each is a copy of the
-trainer's row with its own name and guild, standing STEP units to the east of the trainer.
+piece) in each capital: Camelot (region 10), Jordheim (101) and Tir na Nog (201). Each is a copy of the trainer's row with its
+own name and guild. In Jordheim and Tir na Nog it stands STEP units east of the trainer; in Camelot (owner 2026-11-10, the first
+spot was inside a wall) it stands 150 units east of Lord Fusin, in line with him and the Master of Looks.
 
     python -I add_realm_quartermasters.py            (server must be stopped)
     python -I add_realm_quartermasters.py restore    (removes the rows it added)
@@ -20,8 +21,9 @@ if not os.path.exists(DB):
 BACKUP = os.path.join(os.path.dirname(DB), 'add_realm_quartermasters.backup.json')
 CLASS = 'DOL.GS.RealmQuartermaster'
 STEP = 120
-# (region, name of the trainer to stand beside)
-CAPITALS = [(10, 'Albion Trainer'), (101, 'Midgard Trainer'), (201, 'Hibernia Trainer')]
+# (region, trainer whose row is copied, NPC to stand beside, units east of it)
+CAPITALS = [(10, 'Albion Trainer', 'Lord Fusin', 150), (101, 'Midgard Trainer', 'Midgard Trainer', STEP),
+            (201, 'Hibernia Trainer', 'Hibernia Trainer', STEP)]
 
 
 def main():
@@ -39,13 +41,15 @@ def main():
         sys.exit('Already there.')
     cols = [r[1] for r in con.execute('PRAGMA table_info(Mob)')]
     rows = []
-    for region, trainer_name in CAPITALS:
+    for region, trainer_name, anchor_name, step in CAPITALS:
         trainer = con.execute('SELECT * FROM Mob WHERE Name=? AND Region=?', (trainer_name, region)).fetchone()
-        if trainer is None:
-            sys.exit(f'{trainer_name} of region {region} not found.')
+        anchor = con.execute('SELECT * FROM Mob WHERE Name=? AND Region=?', (anchor_name, region)).fetchone()
+        if trainer is None or anchor is None:
+            sys.exit(f'{trainer_name} or {anchor_name} of region {region} not found.')
         row = dict(zip(cols, trainer))
-        row.update(ClassType=CLASS, Name='Realm Quartermaster', Guild='Level 50 Equipment', X=row['X'] + STEP,
-                   Mob_ID=str(uuid.uuid4()), LastTimeRowUpdated='2026-11-10 00:00:00')
+        spot = dict(zip(cols, anchor))
+        row.update(ClassType=CLASS, Name='Realm Quartermaster', Guild='Level 50 Equipment', X=spot['X'] + step, Y=spot['Y'],
+                   Z=spot['Z'], Heading=spot['Heading'], Mob_ID=str(uuid.uuid4()), LastTimeRowUpdated='2026-11-10 00:00:00')
         rows.append(row)
     with con:
         for row in rows:
