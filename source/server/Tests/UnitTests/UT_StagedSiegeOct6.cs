@@ -1,5 +1,7 @@
 using System;
+using System.Collections;
 using System.Linq;
+using System.Reflection;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -41,6 +43,46 @@ public class UT_StagedSiegeOct6
             moment += extension + 1;
         }
         return moment;
+    }
+
+    [Test]
+    public void ARetakeAfterAPlayersCaptureMustersFiveMinutesPlusFiveExtensionsOfFive()
+    {
+        // Owner 2026-11-10: 5+5+5+5+5+5. The realm that lost a keep to a player waits for its army up to thirty minutes, then marches with who is there.
+        const long minute = 60_000;
+        const long start = 5_000_000;
+        string id = Guid.NewGuid().ToString();
+        var layer = typeof(AutonomousRvrEventLayer);
+        Type type = layer.GetNestedType("ActiveEvent", BindingFlags.NonPublic);
+        object lost = Activator.CreateInstance(type, true);
+        void Set(object target, string field, object value) => type.GetField(field).SetValue(target, value);
+        object Get(object target, string field) => type.GetField(field).GetValue(target);
+        Set(lost, "TargetId", id);
+        Set(lost, "Target", new AutonomousRvrEventLayer.LiveObjective(id, "Retake keep", AutonomousRvrEventLayer.Intent.AssaultKeep,
+            eRealm.Albion, 100, 100, 100, 0, false, 0, 0, 2, 2));
+        Set(lost, "AttackerRealm", eRealm.Albion);
+        Set(lost, "DefenderRealm", eRealm.Midgard);
+        Set(lost, "RelicKeep", false);
+        Set(lost, "ExpiresTick", start + 1_000 * minute);
+        Set(lost, "DefenseReaction", true);
+        var events = (IDictionary)layer.GetField("Events", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
+        events[id] = lost;
+
+        AutonomousRvrEventLayer.EndTarget(id, start, eRealm.Albion);   // a player took the keep: Midgard retakes it
+        object retake = events[id];
+        Assert.That((bool)Get(retake, "Retake"), Is.True);
+        Assert.That((long)Get(retake, "MusterDeadlineTick"), Is.EqualTo(start + 5 * minute));
+        for (int extension = 1; extension <= 5; extension++)
+        {
+            long moment = (long)Get(retake, "MusterDeadlineTick") + 1;
+            AutonomousRvrEventLayer.GetRallyOrder("nobody", eRealm.Midgard, moment);
+            Assert.That((int)Get(retake, "MusterExtensions"), Is.EqualTo(extension));
+            Assert.That((long)Get(retake, "MusterDeadlineTick"), Is.EqualTo(moment + 5 * minute));
+            Assert.That((bool)Get(retake, "Marching"), Is.False, "still mustering");
+        }
+        AutonomousRvrEventLayer.GetRallyOrder("nobody", eRealm.Midgard, (long)Get(retake, "MusterDeadlineTick") + 1);
+        Assert.That((int)Get(retake, "MusterExtensions"), Is.EqualTo(5), "no sixth extension");
+        Assert.That((bool)Get(retake, "Marching"), Is.True, "after the fifth extension the retake marches with who is there");
     }
 
     [Test]

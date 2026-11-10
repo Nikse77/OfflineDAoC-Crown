@@ -967,8 +967,11 @@ public static partial class AutonomousRvrEventLayer
     public const long DefenseMusterExtensionMilliseconds = 4 * 60_000;
     /// <summary>A player's attack: the defenders gather (80% of the force, at most ten minutes), then march in together.</summary>
     public const long PlayerDefenseMusterMilliseconds = 10 * 60_000;
-    /// <summary>The losing realm musters (80% of its army, at most five minutes) for its one retake attempt, then fights for 30.</summary>
+    /// <summary>The losing realm musters (80% of its army; owner 2026-11-10: 5 minutes plus up to five extensions of 5) for its one retake attempt, then fights for 30.</summary>
     public const long RetakeMusterMilliseconds = 5 * 60_000;
+    /// <summary>Owner 2026-11-10: the muster of a retake is 5 minutes and, while it is still thin, up to five extensions of 5 minutes (30 in all).</summary>
+    public const long RetakeMusterExtensionMilliseconds = 5 * 60_000;
+    public const int RetakeMusterExtensions = 5;
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 
     /// <summary>
@@ -1684,9 +1687,12 @@ public static partial class AutonomousRvrEventLayer
             // road (medallions, frontier teleporter); too few to ever start the battle. A thin muster waits
             // once more, ten minutes, for the army that is genuinely on its way.
             int gathered = active.Mustered.Count;
-            bool mayExtend = active.RelicKeep ? active.MusterExtensions < RelicMusterExtensions : active.MusterExtensions < MusterExtensionsMilliseconds.Length;
-            long extension = active.RelicKeep ? RelicMusterExtensionMilliseconds : mayExtend ? MusterExtensionsMilliseconds[active.MusterExtensions] : 0;
-            if (!active.Retake && mayExtend && (gathered < RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true) || !MusterViable(active)))
+            // Owner 2026-11-10: the retake after a player's capture also waits for its army, up to five extensions of five minutes.
+            bool mayExtend = active.Retake ? active.MusterExtensions < RetakeMusterExtensions :
+                active.RelicKeep ? active.MusterExtensions < RelicMusterExtensions : active.MusterExtensions < MusterExtensionsMilliseconds.Length;
+            long extension = active.Retake ? RetakeMusterExtensionMilliseconds :
+                active.RelicKeep ? RelicMusterExtensionMilliseconds : mayExtend ? MusterExtensionsMilliseconds[active.MusterExtensions] : 0;
+            if (mayExtend && (gathered < RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true) || !MusterViable(active)))
             {
                 active.MusterExtended = true;
                 active.MusterExtensions++;

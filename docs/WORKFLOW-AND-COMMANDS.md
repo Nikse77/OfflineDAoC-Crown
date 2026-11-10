@@ -451,7 +451,7 @@ cancelled and the parties go back to patrol; the march is led by the leader of t
 group leaders follow it and members follow their own leader; each attacking group takes its own block at the siege camp; a group
 wiped out in a siege goes back to patrol; defense and the third realm have no coalition: each group chooses alone, the defenders
 gather at a friendly keep and march together, each group behind its own leader; conquest of another frontier waits
-25 to 70 minutes (drawn per realm) after the end of the previous attempt, and a realm opens no assault within 20 minutes of another realm's opening; a keep can be attacked again 5 minutes after its siege ended, and the retake after a player captured a keep musters 5 minutes; a party changes frontier on foot behind its leader to the realm's border keep and
+25 to 70 minutes (drawn per realm) after the end of the previous attempt, and a realm opens no assault within 20 minutes of another realm's opening; a keep can be attacked again 5 minutes after its siege ended, and the retake after a player captured a keep musters 5 minutes plus up to five extensions of 5 (`RVR_MUSTER_EXTENDED`) and then marches with who is there; a party changes frontier on foot behind its leader to the realm's border keep and
 through the portal.
 | `BG_KEEP_STATUS` | every 5 minutes per battleground, the central keep's state |
 | `AUTONOMOUS_DEATH_ROUTE_REPLAN`, `AUTONOMOUS_ROUTE_THREAT` | PvE bots re-planning after deaths / choosing to pull or avoid |
