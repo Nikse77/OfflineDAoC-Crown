@@ -15,6 +15,9 @@ namespace DOL.GS
     /// </summary>
     public class RealmQuartermaster : GameNPC
     {
+        /// <summary>Put before the name of the model a piece is made from.</summary>
+        public const string NamePrefix = "Quartermaster's ";
+
         /// <summary>The price of one piece: one gold.</summary>
         public static long PiecePrice => Money.GetMoney(0, 0, 1, 0, 0);
 
@@ -303,6 +306,7 @@ namespace DOL.GS
         {
             var unique = new DbItemUnique(model)
             {
+                Name = NamePrefix + model.Name, // owner 2026-11-10: a piece of the Quartermaster is told at a glance
                 Quality = 100,
                 Level = QuartermasterPlan.SetLevel,
                 BonusLevel = QuartermasterPlan.SetLevel,
