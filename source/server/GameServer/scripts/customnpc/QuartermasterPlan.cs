@@ -80,6 +80,9 @@ namespace DOL.GS
                 targets.Add(new Target(resist, ResistCap, 7));
             // Owner 2026-11-10: "all skills" raises every skill of the class, Stealth and Instruments too (item cap 11).
             targets.Add(new Target(eProperty.AllSkills, SkillCap, 4));
+            // Owner 2026-11-10: strength for every class that does not use it, as much as fits (last, so nothing else gives way).
+            if (!stats.Contains(eProperty.Strength))
+                targets.Add(new Target(eProperty.Strength, StatCap, 15));
             return targets;
         }
 

@@ -199,6 +199,7 @@ namespace DOL.GS
                     if (cls.ClassType == eClassType.ListCaster && cls.IsFocusCaster)
                         lines.Add(new(eProperty.AllFocusLevels, QuartermasterPlan.FocusLevel));
                     lines.Add(new(eProperty.AllMeleeWeaponSkills, QuartermasterPlan.SkillCap));
+                    lines.Add(new(eProperty.Strength, QuartermasterPlan.StatCap)); // owner 2026-11-10: every staff
                     break;
                 case eObjectType.Longbow or eObjectType.Fired or eObjectType.Crossbow or eObjectType.CompositeBow or eObjectType.RecurvedBow:
                     lines.Add(new(eProperty.AllArcherySkills, QuartermasterPlan.SkillCap));
