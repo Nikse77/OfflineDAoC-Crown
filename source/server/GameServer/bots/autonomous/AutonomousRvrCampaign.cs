@@ -19,17 +19,37 @@ public static class AutonomousRvrCampaign
     /// Owner 2026-11-01: forty minutes, counted from the end of the previous attempt (not from its start).</summary>
     public const long ConquestGapMilliseconds = 40 * 60_000;
 
+    /// <summary>Owner 2026-11-10: the gap is no longer forty minutes for everybody: after each attempt the realm draws its next gap
+    /// between these two (25 to 70 minutes), so the three realms do not conquer in step.</summary>
+    public const long ConquestGapMinimumMilliseconds = 25 * 60_000;
+    public const long ConquestGapMaximumMilliseconds = 70 * 60_000;
+
+    /// <summary>The draw in [0, 1) that sets a realm's next gap; tests replace it.</summary>
+    public static Func<double> Roll = () => Random.Shared.NextDouble();
+
     private static readonly ConcurrentDictionary<eRealm, long> LastConquest = new();
+    private static readonly ConcurrentDictionary<eRealm, long> Gap = new();
+
+    /// <summary>The gap this realm waits after its last attempt (the old forty minutes until it has drawn one).</summary>
+    public static long GapFor(eRealm realm) => Gap.TryGetValue(realm, out long gap) ? gap : ConquestGapMilliseconds;
 
     /// <summary>The frontier map of a realm: Albion 1, Midgard 100, Hibernia 200.</summary>
     public static ushort HomeRegion(eRealm realm) => RealmRaidNeutralEvents.HomeRegion(realm);
 
-    public static bool ConquestGapElapsed(long? lastAttemptTick, long nowTick) =>
-        lastAttemptTick is not { } last || nowTick - last >= ConquestGapMilliseconds;
+    public static bool ConquestGapElapsed(long? lastAttemptTick, long nowTick, long gapMilliseconds = ConquestGapMilliseconds) =>
+        lastAttemptTick is not { } last || nowTick - last >= gapMilliseconds;
 
     public static long? LastConquestTick(eRealm realm) => LastConquest.TryGetValue(realm, out long tick) ? tick : null;
 
-    public static void RecordConquest(eRealm realm, long nowTick) => LastConquest[realm] = nowTick;
+    public static void RecordConquest(eRealm realm, long nowTick)
+    {
+        LastConquest[realm] = nowTick;
+        long gap = ConquestGapMinimumMilliseconds +
+                   (long)(Math.Clamp(Roll(), 0d, 1d) * (ConquestGapMaximumMilliseconds - ConquestGapMinimumMilliseconds));
+        Gap[realm] = gap;
+        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrCampaign));
+        if (log.IsInfoEnabled) log.Info($"RVR_CONQUEST_GAP_ROLL realm={realm} waitMinutes={gap / 60_000}");
+    }
 
     /// <summary>
     /// The keep a force opens an assault on, or null: a retake of its own frontier first (<paramref name="conquest"/> false), else,
@@ -48,7 +68,7 @@ public static class AutonomousRvrCampaign
         AutonomousRvrEventLayer.LiveObjective[] retake = assaultable.Where(objective => objective.RegionId == home).ToArray();
         if (retake.Length > 0)
             return retake[random.Next(retake.Length)];
-        if (homeLost || !ConquestGapElapsed(lastConquestTick, nowTick))
+        if (homeLost || !ConquestGapElapsed(lastConquestTick, nowTick, GapFor(realm)))
             return null;
 
         ushort[] others = new ushort[] { 1, 100, 200 }.Where(region => region != home)

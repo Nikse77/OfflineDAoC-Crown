@@ -122,6 +122,30 @@ namespace DOL.GS.Tests
             Assert.That(plan?.Intent, Is.Not.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep));
         }
 
+        [Test]
+        public void ARealmOpensNoAssaultWithinTwentyMinutesOfAnotherRealmsOpening()
+        {
+            AutonomousRvrEventLayer.StagedAssault = true;
+            // Owner 2026-11-10: the realms do not start together; the second opening waits twenty minutes after the first.
+            const long minute = 60_000;
+            var objectives = new[] { Keep("keep-home", eRealm.Hibernia, 1), Keep("keep-mid", eRealm.Albion, 100) };
+            const long start = 1_000;
+            long over = start + AutonomousRvrPatrolLock.MinimumMilliseconds;
+            var albion = new AutonomousRvrEventLayer.Force("albion-open", eRealm.Albion, 8, 50, 2);
+            var tooSoon = new AutonomousRvrEventLayer.Force("midgard-early", eRealm.Midgard, 8, 50, 2);
+            var onTime = new AutonomousRvrEventLayer.Force("midgard-late", eRealm.Midgard, 8, 50, 2);
+            foreach (var force in new[] { albion, tooSoon, onTime })
+                Assert.That(AutonomousRvrPatrolLock.Holds(force.GroupId, start), Is.True);
+
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(albion, objectives, over, 0)?.TargetId, Is.EqualTo("keep-home"));
+
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(tooSoon, objectives, over + 19 * minute, 0)?.Intent,
+                Is.Not.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep), "nineteen minutes after the other realm's opening");
+            var opened = AutonomousRvrEventLayer.ChooseOrJoin(onTime, objectives, over + 20 * minute, 0);
+            Assert.That(opened?.Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep));
+            Assert.That(opened.TargetId, Is.EqualTo("keep-mid"));
+        }
+
         private static AutonomousRvrEventLayer.LiveObjective Point(string id, int x, int y) =>
             new(id, id, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, 1000, x, y, 0, false, 0, 0, 0, 0);
 

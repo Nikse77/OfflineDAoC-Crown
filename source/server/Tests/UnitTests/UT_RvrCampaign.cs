@@ -19,8 +19,26 @@ namespace DOL.UnitTests
         [TestCase(0L, 40 * Minute - 1, false)]
         [TestCase(0L, 40 * Minute, true)]
         [TestCase(1_000L, 41 * Minute, true)]
-        public void TheConquestGapIsFortyMinutesFromTheEndOfTheAttempt(long? last, long now, bool expected) =>
+        public void TheDefaultConquestGapIsFortyMinutesFromTheEndOfTheAttempt(long? last, long now, bool expected) =>
             Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(last, now), Is.EqualTo(expected));
+
+        [Test]
+        public void EachAttemptDrawsTheNextGapBetweenTwentyFiveAndSeventyMinutes()
+        {
+            try
+            {
+                AutonomousRvrCampaign.Roll = () => 0d;
+                AutonomousRvrCampaign.RecordConquest(eRealm.Albion, 0);
+                Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Albion), Is.EqualTo(25 * Minute));
+                AutonomousRvrCampaign.Roll = () => 0.5;
+                AutonomousRvrCampaign.RecordConquest(eRealm.Hibernia, 0);
+                Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Hibernia), Is.EqualTo(47 * Minute + 30_000));
+                Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Albion), Is.EqualTo(25 * Minute), "each realm keeps its own draw");
+                Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(0, 25 * Minute - 1, AutonomousRvrCampaign.GapFor(eRealm.Albion)), Is.False);
+                Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(0, 25 * Minute, AutonomousRvrCampaign.GapFor(eRealm.Albion)), Is.True);
+            }
+            finally { AutonomousRvrCampaign.Roll = () => Random.Shared.NextDouble(); }
+        }
 
         [Test]
         public void TheHomeFrontiersAreAlbion1Midgard100Hibernia200()
@@ -59,8 +77,13 @@ namespace DOL.UnitTests
             var assaultable = new[] { Keep("far", 100, 900, 900), Keep("near", 100, 110, 100), Keep("middle", 100, 400, 400) };
             Func<ushort, (int X, int Y)?> entry = region => region == 100 ? (100, 100) : null;
 
-            var tooSoon = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, 39 * Minute, entry, new Random(1), out bool early);
-            var later = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, 40 * Minute, entry, new Random(1), out bool conquest);
+            AutonomousRvrCampaign.Roll = () => 1d;
+            AutonomousRvrCampaign.RecordConquest(eRealm.Albion, 0);
+            AutonomousRvrCampaign.Roll = () => Random.Shared.NextDouble();
+            long gap = AutonomousRvrCampaign.GapFor(eRealm.Albion);
+            Assert.That(gap, Is.EqualTo(70 * Minute));
+            var tooSoon = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, gap - 1, entry, new Random(1), out bool early);
+            var later = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, gap, entry, new Random(1), out bool conquest);
 
             Assert.That(tooSoon, Is.Null);
             Assert.That(early, Is.False);

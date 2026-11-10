@@ -31,7 +31,15 @@ public static partial class AutonomousRvrEventLayer
     /// </summary>
     public const long RepelMilliseconds = 10 * 60_000;
     public const long StragglerTimeoutMilliseconds = 8 * 60_000L;
-    public const long TargetCooldownMilliseconds = 12 * 60_000;
+    /// <summary>Owner 2026-11-10: five minutes (it was twelve) before a keep can be the target of another siege.</summary>
+    public const long TargetCooldownMilliseconds = 5 * 60_000;
+    /// <summary>Owner 2026-11-10: a realm opens no automatic assault within twenty minutes of another realm's opening, so the three
+    /// realms do not start together.</summary>
+    public const long OpenSpacingMilliseconds = 20 * 60_000;
+    private static readonly Dictionary<eRealm, long> OpenedTicks = new();
+    private static long _deferredLoggedFor;
+    /// <summary>How long a force wiped out in a siege stays out of events (it was the length of the patrol lock).</summary>
+    public const long WipedWithdrawMilliseconds = 30 * 60_000;
     public const int OrdinaryAssaultCap = 40;
     public const int RelicAssaultCap = 240;
     public const int RelicCarrierRealmCap = 240;
@@ -562,6 +570,24 @@ public static partial class AutonomousRvrEventLayer
                     (!SiegeScheduling || active.AttackerRealm == force.Realm)) >= MaximumAssaultsPerRealm)
                 return null;
 
+            // Owner 2026-11-10: no automatic opening within OpenSpacingMilliseconds of another realm's opening.
+            if (SiegeScheduling)
+            {
+                var recent = OpenedTicks.Where(pair => pair.Key != force.Realm && nowTick >= pair.Value && nowTick - pair.Value < OpenSpacingMilliseconds)
+                    .OrderByDescending(pair => pair.Value).Cast<KeyValuePair<eRealm, long>?>().FirstOrDefault();
+                if (recent is { } other)
+                {
+                    if (_deferredLoggedFor != other.Value)
+                    {
+                        _deferredLoggedFor = other.Value;
+                        var deferredLog = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+                        if (deferredLog.IsInfoEnabled) deferredLog.Info($"RVR_OPEN_DEFERRED realm={force.Realm} openedBy={other.Key} " +
+                            $"minutesLeft={(OpenSpacingMilliseconds - (nowTick - other.Value)) / 60_000}");
+                    }
+                    return null;
+                }
+            }
+
             bool siegeCapable = MayOpenAssault(force);
             // Owner 2026-10-31 (step 4 of the RvR plan): no more roll to open a siege. A capable force first retakes a keep of its own
             // frontier that another realm holds; with all of them held, and forty minutes after the end of the realm's last conquest attempt, it
@@ -619,6 +645,7 @@ public static partial class AutonomousRvrEventLayer
                 };
                 active.Attackers[force.GroupId] = force.MemberCount;
                 Events[selected.Id] = active;
+                OpenedTicks[force.Realm] = nowTick;
                 _siegeStartReady = false;
                 RealmEventRecords.Begin(selected.Id, selected.Name, selected.IsRelicKeep ? "Relic keep" : "Keep", GlobalConstants.RealmToName(force.Realm), "Automatic continuous siege; defender: " + GlobalConstants.RealmToName(selected.OwningRealm));
                 if (!StagedAssault)
@@ -926,7 +953,7 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>A player's attack: the defenders gather (80% of the force, at most ten minutes), then march in together.</summary>
     public const long PlayerDefenseMusterMilliseconds = 10 * 60_000;
     /// <summary>The losing realm musters (80% of its army, at most ten minutes) for its one retake attempt, then fights for 30.</summary>
-    public const long RetakeMusterMilliseconds = 10 * 60_000;
+    public const long RetakeMusterMilliseconds = 5 * 60_000;
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 
     /// <summary>
@@ -1448,7 +1475,7 @@ public static partial class AutonomousRvrEventLayer
             if (found)
             {
                 AutonomousRvrPatrolLock.Begin(forceId, nowTick);
-                WipedWithdrawn[forceId] = nowTick + AutonomousRvrPatrolLock.MinimumMilliseconds;
+                WipedWithdrawn[forceId] = nowTick + WipedWithdrawMilliseconds;
             }
             return found;
         }

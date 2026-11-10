@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 
 namespace DOL.GS;
@@ -11,22 +12,33 @@ namespace DOL.GS;
 /// </summary>
 public static class AutonomousRvrPatrolLock
 {
-    public const long MinimumMilliseconds = 30 * 60_000;
+    /// <summary>
+    /// Owner 2026-11-10: the patrol is no longer thirty minutes for everybody. Every patrol of a force lasts a random time between
+    /// these two, drawn when it begins, so groups formed together are not free together and sieges do not start in step.
+    /// </summary>
+    public const long MinimumMilliseconds = 20 * 60_000;
+    public const long MaximumMilliseconds = 45 * 60_000;
     private static readonly ConcurrentDictionary<string, long> Until = new();
+
+    /// <summary>The draw in [0, 1) that sets the length of a patrol; tests replace it.</summary>
+    public static Func<double> Roll = () => Random.Shared.NextDouble();
+
+    public static long DrawMilliseconds() =>
+        MinimumMilliseconds + (long)(Math.Clamp(Roll(), 0d, 1d) * (MaximumMilliseconds - MinimumMilliseconds));
 
     /// <summary>The force starts a patrol now (the group has just assembled, or its siege is over).</summary>
     public static void Begin(string forceId, long nowTick)
     {
-        if (!string.IsNullOrEmpty(forceId)) Until[forceId] = nowTick + MinimumMilliseconds;
+        if (!string.IsNullOrEmpty(forceId)) Until[forceId] = nowTick + DrawMilliseconds();
     }
 
-    /// <summary>True while the force must patrol; a force never seen before starts its thirty minutes now.</summary>
+    /// <summary>True while the force must patrol; a force never seen before starts its patrol now.</summary>
     public static bool Holds(string forceId, long nowTick)
     {
         if (string.IsNullOrEmpty(forceId)) return false;
         if (!Until.TryGetValue(forceId, out long until))
         {
-            Until[forceId] = nowTick + MinimumMilliseconds;
+            Until[forceId] = nowTick + DrawMilliseconds();
             return true;
         }
         return nowTick < until;

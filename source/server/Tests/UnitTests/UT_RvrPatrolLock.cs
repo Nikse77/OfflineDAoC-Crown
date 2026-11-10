@@ -3,19 +3,47 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-11-01: thirty minutes of patrol first, and at least thirty between one objective and the next.</summary>
+    /// <summary>Owner 2026-11-10: a patrol of 20 to 45 minutes first (it was thirty), and as long between one objective and the next.</summary>
     [TestFixture]
     public class UT_RvrPatrolLock
     {
         private const long Patrol = AutonomousRvrPatrolLock.MinimumMilliseconds;
 
         [SetUp]
-        public void Reset() => AutonomousRvrPatrolLock.Clear();
+        public void Reset()
+        {
+            AutonomousRvrPatrolLock.Clear();
+            AutonomousRvrPatrolLock.Roll = () => 0d;
+        }
+
+        [TearDown]
+        public void Restore() => AutonomousRvrPatrolLock.Roll = () => System.Random.Shared.NextDouble();
 
         [Test]
-        public void ThePatrolIsThirtyMinutes()
+        public void ThePatrolIsBetweenTwentyAndFortyFiveMinutes()
         {
-            Assert.That(AutonomousRvrPatrolLock.MinimumMilliseconds, Is.EqualTo(30 * 60_000L));
+            Assert.That(AutonomousRvrPatrolLock.MinimumMilliseconds, Is.EqualTo(20 * 60_000L));
+            Assert.That(AutonomousRvrPatrolLock.MaximumMilliseconds, Is.EqualTo(45 * 60_000L));
+            AutonomousRvrPatrolLock.Roll = () => 0d;
+            Assert.That(AutonomousRvrPatrolLock.DrawMilliseconds(), Is.EqualTo(20 * 60_000L));
+            AutonomousRvrPatrolLock.Roll = () => 0.5;
+            Assert.That(AutonomousRvrPatrolLock.DrawMilliseconds(), Is.EqualTo(32 * 60_000L + 30_000L));
+            AutonomousRvrPatrolLock.Roll = () => 0.999999;
+            Assert.That(AutonomousRvrPatrolLock.DrawMilliseconds(), Is.InRange(44 * 60_000L, 45 * 60_000L));
+        }
+
+        [Test]
+        public void EachForceDrawsItsOwnPatrol()
+        {
+            double[] rolls = { 0d, 1d };
+            int next = 0;
+            AutonomousRvrPatrolLock.Roll = () => rolls[next++];
+            Assert.That(AutonomousRvrPatrolLock.Holds("lock-x", 0), Is.True);
+            Assert.That(AutonomousRvrPatrolLock.Holds("lock-y", 0), Is.True);
+            long afterShort = AutonomousRvrPatrolLock.MinimumMilliseconds;
+            Assert.That(AutonomousRvrPatrolLock.Holds("lock-x", afterShort), Is.False);
+            Assert.That(AutonomousRvrPatrolLock.Holds("lock-y", afterShort), Is.True);
+            Assert.That(AutonomousRvrPatrolLock.Holds("lock-y", AutonomousRvrPatrolLock.MaximumMilliseconds), Is.False);
         }
 
         [Test]
