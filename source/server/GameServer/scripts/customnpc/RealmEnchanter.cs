@@ -32,7 +32,6 @@ namespace DOL.GS
             // Owner 2026-11-10: the effects of the world's bosses too (damage up to 355), weapons only.
             new("boss heat 150", 31219, "150 heat damage"),
             new("boss heat 200", 31206, "200 heat damage"),
-            new("boss cold 200", 31208, "200 cold damage"),
             new("boss matter 200", 31215, "200 matter damage"),
             new("boss cold area 175", 25668, "175 cold damage to everyone around the target"),
             new("boss cold area 190", 31506, "190 cold damage to everyone around the target"),
