@@ -10,7 +10,7 @@ namespace DOL.GS
     /// drops the item on the Enchanter, which lists the effects it knows for that kind of item, then whispers the name of one.
     /// A weapon takes offensive procs (cast when it hits), armour takes reactive ones (cast when its wearer is struck in melee).
     /// Never a charge: only the two proc places of the item (ProcSpellID, ProcSpellID1) are used. The effects are the ones the
-    /// world's own items already use (no spell of a boss or a pet). The first free place is filled; when both are taken the
+    /// world's own items use, and (owner 2026-11-10) the ones of its bosses; never a pet's. The first free place is filled; when both are taken the
     /// first is replaced. The item is changed in place when it is unique, otherwise it becomes a unique copy, so other pieces of
     /// the same model do not change.
     /// </summary>
@@ -29,6 +29,23 @@ namespace DOL.GS
             new("lifetap", 31125, "65 body damage, healing you for the same"),
             new("disease", 61028, "diseases the target for 60 seconds"),
             new("stun", 1164, "stuns the target for 9 seconds"),
+            // Owner 2026-11-10: the effects of the world's bosses too (damage up to 355), weapons only.
+            new("boss heat 150", 31219, "150 heat damage"),
+            new("boss heat 200", 31206, "200 heat damage"),
+            new("boss cold 200", 31208, "200 cold damage"),
+            new("boss matter 200", 31215, "200 matter damage"),
+            new("boss cold area 175", 25668, "175 cold damage to everyone around the target"),
+            new("boss cold area 190", 31506, "190 cold damage to everyone around the target"),
+            new("boss ice blast", 61056, "150 cold damage to everyone around the target"),
+            new("boss scorcher", 61058, "120 heat damage"),
+            new("boss hugin", 31231, "200 cold damage and weaker cold resistance for 60 seconds"),
+            new("boss lifetap 145", 25664, "145 spirit damage to everyone around the target, healing you"),
+            new("boss lifetap 150", 31211, "150 cold damage, healing you"),
+            new("boss lifetap 200", 25662, "200 spirit damage, healing you"),
+            new("boss lifetap 300", 61040, "300 spirit damage, healing you"),
+            new("boss lifetap 355", 25666, "355 spirit damage to everyone around the target, healing you"),
+            new("boss rot 60", 65152, "60 damage every 4 seconds for 24 seconds"),
+            new("boss rot 87", 31225, "87 damage every 4 seconds for 24 seconds"),
         ];
 
         /// <summary>Reactive procs for armour and shields.</summary>
@@ -42,6 +59,7 @@ namespace DOL.GS
             new("haste", 31148, "25% faster attacks for 60 seconds"),
             new("regeneration", 31122, "regenerates your health"),
             new("renewal", 31144, "heals you for 118 over 20 seconds"),
+            new("boss scorcher", 61059, "80 heat damage to everyone around the attacker"),
         ];
 
         private const string ItemKey = "RealmEnchanter.item";
@@ -57,6 +75,9 @@ namespace DOL.GS
             (int)eObjectType.Shield => Kind.Armor,
             _ => Kind.None,
         };
+
+        /// <summary>An effect taken from a boss: its name starts with "boss".</summary>
+        public static bool IsBoss(Effect effect) => effect.Name.StartsWith("boss ", StringComparison.Ordinal);
 
         public static Effect[] EffectsFor(Kind kind) => kind == Kind.Weapon ? WeaponEffects : kind == Kind.Armor ? ArmorEffects : [];
 
@@ -92,8 +113,12 @@ namespace DOL.GS
             }
 
             player.TempProperties.SetProperty(ItemKey, new WeakRef(item));
-            string list = string.Join("\n", EffectsFor(kind).Select(effect => $"[{effect.Name}] - {effect.Text}"));
-            Say(player, $"{item.Name}: which effect?\n\n{list}\n\n[remove] - clears both places, free.");
+            Effect[] effects = EffectsFor(kind);
+            string list = string.Join("\n", effects.Where(effect => !IsBoss(effect)).Select(effect => $"[{effect.Name}] - {effect.Text}"));
+            string boss = string.Join("\n", effects.Where(IsBoss).Select(effect => $"[{effect.Name}] - {effect.Text}"));
+            Say(player, $"{item.Name}: which effect?\n\n{list}" +
+                        (boss.Length > 0 ? $"\n\nBOSS EFFECTS - the strikes of the world's bosses, far stronger than the ones above:\n{boss}" : string.Empty) +
+                        "\n\n[remove] - clears both places, free.");
             return true;
         }
 
@@ -193,7 +218,7 @@ namespace DOL.GS
 
             if (!free)
                 player.Out.SendUpdateMoney();
-            Say(player, effect == null ? "Cleared." : $"Done: {effect.Text}.");
+            Say(player, effect == null ? "Cleared." : IsBoss(effect) ? $"Done, a boss effect: {effect.Text}." : $"Done: {effect.Text}.");
             return true;
         }
 
