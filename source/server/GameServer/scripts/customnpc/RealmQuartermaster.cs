@@ -168,6 +168,24 @@ namespace DOL.GS
                 }
             }
 
+            // Owner 2026-11-10: a class that fights with two weapons also gets, for each kind, two left-hand weapons (fast and slow).
+            if (player.CharacterClass.CanUseLefthandedWeapon)
+            {
+                foreach (IGrouping<int, DbItemTemplate> kind in Candidates(player, LeftHandItemType, null)
+                             .Where(template => template.Object_Type is >= (int)eObjectType._FirstWeapon and <= (int)eObjectType._LastWeapon)
+                             .GroupBy(template => template.Object_Type))
+                {
+                    string name = KindName((eObjectType)kind.Key);
+                    List<DbItemTemplate> bySpeed = kind.GroupBy(template => template.SPD_ABS)
+                        .OrderBy(group => group.Key)
+                        .Select(group => group.OrderByDescending(template => template.DPS_AF).First())
+                        .ToList();
+                    weapons.Add((name, name + " left fast", bySpeed.First(), 0));
+                    if (bySpeed.Last() != bySpeed.First())
+                        weapons.Add((name, name + " left slow", bySpeed.Last(), 1));
+                }
+            }
+
             // Owner 2026-11-10: a player wears either the weapons and shield or an instrument, so none of them can hold a bonus the
             // set depends on: the 14 pieces of armour and jewelry hold all of it. The weapons carry only the skill of their kind.
             ICharacterClass cls = player.CharacterClass;
