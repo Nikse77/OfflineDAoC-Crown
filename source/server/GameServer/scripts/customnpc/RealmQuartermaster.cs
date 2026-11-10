@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using DOL.Database;
+using DOL.GS.PacketHandler;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-11-10: sells a level 50 set made for the class of the player, one gold a piece: armour of the best kind the class
+    /// wears, jewelry and the weapons the class uses, each at quality 100 with the largest bonuses the game counts at level 50 spread
+    /// over the whole set (<see cref="QuartermasterPlan"/>). The pieces cannot be traded or put on the Realm Exchange; they can be
+    /// sold to a merchant. Only a player buys here: gamebots and companions never talk to it.
+    /// </summary>
+    public class RealmQuartermaster : GameNPC
+    {
+        /// <summary>The price of one piece: one gold.</summary>
+        public static long PiecePrice => Money.GetMoney(0, 0, 1, 0, 0);
+
+        private sealed record Piece(string Label, int ItemType, bool Armor);
+
+        // Fixed order: the plan gives each piece its lines by position.
+        private static readonly Piece[] Pieces =
+        [
+            new("head", 21, true), new("hands", 22, true), new("feet", 23, true), new("torso", 25, true), new("legs", 27, true),
+            new("arms", 28, true),
+            new("jewel", 24, false), new("neck", 29, false), new("cloak", 26, false), new("belt", 32, false),
+            new("left bracer", 33, false), new("right bracer", 33, false), new("left ring", 35, false), new("right ring", 35, false),
+        ];
+
+        private static readonly int[] ArmorKinds =
+        [
+            (int)eObjectType.Plate, (int)eObjectType.Scale, (int)eObjectType.Chain, (int)eObjectType.Reinforced,
+            (int)eObjectType.Studded, (int)eObjectType.Leather, (int)eObjectType.Cloth,
+        ];
+
+        // Weapon places: right hand, left hand (weapon or shield), two hands, distance.
+        private static readonly (string Label, int ItemType)[] WeaponPlaces =
+            [("right hand weapon", 10), ("left hand weapon or shield", 11), ("two-handed weapon", 12), ("ranged weapon", 13)];
+
+        public override bool Interact(GamePlayer player)
+        {
+            if (!base.Interact(player))
+                return false;
+
+            TurnTo(player, 500);
+            if (player.Level < QuartermasterPlan.SetLevel)
+            {
+                Say(player, "I outfit only those who have reached level 50. Come back then.");
+                return true;
+            }
+
+            Say(player, $"A full set for a {player.CharacterClass.Name}, made to the best this world allows, one gold a piece.\n\n" +
+                        "[armor] - six pieces\n[jewelry] - eight pieces\n[weapons] - what your class uses\n[everything]\n\n" +
+                        "Or one piece: head, hands, feet, torso, legs, arms, jewel, neck, cloak, belt, left bracer, right bracer, left ring, right ring.\n" +
+                        "They cannot be traded; a merchant will buy them back.");
+            return true;
+        }
+
+        public override bool WhisperReceive(GameLiving source, string str)
+        {
+            if (!base.WhisperReceive(source, str) || source is not GamePlayer player)
+                return false;
+
+            TurnTo(player.X, player.Y);
+            if (player.Level < QuartermasterPlan.SetLevel)
+            {
+                Say(player, "I outfit only those who have reached level 50.");
+                return false;
+            }
+
+            string text = (str ?? string.Empty).Trim().ToLowerInvariant();
+            if (text == "armour")
+                text = "armor";
+            List<(string Group, string Label, DbItemUnique Item)> set = BuildSet(player);
+            List<DbItemUnique> items = set
+                .Where(entry => text == "everything" || entry.Group == text || entry.Label == text)
+                .Select(entry => entry.Item)
+                .ToList();
+
+            if (items.Count == 0)
+            {
+                Say(player, text == "weapons" ? "I know no weapon for your class." : "I do not know what you mean.");
+                return false;
+            }
+
+            return Sell(player, items);
+        }
+
+        private bool Sell(GamePlayer player, List<DbItemUnique> items)
+        {
+            int given = 0;
+            foreach (DbItemUnique unique in items)
+            {
+                if (!player.RemoveMoney(PiecePrice))
+                {
+                    Say(player, given == 0 ? "That costs one gold a piece, and you do not have it." : $"You ran out of gold after {given} pieces.");
+                    break;
+                }
+
+                DbInventoryItem item = GameInventoryItem.Create(unique as DbItemTemplate);
+                if (!player.Inventory.AddItem(eInventorySlot.FirstEmptyBackpack, item))
+                {
+                    player.AddMoney(PiecePrice);
+                    Say(player, given == 0 ? "Your backpack is full." : $"Your backpack is full after {given} pieces; I kept the rest.");
+                    break;
+                }
+
+                given++;
+            }
+
+            if (given > 0)
+            {
+                player.Out.SendUpdateMoney();
+                Say(player, given == 1 ? "Here it is." : $"Here are {given} pieces.");
+            }
+            return given > 0;
+        }
+
+        /// <summary>
+        /// The whole set of a player, with the bonuses spread over every piece it has: the armour, the jewelry and the weapons the
+        /// class can use (owner 2026-11-10: the weapons carry bonuses too). Pieces for which no model exists are left out and the
+        /// bonuses go to the others.
+        /// </summary>
+        private static List<(string Group, string Label, DbItemUnique Item)> BuildSet(GamePlayer player)
+        {
+            var models = new List<(string Group, string Label, DbItemTemplate Model)>();
+            foreach (Piece piece in Pieces)
+            {
+                DbItemTemplate model = piece.Armor ? BestArmor(player, piece.ItemType) : BestJewelry(player, piece.ItemType);
+                if (model != null)
+                    models.Add((piece.Armor ? "armor" : "jewelry", piece.Label, model));
+            }
+            foreach ((string label, int itemType) in WeaponPlaces)
+            {
+                DbItemTemplate model = BestWeapon(player, itemType);
+                if (model != null)
+                    models.Add(("weapons", label, model));
+            }
+
+            QuartermasterPlan.Line[][] plan = PlanFor(player.CharacterClass, models.Count);
+            var set = new List<(string, string, DbItemUnique)>();
+            for (int i = 0; i < models.Count; i++)
+                set.Add((models[i].Group, models[i].Label, Make(models[i].Model, plan[i], models[i].Label)));
+            return set;
+        }
+
+        /// <summary>Whether the class has a power pool: it has a stat of power, or it is a caster whose power has none (the Vampiir).</summary>
+        public static bool UsesPower(ICharacterClass cls) => cls.ManaStat != eStat.UNDEFINED || cls.ClassType != eClassType.PureTank;
+
+        /// <summary>The bonuses of the pieces of a set of <paramref name="pieces"/> pieces for a class.</summary>
+        public static QuartermasterPlan.Line[][] PlanFor(ICharacterClass cls, int pieces)
+        {
+            // Owner 2026-11-10: the server adds Acuity to the stat of power under the same cap, so a class affected by Acuity gets
+            // Acuity in place of that stat (both would waste lines).
+            eProperty? mana = null;
+            eProperty primary = (eProperty)cls.PrimaryStat, secondary = (eProperty)cls.SecondaryStat, tertiary = (eProperty)cls.TertiaryStat;
+            if (cls.ManaStat != eStat.UNDEFINED)
+            {
+                eProperty manaStat = (eProperty)cls.ManaStat;
+                mana = manaStat;
+                if (DOL.GS.PropertyCalc.StatCalculator.IsClassAffectedByAcuityAbility(cls))
+                {
+                    mana = eProperty.Acuity;
+                    primary = primary == manaStat ? eProperty.Acuity : primary;
+                    secondary = secondary == manaStat ? eProperty.Acuity : secondary;
+                    tertiary = tertiary == manaStat ? eProperty.Acuity : tertiary;
+                }
+            }
+            var targets = QuartermasterPlan.TargetsFor(primary, secondary, tertiary,
+                mana, UsesPower(cls), SkillBonusesOf(cls));
+            return QuartermasterPlan.Distribute(targets, pieces).Select(piece => piece.ToArray()).ToArray();
+        }
+
+        /// <summary>
+        /// The "all skills" bonuses a class can use, from the specializations it has: magic, melee weapons (not for a pure caster),
+        /// dual wield and archery.
+        /// </summary>
+        public static List<eProperty> SkillBonusesOf(ICharacterClass cls)
+        {
+            var kinds = new HashSet<eProperty>();
+            foreach (Specialization spec in SkillBase.GetSpecializationCareer(cls.ID).Keys)
+            {
+                eProperty skill = SkillBase.SpecToSkill(spec.KeyName);
+                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillMagical))
+                    kinds.Add(eProperty.AllMagicSkills);
+                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillMeleeWeapon) && cls.ClassType != eClassType.ListCaster)
+                    kinds.Add(eProperty.AllMeleeWeaponSkills);
+                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillDualWield))
+                    kinds.Add(eProperty.AllDualWieldingSkills);
+                if (SkillBase.CheckPropertyType(skill, ePropertyType.SkillArchery))
+                    kinds.Add(eProperty.AllArcherySkills);
+            }
+            return QuartermasterPlan.SkillBonuses.Where(kinds.Contains).ToList();
+        }
+
+        private static List<DbItemTemplate> Candidates(GamePlayer player, int itemType, int? objectType)
+        {
+            var filter = DB.Column("Level").IsEqualTo(QuartermasterPlan.SetLevel)
+                .And(DB.Column("Item_Type").IsEqualTo(itemType))
+                .And(DB.Column("Quality").IsGreaterOrEqualTo(99));
+            if (objectType is { } kind)
+                filter = filter.And(DB.Column("Object_Type").IsEqualTo(kind));
+            return GameServer.Database.SelectObjects<DbItemTemplate>(filter)
+                .Where(template => (template.Realm == 0 || template.Realm == (int)player.Realm) &&
+                                   template.SpellID == 0 && template.ProcSpellID == 0 && template.Charges == 0 &&
+                                   player.HasAbilityToUseItem(template))
+                .ToList();
+        }
+
+        private static DbItemTemplate BestArmor(GamePlayer player, int itemType)
+        {
+            foreach (int kind in ArmorKinds)
+            {
+                DbItemTemplate best = Candidates(player, itemType, kind).OrderByDescending(template => template.DPS_AF).FirstOrDefault();
+                if (best != null)
+                    return best;
+            }
+            return null;
+        }
+
+        private static DbItemTemplate BestJewelry(GamePlayer player, int itemType) =>
+            Candidates(player, itemType, null).OrderByDescending(template => template.Quality).ThenBy(template => template.Name).FirstOrDefault();
+
+        private static DbItemTemplate BestWeapon(GamePlayer player, int itemType) =>
+            Candidates(player, itemType, null).OrderByDescending(template => template.DPS_AF).ThenBy(template => template.SPD_ABS).FirstOrDefault();
+
+        private static DbItemUnique Make(DbItemTemplate model, IReadOnlyList<QuartermasterPlan.Line> lines, string label)
+        {
+            var unique = new DbItemUnique(model)
+            {
+                Quality = 100,
+                Level = QuartermasterPlan.SetLevel,
+                BonusLevel = QuartermasterPlan.SetLevel,
+                Price = PiecePrice,
+                IsTradable = false,
+                IsDropable = false,
+                CanDropAsLoot = false,
+            };
+            unique.Condition = unique.MaxCondition;
+            unique.Durability = unique.MaxDurability;
+            for (int i = 0; i < QuartermasterPlan.MaxLines; i++)
+                SetLine(unique, i + 1, i < lines.Count ? lines[i] : default);
+            unique.ExtraBonus = 0;
+            unique.ExtraBonusType = 0;
+            return unique;
+        }
+
+        private static void SetLine(DbItemTemplate item, int number, QuartermasterPlan.Line line)
+        {
+            int type = (int)line.Property, value = line.Value;
+            switch (number)
+            {
+                case 1: item.Bonus1Type = type; item.Bonus1 = value; break;
+                case 2: item.Bonus2Type = type; item.Bonus2 = value; break;
+                case 3: item.Bonus3Type = type; item.Bonus3 = value; break;
+                case 4: item.Bonus4Type = type; item.Bonus4 = value; break;
+                case 5: item.Bonus5Type = type; item.Bonus5 = value; break;
+                case 6: item.Bonus6Type = type; item.Bonus6 = value; break;
+                case 7: item.Bonus7Type = type; item.Bonus7 = value; break;
+                case 8: item.Bonus8Type = type; item.Bonus8 = value; break;
+                case 9: item.Bonus9Type = type; item.Bonus9 = value; break;
+                case 10: item.Bonus10Type = type; item.Bonus10 = value; break;
+            }
+        }
+
+        private static void Say(GamePlayer player, string message) =>
+            player.Out.SendMessage(message, eChatType.CT_System, eChatLoc.CL_PopupWindow);
+    }
+}
