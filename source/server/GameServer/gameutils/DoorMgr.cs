@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Reflection;
 using System.Threading;
 using DOL.Database;
@@ -131,11 +132,35 @@ namespace DOL.GS
 								log.Warn($"Door not registered in the pathfinding provider, probably sharing its navmesh polygons with door {neighbour.DoorId} {detail}");
 						}
 						else if (log.IsErrorEnabled)
-							log.Error($"Failed to register door in pathfinding provider, possible navmesh/object location mismatch {detail}");
+							log.Error($"Failed to register door in pathfinding provider, possible navmesh/object location mismatch {detail} {NearestMeshDetail(door)}");
 					}
 				}
 
 				m_doors[door.DoorId] = door;
+			}
+		}
+
+		/// <summary>
+		/// Diagnostics only (2026-11-10): how far the nearest navmesh floor is from a door that could not be registered, so a door
+		/// that is just outside its polygon is told apart from one in a place the mesh does not cover.
+		/// </summary>
+		private static string NearestMeshDetail(GameDoorBase door)
+		{
+			try
+			{
+				Zone zone = door.CurrentZone;
+				IPathfindingMgr nav = PathfindingProvider.Instance;
+				if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+					return "(navmesh: none for the zone)";
+				Vector3 position = new(door.X, door.Y, door.Z);
+				Vector3? nearest = nav.GetClosestPoint(zone, position, 3000, 3000, 3000, nav.DefaultFilters);
+				if (nearest is not { } floor)
+					return "(navmesh: no floor within 3000 units)";
+				return $"(navmesh: nearest floor {floor.X:0},{floor.Y:0},{floor.Z:0}, {Vector2.Distance(new(floor.X, floor.Y), new(position.X, position.Y)):0} across and {floor.Z - position.Z:0} in height; state {door.State}; opened by interaction {door.CanBeOpenedViaInteraction})";
+			}
+			catch (Exception e)
+			{
+				return $"(navmesh probe failed: {e.Message})";
 			}
 		}
 
