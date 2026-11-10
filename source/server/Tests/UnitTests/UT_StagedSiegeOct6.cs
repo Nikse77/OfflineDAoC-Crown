@@ -31,6 +31,26 @@ public class UT_StagedSiegeOct6
         });
     }
 
+    /// <summary>Owner 2026-11-10: a thin keep muster is extended up to three times (12, 6 and 6 minutes); this steps through them and returns the moment after the last.</summary>
+    private static long AfterTheExtensions(string groupId, long firstDeadline)
+    {
+        long moment = firstDeadline;
+        foreach (long extension in AutonomousRvrEventLayer.MusterExtensionsMilliseconds)
+        {
+            AutonomousRvrEventLayer.GetRallyOrder(groupId, eRealm.Albion, moment);
+            moment += extension + 1;
+        }
+        return moment;
+    }
+
+    [Test]
+    public void AKeepMusterIsTwelveMinutesPlusExtensionsOfTwelveSixAndSix()
+    {
+        Assert.That(AutonomousRvrEventLayer.HomeMusterMilliseconds, Is.EqualTo(12 * 60_000L));
+        Assert.That(AutonomousRvrEventLayer.MusterExtensionsMilliseconds, Is.EqualTo(new[] { 12 * 60_000L, 6 * 60_000L, 6 * 60_000L }));
+        Assert.That(AutonomousRvrEventLayer.MusterExtensionMilliseconds, Is.EqualTo(12 * 60_000L));
+    }
+
     [Test]
     public void AttackersMusterAtHomeFirstAndMarchAtTheMusterDeadline()
     {
@@ -46,7 +66,7 @@ public class UT_StagedSiegeOct6
         long firstDeadline = opened + AutonomousRvrEventLayer.HomeMusterMilliseconds + 1;
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline)?.HomeMuster, Is.True,
             "a muster too thin to start a battle waits once more for the army on its way");
-        long marched = firstDeadline + AutonomousRvrEventLayer.MusterExtensionMilliseconds + 1;
+        long marched = AfterTheExtensions(attacker.GroupId, firstDeadline);
         // Owner 2026-11-01 (sixteen), 2026-11-03 (twenty): nobody mustered, so under the minimum an army needs the rally fails instead of marching.
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched), Is.Null,
             "a rally with fewer than 20 attackers at its extended deadline fails");
@@ -66,8 +86,8 @@ public class UT_StagedSiegeOct6
         for (int member = 1; member <= AutonomousRvrEventLayer.MinimumArmy; member++)
             AutonomousRvrEventLayer.ReportMusterAttendance(id, member % 2 == 0 ? attacker.GroupId : second.GroupId, 9000 + member, true, opened, null, default);
         long firstDeadline = opened + AutonomousRvrEventLayer.HomeMusterMilliseconds + 1;
-        AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // the thin muster is extended once
-        long marched = firstDeadline + AutonomousRvrEventLayer.MusterExtensionMilliseconds + 1;
+        AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // the thin muster is extended (12, 6 and 6 minutes: owner 2026-11-10)
+        long marched = AfterTheExtensions(attacker.GroupId, firstDeadline);
         var order = AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched);
         Assert.Multiple(() =>
         {
@@ -122,8 +142,8 @@ public class UT_StagedSiegeOct6
         for (int member = 1; member <= 30; member++)
             AutonomousRvrEventLayer.ReportMusterAttendance(id, attacker.GroupId, 9000 + member, true, opened, null, default);
         long firstDeadline = opened + AutonomousRvrEventLayer.HomeMusterMilliseconds + 1;
-        AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // extended once
-        long marched = firstDeadline + AutonomousRvrEventLayer.MusterExtensionMilliseconds + 1;
+        AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // extended three times (owner 2026-11-10)
+        long marched = AfterTheExtensions(attacker.GroupId, firstDeadline);
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched), Is.Null,
             "a single group is not a coalition: the assault is cancelled");
     }

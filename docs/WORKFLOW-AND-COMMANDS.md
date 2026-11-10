@@ -446,7 +446,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 
 RvR rules in force (2026-11-03, timings 2026-11-10; see the class comments for the owner's words): a party patrols 20 to 45 minutes (drawn each time) after it assembles and
 after every objective, unless it has no patrol zone (every zone of its realm holds three groups), which leaves it free; the patrol is broken only to defend or to bring a mustering assault to its minimum army (two groups and 16 bots, `MinimumArmy`; groups smaller than four members cannot
-aggregate, lone bots are recruited and merged into a party first); a muster that is not viable at its deadline is extended once and then
+aggregate, lone bots are recruited and merged into a party first); a keep muster (12 minutes) that is still thin at its deadline is extended up to three times (12, 6 and 6 minutes, 36 in all; `RVR_MUSTER_EXTENDED` says which) and then
 cancelled and the parties go back to patrol; the march is led by the leader of the organizing group (the first in the coalition),
 group leaders follow it and members follow their own leader; each attacking group takes its own block at the siege camp; a group
 wiped out in a siege goes back to patrol; defense and the third realm have no coalition: each group chooses alone, the defenders

@@ -855,9 +855,16 @@ public static partial class AutonomousRvrEventLayer
     public sealed record RallyOrder(string TargetId, eRealm Attacker, eRealm Defender, int[] Slots, long RemainingMilliseconds,
         bool HomeMuster = false);
 
-    // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather, one 5-minute extension.
+    // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather; a keep muster then has up to three extensions (12, 6 and 6 minutes, owner 2026-11-10).
     public const long HomeMusterMilliseconds = 12 * 60_000;
-    public const long MusterExtensionMilliseconds = 5 * 60_000;
+    /// <summary>
+    /// Owner 2026-11-10: a keep muster is 12 minutes and then up to three extensions while it is still thin, 12, 6 and 6 minutes (36 in all;
+    /// it was 12 and one extension of 5). The log of 2026-11-10 20:08-20:25: a muster of Midgard groups that had to cross to another
+    /// frontier had 3 of 20 at the first deadline and 5 at the second, and failed.
+    /// </summary>
+    public static readonly long[] MusterExtensionsMilliseconds = [12 * 60_000, 6 * 60_000, 6 * 60_000];
+    /// <summary>The first extension of a keep muster.</summary>
+    public static long MusterExtensionMilliseconds => MusterExtensionsMilliseconds[0];
     // Relic sieges need the larger army (MarchThreshold 170). Run 9 (2026-10-14): the Dun Dagda muster marched at its
     // 12+5 minute deadline with 60 of 171 assigned, reached the keep with 12 and lost 186 bots to Hibernia. A relic
     // muster gets 25 minutes and, while it is under 120, up to six 10-minute extensions. Run 15 (2026-10-16): after two
@@ -1677,16 +1684,17 @@ public static partial class AutonomousRvrEventLayer
             // road (medallions, frontier teleporter); too few to ever start the battle. A thin muster waits
             // once more, ten minutes, for the army that is genuinely on its way.
             int gathered = active.Mustered.Count;
-            bool mayExtend = active.RelicKeep ? active.MusterExtensions < RelicMusterExtensions : !active.MusterExtended;
+            bool mayExtend = active.RelicKeep ? active.MusterExtensions < RelicMusterExtensions : active.MusterExtensions < MusterExtensionsMilliseconds.Length;
+            long extension = active.RelicKeep ? RelicMusterExtensionMilliseconds : mayExtend ? MusterExtensionsMilliseconds[active.MusterExtensions] : 0;
             if (!active.Retake && mayExtend && (gathered < RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true) || !MusterViable(active)))
             {
                 active.MusterExtended = true;
                 active.MusterExtensions++;
-                active.MusterDeadlineTick = nowTick + (active.RelicKeep ? RelicMusterExtensionMilliseconds : MusterExtensionMilliseconds);
+                active.MusterDeadlineTick = nowTick + extension;
                 active.ExpiresTick = Math.Max(active.ExpiresTick, active.MusterDeadlineTick + RealmEventPolicy.RecruitmentMilliseconds(0));
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
                 if (log.IsInfoEnabled) log.Info($"RVR_MUSTER_EXTENDED target={active.TargetId} mustered={gathered} " +
-                    $"needed={RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true)} minutes={(active.RelicKeep ? RelicMusterExtensionMilliseconds : MusterExtensionMilliseconds) / 60_000}");
+                    $"needed={RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true)} minutes={extension / 60_000} extension={active.MusterExtensions}");
                 continue;
             }
             if (!active.Retake && !active.Forced && !MusterViable(active))
