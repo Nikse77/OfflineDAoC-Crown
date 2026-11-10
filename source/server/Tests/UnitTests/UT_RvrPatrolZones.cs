@@ -102,5 +102,9 @@ namespace DOL.UnitTests
         [Test]
         public void WithNoKeepDataEveryPointIsPatrolled() =>
             Assert.That(AutonomousRvrRoamZones.IsPatrolPoint("test-rvr-none", eRealm.Albion, 1, 1, 1000, 1000), Is.True);
+
+        [Test]
+        public void WithNoKeepDataNoForceIsWithoutAPatrol() =>
+            Assert.That(AutonomousRvrRoamZones.HasNoPatrol("no-data-force", eRealm.Albion, 0), Is.False);
     }
 }

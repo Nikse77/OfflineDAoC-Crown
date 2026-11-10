@@ -118,6 +118,13 @@ public static class AutonomousRvrRoamZones
         return zone.HasValue && zone.Value.Region == regionId && WorldMgr.GetRegion(regionId)?.GetZone(x, y)?.ID == zone.Value.Zone;
     }
 
+    /// <summary>
+    /// Owner 2026-11-10: true when the zones are known and every one already holds <see cref="MaximumForcesPerZone"/> groups of the
+    /// realm, so the force has no patrol. It asks for a zone as a patrol would. False when the zones are not known (nothing is restricted).
+    /// </summary>
+    public static bool HasNoPatrol(string forceId, eRealm realm, long nowTick) =>
+        (ZonesOf(1) != null || ZonesOf(100) != null || ZonesOf(200) != null) && PatrolZoneFor(forceId, realm, nowTick) == null;
+
     /// <summary>The zone ids of a region's portal keeps; null when none can be read.</summary>
     private static HashSet<ushort> ZonesOf(ushort regionId)
     {

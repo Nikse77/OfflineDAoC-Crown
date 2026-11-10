@@ -386,6 +386,14 @@ public static partial class AutonomousRvrEventLayer
             "Choosing to converge to defend the live opposing-realm assault; participation is capped.");
     }
 
+    /// <summary>
+    /// The force is inside its patrol lock. Owner 2026-11-10: a force with no patrol zone (every zone of its realm is full) has nothing
+    /// to patrol, so the lock does not hold it: it may open or join assaults and defend at once.
+    /// </summary>
+    private static bool PatrolHolds(Force force, long nowTick) =>
+        AutonomousRvrPatrolLock.Holds(force.GroupId, nowTick) &&
+        !AutonomousRvrRoamZones.HasNoPatrol(force.GroupId, force.Realm, nowTick);
+
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> LastMenuDraw = new();
 
     /// <summary>Where a caller stands, so a patrol point can be recognised as reached.</summary>
@@ -456,7 +464,7 @@ public static partial class AutonomousRvrEventLayer
             // the next; the patrol may be broken to defend but never to attack, so an assault or a hunt waits for it to run out.
             // A player's attack or a forced siege (Forced, DefenseReaction) is not held back.
             bool patrolLocked = SiegeScheduling && !Events.Values.Any(entry => entry.Forced || entry.DefenseReaction) &&
-                                AutonomousRvrPatrolLock.Holds(force.GroupId, nowTick);
+                                PatrolHolds(force, nowTick);
 
             if (force.RoamingReserve)
                 return ReservePlan(force, objectives, nowTick, where);
@@ -535,7 +543,7 @@ public static partial class AutonomousRvrEventLayer
                     // Owner 2026-11-03: "la pattuglia può essere interrotta per difendere o per raggiungere il numero minimo di
                     // attaccanti per far partire un assalto".
                     bool patrolFree = !SiegeScheduling || active.Forced || active.DefenseReaction ||
-                        !AutonomousRvrPatrolLock.Holds(force.GroupId, nowTick) || NeedsMinimumArmy(active);
+                        !PatrolHolds(force, nowTick) || NeedsMinimumArmy(active);
                     if (patrolFree && force.AverageLevel >= 50 && (force.MemberCount == 1 || force.MemberCount >= AutonomousRvrCoalition.MinimumGroupMembers) &&
                         (!active.BattleStarted || active.Attackers.ContainsKey(force.GroupId) ||
                         ShouldJoinActiveEvent(force, active.Attackers.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
