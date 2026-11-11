@@ -53,6 +53,6 @@ extension 2 shows as 0, on all 11 models that use it:
    extension confirmed to show the face.
 4. **Test.** Add `TestCase` rows (broken → 0, and good extensions unchanged), then run
    `dotnet test source/server/Tests/Tests.csproj -c Release`.
-5. **Deploy.** Close the launcher, the game and the server, then build `GameServer.dll` and copy it
+5. **Deploy.** Close the dashboard, the game and the server, then build `GameServer.dll` and copy it
    to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. Back up the old file
    first.

@@ -79,7 +79,8 @@ The old setup (`D:\Giochi\OfflineDAoC\svil`, `playable-v0.37c-classic`, `playabl
 
 ```
 playable\
-  START OFFLINE DAOC.cmd                 old launcher start script (the launcher was removed on 2026-11-11; start runtime\dashboard\START DASHBOARD.cmd)
+  START OFFLINE DAOC.cmd                 starts runtimedashboardOfflineDaoc.Dashboard.Desktop.exe with the bundled .NET (toolsdotnet)
+  START CLIENT ONLY.cmd                  the same with --client (the small window for a computer that only plays)
   runtime\
     server\                              CoreServer.exe, GameServer.dll (+ .pdb), all server libraries, navmesh\, bot-goals.json,
                                          rvr-world.json (written by the server every 30 s), logs\

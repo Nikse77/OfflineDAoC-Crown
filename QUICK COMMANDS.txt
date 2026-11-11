@@ -1,13 +1,13 @@
-OFFLINE DAOC - QUICK COMMANDS AND LAUNCHER SHORTCUTS
+OFFLINE DAOC - QUICK COMMANDS AND DASHBOARD SHORTCUTS
 
-On the launcher, click + Lv.1 or + Lv.50 under a faction:
+On the dashboard, click + Lv.1 or + Lv.50 under a faction:
   Normal click: +1 bot
   Hold Shift while clicking: +10 bots
   Hold Ctrl while clicking: +100 bots
 
 /tele X
   X = a gamebot's name. Teleports you to that bot.
-  You can also right-click bot names on the launcher to teleport.
+  You can also right-click bot names on the dashboard to teleport.
 
 /mobs X
   X = a level. Shows names of mobs of that level.

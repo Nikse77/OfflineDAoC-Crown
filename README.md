@@ -29,7 +29,7 @@ This project starts from zero. There is no downloadable release yet: the first o
 this page will link to it when it exists. Until then the project is built from its source code; see
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-**Handy commands:** [QUICK COMMANDS.txt](QUICK%20COMMANDS.txt) lists the in-game commands and launcher shortcuts: teleport to a bot (`/tele`), find monsters of a level (`/mobs`), add 10 or 100 bots at once (Shift or Ctrl + click), and more. Every command is in [ALL SERVER COMMANDS.txt](ALL%20SERVER%20COMMANDS.txt), and both files are in your game folder too.
+**Handy commands:** [QUICK COMMANDS.txt](QUICK%20COMMANDS.txt) lists the in-game commands and dashboard shortcuts: teleport to a bot (`/tele`), find monsters of a level (`/mobs`), add 10 or 100 bots at once (Shift or Ctrl + click), and more. Every command is in [ALL SERVER COMMANDS.txt](ALL%20SERVER%20COMMANDS.txt), and both files are in your game folder too.
 
 ## Earlier versions of the original project
 
@@ -46,7 +46,7 @@ not maintained here.
   [docs/LLM-QUICKSTART.md](docs/LLM-QUICKSTART.md) covers customizing with your own AI.
 - **Where the code is:**
   - `source/server`: the game server and all bot AI.
-  - `source/tools`: the launcher, the progress importer and the release tools.
+  - `source/tools`: the dashboard, the progress importer and the release tools.
   - `tools/pet-art`: the art pipeline used for the custom pets, weapons and spell effects.
 - **Forking:** you don't need permission to fork this repository and make it your own. Keep the
   existing licenses and credits ([THIRD_PARTY.md](THIRD_PARTY.md)).
@@ -56,7 +56,7 @@ not maintained here.
 - **What the download includes:**
   - the full game client (0.36c: both clients)
   - clean world data and navigation meshes
-  - the launcher and server
+  - the dashboard and server
   - the progress import tool
   - the bundled .NET runtime
   - the source code

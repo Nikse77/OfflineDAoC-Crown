@@ -4,7 +4,7 @@ These are the everyday Offline DAoC commands, not the exhaustive list of every
 inherited game/server command. They are registered for normal players in this
 release; some still have level, target, party or state requirements.
 
-## Launcher bot generation
+## Dashboard bot generation
 
 Click **+ Lv.1** or **+ Lv.50** under a faction to create bots for that faction.
 Hold **Ctrl** for **+100 bots** per click, or **Shift** for **+10**. Without a
@@ -14,7 +14,7 @@ modifier, create five bots. Start small and increase population for your PC's ca
 
 | Command | What it does |
 |---|---|
-| `/tele X` | Teleport to a gamebot; replace X with its name. You can also right-click bot names in the launcher to teleport. |
+| `/tele X` | Teleport to a gamebot; replace X with its name. You can also right-click bot names in the dashboard to teleport. |
 | `/mobs X` | List mob names at a level; replace X with the level number. |
 | `/tele mob X` | Teleport to a mob spawn; use the mob's exact name for X. Dungeon targets use the configured entrance approach where applicable. |
 | `/tc` | Teleport to your realm's Realm Exchange NPC. |

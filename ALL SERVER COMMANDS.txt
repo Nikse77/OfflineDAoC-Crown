@@ -12,7 +12,7 @@ COMMON COMPANION COMMANDS
 There is no /spawn 40 or /spawn 80 raid-size command.
 /aggressive and /defensive control companion engagement.
 /grind, /tc and /disband are documented in their registrations below.
-Fresh accounts are normal players; the launcher GM option is OFF by default.
+Fresh accounts are normal players; the dashboard GM option is OFF by default.
 
 NORMAL PLAYER COMMANDS
 ======================
