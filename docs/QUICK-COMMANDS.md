@@ -41,6 +41,8 @@ modifier, create five bots. Start small and increase population for your PC's ca
 
 `/spawn 40` and `/spawn 80` are **not** the raid-size commands. Use `/raid` first.
 The aggressive/defensive commands control your companions, not autonomous gamebots.
+When you attack an enemy player or gamebot (not a monster or a pet) and none of your attacking companions is fighting it,
+the one nearest to it joins you and stays on your target, in `/defensive` too. Healers and buffers never do.
 The `/raid` command does not implement Darkness Falls raid AI. In the v0.32/
 v0.32b Darkness Falls Beta, Legion, the hardest level-70+ encounters,
 unreachable flying targets, and unverified routes are excluded from ordinary
