@@ -59,9 +59,11 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
-    public void AFriarIsAnAttackerAndAlbionControlIsTheSorcererAndTheTheurgist()
+    public void AFriarIsAHealerAndAlbionControlIsTheSorcererAndTheTheurgist()
     {
-        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Attacker));
+        // Owner 2026-11-11: the Friar heals (it was an attacker since 2026-10-28). Only a healer: not control, not a tank.
+        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer));
+        Assert.That(RolesOf(eCharacterClass.Friar).HasFlag(Role.Attacker), Is.False);
         Assert.That(RolesOf(eCharacterClass.Bonedancer), Is.EqualTo(Role.Attacker));
         Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Theurgist).HasFlag(Role.Control), Is.True);
@@ -88,6 +90,17 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(picks, Has.Length.EqualTo(6).Or.Length.EqualTo(7));
         Assert.That(picks, Is.Unique);
         Assert.That(picks.Select(index => pool[index]), Does.Contain(T));
+    }
+
+    [Test]
+    public void AFriarCanFillAHealerPlaceOfAnEight()
+    {
+        // Owner 2026-11-11: leader and pool are attackers but for a Cleric, a Friar, a speed, a control and a tank.
+        Role friar = RolesOf(eCharacterClass.Friar), cleric = RolesOf(eCharacterClass.Cleric);
+        Role[] pool = [A, A, A, A, A, A, cleric, friar, S, C, T];
+        int[] picks = Select(A, pool, 7);
+        Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { friar, cleric, S, C, T }));
+        Assert.That(picks, Has.Length.EqualTo(7));
     }
 
     [Test]

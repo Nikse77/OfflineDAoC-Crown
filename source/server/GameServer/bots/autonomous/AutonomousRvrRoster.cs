@@ -18,10 +18,12 @@ namespace DOL.GS
         public static bool IsSpeedClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Bard or eCharacterClass.Minstrel or eCharacterClass.Skald;
 
-        /// <summary>Classes that heal in an RvR party: not the Paladin, and the Friar is an attacker (owner 2026-10-28).</summary>
+        /// <summary>Classes that heal in an RvR party: not the Paladin. Owner 2026-11-11: the Friar heals too (it was an attacker
+        /// since 2026-10-28), so it can fill a healer place; Albion's roster keeps two Clerics for every Friar (the dashboard's
+        /// BotCharacterGenerator rolls new bots that way).</summary>
         public static bool IsHealerClass(eCharacterClass characterClass) =>
-            characterClass is eCharacterClass.Cleric or eCharacterClass.Druid or eCharacterClass.Warden or
-                eCharacterClass.Healer or eCharacterClass.Shaman;
+            characterClass is eCharacterClass.Cleric or eCharacterClass.Friar or eCharacterClass.Druid or
+                eCharacterClass.Warden or eCharacterClass.Healer or eCharacterClass.Shaman;
 
         /// <summary>Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the other realms
         /// from the game's spell lines, the Bonedancer being an attacker only. The launcher keeps the same lists when it rolls a
