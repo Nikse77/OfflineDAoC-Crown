@@ -13,12 +13,16 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
 - The owner is the only person who plays the game. They write in **Italian**: answer in Italian, but keep code, comments, commit
   messages and documents in **English**.
 - They play the **original client** (`game.dll`, the DAoC 1.65 client). This project has no other client.
-- They run the server themselves through the dashboard. **Never start the server without being asked, and never copy a build over a
-  running server.** Before installing, ask "server fermo?" and wait for a yes (do not try to detect it yourself and decide for them;
-  you may look at the process list only to confirm what they told you).
+- They run the server through the dashboard. **Never start or stop the server, and never copy a build over a running server, unless
+  asked**; the one standing exception is the word **"installa"** (rule 8). **Compile and run the tests only with the server stopped**
+  (2026-11-11): the running server holds about 6.5 GB, and a build started beside it was killed for lack of memory on the 15 GB server PC.
+  If the server is running and a build is needed, ask the owner to stop it. Only one server can use port 10300.
 - Standing rules of the owner (each one was a correction at some point):
-  1. **One commit per change**, with its test, and the commit stays **local**: **never push** to any remote (tags included) until the
-     owner says so (2026-11-05, "non pushare niente di niente"). When they do say it, ask which branch and push only that.
+  1. **One commit per change**, with its test, an English message and the attribution lines, in a new commit rather than an amend,
+     never skipping the hooks. **Push only when the owner says "push", or as the last step of "installa"** (2026-11-11; it replaces the
+     rule of 2026-11-05, "non pushare niente di niente"): to `origin`, branch `main`, no tags. Respect each file's line endings
+     (many are CRLF, some with a BOM: edit with a tool or a script that keeps them, not `sed -i`). Never commit the played database,
+     `account.txt`, logs, bot rosters, backups or credentials.
   2. **A check or an investigation is read-only.** When asked "controlla i log" / "come sta andando" / "controlla che..." you report
      what you found, the cause and a proposal, and you change nothing until the owner says "fix it". (Changes the owner explicitly
      asked for are made at once.)
@@ -29,6 +33,19 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   6. **Never invent a rule and attribute it to the owner.** If you are unsure whether the owner said something, say so.
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
      running server, deleting, changing the world database).
+  8. **"installa"** (2026-11-11) means, in this order: stop the server (`tools/dev-workflow/stop_server.ps1`); close the dashboard only if it
+     changed; install `GameServer.dll` and `.pdb` in `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64` (no backup), and the
+     dashboard if it changed; reopen the dashboard if it was closed; start the server (`start_server.ps1`) unless the owner said "non avviare";
+     push; check the hashes of the three copies. Only in the `playable` folder of the PC where the server runs.
+  9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
+     start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
+     markers, telling known noise from new problems. Report only: no fix, commit or revert until the owner says so. Any check or question
+     that starts with "perché" is the same.
+  10. **One question at a time.** If the owner asks for a plan, ask the questions first, one at a time, then give the plan. Before touching
+     data (the database, the world, templates, spawns) propose what changes and wait for the go; a script that changes the database makes a
+     backup first and has a restore. If you see something else to fix, say so and wait.
+  11. **Look into the problem itself:** do not assume the last changes caused it. Read the code before stating how it works; when the owner
+     corrects you, check again. Do not rebuild or replace navmeshes globally without evidence.
 - The owner's gameplay rules (from AGENTS.md; keep them unless asked): real loot, inventories, coins and equipment upgrades; the Realm
   Exchange; stablemaster routes; selling only at natural task breaks; gamebots start without armor and earn it; Darkness Falls is
   open to solo bots; do not describe Darkness Falls raid AI, Legion or the hardest level 70+ encounters as implemented.
@@ -169,7 +186,7 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
   is disabled on purpose). Nothing is fetched from it unless the owner asks to look at something.
 - `main` is the working branch. There are no tags. The full history of the original project is part of `main`.
 
-### 4.2 Commit (one commit per change, local)
+### 4.2 Commit (one commit per change; push only on "push" or inside "installa")
 
 ```bash
 cd "$REPO"
@@ -185,7 +202,7 @@ E
 ```
 
 - The two trailer lines are given by the tool for the current session; use the ones the harness shows. Another agent uses its own.
-- **Do not push** until the owner says so (see section 0). When they do: `GIT_TERMINAL_PROMPT=0 timeout 100 git push origin main 2>&1 | tail -1`
+- **Push only** when the owner says "push" or as the last step of "installa" (see section 0): `GIT_TERMINAL_PROMPT=0 timeout 100 git push origin main 2>&1 | tail -1`
   (`GIT_TERMINAL_PROMPT=0` makes a missing credential fail instead of hanging; `timeout 100` bounds the push).
 - Never commit: a played database, `account.txt`, logs, rosters, backups, credentials, dumps (`.gitignore` is only a safety net).
   Run `git diff --cached --stat` before committing.
@@ -236,7 +253,8 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
 
 ## 6. Install a server build into the game
 
-Preconditions: the change is committed, the build has 0 errors, the tests pass, and **the owner has said the server is stopped**.
+Preconditions: the change is committed, the build has 0 errors, the tests pass, and **the server is stopped**. When the owner says
+"installa", stopping it (`stop_server.ps1`, section 7) is the first step; the full order is rule 8 of section 0.
 The target is always the dedicated folder `playable\`.
 
 ```bash
@@ -258,7 +276,8 @@ sha256sum build/Tests/Release/lib/GameServer.dll "$R/GameServer.dll" "$R/lib/Gam
 - Three folders, two files each. No backups (owner decision). Only `GameServer.dll/.pdb` change for a bot/AI change; the other
   libraries are replaced only if the change touched `CoreBase`, `CoreDatabase` or `CoreServer`.
 - If a copy fails with "Text file busy"/"access denied", the server (or its dashboard) is still running: stop and ask again.
-- **Do not start the server** afterwards unless asked. Tell the owner the commit and the hashes, and what to look for in the log (section 11).
+- After "installa", start the server (`start_server.ps1`) unless the owner said "non avviare", and push. Tell the owner the commit and the
+  hashes, and what to look for in the log (section 11). The dashboard is installed too (and reopened) only if it changed (section 9).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -474,9 +493,9 @@ saves and `source/tools/release-world-defaults.json` the default keeps, doors an
 cd "$REPO" && git status --short && git log --oneline -5
 # build + test
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
-# install (server stopped, owner confirmed)
+# install (on "installa": stop the server first; build and test only with it stopped)
 R="$PLAY/runtime/server"; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
-# commit (local; never push until the owner says so)
+# commit (push only on "push" or inside "installa")
 git add <files> && git commit -F - <<'E' ... E
 # logs of the current run
 cd $R/logs; S=$(grep -n "Current directory is" server.log | tail -1 | cut -d: -f1); tail -n +$S server.log > /tmp/run.log

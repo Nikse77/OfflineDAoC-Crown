@@ -49,10 +49,12 @@ In a playable folder:
   - Darkness Falls is open to solo bots
 - **Tell bot types apart.** Real players, companion bots and autonomous gamebots are different.
   Check which one a change affects.
-- **Don't start or deploy without permission.**
-  - Never start a server or copy builds over a running install without asking.
+- **Don't start, stop or deploy without permission.**
+  - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
+    its first step is stopping the server, and it ends with the start (unless "non avviare") and the push.
+  - Compile and run the tests only with the server stopped.
   - Only one server can use port 10300 at a time.
-- **Build and test separately.** Deploy only tested outputs, with a backup of what you replace:
+- **Build and test separately.** Deploy only tested outputs, with no backup copy of `GameServer.dll`/`.pdb` (owner decision):
   `GameServer.dll` goes to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
 - **Client files:**
   - Keep hash guards on any binary patch; never patch an unverified `game.dll`.
