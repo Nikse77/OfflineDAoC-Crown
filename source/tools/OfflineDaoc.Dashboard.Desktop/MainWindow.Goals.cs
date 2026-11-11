@@ -14,7 +14,6 @@ public partial class MainWindow
 {
     private readonly TextBox[,] _goalValues = new TextBox[3, 4];
     private readonly TextBlock[] _goalTotals = new TextBlock[3];
-    private readonly DispatcherTimer _goalsPoll = new() { Interval = TimeSpan.FromSeconds(2) };
     private BotGoalSettings _goalsSaved = BotGoalSettings.Defaults;
     private bool _goalsLoading, _goalsLoadFailed, _goalsSavedFile;
     private string _goalsNotice = string.Empty;
@@ -78,8 +77,6 @@ public partial class MainWindow
             UpdateGoalsState();
         };
         LoadGoals();
-        _goalsPoll.Tick += (_, _) => UpdateGoalsState();
-        _goalsPoll.Start();
     }
 
     private int GoalNumber(int row, int column) =>

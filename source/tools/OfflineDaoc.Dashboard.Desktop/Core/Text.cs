@@ -84,10 +84,4 @@ internal static class Text
     public static string FormatEventTimer(string phase, long milliseconds) =>
         phase == "Waiting" || phase == "Staging" && milliseconds <= 0 ? "Waiting" :
         string.IsNullOrEmpty(phase) ? "—" : $"{phase} {Math.Max(0, milliseconds) / 60000}:{Math.Max(0, milliseconds) / 1000 % 60:00}";
-
-    public static string FormatAutoRefreshRemaining(TimeSpan remaining)
-    {
-        int seconds = Math.Max(0, (int)Math.Ceiling(remaining.TotalSeconds));
-        return $"{seconds / 60}:{seconds % 60:00}";
-    }
 }

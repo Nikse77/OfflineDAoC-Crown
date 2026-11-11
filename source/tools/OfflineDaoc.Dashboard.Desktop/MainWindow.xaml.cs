@@ -17,8 +17,6 @@ namespace OfflineDaoc.Dashboard.Desktop;
 public partial class MainWindow : Window
 {
     private static string DisplayVersion => OfflineDaoc.Launcher.AppVersion.Current;
-    private const int AutoRefreshMilliseconds = 5 * 60 * 1000;
-    private const int RvrSnapshotRefreshMilliseconds = 30 * 1000;
     private const int ServerReadinessPollMilliseconds = 500;
 
     private const int TabPopulation = 0, TabGroups = 1, TabRvr = 2, TabBattlegrounds = 3, TabEvents = 4,
@@ -37,10 +35,7 @@ public partial class MainWindow : Window
     private bool _rvrServerRunning;
 
     private readonly DispatcherTimer _displayClock = new() { Interval = TimeSpan.FromSeconds(1) };
-    private readonly DispatcherTimer _autoRefresh = new() { Interval = TimeSpan.FromMilliseconds(AutoRefreshMilliseconds) };
     private readonly DispatcherTimer _serverReadinessPoll = new() { Interval = TimeSpan.FromMilliseconds(ServerReadinessPollMilliseconds) };
-    private DateTime _nextAutoRefreshUtc;
-    private DateTime _nextRvrSnapshotRefreshUtc;
 
     private bool _refreshing;
     private bool _generatingBot;
@@ -84,11 +79,6 @@ public partial class MainWindow : Window
         });
 
         _displayClock.Tick += (_, _) => OnDisplayClock();
-        _autoRefresh.Tick += async (_, _) =>
-        {
-            ScheduleNextAutoRefresh();
-            await RefreshDashboardAsync();
-        };
         _serverReadinessPoll.Tick += async (_, _) => await RefreshWhenServerReadyAsync();
         Tabs.SelectionChanged += (_, e) =>
         {
@@ -120,18 +110,12 @@ public partial class MainWindow : Window
             await RefreshDashboardAsync();
             await RefreshRealmExchangeAsync();
             _displayClock.Start();
-            ScheduleNextAutoRefresh();
-            UpdateAutoRefreshCountdown();
-            _autoRefresh.Start();
             OnTabChanged();
         };
         Closing += (_, _) =>
         {
             _serverReadinessPoll.Stop();
             _displayClock.Stop();
-            _autoRefresh.Stop();
-            _logTimer.Stop();
-            _goalsPoll.Stop();
             _server.Dispose();
         };
     }
@@ -162,31 +146,17 @@ public partial class MainWindow : Window
     // Mirrors the server's classes/enable_sluaghbinder property; a missing row means enabled (the "b" edition default).
     /* ---------------- refresh ---------------- */
 
-    private void ScheduleNextAutoRefresh() => _nextAutoRefreshUtc = DateTime.UtcNow.AddMilliseconds(AutoRefreshMilliseconds);
-
-    private void UpdateAutoRefreshCountdown()
-    {
-        TimeSpan remaining = _nextAutoRefreshUtc == default
-            ? TimeSpan.FromMilliseconds(AutoRefreshMilliseconds)
-            : _nextAutoRefreshUtc - DateTime.UtcNow;
-        string text = Text.FormatAutoRefreshRemaining(remaining);
-        if (CountdownText.Text != text) CountdownText.Text = text;
-    }
-
     /// <summary>Once a second: repaint the clocks from the last snapshot. No database reads, no server writes.</summary>
     private void OnDisplayClock()
     {
-        UpdateAutoRefreshCountdown();
-        RefreshRvrSnapshotIfDue();
         TickVisibleClocks();
     }
 
-    private void RefreshRvrSnapshotIfDue()
+    /// <summary>Re-reads the realm-at-war snapshot only; called after an event command, never on a timer.</summary>
+    private void RefreshRvrSnapshot()
     {
-        DateTime nowUtc = DateTime.UtcNow;
-        if (_refreshing || nowUtc < _nextRvrSnapshotRefreshUtc)
+        if (_refreshing)
             return;
-        _nextRvrSnapshotRefreshUtc = nowUtc.AddMilliseconds(RvrSnapshotRefreshMilliseconds);
         RvrWorldSnapshot? latest = _reader.ReadRvrWorld();
         if (latest == null || _rvrWorld != null && latest.UpdatedUtc <= _rvrWorld.UpdatedUtc)
             return;
@@ -240,13 +210,13 @@ public partial class MainWindow : Window
             PlayButton.IsEnabled = !_server.Stopping && snapshot.ServerState == "Running" && _client.ClassicAvailable;
 
             UpdateOptionControls(snapshot);
+            UpdateGoalsState();
             ApplyFilter();
             UpdateDeleteButtons();
             RenderActiveGroups();
             RenderActiveRvr();
             await RefreshLogAsync();
             SetFooter($"Realm Exchange {_auctions.Count:N0} listings • Memory {snapshot.ServerMemoryMb:0} MB • Bot status updated {DateTime.Now:T}");
-            UpdateAutoRefreshCountdown();
         }
         catch (Exception exception)
         {
@@ -283,7 +253,6 @@ public partial class MainWindow : Window
                 break;
         }
 
-        _logTimer.IsEnabled = Tabs.SelectedIndex == TabLog;
     }
 
     /// <summary>Repaints the task and meet-up clocks of what is on screen, and nothing else.</summary>

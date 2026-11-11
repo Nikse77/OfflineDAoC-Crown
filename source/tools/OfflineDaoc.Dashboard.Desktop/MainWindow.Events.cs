@@ -200,8 +200,7 @@ public partial class MainWindow
                     var result = JsonSerializer.Deserialize<EventCommandResult>(await File.ReadAllTextAsync(resultPath));
                     if (result?.Id != id) continue;
                     EventStatus.Text = (result.Success ? "Applied: " : "Not applied: ") + result.Message;
-                    _nextRvrSnapshotRefreshUtc = DateTime.MinValue;
-                    RefreshRvrSnapshotIfDue();
+                    RefreshRvrSnapshot();
                     return;
                 }
                 catch (IOException) { }

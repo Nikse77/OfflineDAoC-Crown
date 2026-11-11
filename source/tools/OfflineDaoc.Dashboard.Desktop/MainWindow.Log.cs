@@ -16,7 +16,6 @@ public partial class MainWindow
     private const int LogLineLimit = 400;
     private const int LogWindowBytes = 400_000;
 
-    private readonly DispatcherTimer _logTimer = new() { Interval = TimeSpan.FromSeconds(3) };
     private List<string> _logLines = [];
     private string _logFilterKind = "all";
     private bool _readingLog;
@@ -27,7 +26,7 @@ public partial class MainWindow
         LogAll.Click += (_, _) => SetLogFilter("all", LogAll);
         LogRvr.Click += (_, _) => SetLogFilter("rvr", LogRvr);
         LogErrors.Click += (_, _) => SetLogFilter("errors", LogErrors);
-        _logTimer.Tick += async (_, _) => await RefreshLogAsync();
+        LogRefresh.Click += async (_, _) => await RefreshLogAsync();
         SetLogFilter("all", LogAll);
     }
 

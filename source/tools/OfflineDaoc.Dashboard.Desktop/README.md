@@ -27,15 +27,16 @@ opens a tab (`population`, `groups`, `rvr`, `battlegrounds`, `events`, `records`
 
 Header and footer: START SERVER, STOP SERVER, ENTER REALM,
 the six cards (server, online bots, the three realms with their create buttons, bot AI delay),
-the 5-minute auto-refresh countdown and DELETE ALL BOTS.
+and DELETE ALL BOTS.
 
 ## How it stays equal to the launcher
 
 - **Live roster.** A running server only publishes who is online and what each bot is doing when asked, so
   every refresh writes `bot-world.request` and waits for the matching `bot-world.json`, exactly as the
   launcher does. Without it the roster would show everybody as parked.
-- **Refresh rhythm.** The whole picture every 5 minutes (or REFRESH), the realm-at-war snapshot every 30
-  seconds, and the clocks every second from the published deadlines, with no database read.
+- **Refresh rhythm (owner 2026-11-11).** No automatic refresh: the whole picture is read on opening, on REFRESH,
+  when the server exits and after an event command; the server log has its own REFRESH button and the Bot Goals
+  tab is repainted with the picture. Only the clocks tick every second, from the published deadlines, with no database read.
 - **The server.** Started and stopped the launcher's way: `CoreServer.exe` of this installation (found by its
   full path), console in a bounded rolling `server-console.log`, "exit" on its console to stop a server this
   program started, a confirmation before force-closing one it did not. Ready when it listens on port 10300.
