@@ -30,11 +30,12 @@ internal sealed class Install
     /// sits in or under (the normal case, <c>runtime\dashboard</c>), and last the most recently used
     /// <c>playable*</c> installation beside a development build.
     /// </summary>
-    public static Install? Locate(string? explicitPath)
+    public static Install? Locate(string? explicitPath, bool clientOnly = false)
     {
+        Func<string, bool> isRuntime = clientOnly ? HasClient : IsRuntime;
         foreach (string? candidate in new[] { explicitPath, Environment.GetEnvironmentVariable("OFFLINEDAOC_RUNTIME") })
         {
-            if (!string.IsNullOrWhiteSpace(candidate) && IsRuntime(candidate))
+            if (!string.IsNullOrWhiteSpace(candidate) && isRuntime(candidate))
                 return new Install(candidate);
         }
 
@@ -44,10 +45,12 @@ internal sealed class Install
 
         foreach (string directory in ancestors)
         {
-            if (IsRuntime(directory)) return new Install(directory);
+            if (isRuntime(directory)) return new Install(directory);
             string nested = Path.Combine(directory, "runtime");
-            if (IsRuntime(nested)) return new Install(nested);
+            if (isRuntime(nested)) return new Install(nested);
         }
+
+        if (clientOnly) return null;
 
         string? best = null;
         DateTime bestStamp = DateTime.MinValue;
@@ -67,6 +70,11 @@ internal sealed class Install
 
         return best == null ? null : new Install(best);
     }
+
+    /// <summary>A runtime folder that holds the game client (the client computer has no database).</summary>
+    private static bool HasClient(string directory) =>
+        File.Exists(Path.Combine(directory, "client-opendaoc", "app", "game.dll")) ||
+        File.Exists(Path.Combine(directory, "client", "game.dll"));
 
     private static bool IsRuntime(string directory) =>
         File.Exists(Path.Combine(directory, "data", DatabaseFile));

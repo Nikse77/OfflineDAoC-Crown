@@ -20,7 +20,7 @@ internal sealed class ClientLauncher
 
     /* ---------------- classic client ---------------- */
 
-    private string ClassicDirectory
+    public string ClassicDirectory
     {
         get
         {

@@ -10,6 +10,15 @@ folder; `--runtime=<folder>` or the `OFFLINEDAOC_RUNTIME` variable override that
 opens a tab (`population`, `groups`, `rvr`, `battlegrounds`, `events`, `records`, `options`,
 `goals`, `exchange`, `log`).
 
+## Client mode (`--client`)
+
+For a computer that only plays (the server runs on another one). A small window with the server address, the account
+and the password, **CHECK** (tries the server's port 10300, answers reachable or not), whether the game is already running,
+and **ENTER REALM**. It needs only the game client (`runtime\client-opendaocpp\game.dll`): no database, no server files.
+The address is kept in `runtime\server-address.txt` and the account in `runtimeccount.txt` (the server creates the
+account at the first login). Nothing refreshes by itself. The normal dashboard reads the same `server-address.txt`
+for its own ENTER REALM; without the file both use `127.0.0.1`.
+
 ## What it shows, tab by tab (the launcher's order)
 
 | Tab | Content |

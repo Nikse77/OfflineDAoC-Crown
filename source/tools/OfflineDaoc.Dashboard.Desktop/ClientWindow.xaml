@@ -1,0 +1,39 @@
+<Window x:Class="OfflineDaoc.Dashboard.Desktop.ClientWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Offline DAoC"
+        Width="440" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen"
+        Background="{StaticResource WindowBrush}"
+        FontFamily="Segoe UI">
+  <StackPanel Margin="20">
+    <TextBlock Text="OFFLINE DAOC" Foreground="{StaticResource Gold2}" FontSize="18" FontWeight="SemiBold" />
+    <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,16" />
+
+    <TextBlock Text="SERVER ADDRESS" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,4" />
+    <TextBox x:Name="AddressBox" Style="{StaticResource SearchBox}" MaxLength="253" />
+
+    <TextBlock Text="ACCOUNT" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
+    <TextBox x:Name="AccountBox" Style="{StaticResource SearchBox}" MaxLength="20" />
+
+    <TextBlock Text="PASSWORD" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
+    <PasswordBox x:Name="PasswordBox" MaxLength="20" Padding="8,6" FontSize="13"
+                 Background="{StaticResource Panel}" Foreground="{StaticResource Fg}"
+                 BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Gold2}" />
+
+    <Grid Margin="0,16,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock x:Name="ServerText" Text="SERVER NOT CHECKED" Foreground="{StaticResource Muted}" FontWeight="SemiBold" FontSize="12" />
+        <TextBlock x:Name="GameText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
+      </StackPanel>
+      <Button Grid.Column="1" x:Name="CheckButton" Content="CHECK" Style="{StaticResource FlatButton}" VerticalAlignment="Center" />
+    </Grid>
+
+    <Button x:Name="EnterButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" Margin="0,18,0,0" Padding="12,10" FontSize="14" />
+    <TextBlock x:Name="NoticeText" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
+  </StackPanel>
+</Window>
