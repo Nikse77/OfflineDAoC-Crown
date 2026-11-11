@@ -22,6 +22,20 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- The Friar counts as a healer. For Albion, the dashboard's new bots now come two Clerics for every Friar (one third of
+  the healers are Friars), and the autonomous RvR parties use a Friar for the healer place of eight. Albion's existing
+  roster keeps its bots; new ones are Friars until the split is reached.
+- A frontier party's leader that is gathering the party (holding before a pull, at the rendezvous, regrouping) while a
+  member is still in a fight now walks to the member in a fight nearest to it and helps, and the party follows. A member
+  counts for help while it is in real combat, or engaged without a real blow for less than two minutes.
+- A bot of a gamebot group going through its buffs thinks every second, instead of every 4 to 10 seconds at the current
+  population, for six seconds after each cast. A priest buffing eight members no longer takes about twice as long as a
+  companion does.
+- A buff that costs the caster concentration goes on a pet of the group only when no player, bot or companion is left to
+  receive a buff the caster can cast now: the target choice takes a humanoid first, and the buff upkeep runs two passes.
+  Buffs that cost no concentration and a caster's own pet buffs are unchanged.
+- The dashboard's DELETE ALL BOTS and the delete of one bot, with the server stopped, also remove the guilds the gamebots
+  founded (their keeps go back unclaimed) and every bot membership; player guilds and players are never touched.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
@@ -143,6 +157,13 @@ The newest version is first. The history of the original project, up to its rele
   posts it on the Realm Exchange like any other loot. Applies to every server (normal mode).
 
 **World**
+- The 13 bounty point merchants are gone (Albion 5, Midgard 3, Hibernia 5): this server gives no bounty points, since a
+  gamebot kill pays realm points only and a keep lord's bounty value is zero. Their NPC templates, item lists and items
+  stay. Script: `tools/claude-version/remove_bounty_merchants.py`; it changes the database it is run on and has a restore.
+- Fewer warnings at every start (692 down to about 520), by scripts that each take a backup and have a restore:
+  `fix_merchant_item_orphans.py` (merchant rows pointing at items that do not exist: 1,885 relinked, 1,251 removed),
+  `fix_startup_dead_rows.py` (21 equipment rows with an invalid slot and 7 starter items that do not exist) and
+  `remove_region_233.py` (a second Summoner's Hall that could not be entered: 111 mobs; the one played is region 248).
 - Bring A Friend reaches as far as on Dawn of Light, and only monsters in sight come. Friends came from up to 1,500
   units for a full group (450 plus 150 for each other member), through walls and from the next room; in Cardova's
   first room they came from other rooms and hallways. Now friends come from within 2/5 of the pulled monster's aggro
@@ -219,6 +240,12 @@ The newest version is first. The history of the original project, up to its rele
     the database and only changes rows that still hold the old values). Applies to every server (normal mode).
 
 **Companions and commands**
+- When you attack an enemy player or gamebot (not a monster or a pet) and none of your attacking companions is fighting
+  it, the one nearest to it joins you, whatever /defensive says, and stays on your target for as long as you keep
+  attacking it, over its own aggro, whoever attacks it and group protection; its pet follows. A companion that is not in a
+  fight is chosen first. Healers and buffers never are.
+- The /cpassist, /cpstop and /cpbuff commands are gone (the assist above replaces /cpassist; the retreat and the fast
+  buff round of the other two went with them).
 - /spawn specs opens a menu like /spawn that lists every class of your realm with its builds, such as
   [Healer (Mending)] [Healer (Augmentation)] [Healer (Pacification)]; click one to add that companion. /spawn healer
   augmentation does the same from a macro, and /spawn healer still picks a build at random. Each build is named after
