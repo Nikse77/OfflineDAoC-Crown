@@ -29,7 +29,7 @@ dotnet build Tests/Tests.csproj -c Release
 dotnet test  Tests/Tests.csproj -c Release --no-build
 ```
 
-The server is played through the project's launcher; how to install a build into the game and read its logs is in
+The server is played through the project's dashboard; how to install a build into the game and read its logs is in
 [docs/WORKFLOW-AND-COMMANDS.md](../../docs/WORKFLOW-AND-COMMANDS.md). The project rules are in the root
 [AGENTS.md](../../AGENTS.md).
 

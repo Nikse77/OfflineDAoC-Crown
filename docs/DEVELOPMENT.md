@@ -51,7 +51,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
   (`ServerProperties.Properties.ENABLE_SLUAGHBINDER`) is on by default.
 - **When it's off:**
   - `AutonomousBotIdentityGenerator` never rolls or lists the Sluaghbinder.
-  - The launcher's bot batches skip class 63.
+  - The dashboard's bot batches skip class 63.
   - Character creation treats the Hibernian Mauler slot as the disabled native class again.
 - **The 0.36 database** sets the switch off and removes the Sluaghbinder trainer, the wisp and the
   class's skill rows. The 0.36 client (SHA-256 `f55ed6b0…`, unchanged since 0.35) is the 0.36b client
@@ -59,7 +59,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
   `patch_bounty_map_client.py`, `patch_quest_marker_range_client.py`, `patch_classic_warmap_client.py`
   and `patch_quest_journal_button_client.py` applied, in that order.
 - **0.36b** uses the Sluaghbinder client `game.dll` (`e1d471bb…`), which relabels the Mauler slot.
-- **The launcher** reads the same switch and shows VERSION 0.36b or VERSION 0.36.
+- **The dashboard** reads the same switch and shows VERSION 0.36b or VERSION 0.36.
 
 ## Releases
 

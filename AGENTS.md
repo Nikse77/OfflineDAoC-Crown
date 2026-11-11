@@ -1,13 +1,13 @@
 # Offline DAoC — instructions for AI assistants and developers
 
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
-stop/start the server, launcher, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by
+stop/start the server, dashboard, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by
 Claude Code as `CLAUDE.md`.
 
 ## What this is
 
 Offline DAoC Crown is a single-player DAoC server (OpenDAoC fork, .NET 10, SQLite) with autonomous
-gamebots, companion bots and a Windows launcher. It continues on its own from the original Offline DAoC
+gamebots, companion bots and a Windows dashboard. It continues on its own from the original Offline DAoC
 (`shadowofze/OfflineDAoC`) and takes nothing more from it. There is no release yet: the first one will be **0.1**,
 and this project will have its own release system (not written yet). Releases 0.3 to 0.37c belong to the original
 project. The game plays with the original DAoC client.
@@ -67,14 +67,14 @@ In a playable folder:
 
 ## Useful facts
 
-- **Sluaghbinder discontinued (owner 2026-10-30):** no generator, `/spawn` menu, launcher batch or character
+- **Sluaghbinder discontinued (owner 2026-10-30):** no generator, `/spawn` menu, dashboard batch or character
   creation offers it any more, whatever `ENABLE_SLUAGHBINDER` says, and its quest line does not start
   (`SluaghbinderEpicQuestRuntime.Discontinued`). Its trainer and wisp leave the world with
   `tools/claude-version/remove_sluaghbinder_npcs.py` (server stopped; `restore` puts them back). The notes
   below describe the old edition switch.
 - **Edition switch:**
   - The switch is `ServerProperties.Properties.ENABLE_SLUAGHBINDER`. It defaults to on, is read
-    from the database and is honored by the bot generator, character creation and launcher bot
+    from the database and is honored by the bot generator, character creation and dashboard bot
     batches.
   - The Sluaghbinder uses the client's Hibernian Mauler slot (class 62), and the novice is stored
     as Acolyte (16) until promotion to class 63.

@@ -19,7 +19,7 @@ reasonable but untested.
 ------------------------------------------------------------------------------
 1. GOLDEN RULES
 ------------------------------------------------------------------------------
-1.  Close the launcher (OfflineDAoC.exe), the game client and the server before
+1.  Close the dashboard (OfflineDaoc.Dashboard.Desktop.exe), the game client and the server before
     writing gamedata.mpk, skin archives, NIFs or the database. The pet-art
     installers check this (install_blood_shield.stopped()).
 2.  Never edit a stock row or a stock file. Add PRIVATE rows (new IDs) and
@@ -434,7 +434,7 @@ files; it is all server database rows (and, for scripted NPCs, server code).
 - Flags bits: 1 ghost, 2 stealth, 4 no name shown, 8 cannot be targeted,
   16 peace, 32 flying, 64 torch, 128 statue, 256 swimming.
 - The server reads Mob once at start. Write rows only with the server,
-  launcher and client closed (GOLDEN RULE 1), then start the server again.
+  dashboard and client closed (GOLDEN RULE 1), then start the server again.
   Read-only queries are safe while it runs (open the file with ?mode=ro).
 - Find rows by Mob_ID, never by Name. Some names are rolled per install: the
   setup tool gives each install's exchange brokers a random name from a list,
@@ -479,7 +479,7 @@ files; it is all server database rows (and, for scripted NPCs, server code).
    (a safe rerun).
 3. Refuse when a row is neither at its old spot nor already at its new one.
    That means someone moved it since the script was written.
-4. --apply checks that the server, launcher and game are closed, copies the
+4. --apply checks that the server, dashboard and game are closed, copies the
    database to runtime/server/deployment-backups/<name>-<date>, writes in one
    transaction and runs PRAGMA quick_check before committing.
 5. --undo moves everything back to the old values the same way.
