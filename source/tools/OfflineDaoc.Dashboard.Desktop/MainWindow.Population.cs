@@ -193,8 +193,9 @@ public partial class MainWindow
             return;
 
         string warning = $"Are you sure you want to permanently delete all {count:N0} bot characters?\n\n" +
-                         "This removes every bot's character progress, equipment, backpack, bank contents, coins, and associated Realm Exchange records. " +
-                         "Your player account and player characters are not affected. This cannot be undone.";
+                         "This removes every bot's character progress, equipment, backpack, bank contents, coins, and associated Realm Exchange records, " +
+                         "and the guilds the bots founded (their keeps are released). " +
+                         "Your player account, player characters and player guilds are not affected. This cannot be undone.";
         if (MessageBox.Show(this, warning, "Delete every bot forever?", MessageBoxButton.YesNo, MessageBoxImage.Warning,
                 MessageBoxResult.No) != MessageBoxResult.Yes)
             return;

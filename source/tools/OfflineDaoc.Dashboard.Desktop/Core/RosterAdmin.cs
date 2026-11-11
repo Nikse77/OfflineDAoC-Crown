@@ -269,6 +269,12 @@ internal sealed class RosterAdmin
                 command.CommandText = sql;
                 command.ExecuteNonQuery();
             }
+
+            // Every bot is gone: the guilds the bots founded go with them, and so do all bot memberships (a bot that was
+            // invited into a player's guild leaves it). Player guilds and their players are left alone.
+            RemoveAutomaticGuilds(connection, transaction, AllAutomaticGuilds);
+            if (TableExists(connection, transaction, "offline_world_bot_guild"))
+                Execute(connection, transaction, "DELETE FROM offline_world_bot_guild");
         }
 
         UpdatePopulationTarget(connection, transaction);
@@ -296,6 +302,66 @@ internal sealed class RosterAdmin
             command.Parameters.AddWithValue("@owner", owner);
             command.ExecuteNonQuery();
         }
+
+        // The bot leaves its guild; a guild the bots founded that is left without members goes too.
+        if (TableExists(connection, transaction, "offline_world_bot_guild"))
+        {
+            using var membership = connection.CreateCommand();
+            membership.Transaction = transaction;
+            membership.CommandText = "DELETE FROM offline_world_bot_guild WHERE BotId=@id";
+            membership.Parameters.AddWithValue("@id", botId);
+            membership.ExecuteNonQuery();
+            RemoveAutomaticGuilds(connection, transaction, EmptyAutomaticGuilds);
+        }
+    }
+
+    private const string AllAutomaticGuilds = "SELECT GuildID FROM offline_world_auto_guild";
+
+    private const string EmptyAutomaticGuilds =
+        AllAutomaticGuilds + " WHERE GuildID NOT IN (SELECT GuildID FROM offline_world_bot_guild)";
+
+    /// <summary>
+    /// Deletes guilds the gamebots founded (those in offline_world_auto_guild) with a stopped server, as the running server does
+    /// when it disbands one: their keeps go back unclaimed at the starting keep level (AbstractGameKeep.Release), their ranks and
+    /// the guild row are removed, and so is the mark. <paramref name="guildIds"/> is a constant sub-select of guild ids.
+    /// </summary>
+    private static void RemoveAutomaticGuilds(SQLiteConnection connection, SQLiteTransaction transaction, string guildIds)
+    {
+        if (!TableExists(connection, transaction, "offline_world_auto_guild")
+            || !TableExists(connection, transaction, "offline_world_bot_guild"))
+            return;
+
+        foreach (string sql in new[]
+        {
+            $"""
+             UPDATE Keep
+             SET ClaimedGuildName='',
+                 Level=COALESCE((SELECT CAST(Value AS INTEGER) FROM ServerProperty WHERE Key='starting_keep_level'), 4)
+             WHERE ClaimedGuildName IN (SELECT GuildName FROM Guild WHERE GuildID IN ({guildIds}))
+             """,
+            $"UPDATE DOLCharacters SET GuildID='' WHERE GuildID IN ({guildIds})",
+            $"DELETE FROM GuildRank WHERE GuildID IN ({guildIds})",
+            $"DELETE FROM Guild WHERE GuildID IN ({guildIds})",
+            $"DELETE FROM offline_world_auto_guild WHERE GuildID IN ({guildIds})",
+        })
+            Execute(connection, transaction, sql);
+    }
+
+    private static bool TableExists(SQLiteConnection connection, SQLiteTransaction transaction, string table)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name";
+        command.Parameters.AddWithValue("@name", table);
+        return Convert.ToInt32(command.ExecuteScalar()) > 0;
+    }
+
+    private static void Execute(SQLiteConnection connection, SQLiteTransaction transaction, string sql)
+    {
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = sql;
+        command.ExecuteNonQuery();
     }
 
     private static void UpdatePopulationTarget(SQLiteConnection connection, SQLiteTransaction transaction)
