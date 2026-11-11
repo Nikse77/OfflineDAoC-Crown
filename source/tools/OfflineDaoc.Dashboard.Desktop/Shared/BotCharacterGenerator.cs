@@ -1,3 +1,10 @@
+// The usings and the nullable context are written out because the server's test project compiles this file too (it has no
+// implicit usings): the class choice is tested there (UT_BotCharacterGenerator).
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
 namespace OfflineDaoc.Launcher;
 
 internal static class BotCharacterGenerator
@@ -83,8 +90,14 @@ internal static class BotCharacterGenerator
     internal enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16 }
 
     private static readonly IReadOnlySet<int> SpeedClasses = new HashSet<int> { 4, 24, 48 };
-    // The Friar is an attacker (owner 2026-10-28): the healers are the Cleric, Druid, Warden, Healer and Shaman.
-    private static readonly IReadOnlySet<int> HealerClasses = new HashSet<int> { 6, 47, 46, 26, 28 };
+    // The healers are the Cleric, Friar, Druid, Warden, Healer and Shaman. Owner 2026-11-11: the Friar heals (it was an attacker
+    // since 2026-10-28); the server's AutonomousRvrRoster.IsHealerClass says the same.
+    private static readonly IReadOnlySet<int> HealerClasses = new HashSet<int> { 6, 10, 47, 46, 26, 28 };
+
+    // Owner 2026-11-11: the healers of Albion are two thirds Cleric and one third Friar. Inside the healer share each of the two
+    // has its own part (Cleric 2/3 of 2/8, Friar 1/3 of 2/8) instead of the share being filled by either. The other realms
+    // have no split: the rule applies only to a pool that holds both classes.
+    private static readonly IReadOnlyDictionary<int, double> HealerSplit = new Dictionary<int, double> { [6] = 2 / 3d, [10] = 1 / 3d };
     // Albion tanks with the Paladin alone (owner 2026-10-28).
     private static readonly IReadOnlySet<int> TankClasses = new HashSet<int> { 1, 22, 21, 44, 45, 63 };
     // Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the others from the game's
@@ -122,10 +135,17 @@ internal static class BotCharacterGenerator
         double Gap(Role role, double share) =>
             share * total - counts.Where(pair => RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));
+        // A realm whose pool holds the Cleric and the Friar cuts the healer share into one part per class: what each of them
+        // lacks of its own part (a class over its part has no gap, even if the other one is far under).
+        bool splitHealers = HealerSplit.Keys.All(ids.Contains);
+        double HealerShare = Targets.First(target => target.Role == Role.Healer).Share;
+        double ClassGap(int id) =>
+            Math.Max(0, HealerShare * HealerSplit[id] * total - (counts.TryGetValue(id, out int have) ? have : 0));
         double Score(int id)
         {
             Role roles = RolesOf(id);
-            return Targets.Where(target => roles.HasFlag(target.Role)).Sum(target => gaps[target.Role]);
+            return Targets.Where(target => roles.HasFlag(target.Role)).Sum(target =>
+                target.Role == Role.Healer && splitHealers && HealerSplit.ContainsKey(id) ? ClassGap(id) : gaps[target.Role]);
         }
         double best = ids.Max(Score);
         if (best <= 0) return ids[random.Next(ids.Length)];

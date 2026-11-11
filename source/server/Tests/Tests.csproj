@@ -50,6 +50,10 @@
     <ItemGroup>
       <Folder Include="IntegrationTests\" />
     </ItemGroup>
+    <ItemGroup>
+      <!-- The dashboard's class choice for new bots (Shared\BotCharacterGenerator.cs), tested in UnitTests\UT_BotCharacterGenerator.cs -->
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
+    </ItemGroup>
     <Target Name="CopyFiles" AfterTargets="AfterBuild">
         <Copy SourceFiles="@(ScriptFiles)" DestinationFiles="@(ScriptFiles->'$(MSBuildProjectDirectory)\$(OutputPath)\..\scripts\%(RecursiveDir)%(Filename)%(Extension)')" />
         <Copy SourceFiles="@(DbUpdaterFiles)" DestinationFiles="@(DbUpdaterFiles->'$(MSBuildProjectDirectory)\$(OutputPath)\..\scripts\dbupdater\%(RecursiveDir)%(Filename)%(Extension)')" />
