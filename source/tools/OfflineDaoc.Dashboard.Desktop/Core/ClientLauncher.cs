@@ -5,8 +5,9 @@ using OfflineDaoc.Launcher;
 namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
-/// ENTER REALM, as the launcher does it: the classic client through <c>connect.exe game.dll 127.0.0.1 account
-/// password</c> after forcing borderless windowed mode, logging in with the installation's local account.
+/// ENTER REALM, as the launcher does it: the classic client through <c>connect.exe game.dll address account
+/// password</c> after forcing borderless windowed mode, logging in with the installation's local account. The address is
+/// <see cref="ServerAddress"/> (this computer unless <c>server-address.txt</c> says otherwise).
 /// </summary>
 internal sealed class ClientLauncher
 {
@@ -44,7 +45,7 @@ internal sealed class ClientLauncher
         {
             WorkingDirectory = ClassicDirectory,
             UseShellExecute = false,
-            ArgumentList = { "game.dll", "127.0.0.1", credentials.Account, credentials.Password },
+            ArgumentList = { "game.dll", ServerAddress.Read(_install.Runtime), credentials.Account, credentials.Password },
         });
         if (client != null)
             ClientSessionDiagnostics.Start(client, ClassicDirectory, _install.LogsDirectory);
