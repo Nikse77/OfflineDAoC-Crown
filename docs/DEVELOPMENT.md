@@ -33,7 +33,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
 
 - `serverconfig.xml` is local and ignored by git. The build only needs it to exist.
 - The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
-- At 0.38 development (2026-11-01): 3,328 server tests passed, 0 failed. (0.37 shipped with 2,790; see [RELEASE VERIFICATION.txt](../RELEASE%20VERIFICATION.txt).)
+- At 0.1 development (2026-11-11): 3,674 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
 
 ## Deploy a build into a playable folder
 
