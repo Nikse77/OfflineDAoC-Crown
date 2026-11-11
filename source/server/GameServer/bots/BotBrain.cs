@@ -3325,6 +3325,11 @@ namespace DOL.AI.Brain
                 return;
 
             GameObject previousAttackTarget = Body.TargetObject;
+            // Owner 2026-11-11: the companion ordered to assist its leader's attack on an enemy character stays on that target,
+            // over its own aggro list, its stickiness, whoever attacks it and group protection (CompanionEngagementMode.ForceAssist).
+            GameLiving forcedAssist = CompanionEngagementMode.ForcedAssistTarget(Body);
+            if (forcedAssist != null && !AggroList.ContainsKey(forcedAssist))
+                AddToAggroList(forcedAssist, Math.Max(100, forcedAssist.EffectiveLevel * 10));
             GameLiving activePetTarget = BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup
                 ? AutonomousPetSupport.ActiveOwnedPetCombatTarget(BotBody)
                 : null;
@@ -3339,8 +3344,8 @@ namespace DOL.AI.Brain
             // previous pull and used to make archers/casters repeatedly switch
             // away from the fight their pet had already started.
             Body.TargetObject = HoldTargetBriefly(previousAttackTarget,
-                PreferPlayerOverPet(protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget()),
-                protectionTarget != null);
+                PreferPlayerOverPet(forcedAssist ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget()),
+                forcedAssist == null && protectionTarget != null);
             RedirectPetFromControlledTarget(Body.TargetObject as GameLiving);
             MaintainTankPeel();
             // A tethered boss outside its tether is immune: stop hitting it and lead it home (AutonomousTetherReset).

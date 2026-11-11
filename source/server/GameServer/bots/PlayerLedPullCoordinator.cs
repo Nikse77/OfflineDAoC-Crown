@@ -197,13 +197,18 @@ namespace DOL.GS
                     bot.IsWithinRadius(target, BotBrain.MAX_AGGRO_LIST_DISTANCE))
                 .ToArray();
 
-        /// <summary>The attacker nearest to the target, or null when one of them already has it as its target.</summary>
+        /// <summary>
+        /// The attacker to send, or null when one of them already has the target as its target: the nearest to the target among
+        /// the attackers not in a fight, or, when all of them fight something else, the nearest of all.
+        /// </summary>
         public static GameBot ChooseAssistant(GamePlayer player, GameLiving target, out bool alreadyEngaged)
         {
             GameBot[] attackers = AttackersOf(player, target);
             alreadyEngaged = attackers.Any(bot => bot.TargetObject == target);
-            return alreadyEngaged ? null
-                : attackers.OrderBy(bot => bot.GetDistanceTo(target)).ThenBy(bot => bot.ObjectID).FirstOrDefault();
+            if (alreadyEngaged) return null;
+            GameBot[] free = attackers.Where(bot => !bot.InCombat && !bot.IsAttacking && bot.Brain is BotBrain { HasAggro: false }).ToArray();
+            return (free.Length > 0 ? free : attackers)
+                .OrderBy(bot => bot.GetDistanceTo(target)).ThenBy(bot => bot.ObjectID).FirstOrDefault();
         }
 
         public static bool IsContact(eAttackResult result) => result is eAttackResult.HitStyle or

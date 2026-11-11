@@ -1036,6 +1036,44 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AnAttackerNotInAFightIsChosenBeforeOneThatFightsSomethingElse()
+        {
+            // Owner 2026-11-11: the companion that assists should be one that is free; only when all fight is a busy one taken.
+            var (tank, healer, player) = AssistParty();
+            Bot second = NewBot(typeof(ClassMercenary));
+            Field(typeof(GameBot), second, "<IsTemporaryGroupHelper>k__BackingField", true);
+            Field(typeof(GameBot), second, "<PlayerGroupLeader>k__BackingField", player);
+            Field(typeof(Group), player.Group, "_groupMembers", new List<GameLiving> { player, tank, healer, second });
+            second.Group = player.Group;
+            BuffPet enemy = Actor<BuffPet>(); enemy.Alive = true; enemy.PositionX = 900;
+            tank.Attacking = true;
+            Assert.That(PlayerLedPullCoordinator.ChooseAssistant(player, enemy, out _), Is.SameAs(second),
+                "the tank is in a fight, the mercenary is free");
+            second.Attacking = true;
+            Assert.That(PlayerLedPullCoordinator.ChooseAssistant(player, enemy, out _), Is.Not.Null.And.Not.SameAs(healer),
+                "all fight: a busy attacker is still taken, never the healer");
+        }
+
+        [Test]
+        public void TheForcedAssistTargetBelongsToTheAssistantAndItsPetUntilItDiesOrTheModeIsSet()
+        {
+            var (tank, healer, player) = AssistParty();
+            BuffPet enemy = Actor<BuffPet>(); enemy.Alive = true; enemy.PositionX = 900;
+            BuffPet tankPet = AttachPet(tank);
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tank), Is.Null, "no order yet");
+            CompanionEngagementMode.ForceAssist(player, tank, enemy);
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tank), Is.SameAs(enemy));
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tankPet), Is.SameAs(enemy), "its pet follows it");
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(healer), Is.Null, "another companion is not bound");
+            enemy.Alive = false;
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tank), Is.Null, "a dead target ends it");
+            enemy.Alive = true;
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tank), Is.SameAs(enemy));
+            CompanionEngagementMode.Set(player, false);
+            Assert.That(CompanionEngagementMode.ForcedAssistTarget(tank), Is.Null, "/aggressive or /defensive clears the order");
+        }
+
+        [Test]
         public void AMonsterOrAPetIsNeverAnEnemyCharacterToAssist()
         {
             var (_, _, player) = AssistParty();

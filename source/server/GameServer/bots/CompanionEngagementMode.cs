@@ -32,6 +32,19 @@ namespace DOL.GS
             mode.AssistUntil = GameLoop.GameLoopTime + AssistMilliseconds;
         }
 
+        /// <summary>
+        /// The enemy this companion (or its pet) was ordered to assist its leader on (<see cref="ForceAssist"/>), while the order
+        /// lasts and the enemy lives; otherwise null. Owner 2026-11-11: the assistant stays on it, whatever else is fighting it.
+        /// </summary>
+        public static GameLiving ForcedAssistTarget(GameLiving actor)
+        {
+            GamePlayer leader = LeaderOf(actor);
+            if (leader == null || !Modes.TryGetValue(leader, out Mode mode)) return null;
+            GameLiving target = mode.AssistTarget;
+            return mode.AssistBot != null && target?.IsAlive == true && GameLoop.GameLoopTime < mode.AssistUntil &&
+                ReferenceEquals(CompanionPvpEngagement.Character(actor), mode.AssistBot) ? target : null;
+        }
+
         /// <summary>Keeps a still-fighting assistant's right to its target going (the same companion on the same target only).</summary>
         public static void RefreshAssist(GamePlayer player, GameBot bot, GameLiving target)
         {
@@ -78,8 +91,7 @@ namespace DOL.GS
             GamePlayer leader = LeaderOf(actor);
             if (leader == null || !Modes.TryGetValue(leader, out Mode mode)) return true;
             // Owner 2026-11-11: the companion that assists its leader's attack on an enemy character is never held back by /defensive.
-            if (mode.AssistBot != null && mode.AssistTarget == target && target?.IsAlive == true &&
-                GameLoop.GameLoopTime < mode.AssistUntil && ReferenceEquals(CompanionPvpEngagement.Character(actor), mode.AssistBot))
+            if (target != null && ForcedAssistTarget(actor) == target)
                 return true;
             return !mode.Defensive || target != null && target.CurrentRegionID == leader.CurrentRegionID &&
                 (leader.IsWithinRadius(target, DefensiveRadius) || CompanionPvpEngagement.Defending(actor, target) ||
