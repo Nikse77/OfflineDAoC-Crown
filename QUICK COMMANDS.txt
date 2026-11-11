@@ -70,17 +70,8 @@ On the dashboard, click + Lv.1 or + Lv.50 under a faction:
   Companions engage nearby threats while staying near you, letting you pull mobs
   back to the group. Useful for harder content.
 
-/cpassist
-  Your companions attack the enemy you have selected. /pull is the careful version:
-  a tank makes first contact and the party waits for it.
-
-/cpstop
-  The retreat. Companions break off, stop attacking and follow you for 15 seconds,
-  then resume their normal behaviour on their own.
-
-/cpbuff
-  Companions cast every buff the group is missing, one after another, instead of
-  waiting for their routine upkeep.
+When you attack an enemy player or gamebot (not a monster or a pet) and none of your
+attacking companions is fighting it, the one nearest to it joins you, in /defensive too.
 
 /companionnames
   Shows or hides the names over your companions' heads.
