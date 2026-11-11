@@ -1465,6 +1465,9 @@ namespace DOL.AI.Brain
             ThinkInterval = mode == eAutonomousThinkMode.Combat
                 ? interval
                 : AutonomousFidelityPolicy.Stagger(interval, BotBody?.DatabaseID ?? Body?.ObjectID ?? 0);
+            // Owner 2026-11-11: a gamebot of an autonomous group going through its buffs thinks every second until the sequence ends.
+            if (BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup)
+                ThinkInterval = AutonomousFidelityPolicy.BuffSequenceInterval(ThinkInterval, GameLoop.GameLoopTime < _buffSequenceUntil);
 
             // The forty-five minute goal watchdog is about a bot that has made
             // neither combat nor economic/XP progress. Record active fighting
@@ -2181,6 +2184,8 @@ namespace DOL.AI.Brain
                 }
                 _nextMaintenanceBuffTick = GameLoop.GameLoopTime +
                     (cast ? (isMainPetTarget ? Math.Max(1_750, spell.CastTime + 500) : 1_750) : 5_000);
+                if (cast)
+                    _buffSequenceUntil = GameLoop.GameLoopTime + AutonomousFidelityPolicy.BuffSequenceHoldMilliseconds;
 
                 // Persistent world bots must keep their route/goal scheduler
                 // alive after a non-combat pet upkeep cast. The native cast
@@ -2210,6 +2215,7 @@ namespace DOL.AI.Brain
             return false;
         }
 
+        private long _buffSequenceUntil;
         private int _pendingMaintenancePetBuffId;
         private long _pendingMaintenancePetBuffUntil;
         private long _nextSelfBladeturnTick;

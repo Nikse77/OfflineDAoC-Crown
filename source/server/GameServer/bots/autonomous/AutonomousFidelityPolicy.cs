@@ -66,6 +66,20 @@ public static class AutonomousFidelityPolicy
         return Math.Min(maximum, (int)Math.Round(interval * populationMultiplier));
     }
 
+    /// <summary>
+    /// Owner 2026-11-11: a bot of an autonomous group that is working through its buffs (one cast after another) thinks this often
+    /// instead of at the planning cadence (4 to 10 seconds at the current population), so the group is buffed about as fast as
+    /// a player's companions are (they think every 300 ms).
+    /// </summary>
+    public const int BuffSequenceThinkMilliseconds = 1_000;
+
+    /// <summary>How long after a buff cast the sequence is still considered going (a cast takes up to 3.5 seconds).</summary>
+    public const long BuffSequenceHoldMilliseconds = 6_000;
+
+    /// <summary>The think interval while a buff sequence runs: never longer than <see cref="BuffSequenceThinkMilliseconds"/>.</summary>
+    public static int BuffSequenceInterval(int intervalMilliseconds, bool sequenceActive) =>
+        sequenceActive ? Math.Min(intervalMilliseconds, BuffSequenceThinkMilliseconds) : intervalMilliseconds;
+
     public static int Stagger(int intervalMilliseconds, long stableBotId)
     {
         if (intervalMilliseconds <= 0)

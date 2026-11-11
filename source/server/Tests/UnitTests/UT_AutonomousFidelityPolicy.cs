@@ -56,4 +56,26 @@ public sealed class UT_AutonomousFidelityPolicy
             Assert.That(second, Is.Not.EqualTo(first));
         });
     }
+
+    // Owner 2026-11-11: a group bot that is going through its buffs thinks every second instead of every 4 to 10.
+    [TestCase(eAutonomousFidelity.NearbyHuman)]
+    [TestCase(eAutonomousFidelity.Standard)]
+    [TestCase(eAutonomousFidelity.Efficient)]
+    public void ABuffSequenceThinksEverySecondAtAnyDistanceAndPopulation(eAutonomousFidelity fidelity)
+    {
+        int planning = AutonomousFidelityPolicy.IntervalMilliseconds(eAutonomousThinkMode.Planning, fidelity, 2_700);
+        Assert.That(planning, Is.GreaterThan(AutonomousFidelityPolicy.BuffSequenceThinkMilliseconds));
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceInterval(planning, true),
+            Is.EqualTo(AutonomousFidelityPolicy.BuffSequenceThinkMilliseconds));
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceInterval(planning, false), Is.EqualTo(planning));
+    }
+
+    [Test]
+    public void ABuffSequenceNeverSlowsAnAlreadyFasterThink()
+    {
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceInterval(250, true), Is.EqualTo(250));
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceInterval(300, true), Is.EqualTo(300));
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceThinkMilliseconds, Is.EqualTo(1_000));
+        Assert.That(AutonomousFidelityPolicy.BuffSequenceHoldMilliseconds, Is.GreaterThan(3_500));
+    }
 }
