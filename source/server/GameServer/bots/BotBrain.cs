@@ -2135,7 +2135,7 @@ namespace DOL.AI.Brain
                 .ThenByDescending(spell => spell.Level);
 
             GameLiving outOfRangeBuffTarget = null;
-            foreach (Spell spell in candidates)
+            foreach (Spell spell in InPetBuffPasses(candidates))
             {
                 if (spell.HasRecastDelay && bot.GetSkillDisabledDuration(spell) > 0)
                     continue;
@@ -2227,6 +2227,35 @@ namespace DOL.AI.Brain
         private int _pendingMaintenancePetBuffId;
         private long _pendingMaintenancePetBuffUntil;
         private long _nextSelfBladeturnTick;
+
+        // Owner 2026-11-11: a buff that costs the caster concentration goes on someone's pet only when no player, bot or
+        // companion is left to receive a buff the caster can cast now. True while the first pass of the buff upkeep runs.
+        private bool _deferPetBuffs;
+
+        private bool DefersPetBuffs(Spell spell) => _deferPetBuffs && spell.IsConcentration;
+
+        /// <summary>
+        /// The buff upkeep order twice: the first pass leaves the pets of the group out of every concentration buff, the second
+        /// lets them in. A pet therefore only gets a concentration buff once nothing castable is missing on the humanoids
+        /// (the concentration check of the caller still decides whether anything is left for it).
+        /// </summary>
+        private IEnumerable<Spell> InPetBuffPasses(IEnumerable<Spell> ordered)
+        {
+            List<Spell> spells = ordered.ToList();
+            try
+            {
+                _deferPetBuffs = true;
+                foreach (Spell spell in spells)
+                    yield return spell;
+                _deferPetBuffs = false;
+                foreach (Spell spell in spells)
+                    yield return spell;
+            }
+            finally
+            {
+                _deferPetBuffs = false;
+            }
+        }
 
         /// <summary>The self "absorb the next hit" shields: Protecting Spirit, Barrier of Warding, Barrier of Negation and the like.</summary>
         public static bool IsSelfBladeturn(Spell spell) =>
@@ -2710,12 +2739,14 @@ namespace DOL.AI.Brain
             long now = GameLoop.GameLoopTime;
             int range = Math.Max(minimumRange, spell.CalculateEffectiveRange(Body));
             IEnumerable<GameLiving> members = spell.Target == eSpellTarget.REALM ? AutonomousRealmRaid.SupportMembers(BotBody) : group?.GetMembersInTheGroup() ?? [Body];
-            // One pool: players, companions, world bots and valid attached pets.
-            // Do not leave pets until every humanoid has been processed first.
-            return BotBuffReservations<GameLiving>.Choose(
-                members.Concat(BotGroupPetBuffTargets.Enumerate(BotBody, spell)),
-                target => target.IsAlive && Body.IsWithinRadius(target, range) &&
-                    !LivingHasEffect(target, spell) && !(claims?.IsReserved(target, family, now) ?? false));
+            bool Eligible(GameLiving target) => target.IsAlive && Body.IsWithinRadius(target, range) &&
+                !LivingHasEffect(target, spell) && !(claims?.IsReserved(target, family, now) ?? false);
+            // Owner 2026-11-11: players, companions and world bots first; a pet only when none of them is missing the buff
+            // (and never in the upkeep's first pass for a concentration buff, see InPetBuffPasses).
+            GameLiving humanoid = BotBuffReservations<GameLiving>.Choose(members, Eligible);
+            if (humanoid != null || DefersPetBuffs(spell))
+                return humanoid;
+            return BotBuffReservations<GameLiving>.Choose(BotGroupPetBuffTargets.Enumerate(BotBody, spell), Eligible);
         }
 
         private bool CastCoordinatedBuff(Spell spell, bool? queued = null)
@@ -2745,6 +2776,8 @@ namespace DOL.AI.Brain
 
         private GameLiving FindMissingPartyPetBuffTarget(Spell spell)
         {
+            if (DefersPetBuffs(spell))
+                return null;
             GameNPC pet = BotGroupPetBuffTargets.Enumerate(BotBody, spell)
                 .FirstOrDefault(candidate => !LivingHasEffect(candidate, spell));
             // Native group spells fan out from the caster; realm buffs target one pet.

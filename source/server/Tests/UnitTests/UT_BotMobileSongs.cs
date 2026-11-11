@@ -315,6 +315,92 @@ namespace DOL.UnitTests
             Assert.That(BotGroupPetBuffTargets.Enumerate(caster, spell), Is.Empty);
         }
 
+        private static Spell RealmBuff(int id, int concentration) =>
+            new(new DbSpell { SpellID = id, Type = "StrengthBuff", Target = "Realm", Range = 1500, Value = 10, Duration = 600,
+                Concentration = concentration }, 1);
+
+        private BuffPet AttachPet(GameLiving owner)
+        {
+            BuffPet pet = Actor<BuffPet>();
+            pet.Alive = true;
+            var brain = new ControlledMobBrain(owner) { Body = pet };
+            Field(typeof(GameNPC), pet, "m_ownBrain", brain);
+            Field(typeof(GameLiving), owner, "m_controlledBrain", new IControlledBrain[] { brain });
+            return pet;
+        }
+
+        private static object MaintenanceTarget(Bot caster, Spell spell, bool deferPets)
+        {
+            typeof(BotBrain).GetField("_deferPetBuffs", Hidden).SetValue(caster.Brain, deferPets);
+            return typeof(BotBrain).GetMethod("FindMissingMaintenanceTarget", Hidden).Invoke(caster.Brain, new object[] { spell });
+        }
+
+        [Test]
+        public void ARealmBuffGoesToAHumanoidBeforeAnyPetWhenBothAreMissingIt()
+        {
+            // Owner 2026-11-11: players, bots and companions first, then the pets.
+            Bot caster = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>();
+            var group = new Group(player);
+            Field(typeof(Group), group, "_groupMembers", new List<GameLiving> { player, caster });
+            player.Group = caster.Group = group;
+            BuffPet playerPet = AttachPet(player);
+            Spell spell = RealmBuff(99992, concentration: 2);
+            var chosen = new HashSet<object>();
+            for (int roll = 0; roll < 60; roll++)
+                chosen.Add(MaintenanceTarget(caster, spell, deferPets: false));
+            Assert.That(chosen, Does.Not.Contain(playerPet));
+            Assert.That(chosen, Is.SubsetOf(new GameLiving[] { player, caster }));
+        }
+
+        [Test]
+        public void ARealmBuffReachesAPetOnlyWhenNoHumanoidIsMissingItAndNotWhilePetsAreDeferred()
+        {
+            Bot caster = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>();
+            var group = new Group(player);
+            Field(typeof(Group), group, "_groupMembers", new List<GameLiving> { caster });
+            caster.Group = group;
+            BuffPet pet = AttachPet(caster);
+            Spell concentration = RealmBuff(99993, concentration: 2), timed = RealmBuff(99994, concentration: 0);
+            foreach (Spell spell in new[] { concentration, timed })
+            {
+                // The caster is the only humanoid and already has the buff (a cast of it is in progress on it).
+                Active(caster, spell);
+                caster.castingComponent.SpellHandler.Target = caster;
+                Assert.That(MaintenanceTarget(caster, spell, deferPets: false), Is.SameAs(pet), "second pass: the pet may have it");
+            }
+            Active(caster, concentration);
+            caster.castingComponent.SpellHandler.Target = caster;
+            Assert.That(MaintenanceTarget(caster, concentration, deferPets: true), Is.Null,
+                "first pass: a concentration buff never goes to a pet");
+            Active(caster, timed);
+            caster.castingComponent.SpellHandler.Target = caster;
+            Assert.That(MaintenanceTarget(caster, timed, deferPets: true), Is.SameAs(pet),
+                "a buff that costs no concentration keeps treating pets as before");
+        }
+
+        [Test]
+        public void TheBuffUpkeepRunsTwoPassesAndNeverLeavesPetsDeferred()
+        {
+            Bot caster = NewBot(typeof(ClassCleric));
+            FieldInfo deferred = typeof(BotBrain).GetField("_deferPetBuffs", Hidden);
+            MethodInfo passes = typeof(BotBrain).GetMethod("InPetBuffPasses", Hidden);
+            Spell first = RealmBuff(99995, 1), second = RealmBuff(99996, 2);
+            var seen = new List<bool>();
+            foreach (Spell spell in (IEnumerable<Spell>)passes.Invoke(caster.Brain, new object[] { new[] { first, second } }))
+                seen.Add((bool)deferred.GetValue(caster.Brain));
+            Assert.That(seen, Is.EqualTo(new[] { true, true, false, false }));
+            Assert.That((bool)deferred.GetValue(caster.Brain), Is.False);
+
+            foreach (Spell spell in (IEnumerable<Spell>)passes.Invoke(caster.Brain, new object[] { new[] { first, second } }))
+            {
+                Assert.That((bool)deferred.GetValue(caster.Brain), Is.True);
+                break; // a cast ends the upkeep scan early
+            }
+            Assert.That((bool)deferred.GetValue(caster.Brain), Is.False, "an early return must not leave the flag set");
+        }
+
         private static Spell Song(string type = "HealthRegenBuff", double cast = 0, int instrument = 0,
             bool focus = false, int id = 99971, int power = 0) =>
             new(new DbSpell { SpellID = id, Name = "Test chant", Type = type, Target = "Group",
