@@ -26,18 +26,11 @@
   </ItemGroup>
 
   <!--
-    The launcher's own source files, compiled into this program instead of copied, so the logic that
-    creates and deletes characters, resets keeps and relics, keeps the server log, validates the bot
-    goals and reads the event ledger has one owner and cannot drift between the two programs.
+    Server source files compiled into this program instead of copied (bot goal settings, the event ledger and
+    the bot AI delay report), so each has one owner and cannot drift from the server. The launcher is gone
+    (2026-11-11); the files it used to share live in the Shared folder.
   -->
   <ItemGroup>
-    <Compile Include="..\OfflineDaoc.Launcher\BotCharacterGenerator.cs" Link="Shared\Launcher\BotCharacterGenerator.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\ClientSessionDiagnostics.cs" Link="Shared\Launcher\ClientSessionDiagnostics.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\KeepRelicReset.cs" Link="Shared\Launcher\KeepRelicReset.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\PortableCredentials.cs" Link="Shared\Launcher\PortableCredentials.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\AppVersion.cs" Link="Shared\Launcher\AppVersion.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\RollingServerLog.cs" Link="Shared\Launcher\RollingServerLog.cs" />
-    <Compile Include="..\OfflineDaoc.Launcher\TaskTimerDisplay.cs" Link="Shared\Launcher\TaskTimerDisplay.cs" />
     <Compile Include="..\..\server\GameServer\bots\autonomous\BotGoalSettings.cs" Link="Shared\Server\BotGoalSettings.cs" />
     <Compile Include="..\..\server\GameServer\bots\autonomous\RealmEventRecordStore.cs" Link="Shared\Server\RealmEventRecordStore.cs" />
     <Compile Include="..\..\server\GameServer\Managers\GameLoop\BotAiDelayReport.cs" Link="Shared\Server\BotAiDelayReport.cs" />
