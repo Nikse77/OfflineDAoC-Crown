@@ -47,6 +47,38 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>
+        /// Owner 2026-11-11: how long a member engaged with no real blow still gets its party's help. A party waiting to move on goes
+        /// to support such a member (the leader walks to it), a little longer than the 60 seconds after which its fight no longer
+        /// holds the group (<see cref="StaleEngagementMilliseconds"/>).
+        /// </summary>
+        public const long HelpEngagementMilliseconds = 120_000;
+
+        /// <summary>Pure rule: real combat, or aggro/auto-attack without a real blow for less than two minutes.</summary>
+        public static bool NeedsHelp(bool inRealCombat, bool engaged, long engagedSince, long now) =>
+            inRealCombat || engaged && (engagedSince == 0 || now - engagedSince < HelpEngagementMilliseconds);
+
+        /// <summary>True while a comrade's fight is worth going to: see <see cref="NeedsHelp(bool, bool, long, long)"/>.</summary>
+        public static bool NeedsHelp(GameBot member, long now)
+        {
+            if (member == null || !member.IsAlive)
+                return false;
+            IsFighting(member, now); // keeps the engagement clock up to date
+            bool real = member.InCombat;
+            bool engaged = member.IsAttacking || (member.Brain as BotBrain)?.HasAggro == true;
+            Engagement engagement = Engagements.GetOrCreateValue(member);
+            lock (engagement)
+                return NeedsHelp(real, engaged, engagement.Since, now);
+        }
+
+        /// <summary>The comrade in a fight (see <see cref="NeedsHelp(GameBot, long)"/>) nearest to this bot, in its region.</summary>
+        public static GameBot NearestNeedingHelp(GameBot bot, long now, int radius = HelpRadius) =>
+            bot?.Group?.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(member => member != bot && member.IsAlive && member.CurrentRegionID == bot.CurrentRegionID &&
+                                 bot.IsWithinRadius(member, radius) && NeedsHelp(member, now))
+                .OrderBy(member => bot.GetDistanceTo(member))
+                .FirstOrDefault();
+
         /// <summary>A member's fight holds the group when it is near the leader.</summary>
         public static bool HoldsGroup(GameBot member, GameBot leader, long now) =>
             IsFighting(member, now) &&

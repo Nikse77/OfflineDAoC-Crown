@@ -1608,6 +1608,7 @@ namespace DOL.GS
             // left is the leader's own (600 to stop, 300 to move on). Sieges never reach this handler.
             if (directive.ObjectiveKind == eAutonomousObjectiveKind.RvR && leader != null && bot != leader)
                 return FollowDynamicGroupLeader(bot, directive);
+            if (TrySupportFightingMember(bot, directive)) return true;
             bool leaderStaging = directive.Phase == "Leader staging";
             if ((leaderStaging || directive.Phase == "Regrouping" && !directive.LeaderReadyForAssembly) && bot != leader)
             {
@@ -1748,6 +1749,27 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>
+        /// Owner 2026-11-11: a frontier party's leader that is gathering the party (the hold before a pull, the rendezvous, the regroup)
+        /// while a member is still in a fight walks to the member in a fight nearest to it and helps; the party, which follows its
+        /// leader like companions do, goes with it. A member whose fight has gone two minutes without a real blow no longer counts
+        /// (AutonomousGroupCombat.HelpEngagementMilliseconds).
+        /// </summary>
+        private bool TrySupportFightingMember(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
+        {
+            if (directive?.IsDynamic != true || directive.ObjectiveKind != eAutonomousObjectiveKind.RvR ||
+                directive.Leader != bot || !bot.IsAlive || bot.IsOnStableMasterRoute ||
+                bot.InCombat || bot.IsAttacking || (bot.Brain as BotBrain)?.HasAggro == true)
+                return false;
+            GameBot fighter = AutonomousGroupCombat.NearestNeedingHelp(bot, GameLoop.GameLoopTime);
+            if (fighter == null || bot.GetDistanceTo(fighter) <= AutonomousGroupPace.CohesionRadius)
+                return false;
+            IssuePath(bot, new Vector3(fighter.X, fighter.Y, fighter.Z), retargetWhileMoving: true);
+            SetStatus(bot, $"Supporting {fighter.Name} in combat", directive.SharedGoal,
+                $"{fighter.Name} is still fighting; the leader goes to support it before the party moves on");
+            return true;
+        }
+
         private bool HandleRecoveryRegroup(BotBrain brain, GameBot bot)
         {
             if (!_regroupRouteCleared)
@@ -1769,6 +1791,7 @@ namespace DOL.GS
                 bot.TargetObject = null;
                 if (bot.PersistentRecord != null) bot.PersistentRecord.CurrentCampId = string.Empty;
             }
+            if (TrySupportFightingMember(bot, _groupDirective)) return true;
             // Owner 2026-11-02: an RvR member holds its leader like a companion. This method belongs to the PvE
             // meetup and used to overwrite the follow order with "Formed up at rendezvous" and a rest, so a frontier
             // member stopped following the leader that was still walking.
@@ -1874,6 +1897,7 @@ namespace DOL.GS
             if (AutonomousBotGroupCoordinator.CanInitiateNewPull(bot)) return false;
             _groupDirective = AutonomousBotGroupCoordinator.Pulse(bot);
             if (_groupDirective?.IsDynamic != true) return true;
+            if (TrySupportFightingMember(bot, _groupDirective)) return true;
             if (_groupDirective.Phase == "Regrouping")
                 return HandleRecoveryRegroup(brain, bot);
             if (AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase))
