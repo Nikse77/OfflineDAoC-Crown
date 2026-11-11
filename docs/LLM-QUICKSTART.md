@@ -29,7 +29,7 @@ don't need the author's permission to fork it.
 | Autonomous gamebot goals, camps, groups, travel | `source/server/GameServer/bots/autonomous` |
 | Companion bots and class combat AI | `source/server/GameServer/bots` |
 | Commands, combat, spells, pets | `source/server/GameServer` |
-| The launcher | `source/tools/OfflineDaoc.Launcher` |
+| The dashboard (it replaced the launcher) | `source/tools/OfflineDaoc.Dashboard.Desktop` |
 | Progress transfer | `source/tools/OfflineDaoc.ProgressImport` |
 | Pet art, weapons, spell effects | `tools/pet-art` (see its README) |
 | World data (spawns, spells, items) | the playable folder's `runtime/data/opendaoc.sqlite3.db`. Write changes as a script with a backup, and never commit a played database |

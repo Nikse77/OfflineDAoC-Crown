@@ -7,7 +7,7 @@ This guide is for people (and AI assistants) who change the code.
 | Where | What |
 |---|---|
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
-| `source/tools/OfflineDaoc.Launcher` | Windows launcher (server control, bot creation, dashboards) with tests in `OfflineDaoc.Launcher.Tests`. |
+| `source/tools/OfflineDaoc.Dashboard.Desktop` | Windows dashboard (server control, bot creation, RvR views, ENTER REALM; `--client` for a computer that only plays). The old launcher was removed on 2026-11-11. |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/development-tools` | Navigation mesh builder and pathing source |
@@ -18,7 +18,7 @@ A playable folder has:
 - `runtime/server`: server binaries plus `navmesh/`
 - `runtime/data/opendaoc.sqlite3.db`: world plus saves
 - `runtime/client-opendaoc/app`: the original game client
-- `runtime/OfflineDAoC.exe`: the launcher
+- `runtime/dashboard`: the dashboard (`OfflineDaoc.Dashboard.Desktop.exe`)
 - `runtime/account.txt`: the local account (made on the first ENTER REALM)
 
 ## Build and test
@@ -29,22 +29,20 @@ You need the **.NET 10 SDK** on Windows. The playable download bundles only the 
 cp source/server/CoreServer/config/serverconfig.example.xml source/server/CoreServer/config/serverconfig.xml
 dotnet build "source/server/Dawn of Light.sln" -c Release
 dotnet test source/server/Tests/Tests.csproj -c Release
-dotnet test source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release
 ```
 
 - `serverconfig.xml` is local and ignored by git. The build only needs it to exist.
-- Some launcher tests expect that no local DAoC server is running.
-- At 0.38 development (2026-11-01): 3,328 server tests and 114 launcher tests pass, 0 fail in both.
-  (0.37 shipped with 2,790 server and 107 launcher tests; see [RELEASE VERIFICATION.txt](../RELEASE%20VERIFICATION.txt).)
+- The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
+- At 0.38 development (2026-11-01): 3,328 server tests passed, 0 failed. (0.37 shipped with 2,790; see [RELEASE VERIFICATION.txt](../RELEASE%20VERIFICATION.txt).)
 
 ## Deploy a build into a playable folder
 
-1. **Stop everything:** the launcher, the game and the server.
+1. **Stop everything:** the dashboard, the game and the server.
 2. **Back up the files you'll replace.**
 3. **Copy the server build:** `source/server/Release/lib/GameServer.dll` (and its `.pdb`) goes to
    `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
-4. **Copy the launcher build** if you changed it: the `OfflineDAoC.*` files from
-   `source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows` go to `runtime/`.
+4. **Copy the dashboard build** if you changed it: the files from
+   `source/tools/OfflineDaoc.Dashboard.Desktop/bin/Release/net10.0-windows` go to `runtime/dashboard`.
 5. **Test in game.** Automated tests are not a substitute for an in-game check.
 
 ## Editions and the custom class

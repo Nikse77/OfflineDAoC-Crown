@@ -13,7 +13,7 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
 - The owner is the only person who plays the game. They write in **Italian**: answer in Italian, but keep code, comments, commit
   messages and documents in **English**.
 - They play the **original client** (`game.dll`, the DAoC 1.65 client). This project has no other client.
-- They run the server themselves through the launcher. **Never start the server without being asked, and never copy a build over a
+- They run the server themselves through the dashboard. **Never start the server without being asked, and never copy a build over a
   running server.** Before installing, ask "server fermo?" and wait for a yes (do not try to detect it yourself and decide for them;
   you may look at the process list only to confirm what they told you).
 - Standing rules of the owner (each one was a correction at some point):
@@ -43,7 +43,7 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
 
 | Tool | Version used | Notes |
 |---|---|---|
-| .NET SDK | 10.0.403 (`dotnet --version`) | builds the server, the launcher and the dashboard |
+| .NET SDK | 10.0.403 (`dotnet --version`) | builds the server and the dashboard |
 | Python | 3.13 | all helper scripts. **Always run them as `python -I script.py`** (isolated mode: no stray modules from the current directory) |
 | Git | any recent | remotes below. `gh` (GitHub CLI) is **not** installed |
 | Shells | Git Bash (POSIX) and PowerShell 5.1 | see the pitfalls in 1.4 |
@@ -79,17 +79,17 @@ The old setup (`D:\Giochi\OfflineDAoC\svil`, `playable-v0.37c-classic`, `playabl
 
 ```
 playable\
-  START OFFLINE DAOC.cmd                 starts runtime\OfflineDAoC.exe (the launcher) with the bundled .NET (tools\dotnet)
+  START OFFLINE DAOC.cmd                 old launcher start script (the launcher was removed on 2026-11-11; start runtime\dashboard\START DASHBOARD.cmd)
   runtime\
-    OfflineDAoC.exe / .dll / .pdb / .deps.json / .runtimeconfig.json    the launcher
     server\                              CoreServer.exe, GameServer.dll (+ .pdb), all server libraries, navmesh\, bot-goals.json,
                                          rvr-world.json (written by the server every 30 s), logs\
     server\lib\ and server\win-x64\      two more copies of GameServer.dll/.pdb (AGENTS.md requires all three to be updated together)
     data\opendaoc.sqlite3.db             THE WORLD AND THE SAVES (never commit it, never overwrite it)
     account.txt                          the local account (never commit)
     client-opendaoc\app\                 the original game client (5 GB; never edit)
-    dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe), when installed
-  tools\dotnet\                          the bundled .NET runtime the launcher scripts use
+    dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe); --client is the small client-only window
+    server-address.txt                   the address ENTER REALM connects to (default 127.0.0.1); account.txt is the login
+  tools\dotnet\                          the bundled .NET runtime for the other tools
 ```
 
 ### 1.4 Shell pitfalls (these cost time; read them)
@@ -123,7 +123,7 @@ Then find out the state of the running game (read-only):
 
 ```powershell
 Get-Process CoreServer -ErrorAction SilentlyContinue | Select-Object Id,StartTime      # is the server running, since when
-Get-Process OfflineDaoc.Dashboard.Desktop,OfflineDAoC -ErrorAction SilentlyContinue | Select-Object Name,Id,StartTime   # is the dashboard or the launcher open (one must be, to start/stop)
+Get-Process OfflineDaoc.Dashboard.Desktop -ErrorAction SilentlyContinue | Select-Object Name,Id,StartTime   # is the dashboard open (it must be, to start/stop)
 Get-NetTCPConnection -State Listen -LocalPort 10300 -ErrorAction SilentlyContinue       # the game port
 ```
 
@@ -147,9 +147,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Companion bots, class combat AI, bot casting | `source/server/GameServer/bots/` (`BotBrain.cs`, `GameBot.cs`, ...) |
 | Keeps, doors, claims | `source/server/GameServer/keeps/` and `.../gameobjects/GameKeep*.cs` |
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
-| Launcher and the RvR/battleground dashboards | `source/tools/OfflineDaoc.Launcher/` (`MainForm.cs`, `RealmEventsPanel.cs`, `BattlegroundsPanel.cs`) |
-| Launcher tests | `source/tools/OfflineDaoc.Launcher.Tests/` |
-| The WPF dashboard | `source/tools/OfflineDaoc.Dashboard.Desktop/` |
+| The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`, `ClientWindow.*` for `--client`) |
 | The product version | the `VERSION` file at the root (read by `Version.props`; never write a version number in the code) |
 | Database helper scripts (world changes) | `tools/claude-version/` |
 | Settings stored in the database | tables `offline_population_settings`, `offline_local_options`; file `runtime/server/bot-goals.json` |
@@ -233,12 +231,6 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   tests would otherwise share it.
 - The first build after a clean checkout downloads NuGet packages and is slow; later builds take about 40 s, the tests about 25 s.
 
-Launcher tests (separate project, expect no local server running):
-
-```bash
-dotnet test "$REPO/source/tools/OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj" -c Release --nologo
-```
-
 ---------------------------------------------------------------------------------------------------
 
 ## 6. Install a server build into the game
@@ -264,20 +256,18 @@ sha256sum build/Tests/Release/lib/GameServer.dll "$R/GameServer.dll" "$R/lib/Gam
 
 - Three folders, two files each. No backups (owner decision). Only `GameServer.dll/.pdb` change for a bot/AI change; the other
   libraries are replaced only if the change touched `CoreBase`, `CoreDatabase` or `CoreServer`.
-- If a copy fails with "Text file busy"/"access denied", the server (or its launcher) is still running: stop and ask again.
+- If a copy fails with "Text file busy"/"access denied", the server (or its dashboard) is still running: stop and ask again.
 - **Do not start the server** afterwards unless asked. Tell the owner the commit and the hashes, and what to look for in the log (section 11).
 
 ---------------------------------------------------------------------------------------------------
 
 ## 7. Stop and start the server
 
-The server is started and stopped with the buttons **START SERVER** / **STOP SERVER** of the dashboard (`runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe`)
-or of the launcher (`runtime\OfflineDAoC.exe`). One server at a time: the game port is **10300** and a second server cannot use it. The
-dashboard or the launcher must be open for the scripts below.
+The server is started and stopped with the buttons **START SERVER** / **STOP SERVER** of the dashboard (`runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe`). One server at a time: the game port is **10300** and a second server cannot use it. The
+dashboard must be open on an interactive Windows desktop for the scripts below.
 
 Two PowerShell scripts drive those buttons through Windows UI Automation (they click the buttons the owner would click):
-`tools/dev-workflow/stop_server.ps1` and `tools/dev-workflow/start_server.ps1`. They drive the dashboard when it is open, otherwise the
-launcher, and refuse to run when there is not exactly one such process. Stop a server with the same program that started it: the dashboard
+`tools/dev-workflow/stop_server.ps1` and `tools/dev-workflow/start_server.ps1`. They drive the dashboard and refuse to run when there is not exactly one such process. Stop a server with the same program that started it: the dashboard
 asks "Stop server" (force-close?) for a server started by another program, and the script never agrees to that.
 
 ```powershell
@@ -288,7 +278,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\st
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\start_server.ps1"
 ```
 
-- Exit codes: 0 ok, 2 wrong number of dashboard-or-launcher/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
+- Exit codes: 0 ok, 2 wrong number of dashboard/server processes, 3/5 button missing or disabled, 4 server still running after 240 s,
   6 port not listening after 480 s, 7 a dialog needs the owner, 8 the dashboard asks to force-close a server it did not start.
 - Only run them when the owner asked you to start/stop (or authorised a scheduled shutdown). Usually the owner says "avvio io".
 - A server start takes about a minute for the world to load, then the bots enter in the **staggered login queue** (highest level first)
@@ -298,18 +288,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\st
 
 ---------------------------------------------------------------------------------------------------
 
-## 8. The launcher and the dashboards
+## 8. The dashboards
 
 "The dashboard" has **two halves**:
 
 1. **Server side:** `AutonomousRvrDashboard` (in `GameServer.dll`) writes `runtime/server/rvr-world.json` every 30 seconds: keeps
    (owner, state, forces), relics, raids, the "Patrol - <zone>" rows and the participants of each event, and the battleground
    summary. This part is installed with the server build (section 6).
-2. **Launcher side:** the tabs "Active RvR"/"Realm events" and "Battlegrounds" read that file (`RealmEventsPanel.cs`,
-   `BattlegroundsPanel.cs`, the model records in `MainForm.cs`). The per-bot roster tab reads the saved bot rows from the database.
-   This part is the launcher program and needs its own build and install.
+2. **Dashboard side:** the tabs "Active RvR"/"Realm events" and "Battlegrounds" of the WPF dashboard read that file. The per-bot roster tab reads the
+   saved bot rows from the database. This part is the dashboard program (section 9) and needs its own build and install.
 
-Look at the data without the launcher:
+Look at the data without the dashboard:
 
 ```bash
 cd "$PLAY/runtime/server" && python -I - <<'E'
@@ -321,45 +310,18 @@ print(len(d.get('Participants') or []),'participants')
 E
 ```
 
-### 8.1 Build the launcher
-
-Built and tested on 2026-11-05 (0 errors; 111 launcher tests passed in the old folder, the build from the clean clone was 0 errors).
-
-```bash
-cd "$REPO/source/tools"
-dotnet build OfflineDaoc.Launcher/OfflineDaoc.Launcher.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori"
-ls -la OfflineDaoc.Launcher/bin/Release/net10.0-windows/OfflineDAoC.*          # exe, dll, pdb, deps.json, runtimeconfig.json
-dotnet test OfflineDaoc.Launcher.Tests/OfflineDaoc.Launcher.Tests.csproj -c Release --nologo 2>&1 | tail -3     # about 6 minutes
-```
-
-The launcher compiles three server files directly into itself (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the
-`.csproj`), so changing those also changes the launcher. The version it shows ("VERSION 0.1") comes from the `VERSION` file at the root of
-the repository (`Version.props`, `AppVersion.cs`).
-
-### 8.2 Install the launcher
-
-1. The owner **closes the launcher** (the running exe cannot be overwritten). Stop the server first (section 7), then ask the owner to close it.
-2. Copy the five `OfflineDAoC.*` files from `bin/Release/net10.0-windows` into `runtime\` of `playable\`:
-
-```bash
-S="$REPO/source/tools/OfflineDaoc.Launcher/bin/Release/net10.0-windows"
-I="$PLAY"
-cp "$S"/OfflineDAoC.exe "$S"/OfflineDAoC.dll "$S"/OfflineDAoC.pdb "$S"/OfflineDAoC.deps.json "$S"/OfflineDAoC.runtimeconfig.json "$I/runtime/"
-sha256sum "$S/OfflineDAoC.dll" "$I/runtime/OfflineDAoC.dll" | cut -c1-12 | sort | uniq -c   # one line, 2
-```
-
-3. The owner starts it with `START OFFLINE DAOC.cmd` (it sets `DOTNET_ROOT` to the bundled runtime).
-
 ---------------------------------------------------------------------------------------------------
 
 ---------------------------------------------------------------------------------------------------
 
 ## 9. The WPF dashboard
 
-`source/tools/OfflineDaoc.Dashboard.Desktop` is the launcher's dashboard in a WPF window (see its README). It behaves like the launcher:
+`source/tools/OfflineDaoc.Dashboard.Desktop` is the dashboard, a WPF window (see its README); it replaced the old launcher on 2026-11-11:
 the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
-the Realm Exchange, the event records and the bot goals. It compiles some of the launcher's own source files and takes its version from
-the `VERSION` file.
+the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
+(`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from the `VERSION` file.
+It never refreshes by itself (only its clocks tick): REFRESH reads everything again. `--client` opens the small window of a computer that only
+plays (server address in `runtime/server-address.txt`, account in `runtime/account.txt`, CHECK, ENTER REALM). It has no automated tests.
 
 ```bash
 cd "$REPO/source/tools/OfflineDaoc.Dashboard.Desktop"
@@ -383,7 +345,7 @@ inventories, economy). It is not in Git and a played copy never leaves the machi
   (`set_top_speed_songs.py`, `add_weapon_reskin_master.py`, `remove_sluaghbinder_npcs.py`) and copy its pattern: refuse to run while
   `CoreServer` is running, write the old values to a small json beside the database (or take a copy), print what it changed, accept `restore`
   and `--db PATH`. Run: `python -I tools/claude-version/<script>.py [restore] [--db <path>]`, with the server **stopped**.
-- Settings the owner can change live in the launcher and are stored in `offline_population_settings`, `offline_local_options` and
+- Settings the owner can change live in the dashboard and are stored in `offline_population_settings`, `offline_local_options` and
   `runtime/server/bot-goals.json` (the bot goals per level band; an old value there can override a code default).
 - **Reading** the database while the server runs is fine if you open it read-only:
 
@@ -397,7 +359,7 @@ print(c.execute("select ObjectiveKind,count(*) from offline_world_bots where IsR
 E
 ```
 
-  The saved activity is queued for saving by the controller whenever it changes (progress text changes are coalesced), so it is what the launcher shows, a few seconds old.
+  The saved activity is queued for saving by the controller whenever it changes (progress text changes are coalesced), so it is what the dashboard shows, a few seconds old.
 - **Never** write to the database from outside while the server runs (SQLite is locked by the server; the symptom is "database is locked").
 
 ---------------------------------------------------------------------------------------------------
@@ -495,9 +457,8 @@ saves and `source/tools/release-world-defaults.json` the default keeps, doors an
 | Symptom | Cause / action |
 |---|---|
 | `shutdown /s ...` prints the syntax help | Git Bash rewrote `/s`. Use PowerShell: `shutdown.exe /s /t 90` |
-| The copy of `GameServer.dll` fails | the server or launcher still runs. Ask the owner to stop it |
+| The copy of `GameServer.dll` fails | the server or dashboard still runs. Ask the owner to stop it |
 | Hash of an installed copy differs | rebuild and copy again; check that you copied `build/Tests/Release/lib`, not `bin/` |
-| `dotnet test` fails with launcher tests | a local server is running (they expect none) |
 | `database is locked` in the log | a background save collided with another writer; a few per hour are known. Do not edit the database while the server runs |
 | `start_server.ps1` aborts with exit 7 | a dialog needs the owner (unsaved/invalid bot goals) |
 | A scheduled job did not run | scheduled prompts live only while the Claude session is open and idle |

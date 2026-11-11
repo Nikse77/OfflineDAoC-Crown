@@ -9,10 +9,9 @@ $AE = [System.Windows.Automation.AutomationElement]
 $TS = [System.Windows.Automation.TreeScope]
 function Log($m) { Write-Output ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $m) }
 
-# The program that holds the START SERVER / STOP SERVER buttons: the dashboard, or the launcher when only that is open.
+# The program that holds the START SERVER / STOP SERVER buttons: the dashboard (the old launcher was removed on 2026-11-11).
 $launcher = Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue
-if (-not $launcher) { $launcher = Get-Process -Name 'OfflineDAoC' -ErrorAction SilentlyContinue }
-if (@($launcher).Count -ne 1) { Log "ABORT: expected exactly one dashboard or launcher process, found $(@($launcher).Count)"; exit 2 }
+if (@($launcher).Count -ne 1) { Log "ABORT: expected exactly one dashboard process, found $(@($launcher).Count)"; exit 2 }
 Log "driving $($launcher.ProcessName) pid $($launcher.Id)"
 if (Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue) { Log "ABORT: a CoreServer is already running"; exit 2 }
 $lpid = $launcher.Id
