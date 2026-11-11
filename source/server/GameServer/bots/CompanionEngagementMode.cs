@@ -13,7 +13,37 @@ namespace DOL.GS
         /// <summary>True while a retreat ordered at <paramref name="until"/> still runs at <paramref name="now"/>.</summary>
         public static bool RetreatActive(long until, long now) => until > now;
 
-        private sealed class Mode { public bool Defensive; public GameLiving Pull; public long RetreatUntil; }
+        private sealed class Mode
+        {
+            public bool Defensive; public GameLiving Pull; public long RetreatUntil;
+            public GameBot AssistBot; public GameLiving AssistTarget; public long AssistUntil;
+        }
+
+        /// <summary>
+        /// Owner 2026-11-11: how long the companion ordered to assist its leader's attack on an enemy character keeps the
+        /// right to fight that target even in /defensive (renewed while it does).
+        /// </summary>
+        public const int AssistMilliseconds = 30_000;
+
+        /// <summary>
+        /// The leader attacks an enemy character and nobody of its party fights it: this companion (and its pet) may engage that
+        /// target whatever the mode.
+        /// </summary>
+        public static void ForceAssist(GamePlayer player, GameBot bot, GameLiving target)
+        {
+            if (player == null || bot == null || target == null) return;
+            Mode mode = Modes.GetOrCreateValue(player);
+            mode.AssistBot = bot;
+            mode.AssistTarget = target;
+            mode.AssistUntil = GameLoop.GameLoopTime + AssistMilliseconds;
+        }
+
+        /// <summary>Keeps a still-fighting assistant's right to its target going (the same companion on the same target only).</summary>
+        public static void RefreshAssist(GamePlayer player, GameBot bot, GameLiving target)
+        {
+            if (player != null && Modes.TryGetValue(player, out Mode mode) && mode.AssistBot == bot && mode.AssistTarget == target)
+                mode.AssistUntil = GameLoop.GameLoopTime + AssistMilliseconds;
+        }
         private static readonly ConditionalWeakTable<GamePlayer, Mode> Modes = new();
         public static void Set(GamePlayer player, bool defensive)
         {
@@ -21,6 +51,9 @@ namespace DOL.GS
             mode.Defensive = defensive;
             mode.Pull = null;
             mode.RetreatUntil = 0;
+            mode.AssistBot = null;
+            mode.AssistTarget = null;
+            mode.AssistUntil = 0;
             CompanionPvpEngagement.Reset(player);
         }
 
@@ -60,6 +93,10 @@ namespace DOL.GS
             if (leader == null || !Modes.TryGetValue(leader, out Mode mode)) return true;
             // Owner 2026-11-01: a retreat (/cpstop) engages nothing until it runs out: the companions only follow.
             if (RetreatActive(mode.RetreatUntil, GameLoop.GameLoopTime)) return false;
+            // Owner 2026-11-11: the companion that assists its leader's attack on an enemy character is never held back by /defensive.
+            if (mode.AssistBot != null && mode.AssistTarget == target && target?.IsAlive == true &&
+                GameLoop.GameLoopTime < mode.AssistUntil && ReferenceEquals(CompanionPvpEngagement.Character(actor), mode.AssistBot))
+                return true;
             return !mode.Defensive || target != null && target.CurrentRegionID == leader.CurrentRegionID &&
                 (leader.IsWithinRadius(target, DefensiveRadius) || CompanionPvpEngagement.Defending(actor, target) ||
                  CompanionPvpEngagement.FrontierRoamerInRange(leader, target, true));

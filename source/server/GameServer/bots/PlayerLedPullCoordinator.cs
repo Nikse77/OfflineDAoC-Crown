@@ -140,7 +140,7 @@ namespace DOL.GS
         public static void OnAttack(GameLiving actor, AttackData attack)
         {
             if (attack?.Target is not GameLiving target || attack.Attacker != actor || !attack.CausesCombat) return;
-            if (actor is GamePlayer player) { LeaderEngaged(player, target); return; }
+            if (actor is GamePlayer player) { LeaderEngaged(player, target); EnsureAttackerAssist(player, target); return; }
             // Do not resolve a companion's pet through GetPlayerOwner: that would
             // mistake a bot's pet for a human-initiated override of the tank gate.
             if (actor is GameNPC { Brain: ControlledMobBrain { Owner: GamePlayer petOwner } } &&
@@ -153,6 +153,57 @@ namespace DOL.GS
                 !order.Group.IsInTheGroup(order.Leader) || !Available(tank, order.Leader) || !IsContact(attack.AttackResult) ||
                 Interlocked.CompareExchange(ref order.Finished, 1, 0) != 0) return;
             Engage(order.Leader, target, true, fromPull: true);
+        }
+
+        public const int AssistCheckMilliseconds = 1_000;
+        private sealed class AssistClock { public long Next; }
+        private static readonly ConditionalWeakTable<GamePlayer, AssistClock> AssistClocks = new();
+
+        /// <summary>A player or a gamebot of another realm: never a monster or a pet (owner 2026-11-11).</summary>
+        public static bool IsEnemyCharacter(GamePlayer player, GameLiving target) =>
+            player != null && target is GamePlayer or GameBot && target.Realm != eRealm.None && target.Realm != player.Realm;
+
+        /// <summary>
+        /// Owner 2026-11-11: when the player attacks an enemy player or bot (not a monster, not a pet) and none of the party's
+        /// attacking companions has that target, the one nearest to the target is ordered to assist, whatever /defensive says.
+        /// The others stay as they are. A support companion (healer, buffer) is never picked. Checked once a second.
+        /// </summary>
+        public static void EnsureAttackerAssist(GamePlayer player, GameLiving target)
+        {
+            if (player?.Group == null || !IsEnemyCharacter(player, target) || !ValidEnemy(player, target)) return;
+            AssistClock clock = AssistClocks.GetOrCreateValue(player);
+            long now = GameLoop.GameLoopTime;
+            if (now < clock.Next) return;
+            clock.Next = now + AssistCheckMilliseconds;
+            GameBot assistant = ChooseAssistant(player, target, out bool alreadyEngaged);
+            if (alreadyEngaged)
+            {
+                foreach (GameBot attacker in AttackersOf(player, target))
+                    if (attacker.TargetObject == target) CompanionEngagementMode.RefreshAssist(player, attacker, target);
+                return;
+            }
+            if (assistant?.Brain is not BotBrain brain) return;
+            CompanionEngagementMode.ForceAssist(player, assistant, target);
+            brain.AssistPlayerAttack(target);
+        }
+
+        /// <summary>The player's attacking (non-support) companions able to reach the target.</summary>
+        private static GameBot[] AttackersOf(GamePlayer player, GameLiving target) =>
+            player.Group.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(bot => bot.PlayerGroupLeader == player && bot.Group == player.Group && bot.IsAlive &&
+                    bot.ObjectState == GameObject.eObjectState.Active && bot.Brain is BotBrain &&
+                    !BotPartyRoles.IsSupport(bot) && !bot.IsCrowdControlled && !bot.IsOnStableMasterRoute &&
+                    !bot.IsReturningAfterRelease && bot.CurrentRegionID == target.CurrentRegionID &&
+                    bot.IsWithinRadius(target, BotBrain.MAX_AGGRO_LIST_DISTANCE))
+                .ToArray();
+
+        /// <summary>The attacker nearest to the target, or null when one of them already has it as its target.</summary>
+        public static GameBot ChooseAssistant(GamePlayer player, GameLiving target, out bool alreadyEngaged)
+        {
+            GameBot[] attackers = AttackersOf(player, target);
+            alreadyEngaged = attackers.Any(bot => bot.TargetObject == target);
+            return alreadyEngaged ? null
+                : attackers.OrderBy(bot => bot.GetDistanceTo(target)).ThenBy(bot => bot.ObjectID).FirstOrDefault();
         }
 
         public static bool IsContact(eAttackResult result) => result is eAttackResult.HitStyle or

@@ -1003,6 +1003,67 @@ namespace DOL.UnitTests
             Assert.That(CompanionEngagementMode.Allows(bot, enemy), Is.True);
         }
 
+        private (Bot Tank, Bot Healer, Player Player) AssistParty()
+        {
+            Bot tank = NewBot(typeof(ClassArmsman)), healer = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>(); player.Moving = false; player.PositionX = 0;
+            foreach (Bot bot in new[] { tank, healer })
+            {
+                Field(typeof(GameBot), bot, "<IsTemporaryGroupHelper>k__BackingField", true);
+                Field(typeof(GameBot), bot, "<PlayerGroupLeader>k__BackingField", player);
+            }
+            var group = new Group(player);
+            Field(typeof(Group), group, "_groupMembers", new List<GameLiving> { player, tank, healer });
+            player.Group = tank.Group = healer.Group = group;
+            return (tank, healer, player);
+        }
+
+        [Test]
+        public void TheAttackerNearestToTheTargetIsChosenToAssistAndNeverASupportOrAnEngagedParty()
+        {
+            // Owner 2026-11-11: when the player attacks an enemy character and no attacking companion has that target,
+            // one attacker is ordered to assist; a healer never is.
+            var (tank, healer, player) = AssistParty();
+            BuffPet enemy = Actor<BuffPet>(); enemy.Alive = true; enemy.PositionX = 900;
+            GameBot chosen = PlayerLedPullCoordinator.ChooseAssistant(player, enemy, out bool engaged);
+            Assert.That(engaged, Is.False);
+            Assert.That(chosen, Is.SameAs(tank));
+            Assert.That(chosen, Is.Not.SameAs(healer));
+            tank.TargetObject = enemy;
+            chosen = PlayerLedPullCoordinator.ChooseAssistant(player, enemy, out engaged);
+            Assert.That(engaged, Is.True, "an attacker already has the target: nobody else is ordered");
+            Assert.That(chosen, Is.Null);
+        }
+
+        [Test]
+        public void AMonsterOrAPetIsNeverAnEnemyCharacterToAssist()
+        {
+            var (_, _, player) = AssistParty();
+            BuffPet monster = Actor<BuffPet>();
+            Assert.That(PlayerLedPullCoordinator.IsEnemyCharacter(player, monster), Is.False);
+            Assert.That(PlayerLedPullCoordinator.IsEnemyCharacter(player, null), Is.False);
+            Assert.That(PlayerLedPullCoordinator.IsEnemyCharacter(null, monster), Is.False);
+        }
+
+        [Test]
+        public void TheAssistingCompanionIgnoresDefensiveModeForItsTargetOnly()
+        {
+            var (tank, healer, player) = AssistParty();
+            BuffPet enemy = Actor<BuffPet>(); enemy.Alive = true; enemy.PositionX = 900;
+            BuffPet other = Actor<BuffPet>(); other.Alive = true; other.PositionX = 900;
+            BuffPet tankPet = AttachPet(tank);
+            CompanionEngagementMode.Set(player, true);
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.False, "/defensive keeps companions off a far target");
+            CompanionEngagementMode.ForceAssist(player, tank, enemy);
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.True, "the assistant fights it anyway");
+            Assert.That(CompanionEngagementMode.Allows(tankPet, enemy), Is.True, "so does its pet");
+            Assert.That(CompanionEngagementMode.Allows(tank, other), Is.False, "another target stays held back");
+            Assert.That(CompanionEngagementMode.Allows(healer, enemy), Is.False, "the other companions stay as they are");
+            enemy.Alive = false;
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.False, "a dead target frees nothing");
+            CompanionEngagementMode.Set(player, false);
+        }
+
         [TestCase("&defensive")]
         [TestCase("&aggressive")]
         public void CompanionModeCommandsAreUniqueAndPlayerAccessible(string name)
