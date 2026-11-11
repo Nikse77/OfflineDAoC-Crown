@@ -7,15 +7,9 @@ namespace DOL.GS
     {
         public const int DefensiveRadius = 350;
 
-        /// <summary>Owner 2026-11-01: /cpstop, the retreat. For this long the companions follow and engage nothing.</summary>
-        public const int RetreatMilliseconds = 15_000;
-
-        /// <summary>True while a retreat ordered at <paramref name="until"/> still runs at <paramref name="now"/>.</summary>
-        public static bool RetreatActive(long until, long now) => until > now;
-
         private sealed class Mode
         {
-            public bool Defensive; public GameLiving Pull; public long RetreatUntil;
+            public bool Defensive; public GameLiving Pull;
             public GameBot AssistBot; public GameLiving AssistTarget; public long AssistUntil;
         }
 
@@ -44,24 +38,16 @@ namespace DOL.GS
             if (player != null && Modes.TryGetValue(player, out Mode mode) && mode.AssistBot == bot && mode.AssistTarget == target)
                 mode.AssistUntil = GameLoop.GameLoopTime + AssistMilliseconds;
         }
+
         private static readonly ConditionalWeakTable<GamePlayer, Mode> Modes = new();
         public static void Set(GamePlayer player, bool defensive)
         {
             Mode mode = Modes.GetOrCreateValue(player);
             mode.Defensive = defensive;
             mode.Pull = null;
-            mode.RetreatUntil = 0;
             mode.AssistBot = null;
             mode.AssistTarget = null;
             mode.AssistUntil = 0;
-            CompanionPvpEngagement.Reset(player);
-        }
-
-        /// <summary>The retreat of /cpstop: companions follow their leader and take no target until it runs out.</summary>
-        public static void Retreat(GamePlayer player)
-        {
-            if (player == null) return;
-            Modes.GetOrCreateValue(player).RetreatUntil = GameLoop.GameLoopTime + RetreatMilliseconds;
             CompanionPvpEngagement.Reset(player);
         }
 
@@ -91,8 +77,6 @@ namespace DOL.GS
         {
             GamePlayer leader = LeaderOf(actor);
             if (leader == null || !Modes.TryGetValue(leader, out Mode mode)) return true;
-            // Owner 2026-11-01: a retreat (/cpstop) engages nothing until it runs out: the companions only follow.
-            if (RetreatActive(mode.RetreatUntil, GameLoop.GameLoopTime)) return false;
             // Owner 2026-11-11: the companion that assists its leader's attack on an enemy character is never held back by /defensive.
             if (mode.AssistBot != null && mode.AssistTarget == target && target?.IsAlive == true &&
                 GameLoop.GameLoopTime < mode.AssistUntil && ReferenceEquals(CompanionPvpEngagement.Character(actor), mode.AssistBot))
