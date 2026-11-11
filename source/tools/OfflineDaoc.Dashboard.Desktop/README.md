@@ -1,8 +1,8 @@
 # Offline DAoC · World Dashboard (WPF)
 
-The launcher's dashboard in a native WPF window. It shows and does what the launcher's dashboard
-does, with the same rules, and it shares the launcher's own source files for the logic that must not
-drift between the two programs.
+The dashboard of the game, a native WPF window. It controls the server, shows the bot roster and the RvR
+state, creates and deletes bots and starts the game (ENTER REALM). It replaced the old launcher on 2026-11-11
+and is the only program of its kind: the launcher is gone, together with its tests.
 
 Run it from `runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe` (or `START DASHBOARD.cmd` in the
 source folder, which builds on first run). It finds the installation by walking up from its own
@@ -19,7 +19,7 @@ The address is kept in `runtime\server-address.txt` and the account in `runtime\
 account at the first login). Nothing refreshes by itself. The normal dashboard reads the same `server-address.txt`
 for its own ENTER REALM; without the file both use `127.0.0.1`.
 
-## What it shows, tab by tab (the launcher's order)
+## What it shows, tab by tab
 
 | Tab | Content |
 |---|---|
@@ -32,36 +32,44 @@ for its own ENTER REALM; without the file both use `127.0.0.1`.
 | Options | Player and bot XP, GM access, announcements, bot login level range, startup ramp; saved the moment they change, only with the server fully stopped |
 | Bot Goals Setting | The twelve goal percentages (`bot-goals.json`); a start is refused while there are unsaved edits |
 | Realm Exchange | What is for sale, by realm, plus the 50 most recent sales |
-| Server Log | The tail of `runtime\logs\server-console.log` (the one tab the launcher does not have) |
+| Server Log | The tail of `runtime\logs\server-console.log` |
 
 Header and footer: START SERVER, STOP SERVER, ENTER REALM,
 the six cards (server, online bots, the three realms with their create buttons, bot AI delay),
 and DELETE ALL BOTS.
 
-## How it stays equal to the launcher
+**Deleting bots** (one, or all) with the server running queues a `Delete` command per bot: the server takes each one out of the world and
+deletes its saved data, and the guilds the gamebots founded disappear when their last member goes. With the server stopped the dashboard
+deletes the data itself, in one transaction: the bots' items and Realm Exchange records, and also the guilds the bots founded (their
+`Guild` and `GuildRank` rows, their marks, and their keeps go back unclaimed at the starting keep level); every bot membership is cleared,
+including a bot's place in a player's guild. Player guilds and players are never touched.
+
+## How it works
 
 - **Live roster.** A running server only publishes who is online and what each bot is doing when asked, so
-  every refresh writes `bot-world.request` and waits for the matching `bot-world.json`, exactly as the
-  launcher does. Without it the roster would show everybody as parked.
+  every refresh writes `bot-world.request` and waits for the matching `bot-world.json`. Without it the
+  roster would show everybody as parked.
 - **Refresh rhythm (owner 2026-11-11).** No automatic refresh: the whole picture is read on opening, on REFRESH,
   when the server exits and after an event command; the server log has its own REFRESH button and the Bot Goals
   tab is repainted with the picture. Only the clocks tick every second, from the published deadlines, with no database read.
-- **The server.** Started and stopped the launcher's way: `CoreServer.exe` of this installation (found by its
+- **The server.** `CoreServer.exe` of this installation (found by its
   full path), console in a bounded rolling `server-console.log`, "exit" on its console to stop a server this
   program started, a confirmation before force-closing one it did not. Ready when it listens on port 10300.
 - **Locks.** Options, Bot Goals, keep and relic reset and the XP/GM/announcement/login/ramp writes all refuse to
   run while any server of this installation is starting, running or stopping.
-- **Shared source.** `OfflineDaoc.Dashboard.Desktop.csproj` compiles these launcher files instead of copying
-  them: `BotCharacterGenerator`, `ClientSessionDiagnostics`, `KeepRelicReset`, `PortableCredentials`,
-  `RollingServerLog`, `TaskTimerDisplay`, and the server's `BotGoalSettings`, `RealmEventRecordStore` and
-  `BotAiDelayReport`.
+- **Shared source.** The files of `Shared\` (`AppVersion`, `BotCharacterGenerator`, `ClientSessionDiagnostics`, `KeepRelicReset`,
+  `PortableCredentials`, `RollingServerLog`, `TaskTimerDisplay`) belong to the dashboard. The csproj also compiles three server files
+  instead of copying them: `BotGoalSettings`, `RealmEventRecordStore` and `BotAiDelayReport`. The server's test project compiles
+  `Shared\BotCharacterGenerator.cs`, which is how the class choice for new bots is tested (`UT_BotCharacterGenerator`).
 
 ## Layout
 
 ```
 Core/Install.cs            the installation's folders and how they are found
 Core/Sql.cs                database helpers and the ServerProperty readers
-Core/Text.cs               the launcher's wording and number formats
+Core/Text.cs               wording and number formats
+Core/ServerAddress.cs      runtime\server-address.txt
+Core/ClientCredentials.cs  runtime\account.txt
 Core/Models.cs             the roster row (with its clocks), groups, events, objectives, snapshots
 Core/SnapshotReader.cs     the roster, the live snapshot request, the realm-at-war file, the exchange
 Core/ServerControl.cs      start, stop and recognise the server
@@ -69,9 +77,11 @@ Core/ServerSettings.cs     the options written to the world database
 Core/RosterAdmin.cs        create, delete and teleport characters
 Core/ClientLauncher.cs     ENTER REALM for the classic client
 MainWindow.xaml            the window; MainWindow.*.cs one partial per tab, plus the shell
+ClientWindow.xaml          the small window of --client (a computer that only plays)
+Shared/                    code shared inside the program and with the tests (see above)
 SalesWindow.xaml           the 50 most recent sales
 Theme.xaml                 palette and control styles
 ```
 
 Requires the .NET 10 SDK to build (the runtime to run). No network access; the only package is
-`System.Data.SQLite.Core`, which the launcher already uses.
+`System.Data.SQLite.Core`.
