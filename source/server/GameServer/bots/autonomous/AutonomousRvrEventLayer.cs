@@ -291,6 +291,9 @@ public static partial class AutonomousRvrEventLayer
     public static bool MayOpenAssault(Force force) =>
         force != null && force.MemberCount >= 4 && force.AverageLevel >= 50 && force.CanSupplySiege;
 
+    /// <summary>Owner 2026-11-12: a bot on its own takes no part in an assault (attack or third realm) or in a defense: only a group formed beforehand.</summary>
+    public static bool MayJoinEventAsForce(int memberCount) => memberCount >= AutonomousRvrCoalition.MinimumGroupMembers;
+
     public const double RelicSiegeShare = 0.12;
 
     // Chance-based concurrent sieges (one attack per realm). Off in the legacy event-layer tests, which
@@ -374,7 +377,7 @@ public static partial class AutonomousRvrEventLayer
     /// </summary>
     private static Plan JoinDefense(Force force, ActiveEvent active, LiveObjective target, long nowTick, double roll)
     {
-        if (force?.Realm != active.DefenderRealm || target == null || force.AverageLevel < 50) return null;
+        if (force?.Realm != active.DefenderRealm || target == null || force.AverageLevel < 50 || !MayJoinEventAsForce(force.MemberCount)) return null;
         bool canRespond = SiegeScheduling
             ? RealmEventPolicy.CanRespond(true, active.AttackObserved, active.BattleStarted, active.ThirdRealmIntervenes,
                 nowTick - active.BattleStartedTick)
@@ -548,7 +551,8 @@ public static partial class AutonomousRvrEventLayer
                     // attaccanti per far partire un assalto".
                     bool patrolFree = !SiegeScheduling || active.Forced || active.DefenseReaction ||
                         !PatrolHolds(force, nowTick) || NeedsMinimumArmy(active);
-                    if (patrolFree && force.AverageLevel >= 50 && (force.MemberCount == 1 || force.MemberCount >= AutonomousRvrCoalition.MinimumGroupMembers) &&
+                    // Owner 2026-11-12: a bot on its own never joins an assault; only a group formed beforehand does.
+                    if (patrolFree && force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) &&
                         (!active.BattleStarted || active.Attackers.ContainsKey(force.GroupId) ||
                         ShouldJoinActiveEvent(force, active.Attackers.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
                         TryJoin(active.Attackers, force, Capacity(active)))
@@ -564,7 +568,7 @@ public static partial class AutonomousRvrEventLayer
                 }
                 // The third realm contests the same event under its own cap;
                 // it must never overwrite the first attacker's registration.
-                if (force.AverageLevel >= 50 && (!active.BattleStarted || active.ThirdRealm.ContainsKey(force.GroupId) ||
+                if (force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) && (!active.BattleStarted || active.ThirdRealm.ContainsKey(force.GroupId) ||
                     ShouldJoinActiveEvent(force, active.ThirdRealm.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
                     TryJoin(active.ThirdRealm, force, SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active)))
                     return ToPlan(active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep,

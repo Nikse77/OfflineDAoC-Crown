@@ -84,6 +84,7 @@ The newest version is first. The history of the original project, up to its rele
 - The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).
 - An RvR bot on its own that releases in a frontier takes up its RvR cycle from the keep; it no longer walks to where it fell (Astra stood for good on
   the way).
+- A bot on its own takes no part in an assault or a defense (attack, third realm, defense): only a group formed beforehand does.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.

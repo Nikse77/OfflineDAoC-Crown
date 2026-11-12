@@ -12,8 +12,10 @@ public class UT_SiegeParties
     [TearDown] public void ClearEvents() => RvrEventTestState.Clear();
 
     [Test]
-    public void SoloRecruitsMergeIntoOneCommittedParty()
+    public void ABotOnItsOwnNeverJoinsAnAssaultOrADefenseOnlyAGroupFormedBeforeDoes()
     {
+        // Owner 2026-11-12: solo recruits used to merge into committed parties of three or more while the army marched; a bot on its own
+        // now takes no part in an assault, so there is nobody to merge.
         long now = GameLoop.GameLoopTime;
         string id = Guid.NewGuid().ToString();
         var target = new AutonomousRvrEventLayer.LiveObjective(id, "Party rally", AutonomousRvrEventLayer.Intent.AssaultKeep,
@@ -22,20 +24,16 @@ public class UT_SiegeParties
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(opener, [target], now, 0)?.TargetId, Is.EqualTo(id));
         foreach (long member in new long[] { 501, 502, 503 })
             Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(new AutonomousRvrEventLayer.Force($"rvr-{member}", eRealm.Albion, 1, 50, 0,
-                MemberIds: [member]), [target], now, 0)?.TargetId, Is.EqualTo(id));
-
-        var roster = AutonomousRvrEventLayer.SoloSiegeRosters(now).Single(r => r.EventId == id && r.Realm == eRealm.Albion);
-        Assert.That(roster.MemberIds, Is.EquivalentTo(new long[] { 501, 502, 503 }));
-
-        Assert.That(AutonomousRvrEventLayer.MergeSoloForces(id, eRealm.Albion, [501, 502, 503], "albion-party-1"), Is.True);
+                MemberIds: [member]), [target], now, 0)?.TargetId, Is.Not.EqualTo(id));
+        var smallGroup = new AutonomousRvrEventLayer.Force("small-group", eRealm.Albion, 3, 50, 0);
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(smallGroup, [target], now, 0)?.TargetId, Is.Not.EqualTo(id));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(new AutonomousRvrEventLayer.Force("rvr-504", eRealm.Hibernia, 1, 50, 0, MemberIds: [504]), [target], now, 0)?.TargetId,
+            Is.Not.EqualTo(id), "nor a defense");
+        Assert.That(AutonomousRvrEventLayer.SoloSiegeRosters(now).Any(r => r.EventId == id), Is.False);
         Assert.Multiple(() =>
         {
-            Assert.That(AutonomousRvrEventLayer.IsForceCommitted("albion-party-1", now), Is.True);
-            Assert.That(AutonomousRvrEventLayer.IsForceCommitted("rvr-501", now), Is.False);
-            Assert.That(AutonomousRvrEventLayer.KeepPlan("albion-party-1", eRealm.Albion, now)?.TargetId, Is.EqualTo(id));
-            Assert.That(AutonomousRvrEventLayer.SoloSiegeRosters(now).Any(r => r.EventId == id), Is.False);
-            // a stale roster (a member left the event meanwhile) is refused, never half-merged
-            Assert.That(AutonomousRvrEventLayer.MergeSoloForces(id, eRealm.Albion, [501, 999], "albion-party-2"), Is.False);
+            Assert.That(AutonomousRvrEventLayer.MayJoinEventAsForce(1), Is.False);
+            Assert.That(AutonomousRvrEventLayer.MayJoinEventAsForce(AutonomousRvrCoalition.MinimumGroupMembers), Is.True);
         });
     }
 }
