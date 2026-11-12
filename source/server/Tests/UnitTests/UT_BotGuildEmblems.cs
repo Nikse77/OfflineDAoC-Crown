@@ -29,6 +29,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void EveryBotCloakShowsTheSameModelAndNothingElseChanges()
+        {
+            var bot = (GameLiving)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+            var cloak = new DbInventoryItem { SlotPosition = (int)eInventorySlot.Cloak, Model = 1727 };
+            var torso = new DbInventoryItem { SlotPosition = (int)eInventorySlot.TorsoArmor, Model = 1727 };
+            Assert.That(AutonomousBotGuilds.ModelShown(bot, cloak), Is.EqualTo(AutonomousBotGuilds.BotCloakModel));
+            Assert.That(AutonomousBotGuilds.ModelShown(bot, torso), Is.EqualTo(1727), "only the cloak is replaced");
+            Assert.That(AutonomousBotGuilds.ModelShown(null, cloak), Is.EqualTo(1727), "a player's cloak is untouched");
+            Assert.That(cloak.Model, Is.EqualTo(1727), "the item itself is not changed");
+        }
+
+        [Test]
         public void ABotOfAnAutomaticGuildMovesToThePlayersGuildButABotOfAnotherGuildDoesNot()
         {
             // Owner 2026-11-04: a player's invite takes a bot out of an automatic guild; any other guild keeps its bot.

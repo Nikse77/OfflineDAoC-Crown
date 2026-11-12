@@ -216,7 +216,7 @@ namespace DOL.GS.PacketHandler
 					{
 						pak.WriteByte((byte)item.SlotPosition);
 
-						ushort model = (ushort)(item.Model & 0x1FFF);
+						ushort model = AutonomousBotGuilds.ModelShown(living, item);
 						if (model > 2952)
 							model = 0;
 

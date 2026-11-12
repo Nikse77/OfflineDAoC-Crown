@@ -516,7 +516,7 @@ namespace DOL.GS.PacketHandler
 					{
 						pak.WriteByte((byte)item.SlotPosition);
 
-						ushort model = (ushort)(item.Model & 0x1FFF);
+						ushort model = AutonomousBotGuilds.ModelShown(living, item);
 						int texture = AutonomousBotGuilds.Texture(living, item); // guild emblem on a bot's cloak and shield
 
 						if ((texture & ~0xFF) != 0)

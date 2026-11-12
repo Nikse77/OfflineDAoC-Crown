@@ -72,6 +72,8 @@ The newest version is first. The history of the original project, up to its rele
   muster point no longer all fidget at the same moment.
 - A bot can cross any door of its own realm's keeps, as a player can; before, only a bot with an RvR task could. About 20 Midgard bots whose
   task had just expired stayed shut inside Nottmoor Faste after it was retaken (108 route give-ups).
+- Every gamebot and companion shows the same cloak model (557, the owner's Quartermaster's Ailin Cloak), whatever cloak it wears or buys; only
+  what the client is sent changes, not the item. `AutonomousBotGuilds.BotCloakModel` holds it.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.

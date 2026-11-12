@@ -67,7 +67,7 @@ namespace DOL.GS.PacketHandler
 					pak.WriteByte((byte)items.Count);
 					foreach (DbInventoryItem item in items)
 					{
-						ushort model = (ushort)(item.Model & 0x1FFF);
+						ushort model = AutonomousBotGuilds.ModelShown(living, item);
 						int slot = item.SlotPosition;
 						//model = GetModifiedModel(model);
 						// A gamebot's or companion's cloak and shield show its guild emblem (AutonomousBotGuilds).

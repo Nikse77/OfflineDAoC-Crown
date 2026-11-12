@@ -97,6 +97,13 @@ namespace DOL.GS
             return emblem != 0 ? emblem : own;
         }
 
+        /// <summary>Owner 2026-11-12: the cloak model every gamebot and companion shows (the Quartermaster's Ailin Cloak of the owner's character).</summary>
+        public const int BotCloakModel = 557;
+
+        /// <summary>The model sent to the client for a worn item: a bot's cloak always looks the same, whatever it bought or looted; the item itself is unchanged.</summary>
+        public static ushort ModelShown(GameLiving living, DbInventoryItem item) =>
+            living is GameBot && item.SlotPosition == (int)eInventorySlot.Cloak ? (ushort)BotCloakModel : (ushort)(item.Model & 0x1FFF);
+
         /// <summary>A cloak, or a real shield in the left hand (never a weapon).</summary>
         public static bool CarriesEmblem(DbInventoryItem item) =>
             item != null && (item.SlotPosition == (int)eInventorySlot.Cloak ||

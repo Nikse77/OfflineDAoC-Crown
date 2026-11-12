@@ -288,7 +288,7 @@ namespace DOL.GS.PacketHandler
 					pak.WriteByte((byte)items.Count);
 					foreach (DbInventoryItem item in items)
 					{
-						ushort model = (ushort)(item.Model & 0x1FFF);
+						ushort model = AutonomousBotGuilds.ModelShown(living, item);
 						int slot = item.SlotPosition;
 						int texture = AutonomousBotGuilds.Texture(living, item); // guild emblem on a bot's cloak and shield
 						if (item.SlotPosition == Slot.LEFTHAND || item.SlotPosition == Slot.CLOAK) // for test only cloack and shield
