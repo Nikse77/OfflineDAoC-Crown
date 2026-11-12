@@ -50,9 +50,11 @@ namespace DOL.GS.Commands
                 IntPtr window = GetForegroundWindow();
                 GetWindowThreadProcessId(window, out uint id);
                 using Process process = Process.GetProcessById((int)id);
-                // The launcher starts game.dll; do not send input to the launcher,
+                // The launcher starts game.exe (a copy of game.dll) or game.dll; do not send input to the launcher,
                 // a browser, a terminal, or an unrelated game.
-                if (!string.Equals(Path.GetFileName(process.MainModule?.FileName), "game.dll", StringComparison.OrdinalIgnoreCase))
+                string program = Path.GetFileName(process.MainModule?.FileName);
+                if (!string.Equals(program, "game.dll", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(program, "game.exe", StringComparison.OrdinalIgnoreCase))
                     return false;
                 string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "Electronic Arts", "Dark Age of Camelot", "Atlas", "user.dat");

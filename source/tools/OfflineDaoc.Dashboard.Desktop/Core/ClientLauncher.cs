@@ -33,19 +33,43 @@ internal sealed class ClientLauncher
 
     public bool ClassicAvailable => File.Exists(ClassicConnector);
 
+    /// <summary>
+    /// Owner 2026-11-12: graphics-driver control panels (AMD Adrenalin) only take a program ending in .exe, so the client is started as
+    /// game.exe, a copy of game.dll kept beside it (same bytes; the copy is made again when game.dll is newer or of another size).
+    /// Returns the name to start; game.dll itself if the copy cannot be made.
+    /// </summary>
+    internal static string EnsureGameExecutable(string clientDirectory)
+    {
+        string dll = Path.Combine(clientDirectory, "game.dll");
+        string exe = Path.Combine(clientDirectory, "game.exe");
+        try
+        {
+            var source = new FileInfo(dll);
+            var copy = new FileInfo(exe);
+            if (!copy.Exists || copy.Length != source.Length || copy.LastWriteTimeUtc < source.LastWriteTimeUtc)
+                File.Copy(dll, exe, overwrite: true);
+            return "game.exe";
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return "game.dll";
+        }
+    }
+
     public void LaunchClassic()
     {
         if (!File.Exists(ClassicConnector) || !File.Exists(Path.Combine(ClassicDirectory, "game.dll")))
             throw new FileNotFoundException("The isolated client or connection utility is missing.");
 
         var credentials = PortableCredentials.ReadOrCreate(_install.Runtime);
+        string program = EnsureGameExecutable(ClassicDirectory);
         EnsureBorderlessFullscreen();
         ClientSessionDiagnostics.Prepare(_install.LogsDirectory);
         Process? client = Process.Start(new ProcessStartInfo(ClassicConnector)
         {
             WorkingDirectory = ClassicDirectory,
             UseShellExecute = false,
-            ArgumentList = { "game.dll", ServerAddress.Read(_install.Runtime), credentials.Account, credentials.Password },
+            ArgumentList = { program, ServerAddress.Read(_install.Runtime), credentials.Account, credentials.Password },
         });
         if (client != null)
             ClientSessionDiagnostics.Start(client, ClassicDirectory, _install.LogsDirectory);

@@ -74,6 +74,9 @@ The newest version is first. The history of the original project, up to its rele
   task had just expired stayed shut inside Nottmoor Faste after it was retaken (108 route give-ups).
 - Every gamebot and companion shows the same cloak model (557, the owner's Quartermaster's Ailin Cloak), whatever cloak it wears or buys; only
   what the client is sent changes, not the item. `AutonomousBotGuilds.BotCloakModel` holds it.
+- ENTER REALM starts the client as `game.exe`, a copy of `game.dll` it keeps beside it, so AMD Adrenalin (which only takes a `.exe`) can hold a
+  profile for the game. The copy is made again when `game.dll` changes; if it cannot be made, `game.dll` is started as before. The local
+  travel input accepts both names.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
