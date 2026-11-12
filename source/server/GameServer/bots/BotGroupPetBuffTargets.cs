@@ -9,6 +9,16 @@ namespace DOL.GS
         public static bool IsShareable(Spell spell) => spell != null && !spell.IsHarmful &&
             spell.Target is eSpellTarget.REALM or eSpellTarget.GROUP;
 
+        /// <summary>
+        /// Owner 2026-11-12: a Bonedancer's pets and its army (a commander with up to a dozen sub-pets) are buffed by the Bonedancer alone. The
+        /// healers of its party spent minutes on them (Purity of Mind on a dread commander, Superior Evasion on a bonerazer) and held the party
+        /// at its muster. Pure.
+        /// </summary>
+        public static bool IsExcluded(bool ownerIsBonedancer, bool ownerIsCaster) => ownerIsBonedancer && !ownerIsCaster;
+
+        private static bool IsBonedancer(GameLiving member) =>
+            ((member as GamePlayer)?.CharacterClass?.ID ?? (member as GameBot)?.CharacterClass?.ID) == (int)eCharacterClass.Bonedancer;
+
         public static IEnumerable<GameNPC> Enumerate(GameBot caster, Spell spell)
         {
             Group group = caster?.Group;
@@ -23,7 +33,7 @@ namespace DOL.GS
             foreach (GameLiving member in members)
             {
                 // Most members have no pet; skip them before the ownership walk (raid buffs check up to 80 members).
-                if (member?.ControlledBrain == null)
+                if (member?.ControlledBrain == null || IsExcluded(IsBonedancer(member), member == caster))
                     continue;
                 // Event rosters are snapshots. A departed member must not leave
                 // its pet eligible until the next roster rebuild. Cross-party
