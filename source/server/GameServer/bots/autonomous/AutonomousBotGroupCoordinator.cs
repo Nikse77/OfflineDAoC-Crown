@@ -2672,7 +2672,7 @@ public static partial class AutonomousBotGroupCoordinator
         Vector3.DistanceSquared(nodes[result.NodeCount - 1].Position, end) <= 48 * 48;
 
     /// <summary>The longest a party waits at its muster for the buffs to finish before it goes anyway (a caster without power, a target out of reach).</summary>
-    public const long BuffHoldCapMilliseconds = 45_000;
+    public const long BuffHoldCapMilliseconds = 120_000;
 
     /// <summary>
     /// Owner 2026-11-12: "il capo tende a partire prima che i vari membri abbiano finito di castare i buff". The wait ends when nobody

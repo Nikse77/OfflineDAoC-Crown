@@ -50,7 +50,7 @@ The newest version is first. The history of the original project, up to its rele
   without the 20 or 90 second wait and without waiting for the fighting to stop. A companion that dies while you are far away
   (another region, or more than 3,000 units) is released at once too, also while you are fighting. Gamebots are unchanged.
 - A party no longer sets out while a member still has buffs to cast. At the muster, and when a regroup is over, the leader waits
-  until every member has done a full buff scan with nothing left (45 seconds at most, and not at all once anyone fights). The caster-pet
+  until every member has done a full buff scan with nothing left (2 minutes at most, and not at all once anyone fights). The caster-pet
   classes (Spiritmaster, Bonedancer, Enchanter, Cabalist, Sorcerer, Mentalist, Minstrel), which skipped the buff pass in every RvR party,
   now run it, and their pet upkeep, while their party waits. Log lines AUTONOMOUS_GROUP_BUFF_HOLD and AUTONOMOUS_GROUP_BUFF_HOLD_DONE
   (with the state of the members still buffing). A member standing still at the muster is no longer counted as travelling because of
