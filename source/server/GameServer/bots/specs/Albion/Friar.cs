@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class FriarBotSpec : BotSpec
     {
+        /// <summary>The Rejuvenation every Friar build trains to at level 50 (cap and share of the level it is funded for).</summary>
+        public const uint MinimumRejuvenation = 24;
+        public const float MinimumRejuvenationRatio = 0.5f;
+
         public FriarBotSpec(eSpecType spec)
         {
             SpecName = "FriarBotSpec";
@@ -19,33 +23,36 @@ namespace DOL.GS
 
             switch (randVariance)
             {
+                // Owner 2026-11-12: every Friar build keeps Rejuvenation at 24 or more (ratio 0.5 reaches it by level 48), so its
+                // heals are worth casting in an RvR healer place: with Rejuvenation 2 the best heal was 6 hit points. The other lines
+                // give up the points: the whole build costs what it did (about 2,200 spec points at level 50).
                 case 0:
                 SpecType = eSpecType.StaffFriar;
-                Add(Specs.Rejuvenation, 15, 0.2f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
                 Add(Specs.Enhancement, 35, 0.8f);
-                Add(Specs.Staff, 50, 0.9f);
-                Add(Specs.Parry, 19, 0.1f);
+                Add(Specs.Staff, 49, 0.9f);
+                Add(Specs.Parry, 11, 0.1f);
                 break;
 
                 case 1:
                 SpecType = eSpecType.StaffFriar;
-                Add(Specs.Rejuvenation, 2, 0.0f);
-                Add(Specs.Enhancement, 42, 0.8f);
-                Add(Specs.Staff, 50, 0.9f);
-                Add(Specs.Parry, 9, 0.1f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
+                Add(Specs.Enhancement, 40, 0.8f);
+                Add(Specs.Staff, 45, 0.9f);
+                Add(Specs.Parry, 11, 0.1f);
                 break;
 
                 case 2:
                 SpecType = eSpecType.StaffFriar;
-                Add(Specs.Rejuvenation, 7, 0.2f);
-                Add(Specs.Enhancement, 45, 0.8f);
-                Add(Specs.Staff, 44, 0.9f);
-                Add(Specs.Parry, 18, 0.2f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
+                Add(Specs.Enhancement, 39, 0.8f);
+                Add(Specs.Staff, 45, 0.9f);
+                Add(Specs.Parry, 14, 0.2f);
                 break;
 
                 case 3:
                 SpecType = eSpecType.StaffFriar;
-                Add(Specs.Rejuvenation, 24, 0.1f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
                 Add(Specs.Enhancement, 45, 0.9f);
                 Add(Specs.Staff, 39, 0.8f);
                 Add(Specs.Parry, 14, 0.2f);
@@ -53,10 +60,10 @@ namespace DOL.GS
 
                 case 4:
                 SpecType = eSpecType.StaffFriar;
-                Add(Specs.Rejuvenation, 15, 0.1f);
-                Add(Specs.Enhancement, 45, 0.9f);
-                Add(Specs.Staff, 39, 0.8f);
-                Add(Specs.Parry, 23, 0.2f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
+                Add(Specs.Enhancement, 43, 0.9f);
+                Add(Specs.Staff, 40, 0.8f);
+                Add(Specs.Parry, 17, 0.2f);
                 break;
 
                 case 5:
@@ -78,15 +85,16 @@ namespace DOL.GS
                 case 7:
                 SpecType = eSpecType.RejuvFriar;
                 Add(Specs.Rejuvenation, 44, 0.8f);
-                Add(Specs.Enhancement, 49, 0.5f);
+                Add(Specs.Enhancement, 47, 0.5f);
+                Add(Specs.Staff, 13, 0.2f);
                 Add(Specs.Parry, 4, 0.1f);
                 break;
 
                 case 8:
                 SpecType = eSpecType.EnhanceFriar;
-                Add(Specs.Rejuvenation, 15, 0.3f);
+                Add(Specs.Rejuvenation, MinimumRejuvenation, MinimumRejuvenationRatio);
                 Add(Specs.Enhancement, 49, 0.8f);
-                Add(Specs.Staff, 39, 0.5f);
+                Add(Specs.Staff, 34, 0.5f);
                 Add(Specs.Parry, 13, 0.1f);
                 break;
             }
