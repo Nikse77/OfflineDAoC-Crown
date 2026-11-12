@@ -8323,6 +8323,13 @@ namespace DOL.GS
         /// </summary>
         public const int PLAYER_BASE_SPEED = 191;
 
+        /// <summary>
+        /// Owner 2026-11-12: the unbuffed run speed of players and gamebots, a little above the client's 100% (191), to see whether
+        /// the client then shows a run and not a fast walk. <see cref="PLAYER_BASE_SPEED"/> stays the client's 100% reference (the
+        /// max-speed percent sent to a player is MaxSpeed * 100 / 191). Put 191 here to undo it.
+        /// </summary>
+        public const int BASE_RUN_SPEED = 195;
+
         public long m_areaUpdateTick = 0;
 
 
@@ -8682,7 +8689,10 @@ namespace DOL.GS
         /// </summary>
         public override short MaxSpeedBase
         {
-            get => DBCharacter != null ? (short) DBCharacter.MaxSpeed : base.MaxSpeedBase;
+            // A character saved with the old base (191) runs at the current one; the saved value is not rewritten.
+            get => DBCharacter != null
+                ? (short) (DBCharacter.MaxSpeed == PLAYER_BASE_SPEED ? BASE_RUN_SPEED : DBCharacter.MaxSpeed)
+                : base.MaxSpeedBase;
             set
             {
                 base.MaxSpeedBase = value;
@@ -10688,7 +10698,7 @@ namespace DOL.GS
                 m_charStat[eStat.CHR - eStat._First] = (short) DBCharacter.Charisma;
 
                 if (MaxSpeedBase == 0)
-                    MaxSpeedBase = PLAYER_BASE_SPEED;
+                    MaxSpeedBase = BASE_RUN_SPEED;
 
                 if (DBCharacter.PlayedTime < 1)
                 {

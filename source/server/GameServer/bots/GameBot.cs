@@ -2487,7 +2487,7 @@ namespace DOL.GS
             _creationModel = Model;
 
             Name = string.IsNullOrEmpty(name) ? $"{owner.Name}'s {ClassName} Bot" : name;
-            MaxSpeedBase = PLAYER_BASE_SPEED;
+            MaxSpeedBase = BASE_RUN_SPEED;
 
             // Stat and spec initialization — order matters
             InitializeBotStats();
@@ -2566,7 +2566,7 @@ namespace DOL.GS
             if ((eRealm)record.Realm != eRealm.None)
                 Realm = (eRealm)record.Realm;
             Name = record.Name;
-            MaxSpeedBase = PLAYER_BASE_SPEED;
+            MaxSpeedBase = BASE_RUN_SPEED;
 
             InitializeBotStats();
             eCharacterClass persistentClass = (eCharacterClass)ClassId;
