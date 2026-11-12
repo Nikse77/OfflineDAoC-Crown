@@ -1251,7 +1251,10 @@ namespace DOL.GS
             if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
                     Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
                 return;
-            IsReturningAfterRelease = returnToParty;
+            // Owner 2026-11-12: an RvR bot on its own (no party to return to) that releases in a frontier takes up its RvR cycle from the
+            // keep; it does not walk back to where it fell (Astra stood for good on the way to a guard that had killed her).
+            bool walksBack = WalksBackAfterRelease(returnToParty, frontierRelease, rvrDuty, Group != null);
+            IsReturningAfterRelease = walksBack;
             // Owner 2026-11-02: the frontier casualty waits at the portal keep until the leader comes for it. Only an
             // RvR release in a frontier sets it; a PvE release still walks back on its own as it always did.
             // Owner 2026-11-03: "WaitingAtFrontierKeep va settato solo se il bot è in gruppo". Run of 11:19-11:47: Nialanan
@@ -1274,15 +1277,16 @@ namespace DOL.GS
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
             Brain?.Start();
-            if (returnToParty)
+            if (walksBack)
                 Say(ReturnDialogue("release"));
 
             if (PersistentRecord != null)
             {
                 PersistentRecord.Activity = !returnToParty ? "Released after party disbanded"
+                    : !walksBack ? "Released at the frontier keep"
                     : WaitingAtFrontierKeep ? "Waiting at the border keep for the leader"
                     : "Released and returning on foot";
-                if (returnToParty)
+                if (walksBack)
                 {
                     // Owner 2026-11-02: this line used to print _deathLocation - the spot where the bot fell - and call it
                     // the party's position, so the database read "Return to the party near 433707,318809" while the group
@@ -1522,6 +1526,13 @@ namespace DOL.GS
         }
 
         private bool _releaseWalkLogged;
+
+        /// <summary>
+        /// A released bot walks back to its party, or to where it fell, unless it is an RvR bot with no party that released in a frontier:
+        /// that one starts its RvR cycle again from the keep.
+        /// </summary>
+        public static bool WalksBackAfterRelease(bool returnToParty, bool frontierRelease, bool rvrDuty, bool inGroup) =>
+            returnToParty && !(frontierRelease && rvrDuty && !inGroup);
 
         private void WalkReturnStep(Point3D destination)
         {
