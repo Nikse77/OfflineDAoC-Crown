@@ -155,11 +155,12 @@ public static class AutonomousReachablePost
     /// </summary>
     public static Vector3 ResolveFromBorders(IPathfindingMgr nav, Region region, Zone zone, eRealm realm, Vector3 from, Vector3 wanted)
     {
-        Vector3 today = Resolve(nav, zone, from, wanted);
-        if (nav == null || region == null || zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return today;
+        if (nav == null || region == null || zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return Resolve(nav, zone, from, wanted);
+        // A post already proven (earlier in this run or saved by an earlier one) is answered before any path is asked for.
         var key = (region.ID, zone.ID, (int)realm, (int)wanted.X >> 6, (int)wanted.Y >> 6);
         LoadSavedPosts();
         if (PostCache.TryGetValue(key, out Vector3 known)) return known;
+        Vector3 today = Resolve(nav, zone, from, wanted);
         try
         {
             Vector3[] borders = BorderPoints(nav, region, zone, realm);
