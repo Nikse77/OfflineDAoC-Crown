@@ -42,6 +42,10 @@ The newest version is first. The history of the original project, up to its rele
 - Quieter warn.log: eleven state notes that resolve on their own (PULL_HOLD, the RVR_STRAGGLER lines, RVR_RALLY_DELAY,
   RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS, DEATH_ROUTE_REPLAN, CAPITAL_EGRESS_RECOVERY, ROUTE_POCKET_ESCAPE, GROUP_MEMBER_RECOVERED,
   GROUP_NO_SHOW, SIEGE_RAM_CREW) are now info lines in server.log; warn.log keeps what needs a look.
+- The muster post of each rally group is proven once and kept in navmesh/muster-posts.json, read back at startup. Proving a
+  post took 0.4-0.8 s of one game tick (it tests the post against every border point of its zone); a post already known now
+  costs nothing. The file is used only if the navmesh folder and the algorithm version are the ones that wrote it, otherwise
+  it is rewritten; deleting it is always safe.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
