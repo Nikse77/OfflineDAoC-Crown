@@ -62,7 +62,7 @@ public sealed class UT_AutonomousRvrRoster
     public void AFriarIsAHealerAndAlbionControlIsTheSorcererAndTheTheurgist()
     {
         // Owner 2026-11-11: the Friar heals (it was an attacker since 2026-10-28). Only a healer: not control, not a tank.
-        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer));
+        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer | Role.Friar));
         Assert.That(RolesOf(eCharacterClass.Friar).HasFlag(Role.Attacker), Is.False);
         Assert.That(RolesOf(eCharacterClass.Bonedancer), Is.EqualTo(Role.Attacker));
         Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Control), Is.True);

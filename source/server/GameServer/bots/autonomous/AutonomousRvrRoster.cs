@@ -13,7 +13,7 @@ namespace DOL.GS
     public static class AutonomousRvrRoster
     {
         [Flags]
-        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16 }
+        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64 }
 
         public static bool IsSpeedClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Bard or eCharacterClass.Minstrel or eCharacterClass.Skald;
@@ -45,6 +45,9 @@ namespace DOL.GS
             Role roles = Role.None;
             if (IsSpeedClass(characterClass)) roles |= Role.Speed;
             if (IsHealerClass(characterClass)) roles |= Role.Healer;
+            // Albion's two healer classes, told apart for the healer places (AlbionHealerPlan).
+            if (characterClass == eCharacterClass.Cleric) roles |= Role.Cleric;
+            if (characterClass == eCharacterClass.Friar) roles |= Role.Friar;
             if (IsControlClass(characterClass)) roles |= Role.Control;
             if (IsTankClass(characterClass)) roles |= Role.Tank;
             // Whoever has no other role attacks.
@@ -65,6 +68,30 @@ namespace DOL.GS
                 .Select(group => (group.Key, group.Count())).ToArray();
 
         /// <summary>
+        /// Owner 2026-11-12: how the two healer places of an Albion party are filled. The leader counts. In this order of preference:
+        /// Cleric + Friar, Cleric + Cleric, Friar + Friar, then a single Cleric, then a single Friar (the last two only when no second
+        /// healer can be found). Returns how many Clerics and Friars to take from the pool, in the pool's own order. Pure.
+        /// </summary>
+        public static (int Clerics, int Friars) AlbionHealerPlan(bool leaderIsCleric, bool leaderIsFriar,
+            int availableClerics, int availableFriars, int healerPlaces, int slots)
+        {
+            if (slots <= 0 || healerPlaces <= 0) return (0, 0);
+            int haveClerics = leaderIsCleric ? 1 : 0, haveFriars = leaderIsFriar ? 1 : 0;
+            (int Clerics, int Friars)[] wanted = healerPlaces >= 2
+                ? [(1, 1), (2, 0), (0, 2), (1, 0), (0, 1)]
+                : [(1, 0), (0, 1)];
+            foreach ((int clerics, int friars) in wanted)
+            {
+                int takeClerics = clerics - haveClerics, takeFriars = friars - haveFriars;
+                if (takeClerics < 0 || takeFriars < 0 || takeClerics > availableClerics || takeFriars > availableFriars ||
+                    takeClerics + takeFriars > slots) continue;
+                return (takeClerics, takeFriars);
+            }
+
+            return (0, 0);
+        }
+
+        /// <summary>
         /// Picks <paramref name="count"/> members from the pool (already in the order the caller prefers: level, then
         /// distance) to go with the leader: first whoever covers a place the party still lacks (most places at once first), then
         /// attackers, then the rest. A place nobody in the pool can cover stays uncovered.
@@ -75,6 +102,19 @@ namespace DOL.GS
             var chosen = new List<int>();
             if (count <= 0) return [];
             var needs = Requirements(count + 1);
+
+            // Albion's healer places first (Cleric and Friar only exist there); another realm's pool gives (0, 0) and nothing happens.
+            int healerPlaces = needs.Where(need => need.Role == Role.Healer).Sum(need => need.Count);
+            int healerSlots = Math.Min(healerPlaces - (leader.HasFlag(Role.Healer) ? 1 : 0), count);
+            if (healerSlots > 0)
+            {
+                int[] clerics = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.Cleric)).ToArray();
+                int[] friars = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.Friar)).ToArray();
+                (int takeClerics, int takeFriars) = AlbionHealerPlan(leader.HasFlag(Role.Cleric), leader.HasFlag(Role.Friar),
+                    clerics.Length, friars.Length, healerPlaces, healerSlots);
+                chosen.AddRange(clerics.Take(takeClerics));
+                chosen.AddRange(friars.Take(takeFriars));
+            }
 
             int Have(Role role) => (leader.HasFlag(role) ? 1 : 0) + chosen.Count(index => pool[index].HasFlag(role));
             List<Role> Missing() => needs.Where(need => Have(need.Role) < need.Count).Select(need => need.Role).ToList();
@@ -110,7 +150,8 @@ namespace DOL.GS
             Role[] all = members.ToArray();
             return $"speed={all.Count(role => role.HasFlag(Role.Speed))} healers={all.Count(role => role.HasFlag(Role.Healer))} " +
                    $"control={all.Count(role => role.HasFlag(Role.Control))} tanks={all.Count(role => role.HasFlag(Role.Tank))} " +
-                   $"attackers={all.Count(role => role.HasFlag(Role.Attacker))}";
+                   $"attackers={all.Count(role => role.HasFlag(Role.Attacker))} " +
+                   $"clerics={all.Count(role => role.HasFlag(Role.Cleric))} friars={all.Count(role => role.HasFlag(Role.Friar))}";
         }
     }
 }
