@@ -270,6 +270,9 @@ public static class AutonomousPopulationController
             record.Activity = "Choosing first live goal";
             record.CurrentGoal = "Waiting for its first assignment of the session";
             record.ObjectiveProgress = "Entered world through staggered login queue";
+            // Owner 2026-11-12: a level-50 bot that has trained nothing goes to its trainer first. Done here, at login, and not only at
+            // the one-minute allocation pass: 87 of 660 bots joined a party within 45 seconds and were never sent.
+            AutonomousObjectiveAssignments.TryBeginFirstTraining(bot, ignoreAssignment: true);
             bot.MarkAutonomousStateDirty();
             AutonomousBotStatusPersistence.QueueLogin(bot);
             Log.Info($"Autonomous character {record.Name} entered the live world from the staggered queue.");

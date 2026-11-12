@@ -242,10 +242,7 @@ public static class AutonomousObjectiveAssignments
             // Owner 2026-11-12: a level-50 bot made by the dashboard has trained nothing; it goes to its class trainer before its
             // first objective (RvR, with the goal settings), not after its first two or three hours of it.
             foreach (GameBot bot in roster.Where(candidate => NeedsFirstTraining(candidate)).ToArray())
-                if (TryBeginBetweenTaskServices(bot, forceTraining: true))
-                    DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments)).Info(
-                        $"AUTONOMOUS_FIRST_TRAINING bot=\"{bot.Name}\" id={bot.DatabaseID} class={bot.CharacterClass?.Name} level={bot.Level} " +
-                        $"realm={GlobalConstants.RealmToName(bot.Realm)}");
+                TryBeginFirstTraining(bot);
             roster = roster.Where(bot => !IsBetweenPveTasks(bot)).ToArray();
             // Group/warband deadlines belong to the coordinator, not individual
             // members' old allocation timestamps. Snapshot once per allocation pass.
@@ -712,9 +709,24 @@ public static class AutonomousObjectiveAssignments
     public static bool NeedsFirstTraining(int level, bool hasAssignment, bool inGroup, bool trainingPending, bool pointsToSpend) =>
         level >= 50 && !hasAssignment && !inGroup && trainingPending && pointsToSpend;
 
-    public static bool NeedsFirstTraining(GameBot bot) => bot?.PersistentRecord != null &&
-        NeedsFirstTraining(bot.Level, !string.IsNullOrWhiteSpace(bot.PersistentRecord.ObjectiveAssignmentId), bot.Group != null,
-            bot.HasPendingAutonomousTraining, bot.HasSpendableAutonomousTrainingPoints);
+    /// <param name="ignoreAssignment">At login a bot that was assigned before it ever trained (an RvR tour saved untrained) goes too.</param>
+    public static bool NeedsFirstTraining(GameBot bot, bool ignoreAssignment = false) => bot?.PersistentRecord != null &&
+        NeedsFirstTraining(bot.Level, !ignoreAssignment && !string.IsNullOrWhiteSpace(bot.PersistentRecord.ObjectiveAssignmentId),
+            bot.Group != null, bot.HasPendingAutonomousTraining, bot.HasSpendableAutonomousTrainingPoints);
+
+    /// <summary>Sends a bot that has trained nothing to its class trainer before its first objective; false when it does not need to go.</summary>
+    public static bool TryBeginFirstTraining(GameBot bot, bool ignoreAssignment = false)
+    {
+        lock (Sync)
+        {
+            if (!NeedsFirstTraining(bot, ignoreAssignment) || !TryBeginBetweenTaskServices(bot, forceTraining: true))
+                return false;
+            DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments)).Info(
+                $"AUTONOMOUS_FIRST_TRAINING bot=\"{bot.Name}\" id={bot.DatabaseID} class={bot.CharacterClass?.Name} level={bot.Level} " +
+                $"realm={GlobalConstants.RealmToName(bot.Realm)}");
+            return true;
+        }
+    }
 
     private static bool TryBeginBetweenTaskServices(GameBot bot, bool forceTraining = false)
     {
