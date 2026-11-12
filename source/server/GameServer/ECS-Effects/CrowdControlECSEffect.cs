@@ -77,10 +77,9 @@ namespace DOL.GS
         public StunECSGameEffect(in ECSGameEffectInitParams initParams)
             : base(initParams)
         {
-            if (initParams.SpellHandler.Caster is GameSummonedPet)
-                TriggersImmunity = false;
-            else
-                TriggersImmunity = true;
+            // Owner 2026-11-12: every stun gives the stun immunity, a summoned pet's too (it used to give none, so a Theurgist's air
+            // pet could stun the same target again and again).
+            TriggersImmunity = true;
         }
 
         public override void OnStartEffect()

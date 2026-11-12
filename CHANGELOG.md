@@ -79,6 +79,7 @@ The newest version is first. The history of the original project, up to its rele
   travel input accepts both names.
 - Sieges start about once an hour (it was 1.4): with none running the chance is 1% a minute, rising 0.2 points for each minute of calm; with one
   running, 2% (it was 4%).
+- Every stun gives the stun immunity, a summoned pet's too (it gave none, so a Theurgist's air pet could stun the same target again and again).
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
