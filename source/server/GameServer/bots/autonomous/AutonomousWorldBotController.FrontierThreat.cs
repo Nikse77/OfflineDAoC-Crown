@@ -23,9 +23,38 @@ public sealed partial class AutonomousWorldBotController
     private Vector3 _pvpWatchPosition;
     private readonly Dictionary<GameLiving, long> _ignoredPvpTargets = new();
 
+    /// <summary>
+    /// Owner 2026-11-12: a group stood under Caer Boldiam for eight minutes. Its casters (ranged defenders keep a target the walking
+    /// bots drop as unreachable) fought a wall archer 540-750 units above them that they could not hurt, and the leader was one of
+    /// them. A keep guard standing at least <see cref="WallGuardHeight"/> above the bot joins the players and bots this rule covers;
+    /// a guard on level ground, and the lord, are not touched. Pure.
+    /// </summary>
+    public const int WallGuardHeight = 150;
+
+    public static bool CountsForStalemate(bool playerOrBot, bool keepGuard, float heightDifference) =>
+        playerOrBot || keepGuard && Math.Abs(heightDifference) >= WallGuardHeight;
+
+    /// <summary>The bot let go of a target: its pets stop fighting it too (they held at a closed door ~100 times a minute).</summary>
+    private static void ReleasePetsFrom(GameBot bot, GameLiving target)
+    {
+        IControlledBrain[] pets = bot.ControlledNpcList;
+        if (pets == null) return;
+        foreach (IControlledBrain pet in pets)
+        {
+            if (pet?.Body == null) continue;
+            (pet as StandardMobBrain)?.RemoveFromAggroList(target);
+            if (pet.Body.TargetObject == target)
+            {
+                pet.Body.StopAttack();
+                pet.Body.TargetObject = null;
+            }
+        }
+    }
+
     private bool BreakPvpStalemate(BotBrain brain, GameBot bot)
     {
-        if (bot.TargetObject is not GameLiving target || target is not (GamePlayer or GameBot) || !target.IsAlive ||
+        if (bot.TargetObject is not GameLiving target || !target.IsAlive ||
+            !CountsForStalemate(target is GamePlayer or GameBot, target is GameKeepGuard, target.Z - bot.Z) ||
             target.Realm == bot.Realm || target.Realm == eRealm.None)
         {
             _pvpWatch = null;
@@ -50,6 +79,7 @@ public sealed partial class AutonomousWorldBotController
         brain.RemoveFromAggroList(target);
         bot.StopAttack();
         bot.TargetObject = null;
+        ReleasePetsFrom(bot, target);
         _pvpWatch = null;
         Log.Info($"AUTONOMOUS_PVP_STALEMATE bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} target=\"{target.Name}\" " +
                  $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={(now - _pvpWatchSince) / 1000}");
@@ -102,6 +132,7 @@ public sealed partial class AutonomousWorldBotController
         bot.StopAttack();
         bot.StopMovingOnPath();
         bot.TargetObject = null;
+        ReleasePetsFrom(bot, target);
         _reachWatch = null;
         Log.Info($"AUTONOMOUS_UNREACHABLE_TARGET bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} target=\"{target.Name}\" " +
                  $"targetRealm={GlobalConstants.RealmToName(target.Realm)} heightAbove={target.Z - bot.Z} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z}");
