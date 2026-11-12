@@ -59,6 +59,8 @@ The newest version is first. The history of the original project, up to its rele
 - The Bard casts its concentration buffs: the song twist ran ahead of the buff pass on almost every turn, so it never reached them. For a
   gamebot of a song class (Bard, Minstrel, Skald), out of a fight, standing or walking, the twist is gone and only the speed song is kept;
   the twist is for fights.
+- A Bonedancer's pets and its army (the commander and its sub-pets) are buffed by the Bonedancer alone: the healers and buffers of its
+  party no longer cast their group and realm buffs on them. They spent minutes on a dozen pets and held the party at its muster.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
