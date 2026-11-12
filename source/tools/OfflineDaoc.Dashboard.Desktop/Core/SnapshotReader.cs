@@ -163,7 +163,9 @@ internal sealed class SnapshotReader
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
-            Sql.ReadFlag(connection, "auto_face"));
+            Sql.ReadFlag(connection, "auto_face"),
+            Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
+            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1));
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

@@ -174,6 +174,29 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Server properties mana_regen_amount_modifier and endurance_regen_amount_modifier (default 1): a multiplier on the regeneration of every living, read at startup.</summary>
+    public void PersistRegenModifier(string key, double multiplier)
+    {
+        if (key is not ("mana_regen_amount_modifier" or "endurance_regen_amount_modifier") || !(multiplier >= 0.1 && multiplier <= 50))
+            throw new InvalidOperationException("Unsupported regeneration modifier.");
+        string description = key == "mana_regen_amount_modifier" ? "Mana regen amount modifier" : "Endurance regen amount modifier";
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('rates', @key, @description, '1', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@key", key);
+        command.Parameters.AddWithValue("@description", description);
+        command.Parameters.AddWithValue("@value", multiplier.ToString("0.###", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     public void PersistGm(bool enabled)
     {
         string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;

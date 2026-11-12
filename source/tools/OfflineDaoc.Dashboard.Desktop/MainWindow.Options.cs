@@ -40,6 +40,67 @@ public partial class MainWindow
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(StartupRampMinutes, 0, 60, async () => await SaveStartupRampAsync());
+        CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
+        CommitRegenOnLeave(EnduranceRegenModifier, "endurance_regen_amount_modifier");
+    }
+
+    private double _appliedManaRegen = 1, _appliedEnduranceRegen = 1;
+
+    private static double ParseModifier(string text, double fallback)
+    {
+        string normalized = text.Trim().Replace(',', '.');
+        return double.TryParse(normalized, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double parsed)
+            ? Math.Clamp(parsed, 0.1, 50)
+            : fallback;
+    }
+
+    /// <summary>A decimal multiplier box (0.1 to 50) that saves when it is left or Enter is pressed and the value changed.</summary>
+    private void CommitRegenOnLeave(TextBox box, string key)
+    {
+        async Task Commit()
+        {
+            if (_loadingOptions || _savingOptions) return;
+            double applied = key == "mana_regen_amount_modifier" ? _appliedManaRegen : _appliedEnduranceRegen;
+            double value = ParseModifier(box.Text, applied);
+            box.Text = value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            if (Math.Abs(value - applied) < 0.0005) return;
+            await SaveRegenModifierAsync(box, key, value);
+        }
+
+        box.LostFocus += async (_, _) => await Commit();
+        box.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            await Commit();
+        };
+    }
+
+    private async Task SaveRegenModifierAsync(TextBox box, string key, double value)
+    {
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the regeneration multipliers.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        string label = key == "mana_regen_amount_modifier" ? "MANA" : "ENDURANCE";
+        _savingOptions = true;
+        box.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = $"APPLYING {label} REGEN ×{value:0.###}…";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistRegenModifier(key, value));
+            OptionsStatus.Text = $"APPLIED {label} REGEN ×{value:0.###}. It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the regeneration multiplier"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
     }
 
     /// <summary>A number box that clamps to its range (as the launcher's spin boxes do) and saves when it is left or Enter is pressed.</summary>
@@ -97,6 +158,12 @@ public partial class MainWindow
             PveAnnouncements.IsEnabled = editable;
             AutoFace.IsChecked = snapshot.AutoFace;
             AutoFace.IsEnabled = editable;
+            _appliedManaRegen = Math.Clamp(snapshot.ManaRegenModifier, 0.1, 50);
+            _appliedEnduranceRegen = Math.Clamp(snapshot.EnduranceRegenModifier, 0.1, 50);
+            ManaRegenModifier.Text = _appliedManaRegen.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            EnduranceRegenModifier.Text = _appliedEnduranceRegen.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            ManaRegenModifier.IsEnabled = editable;
+            EnduranceRegenModifier.IsEnabled = editable;
             if (_savingOptions)
             {
                 OptionsStatus.Foreground = Res("Ok");
