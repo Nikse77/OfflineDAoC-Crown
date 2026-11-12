@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Numerics;
+using System.Threading;
 using DOL.Logging;
 
 namespace DOL.GS;
@@ -107,6 +109,30 @@ public static class AutonomousReachablePost
         return BorderCache[key] = points.ToArray();
     }
 
+    private static readonly object SavedPostsGate = new();
+    private static bool _savedPostsLoaded;
+
+    /// <summary>
+    /// Puts the posts proven by an earlier run into <see cref="PostCache"/>, once (nothing when the store is off). The server calls it
+    /// at startup, so no bot's turn reads the file; a bot that gets here first waits for the load instead of proving a post twice.
+    /// </summary>
+    public static void LoadSavedPosts()
+    {
+        if (Volatile.Read(ref _savedPostsLoaded)) return;
+        lock (SavedPostsGate)
+        {
+            if (_savedPostsLoaded) return;
+            foreach (AutonomousReachablePostStore.Entry entry in AutonomousReachablePostStore.LoadSaved())
+                PostCache.TryAdd((entry.Region, entry.Zone, entry.Realm, entry.X, entry.Y), new Vector3(entry.PostX, entry.PostY, entry.PostZ));
+            Volatile.Write(ref _savedPostsLoaded, true);
+        }
+    }
+
+    private static IReadOnlyList<AutonomousReachablePostStore.Entry> SnapshotPosts() => PostCache
+        .Select(pair => new AutonomousReachablePostStore.Entry(pair.Key.Region, pair.Key.Zone, pair.Key.Realm, pair.Key.X, pair.Key.Y,
+            pair.Value.X, pair.Value.Y, pair.Value.Z))
+        .ToArray();
+
     private static void LogChoice(Region region, Zone zone, eRealm realm, Vector3 wanted, Vector3 today, Vector3 chosen, int reachedFrom, int borders)
     {
         try
@@ -132,6 +158,7 @@ public static class AutonomousReachablePost
         Vector3 today = Resolve(nav, zone, from, wanted);
         if (nav == null || region == null || zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return today;
         var key = (region.ID, zone.ID, (int)realm, (int)wanted.X >> 6, (int)wanted.Y >> 6);
+        LoadSavedPosts();
         if (PostCache.TryGetValue(key, out Vector3 known)) return known;
         try
         {
@@ -159,7 +186,9 @@ public static class AutonomousReachablePost
             }
 
             if (PostCache.Count > 5000) PostCache.Clear();
-            return PostCache[key] = chosen;
+            PostCache[key] = chosen;
+            AutonomousReachablePostStore.ScheduleSave(SnapshotPosts);
+            return chosen;
         }
         catch
         {
