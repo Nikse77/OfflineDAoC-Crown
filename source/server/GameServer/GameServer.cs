@@ -290,6 +290,7 @@ namespace DOL.GS
 				AutonomousBotGoalPolicy.Initialize(Configuration.RootDirectory);
 				AutonomousReachablePostStore.Configure(Path.Combine(Configuration.RootDirectory, "navmesh"));
 				AutonomousReachablePost.LoadSavedPosts();
+				TemporaryCompanionRecovery.RegisterOwnerRelease();
 				//Manually set ThreadPool min thread count.
 				ThreadPool.GetMinThreads(out int minWorkerThreads, out int minIOCThreads);
 				ThreadPool.GetMaxThreads(out int maxWorkerThreads, out int maxIOCThreads);

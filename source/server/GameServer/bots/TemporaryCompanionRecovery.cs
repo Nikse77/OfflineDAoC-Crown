@@ -1,5 +1,7 @@
+using System;
 using System.Linq;
 using DOL.AI.Brain;
+using DOL.Events;
 
 namespace DOL.GS
 {
@@ -22,6 +24,37 @@ namespace DOL.GS
                 companion.ObjectState == GameObject.eObjectState.Active, sameGroup,
                 owner?.IsAlive == true, owner?.ObjectState == GameObject.eObjectState.Active,
                 HasPartyCombat(companion) || HasCombatNearOwner(owner));
+        }
+
+        /// <summary>
+        /// Owner 2026-11-12: a dead /spawn helper is released at once - no 20 or 90 second wait, no combat check - when its owner has just
+        /// released after dying, and when its owner is far away (another region or beyond <see cref="MaximumLeaderDistance"/>), where no
+        /// raise can reach it. The owner must be alive, active and in the helper's group. Pure.
+        /// </summary>
+        public static bool ReleasesAtOnce(bool temporary, bool active, bool sameGroup, bool ownerAlive, bool ownerActive,
+            bool ownerReleased, bool ownerFar) =>
+            temporary && active && sameGroup && ownerAlive && ownerActive && (ownerReleased || ownerFar);
+
+        public static bool ReleasesAtOnce(GameBot companion)
+        {
+            GamePlayer owner = companion?.Owner;
+            if (owner == null) return false;
+            bool sameGroup = companion.Group != null && companion.Group == owner.Group &&
+                companion.Group.IsInTheGroup(companion) && companion.Group.IsInTheGroup(owner);
+            bool far = companion.CurrentRegionID != owner.CurrentRegionID || !companion.IsWithinRadius(owner, MaximumLeaderDistance);
+            return ReleasesAtOnce(companion.IsTemporaryGroupHelper, companion.ObjectState == GameObject.eObjectState.Active, sameGroup,
+                owner.IsAlive, owner.ObjectState == GameObject.eObjectState.Active, companion.OwnerReleasedSinceDeath, far);
+        }
+
+        /// <summary>The player released after dying: every dead helper of that player is released now, not at its next check.</summary>
+        public static void RegisterOwnerRelease() => GameEventMgr.AddHandlerUnique(GamePlayerEvent.Released, OnOwnerReleased);
+
+        private static void OnOwnerReleased(DOLEvent e, object sender, EventArgs args)
+        {
+            if (sender is not GamePlayer { Group: { } group } owner) return;
+            foreach (GameBot helper in group.GetMembersInTheGroup().OfType<GameBot>()
+                         .Where(member => member.IsTemporaryGroupHelper && member.Owner == owner && !member.IsAlive).ToArray())
+                helper.ReleaseWithOwner();
         }
 
         // The frontier raid aggro leash: a raid bot chasing an enemy gamebot far from the player (its own part of the

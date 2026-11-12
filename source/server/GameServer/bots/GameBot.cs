@@ -962,6 +962,7 @@ namespace DOL.GS
         {
             AutonomousPetSupport.CancelPendingCharm(this);
             _deathTick = GameLoop.GameLoopTime;
+            OwnerReleasedSinceDeath = false;
             _deathRegionId = CurrentRegionID;
             _deathLocation = new Point3D(X, Y, Z);
             IsReturningAfterRelease = false;
@@ -1065,9 +1066,12 @@ namespace DOL.GS
             }
 
             long deadFor = GameLoop.GameLoopTime - _deathTick;
+            // Owner 2026-11-12: a /spawn helper whose owner has just released, or is far away, is released at once.
+            if (Owner?.IsAlive != true) OwnerReleasedSinceDeath = false;
+            bool releaseAtOnce = IsTemporaryGroupHelper && TemporaryCompanionRecovery.ReleasesAtOnce(this);
             AutonomousBotGroupCoordinator.PveCorpseDisposition groupDisposition =
                 AutonomousBotGroupCoordinator.PveCorpseRecovery(this);
-            if (groupDisposition == AutonomousBotGroupCoordinator.PveCorpseDisposition.HoldForResurrection)
+            if (!releaseAtOnce && groupDisposition == AutonomousBotGroupCoordinator.PveCorpseDisposition.HoldForResurrection)
                 return 3000;
             // A siege attacker also waits for any healer of its army nearby (AutonomousSiegeResurrection), not only its party's.
             bool resurrectionPossible = HasViableResurrector() ||
@@ -1079,7 +1083,7 @@ namespace DOL.GS
                 ? IsAutonomousWorldBot && AutonomousRvrEventLayer.TrySiegeRelease(AutonomousBotGroupCoordinator.RvrForceId(this), Realm,
                     GameLoop.GameLoopTime, out _, out _) ? SiegeCorpseWaitMilliseconds : 90_000
                 : 20_000;
-            if (groupDisposition is not (AutonomousBotGroupCoordinator.PveCorpseDisposition.ReleaseAndDisband or
+            if (!releaseAtOnce && groupDisposition is not (AutonomousBotGroupCoordinator.PveCorpseDisposition.ReleaseAndDisband or
                 AutonomousBotGroupCoordinator.PveCorpseDisposition.ReleaseAndRejoin) &&
                 deadFor < releaseDelay)
                 return 3000;
@@ -1087,13 +1091,13 @@ namespace DOL.GS
             // Leave the corpse and its retry timer intact while the owner is
             // dead or the party is still fighting. Reviving first would send
             // a one-third-health helper straight back into the corpse fight.
-            if (IsTemporaryGroupHelper && !TemporaryCompanionRecovery.CanReleaseToOwner(this))
+            if (IsTemporaryGroupHelper && !releaseAtOnce && !TemporaryCompanionRecovery.CanReleaseToOwner(this))
                 return 3000;
 
             try
             {
                 ReleaseToNearestBindAndReturn(groupDisposition !=
-                    AutonomousBotGroupCoordinator.PveCorpseDisposition.ReleaseAndDisband);
+                    AutonomousBotGroupCoordinator.PveCorpseDisposition.ReleaseAndDisband, releaseAtOnce);
             }
             catch (Exception exception)
             {
@@ -1134,11 +1138,22 @@ namespace DOL.GS
             return false;
         }
 
-        private void ReleaseToNearestBindAndReturn(bool returnToParty = true)
+        /// <summary>Set when this dead /spawn helper's owner has released after dying; cleared at its death and when the owner is dead.</summary>
+        public bool OwnerReleasedSinceDeath { get; private set; }
+
+        /// <summary>The owner released after dying: this dead helper is released now, without waiting for its next check.</summary>
+        public void ReleaseWithOwner()
+        {
+            if (IsAlive || !IsTemporaryGroupHelper) return;
+            OwnerReleasedSinceDeath = true;
+            _deathRecoveryTimer?.Start(1);
+        }
+
+        private void ReleaseToNearestBindAndReturn(bool returnToParty = true, bool atOnce = false)
         {
             if (IsTemporaryGroupHelper)
             {
-                if (!TemporaryCompanionRecovery.CanReleaseToOwner(this))
+                if (!atOnce && !TemporaryCompanionRecovery.CanReleaseToOwner(this))
                     return;
                 // Revived for the move (MoveRevived): a corpse moved to the player was drawn there beside the
                 // living helper (owner 2026-10-27, battleground portal keep). A failed move leaves it dead where it lay.
@@ -1151,6 +1166,7 @@ namespace DOL.GS
                     return;
 
                 IsReturningAfterRelease = false;
+                OwnerReleasedSinceDeath = false;
                 _stableReturnPlan = null;
                 EnterPlayerLedGroup(Owner);
                 Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
