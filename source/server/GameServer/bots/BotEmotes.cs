@@ -12,11 +12,13 @@ namespace DOL.GS
     /// </summary>
     public static class BotEmotes
     {
-        private sealed class State { public long NextEmote, StillSince, NextIdle; }
+        private sealed class State { public long NextEmote, StillSince, NextIdle, IdleAfter; }
         private static readonly ConditionalWeakTable<GameBot, State> States = new();
 
         public const long MinimumGapMilliseconds = 4_000;
         public const long IdleAfterMilliseconds = 20_000;
+        /// <summary>Owner 2026-11-12: each bot waits 20 s plus or minus up to this long, so bots that stopped together do not all fidget together.</summary>
+        public const int IdleJitterMilliseconds = 3_000;
         public const int IdleMinimumMilliseconds = 30_000;
         public const int IdleMaximumMilliseconds = 90_000;
         public const double VictoryChance = 0.25;
@@ -40,8 +42,12 @@ namespace DOL.GS
         };
 
         /// <summary>True when a bot standing still since <paramref name="stillSince"/> may fidget now.</summary>
-        public static bool ShouldFidget(long now, long stillSince, long nextIdle) =>
-            now - stillSince >= IdleAfterMilliseconds && now >= nextIdle;
+        public static bool ShouldFidget(long now, long stillSince, long nextIdle, long idleAfter = IdleAfterMilliseconds) =>
+            now - stillSince >= idleAfter && now >= nextIdle;
+
+        /// <summary>How long this bot must stand still before it fidgets: 17 to 23 seconds, drawn anew for each still period.</summary>
+        public static long DrawIdleAfter(Random random) =>
+            IdleAfterMilliseconds + random.Next(-IdleJitterMilliseconds, IdleJitterMilliseconds + 1);
 
         /// <summary>1. A player's emote aimed at the bot: it answers in kind after a moment.</summary>
         public static void Answer(GameBot bot, GamePlayer player, eEmote emote)
@@ -99,10 +105,12 @@ namespace DOL.GS
                 bot.IsOnStableMasterRoute)
             {
                 state.StillSince = now;
+                state.IdleAfter = 0;
                 return;
             }
             if (state.StillSince == 0) state.StillSince = now;
-            if (!ShouldFidget(now, state.StillSince, state.NextIdle)) return;
+            if (state.IdleAfter == 0) state.IdleAfter = DrawIdleAfter(Random.Shared);
+            if (!ShouldFidget(now, state.StillSince, state.NextIdle, state.IdleAfter)) return;
             state.NextIdle = now + Random.Shared.Next(IdleMinimumMilliseconds, IdleMaximumMilliseconds + 1);
             Act(bot, IdleEmotes[Random.Shared.Next(IdleEmotes.Length)], null);
         }

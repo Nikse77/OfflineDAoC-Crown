@@ -42,5 +42,21 @@ namespace DOL.UnitTests
                     "the last fidget was too recent");
             });
         }
+
+        [Test]
+        public void EachBotWaitsItsOwnTwentySecondsPlusOrMinusThree()
+        {
+            var random = new System.Random(7);
+            var draws = new System.Collections.Generic.HashSet<long>();
+            for (int i = 0; i < 200; i++)
+            {
+                long wait = BotEmotes.DrawIdleAfter(random);
+                Assert.That(wait, Is.InRange(17_000L, 23_000L));
+                draws.Add(wait);
+            }
+            Assert.That(draws.Count, Is.GreaterThan(5), "the waits differ from bot to bot");
+            Assert.That(BotEmotes.ShouldFidget(10_000 + 17_000, 10_000, 0, 17_000), Is.True);
+            Assert.That(BotEmotes.ShouldFidget(10_000 + 17_000, 10_000, 0, 23_000), Is.False);
+        }
     }
 }
