@@ -81,6 +81,7 @@ The newest version is first. The history of the original project, up to its rele
   running, 2% (it was 4%).
 - Every stun gives the stun immunity, a summoned pet's too (it gave none, so a Theurgist's air pet could stun the same target again and again).
 - `BOT_RELEASE` and `BOT_RELEASE_WALK` log lines say, for each release of a world bot, which conditions held it at the frontier keep and why it walked.
+- The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.

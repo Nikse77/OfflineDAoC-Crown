@@ -298,8 +298,19 @@ namespace DOL.GS.Keeps
 						inArea++;
 				}
 			}
+			// Owner 2026-11-12: the guards of a keep are mostly killed by gamebots, which are not players: the message said "0 enemy
+			// player(s) in the area" while a whole army stood there.
+			foreach (GameNPC npc in GetNPCsInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			{
+				if (npc is GameBot bot && CountsAsEnemyBot(bot.IsAlive, bot.Realm, Component?.Keep?.Realm ?? Realm))
+					inArea++;
+			}
 			return inArea;
 		}
+
+		/// <summary>A living gamebot or companion of a realm other than the keep's (or the guard's own, outside a keep).</summary>
+		public static bool CountsAsEnemyBot(bool alive, eRealm botRealm, eRealm keepRealm) =>
+			alive && botRealm != eRealm.None && botRealm != keepRealm;
 
 
 		#endregion
