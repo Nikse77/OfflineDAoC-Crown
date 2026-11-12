@@ -61,6 +61,10 @@ The newest version is first. The history of the original project, up to its rele
   the twist is for fights.
 - A Bonedancer's pets and its army (the commander and its sub-pets) are buffed by the Bonedancer alone: the healers and buffers of its
   party no longer cast their group and realm buffs on them. They spent minutes on a dozen pets and held the party at its muster.
+- A Master Trainer (it teaches every class) stands at each realm's home border keep - Castle Sauvage, Svasud Faste and Druim Ligen -
+  between the NPCs of the keep, facing the arrival pad. A level-50 bot trains at the Master Trainer of its own region first, then in the
+  capital: a new bot trains where it enters the frontier instead of riding and teleporting to the capital and back, on a trip that
+  eight of 660 gave up. The rows come from `tools/claude-version/add_border_keep_master_trainers.py` (server stopped, `restore` removes them).
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
