@@ -49,6 +49,18 @@ The newest version is first. The history of the original project, up to its rele
 - Your /spawn companions come back faster. When you release after dying, every dead companion of yours is released at once,
   without the 20 or 90 second wait and without waiting for the fighting to stop. A companion that dies while you are far away
   (another region, or more than 3,000 units) is released at once too, also while you are fighting. Gamebots are unchanged.
+- A party no longer sets out while a member still has buffs to cast. At the muster, and when a regroup is over, the leader waits
+  until every member has done a full buff scan with nothing left (45 seconds at most, and not at all once anyone fights). The caster-pet
+  classes (Spiritmaster, Bonedancer, Enchanter, Cabalist, Sorcerer, Mentalist, Minstrel), which skipped the buff pass in every RvR party,
+  now run it, and their pet upkeep, while their party waits. Log lines AUTONOMOUS_GROUP_BUFF_HOLD and AUTONOMOUS_GROUP_BUFF_HOLD_DONE.
+- A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
+  minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
+  Boldiam because its casters, leader included, kept fighting such an archer.
+- The two healer places of an Albion party are filled in this order: Cleric + Friar, Cleric + Cleric, Friar + Friar, then a single Cleric,
+  then a single Friar (the last two only when no second healer is found). AUTONOMOUS_RVR_ROSTER also reports clerics and friars.
+- Friar builds: Rejuvenation 25 at least (it was 2 to 24 in five builds of nine), so every new Friar has the heal-over-time, the cures of
+  poison and disease and a 235 heal; the Staff, Enhancement and Parry caps give up the points. The build that had no Staff gets 13. Friars
+  that already exist keep their saved build.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
