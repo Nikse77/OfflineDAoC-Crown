@@ -1547,6 +1547,13 @@ namespace DOL.GS
         /// <summary>Sort key for a service place: 0 for the capital of a bot that prefers it, 1 for every other place.</summary>
         public static int CapitalFirstRank(int level, bool inCapital) => PrefersCapitalServices(level) && inCapital ? 0 : 1;
 
+        /// <summary>
+        /// Owner 2026-11-12: a level-50 bot trains first at a Master Trainer in its own region (the one at its realm's border keep, where
+        /// the bots enter the frontier), then in the capital, then anywhere. Sort key: 0, 1 or 2. Pure.
+        /// </summary>
+        public static int TrainerRank(bool prefersCapital, bool masterTrainer, bool sameRegion, bool inCapital) =>
+            prefersCapital && masterTrainer && sameRegion ? 0 : prefersCapital && inCapital ? 1 : 2;
+
         private GameTrainer FindReachableClassTrainer(GameBot bot)
         {
             foreach (GameTrainer expired in _failedTrainerAnchors
@@ -1569,7 +1576,8 @@ namespace DOL.GS
                 .Where(trainer => !_failedTrainerAnchors.ContainsKey(trainer))
                 .Where(trainer => trainer.TrainedClass == characterClass || trainer.TrainedClass == eCharacterClass.Unknown)
                 .Where(trainer => trainer.CurrentZone == null || IsZoneAccessible(bot.Realm, trainer.CurrentZone))
-                .OrderBy(trainer => capitalRegion != 0 && trainer.CurrentRegionID == capitalRegion ? 0 : 1)
+                .OrderBy(trainer => TrainerRank(PrefersCapitalServices(bot.Level), trainer.TrainedClass == eCharacterClass.Unknown,
+                    trainer.CurrentRegionID == bot.CurrentRegionID, capitalRegion != 0 && trainer.CurrentRegionID == capitalRegion))
                 .ThenBy(trainer => trainer.TrainedClass == characterClass ? 0 : 1)
                 .ThenBy(trainer => EstimateTravelMinutes(bot, trainer.CurrentRegionID, trainer.X, trainer.Y))
                 .ToArray();
