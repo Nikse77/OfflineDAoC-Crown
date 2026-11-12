@@ -1517,6 +1517,10 @@ namespace DOL.AI.Brain
                     BotBody.IsMoving,
                     !string.IsNullOrWhiteSpace(BotBody.PersistentRecord?.CurrentCampId),
                     BotBody.PersistentRecord?.Activity);
+            // Owner 2026-11-12: the primary caster-pet classes skip the buff pass while they have no camp, which is every RvR party, so
+            // they never buffed at the muster. While their party waits for its buffs they run the pass (and the pet upkeep) like the rest.
+            if (movementFirstPetClass && AutonomousBotGroupCoordinator.IsBuffHold(BotBody))
+                movementFirstPetClass = false;
             bool requiredBonedancerArmyUpkeep =
                 AutonomousPetSupport.NeedsBonedancerArmyUpkeep(BotBody);
             bool requiredPrimaryPetUpkeep =
@@ -2236,17 +2240,7 @@ namespace DOL.AI.Brain
         public static bool BuffsSettled(long idleTick, long lastCastTick, long now) =>
             idleTick > lastCastTick && now - idleTick <= BuffIdleFreshMilliseconds;
 
-        /// <summary>
-        /// The primary caster-pet classes (Spiritmaster, Bonedancer, Enchanter, ...) skip this buff pass while they have no camp
-        /// (<see cref="AutonomousPetSupport.ShouldPrioritizeWorldMovement"/>), as an RvR party does: they cannot finish a pass the party
-        /// would wait for, so they never hold it.
-        /// </summary>
-        private bool UpkeepPostponedForMovement() => BotBody?.CharacterClass != null &&
-            AutonomousPetSupport.ShouldPrioritizeWorldMovement((eCharacterClass)BotBody.CharacterClass.ID,
-                BotBody.IsAutonomousWorldBot, BotBody.IsTemporaryGroupHelper, BotBody.IsPlayerLedGroup, false, BotBody.IsMoving,
-                !string.IsNullOrWhiteSpace(BotBody.PersistentRecord?.CurrentCampId), BotBody.PersistentRecord?.Activity);
-
-        public bool BuffsSettled(long now) => BuffsSettled(_buffIdleTick, _lastBuffCastTick, now) || UpkeepPostponedForMovement();
+        public bool BuffsSettled(long now) => BuffsSettled(_buffIdleTick, _lastBuffCastTick, now);
 
         private long _buffSequenceUntil;
         private int _pendingMaintenancePetBuffId;

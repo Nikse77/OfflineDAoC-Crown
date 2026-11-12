@@ -2681,6 +2681,18 @@ public static partial class AutonomousBotGroupCoordinator
     public static bool BuffHoldDone(long heldMilliseconds, bool anyoneFighting, int membersStillBuffing) =>
         anyoneFighting || membersStillBuffing == 0 || heldMilliseconds >= BuffHoldCapMilliseconds;
 
+    /// <summary>
+    /// True while this bot's party is waiting at its muster for the buffs to finish. The primary caster-pet classes, which skip the
+    /// buff pass while they have no camp, run it during this wait.
+    /// </summary>
+    public static bool IsBuffHold(GameBot bot)
+    {
+        if (bot?.Group == null) return false;
+        lock (Sync)
+            return TryGetSession(bot.Group, out Session session) && session.BuffHoldSince != 0 &&
+                   GameLoop.GameLoopTime - session.BuffHoldSince < BuffHoldCapMilliseconds;
+    }
+
     /// <summary>True while a party that is all at its muster should still wait for its buffs. Starts its own clock the first time.</summary>
     private static bool BuffHoldActive(Session session, GameBot[] members, string where)
     {
