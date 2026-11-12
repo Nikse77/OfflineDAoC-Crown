@@ -77,6 +77,8 @@ The newest version is first. The history of the original project, up to its rele
 - ENTER REALM starts the client as `game.exe`, a copy of `game.dll` it keeps beside it, so AMD Adrenalin (which only takes a `.exe`) can hold a
   profile for the game. The copy is made again when `game.dll` changes; if it cannot be made, `game.dll` is started as before. The local
   travel input accepts both names.
+- Sieges start about once an hour (it was 1.4): with none running the chance is 1% a minute, rising 0.2 points for each minute of calm; with one
+  running, 2% (it was 4%).
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.

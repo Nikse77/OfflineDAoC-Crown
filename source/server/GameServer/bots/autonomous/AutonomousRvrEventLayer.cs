@@ -299,11 +299,15 @@ public static partial class AutonomousRvrEventLayer
     private static long _nextSiegeRoll, _lastSiegeActiveTick;
     private static bool _siegeStartReady;
 
-    /// <summary>Chance per minute that a new siege starts, by how many are running and how long none has.</summary>
+    /// <summary>
+    /// Chance per minute that a new siege starts, by how many are running and how long none has. Owner 2026-11-12: there were too many
+    /// (1.4 an hour, one starting about two minutes after the last ended); now about one an hour: with none running the chance is 1% a
+    /// minute and rises by 0.2 points for each minute of calm (about 24 minutes of waiting on average, simulated), and 2% when one runs.
+    /// </summary>
     public static double SiegeStartChancePerMinute(int active, double idleMinutes) => active switch
     {
-        0 => Math.Min(1, 0.25 + 0.25 * Math.Max(0, idleMinutes)),
-        1 => 0.04,
+        0 => Math.Min(1, 0.01 + 0.002 * Math.Max(0, idleMinutes)),
+        1 => 0.02,
         2 => 0.012,
         _ => 0,
     };
