@@ -77,9 +77,12 @@ The newest version is first. The history of the original project, up to its rele
 - ENTER REALM starts the client as `game.exe`, a copy of `game.dll` it keeps beside it, so AMD Adrenalin (which only takes a `.exe`) can hold a
   profile for the game. The copy is made again when `game.dll` changes; if it cannot be made, `game.dll` is started as before. The local
   travel input accepts both names.
-- The siege start chances in `AutonomousRvrEventLayer.SiegeStartChancePerMinute` are 1% a minute with none running, rising 0.2 points for each
-  minute of calm, and 2% with one running (they were 25% rising 25 points, and 4%). They change nothing: the function that rolls them,
-  `SiegeStartAllowed`, is called by nothing, so the pace of sieges is set by the patrol lock, the conquest gap and the spacing between openings.
+- Removed the siege start roll (`SiegeStartChancePerMinute` and `SiegeStartAllowed`): nothing called it, so its numbers changed no siege. The pace of
+  sieges is set by the patrol lock, the conquest gap and the spacing between openings.
+- The pause between a realm's automatic assaults is 25 to 45 minutes (it was 25 to 70) and counts after any of them, a retake of its own frontier
+  included, which now waits for it too (it went ahead at once, so a keep that changed hands was attacked again and again).
+- Removed the extra 30 minutes a group wiped out in a siege stayed out of every event (`WipedWithdrawMilliseconds`): it still goes back to patrol,
+  which lasts 20 to 45 minutes and already keeps it from opening an assault.
 - Every stun gives the stun immunity, a summoned pet's too (it gave none, so a Theurgist's air pet could stun the same target again and again).
 - `BOT_RELEASE` and `BOT_RELEASE_WALK` log lines say, for each release of a world bot, which conditions held it at the frontier keep and why it walked.
 - The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).

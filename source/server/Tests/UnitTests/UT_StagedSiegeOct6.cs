@@ -134,7 +134,7 @@ public class UT_StagedSiegeOct6
         Assert.Multiple(() =>
         {
             Assert.That(order?.HomeMuster, Is.False, "two groups, sixteen bots: the army marches at the deadline");
-            Assert.That(order?.RemainingMilliseconds, Is.GreaterThanOrEqualTo(RealmEventPolicy.RecruitmentMilliseconds(0) - 1),
+            Assert.That(order?.RemainingMilliseconds, Is.GreaterThanOrEqualTo(RealmEventPolicy.RecruitmentMilliseconds - 1),
                 "the forward rally keeps its full hour after the march");
         });
     }
@@ -167,8 +167,8 @@ public class UT_StagedSiegeOct6
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(attacker, [objective], opened, 0)?.TargetId, Is.EqualTo(id));
         Assert.That(AutonomousRvrEventLayer.WithdrawWipedForce(attacker.GroupId, opened + 10), Is.True);
         Assert.That(AutonomousRvrEventLayer.IsEventForce(attacker.GroupId, opened + 11), Is.False);
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(attacker, [objective], opened + 20, 0), Is.Null,
-            "the wiped group goes back to patrol");
+        // Owner 2026-11-12: the extra 30 minutes outside every event are gone; the wiped group goes back to patrol, and that holds it from opening one.
+        Assert.That(AutonomousRvrPatrolLock.Holds(attacker.GroupId, opened + 20), Is.True, "the wiped group goes back to patrol");
         Assert.That(AutonomousRvrEventLayer.WithdrawWipedForce(attacker.GroupId, opened + 30), Is.False, "nothing left to withdraw from");
     }
 

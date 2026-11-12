@@ -23,7 +23,7 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(last, now), Is.EqualTo(expected));
 
         [Test]
-        public void EachAttemptDrawsTheNextGapBetweenTwentyFiveAndSeventyMinutes()
+        public void EachAttemptDrawsTheNextGapBetweenTwentyFiveAndFortyFiveMinutes()
         {
             try
             {
@@ -32,7 +32,7 @@ namespace DOL.UnitTests
                 Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Albion), Is.EqualTo(25 * Minute));
                 AutonomousRvrCampaign.Roll = () => 0.5;
                 AutonomousRvrCampaign.RecordConquest(eRealm.Hibernia, 0);
-                Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Hibernia), Is.EqualTo(47 * Minute + 30_000));
+                Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Hibernia), Is.EqualTo(35 * Minute));
                 Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Albion), Is.EqualTo(25 * Minute), "each realm keeps its own draw");
                 Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(0, 25 * Minute - 1, AutonomousRvrCampaign.GapFor(eRealm.Albion)), Is.False);
                 Assert.That(AutonomousRvrCampaign.ConquestGapElapsed(0, 25 * Minute, AutonomousRvrCampaign.GapFor(eRealm.Albion)), Is.True);
@@ -60,6 +60,25 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheRetakeOfTheOwnFrontierWaitsForTheGapToo()
+        {
+            var assaultable = new[] { Keep("home-keep", 1, 10, 10, eRealm.Hibernia) };
+            long gap = 30 * Minute;
+            try
+            {
+                AutonomousRvrCampaign.Roll = () => 0.25; // 25 + 0.25 * 20 = 30 minutes
+                AutonomousRvrCampaign.RecordConquest(eRealm.Albion, 0);
+            }
+            finally { AutonomousRvrCampaign.Roll = () => Random.Shared.NextDouble(); }
+
+            Assert.That(AutonomousRvrCampaign.GapFor(eRealm.Albion), Is.EqualTo(gap));
+            Assert.That(AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, true, 0, gap - 1, _ => null, new Random(1), out _), Is.Null);
+            Assert.That(AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, true, 0, gap, _ => null, new Random(1), out bool conquest).Id,
+                Is.EqualTo("home-keep"));
+            Assert.That(conquest, Is.False);
+        }
+
+        [Test]
         public void WhileAKeepOfTheOwnFrontierIsLostThereIsNoConquest()
         {
             // the lost keep is already under siege or on cooldown, so it is not assaultable now; the other frontiers must wait
@@ -81,7 +100,7 @@ namespace DOL.UnitTests
             AutonomousRvrCampaign.RecordConquest(eRealm.Albion, 0);
             AutonomousRvrCampaign.Roll = () => Random.Shared.NextDouble();
             long gap = AutonomousRvrCampaign.GapFor(eRealm.Albion);
-            Assert.That(gap, Is.EqualTo(70 * Minute));
+            Assert.That(gap, Is.EqualTo(45 * Minute));
             var tooSoon = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, gap - 1, entry, new Random(1), out bool early);
             var later = AutonomousRvrCampaign.SelectAssault(eRealm.Albion, assaultable, false, 0, gap, entry, new Random(1), out bool conquest);
 

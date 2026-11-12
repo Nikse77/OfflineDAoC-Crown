@@ -11,7 +11,7 @@ namespace DOL.GS;
 /// First it retakes a keep of its own frontier that another realm holds. Only when it holds all its own frontier's keeps may it
 /// go to conquer a keep of another realm: in one of the other two frontiers, chosen at random, the keep nearest to the
 /// realm's entry (portal) keep there, and after a gap that follows the end of the realm's previous conquest attempt (owner 2026-11-10: a
-/// random 25 to 70 minutes drawn at the end of each attempt, it was forty for all).
+/// random 25 to 45 minutes drawn at the end of each attempt, it was forty for all; owner 2026-11-12: any assault counts, a retake too, and a retake waits for it).
 /// The rest is patrol. This replaces the once-a-minute roll that opened sieges at random.
 /// </summary>
 public static class AutonomousRvrCampaign
@@ -21,9 +21,10 @@ public static class AutonomousRvrCampaign
     public const long ConquestGapMilliseconds = 40 * 60_000;
 
     /// <summary>Owner 2026-11-10: the gap is no longer forty minutes for everybody: after each attempt the realm draws its next gap
-    /// between these two (25 to 70 minutes), so the three realms do not conquer in step.</summary>
+    /// between these two, so the three realms do not attack in step. Owner 2026-11-12: 25 to 45 minutes (it was 25 to 70), after any
+    /// automatic assault, a retake of the realm's own frontier included.</summary>
     public const long ConquestGapMinimumMilliseconds = 25 * 60_000;
-    public const long ConquestGapMaximumMilliseconds = 70 * 60_000;
+    public const long ConquestGapMaximumMilliseconds = 45 * 60_000;
 
     /// <summary>The draw in [0, 1) that sets a realm's next gap; tests replace it.</summary>
     public static Func<double> Roll = () => Random.Shared.NextDouble();
@@ -66,10 +67,13 @@ public static class AutonomousRvrCampaign
     {
         conquest = false;
         ushort home = HomeRegion(realm);
+        // Owner 2026-11-12: the pause after an attempt holds for a retake of the realm's own frontier too (it used to be only for a conquest).
+        if (!ConquestGapElapsed(lastConquestTick, nowTick, GapFor(realm)))
+            return null;
         AutonomousRvrEventLayer.LiveObjective[] retake = assaultable.Where(objective => objective.RegionId == home).ToArray();
         if (retake.Length > 0)
             return retake[random.Next(retake.Length)];
-        if (homeLost || !ConquestGapElapsed(lastConquestTick, nowTick, GapFor(realm)))
+        if (homeLost)
             return null;
 
         ushort[] others = new ushort[] { 1, 100, 200 }.Where(region => region != home)

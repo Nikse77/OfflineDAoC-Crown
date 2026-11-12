@@ -38,8 +38,6 @@ public static partial class AutonomousRvrEventLayer
     public const long OpenSpacingMilliseconds = 20 * 60_000;
     private static readonly Dictionary<eRealm, long> OpenedTicks = new();
     private static long _deferredLoggedFor;
-    /// <summary>How long a force wiped out in a siege stays out of events (it was the length of the patrol lock).</summary>
-    public const long WipedWithdrawMilliseconds = 30 * 60_000;
     public const int OrdinaryAssaultCap = 40;
     public const int RelicAssaultCap = 240;
     public const int RelicCarrierRealmCap = 240;
@@ -182,7 +180,6 @@ public static partial class AutonomousRvrEventLayer
         }
     }
     private static readonly Dictionary<string, string> ReleasedForces = new(StringComparer.Ordinal);
-    private static readonly Dictionary<string, long> WipedWithdrawn = new(StringComparer.Ordinal);
     private static long _nextStragglerSweep;
     private static readonly HashSet<string> SelectedKeeps = new(StringComparer.Ordinal);
     private static readonly HashSet<string> SelectedRelics = new(StringComparer.Ordinal);
@@ -203,7 +200,7 @@ public static partial class AutonomousRvrEventLayer
             {
                 TargetId = target.Id, Target = target, AttackerRealm = attacker,
                 DefenderRealm = target.OwningRealm, RelicKeep = target.IsRelicKeep, Forced = true,
-                CreatedTick = now, ExpiresTick = now + RealmEventPolicy.RecruitmentMilliseconds(Random.Shared.NextDouble())
+                CreatedTick = now, ExpiresTick = now + RealmEventPolicy.RecruitmentMilliseconds
             };
             SupersedeAutomaticSieges(Events[target.Id], now);
             RealmEventNotices.Queue(target.Id, attacker, $"Warbands are marching on {Place(target.Name)}. Join the assault as you arrive!");
@@ -296,39 +293,9 @@ public static partial class AutonomousRvrEventLayer
 
     public const double RelicSiegeShare = 0.12;
 
-    // Chance-based concurrent sieges (one attack per realm). Off in the legacy event-layer tests, which
-    // document the one-siege-at-a-time ChooseIntent rules.
+    // Concurrent sieges (one attack per realm, paced by the patrol lock and the conquest gap). Off in the legacy event-layer tests,
+    // which document the one-siege-at-a-time ChooseIntent rules.
     public static bool SiegeScheduling = true;
-    private static long _nextSiegeRoll, _lastSiegeActiveTick;
-    private static bool _siegeStartReady;
-
-    /// <summary>
-    /// Chance per minute that a new siege starts, by how many are running and how long none has. NOT IN USE (found 2026-11-12): the only
-    /// code that rolls it, <see cref="SiegeStartAllowed"/>, is called by nothing, so these numbers change no siege. What sets the pace is
-    /// the patrol lock (<c>AutonomousRvrPatrolLock</c>, 20 to 45 minutes), the conquest gap (<c>AutonomousRvrCampaign</c>, 25 to 70 minutes
-    /// for each realm), <see cref="MaximumAssaultsPerRealm"/> and <see cref="OpenSpacingMilliseconds"/>. Values are 1% a minute rising 0.2
-    /// points a minute of calm with none running and 2% with one (they were 25% rising 25 points, and 4%).
-    /// </summary>
-    public static double SiegeStartChancePerMinute(int active, double idleMinutes) => active switch
-    {
-        0 => Math.Min(1, 0.01 + 0.002 * Math.Max(0, idleMinutes)),
-        1 => 0.02,
-        2 => 0.012,
-        _ => 0,
-    };
-
-    // Called under Sync. One roll a minute server-wide; a won roll waits for the next siege-capable force.
-    private static bool SiegeStartAllowed(long nowTick)
-    {
-        int active = Events.Values.Count(entry => !entry.DefenseReaction);
-        if (active > 0) _lastSiegeActiveTick = nowTick;
-        if (_siegeStartReady) return true;
-        if (nowTick < _nextSiegeRoll) return false;
-        _nextSiegeRoll = nowTick + 60_000;
-        double idleMinutes = active == 0 ? (nowTick - _lastSiegeActiveTick) / 60_000d : 0;
-        _siegeStartReady = Random.Shared.NextDouble() < SiegeStartChancePerMinute(active, idleMinutes);
-        return _siegeStartReady;
-    }
 
     public static Plan ChooseOrJoin(Force force, IReadOnlyCollection<LiveObjective> objectives, long nowTick, double roll,
         PatrolPosition? where = null)
@@ -462,8 +429,6 @@ public static partial class AutonomousRvrEventLayer
                 return ReservePlan(force, objectives.Where(o => !o.IsRelicCarrier && o.Kind is not Intent.AssaultKeep and not Intent.AssaultRelicKeep).ToArray(),
                     nowTick, where);
             if (ReleasedForces.ContainsKey(force.GroupId)) return null;
-            // Owner 2026-11-03: a group wiped out in a siege patrols; it does not take another place in an event for a while.
-            if (WipedWithdrawn.TryGetValue(force.GroupId, out long wipedUntil) && wipedUntil > nowTick) return null;
 
             Plan committed = CommittedPlan(force, objectives);
             if (committed != null)
@@ -608,7 +573,7 @@ public static partial class AutonomousRvrEventLayer
 
             bool siegeCapable = MayOpenAssault(force);
             // Owner 2026-10-31 (step 4 of the RvR plan): no more roll to open a siege. A capable force first retakes a keep of its own
-            // frontier that another realm holds; with all of them held, and after the realm's conquest gap (25 to 70 minutes, drawn at the end of each attempt), it
+            // frontier that another realm holds; with all of them held, and after the realm's gap (25 to 45 minutes, drawn at the end of each attempt; a retake waits for it too), it
             // goes to conquer a keep in one of the other two frontiers (AutonomousRvrCampaign).
             LiveObjective assault = null;
             bool conquest = false;
@@ -658,13 +623,12 @@ public static partial class AutonomousRvrEventLayer
                     DefenderRealm = selected.OwningRealm,
                     RelicKeep = selected.IsRelicKeep,
                     Conquest = conquest,
-                    ExpiresTick = nowTick + RealmEventPolicy.RecruitmentMilliseconds(Random.Shared.NextDouble()),
+                    ExpiresTick = nowTick + RealmEventPolicy.RecruitmentMilliseconds,
                     CreatedTick = nowTick,
                 };
                 active.Attackers[force.GroupId] = force.MemberCount;
                 Events[selected.Id] = active;
                 OpenedTicks[force.Realm] = nowTick;
-                _siegeStartReady = false;
                 RealmEventRecords.Begin(selected.Id, selected.Name, selected.IsRelicKeep ? "Relic keep" : "Keep", GlobalConstants.RealmToName(force.Realm), "Automatic continuous siege; defender: " + GlobalConstants.RealmToName(selected.OwningRealm));
                 if (!StagedAssault)
                     StartBattle(active, nowTick, "automatic assault opened; each assigned bot converges without formation staging");
@@ -947,7 +911,7 @@ public static partial class AutonomousRvrEventLayer
             TargetId = target.Id, Target = target, AttackerRealm = retaker, DefenderRealm = newOwner,
             RelicKeep = lost.RelicKeep, CreatedTick = nowTick, Retake = true,
             RetakeCap = Math.Max(64, ResponseCap(true, lost.DefenseScale)),
-            ExpiresTick = nowTick + RetakeMusterMilliseconds + RealmEventPolicy.RecruitmentMilliseconds(0),
+            ExpiresTick = nowTick + RetakeMusterMilliseconds + RealmEventPolicy.RecruitmentMilliseconds,
         };
         Events[target.Id] = retake;
         BeginMuster(retake, nowTick, RetakeMusterMilliseconds);
@@ -968,7 +932,7 @@ public static partial class AutonomousRvrEventLayer
         active.Marching = false;
         active.MusterDeadlineTick = nowTick + milliseconds;
         // The forward rally keeps its full hour after the march order.
-        active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + Math.Max(milliseconds, HomeMusterMilliseconds) + RealmEventPolicy.RecruitmentMilliseconds(0));
+        active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + Math.Max(milliseconds, HomeMusterMilliseconds) + RealmEventPolicy.RecruitmentMilliseconds);
     }
 
     // The defense gathers as one quick rally (nearest friendly keep) and goes in together: it marches at
@@ -1035,7 +999,7 @@ public static partial class AutonomousRvrEventLayer
         // A relic keep lies deep in the enemy realm: the Dun Dagda army (run 4) needed well over an hour from its
         // Emain Macha muster through the defenders on the way and failed at the one-hour mark.
         active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + (active.RelicKeep ? RelicMarchMilliseconds
-            : RealmEventPolicy.RecruitmentMilliseconds(0)));
+            : RealmEventPolicy.RecruitmentMilliseconds));
         RealmEventNotices.Queue(active.TargetId, active.AttackerRealm, $"The army marches on {Place(active.Target.Name)}! Form up at the siege camp.");
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_SIEGE_MARCH target={active.TargetId} mustered={MusterAttendance(active, nowTick)} reason=\"{reason}\"");
@@ -1503,7 +1467,6 @@ public static partial class AutonomousRvrEventLayer
             if (found)
             {
                 AutonomousRvrPatrolLock.Begin(forceId, nowTick);
-                WipedWithdrawn[forceId] = nowTick + WipedWithdrawMilliseconds;
             }
             return found;
         }
@@ -1707,7 +1670,7 @@ public static partial class AutonomousRvrEventLayer
                 active.MusterExtended = true;
                 active.MusterExtensions++;
                 active.MusterDeadlineTick = nowTick + extension;
-                active.ExpiresTick = Math.Max(active.ExpiresTick, active.MusterDeadlineTick + RealmEventPolicy.RecruitmentMilliseconds(0));
+                active.ExpiresTick = Math.Max(active.ExpiresTick, active.MusterDeadlineTick + RealmEventPolicy.RecruitmentMilliseconds);
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
                 if (log.IsInfoEnabled) log.Info($"RVR_MUSTER_EXTENDED target={active.TargetId} mustered={gathered} " +
                     $"needed={RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true)} minutes={extension / 60_000} extension={active.MusterExtensions}");
@@ -1807,8 +1770,8 @@ public static partial class AutonomousRvrEventLayer
             ReleasedForces[force] = reason;
         Events.Remove(active.TargetId);
         Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
-        // Owner 2026-11-01: the conquest gap of the realm runs from the end of its attempt, whichever way it ended.
-        if (active.Conquest) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
+        // Owner 2026-11-01: the gap of the realm runs from the end of its attempt, whichever way it ended; owner 2026-11-12: any automatic assault counts, a retake too.
+        if (!active.DefenseReaction && !active.Forced) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_EVENT_ENDED target={active.TargetId} reason=\"{reason}\"");
     }
@@ -2025,7 +1988,7 @@ public static partial class AutonomousRvrEventLayer
             RealmEventRecords.Progress(carrierId, "Battle", "Relic escort / interception", active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum(), 0);
             Events.Remove(keepId);
             Cooldowns[keepId] = nowTick + TargetCooldownMilliseconds;
-            if (active.Conquest) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
+            if (!active.DefenseReaction && !active.Forced) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
         }
     }
 

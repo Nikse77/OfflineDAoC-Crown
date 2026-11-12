@@ -56,8 +56,7 @@ namespace DOL.Tests
         [Test]
         public void RecruitmentDeadlineAllowsOneHourForBothSides()
         {
-            Assert.That(RealmEventPolicy.RecruitmentMilliseconds(0), Is.EqualTo(60 * 60000));
-            Assert.That(RealmEventPolicy.RecruitmentMilliseconds(1), Is.EqualTo(60 * 60000));
+            Assert.That(RealmEventPolicy.RecruitmentMilliseconds, Is.EqualTo(60 * 60000));
         }
 
         [Test]

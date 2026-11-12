@@ -419,7 +419,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `RVR_FRONTIER_DEPARTURE` | members boarded a frontier porter; `RVR_RENDEZVOUS_MOVED` the leader moved the rendezvous to another frontier |
 | `RVR_COALITION_FORMED` / `RVR_COALITION_JOINED` / `RVR_COALITION_LEFT` / `RVR_COALITION_PROMOTED` | the attacking groups of one assault, in joining order (`groups=`, `bots=`, `leader=`): the organizer first, a group of four members or more only; when the leader leaves, the next group takes the command. The march follows `leader=` |
 | `AUTONOMOUS_GROUP_RVR_WIPED` / `RVR_FORCE_WIPED_WITHDRAWN` | a group with every member dead or waiting at the portal keep left the siege and went back to patrol (it does not rejoin; it stays out of events for 30 minutes and its patrol starts again) |
-| `RVR_CONQUEST_GAP_ROLL` | a realm ended a conquest attempt and drew how long it waits for the next (`waitMinutes=`, 25 to 70) |
+| `RVR_CONQUEST_GAP_ROLL` | a realm ended an automatic assault, a retake included, and drew how long it waits for the next (`waitMinutes=`, 25 to 45) |
 | `RVR_OPEN_DEFERRED` | a realm that could open an assault did not, because another realm opened one less than 20 minutes ago (`openedBy=`, `minutesLeft=`) |
 | `RVR_GROUP_LEADER_SUCCEEDED` | the party's leader fell and a successor took over where it fell |
 | `RVR_LEADER_FETCHES_RELEASED_MEMBER` / `RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS` | the leader goes for a casualty waiting at its border keep / a stranded member was put on the rendezvous |
@@ -432,8 +432,8 @@ aggregate, lone bots are recruited and merged into a party first); a keep muster
 cancelled and the parties go back to patrol; the march is led by the leader of the organizing group (the first in the coalition),
 group leaders follow it and members follow their own leader; each attacking group takes its own block at the siege camp; a group
 wiped out in a siege goes back to patrol; defense and the third realm have no coalition: each group chooses alone, the defenders
-gather at a friendly keep and march together, each group behind its own leader; conquest of another frontier waits
-25 to 70 minutes (drawn per realm) after the end of the previous attempt, and a realm opens no assault within 20 minutes of another realm's opening; a keep can be attacked again 5 minutes after its siege ended, and the retake after a player captured a keep musters 5 minutes plus up to five extensions of 5 (`RVR_MUSTER_EXTENDED`) and then marches with who is there; a party changes frontier on foot behind its leader to the realm's border keep and
+gather at a friendly keep and march together, each group behind its own leader; an assault (conquest of another frontier or retake of the own) waits
+25 to 45 minutes (drawn per realm) after the end of the previous attempt, and a realm opens no assault within 20 minutes of another realm's opening; a keep can be attacked again 5 minutes after its siege ended, and the retake after a player captured a keep musters 5 minutes plus up to five extensions of 5 (`RVR_MUSTER_EXTENDED`) and then marches with who is there; a party changes frontier on foot behind its leader to the realm's border keep and
 through the portal.
 | `BG_KEEP_STATUS` | every 5 minutes per battleground, the central keep's state |
 | `AUTONOMOUS_DEATH_ROUTE_REPLAN`, `AUTONOMOUS_ROUTE_THREAT` | PvE bots re-planning after deaths / choosing to pull or avoid |

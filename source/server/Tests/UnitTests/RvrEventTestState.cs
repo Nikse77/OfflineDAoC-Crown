@@ -20,6 +20,12 @@ internal static class RvrEventTestState
             object value = typeof(AutonomousRvrEventLayer).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             value.GetType().GetMethod("Clear").Invoke(value, null);
         }
+        // The pause after an assault is process-wide too, and any assault ending now starts it.
+        foreach (string name in new[] { "LastConquest", "Gap" })
+        {
+            object value = typeof(AutonomousRvrCampaign).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            value.GetType().GetMethod("Clear").Invoke(value, null);
+        }
         typeof(AutonomousRvrEventLayer).GetField("_nextStragglerSweep", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, 0L);
         typeof(AutonomousRvrEventLayer).GetField("_nextDefensePulse", BindingFlags.Static | BindingFlags.NonPublic).SetValue(null, 0L);
     }

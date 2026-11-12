@@ -16,8 +16,8 @@ namespace DOL.GS
         }
         public const long EarliestAssaultMilliseconds = 3 * 60_000L;
 
-        public static long RecruitmentMilliseconds(double roll) =>
-            60 * 60_000L;
+        /// <summary>How long an assault or a defense stays open for recruitment before it expires: an hour for both sides.</summary>
+        public const long RecruitmentMilliseconds = 60 * 60_000L;
 
         public static bool CanRecruitRealm(bool defender, bool attackObserved, int attackers, int defenders, int cap) =>
             attackObserved || (defender ? attackers >= Math.Max(8, cap / 8) :
