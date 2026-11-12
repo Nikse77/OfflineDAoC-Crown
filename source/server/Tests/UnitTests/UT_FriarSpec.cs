@@ -11,14 +11,14 @@ public class UT_FriarSpec
     [TestCase(eSpecType.RejuvFriar)]
     [TestCase(eSpecType.EnhanceFriar)]
     [TestCase(eSpecType.None)]
-    public void EveryFriarBuildTrainsRejuvenationToAtLeastTwentyFour(eSpecType type)
+    public void EveryFriarBuildTrainsRejuvenationToAtLeastTwentyFive(eSpecType type)
     {
         // The build is rolled at random inside each type: look at a few hundred of them.
         for (int roll = 0; roll < 400; roll++)
         {
             var spec = new FriarBotSpec(type);
             BotSpecLine rejuvenation = spec.SpecLines.Single(line => line.Spec == Specs.Rejuvenation);
-            Assert.That(rejuvenation.SpecCap, Is.GreaterThanOrEqualTo(24u), $"{spec.SpecType}: the cap");
+            Assert.That(rejuvenation.SpecCap, Is.GreaterThanOrEqualTo(25u), $"{spec.SpecType}: the cap");
             Assert.That(rejuvenation.levelRatio, Is.GreaterThanOrEqualTo(0.5f), $"{spec.SpecType}: funded for half the level");
         }
     }
@@ -26,8 +26,8 @@ public class UT_FriarSpec
     [Test]
     public void TheMinimumIsTheOneTheOwnerAskedFor()
     {
-        Assert.That(FriarBotSpec.MinimumRejuvenation, Is.EqualTo(24u));
-        Assert.That(FriarBotSpec.MinimumRejuvenationRatio * 50, Is.GreaterThanOrEqualTo(24f), "by level 50 the share asks for 24");
+        Assert.That(FriarBotSpec.MinimumRejuvenation, Is.EqualTo(25u));
+        Assert.That(FriarBotSpec.MinimumRejuvenationRatio * 50, Is.GreaterThanOrEqualTo(25f), "by level 50 the share asks for 25");
     }
 
     [Test]
