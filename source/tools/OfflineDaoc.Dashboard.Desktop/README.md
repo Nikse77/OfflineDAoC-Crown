@@ -29,7 +29,7 @@ for its own ENTER REALM; without the file both use `127.0.0.1`.
 | Battlegrounds | Level bracket, central keep, holder, bots inside and on their way |
 | Realm Events | Keeps, relics, dragons, epic dungeons and neutral raids with readiness, cooldown and stage; the bots assigned to the selected event; START EVENT / RESET COOLDOWN / STOP EVENT through `realm-events.request.json` |
 | Realm Records | The event ledger (`realm-event-records.sqlite3`), filterable, paged, with DELETE ALL RECORDS |
-| Options | Player and bot XP, GM access, announcements, bot login level range, startup ramp; saved the moment they change, only with the server fully stopped |
+| Options | Player and bot XP, GM access, announcements, bot login level range, startup ramp, mana and endurance regen multipliers; saved the moment they change, only with the server fully stopped |
 | Bot Goals Setting | The twelve goal percentages (`bot-goals.json`); a start is refused while there are unsaved edits |
 | Realm Exchange | What is for sale, by realm, plus the 50 most recent sales |
 | Server Log | The tail of `runtime\logs\server-console.log` |

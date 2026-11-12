@@ -36,6 +36,12 @@ The newest version is first. The history of the original project, up to its rele
   Buffs that cost no concentration and a caster's own pet buffs are unchanged.
 - The dashboard's DELETE ALL BOTS and the delete of one bot, with the server stopped, also remove the guilds the gamebots
   founded (their keeps go back unclaimed) and every bot membership; player guilds and players are never touched.
+- The dashboard's Options tab has two new boxes, MANA REGEN × and ENDURANCE REGEN × (0.1 to 50, decimals allowed, 1 is the
+  original rate). They write the server properties mana_regen_amount_modifier and endurance_regen_amount_modifier, saved
+  with the server fully stopped and used from the next startup.
+- Quieter warn.log: eleven state notes that resolve on their own (PULL_HOLD, the RVR_STRAGGLER lines, RVR_RALLY_DELAY,
+  RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS, DEATH_ROUTE_REPLAN, CAPITAL_EGRESS_RECOVERY, ROUTE_POCKET_ESCAPE, GROUP_MEMBER_RECOVERED,
+  GROUP_NO_SHOW, SIEGE_RAM_CREW) are now info lines in server.log; warn.log keeps what needs a look.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
