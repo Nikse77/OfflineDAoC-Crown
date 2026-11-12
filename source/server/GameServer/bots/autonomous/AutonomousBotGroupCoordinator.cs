@@ -123,7 +123,18 @@ public static partial class AutonomousBotGroupCoordinator
         public Dictionary<long, Vector3> DungeonExteriorSlots { get; } = new();
         public long DungeonArrivalHoldUntilTick { get; set; }
         /// <summary>When the party, all at its muster, began waiting for the buffs to finish; 0 when it is not waiting.</summary>
-        public long BuffHoldSince { get; set; }
+        public long BuffHoldSince
+        {
+            get => _buffHoldSince;
+            set
+            {
+                _buffHoldSince = value;
+                if (value == 0) BuffHoldFinished = false;
+            }
+        }
+        private long _buffHoldSince;
+        /// <summary>The wait has ended (settled, fighting or cap) and was logged: it is not evaluated or logged again until the party leaves its muster.</summary>
+        public bool BuffHoldFinished { get; set; }
         public string DungeonArrivalCompletedCampId { get; set; } = string.Empty;
         public SharedCamp Camp { get; set; }
         // When the current camp was chosen, and whether the party's arrival there was logged (AUTONOMOUS_GROUP_ARRIVED).
@@ -2689,13 +2700,14 @@ public static partial class AutonomousBotGroupCoordinator
     {
         if (bot?.Group == null) return false;
         lock (Sync)
-            return TryGetSession(bot.Group, out Session session) && session.BuffHoldSince != 0 &&
+            return TryGetSession(bot.Group, out Session session) && session.BuffHoldSince != 0 && !session.BuffHoldFinished &&
                    GameLoop.GameLoopTime - session.BuffHoldSince < BuffHoldCapMilliseconds;
     }
 
     /// <summary>True while a party that is all at its muster should still wait for its buffs. Starts its own clock the first time.</summary>
     private static bool BuffHoldActive(Session session, GameBot[] members, string where)
     {
+        if (session.BuffHoldFinished) return false;
         long now = GameLoop.GameLoopTime;
         bool starting = session.BuffHoldSince == 0;
         if (starting) session.BuffHoldSince = now;
@@ -2705,6 +2717,7 @@ public static partial class AutonomousBotGroupCoordinator
         long held = now - session.BuffHoldSince;
         if (BuffHoldDone(held, fighting, buffing.Length))
         {
+            session.BuffHoldFinished = true;
             if (!starting)
                 Log.Info($"AUTONOMOUS_GROUP_BUFF_HOLD_DONE group={session.Id} where={where} waitedSeconds={held / 1000} " +
                          $"reason={(fighting ? "fighting" : buffing.Length == 0 ? "settled" : "cap")} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"" +

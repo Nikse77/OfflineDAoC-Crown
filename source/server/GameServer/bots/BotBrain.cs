@@ -1496,6 +1496,13 @@ namespace DOL.AI.Brain
                 TryMaintainTravelAndClassBuffs())
                 return;
 
+            // Owner 2026-11-12: the twist below returns ahead of the buff pass on almost every turn, so a Bard never cast its concentration
+            // buffs. The pass goes first for an autonomous song class (it casts nothing while the party walks, in a fight or while the
+            // bot rests, and waits 1.75 s after a cast and 8 s after an empty scan); the songs go on in between.
+            if (IsBard() && BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup && !BotBody.IsTemporaryGroupHelper &&
+                !BotRestRecovery.DeferOptionalCasterUpkeep(BotBody) && TryMaintainTravelAndClassBuffs())
+                return;
+
             FollowTravelingCompanionPerformer();
             if (TryMaintainClassicSongTwist())
                 return;
@@ -2199,6 +2206,8 @@ namespace DOL.AI.Brain
                 {
                     _buffSequenceUntil = GameLoop.GameLoopTime + AutonomousFidelityPolicy.BuffSequenceHoldMilliseconds;
                     _lastBuffCastTick = GameLoop.GameLoopTime;
+                    _lastBuffSpellName = spell.Name;
+                    _lastBuffTargetName = target?.Name ?? string.Empty;
                 }
 
                 // Persistent world bots must keep their route/goal scheduler
@@ -2237,7 +2246,7 @@ namespace DOL.AI.Brain
         private long _lastBuffCastTick;
 
         /// <summary>How long a scan that found nothing to cast still counts as "done" (it is repeated at least every 8 s).</summary>
-        public const long BuffIdleFreshMilliseconds = 20_000;
+        public const long BuffIdleFreshMilliseconds = 60_000;
 
         /// <summary>
         /// Owner 2026-11-12: the party's leader waits at the muster until every member has finished its buffs. A member is settled when
@@ -2246,7 +2255,19 @@ namespace DOL.AI.Brain
         public static bool BuffsSettled(long idleTick, long lastCastTick, long now) =>
             idleTick > lastCastTick && now - idleTick <= BuffIdleFreshMilliseconds;
 
-        public bool BuffsSettled(long now) => BuffsSettled(_buffIdleTick, _lastBuffCastTick, now);
+        /// <summary>
+        /// Owner 2026-11-12: "le canzoni del bardo non devono centrare coi buff", "il bardo deve castare i buff a concentrazione" and
+        /// "minstrel non ha buff da castare!! neanche skald!!". Of the song classes only the Bard has buffs to cast (concentration buffs).
+        /// Its twist ran ahead of the buff pass, so a singing Bard never reached it: the pass now runs first for the Bard (see the call in
+        /// Think). The songs themselves are not buffs here, and the Minstrel and the Skald never count for the party's wait.
+        /// </summary>
+        private bool IsBard() => BotBody?.CharacterClass?.ID == (int)eCharacterClass.Bard;
+
+        private bool HasNoBuffsToCast() => BotBody?.CharacterClass?.ID is (int)eCharacterClass.Minstrel or (int)eCharacterClass.Skald;
+
+        public bool BuffsSettled(long now) => HasNoBuffsToCast() || BuffsSettled(_buffIdleTick, _lastBuffCastTick, now);
+
+        private string _lastBuffSpellName = string.Empty, _lastBuffTargetName = string.Empty;
 
         /// <summary>For the log: why this member is not settled (ages in seconds, -1 for never).</summary>
         public string BuffDiagnostics(long now)
@@ -2255,7 +2276,8 @@ namespace DOL.AI.Brain
             static int Age(long now, long tick) => tick <= 0 ? -1 : (int)((now - tick) / 1000);
             return $"{bot?.Name}[{bot?.CharacterClass?.Name}] moving={(bot?.IsMoving == true ? 1 : 0)} casting={(bot?.IsCasting == true ? 1 : 0)} " +
                    $"combat={(bot?.InCombat == true || HasAggro ? 1 : 0)} mana={bot?.ManaPercent} idleAge={Age(now, _buffIdleTick)} " +
-                   $"castAge={Age(now, _lastBuffCastTick)} nextScanIn={(int)Math.Max(-1, (_nextMaintenanceBuffTick - now) / 1000)} " +
+                   $"castAge={Age(now, _lastBuffCastTick)} last=\"{_lastBuffSpellName}->{_lastBuffTargetName}\" " +
+                   $"nextScanIn={(int)Math.Max(-1, (_nextMaintenanceBuffTick - now) / 1000)} " +
                    $"act={(bot?.PersistentRecord?.Activity ?? string.Empty).Replace('"', '\'').Replace(',', ';')}";
         }
 
@@ -2397,6 +2419,10 @@ namespace DOL.AI.Brain
             _nextSongTwistTick = 0;
         }
 
+        /// <summary>A gamebot of a song class that is not fighting keeps only its speed song, with no twist, standing or walking. Pure.</summary>
+        public static bool OnlySpeedSongOutOfCombat(bool autonomousGamebot, bool inCombat) =>
+            autonomousGamebot && !inCombat;
+
         private bool TryMaintainClassicSongTwist()
         {
             GameBot bot = BotBody;
@@ -2454,6 +2480,12 @@ namespace DOL.AI.Brain
                              bot.PersistentRecord?.Activity?.Contains("travel", StringComparison.OrdinalIgnoreCase) == true ||
                              bot.PersistentRecord?.Activity?.Contains("walking", StringComparison.OrdinalIgnoreCase) == true;
 
+            // Owner 2026-11-12: "Bard, Minstrel, Skald da fermi fuori combat basta che tengano la speed, niente twist" and "anche in movimento fuori combat
+            // non serve twistare". A gamebot out of a fight, standing or walking, keeps its speed song and twists nothing (below): its turns go to
+            // the buff pass, and the twist is only for a fight.
+            bool standsStillOutOfCombat = OnlySpeedSongOutOfCombat(bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper,
+                immediateCombat);
+
             IEnumerable<Spell> songCandidates = (bot.MiscSpells ?? [])
                 .Concat(bot.InstantMiscSpells ?? [])
                 .Where(spell => spell != null && spell.IsPulsing && !spell.IsHarmful &&
@@ -2482,6 +2514,8 @@ namespace DOL.AI.Brain
             if (!immediateCombat && (traveling || !betweenPulls) && (eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Minstrel &&
                 songs.FirstOrDefault(candidate => candidate.SpellType == eSpellType.SpeedEnhancement) is Spell speedSong)
                 songs = [speedSong];
+            if (standsStillOutOfCombat)
+                songs = songs.Where(candidate => candidate.SpellType == eSpellType.SpeedEnhancement).Take(1).ToList();
 
             if (songs.Count == 0)
             {

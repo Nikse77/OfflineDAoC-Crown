@@ -18,6 +18,14 @@ public class UT_PartyBuffHold
     public void ThePartyWaitsOnlyWhileSomeoneStillBuffs(long held, bool fighting, int buffing, bool expected) =>
         Assert.That(AutonomousBotGroupCoordinator.BuffHoldDone(held, fighting, buffing), Is.EqualTo(expected));
 
+    // autonomousGamebot, inCombat
+    [TestCase(true, false, true, TestName = "a gamebot out of combat keeps only its speed song, standing or walking")]
+    [TestCase(true, true, false, TestName = "in a fight it twists as before")]
+    [TestCase(false, false, false, TestName = "a companion or player-led bot keeps twisting")]
+    [TestCase(false, true, false, TestName = "and in a fight")]
+    public void ASongClassOutOfCombatKeepsOnlyTheSpeedSong(bool gamebot, bool inCombat, bool expected) =>
+        Assert.That(BotBrain.OnlySpeedSongOutOfCombat(gamebot, inCombat), Is.EqualTo(expected));
+
     [Test]
     public void TheCapIsTwoMinutes() =>
         Assert.That(AutonomousBotGroupCoordinator.BuffHoldCapMilliseconds, Is.EqualTo(120_000));
@@ -27,8 +35,8 @@ public class UT_PartyBuffHold
     [TestCase(1_000L, 0L, 5_000L, true, TestName = "a scan that found nothing, no cast since: settled")]
     [TestCase(1_000L, 1_000L, 5_000L, false, TestName = "a cast at the same moment is not settled")]
     [TestCase(1_000L, 3_000L, 5_000L, false, TestName = "a cast after the last empty scan: more may follow")]
-    [TestCase(1_000L, 500L, 21_000L, true, TestName = "an empty scan still counts for twenty seconds")]
-    [TestCase(1_000L, 500L, 21_001L, false, TestName = "an old empty scan no longer counts")]
+    [TestCase(1_000L, 500L, 61_000L, true, TestName = "an empty scan still counts for a minute")]
+    [TestCase(1_000L, 500L, 61_001L, false, TestName = "an old empty scan no longer counts")]
     public void ACasterIsSettledAfterAnEmptyScanAndNoCastSince(long idle, long cast, long now, bool expected) =>
         Assert.That(BotBrain.BuffsSettled(idle, cast, now), Is.EqualTo(expected));
 }
