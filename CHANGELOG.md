@@ -55,6 +55,10 @@ The newest version is first. The history of the original project, up to its rele
   now run it, and their pet upkeep, while their party waits. Log lines AUTONOMOUS_GROUP_BUFF_HOLD and AUTONOMOUS_GROUP_BUFF_HOLD_DONE
   (with the state of the members still buffing). A member standing still at the muster is no longer counted as travelling because of
   its activity text ("Traveling in group formation"), which skipped its cast-time buffs and kept the wait from ever ending before its cap.
+  The wait is logged once, an empty scan counts for a minute, and the Minstrel and the Skald, who have no buffs to cast, never count.
+- The Bard casts its concentration buffs: the song twist ran ahead of the buff pass on almost every turn, so it never reached them. For a
+  gamebot of a song class (Bard, Minstrel, Skald), out of a fight, standing or walking, the twist is gone and only the speed song is kept;
+  the twist is for fights.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
