@@ -46,6 +46,9 @@ The newest version is first. The history of the original project, up to its rele
   post took 0.4-0.8 s of one game tick (it tests the post against every border point of its zone); a post already known now
   costs nothing. The file is used only if the navmesh folder and the algorithm version are the ones that wrote it, otherwise
   it is rewritten; deleting it is always safe.
+- Your /spawn companions come back faster. When you release after dying, every dead companion of yours is released at once,
+  without the 20 or 90 second wait and without waiting for the fighting to stop. A companion that dies while you are far away
+  (another region, or more than 3,000 units) is released at once too, also while you are fighting. Gamebots are unchanged.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
