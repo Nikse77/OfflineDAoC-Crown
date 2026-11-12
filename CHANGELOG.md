@@ -52,7 +52,9 @@ The newest version is first. The history of the original project, up to its rele
 - A party no longer sets out while a member still has buffs to cast. At the muster, and when a regroup is over, the leader waits
   until every member has done a full buff scan with nothing left (45 seconds at most, and not at all once anyone fights). The caster-pet
   classes (Spiritmaster, Bonedancer, Enchanter, Cabalist, Sorcerer, Mentalist, Minstrel), which skipped the buff pass in every RvR party,
-  now run it, and their pet upkeep, while their party waits. Log lines AUTONOMOUS_GROUP_BUFF_HOLD and AUTONOMOUS_GROUP_BUFF_HOLD_DONE.
+  now run it, and their pet upkeep, while their party waits. Log lines AUTONOMOUS_GROUP_BUFF_HOLD and AUTONOMOUS_GROUP_BUFF_HOLD_DONE
+  (with the state of the members still buffing). A member standing still at the muster is no longer counted as travelling because of
+  its activity text ("Traveling in group formation"), which skipped its cast-time buffs and kept the wait from ever ending before its cap.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
@@ -64,7 +66,7 @@ The newest version is first. The history of the original project, up to its rele
 - A level-50 bot made by the dashboard goes to its class trainer before its first objective. It had trained nothing and went into RvR
   first, with no spells or skills for its first two to three hours, until its first task boundary. It now spends its points at the
   trainer first (no town break on top of it; 30 minutes at most), then takes its objective from the goal settings. Log line
-  AUTONOMOUS_FIRST_TRAINING.
+  AUTONOMOUS_FIRST_TRAINING. It is decided when the bot enters the world, so that it is not taken into a party first (87 of 660 were).
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
