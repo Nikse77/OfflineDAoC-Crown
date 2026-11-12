@@ -65,6 +65,11 @@ The newest version is first. The history of the original project, up to its rele
   between the NPCs of the keep, facing the arrival pad. A level-50 bot trains at the Master Trainer of its own region first, then in the
   capital: a new bot trains where it enters the frontier instead of riding and teleporting to the capital and back, on a trip that
   eight of 660 gave up. The rows come from `tools/claude-version/add_border_keep_master_trainers.py` (server stopped, `restore` removes them).
+- The unbuffed run speed of players and gamebots is 195 (it was 191), to see whether the client then shows a run and not a fast walk.
+  `GamePlayer.BASE_RUN_SPEED` holds it; the client's 100% stays 191, so a player is sent 102%. A character saved with 191 runs at 195
+  without its saved value being rewritten. Put 191 in the constant to undo it.
+- Idle emotes: each bot waits 17 to 23 seconds standing still before it fidgets (it was a fixed 20), so bots that stopped together at a
+  muster point no longer all fidget at the same moment.
 - A bot lets go of a keep archer on the wall that it cannot hurt (no health lost for 90 seconds while it has not moved; ignored for 5
   minutes), like it already did with players and bots, and its pets drop the target with it. A group stood eight minutes under Caer
   Boldiam because its casters, leader included, kept fighting such an archer.
