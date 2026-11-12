@@ -2707,7 +2707,8 @@ public static partial class AutonomousBotGroupCoordinator
         {
             if (!starting)
                 Log.Info($"AUTONOMOUS_GROUP_BUFF_HOLD_DONE group={session.Id} where={where} waitedSeconds={held / 1000} " +
-                         $"reason={(fighting ? "fighting" : buffing.Length == 0 ? "settled" : "cap")} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"");
+                         $"reason={(fighting ? "fighting" : buffing.Length == 0 ? "settled" : "cap")} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"" +
+                         (buffing.Length == 0 ? string.Empty : $" why=\"{string.Join(" | ", buffing.Take(4).Select(member => (member.Brain as BotBrain)?.BuffDiagnostics(now)))}\""));
             return false;
         }
 

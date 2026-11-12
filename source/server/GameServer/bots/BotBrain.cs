@@ -2109,6 +2109,12 @@ namespace DOL.AI.Brain
             }
 
             bool traveling = IsMaintenanceTraveling();
+            // Owner 2026-11-12: while the party waits at its muster for the buffs, a member that is standing still is not travelling,
+            // whatever its activity text says ("Traveling in group formation" stays on a follower that has reached its slot). Left as
+            // it was, this skipped every cast-time buff and never reported the scan as done, so the wait always ran to its cap.
+            if (traveling && bot.IsAutonomousWorldBot && !bot.IsMoving && !PartyLeaderIsMoving(bot) &&
+                AutonomousBotGroupCoordinator.IsBuffHold(bot))
+                traveling = false;
             // Owner 2026-11-02: "se il leader si sta muovendo, NO BUFF da parte di nessuno (esclusa speed)". While the
             // column is under way nobody stops to buff, and only the speed line keeps pulsing.
             bool leaderMoving = PartyLeaderIsMoving(bot);
@@ -2241,6 +2247,17 @@ namespace DOL.AI.Brain
             idleTick > lastCastTick && now - idleTick <= BuffIdleFreshMilliseconds;
 
         public bool BuffsSettled(long now) => BuffsSettled(_buffIdleTick, _lastBuffCastTick, now);
+
+        /// <summary>For the log: why this member is not settled (ages in seconds, -1 for never).</summary>
+        public string BuffDiagnostics(long now)
+        {
+            GameBot bot = BotBody;
+            static int Age(long now, long tick) => tick <= 0 ? -1 : (int)((now - tick) / 1000);
+            return $"{bot?.Name}[{bot?.CharacterClass?.Name}] moving={(bot?.IsMoving == true ? 1 : 0)} casting={(bot?.IsCasting == true ? 1 : 0)} " +
+                   $"combat={(bot?.InCombat == true || HasAggro ? 1 : 0)} mana={bot?.ManaPercent} idleAge={Age(now, _buffIdleTick)} " +
+                   $"castAge={Age(now, _lastBuffCastTick)} nextScanIn={(int)Math.Max(-1, (_nextMaintenanceBuffTick - now) / 1000)} " +
+                   $"act={(bot?.PersistentRecord?.Activity ?? string.Empty).Replace('"', '\'').Replace(',', ';')}";
+        }
 
         private long _buffSequenceUntil;
         private int _pendingMaintenancePetBuffId;
