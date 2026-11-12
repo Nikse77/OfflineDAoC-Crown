@@ -122,6 +122,8 @@ public static partial class AutonomousBotGroupCoordinator
         public ushort DungeonExteriorRegion { get; set; }
         public Dictionary<long, Vector3> DungeonExteriorSlots { get; } = new();
         public long DungeonArrivalHoldUntilTick { get; set; }
+        /// <summary>When the party, all at its muster, began waiting for the buffs to finish; 0 when it is not waiting.</summary>
+        public long BuffHoldSince { get; set; }
         public string DungeonArrivalCompletedCampId { get; set; } = string.Empty;
         public SharedCamp Camp { get; set; }
         // When the current camp was chosen, and whether the party's arrival there was logged (AUTONOMOUS_GROUP_ARRIVED).
@@ -2554,9 +2556,14 @@ public static partial class AutonomousBotGroupCoordinator
                 .Where(member => member.Alive && !member.Returning).ToArray();
             if (present.Length < 2)
                 present = RecoveryMembers(session, members, true);
+            // Owner 2026-11-12: the regroup is not over while a member at the muster still has buffs to cast (45 s at most).
+            bool membersAtMuster = session.LeaderReadyForAssembly && members.All(member => AtRendezvous(session, member));
+            if (!membersAtMuster) session.BuffHoldSince = 0;
             if (session.LeaderReadyForAssembly &&
+                !(membersAtMuster && BuffHoldActive(session, members, "regroup")) &&
                 session.Recovery.TryComplete(present, GameLoop.GameLoopTime))
             {
+                session.BuffHoldSince = 0;
                 session.Phase = "Choosing group target";
                 session.Recovery.AcceptWaiting(RecoveryMembers(session, members, false));
                 Log.Info($"AUTONOMOUS_GROUP_REGROUP_READY group={session.Id} size={members.Length} " +
@@ -2564,8 +2571,18 @@ public static partial class AutonomousBotGroupCoordinator
             }
         }
 
-        if (session.Phase == "Meeting up" && members.All(member => AtRendezvous(session, member)))
+        bool atMuster = session.Phase == "Meeting up" && members.All(member => AtRendezvous(session, member));
+        if (!atMuster && session.Phase == "Meeting up") session.BuffHoldSince = 0;
+        // Owner 2026-11-12: the party does not set out while a member still has buffs to cast (45 s at most).
+        if (atMuster && BuffHoldActive(session, members, "assembly"))
         {
+            WriteSessionMetadata(session, members);
+            return true;
+        }
+
+        if (atMuster)
+        {
+            session.BuffHoldSince = 0;
             session.Phase = "Choosing group target";
             // The camp planned at formation: the party met at the town nearest it and goes straight there.
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve && session.PlannedCamp is { } planned)
@@ -2653,6 +2670,39 @@ public static partial class AutonomousBotGroupCoordinator
         result.NodeCount <= nodes.Length &&
         Vector3.DistanceSquared(nodes[0].Position, start) <= 48 * 48 &&
         Vector3.DistanceSquared(nodes[result.NodeCount - 1].Position, end) <= 48 * 48;
+
+    /// <summary>The longest a party waits at its muster for the buffs to finish before it goes anyway (a caster without power, a target out of reach).</summary>
+    public const long BuffHoldCapMilliseconds = 45_000;
+
+    /// <summary>
+    /// Owner 2026-11-12: "il capo tende a partire prima che i vari membri abbiano finito di castare i buff". The wait ends when nobody
+    /// has a buff left to cast, when anyone is fighting (the party reacts as it always did), or at the cap. Pure.
+    /// </summary>
+    public static bool BuffHoldDone(long heldMilliseconds, bool anyoneFighting, int membersStillBuffing) =>
+        anyoneFighting || membersStillBuffing == 0 || heldMilliseconds >= BuffHoldCapMilliseconds;
+
+    /// <summary>True while a party that is all at its muster should still wait for its buffs. Starts its own clock the first time.</summary>
+    private static bool BuffHoldActive(Session session, GameBot[] members, string where)
+    {
+        long now = GameLoop.GameLoopTime;
+        bool starting = session.BuffHoldSince == 0;
+        if (starting) session.BuffHoldSince = now;
+        bool fighting = members.Any(member => member.IsAlive &&
+            (member.InCombat || member.IsAttacking || (member.Brain as BotBrain)?.HasAggro == true));
+        GameBot[] buffing = members.Where(member => member.IsAlive && member.Brain is BotBrain brain && !brain.BuffsSettled(now)).ToArray();
+        long held = now - session.BuffHoldSince;
+        if (BuffHoldDone(held, fighting, buffing.Length))
+        {
+            if (!starting)
+                Log.Info($"AUTONOMOUS_GROUP_BUFF_HOLD_DONE group={session.Id} where={where} waitedSeconds={held / 1000} " +
+                         $"reason={(fighting ? "fighting" : buffing.Length == 0 ? "settled" : "cap")} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"");
+            return false;
+        }
+
+        if (starting)
+            Log.Info($"AUTONOMOUS_GROUP_BUFF_HOLD group={session.Id} where={where} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"");
+        return true;
+    }
 
     private static bool AtRendezvous(Session session, GameBot member) =>
         // Physical attendance is authoritative. IsReturningAfterRelease can

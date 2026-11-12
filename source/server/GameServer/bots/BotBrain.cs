@@ -2099,6 +2099,7 @@ namespace DOL.AI.Brain
                 .ToList();
             if (known.Count == 0)
             {
+                _buffIdleTick = GameLoop.GameLoopTime; // nothing to cast, ever: a settled caster for the party's departure
                 CompleteCompanionPerformerBuffBatch(bot);
                 return false;
             }
@@ -2185,7 +2186,10 @@ namespace DOL.AI.Brain
                 _nextMaintenanceBuffTick = GameLoop.GameLoopTime +
                     (cast ? (isMainPetTarget ? Math.Max(1_750, spell.CastTime + 500) : 1_750) : 5_000);
                 if (cast)
+                {
                     _buffSequenceUntil = GameLoop.GameLoopTime + AutonomousFidelityPolicy.BuffSequenceHoldMilliseconds;
+                    _lastBuffCastTick = GameLoop.GameLoopTime;
+                }
 
                 // Persistent world bots must keep their route/goal scheduler
                 // alive after a non-combat pet upkeep cast. The native cast
@@ -2211,9 +2215,38 @@ namespace DOL.AI.Brain
             // A complete scan found nothing missing. Avoid rescanning the whole
             // spellbook on every lightweight AI tick.
             _nextMaintenanceBuffTick = GameLoop.GameLoopTime + 8_000;
+            // Only a scan that was not held back by a walking party says the buffs are done: with the leader moving the
+            // candidates were cut down to the speed line.
+            if (!leaderMoving && !waitingForLeader && !traveling)
+                _buffIdleTick = GameLoop.GameLoopTime;
             CompleteCompanionPerformerBuffBatch(bot);
             return false;
         }
+
+        private long _buffIdleTick;
+        private long _lastBuffCastTick;
+
+        /// <summary>How long a scan that found nothing to cast still counts as "done" (it is repeated at least every 8 s).</summary>
+        public const long BuffIdleFreshMilliseconds = 20_000;
+
+        /// <summary>
+        /// Owner 2026-11-12: the party's leader waits at the muster until every member has finished its buffs. A member is settled when
+        /// its last full buff scan found nothing to cast, no cast came after that scan, and the scan is recent. Pure.
+        /// </summary>
+        public static bool BuffsSettled(long idleTick, long lastCastTick, long now) =>
+            idleTick > lastCastTick && now - idleTick <= BuffIdleFreshMilliseconds;
+
+        /// <summary>
+        /// The primary caster-pet classes (Spiritmaster, Bonedancer, Enchanter, ...) skip this buff pass while they have no camp
+        /// (<see cref="AutonomousPetSupport.ShouldPrioritizeWorldMovement"/>), as an RvR party does: they cannot finish a pass the party
+        /// would wait for, so they never hold it.
+        /// </summary>
+        private bool UpkeepPostponedForMovement() => BotBody?.CharacterClass != null &&
+            AutonomousPetSupport.ShouldPrioritizeWorldMovement((eCharacterClass)BotBody.CharacterClass.ID,
+                BotBody.IsAutonomousWorldBot, BotBody.IsTemporaryGroupHelper, BotBody.IsPlayerLedGroup, false, BotBody.IsMoving,
+                !string.IsNullOrWhiteSpace(BotBody.PersistentRecord?.CurrentCampId), BotBody.PersistentRecord?.Activity);
+
+        public bool BuffsSettled(long now) => BuffsSettled(_buffIdleTick, _lastBuffCastTick, now) || UpkeepPostponedForMovement();
 
         private long _buffSequenceUntil;
         private int _pendingMaintenancePetBuffId;
