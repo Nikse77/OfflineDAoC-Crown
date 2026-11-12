@@ -61,6 +61,10 @@ The newest version is first. The history of the original project, up to its rele
 - Friar builds: Rejuvenation 25 at least (it was 2 to 24 in five builds of nine), so every new Friar has the heal-over-time, the cures of
   poison and disease and a 235 heal; the Staff, Enhancement and Parry caps give up the points. The build that had no Staff gets 13. Friars
   that already exist keep their saved build.
+- A level-50 bot made by the dashboard goes to its class trainer before its first objective. It had trained nothing and went into RvR
+  first, with no spells or skills for its first two to three hours, until its first task boundary. It now spends its points at the
+  trainer first (no town break on top of it; 30 minutes at most), then takes its objective from the goal settings. Log line
+  AUTONOMOUS_FIRST_TRAINING.
 - Hibernian bots no longer get stuck at the door of their portal keep in Odin's Gate. Once out of the keep's
   inner door, the route they planned led back in to the keep yard and then out again, over and over, until they
   gave up and went home (47 bots and 292 give-ups in one test run). A planned route no longer starts by going back
