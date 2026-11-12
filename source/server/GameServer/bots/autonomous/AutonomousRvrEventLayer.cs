@@ -303,9 +303,11 @@ public static partial class AutonomousRvrEventLayer
     private static bool _siegeStartReady;
 
     /// <summary>
-    /// Chance per minute that a new siege starts, by how many are running and how long none has. Owner 2026-11-12: there were too many
-    /// (1.4 an hour, one starting about two minutes after the last ended); now about one an hour: with none running the chance is 1% a
-    /// minute and rises by 0.2 points for each minute of calm (about 24 minutes of waiting on average, simulated), and 2% when one runs.
+    /// Chance per minute that a new siege starts, by how many are running and how long none has. NOT IN USE (found 2026-11-12): the only
+    /// code that rolls it, <see cref="SiegeStartAllowed"/>, is called by nothing, so these numbers change no siege. What sets the pace is
+    /// the patrol lock (<c>AutonomousRvrPatrolLock</c>, 20 to 45 minutes), the conquest gap (<c>AutonomousRvrCampaign</c>, 25 to 70 minutes
+    /// for each realm), <see cref="MaximumAssaultsPerRealm"/> and <see cref="OpenSpacingMilliseconds"/>. Values are 1% a minute rising 0.2
+    /// points a minute of calm with none running and 2% with one (they were 25% rising 25 points, and 4%).
     /// </summary>
     public static double SiegeStartChancePerMinute(int active, double idleMinutes) => active switch
     {

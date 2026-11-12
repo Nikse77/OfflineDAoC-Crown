@@ -77,8 +77,9 @@ The newest version is first. The history of the original project, up to its rele
 - ENTER REALM starts the client as `game.exe`, a copy of `game.dll` it keeps beside it, so AMD Adrenalin (which only takes a `.exe`) can hold a
   profile for the game. The copy is made again when `game.dll` changes; if it cannot be made, `game.dll` is started as before. The local
   travel input accepts both names.
-- Sieges start about once an hour (it was 1.4): with none running the chance is 1% a minute, rising 0.2 points for each minute of calm; with one
-  running, 2% (it was 4%).
+- The siege start chances in `AutonomousRvrEventLayer.SiegeStartChancePerMinute` are 1% a minute with none running, rising 0.2 points for each
+  minute of calm, and 2% with one running (they were 25% rising 25 points, and 4%). They change nothing: the function that rolls them,
+  `SiegeStartAllowed`, is called by nothing, so the pace of sieges is set by the patrol lock, the conquest gap and the spacing between openings.
 - Every stun gives the stun immunity, a summoned pet's too (it gave none, so a Theurgist's air pet could stun the same target again and again).
 - `BOT_RELEASE` and `BOT_RELEASE_WALK` log lines say, for each release of a world bot, which conditions held it at the frontier keep and why it walked.
 - The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).
