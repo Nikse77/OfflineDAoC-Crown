@@ -239,6 +239,13 @@ public static class AutonomousObjectiveAssignments
             // whose own movement/maintenance branch is delayed. No new timer.
             foreach (GameBot bot in roster.Where(BetweenTaskServiceExpired))
                 CompleteBetweenTaskServices(bot);
+            // Owner 2026-11-12: a level-50 bot made by the dashboard has trained nothing; it goes to its class trainer before its
+            // first objective (RvR, with the goal settings), not after its first two or three hours of it.
+            foreach (GameBot bot in roster.Where(candidate => NeedsFirstTraining(candidate)).ToArray())
+                if (TryBeginBetweenTaskServices(bot, forceTraining: true))
+                    DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments)).Info(
+                        $"AUTONOMOUS_FIRST_TRAINING bot=\"{bot.Name}\" id={bot.DatabaseID} class={bot.CharacterClass?.Name} level={bot.Level} " +
+                        $"realm={GlobalConstants.RealmToName(bot.Realm)}");
             roster = roster.Where(bot => !IsBetweenPveTasks(bot)).ToArray();
             // Group/warband deadlines belong to the coordinator, not individual
             // members' old allocation timestamps. Snapshot once per allocation pass.
@@ -698,7 +705,18 @@ public static class AutonomousObjectiveAssignments
 
     // Called only at a task boundary, never from loot handling. Entering this
     // durable phase commits to unloading even after the first slot is freed.
-    private static bool TryBeginBetweenTaskServices(GameBot bot)
+    /// <summary>
+    /// Whether a bot goes to its trainer before anything else: level 50 or more, no objective yet, not in a party, and spec
+    /// points to spend (a dashboard bot that has trained nothing). Pure.
+    /// </summary>
+    public static bool NeedsFirstTraining(int level, bool hasAssignment, bool inGroup, bool trainingPending, bool pointsToSpend) =>
+        level >= 50 && !hasAssignment && !inGroup && trainingPending && pointsToSpend;
+
+    public static bool NeedsFirstTraining(GameBot bot) => bot?.PersistentRecord != null &&
+        NeedsFirstTraining(bot.Level, !string.IsNullOrWhiteSpace(bot.PersistentRecord.ObjectiveAssignmentId), bot.Group != null,
+            bot.HasPendingAutonomousTraining, bot.HasSpendableAutonomousTrainingPoints);
+
+    private static bool TryBeginBetweenTaskServices(GameBot bot, bool forceTraining = false)
     {
         if (bot?.PersistentRecord == null || bot.Group != null)
             return false;
@@ -706,12 +724,15 @@ public static class AutonomousObjectiveAssignments
         // when completely full: otherwise the next task leaves loot on the ground.
         BetweenTaskPlan plan = RollBetweenTaskPlan(bot.HasSpendableAutonomousTrainingPoints,
             AutonomousBotEconomy.IsBackpackNearlyFull(bot), Random.Shared.NextDouble(), Random.Shared.NextDouble());
+        if (forceTraining && bot.HasSpendableAutonomousTrainingPoints)
+            plan = plan with { Train = true };
         // Services are only looked for while the inventory flag is set, and that flag came only with a nearly full bag: a bot
         // with pieces to tint (and a dye trip due) takes the inventory phase too, so that it reaches the capital dye merchants.
         bool dye = !plan.Unload && AutonomousBotDyeing.NeedsTrip(bot);
         if (dye)
             plan = plan with { Unload = true };
-        bool downtime = AutonomousTownDowntime.RollAtTaskBoundary(Random.Shared.NextDouble());
+        // The first visit to the trainer is not a break: no town idling on top of it.
+        bool downtime = !forceTraining && AutonomousTownDowntime.RollAtTaskBoundary(Random.Shared.NextDouble());
         if (!plan.Train && !plan.Unload && !downtime) return false;
         OfflineWorldBotRecord record = bot.PersistentRecord;
         record.ObjectiveKind = eAutonomousObjectiveKind.SoloPve.ToString();
