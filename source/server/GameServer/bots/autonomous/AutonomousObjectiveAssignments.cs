@@ -257,7 +257,6 @@ public static class AutonomousObjectiveAssignments
             GameBot[] expiredRvr = roster.Where(bot => Parse(bot.PersistentRecord.ObjectiveKind) == eAutonomousObjectiveKind.RvR &&
                                                        !string.IsNullOrWhiteSpace(bot.PersistentRecord.ObjectiveAssignmentId) &&
                                                        !groupOwned.Contains(bot) &&
-                                                       !AutonomousRvrEventLayer.IsForceCommitted($"rvr-{bot.DatabaseID}", GameLoop.GameLoopTime) &&
                                                        !HasActiveRvrTenure(bot.PersistentRecord, utcNow))
                 .ToArray();
             foreach (GameBot bot in expiredRvr)

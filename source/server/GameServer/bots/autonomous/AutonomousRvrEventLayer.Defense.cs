@@ -281,6 +281,8 @@ namespace DOL.GS
                     {
                         Force force = candidate.Force;
                         if (Participants(active, force.Realm).ContainsKey(force.GroupId)) continue;
+                        // Owner 2026-11-12: a bot on its own is never called as reinforcement either; only a group formed beforehand.
+                        if (!MayJoinEventAsForce(force.MemberCount)) continue;
                         if (ReleasedForces.ContainsKey(force.GroupId) ||
                             CarrierEvents.Values.Any(c => c.Participants.Values.Any(r => r.ContainsKey(force.GroupId)))) continue;
                         // Keep a deterministic 30% reserve of whole warbands;

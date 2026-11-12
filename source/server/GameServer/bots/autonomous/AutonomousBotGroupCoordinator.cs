@@ -223,7 +223,6 @@ public static partial class AutonomousBotGroupCoordinator
                     _nextBrokenSessionSweep = now + BrokenSessionSweepMilliseconds;
                     RemoveBrokenSessions();
                 }
-                FormSiegeParties();
                 TryFormGroups();
             }
         }
@@ -1877,9 +1876,6 @@ public static partial class AutonomousBotGroupCoordinator
         GameBot[] available = activeRoster
             .Where(bot => bot.IsAlive && !bot.IsTemporaryGroupHelper && !bot.IsPlayerLedGroup && bot.Group == null && bot.CurrentRegion != null &&
                           !AutonomousRealmRaid.IsReserved(bot) &&
-                          // siege recruits are merged into full parties by FormSiegeParties, not random warbands
-                          !(objectiveKind == eAutonomousObjectiveKind.RvR &&
-                            AutonomousRvrEventLayer.IsForceCommitted($"rvr-{bot.DatabaseID}", GameLoop.GameLoopTime)) &&
                           (objectiveKind != eAutonomousObjectiveKind.GroupPve ||
                            AutonomousBotGoalPolicy.GroupsAllowed(bot.Level) &&
                            CanRecruitPveMember(bot.IsOnStableMasterRoute, bot.IsReturningAfterRelease,

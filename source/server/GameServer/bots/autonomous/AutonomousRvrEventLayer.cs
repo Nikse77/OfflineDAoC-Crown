@@ -288,7 +288,7 @@ public static partial class AutonomousRvrEventLayer
     public static bool MayOpenAssault(Force force) =>
         force != null && force.MemberCount >= 4 && force.AverageLevel >= 50 && force.CanSupplySiege;
 
-    /// <summary>Owner 2026-11-12: a bot on its own takes no part in an assault (attack or third realm) or in a defense: only a group formed beforehand.</summary>
+    /// <summary>Owner 2026-11-12: a bot on its own takes no part in an assault (attack or third realm), a defense or a relic escort: only a group formed beforehand.</summary>
     public static bool MayJoinEventAsForce(int memberCount) => memberCount >= AutonomousRvrCoalition.MinimumGroupMembers;
 
     public const double RelicSiegeShare = 0.12;
@@ -1494,75 +1494,6 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
-    /// <summary>
-    /// Siege recruits who joined alone ("rvr-&lt;id&gt;" forces), per event and side, for the coordinator to merge into full
-    /// parties (owner 2026-10-07: attackers and defenders move as full groups). Marching: the army has left its muster
-    /// (or the battle is on), so smaller leftover parties are formed too.
-    /// </summary>
-    public sealed record SoloSiegeRoster(string EventId, eRealm Realm, bool Marching, long[] MemberIds);
-
-    public static List<SoloSiegeRoster> SoloSiegeRosters(long nowTick)
-    {
-        var result = new List<SoloSiegeRoster>();
-        lock (Sync)
-        {
-            foreach (ActiveEvent active in Events.Values.Where(entry => entry.ExpiresTick > nowTick))
-            {
-                bool marching = active.BattleStarted || active.Marching;
-                foreach ((eRealm realm, Dictionary<string, int> side) in new[]
-                         { (active.AttackerRealm, active.Attackers), (active.DefenderRealm, active.Defenders), (OtherRealm(active), active.ThirdRealm) })
-                {
-                    long[] solos = side.Keys.Where(force => force.StartsWith("rvr-", StringComparison.Ordinal))
-                        .Select(force => long.TryParse(force.AsSpan(4), out long id) ? id : 0).Where(id => id > 0).ToArray();
-                    if (solos.Length > 0) result.Add(new(active.TargetId, realm, marching, solos));
-                }
-            }
-            foreach (var entry in CarrierEvents.Where(entry => entry.Value.ExpiresTick > nowTick))
-                foreach ((eRealm realm, Dictionary<string, int> side) in entry.Value.Participants)
-                {
-                    long[] solos = side.Keys.Where(force => force.StartsWith("rvr-", StringComparison.Ordinal))
-                        .Select(force => long.TryParse(force.AsSpan(4), out long id) ? id : 0).Where(id => id > 0).ToArray();
-                    if (solos.Length > 0) result.Add(new(entry.Key, realm, true, solos));
-                }
-        }
-        return result;
-    }
-
-    /// <summary>
-    /// The coordinator formed a party from solo recruits of one event: their reservations become the party's (same cap),
-    /// and every per-bot record (travel, presence, muster) now names the party's force.
-    /// </summary>
-    public static bool MergeSoloForces(string eventId, eRealm realm, long[] memberIds, string partyForceId)
-    {
-        lock (Sync)
-        {
-            string[] solos = memberIds.Select(id => $"rvr-{id}").ToArray();
-            Dictionary<string, int> side = null;
-            if (Events.TryGetValue(eventId, out ActiveEvent active))
-                side = realm == active.AttackerRealm ? active.Attackers : realm == active.DefenderRealm ? active.Defenders : active.ThirdRealm;
-            else if (CarrierEvents.TryGetValue(eventId, out var carrier))
-                carrier.Participants.TryGetValue(realm, out side);
-            if (side == null || solos.Any(force => !side.ContainsKey(force))) return false;
-            foreach (string force in solos) side.Remove(force);
-            side[partyForceId] = solos.Length;
-            ReleasedForces.Remove(partyForceId);
-            if (active != null)
-            {
-                foreach (string force in solos) active.Slots.Remove(force);
-                var ids = memberIds.ToHashSet();
-                foreach (long id in active.Travel.Keys.Where(ids.Contains).ToArray())
-                    active.Travel[id] = active.Travel[id] with { Force = partyForceId };
-                foreach (long id in active.Present.Keys.Where(ids.Contains).ToArray())
-                    active.Present[id] = active.Present[id] with { Force = partyForceId };
-                foreach (long id in active.Mustered.Keys.Where(ids.Contains).ToArray())
-                    active.Mustered[id] = active.Mustered[id] with { Force = partyForceId };
-                foreach (long id in active.DefenseMustered.Keys.Where(ids.Contains).ToArray())
-                    active.DefenseMustered[id] = active.DefenseMustered[id] with { Force = partyForceId };
-            }
-            return true;
-        }
-    }
-
     public static long CarrierRemainingMilliseconds(string targetId, long nowTick)
     {
         lock (Sync)
@@ -1815,6 +1746,8 @@ public static partial class AutonomousRvrEventLayer
 
     private static bool TryJoinCarrier(LiveObjective carrier, Force force, long nowTick, double roll)
     {
+        // Owner 2026-11-12: a bot on its own never escorts or intercepts a relic either; only a group formed beforehand.
+        if (!MayJoinEventAsForce(force.MemberCount)) return false;
         string carrierId = carrier.Id;
         CarrierTargets[carrierId] = carrier;
         if (!CarrierEvents.TryGetValue(carrierId, out var active))
