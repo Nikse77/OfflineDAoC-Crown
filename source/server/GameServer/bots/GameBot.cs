@@ -1262,6 +1262,14 @@ namespace DOL.GS
             // (RVR_REGROUP_AT_BORDER_KEEP). Excluding it (build of 12:43) left it "walking back to the party" for good: 10
             // regroups stayed open, one for 27 minutes.
             WaitingAtFrontierKeep = frontierRelease && IsAutonomousWorldBot && rvrDuty && Group != null;
+            _releaseWalkLogged = false;
+            // Owner 2026-11-12: bots on the march to a keep were seen walking back alone, in a straight line, to where they fell. This line
+            // says, for each release of a world bot, which of the conditions that keep a frontier casualty at the keep held.
+            if (IsAutonomousWorldBot && log.IsInfoEnabled)
+                log.Info($"BOT_RELEASE bot={Name} id={DatabaseID} deathRegion={_deathRegionId} releaseRegion={releaseRegion} " +
+                         $"frontierRelease={frontierRelease} rvrDuty={rvrDuty} inGroup={Group != null} " +
+                         $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} returnToParty={returnToParty} " +
+                         $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
@@ -1500,10 +1508,20 @@ namespace DOL.GS
                 return true;
             }
 
+            if (IsAutonomousWorldBot && !_releaseWalkLogged && log.IsInfoEnabled)
+            {
+                _releaseWalkLogged = true;
+                log.Info($"BOT_RELEASE_WALK bot={Name} id={DatabaseID} region={CurrentRegionID} " +
+                         $"to={(leader?.IsAlive == true && leader.CurrentRegionID == CurrentRegionID ? "leader" : "deathLocation")} " +
+                         $"distance={(int)GetDistanceTo(destination)} rvrDuty={AutonomousObjectiveAssignments.Is(this, eAutonomousObjectiveKind.RvR)} " +
+                         $"inGroup={Group != null} waitingAtKeep={WaitingAtFrontierKeep}");
+            }
             WalkReturnStep(destination);
             MaybeExplainReturn("walk");
             return true;
         }
+
+        private bool _releaseWalkLogged;
 
         private void WalkReturnStep(Point3D destination)
         {
