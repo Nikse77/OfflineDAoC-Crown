@@ -134,7 +134,7 @@ namespace DOL.GS
             SetStatus(bot, $"Crossing toward {destination.ZoneName}", GoalText(),
                 $"Recovered from a disconnected capital interior through real zone connection {edge.Id}",
                 destination.MonsterName, destination.ZoneName, true);
-            Log.Warn($"AUTONOMOUS_CAPITAL_EGRESS_RECOVERY bot=\"{bot.Name}\" id={bot.DatabaseID} " +
+            Log.Info($"AUTONOMOUS_CAPITAL_EGRESS_RECOVERY bot=\"{bot.Name}\" id={bot.DatabaseID} " +
                      $"realm={GlobalConstants.RealmToName(bot.Realm)} edge={edge.Id} from={sourceRegion}:{sourceX},{sourceY},{sourceZ} " +
                      $"to={edge.TargetRegion}:{edge.TargetX},{edge.TargetY},{edge.TargetZ} " +
                      $"goal=\"{bot.PersistentRecord?.CurrentGoal}\"");

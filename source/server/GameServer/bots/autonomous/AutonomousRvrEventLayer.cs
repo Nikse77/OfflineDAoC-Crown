@@ -1760,7 +1760,7 @@ public static partial class AutonomousRvrEventLayer
                 foreach (var member in stalled)
                     active.Travel[member.Key] = member.Value with { ProgressTick = nowTick };
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-                if (log.IsWarnEnabled) log.Warn($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{reason}\"");
+                if (log.IsInfoEnabled) log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{reason}\"");
             }
         }
         foreach (var entry in CarrierEvents.Where(pair => pair.Value.ExpiresTick <= nowTick).ToArray())

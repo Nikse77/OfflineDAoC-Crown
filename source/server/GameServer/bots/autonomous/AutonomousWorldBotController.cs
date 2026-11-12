@@ -1860,7 +1860,7 @@ namespace DOL.GS
             // 2026-10-29: the veto above is the leader's view and read "none" for a party of seven that stood 30 minutes at its
             // camp with no kill after one failed ranged pull; the puller's own view and its pull state say what it waits for.
             string pullerLine = PullerStateText(directive);
-            Log.Warn($"AUTONOMOUS_GROUP_PULL_HOLD group={directive.GroupId} leader={bot.Name} puller={puller} phase={directive.Phase} " +
+            Log.Info($"AUTONOMOUS_GROUP_PULL_HOLD group={directive.GroupId} leader={bot.Name} puller={puller} phase={directive.Phase} " +
                      $"size={bot.Group?.MemberCount} heldSeconds={(now - _pullHoldSinceTick) / 1000} idleSeconds={idle} camp=\"{_camp?.Id}\" " +
                      $"position={bot.X},{bot.Y},{bot.Z} reasons=\"{veto}\" {pullerLine}");
         }
@@ -4521,7 +4521,7 @@ namespace DOL.GS
             _nextPlanTick = GameLoop.GameLoopTime + 2_500 + bot.ObjectID % 1_500;
             if (bot.PersistentRecord != null)
                 bot.PersistentRecord.CurrentCampId = string.Empty;
-            Log.Warn($"AUTONOMOUS_DEATH_ROUTE_REPLAN bot={bot.Name} id={bot.DatabaseID} " +
+            Log.Info($"AUTONOMOUS_DEATH_ROUTE_REPLAN bot={bot.Name} id={bot.DatabaseID} " +
                      $"level={bot.Level} realm={GlobalConstants.RealmToName(bot.Realm)} class=\"{bot.ClassName}\" deaths={deathCount} " +
                      $"failed_target=\"{failedTarget}\" new_max_con={MaximumTargetCon(groupSize)} " +
                      $"no_xp_death_streak={_recentSoloDeathsWithoutExperience} " +
@@ -5683,7 +5683,7 @@ namespace DOL.GS
 
             ClearZonePointQuarantine(bot, failedSourceRegion, failedSourceZone, failedTargetRegion);
 
-            Log.Warn($"AUTONOMOUS_ROUTE_POCKET_ESCAPE bot={bot.Name} id={bot.DatabaseID} " +
+            Log.Info($"AUTONOMOUS_ROUTE_POCKET_ESCAPE bot={bot.Name} id={bot.DatabaseID} " +
                      $"from={_lastTerminalRouteFailureRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
                      $"to={escapeRegion}:{(int)escape.X},{(int)escape.Y},{(int)escape.Z} " +
                      $"terminalFailures={_terminalRouteFailuresInPocket} combat={bot.InCombat} " +

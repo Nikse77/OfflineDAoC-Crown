@@ -165,7 +165,7 @@ namespace DOL.GS
                 trail.Since = now;
                 trail.Logged = false;
             }
-            Log.Warn($"AUTONOMOUS_GROUP_MEMBER_RECOVERED leader={leader.Name} member={member.Name} id={member.DatabaseID} " +
+            Log.Info($"AUTONOMOUS_GROUP_MEMBER_RECOVERED leader={leader.Name} member={member.Name} id={member.DatabaseID} " +
                      $"class=\"{member.ClassName}\" stalledSeconds={stalledSeconds} distance={distance:0} from={from} " +
                      $"to={member.X},{member.Y},{member.Z} leaderZone=\"{leader.CurrentZone?.Description}\"({leader.CurrentZone?.ID}) trail=\"{trailText}\"");
             return true;

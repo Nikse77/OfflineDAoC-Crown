@@ -1605,7 +1605,7 @@ public static partial class AutonomousBotGroupCoordinator
                     session.UnreachableSince.Remove(MemberKey(bot));
                     session.UnreachableRetried.Remove(MemberKey(bot));
                     session.Attendance.Reset();
-                    Log.Warn($"RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS group={session.Id} bot=\"{bot.Name}\" " +
+                    Log.Info($"RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS group={session.Id} bot=\"{bot.Name}\" " +
                              $"to={(int)rally.X},{(int)rally.Y},{(int)rally.Z} region={rallyRegion} " +
                              $"town=\"{session.RendezvousName}\" reason=\"{reason}\"");
                     return true;
@@ -2737,7 +2737,7 @@ public static partial class AutonomousBotGroupCoordinator
             member.TempProperties.SetProperty(StragglerRouteResetKey, true);
             if (member.MoveTo(new GameLocation($"{session.RendezvousName} rally", session.RendezvousRegion,
                     (int)rally.X, (int)rally.Y, (int)rally.Z)))
-                Log.Warn($"RVR_STRAGGLER_MOVED_TO_RENDEZVOUS group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} " +
+                Log.Info($"RVR_STRAGGLER_MOVED_TO_RENDEZVOUS group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} " +
                          $"distance={(int)distance} waitedSeconds={waited / 1000} to={(int)rally.X},{(int)rally.Y},{(int)rally.Z} " +
                          $"region={session.RendezvousRegion} taskBefore={taskBefore}");
         }
@@ -2750,7 +2750,7 @@ public static partial class AutonomousBotGroupCoordinator
             member.TempProperties.RemoveProperty(StragglerMovedAtKey);
             double away = member.CurrentRegionID == session.RendezvousRegion
                 ? Math.Sqrt(Math.Pow(member.X - session.Rendezvous.X, 2) + Math.Pow(member.Y - session.Rendezvous.Y, 2)) : double.MaxValue;
-            Log.Warn($"RVR_STRAGGLER_AFTER_MOVE group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} secondsAfter={(now - movedAt) / 1000} " +
+            Log.Info($"RVR_STRAGGLER_AFTER_MOVE group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} secondsAfter={(now - movedAt) / 1000} " +
                      $"distanceToRendezvous={(away == double.MaxValue ? -1 : (int)away)} region={member.CurrentRegionID} " +
                      $"at={member.X},{member.Y},{member.Z} moving={member.IsMoving} onStableRoute={member.IsOnStableMasterRoute} " +
                      $"task={DescribeMemberTask(member)}");
@@ -2776,7 +2776,7 @@ public static partial class AutonomousBotGroupCoordinator
         string route = member.movementComponent is NpcMovementComponent mover ? mover.DescribeRouteState() : "-";
         string heading = member.movementComponent is NpcMovementComponent { IsDestinationValid: true } moving
             ? $"{(int)moving.Destination.X},{(int)moving.Destination.Y},{(int)moving.Destination.Z}" : "none";
-        Log.Warn($"RVR_STRAGGLER_TRACE bot=\"{member.Name}\" id={member.DatabaseID} msAfter={since} at={member.X},{member.Y},{member.Z} " +
+        Log.Info($"RVR_STRAGGLER_TRACE bot=\"{member.Name}\" id={member.DatabaseID} msAfter={since} at={member.X},{member.Y},{member.Z} " +
                  $"moving={member.IsMoving} speed={member.CurrentSpeed} heading={heading} follow={member.movementComponent?.FollowTarget?.Name} " +
                  $"route={route} activity=\"{member.PersistentRecord?.Activity}\"");
     }
@@ -3578,7 +3578,7 @@ public static partial class AutonomousBotGroupCoordinator
     private static void LogNoShow(Session session, GameBot member, long now)
     {
         OfflineWorldBotRecord record = member.PersistentRecord;
-        Log.Warn("AUTONOMOUS_GROUP_NO_SHOW " + JsonSerializer.Serialize(new
+        Log.Info("AUTONOMOUS_GROUP_NO_SHOW " + JsonSerializer.Serialize(new
         {
             group = session.Id, bot = member.Name, id = member.DatabaseID, level = member.Level,
             className = member.ClassName, realm = GlobalConstants.RealmToName(member.Realm),

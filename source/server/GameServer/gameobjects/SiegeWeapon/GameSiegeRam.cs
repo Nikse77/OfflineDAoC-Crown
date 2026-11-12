@@ -171,7 +171,7 @@ namespace DOL.GS
 				// Owner 2026-11-01: diagnostics must never cost a shot, and the test fixtures run with no logger initialised.
 				try
 				{
-					Log.Warn($"SIEGE_RAM_CREW level={Level} name=\"{Name}\" riders={CurrentRiders.Length} crew={crew} " +
+					Log.Info($"SIEGE_RAM_CREW level={Level} name=\"{Name}\" riders={CurrentRiders.Length} crew={crew} " +
 					         $"crew_companions={probe.CrewCount} damage={damageAmount} reload_ms={GetReloadDelay} " +
 					         $"owner=\"{operatorPlayer?.Name ?? "null"}\" ram_realm={(int)Realm} " +
 					         $"leader_realm={(operatorPlayer != null ? (int)operatorPlayer.Realm : -1)} " +
