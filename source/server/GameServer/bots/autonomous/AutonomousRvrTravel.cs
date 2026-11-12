@@ -10,8 +10,7 @@ public static class AutonomousRvrTravel
 {
     public static bool TraverseFriendlyDoor(GameBot bot, Vector3 destination)
     {
-        if (!RealmWarObjective(bot) ||
-            bot.TempProperties.GetProperty<long>("RvrDoorPassUntil") > GameLoop.GameLoopTime) return false;
+        if (bot.TempProperties.GetProperty<long>("RvrDoorPassUntil") > GameLoop.GameLoopTime) return false;
         foreach (GameKeepDoor door in GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
                      .Where(keep => keep.Realm == bot.Realm).SelectMany(keep => keep.Doors.Values))
         {
@@ -28,10 +27,6 @@ public static class AutonomousRvrTravel
         }
         return false;
     }
-    // Frontier RvR and battleground bots both pass their realm's doors (battleground bots were left behind theirs).
-    private static bool RealmWarObjective(GameBot bot) =>
-        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) ||
-        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground);
 
     public static Vector3 ChooseWaypoint(GameBot bot, Vector3 destination)
     {

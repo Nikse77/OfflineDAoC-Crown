@@ -221,7 +221,7 @@ public class UT_FrontierTravelContracts
         finally { AutonomousRvrEventLayer.EndTarget(id,now+1); }
     }
     [Test]
-    public void FriendlyRvRDoorDoesNotGrantEnemyOrOrdinaryNpcAccess()
+    public void FriendlyDoorIsCrossedByEveryBotOfTheRealmAndNoOneElse()
     {
         var bot=(Traveler)RuntimeHelpers.GetUninitializedObject(typeof(Traveler));
         bot.Realm=eRealm.Midgard;
@@ -234,7 +234,7 @@ public class UT_FrontierTravelContracts
         Assert.That(Pathfinder.CanUseFriendlyKeepDoor(bot,door),Is.False);
         bot.Realm=eRealm.Midgard;
         bot.PersistentRecord.ObjectiveKind="SoloPve";
-        Assert.That(Pathfinder.CanUseFriendlyKeepDoor(bot,door),Is.False);
+        Assert.That(Pathfinder.CanUseFriendlyKeepDoor(bot,door),Is.True,"a bot without an RvR task must still be able to leave a keep of its realm");
         Assert.That(Pathfinder.CanUseFriendlyKeepDoor((GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC)),door),Is.False);
     }
     [Test]

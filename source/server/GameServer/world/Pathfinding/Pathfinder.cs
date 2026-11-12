@@ -286,13 +286,12 @@ namespace DOL.GS
         // A realm's portal keep is where its bots arrive in the frontier: every bot of that realm leaves through its door.
         // Run 22 (2026-10-18): 136 Hibernian bots without an RvR objective could not leave Hibernia's portal keep in
         // Odin's Gate (120 route give-ups, door 115000902 held 35 times).
+        // Owner 2026-11-12: a friendly door can always be crossed, as a player does. About 20 Midgard bots whose RvR task had
+        // just expired were shut inside Nottmoor Faste after it was retaken (108 route give-ups, door 113057702 held):
+        // the objective rule left them no way out, and every earlier exception (battleground, portal keep, transport) was
+        // the same bug found one keep at a time.
         public static bool CanUseFriendlyKeepDoor(GameNPC owner, GameKeepDoor door) =>
             owner is GameBot { IsAutonomousWorldBot: true, IsAlive: true } bot &&
-            (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) ||
-             BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) ||
-             door?.Component?.Keep?.IsPortalKeep == true ||
-             bot.TempProperties?.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey)
-                 ?.Passage?.Medallion == "home_necklace") &&
             door?.Component?.Keep != null && bot.Realm != eRealm.None && door.Realm == bot.Realm;
 
         private bool TryUsePathDoor()
