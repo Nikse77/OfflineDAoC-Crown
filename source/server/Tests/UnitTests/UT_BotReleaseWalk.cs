@@ -33,6 +33,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheEndOfAWaitAtTheKeepIsWrittenWithHowLongAndHowFarTheLeaderWas()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.PickupLogText("Wileishelm", 2761, 462_500, "pickup", 480),
+                    Is.EqualTo("RVR_RELEASED_MEMBER_PICKED_UP bot=\"Wileishelm\" id=2761 waitedSeconds=462 how=pickup leaderDistance=480"));
+                Assert.That(GameBot.PickupLogText("Astra", 2956, 0, "left-party", null), Does.EndWith("how=left-party leaderDistance=none"));
+                Assert.That(GameBot.PickupLogText("Astra", 2956, -5, "pickup", 10), Does.Contain("waitedSeconds=0"), "never a negative wait");
+            });
+        }
+
+        [Test]
         public void AnRvrCasualtyInAPartyWaitsAtTheKeepAndNeverCarriesTheReturnFlag()
         {
             Assert.Multiple(() =>

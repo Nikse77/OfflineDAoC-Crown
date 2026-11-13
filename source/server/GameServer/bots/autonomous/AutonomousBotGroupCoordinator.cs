@@ -3103,7 +3103,7 @@ public static partial class AutonomousBotGroupCoordinator
         if (member == null)
             return;
         bool wasWaiting = member.WaitingAtFrontierKeep;
-        member.CompleteFrontierPickup();
+        member.CompleteFrontierPickup("left-party");
         member.TempProperties.RemoveProperty("RvrEventForce");
         if (wasWaiting)
             Log.Info($"AUTONOMOUS_RVR_STATE_RESET bot=\"{member.Name}\" id={member.DatabaseID} " +

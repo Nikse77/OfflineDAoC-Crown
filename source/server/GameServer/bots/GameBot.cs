@@ -130,6 +130,7 @@ namespace DOL.GS
         /// directive - exactly the passes right after a wipe - and the released member then marched the frontier alone.
         /// </summary>
         public bool WaitingAtFrontierKeep { get; private set; }
+        private long _waitingAtKeepSinceTick;
         public BotSpec BotSpec { get; private set; }
         public eBotStance Stance { get; set; } = eBotStance.Auto;
         private int m_leftOverSpecPoints;
@@ -1275,6 +1276,7 @@ namespace DOL.GS
             // (RVR_REGROUP_AT_BORDER_KEEP). Excluding it (build of 12:43) left it "walking back to the party" for good: 10
             // regroups stayed open, one for 27 minutes.
             WaitingAtFrontierKeep = waitsAtKeep;
+            _waitingAtKeepSinceTick = waitsAtKeep ? GameLoop.GameLoopTime : 0;
             _releaseWalkLogged = false;
             // Owner 2026-11-12: bots on the march to a keep were seen walking back alone, in a straight line, to where they fell. This line
             // says, for each release of a world bot, which of the conditions that keep a frontier casualty at the keep held.
@@ -1431,7 +1433,24 @@ namespace DOL.GS
         /// The leader has come for this casualty (or the party is no longer on an RvR task): stop waiting at the keep and
         /// hand the journey back to the formation follow.
         /// </summary>
-        public void CompleteFrontierPickup() => WaitingAtFrontierKeep = false;
+        /// <param name="how">What ended the wait: "pickup" (the leader came), "duty-changed" or "left-party".</param>
+        public void CompleteFrontierPickup(string how = "pickup")
+        {
+            if (WaitingAtFrontierKeep && log.IsInfoEnabled)
+            {
+                // Owner 2026-11-13: "non ho ancora mai visto un capo tornare a prendere i membri": nothing said when a wait ended.
+                int? leaderDistance = Group?.LivingLeader is GameLiving leader && leader != this && leader.CurrentRegionID == CurrentRegionID
+                    ? (int)GetDistanceTo(leader) : null;
+                log.Info(PickupLogText(Name, DatabaseID, GameLoop.GameLoopTime - _waitingAtKeepSinceTick, how, leaderDistance));
+            }
+            WaitingAtFrontierKeep = false;
+            _waitingAtKeepSinceTick = 0;
+        }
+
+        /// <summary>The RVR_RELEASED_MEMBER_PICKED_UP line: who, how long it waited at the keep, what ended the wait and how far its leader was.</summary>
+        public static string PickupLogText(string name, long id, long waitedMilliseconds, string how, int? leaderDistance) =>
+            $"RVR_RELEASED_MEMBER_PICKED_UP bot=\"{name}\" id={id} waitedSeconds={Math.Max(0, waitedMilliseconds) / 1000} how={how} " +
+            $"leaderDistance={(leaderDistance.HasValue ? leaderDistance.Value.ToString() : "none")}";
 
         /// <summary>
         /// Owner 2026-11-02: a frontier casualty that is waiting at the portal keep must not walk anywhere on its own -

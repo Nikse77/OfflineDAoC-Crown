@@ -441,7 +441,7 @@ namespace DOL.GS
                                       bot.Group?.LivingLeader is GameBot partyLeader &&
                                       AutonomousObjectiveAssignments.KindFor(partyLeader) == eAutonomousObjectiveKind.RvR;
                 if (bot.WaitingAtFrontierKeep && !rvrPartyMember)
-                    bot.CompleteFrontierPickup();
+                    bot.CompleteFrontierPickup("duty-changed");
                 _frontierKeepGatheredSince = bot.WaitingAtFrontierKeep ? _frontierKeepGatheredSince : 0;
                 // Owner 2026-11-02: "IsReturningAfterRelease non c'entra con le dinamiche rvr". An RvR casualty is decided
                 // by the frontier wait and the distance from the leader, never by that generic return flag.
