@@ -5,6 +5,14 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**War map**
+- The realm war map shows only the keeps with a valid slot while the new frontiers are not loaded: Albion's seven (50-56),
+  Midgard's seven (75-81) and Hibernia's seven (100-106), each always on the same slot. The relic keeps are no longer sent: their
+  computed slot fell outside the page (Castle Myrddin was read as Bledmeer and overwrote its state, Dun Dagda and Dun Lamfhota
+  landed on the Agramon page), and the relics' owners already travel in the map's relic bytes. The keep counts follow the keeps
+  sent. The war map teleport is off (it landed in region 163), so the teleport request only refreshes the map. The server property
+  `warmap_map_of_to_nf` (default on) controls this and switches itself off when keeps exist in region 163.
+
 **Guilds of the gamebots**
 - The gamebots now found guilds of their own. When a party of exactly eight gamebots forms, all of one realm, level 20 or
   more and in no guild, the eight join a guild together: the realm's automatic guild with the fewest members that has eight

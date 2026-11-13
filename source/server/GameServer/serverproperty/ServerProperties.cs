@@ -1339,6 +1339,12 @@ namespace DOL.GS.ServerProperties
 		/// </summary>
 		[ServerProperty("pvp", "enable_warmapmgr", "Shall we enable the WarMap manager ?", false)]
 		public static bool ENABLE_WARMAPMGR;
+
+		/// <summary>
+		/// War map for the old frontiers
+		/// </summary>
+		[ServerProperty("pvp", "warmap_map_of_to_nf", "Send the war map only keeps with a valid slot (no relic keeps) and turn its teleport off. Switches itself off when keeps exist in the new frontiers (region 163).", true)]
+		public static bool WARMAP_MAP_OF_TO_NF;
 		
 		/// <summary>
 		/// Toggle con loss on PvP server type

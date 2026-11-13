@@ -127,6 +127,13 @@ namespace DOL.GS.PacketHandler
 
 		public override void SendWarmapUpdate(ICollection<IGameKeep> list)
 		{
+			bool slotsFiltered = WarmapSlots.IsFilterActive();
+			SendWarmapUpdate(slotsFiltered ? WarmapSlots.Sendable(list) : list, slotsFiltered);
+		}
+
+		/// <param name="slotsFiltered">The old frontiers are on the map: only keeps with a valid slot are in the list, and the teleport is off.</param>
+		private void SendWarmapUpdate(ICollection<IGameKeep> list, bool slotsFiltered)
+		{
 			if (m_gameClient.Player == null) return;
 
 			using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.WarMapClaimedKeeps)))
@@ -235,7 +242,11 @@ namespace DOL.GS.PacketHandler
 					}
 
 					//Teleport
-					if (m_gameClient.Account.PrivLevel > (int)ePrivLevel.Player)
+					if (slotsFiltered)
+					{
+						// The war map teleport lands in the new frontiers (region 163), which are not loaded.
+					}
+					else if (m_gameClient.Account.PrivLevel > (int)ePrivLevel.Player)
 					{
 						flag |= (byte)eRealmWarmapKeepFlags.Teleportable;
 					}

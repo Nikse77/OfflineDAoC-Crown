@@ -44,6 +44,10 @@ namespace DOL.GS.PacketHandler.Client.v168
 						client.Out.SendWarmapUpdate(GameServer.KeepManager.GetKeepsByRealmMap(client.Player.WarMapPage));
 						WarMapMgr.SendFightInfo(client);
 
+						// The teleport lands in the new frontiers; while only the old ones are loaded this is just a refresh.
+						if (WarmapSlots.IsFilterActive())
+							return;
+
 						if (client.Account.PrivLevel == (int)ePrivLevel.Player &&
 							(client.Player.InCombat || client.Player.CurrentRegionID != 163 || GameRelic.IsPlayerCarryingRelic(client.Player)))
 						{
