@@ -88,6 +88,9 @@ The newest version is first. The history of the original project, up to its rele
 - The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).
 - A bot on its own that releases in a frontier picks its next task from the keep, whatever its objective at that moment; it no longer walks to
   where it fell (Astra stood for good on the way). Between two RvR tasks the objective is not RvR, so 120 casualties in six hours still walked.
+- A party whose leader stands inside a keep of its realm (a keep just taken) regroups on safe ground just outside the main gate, not on the leader near the
+  lord: two parties stayed regrouping for one and two hours at Dun Crimthain and Caer Benowyc because the slots around the leader were not connected to its ground
+  (`AutonomousKeepRegroupPoint`). If no connected point is found the regroup stays on the leader as before.
 - A bot on its own takes no part in an assault, a defense or a relic escort (attack, third realm, defense, reinforcements): only a group formed
   beforehand does. The coordinator no longer forms parties of three or more from bots that answered a siege alone (`RVR_SIEGE_PARTY_FORMED`),
   since there are none.

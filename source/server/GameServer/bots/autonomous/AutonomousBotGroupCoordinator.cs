@@ -3366,6 +3366,13 @@ public static partial class AutonomousBotGroupCoordinator
                 session.Rendezvous = new Vector3(regroupLeader.X, regroupLeader.Y, regroupLeader.Z);
                 session.RendezvousRegion = regroupLeader.CurrentRegionID;
                 session.RendezvousName = $"its leader {regroupLeader.Name}";
+                // Owner 2026-11-12: a leader inside a keep of its realm (a keep just taken) does not hold the regroup there, near the lord:
+                // the slots around it were disconnected for hours. The point is safe ground outside the main gate.
+                if (AutonomousKeepRegroupPoint.TryFor(regroupLeader, out Vector3 outsideGate, out string keepName))
+                {
+                    session.Rendezvous = outsideGate;
+                    session.RendezvousName = $"the gate of {keepName}";
+                }
                 TryBuildRendezvousSlots(session, roster);
                 return;
             }
