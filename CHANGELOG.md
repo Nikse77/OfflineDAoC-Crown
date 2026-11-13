@@ -35,6 +35,10 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- Albion's first border keep point (Castle Sauvage) moved to 585093,474802,2600 (it was 585085,477504,2600): the point the 
+  warband staging rings and the release of the Albion gamebots are drawn around.
+- Every realm point of a PvP kill now comes with 100 copper, for the players and for the gamebots (a solo kill of an equal 
+  level 50 is 900 points, nine gold). The keep captures, the player-against-player kills and the quests pay no money.
 - A gamebot that dies before its RvR party has met up for the first time no longer waits at its keep for a leader who cannot fetch it: 
   it goes on to the rendezvous as it did when the party formed. Before, two such members held a party for twenty minutes at the 
   meetup (17 bots in 7 parties in half an hour). After the meetup nothing changes: the casualty waits and the leader fetches it. 
