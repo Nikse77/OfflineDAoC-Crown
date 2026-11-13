@@ -43,6 +43,12 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- The place where Midgard's gamebots log in, wait and are reborn at Svasud Faste (the point in front of the gate) moved to 
+  766979,667458,5736 (it was 766219,667345,5736), 768 units away. The fan around it is on floor the navmesh accepts: 120 of 120 sample places.
+- A new line of the log, `RVR_RELEASED_MEMBER_PICKED_UP`, says when the wait of a released member at its keep ends: how long it waited, 
+  what ended it (the leader came, the party stopped being an RvR one, the bot left the party) and how far the leader was.
+- Nothing about a companion reaches the owner's combat log any more: what the companion hits and with what, what hits it, its critical 
+  hits, damage over time, damage adds and shields. The pets of the player keep their messages.
 - A gamebot reborn in a frontier no longer appears on the one coordinate of the gate: each stands at a place of its own in the open 
   ground in front of it (the fan the login and the waiting parties use, checked on the navmesh; the gate itself when none fits). 
   Checked on the installed navmesh at the nine gates: 120 of 120 sample places for seven of them, 115 for Hibernia in Odin's Gate, 83 for Hibernia in Hadrian's Wall.

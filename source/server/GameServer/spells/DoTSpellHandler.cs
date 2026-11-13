@@ -76,7 +76,7 @@ namespace DOL.GS.Spells
 
             if (m_caster is GamePlayer)
                 player = m_caster as GamePlayer;
-            else if (m_caster is GameNPC npc && npc.Brain is IControlledBrain brain)
+            else if (m_caster is GameNPC npc && npc.Brain is IControlledBrain brain && !CompanionCombatLog.IsCompanionOrItsPet(npc))
                 player = brain.GetPlayerOwner();
 
             if (player == null)

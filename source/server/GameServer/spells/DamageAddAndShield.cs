@@ -28,7 +28,8 @@ namespace DOL.GS.Spells
 
             if (ad.Attacker is GameNPC npcAttacker && npcAttacker.Brain is IControlledBrain brain)
             {
-                GamePlayer owner = brain.GetPlayerOwner();
+                // Owner 2026-11-13: nothing about a companion in the owner's log.
+                GamePlayer owner = CompanionCombatLog.IsCompanionOrItsPet(npcAttacker) ? null : brain.GetPlayerOwner();
 
                 if (owner != null)
                     MessageToLiving(owner, string.Format(LanguageMgr.GetTranslation(owner.Client, "DamageAddAndShield.EventHandlerDA.YourHitFor"), ad.Attacker.Name, target.GetName(0, false), ad.Damage), eChatType.CT_Spell);
@@ -74,7 +75,7 @@ namespace DOL.GS.Spells
                 MessageToLiving(attacker, string.Format(LanguageMgr.GetTranslation(playerAttacker.Client, "DamageAddAndShield.EventHandlerDS.YouHitFor"), target.GetName(0, false), ad.Damage), eChatType.CT_Spell);
             else if (attacker is GameNPC attackerNpc && attackerNpc.Brain is IControlledBrain brain)
             {
-                GamePlayer owner = brain.GetPlayerOwner();
+                GamePlayer owner = CompanionCombatLog.IsCompanionOrItsPet(attackerNpc) ? null : brain.GetPlayerOwner();
 
                 if (owner != null)
                     MessageToLiving(owner, string.Format(LanguageMgr.GetTranslation(owner.Client, "DamageAddAndShield.EventHandlerDS.YourHitFor"), ad.Attacker.Name, target.GetName(0, false), ad.Damage ), eChatType.CT_Spell);

@@ -2622,7 +2622,8 @@ namespace DOL.GS.Spells
 			if (Caster is GamePlayer playerCaster)
 				playerCaster.MessageToSelf(message, type);
 			else if (Caster is GameNPC npcCaster && npcCaster.Brain is IControlledBrain npcCasterBrain
-					 && (type is eChatType.CT_YouHit or eChatType.CT_SpellResisted or eChatType.CT_Spell))
+					 && (type is eChatType.CT_YouHit or eChatType.CT_SpellResisted or eChatType.CT_Spell)
+					 && !CompanionCombatLog.IsCompanionOrItsPet(npcCaster))
 			{
 				GamePlayer playerOwner = npcCasterBrain.GetPlayerOwner();
 				playerOwner?.MessageToSelf(message, type);
