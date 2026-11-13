@@ -1415,6 +1415,11 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>Diagnostics: where an assigned member was last seen moving (region 0 = it never reported). Pure.</summary>
+    /// <summary>The reason of an RVR_RALLY_DELAY line: members on their way, or released members waiting at the keep for their leader.</summary>
+    public static string RallyDelayReason(IEnumerable<long> memberIds, bool waitingAtKeep) => waitingAtKeep
+        ? $"Released members {string.Join(",", memberIds)} wait at the frontier keep for their leader; retaining siege assignment"
+        : $"Assigned members {string.Join(",", memberIds)} made no approach progress for eight minutes; retaining siege assignment";
+
     public static string DescribeTravel(long memberId, (string Force, long ProgressTick, double BestDistance, Vector3 Position, ushort Region) travel) =>
         travel.Region == 0 ? $"{memberId}:never-reported" :
         $"{memberId}:r{travel.Region}@{(int)travel.Position.X},{(int)travel.Position.Y} best={(double.IsInfinity(travel.BestDistance) ? "none" : ((int)travel.BestDistance).ToString())}";
@@ -1676,12 +1681,19 @@ public static partial class AutonomousRvrEventLayer
             {
                 // Missing members remain assigned so they can reinforce the
                 // deadline-started battle. Keep bounded diagnostics, not eviction.
-                string reason = $"Assigned members {string.Join(",", stalled.Select(pair => pair.Key))} made no approach progress for eight minutes; retaining siege assignment";
-                string positions = string.Join(" ", stalled.Select(pair => DescribeTravel(pair.Key, pair.Value)));
+                // Owner 2026-11-13: a released member that waits at its keep for the leader makes no progress either, and its last
+                // report is from before it died; it is told apart, with where it stands now.
+                var waiting = stalled.Where(pair => AutonomousBotRegistry.TryGet(pair.Key, out GameBot bot) && bot.WaitingAtFrontierKeep).ToArray();
+                var travelling = stalled.Except(waiting).ToArray();
                 foreach (var member in stalled)
                     active.Travel[member.Key] = member.Value with { ProgressTick = nowTick };
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-                if (log.IsInfoEnabled) log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{reason}\" where=\"{positions}\"");
+                if (travelling.Length > 0 && log.IsInfoEnabled)
+                    log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{RallyDelayReason(travelling.Select(pair => pair.Key), false)}\" " +
+                             $"where=\"{string.Join(" ", travelling.Select(pair => DescribeTravel(pair.Key, pair.Value)))}\"");
+                if (waiting.Length > 0 && log.IsInfoEnabled)
+                    log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{RallyDelayReason(waiting.Select(pair => pair.Key), true)}\" " +
+                             $"where=\"{string.Join(" ", waiting.Select(pair => DescribeTravel(pair.Key, AutonomousBotRegistry.TryGet(pair.Key, out GameBot bot) ? pair.Value with { Position = new(bot.X, bot.Y, bot.Z), Region = bot.CurrentRegionID } : pair.Value)))}\"");
             }
             foreach (var active in Events.Values.Where(entry => !entry.BattleStarted && !entry.Marching && nowTick >= entry.NextMusterStatusTick).ToArray())
             {

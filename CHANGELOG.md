@@ -35,6 +35,8 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- The `RVR_RALLY_DELAY` line of the log tells the released members that wait at their keep for the leader from the ones that made no 
+  progress on the road, and gives where they stand now (it used to repeat, every eight minutes, the position they had before they died).
 - The place where Albion's gamebots log in, wait and are reborn at Castle Sauvage (the point in front of the gate) moved to
   585093,474802,2600 (it was 585685,475450,2602). They are still spread 30 to 650 units out and 400 to the sides.
 - Every realm point of a PvP kill now comes with 100 copper, for the players and for the gamebots (a solo kill of an equal 
