@@ -21,6 +21,11 @@ public static class AutonomousBotRealmPointRewards
     public static bool IsEligibleVictim(GameNPC npc) =>
         npc is GameBot { IsAutonomousWorldBot: true, IsTemporaryGroupHelper: false };
 
+    /// <summary>Owner 2026-11-13: every realm point earned in a PvP kill comes with this much money (100 copper: a solo kill of an equal level 50 is about nine gold).</summary>
+    public const long CopperPerRealmPoint = 100;
+
+    public static long CopperFor(int realmPoints) => Math.Max(0, realmPoints) * CopperPerRealmPoint;
+
     public static int GetPlayerEquivalentRealmPointValue(byte level, int realmLevel)
     {
         // This is the pre-1.81 player formula used by GamePlayer.RealmPointsValue.
@@ -200,7 +205,10 @@ public static class AutonomousBotRealmPointRewards
                         groupContributorCount, damagePercent, applyRankAdjustment);
 
                     if (realmPointsEarned > 0)
+                    {
                         player.GainRealmPoints(realmPointsEarned, true);
+                        player.AddMoney(CopperFor(realmPointsEarned), "You also receive {0} for the realm points.");
+                    }
                 }
                 else
                 {
@@ -236,7 +244,11 @@ public static class AutonomousBotRealmPointRewards
             int points = CalculateRealmPointReward(victimRealmPointValue, victimRealmLevel,
                 GetPlayerEquivalentRealmPointValue(bot.Level, bot.RealmLevel), bot.RealmLevel,
                 groupCount, groupCount, Math.Min(1.0, groupDamage / totalDamage), true);
-            if (points > 0) bot.GainRealmPoints(points, true);
+            if (points > 0)
+            {
+                bot.GainRealmPoints(points, true);
+                AutonomousBotEconomy.AddMoney(bot.DatabaseID, CopperFor(points));
+            }
         }
     }
 
