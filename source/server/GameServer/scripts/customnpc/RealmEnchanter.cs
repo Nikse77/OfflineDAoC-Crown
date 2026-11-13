@@ -9,10 +9,13 @@ namespace DOL.GS
     /// Owner 2026-11-10: puts a proc on a weapon or a reactive effect on a piece of armour (or a shield) for one gold. The player
     /// drops the item on the Enchanter, which lists the effects it knows for that kind of item, then whispers the name of one.
     /// A weapon takes offensive procs (cast when it hits), armour takes reactive ones (cast when its wearer is struck in melee).
-    /// Never a charge: only the two proc places of the item (ProcSpellID, ProcSpellID1) are used. The effects are the ones the
+    /// A proc never takes a charge: only the two proc places of the item (ProcSpellID, ProcSpellID1) are used. The effects are the ones the
     /// world's own items use, and (owner 2026-11-10) the ones of its bosses; never a pet's. The first free place is filled; when both are taken the
     /// first is replaced. The item is changed in place when it is unique, otherwise it becomes a unique copy, so other pieces of
     /// the same model do not change.
+    /// Owner 2026-11-13: it also sets a charged effect (the item's own two charge places, SpellID and SpellID1, used with the right
+    /// click): ten effects the world's items already carry, <see cref="ChargesPerPurchase"/> charges each, one gold. The first free
+    /// charge place is filled; when both are taken the first is replaced.
     /// </summary>
     public class RealmEnchanter : GameNPC
     {
@@ -71,6 +74,38 @@ namespace DOL.GS
             new("boss scorcher", 61059, "80 heat damage to everyone around the attacker"),
         ];
 
+        /// <summary>
+        /// Owner 2026-11-13: the chance, per blow, that an effect set by the Enchanter goes off. The item's ProcChance is a byte the
+        /// server reads as 10 when it is zero; for a weapon the server multiplies it by speed / 3.5, so the byte is scaled to land on this.
+        /// </summary>
+        public const double ProcPercent = 17;
+
+        /// <summary>The ProcChance the item gets so that its Enchanter effects go off <see cref="ProcPercent"/> percent of the time.</summary>
+        public static byte ProcChanceFor(Kind kind, int speedAbs) => kind == Kind.Weapon && speedAbs > 0
+            ? (byte)Math.Clamp((int)Math.Round(ProcPercent * 35.0 / speedAbs, MidpointRounding.AwayFromZero), 1, 255)
+            : (byte)ProcPercent;
+
+        /// <summary>Owner 2026-11-13: how many charges one purchase gives.</summary>
+        public const int ChargesPerPurchase = 50;
+
+        /// <summary>
+        /// Charged effects, for weapons, armour and shields alike. The spells are the ones of the world's charged items (the strongest of
+        /// each kind that lasts twenty minutes, or ten for acuity, which has no stronger one that lasts longer).
+        /// </summary>
+        public static readonly Effect[] ChargedEffects =
+        [
+            new("magic shield", 2665, "+75 base armor factor for 20 minutes (3 second cast)"),
+            new("acuity 75", 31130, "+75 acuity for 10 minutes"),
+            new("dex/qui 63", 31132, "+63 dexterity and quickness for 20 minutes"),
+            new("str/con 75", 3537, "+75 strength and constitution for 20 minutes (3 second cast)"),
+            new("combat speed", 31022, "increases your combat speed by 17% for 20 minutes (3 second cast)"),
+            new("power regen", 31034, "+4 power regeneration for 20 minutes (3 second cast)"),
+            new("endurance regen", 31030, "+4 endurance regeneration for 20 minutes (3 second cast)"),
+            new("heal 254", 33033, "heals you for 254 (3 second cast)"),
+            new("power restore", 33034, "restores 120 power"),
+            new("endurance restore", 33100, "restores 100 endurance (3 second cast)"),
+        ];
+
         private const string ItemKey = "RealmEnchanter.item";
 
         public static long Price => Money.GetMoney(0, 0, 1, 0, 0);
@@ -97,8 +132,9 @@ namespace DOL.GS
 
             TurnTo(player, 500);
             Say(player, "Give me a weapon, a piece of armor or a shield and I will set an effect on it, one gold each.\n\n" +
-                        "A weapon takes an effect that strikes when it hits; armor and shields take one that answers when you are struck. " +
-                        "An item holds two; with both taken, the new one replaces the first.\n\n" +
+                        $"A weapon takes an effect that strikes when it hits; armor and shields take one that answers when you are struck; each goes off {ProcPercent}% of the time. " +
+                        $"I also set charged effects, {ChargesPerPurchase} charges each, that you use with the right click. " +
+                        "An item holds two of each kind; with both taken, the new one replaces the first.\n\n" +
                         "Put the item in your backpack, then drop it on me.");
             return true;
         }
@@ -125,9 +161,11 @@ namespace DOL.GS
             Effect[] effects = EffectsFor(kind);
             string list = string.Join("\n", effects.Where(effect => !IsBoss(effect)).Select(effect => $"[{effect.Name}] - {effect.Text}"));
             string boss = string.Join("\n", effects.Where(IsBoss).Select(effect => $"[{effect.Name}] - {effect.Text}"));
+            string charged = string.Join("\n", ChargedEffects.Select(effect => $"[{effect.Name}] - {effect.Text}"));
             Say(player, $"{item.Name}: which effect?\n\n{list}" +
                         (boss.Length > 0 ? $"\n\nBOSS EFFECTS - the strikes of the world's bosses, far stronger than the ones above:\n{boss}" : string.Empty) +
-                        "\n\n[remove] - clears both places, free.");
+                        $"\n\nCHARGED EFFECTS - {ChargesPerPurchase} charges each, used with the right click:\n{charged}" +
+                        "\n\n[remove] - clears both effect places, free.\n[remove charges] - clears both charged places, free.");
             return true;
         }
 
@@ -148,6 +186,12 @@ namespace DOL.GS
             string text = (str ?? string.Empty).Trim().ToLowerInvariant();
             if (text == "remove")
                 return Apply(player, item, null, free: true);
+            if (text == "remove charges")
+                return ApplyCharged(player, item, null, free: true);
+
+            Effect chargedEffect = ChargedEffects.FirstOrDefault(candidate => candidate.Name == text);
+            if (chargedEffect != null)
+                return ApplyCharged(player, item, chargedEffect, free: false);
 
             Effect effect = EffectsFor(kind).FirstOrDefault(candidate => candidate.Name == text);
             if (effect == null)
@@ -180,12 +224,6 @@ namespace DOL.GS
                 return false;
             }
 
-            if (!free && !player.RemoveMoney(Price))
-            {
-                Say(player, "That costs one gold, and you do not have it.");
-                return false;
-            }
-
             int proc = item.ProcSpellID, proc1 = item.ProcSpellID1;
             if (effect == null)
                 proc = proc1 = 0;
@@ -194,10 +232,67 @@ namespace DOL.GS
             else
                 proc1 = effect.SpellId;
 
+            byte chance = effect == null ? (byte)0 : ProcChanceFor(KindOf(item.Object_Type), item.SPD_ABS);
+            if (!Commit(player, item, free || effect == null,
+                    unique => { unique.ProcSpellID = proc; unique.ProcSpellID1 = proc1; unique.ProcChance = chance; }, _ => { }))
+                return false;
+
+            Say(player, effect == null ? "Cleared." : IsBoss(effect) ? $"Done, a boss effect: {effect.Text}." : $"Done: {effect.Text}.");
+            return true;
+        }
+
+        /// <summary>Sets a charged effect (or clears both charged places when <paramref name="effect"/> is null).</summary>
+        private bool ApplyCharged(GamePlayer player, DbInventoryItem item, Effect effect, bool free)
+        {
+            if (effect != null && (item.SpellID == effect.SpellId || item.SpellID1 == effect.SpellId))
+            {
+                Say(player, "It already has that effect.");
+                return false;
+            }
+
+            ChargePlaces places = PlacesFor(item.SpellID, item.MaxCharges, item.Charges, item.SpellID1, item.MaxCharges1, item.Charges1, effect);
+            if (!Commit(player, item, free || effect == null,
+                    unique =>
+                    {
+                        unique.SpellID = places.Spell; unique.MaxCharges = places.Max; unique.Charges = places.Charges;
+                        unique.SpellID1 = places.Spell1; unique.MaxCharges1 = places.Max1; unique.Charges1 = places.Charges1;
+                    },
+                    target => { target.Charges = places.Charges; target.Charges1 = places.Charges1; }))
+                return false;
+
+            Say(player, effect == null ? "Charges cleared." : $"Done, {ChargesPerPurchase} charges: {effect.Text}.");
+            return true;
+        }
+
+        /// <summary>The two charge places of an item: spell, most charges and charges left of each.</summary>
+        public readonly record struct ChargePlaces(int Spell, int Max, int Charges, int Spell1, int Max1, int Charges1);
+
+        /// <summary>
+        /// The charge places after the change: <paramref name="effect"/> takes the first free one (else replaces the first) with
+        /// <see cref="ChargesPerPurchase"/> charges; null clears both. Pure.
+        /// </summary>
+        public static ChargePlaces PlacesFor(int spell, int max, int charges, int spell1, int max1, int charges1, Effect effect)
+        {
+            if (effect == null)
+                return new(0, 0, 0, 0, 0, 0);
+            return PlaceFor(spell, spell1) == 0
+                ? new(effect.SpellId, ChargesPerPurchase, ChargesPerPurchase, spell1, max1, charges1)
+                : new(spell, max, charges, effect.SpellId, ChargesPerPurchase, ChargesPerPurchase);
+        }
+
+        /// <summary>Charges the price (unless <paramref name="free"/>) and writes the change on the item: in place when it is unique, on a unique copy otherwise.</summary>
+        private bool Commit(GamePlayer player, DbInventoryItem item, bool free, Action<DbItemUnique> editTemplate, Action<DbInventoryItem> editItem)
+        {
+            if (!free && !player.RemoveMoney(Price))
+            {
+                Say(player, "That costs one gold, and you do not have it.");
+                return false;
+            }
+
             if (item.Template is DbItemUnique unique)
             {
-                unique.ProcSpellID = proc;
-                unique.ProcSpellID1 = proc1;
+                editTemplate(unique);
+                editItem(item);
                 GameServer.Database.SaveObject(unique);
                 player.Out.SendInventorySlotsUpdate([(eInventorySlot)item.SlotPosition]);
             }
@@ -205,8 +300,10 @@ namespace DOL.GS
             {
                 // A model shared with other pieces: the player gets a unique copy of this one.
                 eInventorySlot slot = (eInventorySlot)item.SlotPosition;
-                var copy = new DbItemUnique(item.Template) { ProcSpellID = proc, ProcSpellID1 = proc1 };
+                var copy = new DbItemUnique(item.Template);
+                editTemplate(copy);
                 DbInventoryItem replacement = GameInventoryItem.Create(copy as DbItemTemplate);
+                editItem(replacement);
                 replacement.Condition = item.Condition;
                 replacement.Durability = item.Durability;
                 replacement.Color = item.Color;
@@ -227,7 +324,6 @@ namespace DOL.GS
 
             if (!free)
                 player.Out.SendUpdateMoney();
-            Say(player, effect == null ? "Cleared." : IsBoss(effect) ? $"Done, a boss effect: {effect.Text}." : $"Done: {effect.Text}.");
             return true;
         }
 

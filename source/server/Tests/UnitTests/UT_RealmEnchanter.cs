@@ -28,6 +28,61 @@ namespace DOL.UnitTests.Gameserver
         }
 
         [Test]
+        public void ChargedEffects_AreTheTenTheOwnerChoseWithFiftyCharges()
+        {
+            Assert.That(RealmEnchanter.ChargesPerPurchase, Is.EqualTo(50));
+            Assert.That(RealmEnchanter.ChargedEffects.Select(e => e.Name), Is.EqualTo(new[]
+            {
+                "magic shield", "acuity 75", "dex/qui 63", "str/con 75", "combat speed", "power regen", "endurance regen",
+                "heal 254", "power restore", "endurance restore",
+            }));
+            Assert.That(RealmEnchanter.ChargedEffects.Select(e => e.SpellId), Is.EqualTo(new[]
+                { 2665, 31130, 31132, 3537, 31022, 31034, 31030, 33033, 33034, 33100 }));
+        }
+
+        [Test]
+        public void ChargedEffects_NeverShareANameWithAProcOfWeaponsOrArmour()
+        {
+            var charged = RealmEnchanter.ChargedEffects.Select(e => e.Name).ToArray();
+            Assert.That(charged.Distinct().Count(), Is.EqualTo(charged.Length));
+            foreach (RealmEnchanter.Effect[] procs in new[] { RealmEnchanter.WeaponEffects, RealmEnchanter.ArmorEffects })
+                Assert.That(procs.Select(e => e.Name).Intersect(charged), Is.Empty);
+        }
+
+        [Test]
+        public void PlacesFor_FillsTheFirstFreeChargePlaceElseReplacesTheFirstAndClears()
+        {
+            RealmEnchanter.Effect speed = RealmEnchanter.ChargedEffects.First(e => e.Name == "combat speed");
+            RealmEnchanter.Effect heal = RealmEnchanter.ChargedEffects.First(e => e.Name == "heal 254");
+            RealmEnchanter.Effect acuity = RealmEnchanter.ChargedEffects.First(e => e.Name == "acuity 75");
+
+            var empty = RealmEnchanter.PlacesFor(0, 0, 0, 0, 0, 0, speed);
+            Assert.That(empty, Is.EqualTo(new RealmEnchanter.ChargePlaces(31022, 50, 50, 0, 0, 0)), "the first place, fifty charges");
+
+            var one = RealmEnchanter.PlacesFor(31022, 50, 12, 0, 0, 0, heal);
+            Assert.That(one, Is.EqualTo(new RealmEnchanter.ChargePlaces(31022, 50, 12, 33033, 50, 50)), "the second place; the first keeps its charges");
+
+            var both = RealmEnchanter.PlacesFor(31022, 50, 12, 33033, 50, 7, acuity);
+            Assert.That(both, Is.EqualTo(new RealmEnchanter.ChargePlaces(31130, 50, 50, 33033, 50, 7)), "both taken: the first is replaced");
+
+            Assert.That(RealmEnchanter.PlacesFor(31022, 50, 12, 33033, 50, 7, null), Is.EqualTo(new RealmEnchanter.ChargePlaces(0, 0, 0, 0, 0, 0)), "clears both");
+        }
+
+        [Test]
+        public void ProcChanceFor_LandsOnSeventeenPercentWhateverTheWeaponSpeed()
+        {
+            Assert.That(RealmEnchanter.ProcPercent, Is.EqualTo(17));
+            Assert.That(RealmEnchanter.ProcChanceFor(RealmEnchanter.Kind.Armor, 0), Is.EqualTo(17), "armour and shields: the byte is the percent");
+            Assert.That(RealmEnchanter.ProcChanceFor(RealmEnchanter.Kind.Weapon, 35), Is.EqualTo(17), "a 3.5 weapon: the byte is the percent");
+            for (int speed = 20; speed <= 70; speed += 5)
+            {
+                // GameLiving.CheckWeaponMagicalEffect: byte * (speed / 3.5) percent.
+                double effective = RealmEnchanter.ProcChanceFor(RealmEnchanter.Kind.Weapon, speed) * (speed / 35.0);
+                Assert.That(effective, Is.EqualTo(17).Within(1.0), $"speed {speed / 10.0}");
+            }
+        }
+
+        [Test]
         public void PlaceFor_FillsFirstFreeThenReplacesFirst()
         {
             Assert.That(RealmEnchanter.PlaceFor(0, 0), Is.EqualTo(0));

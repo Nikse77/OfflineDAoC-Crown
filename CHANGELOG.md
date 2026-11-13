@@ -13,6 +13,13 @@ The newest version is first. The history of the original project, up to its rele
   sent. The war map teleport is off (it landed in region 163), so the teleport request only refreshes the map. The server property
   `warmap_map_of_to_nf` (default on) controls this and switches itself off when keeps exist in region 163.
 
+**Realm Enchanter**
+- Besides the effects that go off on a blow, it now sets charged effects (used with the right click) on weapons, armour and shields: 
+  magic shield, acuity 75, dex/qui 63, str/con 75, combat speed, power regen, endurance regen, heal 254, power restore and endurance 
+  restore, all effects the world's own items carry. 50 charges each, one gold; two charge places per item, kept apart from the two effect places. 
+  `remove charges` clears them.
+- The effects it sets go off 17% of the time per blow (a weapon's chance is scaled by its speed; before, the server's default of 10%).
+
 **Hibernia services**
 - Tir na nOg now has a Master of Looks (weapon models) and a Reskin NPC (armour and melee-weapon skins) after the Sentinel, as Camelot
   and Jordheim have. They are added to an existing world with `tools/claude-version/add_hibernia_reskin_npcs.py` (server stopped;
@@ -35,6 +42,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- A gamebot reborn in a frontier no longer appears on the one coordinate of the gate: each stands at a place of its own in the open 
+  ground in front of it (the fan the login and the waiting parties use, checked on the navmesh; the gate itself when none fits). 
+  Checked on the installed navmesh at the nine gates: 120 of 120 sample places for seven of them, 115 for Hibernia in Odin's Gate, 83 for Hibernia in Hadrian's Wall.
 - A party member whose leader is across a zone border, between 600 and 2,500 units away, no longer stands at the edge of its zone 
   until it is moved to the leader (420 of the 423 stalls between two zones of one day were in that band): it plans the crossing 
   itself, as it already did beyond 2,500 units.
