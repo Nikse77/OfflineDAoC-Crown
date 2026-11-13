@@ -67,6 +67,14 @@ namespace DOL.GS
         private static long _standAtAim, _standAtOldAim;
         public const short SlowLeaderSpeed = 100;
 
+        /// <summary>
+        /// The follow of the movement service walks over a zone border only up to <see cref="BorderWalkDistance"/> from the
+        /// leader, and only to a slot in the follower's own zone; in every other case across a border the follower must plan the
+        /// crossing itself. Pure.
+        /// </summary>
+        public static bool MustPlanBorderCrossing(bool slotInOwnZone, bool leaderInOwnZone, double distanceToLeader) =>
+            !slotInOwnZone && !leaderInOwnZone && distanceToLeader > BorderWalkDistance;
+
         public static void NoteBorderFollow(bool walkedOver)
         {
             Interlocked.Increment(ref _borderFollow);

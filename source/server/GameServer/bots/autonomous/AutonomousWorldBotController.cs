@@ -2027,6 +2027,21 @@ namespace DOL.GS
 
         private long _nextFollowRepath;
 
+        /// <summary>
+        /// Owner 2026-11-13: the formation follow of the movement service cannot cross a zone border farther than
+        /// AutonomousGroupFormationFollow.BorderWalkDistance (paths are planned inside one zone and an autonomous bot pauses on a
+        /// destination in another), and the AI turn used to leave every follower within FormationFollowReach to it: 420 of the 423
+        /// stalls between two zones of 2026-11-13 stood between 600 and 2,500 units from the leader. Such a follower plans the
+        /// crossing itself (IssuePath).
+        /// </summary>
+        private static bool MustPlanBorderCrossing(GameBot bot, GameBot leader, Vector3 formation)
+        {
+            Zone own = bot.CurrentZone;
+            return AutonomousGroupFormationFollow.MustPlanBorderCrossing(
+                bot.CurrentRegion?.GetZone((int)formation.X, (int)formation.Y) == own,
+                leader.CurrentZone == own, bot.GetDistanceTo(leader));
+        }
+
         private bool FollowDynamicGroupLeader(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
         {
             GameBot leader = directive.Leader;
@@ -2143,7 +2158,8 @@ namespace DOL.GS
                     bot.StopMoving();
                 }
             }
-            else if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), formation) < FormationFollowReach * FormationFollowReach)
+            else if (!MustPlanBorderCrossing(bot, leader, formation) &&
+                     Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), formation) < FormationFollowReach * FormationFollowReach)
             {
                 // Move as one unit: the movement service keeps this slot around the leader between AI turns,
                 // walking or standing, like companions follow their player (AutonomousGroupFormationFollow).

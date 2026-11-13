@@ -35,6 +35,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- A party member whose leader is across a zone border, between 600 and 2,500 units away, no longer stands at the edge of its zone 
+  until it is moved to the leader (420 of the 423 stalls between two zones of one day were in that band): it plans the crossing 
+  itself, as it already did beyond 2,500 units.
 - The `RVR_RALLY_DELAY` line of the log tells the released members that wait at their keep for the leader from the ones that made no 
   progress on the road, and gives where they stand now (it used to repeat, every eight minutes, the position they had before they died).
 - The place where Albion's gamebots log in, wait and are reborn at Castle Sauvage (the point in front of the gate) moved to
