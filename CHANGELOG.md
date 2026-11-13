@@ -22,6 +22,8 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- New command `/level50`: it takes your character to level 50 at once, with the skill points of every level passed. It needs no
+  trainer and no level 50 on the account; a character already at 50 is told so. Advance the class and train at your trainer after.
 - The log now shows why an army does not gather. While a siege musters, `RVR_MUSTER_STATUS` (once a minute) lists each group as
   mustered/assigned and the regions its members are in, and `RVR_RALLY_DELAY` gives for each stalled member the region, the
   position it last moved to and its best distance (or "never-reported"). Diagnostics only: no behaviour changes.

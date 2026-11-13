@@ -527,6 +527,11 @@ NORMAL PLAYER COMMANDS
   /level
   Handler: DOL.GS.Commands.LevelCommandHandler
 
+/level50
+  Takes your character to level 50 at once
+  /level50
+  Handler: DOL.GS.Commands.Level50CommandHandler
+
 /lfg
   Broadcast a LFG message to other players in the same region
   /lfg <message>
