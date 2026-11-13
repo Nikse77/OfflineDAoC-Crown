@@ -60,6 +60,13 @@ public sealed partial class AutonomousWorldBotController
     public static bool ShouldSnapToMusterPost(float distanceToPost, long stalledMilliseconds, bool inCombat) =>
         !inCombat && distanceToPost > 160 && stalledMilliseconds >= MusterSnapAfterMilliseconds;
 
+    /// <summary>
+    /// The distance a bot reports toward its muster post, so the straggler sweep sees it arrive or approach: infinity while it is in
+    /// another region (coordinates of different maps cannot be compared).
+    /// </summary>
+    public static double MusterDistance(bool inMusterRegion, Vector3 position, Vector3 post) =>
+        inMusterRegion ? Vector3.Distance(position, post) : double.PositiveInfinity;
+
     private float _musterBestDistance = float.MaxValue;
     private long _musterProgressTick;
 
@@ -119,6 +126,8 @@ public sealed partial class AutonomousWorldBotController
             bool beside = Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), new(leader.X, leader.Y, leader.Z)) <=
                           MusterFollowerRadius * MusterFollowerRadius;
             bool present = leaderOnPost && beside;
+            AutonomousRvrEventLayer.ReportTravel(order.TargetId, forceId, bot.DatabaseID,
+                MusterDistance(bot.CurrentRegionID == home.RegionId, new(bot.X, bot.Y, bot.Z), groupPost), present, now, bot);
             AutonomousRvrEventLayer.ReportMusterAttendance(order.TargetId, forceId, bot.DatabaseID,
                 present && bot.IsAlive && !bot.InCombat && (bot.Brain as BotBrain)?.HasAggro != true, now, bot, groupPost);
             FollowDynamicGroupLeader(bot, _groupDirective);
@@ -164,6 +173,8 @@ public sealed partial class AutonomousWorldBotController
         Vector3 post = _musterPost ?? home.Position;
         bool atPost = !postDeferred && bot.CurrentRegionID == home.RegionId &&
             Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), post) <= 160 * 160;
+        AutonomousRvrEventLayer.ReportTravel(order.TargetId, forceId, bot.DatabaseID,
+            MusterDistance(bot.CurrentRegionID == home.RegionId, new(bot.X, bot.Y, bot.Z), post), atPost, now, bot);
         AutonomousRvrEventLayer.ReportMusterAttendance(order.TargetId, forceId, bot.DatabaseID,
             atPost && bot.IsAlive && !bot.InCombat && (bot.Brain as BotBrain)?.HasAggro != true, now, bot, post);
         if (!postDeferred && _musterPost.HasValue && bot.IsAlive && bot.CurrentRegionID == home.RegionId)

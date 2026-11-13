@@ -36,5 +36,19 @@ namespace DOL.UnitTests
             Assert.That(AutonomousWorldBotController.TryRecallMusterPost(key, 1_000 + 2 * window + 5_000, out var known), Is.True);
             Assert.That(known.Post, Is.EqualTo(new Vector3(4, 5, 6)));
         }
+
+        [Test]
+        public void ABotInTheMusterRegionReportsItsDistanceToThePost()
+        {
+            double distance = AutonomousWorldBotController.MusterDistance(true, new Vector3(0, 0, 0), new Vector3(300, 400, 0));
+            Assert.That(distance, Is.EqualTo(500).Within(0.01));
+        }
+
+        [Test]
+        public void ABotInAnotherRegionReportsNoDistance()
+        {
+            double distance = AutonomousWorldBotController.MusterDistance(false, new Vector3(0, 0, 0), new Vector3(300, 400, 0));
+            Assert.That(double.IsPositiveInfinity(distance), Is.True);
+        }
     }
 }

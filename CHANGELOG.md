@@ -38,6 +38,8 @@ The newest version is first. The history of the original project, up to its rele
 - A siege muster no longer loses its army after ten minutes. The muster post of a group was remembered for ten minutes and its
   members counted as present only while it was remembered, so a muster that took longer (groups reach the frontier one by one
   through the transport) fell to one bot per group and never marched. The group's leader now renews it every turn.
+- `RVR_RALLY_DELAY` no longer names bots that are already at the muster: the bots at the muster now report their progress toward
+  the post, so the line appears only for a bot that is really not approaching. Log only, no behaviour change.
 - New command `/level50`: it takes your character to level 50 at once, with the skill points of every level passed. It needs no
   trainer and no level 50 on the account; a character already at 50 is told so. Advance the class and train at your trainer after.
 - The log now shows why an army does not gather. While a siege musters, `RVR_MUSTER_STATUS` (once a minute) lists each group as
