@@ -696,6 +696,16 @@ public static partial class AutonomousBotGroupCoordinator
     /// </summary>
     public static bool MemberMayCrossAlone(string phase) => phase is "Leader staging" or "Meeting up";
 
+    /// <summary>True while the RvR party of the bot is still meeting up (before its first rendezvous is complete).</summary>
+    public static bool IsAssembling(GameBot bot)
+    {
+        if (bot?.Group == null)
+            return false;
+        lock (Sync)
+            return TryGetSession(bot.Group, out Session session) && session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
+                   IsAssemblyPhase(session.Phase);
+    }
+
     /// <summary>How close two rendezvous must be to count as the same one, when the party re-anchors its frontier.</summary>
     public const int RendezvousReanchorRadius = 600;
 

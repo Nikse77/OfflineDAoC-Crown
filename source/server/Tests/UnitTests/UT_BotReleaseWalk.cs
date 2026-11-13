@@ -21,6 +21,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AMemberThatDiesBeforeItsPartyHasMetUpDoesNotWaitAtTheKeep()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, true, true, true, groupAssembling: true), Is.False, "nobody fetches it during the meetup");
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, true, true, true, groupAssembling: false), Is.True, "after the meetup the leader fetches it");
+                Assert.That(GameBot.IsRvrPartyCasualty(true, true, true, true), Is.True, "it is still an RvR casualty, so it never carries the return flag");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, true, rvrCasualty: true), Is.False, "no return flag during the meetup either");
+            });
+        }
+
+        [Test]
         public void AnRvrCasualtyInAPartyWaitsAtTheKeepAndNeverCarriesTheReturnFlag()
         {
             Assert.Multiple(() =>
@@ -30,8 +42,8 @@ namespace DOL.UnitTests
                 Assert.That(GameBot.WaitsAtFrontierKeep(true, true, false, true), Is.False, "not on RvR duty");
                 Assert.That(GameBot.WaitsAtFrontierKeep(false, true, true, true), Is.False, "released outside a frontier");
                 Assert.That(GameBot.WaitsAtFrontierKeep(true, false, true, true), Is.False, "not an autonomous world bot");
-                Assert.That(GameBot.ReturnsAfterRelease(true, true, true, waitsAtKeep: true), Is.False, "the waiting casualty is not in the return state");
-                Assert.That(GameBot.ReturnsAfterRelease(true, false, true, waitsAtKeep: false), Is.True, "PvE keeps its walk back");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, true, rvrCasualty: true), Is.False, "the waiting casualty is not in the return state");
+                Assert.That(GameBot.ReturnsAfterRelease(true, false, true, rvrCasualty: false), Is.True, "PvE keeps its walk back");
             });
         }
     }

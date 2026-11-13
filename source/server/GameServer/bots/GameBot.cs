@@ -1256,8 +1256,13 @@ namespace DOL.GS
             // objective is RvR at that moment: between two RvR tasks it is not.
             // Owner 2026-11-13: "in rvr un membro che fa release non deve MAI tornare". An RvR casualty in a party waits at the keep
             // (WaitingAtFrontierKeep) and never carries the return flag, which belongs to the walks of PvE, raids and solo bots.
-            bool waitsAtKeep = WaitsAtFrontierKeep(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
-            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, waitsAtKeep);
+            // Owner 2026-11-13: a member that dies before its party has met up has nobody to wait for (the leader fetches casualties only
+            // once the party is on its way): it goes on to the rendezvous as it did when the party formed. Run of 16:00-16:30: 17 bots
+            // of 7 parties waited twenty minutes at their keep for a leader that never came, holding the parties at the meetup.
+            bool groupAssembling = AutonomousBotGroupCoordinator.IsAssembling(this);
+            bool rvrCasualty = IsRvrPartyCasualty(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
+            bool waitsAtKeep = rvrCasualty && !groupAssembling;
+            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, rvrCasualty);
             IsReturningAfterRelease = walksBack;
             // Owner 2026-11-02: the frontier casualty waits at the portal keep until the leader comes for it. Only an
             // RvR release in a frontier sets it; a PvE release still walks back on its own as it always did.
@@ -1276,7 +1281,7 @@ namespace DOL.GS
                 log.Info($"BOT_RELEASE bot={Name} id={DatabaseID} deathRegion={_deathRegionId} releaseRegion={releaseRegion} " +
                          $"frontierRelease={frontierRelease} rvrDuty={rvrDuty} inGroup={Group != null} " +
                          $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} returnToParty={returnToParty} " +
-                         $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease}");
+                         $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
@@ -1535,12 +1540,20 @@ namespace DOL.GS
         /// A released bot is in the return state (it walks back to its party or to where it fell, or waits at the frontier keep for its
         /// leader) unless its party disbanded, or it has no party and released in a frontier: that one picks its next task from the keep.
         /// </summary>
-        public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup, bool waitsAtKeep = false) =>
-            returnToParty && !(frontierRelease && !inGroup) && !waitsAtKeep;
+        public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup, bool rvrCasualty = false) =>
+            returnToParty && !(frontierRelease && !inGroup) && !rvrCasualty;
 
-        /// <summary>An autonomous RvR bot in a party that releases in a frontier waits at the keep for its leader.</summary>
-        public static bool WaitsAtFrontierKeep(bool frontierRelease, bool autonomousWorldBot, bool rvrDuty, bool inGroup) =>
+        /// <summary>An autonomous RvR bot in a party that releases in a frontier: it never carries the return flag.</summary>
+        public static bool IsRvrPartyCasualty(bool frontierRelease, bool autonomousWorldBot, bool rvrDuty, bool inGroup) =>
             frontierRelease && autonomousWorldBot && rvrDuty && inGroup;
+
+        /// <summary>
+        /// It waits at the keep for its leader, unless the party is still meeting up: then nobody fetches it and it goes on to
+        /// the rendezvous like every member of a party that is forming.
+        /// </summary>
+        public static bool WaitsAtFrontierKeep(bool frontierRelease, bool autonomousWorldBot, bool rvrDuty, bool inGroup,
+            bool groupAssembling = false) =>
+            IsRvrPartyCasualty(frontierRelease, autonomousWorldBot, rvrDuty, inGroup) && !groupAssembling;
 
         private void WalkReturnStep(Point3D destination)
         {

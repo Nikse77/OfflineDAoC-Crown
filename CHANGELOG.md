@@ -35,6 +35,10 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- A gamebot that dies before its RvR party has met up for the first time no longer waits at its keep for a leader who cannot fetch it: 
+  it goes on to the rendezvous as it did when the party formed. Before, two such members held a party for twenty minutes at the 
+  meetup (17 bots in 7 parties in half an hour). After the meetup nothing changes: the casualty waits and the leader fetches it. 
+  The release line of the log now says `groupAssembling`.
 - A gamebot in an RvR party that releases in a frontier only waits at the keep for its leader. It no longer gets the walk-back flag 
   that belongs to PvE, raids and solo bots, so it cannot leave the keep on its own when the wait is cleared (a bot was seen standing 
   in the meadows after being reborn at the Emain border keep). The party still counts it as a casualty until the leader fetches it.
