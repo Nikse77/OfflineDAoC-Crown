@@ -35,6 +35,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- A gamebot in an RvR party that releases in a frontier only waits at the keep for its leader. It no longer gets the walk-back flag 
+  that belongs to PvE, raids and solo bots, so it cannot leave the keep on its own when the wait is cleared (a bot was seen standing 
+  in the meadows after being reborn at the Emain border keep). The party still counts it as a casualty until the leader fetches it.
 - A siege muster no longer loses its army after ten minutes. The muster post of a group was remembered for ten minutes and its
   members counted as present only while it was remembered, so a muster that took longer (groups reach the frontier one by one
   through the transport) fell to one bot per group and never marched. The group's leader now renews it every turn.

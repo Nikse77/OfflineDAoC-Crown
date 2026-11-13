@@ -1391,7 +1391,7 @@ public static partial class AutonomousBotGroupCoordinator
     private static AutonomousGroupRecoveryState.Member[] RecoveryMembers(Session session, GameBot[] members, bool readiness) =>
         members.Select(member => new AutonomousGroupRecoveryState.Member(
             member.DatabaseID > 0 ? member.DatabaseID : member.ObjectID,
-            member.PersistentRecord?.DeathCount ?? 0, member.IsAlive, member.IsReturningAfterRelease,
+            member.PersistentRecord?.DeathCount ?? 0, member.IsAlive, member.IsReturningAfterRelease || member.WaitingAtFrontierKeep,
             member.IsOnStableMasterRoute, !readiness || AtRendezvous(session, member),
             // Friendly buffs/songs may keep pulsing while formed up; they must
             // not keep an otherwise ready group in recovery forever.
@@ -2443,7 +2443,7 @@ public static partial class AutonomousBotGroupCoordinator
                 session.CorpseCombatClearSince.Clear();
                 session.RecoveringBetweenPulls = !MembersReadyForPull(members);
                 Log.Info($"AUTONOMOUS_GROUP_CASUALTY_CLEARED group={session.Id} localRecovery={localRecovery} " +
-                    $"returning={members.Count(member => member.IsReturningAfterRelease)}");
+                    $"returning={members.Count(member => member.IsReturningAfterRelease || member.WaitingAtFrontierKeep)}");
             }
         }
         // Owner 2026-11-03: "col combattimento in corso capo e membri devono solo combattere". Run of 11:02: the first death of

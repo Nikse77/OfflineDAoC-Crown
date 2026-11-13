@@ -1254,7 +1254,10 @@ namespace DOL.GS
             // Owner 2026-11-12: a bot on its own (no party to return to) that releases in a frontier picks its next task from the keep; it does
             // not walk back to where it fell (Astra stood for good on the way to a guard that had killed her). It does not matter whether its
             // objective is RvR at that moment: between two RvR tasks it is not.
-            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null);
+            // Owner 2026-11-13: "in rvr un membro che fa release non deve MAI tornare". An RvR casualty in a party waits at the keep
+            // (WaitingAtFrontierKeep) and never carries the return flag, which belongs to the walks of PvE, raids and solo bots.
+            bool waitsAtKeep = WaitsAtFrontierKeep(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
+            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, waitsAtKeep);
             IsReturningAfterRelease = walksBack;
             // Owner 2026-11-02: the frontier casualty waits at the portal keep until the leader comes for it. Only an
             // RvR release in a frontier sets it; a PvE release still walks back on its own as it always did.
@@ -1265,7 +1268,7 @@ namespace DOL.GS
             // comrades have gathered (controller: pickedUp / ComradesGatheredAtTheKeep) and the regroup moves to its keep
             // (RVR_REGROUP_AT_BORDER_KEEP). Excluding it (build of 12:43) left it "walking back to the party" for good: 10
             // regroups stayed open, one for 27 minutes.
-            WaitingAtFrontierKeep = frontierRelease && IsAutonomousWorldBot && rvrDuty && Group != null;
+            WaitingAtFrontierKeep = waitsAtKeep;
             _releaseWalkLogged = false;
             // Owner 2026-11-12: bots on the march to a keep were seen walking back alone, in a straight line, to where they fell. This line
             // says, for each release of a world bot, which of the conditions that keep a frontier casualty at the keep held.
@@ -1284,10 +1287,10 @@ namespace DOL.GS
             if (PersistentRecord != null)
             {
                 PersistentRecord.Activity = !returnToParty ? "Released after party disbanded"
-                    : !walksBack ? "Released at the frontier keep"
                     : WaitingAtFrontierKeep ? "Waiting at the border keep for the leader"
+                    : !walksBack ? "Released at the frontier keep"
                     : "Released and returning on foot";
-                if (walksBack)
+                if (walksBack || WaitingAtFrontierKeep)
                 {
                     // Owner 2026-11-02: this line used to print _deathLocation - the spot where the bot fell - and call it
                     // the party's position, so the database read "Return to the party near 433707,318809" while the group
@@ -1532,8 +1535,12 @@ namespace DOL.GS
         /// A released bot is in the return state (it walks back to its party or to where it fell, or waits at the frontier keep for its
         /// leader) unless its party disbanded, or it has no party and released in a frontier: that one picks its next task from the keep.
         /// </summary>
-        public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup) =>
-            returnToParty && !(frontierRelease && !inGroup);
+        public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup, bool waitsAtKeep = false) =>
+            returnToParty && !(frontierRelease && !inGroup) && !waitsAtKeep;
+
+        /// <summary>An autonomous RvR bot in a party that releases in a frontier waits at the keep for its leader.</summary>
+        public static bool WaitsAtFrontierKeep(bool frontierRelease, bool autonomousWorldBot, bool rvrDuty, bool inGroup) =>
+            frontierRelease && autonomousWorldBot && rvrDuty && inGroup;
 
         private void WalkReturnStep(Point3D destination)
         {

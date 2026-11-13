@@ -452,7 +452,7 @@ namespace DOL.GS
                 if (_groupDirective?.Phase != "Regrouping")
                     _regroupRouteCleared = false;
 
-                if (!bot.IsAlive || bot.IsReturningAfterRelease)
+                if (!bot.IsAlive || bot.IsReturningAfterRelease || bot.WaitingAtFrontierKeep)
                 {
                     ClearSavageMeleePull();
                     bot.TempProperties.RemoveProperty(PendingSavageMeleePullHandoffKey);
@@ -464,7 +464,7 @@ namespace DOL.GS
                     // it one at a time ("sono partiti uno alla volta").
                     bool pickedUp = bot.WaitingAtFrontierKeep && IsLivingLeader(bot)
                         ? ComradesGatheredAtTheKeep(bot)
-                        : bot.IsReturningAfterRelease && ReleasedMemberInReach(bot);
+                        : (bot.IsReturningAfterRelease || bot.WaitingAtFrontierKeep) && ReleasedMemberInReach(bot);
                     // Owner 2026-11-03: a member that entered a NEW party after its wait was cleared (AUTONOMOUS_RVR_STATE_RESET)
                     // but whose leader is not inside the pickup radius (another frontier, or too far) used to stay here for the
                     // whole meetup: nobody fetches a bot that is no longer waiting at the keep. Run of 2026-11-03 06:15: Ingaenrun

@@ -12,11 +12,26 @@ namespace DOL.UnitTests
             Assert.Multiple(() =>
             {
                 Assert.That(GameBot.ReturnsAfterRelease(true, true, false), Is.False, "no party, frontier: it picks its next task from the keep");
-                Assert.That(GameBot.ReturnsAfterRelease(true, true, true), Is.True, "in a party it still returns to it (it waits at the keep for the leader)");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, true), Is.True, "a party member outside the RvR wait still returns to its party");
                 Assert.That(GameBot.ReturnsAfterRelease(true, false, false), Is.True, "outside a frontier nothing changes");
                 Assert.That(GameBot.ReturnsAfterRelease(true, false, true), Is.True);
                 Assert.That(GameBot.ReturnsAfterRelease(false, true, false), Is.False, "a party that disbanded never returns");
                 Assert.That(GameBot.ReturnsAfterRelease(false, false, true), Is.False);
+            });
+        }
+
+        [Test]
+        public void AnRvrCasualtyInAPartyWaitsAtTheKeepAndNeverCarriesTheReturnFlag()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, true, true, true), Is.True, "autonomous RvR bot in a party, released in a frontier");
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, true, true, false), Is.False, "no party, nobody to wait for");
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, true, false, true), Is.False, "not on RvR duty");
+                Assert.That(GameBot.WaitsAtFrontierKeep(false, true, true, true), Is.False, "released outside a frontier");
+                Assert.That(GameBot.WaitsAtFrontierKeep(true, false, true, true), Is.False, "not an autonomous world bot");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, true, waitsAtKeep: true), Is.False, "the waiting casualty is not in the return state");
+                Assert.That(GameBot.ReturnsAfterRelease(true, false, true, waitsAtKeep: false), Is.True, "PvE keeps its walk back");
             });
         }
     }
