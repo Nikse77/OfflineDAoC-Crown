@@ -31,6 +31,12 @@ public sealed partial class AutonomousWorldBotController
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort, int, int, eRealm, int), (Vector3? Post, long Tick)>
         MusterPosts = new();
 
+    public static void RememberMusterPost((ushort, int, int, eRealm, int) key, Vector3? post, long now) => MusterPosts[key] = (post, now);
+
+    /// <summary>The group's post when it was remembered (or renewed) within the memory window.</summary>
+    public static bool TryRecallMusterPost((ushort, int, int, eRealm, int) key, long now, out (Vector3? Post, long Tick) known) =>
+        MusterPosts.TryGetValue(key, out known) && now - known.Tick < MusterPostMemoryMilliseconds;
+
     private static bool MayResolveMusterPost(long now)
     {
         long next = System.Threading.Interlocked.Read(ref _nextMusterPostResolve);
@@ -100,7 +106,7 @@ public sealed partial class AutonomousWorldBotController
         Region region = WorldMgr.GetRegion(home.RegionId);
         long now = GameLoop.GameLoopTime;
         (ushort, int, int, eRealm, int) postKey = (home.RegionId, (int)home.Position.X, (int)home.Position.Y, bot.Realm, groupSlot);
-        bool postKnown = MusterPosts.TryGetValue(postKey, out var knownPost) && now - knownPost.Tick < MusterPostMemoryMilliseconds;
+        bool postKnown = TryRecallMusterPost(postKey, now, out var knownPost);
 
         GameBot leader = _groupDirective?.Leader;
         bool follower = leader != null && leader != bot && leader.IsAlive && leader.CurrentRegionID == bot.CurrentRegionID &&
@@ -151,8 +157,10 @@ public sealed partial class AutonomousWorldBotController
             string previousScope = NavQueryProfile.Enter("MusterPost"); // diagnostics only (2026-11-09)
             try { _musterPost = AutonomousReachablePost.ResolveFromBorders(nav, region, homeZone, bot.Realm, home.Position, wanted); }
             finally { NavQueryProfile.Leave(previousScope); }
-            MusterPosts[postKey] = (_musterPost, now);
         }
+        // The walking leader keeps its post remembered every turn: its members count as present only while the post is known, and
+        // a muster that takes longer than the memory (groups arrive one by one through the frontier transport) lost them all.
+        if (region != null && !postDeferred) RememberMusterPost(postKey, _musterPost, now);
         Vector3 post = _musterPost ?? home.Position;
         bool atPost = !postDeferred && bot.CurrentRegionID == home.RegionId &&
             Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), post) <= 160 * 160;
