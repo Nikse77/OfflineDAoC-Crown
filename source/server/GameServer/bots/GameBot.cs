@@ -1251,9 +1251,10 @@ namespace DOL.GS
             if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
                     Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
                 return;
-            // Owner 2026-11-12: an RvR bot on its own (no party to return to) that releases in a frontier takes up its RvR cycle from the
-            // keep; it does not walk back to where it fell (Astra stood for good on the way to a guard that had killed her).
-            bool walksBack = WalksBackAfterRelease(returnToParty, frontierRelease, rvrDuty, Group != null);
+            // Owner 2026-11-12: a bot on its own (no party to return to) that releases in a frontier picks its next task from the keep; it does
+            // not walk back to where it fell (Astra stood for good on the way to a guard that had killed her). It does not matter whether its
+            // objective is RvR at that moment: between two RvR tasks it is not.
+            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null);
             IsReturningAfterRelease = walksBack;
             // Owner 2026-11-02: the frontier casualty waits at the portal keep until the leader comes for it. Only an
             // RvR release in a frontier sets it; a PvE release still walks back on its own as it always did.
@@ -1528,11 +1529,11 @@ namespace DOL.GS
         private bool _releaseWalkLogged;
 
         /// <summary>
-        /// A released bot walks back to its party, or to where it fell, unless it is an RvR bot with no party that released in a frontier:
-        /// that one starts its RvR cycle again from the keep.
+        /// A released bot is in the return state (it walks back to its party or to where it fell, or waits at the frontier keep for its
+        /// leader) unless its party disbanded, or it has no party and released in a frontier: that one picks its next task from the keep.
         /// </summary>
-        public static bool WalksBackAfterRelease(bool returnToParty, bool frontierRelease, bool rvrDuty, bool inGroup) =>
-            returnToParty && !(frontierRelease && rvrDuty && !inGroup);
+        public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup) =>
+            returnToParty && !(frontierRelease && !inGroup);
 
         private void WalkReturnStep(Point3D destination)
         {

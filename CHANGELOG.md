@@ -86,8 +86,8 @@ The newest version is first. The history of the original project, up to its rele
 - Every stun gives the stun immunity, a summoned pet's too (it gave none, so a Theurgist's air pet could stun the same target again and again).
 - `BOT_RELEASE` and `BOT_RELEASE_WALK` log lines say, for each release of a world bot, which conditions held it at the frontier keep and why it walked.
 - The message sent to the guild when a keep guard dies counts the enemy bots in the area, not only the players (it said 0 with an army there).
-- An RvR bot on its own that releases in a frontier takes up its RvR cycle from the keep; it no longer walks to where it fell (Astra stood for good on
-  the way).
+- A bot on its own that releases in a frontier picks its next task from the keep, whatever its objective at that moment; it no longer walks to
+  where it fell (Astra stood for good on the way). Between two RvR tasks the objective is not RvR, so 120 casualties in six hours still walked.
 - A bot on its own takes no part in an assault, a defense or a relic escort (attack, third realm, defense, reinforcements): only a group formed
   beforehand does. The coordinator no longer forms parties of three or more from bots that answered a siege alone (`RVR_SIEGE_PARTY_FORMED`),
   since there are none.

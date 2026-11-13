@@ -7,15 +7,16 @@ namespace DOL.UnitTests
     public class UT_BotReleaseWalk
     {
         [Test]
-        public void ALoneRvrBotThatReleasesInAFrontierDoesNotWalkBackToWhereItFell()
+        public void ABotWithNoPartyThatReleasesInAFrontierPicksItsNextTaskFromTheKeep()
         {
             Assert.Multiple(() =>
             {
-                Assert.That(GameBot.WalksBackAfterRelease(true, true, true, false), Is.False, "lone RvR bot, frontier: it resumes from the keep");
-                Assert.That(GameBot.WalksBackAfterRelease(true, true, true, true), Is.True, "in a party it still returns to it");
-                Assert.That(GameBot.WalksBackAfterRelease(true, false, true, false), Is.True, "outside a frontier release nothing changes");
-                Assert.That(GameBot.WalksBackAfterRelease(true, true, false, false), Is.True, "a PvE bot nothing changes");
-                Assert.That(GameBot.WalksBackAfterRelease(false, true, true, false), Is.False, "a party that disbanded never returns");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, false), Is.False, "no party, frontier: it picks its next task from the keep");
+                Assert.That(GameBot.ReturnsAfterRelease(true, true, true), Is.True, "in a party it still returns to it (it waits at the keep for the leader)");
+                Assert.That(GameBot.ReturnsAfterRelease(true, false, false), Is.True, "outside a frontier nothing changes");
+                Assert.That(GameBot.ReturnsAfterRelease(true, false, true), Is.True);
+                Assert.That(GameBot.ReturnsAfterRelease(false, true, false), Is.False, "a party that disbanded never returns");
+                Assert.That(GameBot.ReturnsAfterRelease(false, false, true), Is.False);
             });
         }
     }
