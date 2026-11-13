@@ -22,6 +22,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- The log now shows why an army does not gather. While a siege musters, `RVR_MUSTER_STATUS` (once a minute) lists each group as
+  mustered/assigned and the regions its members are in, and `RVR_RALLY_DELAY` gives for each stalled member the region, the
+  position it last moved to and its best distance (or "never-reported"). Diagnostics only: no behaviour changes.
 - The Friar counts as a healer. For Albion, the dashboard's new bots now come two Clerics for every Friar (one third of
   the healers are Friars), and the autonomous RvR parties use a Friar for the healer place of eight. Albion's existing
   roster keeps its bots; new ones are Friars until the split is reached.

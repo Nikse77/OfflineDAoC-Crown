@@ -119,6 +119,8 @@ public static partial class AutonomousRvrEventLayer
         public readonly Dictionary<long, (string Force, eRealm Realm, long Tick, GameBot Bot, Vector3 Position, ushort Region)> Present = new();
         public readonly Dictionary<string, int[]> Slots = new(StringComparer.Ordinal);
         public readonly Dictionary<long, (string Force, long ProgressTick, double BestDistance, Vector3 Position, ushort Region)> Travel = new();
+        /// <summary>Next RVR_MUSTER_STATUS line (diagnostics only, once a minute while the army musters).</summary>
+        public long NextMusterStatusTick;
         public readonly Dictionary<string, int> Attackers = new(StringComparer.Ordinal);
         /// <summary>The attacking groups in joining order (organizer first); bookkeeping and logs only (siege rework phase 1).</summary>
         public readonly AutonomousRvrCoalition Coalition = new();
@@ -1412,6 +1414,20 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
+    /// <summary>Diagnostics: where an assigned member was last seen moving (region 0 = it never reported). Pure.</summary>
+    public static string DescribeTravel(long memberId, (string Force, long ProgressTick, double BestDistance, Vector3 Position, ushort Region) travel) =>
+        travel.Region == 0 ? $"{memberId}:never-reported" :
+        $"{memberId}:r{travel.Region}@{(int)travel.Position.X},{(int)travel.Position.Y} best={(double.IsInfinity(travel.BestDistance) ? "none" : ((int)travel.BestDistance).ToString())}";
+
+    /// <summary>Diagnostics: one group of the army as "force=mustered/assigned[regions]". Pure.</summary>
+    private static string DescribeMusterGroup(ActiveEvent active, string force)
+    {
+        var members = active.Travel.Where(pair => pair.Value.Force == force).Select(pair => pair.Value.Region).ToArray();
+        string regions = string.Join(",", members.GroupBy(region => region).OrderBy(group => group.Key)
+            .Select(group => $"{(group.Key == 0 ? "never" : "r" + group.Key)}x{group.Count()}"));
+        return $"{force}={active.Mustered.Values.Count(entry => entry.Force == force)}/{members.Length}[{regions}]";
+    }
+
     public static void ReportTravel(string targetId, string forceId, long memberId, double distance, bool arrived, long nowTick, GameBot bot = null)
     {
         lock (Sync)
@@ -1661,10 +1677,18 @@ public static partial class AutonomousRvrEventLayer
                 // Missing members remain assigned so they can reinforce the
                 // deadline-started battle. Keep bounded diagnostics, not eviction.
                 string reason = $"Assigned members {string.Join(",", stalled.Select(pair => pair.Key))} made no approach progress for eight minutes; retaining siege assignment";
+                string positions = string.Join(" ", stalled.Select(pair => DescribeTravel(pair.Key, pair.Value)));
                 foreach (var member in stalled)
                     active.Travel[member.Key] = member.Value with { ProgressTick = nowTick };
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-                if (log.IsInfoEnabled) log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{reason}\"");
+                if (log.IsInfoEnabled) log.Info($"RVR_RALLY_DELAY target={active.TargetId} force={stalled.Key} reason=\"{reason}\" where=\"{positions}\"");
+            }
+            foreach (var active in Events.Values.Where(entry => !entry.BattleStarted && !entry.Marching && nowTick >= entry.NextMusterStatusTick).ToArray())
+            {
+                active.NextMusterStatusTick = nowTick + 60_000;
+                var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+                if (log.IsInfoEnabled) log.Info($"RVR_MUSTER_STATUS target={active.TargetId} mustered={active.Mustered.Count} " +
+                    $"groups=\"{string.Join(" ", active.Attackers.Keys.Select(force => DescribeMusterGroup(active, force)))}\"");
             }
         }
         foreach (var entry in CarrierEvents.Where(pair => pair.Value.ExpiresTick <= nowTick).ToArray())
