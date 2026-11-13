@@ -158,16 +158,31 @@ namespace DOL.GS
             }
 
             player.TempProperties.SetProperty(ItemKey, new WeakRef(item));
+            Say(player, EffectsMenu(item.Name, kind));
+            return true;
+        }
+
+        /// <summary>
+        /// The first message: the effects that go off on a blow (a weapon's list with the bosses' is 1,700 bytes, and the server drops a
+        /// packet over 2,048: the charged effects, 600 more, go in a message of their own, <see cref="ChargedMenu"/>).
+        /// </summary>
+        public static string EffectsMenu(string itemName, Kind kind)
+        {
             Effect[] effects = EffectsFor(kind);
             string list = string.Join("\n", effects.Where(effect => !IsBoss(effect)).Select(effect => $"[{effect.Name}] - {effect.Text}"));
             string boss = string.Join("\n", effects.Where(IsBoss).Select(effect => $"[{effect.Name}] - {effect.Text}"));
-            string charged = string.Join("\n", ChargedEffects.Select(effect => $"[{effect.Name}] - {effect.Text}"));
-            Say(player, $"{item.Name}: which effect?\n\n{list}" +
-                        (boss.Length > 0 ? $"\n\nBOSS EFFECTS - the strikes of the world's bosses, far stronger than the ones above:\n{boss}" : string.Empty) +
-                        $"\n\nCHARGED EFFECTS - {ChargesPerPurchase} charges each, used with the right click:\n{charged}" +
-                        "\n\n[remove] - clears both effect places, free.\n[remove charges] - clears both charged places, free.");
-            return true;
+            return $"{itemName}: which effect?\n\n{list}" +
+                   (boss.Length > 0 ? $"\n\nBOSS EFFECTS - the strikes of the world's bosses, far stronger than the ones above:\n{boss}" : string.Empty) +
+                   $"\n\n[charges] - the charged effects, {ChargesPerPurchase} charges each" +
+                   "\n[remove] - clears both effect places, free." +
+                   "\n[remove charges] - clears both charged places, free.";
         }
+
+        /// <summary>The second message, whispered "charges": the charged effects.</summary>
+        public static string ChargedMenu(string itemName) =>
+            $"{itemName}: which charged effect? {ChargesPerPurchase} charges each, used with the right click.\n\n" +
+            string.Join("\n", ChargedEffects.Select(effect => $"[{effect.Name}] - {effect.Text}")) +
+            "\n\n[remove charges] - clears both charged places, free.";
 
         public override bool WhisperReceive(GameLiving source, string str)
         {
@@ -188,6 +203,11 @@ namespace DOL.GS
                 return Apply(player, item, null, free: true);
             if (text == "remove charges")
                 return ApplyCharged(player, item, null, free: true);
+            if (text == "charges")
+            {
+                Say(player, ChargedMenu(item.Name));
+                return true;
+            }
 
             Effect chargedEffect = ChargedEffects.FirstOrDefault(candidate => candidate.Name == text);
             if (chargedEffect != null)

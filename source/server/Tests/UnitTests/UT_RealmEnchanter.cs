@@ -83,6 +83,31 @@ namespace DOL.UnitTests.Gameserver
         }
 
         [Test]
+        public void Menus_StayUnderTheServersPacketLimit()
+        {
+            // The server drops a packet over 2,048 bytes (PacketProcessor.ValidatePacketSize); the header takes about 15.
+            string longName = new('x', 80);
+            Assert.Multiple(() =>
+            {
+                foreach (RealmEnchanter.Kind kind in new[] { RealmEnchanter.Kind.Weapon, RealmEnchanter.Kind.Armor })
+                    Assert.That(System.Text.Encoding.UTF8.GetByteCount(RealmEnchanter.EffectsMenu(longName, kind)), Is.LessThan(2000), $"{kind} menu");
+                Assert.That(System.Text.Encoding.UTF8.GetByteCount(RealmEnchanter.ChargedMenu(longName)), Is.LessThan(2000), "charged menu");
+            });
+        }
+
+        [Test]
+        public void Menus_ListEveryEffectAndPointToTheChargedOnes()
+        {
+            string weapon = RealmEnchanter.EffectsMenu("Sword", RealmEnchanter.Kind.Weapon);
+            foreach (RealmEnchanter.Effect effect in RealmEnchanter.WeaponEffects)
+                Assert.That(weapon, Does.Contain($"[{effect.Name}]"));
+            Assert.That(weapon, Does.Contain("[charges]"));
+            string charged = RealmEnchanter.ChargedMenu("Sword");
+            foreach (RealmEnchanter.Effect effect in RealmEnchanter.ChargedEffects)
+                Assert.That(charged, Does.Contain($"[{effect.Name}]"));
+        }
+
+        [Test]
         public void PlaceFor_FillsFirstFreeThenReplacesFirst()
         {
             Assert.That(RealmEnchanter.PlaceFor(0, 0), Is.EqualTo(0));

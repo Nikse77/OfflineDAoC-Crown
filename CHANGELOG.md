@@ -17,7 +17,8 @@ The newest version is first. The history of the original project, up to its rele
 - Besides the effects that go off on a blow, it now sets charged effects (used with the right click) on weapons, armour and shields: 
   magic shield, acuity 75, dex/qui 63, str/con 75, combat speed, power regen, endurance regen, heal 254, power restore and endurance 
   restore, all effects the world's own items carry. 50 charges each, one gold; two charge places per item, kept apart from the two effect places. 
-  `remove charges` clears them.
+  `remove charges` clears them. The charged effects are listed in a message of their own, opened with the `[charges]` link of the first 
+  one: a weapon's two lists together were over the 2,048 bytes the server accepts in a packet and the menu never reached the player.
 - The effects it sets go off 17% of the time per blow (a weapon's chance is scaled by its speed; before, the server's default of 10%).
 
 **Hibernia services**
