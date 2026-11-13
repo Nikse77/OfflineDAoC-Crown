@@ -13,6 +13,11 @@ The newest version is first. The history of the original project, up to its rele
   sent. The war map teleport is off (it landed in region 163), so the teleport request only refreshes the map. The server property
   `warmap_map_of_to_nf` (default on) controls this and switches itself off when keeps exist in region 163.
 
+**Hibernia services**
+- Tir na nOg now has a Master of Looks (weapon models) and a Reskin NPC (armour and melee-weapon skins) after the Sentinel, as Camelot
+  and Jordheim have. They are added to an existing world with `tools/claude-version/add_hibernia_reskin_npcs.py` (server stopped;
+  `restore` removes them).
+
 **Guilds of the gamebots**
 - The gamebots now found guilds of their own. When a party of exactly eight gamebots forms, all of one realm, level 20 or
   more and in no guild, the eight join a guild together: the realm's automatic guild with the fewest members that has eight
