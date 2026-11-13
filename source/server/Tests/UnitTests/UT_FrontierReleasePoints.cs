@@ -32,7 +32,7 @@ namespace DOL.UnitTests
         [Test]
         public void MidgardReleasesAtItsOwnKeepAtHomeAndInFrontOfTheGateInTheEnemyFrontiers()
         {
-            AssertPoint(eRealm.Midgard, 100, 766_219, 667_345); // Svasud Faste, home keep: in front of the gate
+            AssertPoint(eRealm.Midgard, 100, 766_979, 667_458); // Svasud Faste, home keep: the point the owner gave (2026-11-13)
             AssertPoint(eRealm.Midgard, 1, 654_013, 294_113);   // Midgard portal keep in Hadrian's Wall: gate
             AssertPoint(eRealm.Midgard, 200, 473_000, 296_290); // Midgard portal keep in Emain: gate
         }
