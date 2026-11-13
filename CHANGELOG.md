@@ -43,6 +43,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- A gamebot with no party now waits for one at a place of its own inside the keep of Svasud Faste, in the area the owner marked with four 
+  points (the same place every time for the same bot, on floor the navmesh accepts and that joins the keep), and not on the porter's pad. 
+  Only Midgard's Svasud Faste has its area so far; the other keeps keep the usual waiting point.
 - The place where Midgard's gamebots log in, wait and are reborn at Svasud Faste (the point in front of the gate) moved to 
   766979,667458,5736 (it was 766219,667345,5736), 768 units away. The fan around it is on floor the navmesh accepts: 120 of 120 sample places.
 - A new line of the log, `RVR_RELEASED_MEMBER_PICKED_UP`, says when the wait of a released member at its keep ends: how long it waited, 

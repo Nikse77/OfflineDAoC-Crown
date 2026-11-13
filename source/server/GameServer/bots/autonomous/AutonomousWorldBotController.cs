@@ -3641,8 +3641,18 @@ namespace DOL.GS
             }
 
             Vector3 destination;
+            // Owner 2026-11-13: where the owner marked an area inside the keep, each bot waits at a place of its own in it.
+            bool ownPlace = false;
             if (_soloRvrStagingPoint.HasValue)
+            {
                 destination = _soloRvrStagingPoint.Value;
+                ownPlace = _soloRvrStagingInOwnArea;
+            }
+            else if (TryResolveOwnWaitingPlace(bot, keep, out destination))
+            {
+                _soloRvrStagingPoint = destination;
+                _soloRvrStagingInOwnArea = ownPlace = true;
+            }
             else if (TryResolveRvrBorderStaging(keep, out destination, bot.DatabaseID, AutonomousRvrLogin.Pad(bot.Realm)))
                 _soloRvrStagingPoint = destination;
             else
@@ -3652,7 +3662,7 @@ namespace DOL.GS
                 return false;
             }
             if (bot.CurrentRegionID == keep.RegionId &&
-                Distance(bot.X, bot.Y, (int)destination.X, (int)destination.Y) <= 650)
+                Distance(bot.X, bot.Y, (int)destination.X, (int)destination.Y) <= (ownPlace ? 150 : 650))
             {
                 _soloRvrBorderStaged = true;
                 bot.StopMovingOnPath();
@@ -3685,6 +3695,18 @@ namespace DOL.GS
             SetRvrStatus(bot, $"Traveling to {keep.Name}", "Stage safely before frontier roaming",
                 "Approaching the safe faction-side border staging point", destination: keep.Name);
             return false;
+        }
+
+        private bool _soloRvrStagingInOwnArea;
+
+        private static bool TryResolveOwnWaitingPlace(GameBot bot, AutonomousRvrStaging.BorderKeep keep, out Vector3 point)
+        {
+            point = default;
+            if (!AutonomousRvrWaitingAreas.TryGet(keep.Name, out Vector2[] corners, out float z))
+                return false;
+            Zone zone = WorldMgr.GetRegion(keep.RegionId)?.GetZone((int)corners[0].X, (int)corners[0].Y);
+            return AutonomousRvrWaitingAreas.TryChoosePoint(PathfindingProvider.Instance, zone, corners, z, bot.DatabaseID,
+                floor => AutonomousRvrStaging.IsConnectedToKeep(keep, floor), out point);
         }
 
         private static bool TryResolveRvrBorderStaging(AutonomousRvrStaging.BorderKeep keep, out Vector3 point,
