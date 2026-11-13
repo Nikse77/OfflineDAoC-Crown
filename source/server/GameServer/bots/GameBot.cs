@@ -1195,7 +1195,8 @@ namespace DOL.GS
             if (frontierRelease)
             {
                 releaseRegion = frontierRegion;
-                release = frontierPoint;
+                // Owner 2026-11-13: the gamebots of a realm did not all appear on the one coordinate of the gate.
+                release = IsAutonomousWorldBot ? SpreadAroundGate(frontierPoint, frontierRegion) : frontierPoint;
             }
             // A fixed frontier keep is not a death loop: the quick-return-to-capital rule cannot move it.
             if (IsAutonomousWorldBot && release != null && !frontierRelease)
@@ -1540,6 +1541,19 @@ namespace DOL.GS
         /// A released bot is in the return state (it walks back to its party or to where it fell, or waits at the frontier keep for its
         /// leader) unless its party disbanded, or it has no party and released in a frontier: that one picks its next task from the keep.
         /// </summary>
+        /// <summary>
+        /// A place of its own in the open ground in front of the gate (the same fan the login and the waiting parties use, on floor the
+        /// navmesh accepts and joins the frontier); the gate itself when the fan offers none.
+        /// </summary>
+        private Point3D SpreadAroundGate(Point3D gate, ushort region)
+        {
+            Zone zone = WorldMgr.GetRegion(region)?.GetZone(gate.X, gate.Y);
+            return zone != null && AutonomousFrontierTransport.TryWaitingPoint(PathfindingProvider.Instance, zone,
+                new Vector3(gate.X, gate.Y, gate.Z), Realm, DatabaseID, out Vector3 spread)
+                ? new Point3D((int)spread.X, (int)spread.Y, (int)spread.Z)
+                : gate;
+        }
+
         public static bool ReturnsAfterRelease(bool returnToParty, bool frontierRelease, bool inGroup, bool rvrCasualty = false) =>
             returnToParty && !(frontierRelease && !inGroup) && !rvrCasualty;
 
