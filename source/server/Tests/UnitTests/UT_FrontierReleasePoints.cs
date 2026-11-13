@@ -24,7 +24,7 @@ namespace DOL.UnitTests
         [Test]
         public void AlbionReleasesAtItsOwnKeepAtHomeAndInFrontOfTheGateInTheEnemyFrontiers()
         {
-            AssertPoint(eRealm.Albion, 1, 585_685, 475_450);    // Castle Sauvage, home keep: connected ground in front of it (the hastener's own spot is a navmesh pocket)
+            AssertPoint(eRealm.Albion, 1, 585_093, 474_802);    // Castle Sauvage, home keep: the point the owner gave (2026-11-13), connected ground (the hastener's own spot is a navmesh pocket)
             AssertPoint(eRealm.Albion, 100, 597_274, 629_875);  // Albion portal keep in Odin's Gate: gate
             AssertPoint(eRealm.Albion, 200, 474_679, 342_496);  // Albion portal keep in Emain: gate
         }

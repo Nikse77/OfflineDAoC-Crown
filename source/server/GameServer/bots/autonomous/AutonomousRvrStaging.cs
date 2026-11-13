@@ -37,7 +37,7 @@ public static class AutonomousRvrStaging
     // Each realm's two classic border keeps (safe-area centres from the Area table). Owner 2026-10-07: bots only
     // ever entered the frontier through the first one; the second was never offered.
     private static readonly BorderKeep[] AlbionKeeps =
-        [new(1, new(585093, 474802, 2600), "Castle Sauvage"), new(1, new(528451, 358290, 8320), "Snowdonia Fortress")];
+        [new(1, new(585085, 477504, 2600), "Castle Sauvage"), new(1, new(528451, 358290, 8320), "Snowdonia Fortress")];
     private static readonly BorderKeep[] MidgardKeeps =
         [new(100, new(766235, 669173, 5736), "Svasud Faste"), new(100, new(704022, 738009, 5704), "Vindsaul Faste")];
     private static readonly BorderKeep[] HiberniaKeeps =

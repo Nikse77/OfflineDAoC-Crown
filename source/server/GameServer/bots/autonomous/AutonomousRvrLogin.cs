@@ -41,13 +41,12 @@ public static class AutonomousRvrLogin
         // Owner 2026-11-02: "c'è gente dentro i muri a castel sauvage ... al posto di 0,0,0 il centro del pad dove sta
         // master visur, con le coordinate cablate nel codice". The necklace landing sits inside the walls, so both the
         // starting point and the floor below every spread become the frontier porter's own spot.
-        Vector3? keepPoint = KeepLoginPoint(realm);
-        Vector3 floor = keepPoint ?? FixedHomePad(realm) ?? necklace;
+        Vector3 floor = FixedHomePad(realm) ?? necklace;
         point = floor;
         // Owner 2026-11-01: on the passage pad, where the player stands next to the realm's frontier porter (Master
         // Visur at Castle Sauvage), not on the pad the necklace lands on about 1,700 units away.
         bool padFound = false;
-        if (keepPoint == null && AutonomousFrontierTransport.TryGetHomePad(realm, home, out Vector3 pad))
+        if (AutonomousFrontierTransport.TryGetHomePad(realm, home, out Vector3 pad))
         {
             point = pad;
             padFound = true;
@@ -91,13 +90,6 @@ public static class AutonomousRvrLogin
         eRealm.Hibernia => new Vector3(333733, 420740, 5207),
         _ => null,
     };
-
-    /// <summary>
-    /// Owner 2026-11-13: Albion's bots log in around the point of its first border keep (Castle Sauvage), which the owner placed, and not
-    /// around the porter's pad. The other realms keep the pad.
-    /// </summary>
-    public static Vector3? KeepLoginPoint(eRealm realm) =>
-        realm == eRealm.Albion && AutonomousRvrStaging.TryGetBorderKeep(realm, out AutonomousRvrStaging.BorderKeep keep) ? keep.Position : null;
 
     public static Vector3? Pad(eRealm realm) =>
         AutonomousFrontierTransport.TryGetHomePad(realm, RealmRaidNeutralEvents.HomeRegion(realm), out Vector3 pad) ? pad : null;

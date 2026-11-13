@@ -34,17 +34,6 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void AlbionLogsInAroundItsBorderKeepPointAndTheOtherRealmsKeepThePad()
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(AutonomousRvrLogin.KeepLoginPoint(eRealm.Albion), Is.EqualTo(new System.Numerics.Vector3(585093, 474802, 2600)));
-                Assert.That(AutonomousRvrLogin.KeepLoginPoint(eRealm.Midgard), Is.Null);
-                Assert.That(AutonomousRvrLogin.KeepLoginPoint(eRealm.Hibernia), Is.Null);
-            });
-        }
-
-        [Test]
         public void APartyWaitsOnThePassagePadOfItsHomeKeep()
         {
             // Master Visur's pad at Castle Sauvage: 940 units from the keep centre the staging rings are drawn around, so

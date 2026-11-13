@@ -110,7 +110,9 @@ namespace DOL.GS
             // it reaches 46,000 units short of Caer Renaris, 403 route queries failed there and Albion regroups stood in it.
             // This point on the connected ground south of the keep (probe UT_HomeAlbGateFrontNavigation): the whole fan of
             // GateOffset (30 to 650 forward, 400 sideways) joins the frontier network, 63 of 63 sampled points.
-            (eRealm.Albion, 1) => new GateSpot(585685, 475450, 2602, 0.8660, -0.5000),
+            // Owner 2026-11-13: the spot is the point he gave (585093,474802,2600; it was 585685,475450,2602), 880 units away, on the same connected
+            // ground: the whole fan joins the frontier network, 63 of 63 sampled points, like the previous one.
+            (eRealm.Albion, 1) => new GateSpot(585093, 474802, 2600, 0.8660, -0.5000),
             (eRealm.Midgard, 100) => new GateSpot(766219, 667345, 5736, -0.2533, -0.9674),
             (eRealm.Hibernia, 200) => new GateSpot(332862, 418660, 5184, -0.7339, -0.6793),
             _ => null,

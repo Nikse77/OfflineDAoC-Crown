@@ -35,10 +35,8 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
-- Albion's gamebots log in around the Castle Sauvage point (585093,474802,2600) instead of around the porter's pad, still spread 
-  220 to 410 units so they do not stack. Midgard and Hibernia keep the pad.
-- Albion's first border keep point (Castle Sauvage) moved to 585093,474802,2600 (it was 585085,477504,2600): the point the 
-  warband staging rings and the release of the Albion gamebots are drawn around.
+- The place where Albion's gamebots log in, wait and are reborn at Castle Sauvage (the point in front of the gate) moved to
+  585093,474802,2600 (it was 585685,475450,2602). They are still spread 30 to 650 units out and 400 to the sides.
 - Every realm point of a PvP kill now comes with 100 copper, for the players and for the gamebots (a solo kill of an equal 
   level 50 is 900 points, nine gold). The keep captures, the player-against-player kills and the quests pay no money.
 - A gamebot that dies before its RvR party has met up for the first time no longer waits at its keep for a leader who cannot fetch it: 
