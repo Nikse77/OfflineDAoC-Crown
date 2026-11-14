@@ -379,6 +379,12 @@ public sealed partial class AutonomousWorldBotController
                  $"ownGroupLowestHp={(bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Where(member => member.IsAlive).Select(member => (int)member.HealthPercent).DefaultIfEmpty(100).Min() ?? 100)}");
     }
 
+    /// <summary>Diagnostics: the harmful effects on a marcher (what slows it), as name(type, caster, seconds left).</summary>
+    private static string DescribeHarmfulEffects(GameBot bot) =>
+        string.Join(", ", bot.effectListComponent.GetEffects().Where(effect => effect.SpellHandler is { HasPositiveEffect: false }).Take(6)
+            .Select(effect => $"{effect.SpellHandler.Spell?.Name}({effect.EffectType}, {effect.SpellHandler.Caster?.Name}, {effect.GetRemainingTimeForClient() / 1000}s)"));
+
+
     // Owner 2026-11-04: a marching follower far from its place replans its route at most every few seconds while it walks.
     private long _nextMarchRepath;
     private Vector3? _marchDetour;
@@ -622,7 +628,8 @@ public sealed partial class AutonomousWorldBotController
                          $"casting={bot.IsCasting} crowdControlled={bot.IsCrowdControlled} resting={bot.IsRecoveryResting} " +
                          $"fsm={(bot.Brain as BotBrain)?.FSM?.GetCurrentState()?.StateType} slotUnreachable={AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now)} " +
                          $"columnAlive={army.Length} hp={bot.HealthPercent} power={bot.ManaPercent} end={bot.EndurancePercent} " +
-                         $"ownLeaderHp={ownLeader?.HealthPercent}");
+                         $"ownLeaderHp={ownLeader?.HealthPercent} speedMultiplier={bot.BuffBonusMultCategory1.Get((int)eProperty.MaxSpeed):0.00} " +
+                         $"harmfulEffects=[{DescribeHarmfulEffects(bot)}] ownLeaderSpeed={ownLeader?.movementComponent?.CurrentSpeed}/{ownLeader?.MaxSpeed}");
             }
             // Owner 2026-11-04: it replanned on every turn (about 170 ms each; 213 of 235 long ticks in an hour were marching
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.

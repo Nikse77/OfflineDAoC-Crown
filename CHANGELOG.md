@@ -6,7 +6,7 @@ The newest version is first. The history of the original project, up to its rele
 ## 0.1 (not released yet)
 
 **War map**
-- Diagnostics for the army march (no behaviour change): `RVR_MARCH_CATCHUP` now names the march leader and the group leader and why the bot is not following its own leader, `RVR_MARCH_LEADER_STATE` (once a minute) shows what the march leader is doing and how far the column is, `RVR_MARCH_GROUP_FOLLOW` shows members following their own leader; the catch-up and leader lines also give health, power and endurance.
+- Diagnostics for the army march (no behaviour change): `RVR_MARCH_CATCHUP` now names the march leader and the group leader and why the bot is not following its own leader, `RVR_MARCH_LEADER_STATE` (once a minute) shows what the march leader is doing and how far the column is, `RVR_MARCH_GROUP_FOLLOW` shows members following their own leader; the catch-up and leader lines also give health, power and endurance, and the catch-up line the harmful effects (what slows a marcher).
 - The realm war map shows only the keeps with a valid slot while the new frontiers are not loaded: Albion's seven (50-56),
   Midgard's seven (75-81) and Hibernia's seven (100-106), each always on the same slot. The relic keeps are no longer sent: their
   computed slot fell outside the page (Castle Myrddin was read as Bledmeer and overwrote its state, Dun Dagda and Dun Lamfhota
