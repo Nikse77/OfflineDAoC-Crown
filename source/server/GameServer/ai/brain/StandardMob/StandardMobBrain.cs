@@ -684,6 +684,10 @@ namespace DOL.AI.Brain
 
         public virtual bool CanAggroTarget(GameLiving target)
         {
+            // Owner 2026-11-14: the monsters of the frontier zones never attack first (FrontierNeutralMobs).
+            if (FrontierNeutralMobs.IsNeutral(Body))
+                return false;
+
             if (!GameServer.ServerRules.IsAllowedToAttack(Body, target, true))
                 return false;
 
