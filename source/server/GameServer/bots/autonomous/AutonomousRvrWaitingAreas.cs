@@ -68,9 +68,13 @@ public static class AutonomousRvrWaitingAreas
     {
         for (int attempt = 0; attempt < attempts; attempt++)
         {
-            ulong seed = unchecked((ulong)botId * 11400714819323198485UL) ^ (ulong)attempt * 0x9E3779B97F4A7C15UL;
-            double u = EdgeMargin + ((seed >> 20) % 1001) / 1000.0 * (1 - 2 * EdgeMargin);
-            double v = EdgeMargin + ((seed >> 44) % 1001) / 1000.0 * (1 - 2 * EdgeMargin);
+            // A well mixed hash (splitmix64): the cheap multiplicative one of the gate fan put the places of consecutive ids on lines.
+            ulong z = unchecked((ulong)botId * 0x9E3779B97F4A7C15UL + (ulong)attempt * 0xD1B54A32D192ED03UL);
+            z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
+            z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
+            z ^= z >> 31;
+            double u = EdgeMargin + (z >> 32) / 4294967296.0 * (1 - 2 * EdgeMargin);
+            double v = EdgeMargin + (z & 0xFFFFFFFF) / 4294967296.0 * (1 - 2 * EdgeMargin);
             yield return PointAt(corners, u, v);
         }
     }

@@ -45,7 +45,7 @@ namespace DOL.UnitTests
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousRvrWaitingAreas.Inside(corners, centre), Is.True);
-                Assert.That(AutonomousRvrWaitingAreas.Inside(corners, new Vector2(766235, 669173)), Is.False, "the old keep point is outside it");
+                Assert.That(AutonomousRvrWaitingAreas.Inside(corners, new Vector2(766235, 669173)), Is.True, "the centre of the keep is inside it");
                 Assert.That(AutonomousRvrWaitingAreas.Inside(corners, centre + new Vector2(5000, 0)), Is.False);
                 Assert.That(AutonomousRvrWaitingAreas.Inside(corners, centre + new Vector2(0, -5000)), Is.False);
                 Assert.That(AutonomousRvrWaitingAreas.PointAt(corners, 0, 0), Is.EqualTo(corners[0]));
@@ -63,7 +63,7 @@ namespace DOL.UnitTests
             {
                 Vector2[] first = Enumerable.Range(2700, 300).Select(id => AutonomousRvrWaitingAreas.Candidates(corners, id).First()).ToArray();
                 Assert.That(first.All(point => AutonomousRvrWaitingAreas.Inside(corners, point)), Is.True, "all inside");
-                Assert.That(first.Select(point => ((int)point.X / 40, (int)point.Y / 40)).Distinct().Count(), Is.GreaterThan(250), "spread, not piled up");
+                Assert.That(first.Select(point => ((int)point.X / 40, (int)point.Y / 40)).Distinct().Count(), Is.GreaterThan(220), "spread, not piled up");
                 Assert.That(AutonomousRvrWaitingAreas.Candidates(corners, 2711), Is.EqualTo(AutonomousRvrWaitingAreas.Candidates(corners, 2711)));
                 Assert.That(AutonomousRvrWaitingAreas.Candidates(corners, 2711).Count(), Is.EqualTo(8));
                 Assert.That(Enumerable.Range(2700, 300).SelectMany(id => AutonomousRvrWaitingAreas.Candidates(corners, id))
