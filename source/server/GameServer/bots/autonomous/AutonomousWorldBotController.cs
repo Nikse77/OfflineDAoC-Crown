@@ -1017,7 +1017,7 @@ namespace DOL.GS
                 // cycling every camp until the watchdog returns to the same city.
                 if (TryRecoverBlockedCapitalEgress(bot, camp))
                     return true;
-                if (TryEscapeTerminalRoutePocket(bot, new(bot.X, bot.Y, bot.Z)))
+                if (TryEscapeTerminalRoutePocket(bot, new(bot.X, bot.Y, bot.Z), "NoLegalRegionRoute", new(camp.X, camp.Y, camp.Z)))
                     return true;
                 AbandonCamp(bot, $"No legal region route to {camp.ZoneName}");
                 return true;
@@ -1112,7 +1112,7 @@ namespace DOL.GS
             {
                 if (TryRecoverBlockedCapitalEgress(bot, camp, firstRejectedCrossing))
                     return true;
-                if (TryEscapeTerminalRoutePocket(bot, new(bot.X, bot.Y, bot.Z)))
+                if (TryEscapeTerminalRoutePocket(bot, new(bot.X, bot.Y, bot.Z), "NoConnectedApproach", new(camp.X, camp.Y, camp.Z)))
                     return true;
                 AbandonCamp(bot, $"No tested zone connection has a connected approach from the current surface");
                 return true;
@@ -5244,7 +5244,7 @@ namespace DOL.GS
                         // safe seam despite valid destinations. Only those exact
                         // pockets may use a mesh-proven escape; everyone else
                         // retains ordinary rejection and cooldown behavior.
-                        if (TryEscapeTerminalRoutePocket(bot, current))
+                        if (TryEscapeTerminalRoutePocket(bot, current, "NoSafeZoneSeam", destination))
                             return true;
                         RejectPendingBoarding(bot, "No safe connected zone seam on the approach");
                         AbandonCamp(bot, "No safe connected zone seam on the selected route");
@@ -5275,7 +5275,7 @@ namespace DOL.GS
                                  $"activity=\"{bot.PersistentRecord?.Activity}\"");
                         if (TryPlanCapitalTransit(bot, destination))
                             return HandleCapitalTransit(bot);
-                        if (TryEscapeTerminalRoutePocket(bot, current))
+                        if (TryEscapeTerminalRoutePocket(bot, current, "ZoneSeamCycle", destination))
                             return true;
                         RejectPendingBoarding(bot, "A zone seam route that turns back on itself");
                         AbandonCamp(bot, "A zone seam route that turns back on itself");
@@ -5548,7 +5548,7 @@ namespace DOL.GS
                     ResetRouteOrderState();
                     return false;
                 }
-                if (TryEscapeTerminalRoutePocket(bot, current))
+                if (TryEscapeTerminalRoutePocket(bot, current, "LocalRecoveryExhausted", destination))
                     return true;
                 if (_camp != null && AutonomousCampRouteQuarantine.ReportFailure(_camp.Id, bot.DatabaseID))
                     Log.Warn($"AUTONOMOUS_CAMP_ROUTE_QUARANTINE camp=\"{_camp.Id}\" target=\"{_camp.MonsterName}\" " +
@@ -5645,7 +5645,9 @@ namespace DOL.GS
             return bestScore > float.MinValue;
         }
 
-        private bool TryEscapeTerminalRoutePocket(GameBot bot, Vector3 current)
+        // Owner 2026-11-14: site and destination say which of the five callers failed and where it was going. The issued
+        // destination alone is the last order, not always the one that failed (35 of 53 lines at a teleporter showed the bot's own spot).
+        private bool TryEscapeTerminalRoutePocket(GameBot bot, Vector3 current, string site, Vector3 destination)
         {
             // Owner 2026-11-02: never take a bot out of a fight. The pocket step and the floor correction already
             // refused to move a bot in combat; this ladder ended in a teleport and did not. A held bot keeps
@@ -5683,7 +5685,9 @@ namespace DOL.GS
                 Log.Info($"AUTONOMOUS_ROUTE_TERMINAL_FAILURE bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
                          $"position={(int)current.X},{(int)current.Y},{(int)current.Z} count={_terminalRouteFailuresInPocket} repeated={repeated} " +
                          $"caller={_lastIssuePathCaller} issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y},{(int)_issuedRouteDestination.Value.Z}" : "none")} " +
-                         $"pathStatus={pathStatus} moving={bot.IsMoving} " +
+                         $"pathStatus={pathStatus} moving={bot.IsMoving} site={site} " +
+                         $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
+                         $"zone={bot.CurrentZone?.ID}->{bot.CurrentRegion?.GetZone((int)destination.X, (int)destination.Y)?.ID} " +
                          $"activity=\"{bot.PersistentRecord?.Activity}\"");
             _lastTerminalRouteFailureRegion = bot.CurrentRegionID;
             // Anchor the pocket at its first failure; moving it with every
@@ -5691,6 +5695,27 @@ namespace DOL.GS
             if (!repeated)
                 _lastTerminalRouteFailurePosition = current;
             _lastTerminalRouteFailureTick = now;
+
+            // Owner 2026-11-14: a member whose route to its leader failed is moved beside the leader (MoveTo), not thrown to a keep
+            // far from its group. Any dynamic group; the leader's fight does not hold it.
+            if (_lastIssuePathCaller == nameof(FollowDynamicGroupLeader) && _groupDirective?.Leader is { IsAlive: true } joinLeader &&
+                joinLeader != bot && joinLeader.CurrentRegionID == bot.CurrentRegionID &&
+                AutonomousRouteRecoveryPolicy.MayJoinLeader(joinLeader.IsOnStableMasterRoute,
+                    joinLeader.CurrentZone is Zone leaderZone &&
+                    AutonomousZonePockets.Contains(leaderZone.ID, joinLeader.X, joinLeader.Y, joinLeader.Z)))
+            {
+                if (AutonomousGroupMemberStall.MoveBesideLeader(bot, joinLeader))
+                {
+                    Log.Info($"AUTONOMOUS_GROUP_MEMBER_JOINED_LEADER bot={bot.Name} id={bot.DatabaseID} leader={joinLeader.Name} " +
+                             $"region={bot.CurrentRegionID} from={(int)current.X},{(int)current.Y},{(int)current.Z} " +
+                             $"to={bot.X},{bot.Y},{bot.Z} leaderAt={joinLeader.X},{joinLeader.Y},{joinLeader.Z} failures={_terminalRouteFailuresInPocket}");
+                    ResetRouteOrderState();
+                    ResetRepeatedRouteFailures();
+                    bot.MarkAutonomousStateDirty();
+                    AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
+                    return true;
+                }
+            }
 
             Vector3 escape;
             ushort escapeRegion;
@@ -5780,7 +5805,8 @@ namespace DOL.GS
                      $"from={_lastTerminalRouteFailureRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
                      $"to={escapeRegion}:{(int)escape.X},{(int)escape.Y},{(int)escape.Z} " +
                      $"terminalFailures={_terminalRouteFailuresInPocket} combat={bot.InCombat} " +
-                     $"attacking={bot.IsAttacking} kind={bot.PersistentRecord?.ObjectiveKind} " +
+                     $"attacking={bot.IsAttacking} kind={bot.PersistentRecord?.ObjectiveKind} site={site} " +
+                     $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
                      $"activity=\"{bot.PersistentRecord?.Activity}\"");
             ResetRouteOrderState();
             // A short hop keeps the pocket's failure count (the bot comes back to the same spot); a real relocation clears it.

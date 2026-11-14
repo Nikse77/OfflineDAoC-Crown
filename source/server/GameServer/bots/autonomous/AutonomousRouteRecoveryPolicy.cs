@@ -43,6 +43,15 @@ public static class AutonomousRouteRecoveryPolicy
     public static bool MayRelocate(bool alive, bool inCombat, bool attacking, bool casting, bool hasAggro) =>
         alive && !inCombat && !attacking && !casting && !hasAggro;
 
+    /// <summary>
+    /// Owner 2026-11-14: a group member whose route to its leader failed for good (Breifine 387000,387000: members on a ledge at
+    /// z 5,700, leader at 3,500, 15 failures in one run and again on 13/11) is put beside its leader instead of being thrown to a
+    /// keep. Not when the leader rides a stablemaster route (the member would hang in the air along it) or stands in a known pocket
+    /// of the mesh (the whole group would be in it).
+    /// </summary>
+    public static bool MayJoinLeader(bool leaderOnStableRoute, bool leaderInKnownPocket) =>
+        !leaderOnStableRoute && !leaderInKnownPocket;
+
     public static bool HasMeaningfulForwardProgress(float baselineDistance, float currentDistance) =>
         baselineDistance >= 0 && baselineDistance - currentDistance >= ForwardProgressRequired;
 

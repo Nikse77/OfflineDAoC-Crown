@@ -144,4 +144,31 @@ public sealed class UT_AutonomousRouteRecoveryPolicy
             Assert.That(AutonomousRouteRecoveryPolicy.FailuresBeforeSafeRelocation, Is.EqualTo(3));
         });
     }
+
+    // Owner 2026-11-14: Muirrinrin read 3,069 s stalled and Theaelorbeth 2,456 s: their clock stayed at the old reading while they
+    // were dead or waiting at the keep.
+    [Test]
+    public void ADeadMemberOrOneAtItsKeepAfterAReleaseHasNoStallClock()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousGroupMemberStall.ShouldForget(true, false, false), Is.False, "a living member on the march is watched");
+            Assert.That(AutonomousGroupMemberStall.ShouldForget(false, false, false), Is.True, "dead");
+            Assert.That(AutonomousGroupMemberStall.ShouldForget(true, true, false), Is.True, "waiting at its keep");
+            Assert.That(AutonomousGroupMemberStall.ShouldForget(true, false, true), Is.True, "coming back after a release");
+        });
+    }
+
+    // Owner 2026-11-14: Breifine 387000,387000, members on a ledge over the leader: they join it, unless it rides or is in a pocket.
+    [Test]
+    public void AMemberMayJoinItsLeaderUnlessTheLeaderRidesARouteOrStandsInAPocket()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousRouteRecoveryPolicy.MayJoinLeader(false, false), Is.True);
+            Assert.That(AutonomousRouteRecoveryPolicy.MayJoinLeader(true, false), Is.False, "the leader is on a stablemaster route");
+            Assert.That(AutonomousRouteRecoveryPolicy.MayJoinLeader(false, true), Is.False, "the leader is in a known pocket");
+            Assert.That(AutonomousRouteRecoveryPolicy.MayJoinLeader(true, true), Is.False);
+        });
+    }
 }

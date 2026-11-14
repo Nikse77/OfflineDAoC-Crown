@@ -2186,6 +2186,11 @@ public static partial class AutonomousBotGroupCoordinator
 
     private static bool UpdateSession(Session session, GameBot[] members)
     {
+        // Owner 2026-11-14: a member that died or waits at its keep after a release is not watched by the stall check, so its clock
+        // would stay at the old reading and a member back from the keep read as stalled for the whole time (3,069 s, 2,456 s).
+        foreach (GameBot member in members)
+            if (AutonomousGroupMemberStall.ShouldForget(member.IsAlive, member.WaitingAtFrontierKeep, member.IsReturningAfterRelease))
+                AutonomousGroupMemberStall.Forget(member);
         if (AutonomousRealmRaid.TryConsumeRelease(session.Group, out string raidReason))
         {
             FinishGroupTask(session, raidReason);

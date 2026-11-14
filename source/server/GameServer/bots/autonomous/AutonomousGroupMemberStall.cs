@@ -55,6 +55,13 @@ namespace DOL.GS
             sinceTick > 0 && now - sinceTick >= RecoverMilliseconds &&
             (lastRecovered == 0 || now - lastRecovered >= RecoverCooldownMilliseconds);
 
+        /// <summary>Pure rule: a dead member, or one waiting at its keep or coming back after a release, is not a stalled one.</summary>
+        public static bool ShouldForget(bool alive, bool waitingAtKeep, bool returningAfterRelease) =>
+            !alive || waitingAtKeep || returningAfterRelease;
+
+        /// <summary>Drops the member's clock: its next check starts from where it stands then.</summary>
+        public static void Forget(GameBot member) => Trails.Remove(member);
+
         private static string DescribeTrail(Trail trail, long now)
         {
             int count = System.Math.Min(trail.SampleTotal, SampleCount);
@@ -122,6 +129,15 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>Stops the member and puts it at its own slot beside the leader (same region).</summary>
+        public static bool MoveBesideLeader(GameBot member, GameBot leader)
+        {
+            int slot = member.ObjectID % 5 - 2;
+            member.StopMovingOnPath();
+            member.StopMoving();
+            return member.MoveTo(leader.CurrentRegionID, leader.X + slot * 60, leader.Y + 60, leader.Z, leader.Heading);
+        }
+
         /// <summary>
         /// Called on the stalled member's own AI turn. A gamebot of an autonomous party that stayed stalled for
         /// <see cref="RecoverMilliseconds"/>, alive and idle, is moved to its leader's side (same region) and the
@@ -151,10 +167,7 @@ namespace DOL.GS
             }
             string from = $"{member.X},{member.Y},{member.Z} zone=\"{member.CurrentZone?.Description}\"({member.CurrentZone?.ID})";
             float distance = member.GetDistanceTo(leader);
-            int slot = member.ObjectID % 5 - 2;
-            member.StopMovingOnPath();
-            member.StopMoving();
-            if (!member.MoveTo(leader.CurrentRegionID, leader.X + slot * 60, leader.Y + 60, leader.Z, leader.Heading))
+            if (!MoveBesideLeader(member, leader))
                 return false;
             lock (trail)
             {

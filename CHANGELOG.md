@@ -48,6 +48,15 @@ The newest version is first. The history of the original project, up to its rele
   is at the keep and every living member is there (a member waiting at the keep after a release counts as there, a dead one does not hold
   the group). A siege the group is committed to still delays the end. The log says `AUTONOMOUS_GROUP_DISBAND_STARTED` and, at the end,
   `Task ended at the border keep`. PvE groups and the forced endings are unchanged.
+- A group member whose route to its leader fails for good (as on the ledge at 387000,387000 in Breifine, 15 failures in one run, with the leader
+  2,200 units below) is now put beside its leader with a move, instead of being thrown to a keep far from its group. Not while the leader rides a
+  stablemaster route or stands in a known pocket of the navigation mesh; a member in a fight is still never moved. The log says
+  `AUTONOMOUS_GROUP_MEMBER_JOINED_LEADER`.
+- The stall check of the group members no longer reads dead members, or members waiting at their keep after a release, as stalled for the whole
+  time: their clock is dropped, so a member back from the keep is no longer moved to its leader at once and the log no longer reports stalls of
+  3,069 or 2,456 seconds that were not.
+- `AUTONOMOUS_ROUTE_TERMINAL_FAILURE` and `AUTONOMOUS_ROUTE_POCKET_ESCAPE` now say `site` (which of the five callers failed), `destination` and,
+  in the first, the zones; diagnostics only, to find why bots dissolved at a portal keep in an enemy frontier loop on pocket escapes.
 - A gamebot with no party now waits for one at a place of its own inside the keep of Svasud Faste, in the area the owner marked with four 
   points (the same place every time for the same bot, on floor the navmesh accepts and that joins the keep), and not on the porter's pad. 
   Only Midgard's Svasud Faste has its area so far; the other keeps keep the usual waiting point.
