@@ -5307,12 +5307,19 @@ namespace DOL.AI.Brain
             return true;
         }
 
+        /// <summary>
+        /// Owner 2026-11-14: the cure of a mezz can sit on a line that has no heal (a Minstrel's Focusing Chant, a Sorcerer's Clear Mind). The
+        /// cure spells are kept apart from the heals, so a class with only that cure had no heal spells and never reached the cure
+        /// pass of <see cref="CheckHeals"/>. A bot with a heal or a mezz cure runs it (the disease and poison cures sit on heal lines).
+        /// </summary>
+        public static bool HasHealOrMezzCure(bool canCastHealSpells, bool hasMezzCure) => canCastHealSpells || hasMezzCure;
+
         public bool CheckHeals()
         {
             const byte ManaThreshold = 90;
             const long CureDelay = 5000;
 
-            if (AlreadyCheckedHeals || (!Body.CanCastHealSpells && !(Body.Group != null && BotBody.ResurrectionSpell != null)) || Body.IsStunned || Body.IsMezzed || Body.IsSilenced)
+            if (AlreadyCheckedHeals || (!HasHealOrMezzCure(Body.CanCastHealSpells, BotBody.CureMezz != null) && !(Body.Group != null && BotBody.ResurrectionSpell != null)) || Body.IsStunned || Body.IsMezzed || Body.IsSilenced)
                 return false;
 
             AlreadyCheckedHeals = true;
@@ -5333,7 +5340,7 @@ namespace DOL.AI.Brain
             if (TryResurrectSiegeComrade())
                 return true;
 
-            if (!Body.CanCastHealSpells) return false;
+            if (!HasHealOrMezzCure(Body.CanCastHealSpells, BotBody.CureMezz != null)) return false;
 
             if (hurt && BotReactionDelay.StillReacting(GameLoop.GameLoopTime, _healReadyAt))
                 return false;

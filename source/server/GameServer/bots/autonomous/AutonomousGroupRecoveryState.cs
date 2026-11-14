@@ -69,10 +69,32 @@ namespace DOL.GS
             return true;
         }
 
-        public bool TryComplete(Member[] members, long now)
+        /// <summary>
+        /// The members a regroup settles, and how many of them make a party. The living members that are not at their keep; when fewer
+        /// than two stand, all of them (a party of two that loses one still waits for it). Owner 2026-11-14, RvR only: a party of three
+        /// or more whose every other member is alive and waiting at its frontier keep settles with the leader alone, which then goes
+        /// to fetch them (the fetch is a step of the RvR chain, taken after the regroup). Before, the leader stood at the rendezvous
+        /// for the rest of the task, seven comrades waiting at the keep for it and it waiting for them to come back.
+        /// </summary>
+        public static Member[] SettleSet(Member[] all, bool rvr, out int minimum)
+        {
+            minimum = 2;
+            Member[] standing = all.Where(member => member.Alive && !member.Returning).ToArray();
+            if (standing.Length >= 2)
+                return standing;
+            if (rvr && standing.Length == 1 && all.Length >= 3 &&
+                all.Where(member => member.Id != standing[0].Id).All(member => member.Alive && member.Returning))
+            {
+                minimum = 1;
+                return standing;
+            }
+            return all;
+        }
+
+        public bool TryComplete(Member[] members, long now, int minimum = 2)
         {
             if (!IsRegrouping) return false;
-            bool ready = members.Length >= 2 && members.All(member => member.Alive && !member.Returning &&
+            bool ready = members.Length >= minimum && members.All(member => member.Alive && !member.Returning &&
                 !member.Riding && member.AtRendezvous && !member.Busy && member.ResourcesReady);
             if (!ready) { _readySince = null; return false; }
             _readySince ??= now;

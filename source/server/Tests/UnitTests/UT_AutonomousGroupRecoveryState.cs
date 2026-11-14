@@ -230,4 +230,50 @@ public sealed class UT_AutonomousGroupRecoveryState
     [TestCase(.999999, eAutonomousObjectiveKind.RvR)]
     public void LevelFiftyRollUsesTwentyFortyForty(double roll, eAutonomousObjectiveKind expected) =>
         Assert.That(AutonomousObjectiveAssignments.RollLevelFiftyObjective(new FixedRoll(roll)), Is.EqualTo(expected));
+
+    // Owner 2026-11-14: Linaenisbeth stood alone at the rendezvous for twenty minutes while her seven comrades waited at the keep for her.
+    [Test]
+    public void ARvrLeaderWhoseEveryComradeWaitsAtTheKeepSettlesAloneAndGoesToFetchThem()
+    {
+        var recovery = new AutonomousGroupRecoveryState();
+        Member[] members = [new(1, 0, true), new(2, 0, true), new(3, 0, true), new(4, 0, true)];
+        recovery.Observe(members, true);
+        for (int i = 1; i < members.Length; i++) members[i] = members[i] with { Deaths = 1, Returning = true };
+        Assert.That(recovery.Observe(members, true), Is.True);
+
+        Member[] settle = AutonomousGroupRecoveryState.SettleSet(members, rvr: true, out int minimum);
+        Assert.Multiple(() =>
+        {
+            Assert.That(settle, Has.Length.EqualTo(1));
+            Assert.That(minimum, Is.EqualTo(1));
+            Assert.That(recovery.TryComplete(settle, 0, minimum), Is.False);
+            Assert.That(recovery.TryComplete(settle, AutonomousGroupRecoveryState.ReadySettleMilliseconds, minimum), Is.True);
+        });
+    }
+
+    [Test]
+    public void TheLeaderStillWaitsWhenTheRestIsNotAllAtTheKeepOrTheGroupIsNotRvrOrIsAPair()
+    {
+        Member[] oneDead = [new(1, 0, true), new(2, 0, false), new(3, 0, true, Returning: true)];
+        Member[] pair = [new(1, 0, true), new(2, 0, true, Returning: true)];
+        Member[] allAtKeep = [new(1, 0, true), new(2, 0, true, Returning: true), new(3, 0, true, Returning: true)];
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousGroupRecoveryState.SettleSet(oneDead, true, out int m1), Has.Length.EqualTo(3), "a dead comrade is waited for");
+            Assert.That(m1, Is.EqualTo(2));
+            Assert.That(AutonomousGroupRecoveryState.SettleSet(pair, true, out int m2), Has.Length.EqualTo(2), "a party of two waits for its comrade");
+            Assert.That(m2, Is.EqualTo(2));
+            Assert.That(AutonomousGroupRecoveryState.SettleSet(allAtKeep, false, out int m3), Has.Length.EqualTo(3), "not an RvR group");
+            Assert.That(m3, Is.EqualTo(2));
+        });
+    }
+
+    [Test]
+    public void TwoOrMoreStandingMembersSettleAsBefore()
+    {
+        Member[] members = [new(1, 0, true), new(2, 0, true), new(3, 0, true, Returning: true)];
+        Member[] settle = AutonomousGroupRecoveryState.SettleSet(members, true, out int minimum);
+        Assert.That(settle, Has.Length.EqualTo(2));
+        Assert.That(minimum, Is.EqualTo(2));
+    }
 }

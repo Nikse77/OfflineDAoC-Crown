@@ -2601,16 +2601,14 @@ public static partial class AutonomousBotGroupCoordinator
             }
             // Owner 2026-11-02: "...tranne quelli che hanno fatto release", which wait at their keep until the leader
             // comes within reach; a party of two that loses one still waits for it, as it always did.
-            AutonomousGroupRecoveryState.Member[] present = RecoveryMembers(session, members, true)
-                .Where(member => member.Alive && !member.Returning).ToArray();
-            if (present.Length < 2)
-                present = RecoveryMembers(session, members, true);
+            AutonomousGroupRecoveryState.Member[] present = AutonomousGroupRecoveryState.SettleSet(RecoveryMembers(session, members, true),
+                session.ObjectiveKind == eAutonomousObjectiveKind.RvR, out int settleMinimum);
             // Owner 2026-11-12: the regroup is not over while a member at the muster still has buffs to cast (45 s at most).
             bool membersAtMuster = session.LeaderReadyForAssembly && members.All(member => AtRendezvous(session, member));
             if (!membersAtMuster) session.BuffHoldSince = 0;
             if (session.LeaderReadyForAssembly &&
                 !(membersAtMuster && BuffHoldActive(session, members, "regroup")) &&
-                session.Recovery.TryComplete(present, GameLoop.GameLoopTime))
+                session.Recovery.TryComplete(present, GameLoop.GameLoopTime, settleMinimum))
             {
                 session.BuffHoldSince = 0;
                 session.Phase = "Choosing group target";
