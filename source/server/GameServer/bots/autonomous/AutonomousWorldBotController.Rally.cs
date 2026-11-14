@@ -680,7 +680,12 @@ public sealed partial class AutonomousWorldBotController
                          $"fsm={(bot.Brain as BotBrain)?.FSM?.GetCurrentState()?.StateType} slotUnreachable={AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now)} " +
                          $"columnAlive={army.Length} hp={bot.HealthPercent} power={bot.ManaPercent} end={bot.EndurancePercent} " +
                          $"ownLeaderHp={ownLeader?.HealthPercent} speedMultiplier={bot.BuffBonusMultCategory1.Get((int)eProperty.MaxSpeed):0.00} " +
-                         $"harmfulEffects=[{DescribeHarmfulEffects(bot)}] ownLeaderSpeed={ownLeader?.movementComponent?.CurrentSpeed}/{ownLeader?.MaxSpeed}");
+                         $"harmfulEffects=[{DescribeHarmfulEffects(bot)}] ownLeaderSpeed={ownLeader?.movementComponent?.CurrentSpeed}/{ownLeader?.MaxSpeed} " +
+                         // Where the bot is and where it is being sent (a group walked 40,000 units away from the keep with no event logged).
+                         $"at={(int)bot.X},{(int)bot.Y} slot={(int)formation.X},{(int)formation.Y} marchLeaderAt={(int)leader.X},{(int)leader.Y} " +
+                         $"leaderToKeep={(int)Vector2.Distance(new(leader.X, leader.Y), new(keep.X, keep.Y))} destination=\"{_rvrDestination?.Id}\" " +
+                         $"mode={(AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now) ? "keepTravel (slot unreachable)" : "slot")} " +
+                         $"step=\"{bot.PersistentRecord?.Activity}\" lastPathCaller=\"{_lastIssuePathCaller}\" issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y}" : "none")}");
             }
             // Owner 2026-11-04: it replanned on every turn (about 170 ms each; 213 of 235 long ticks in an hour were marching
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.
