@@ -19,6 +19,9 @@ The newest version is first. The history of the original project, up to its rele
   restore, all effects the world's own items carry. 50 charges each, one gold; two charge places per item, kept apart from the two effect places. 
   `remove charges` clears them. The charged effects are listed in a message of their own, opened with the `[charges]` link of the first 
   one: a weapon's two lists together were over the 2,048 bytes the server accepts in a packet and the menu never reached the player.
+- The charged effects of an item (every charge, not only the Enchanter's) now coexist with a better buff of the same type that the
+  wearer casts on itself, as a potion does: the weaker one is paused and comes back when the better one ends. Before, a Bard's
+  regeneration song ended the Strong Elixir of Invigoration of a charge for good.
 - The effects it sets go off 17% of the time per blow (a weapon's chance is scaled by its speed; before, the server's default of 10%).
 
 **Hibernia services**
@@ -59,7 +62,7 @@ The newest version is first. The history of the original project, up to its rele
   in the first, the zones; diagnostics only, to find why bots dissolved at a portal keep in an enemy frontier loop on pocket escapes.
 - A gamebot with no party now waits for one at a place of its own inside the keep of Svasud Faste, in the area the owner marked with four 
   points (the same place every time for the same bot, on floor the navmesh accepts and that joins the keep), and not on the porter's pad. 
-  Castle Sauvage (Albion) has its area too, from the owner's four points in Forest Sauvage; the other keeps keep the usual waiting point.
+  Castle Sauvage (Albion, Forest Sauvage) and Druim Ligen (Hibernia, Connacht) have theirs too, from the owner's four points; the other keeps keep the usual waiting point.
   Each bot waiting in an area also stands facing a direction of its own (the same one every time), not all the same way.
 - A group that joins an assault after the army has set out, or comes back from a wipe, no longer marches as lone bots: its members follow
   their own leader even when the group never stood in the muster list (before, each chased the march leader's place on its own, 76,000-99,000

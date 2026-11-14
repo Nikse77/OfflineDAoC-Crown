@@ -17,6 +17,14 @@ namespace DOL.GS
         // Used to allow players to have more than one pulse spell refreshing itself automatically.
         private static readonly int[] PulseSpellGroupsIgnoringOtherPulseSpells = [];
 
+        /// <summary>
+        /// A buff of a potion or of an item (a charge) coexists, paused while a better one of its type is active, with a buff the same
+        /// caster cast on itself. Owner 2026-11-14: a Bard's regeneration song ended the Strong Elixir of Invigoration of a charge for good
+        /// (only the Potions line coexisted); now every charge does what a potion does.
+        /// </summary>
+        public static bool CoexistsWithOwnBuffs(string spellLineKeyName) =>
+            spellLineKeyName is GlobalSpellsLines.Potions_Effects or GlobalSpellsLines.Item_Effects;
+
         // Active and pending effects.
         private readonly Dictionary<eEffect, List<ECSGameEffect>> _effects = new();  // Dictionary of effects by their type.
         private Queue<PendingEffect> _pendingEffects = new();                        // Queue for effects to be started, stopped.
@@ -862,8 +870,8 @@ namespace DOL.GS
                     return false;
 
                 return effectA.SpellHandler.Caster != effectB.SpellHandler.Caster ||
-                    effectA.SpellHandler.SpellLine.KeyName is GlobalSpellsLines.Potions_Effects ||
-                    effectB.SpellHandler.SpellLine.KeyName is GlobalSpellsLines.Potions_Effects;
+                    CoexistsWithOwnBuffs(effectA.SpellHandler.SpellLine.KeyName) ||
+                    CoexistsWithOwnBuffs(effectB.SpellHandler.SpellLine.KeyName);
             }
 
             static bool HandleConcentration(ECSGameSpellEffect spellEffect)

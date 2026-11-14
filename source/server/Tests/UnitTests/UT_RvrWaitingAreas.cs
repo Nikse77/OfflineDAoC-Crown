@@ -16,14 +16,32 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void OnlySvasudFasteAndCastleSauvageHaveAnAreaSoFar()
+        public void OnlyTheThreeHomeKeepsHaveAnAreaSoFar()
         {
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Svasud Faste", out _, out _), Is.True);
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Castle Sauvage", out _, out _), Is.True);
+                Assert.That(AutonomousRvrWaitingAreas.TryGet("Druim Ligen", out _, out _), Is.True);
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Vindsaul Faste", out _, out _), Is.False);
-                Assert.That(AutonomousRvrWaitingAreas.TryGet("Druim Ligen", out _, out _), Is.False);
+                Assert.That(AutonomousRvrWaitingAreas.TryGet("Snowdonia Fortress", out _, out _), Is.False);
+            });
+        }
+
+        // Owner 2026-11-14: Druim Ligen, points 47479,1689 48336,2605 47600,2948 47136,2477 of Connacht (286720,417792).
+        [Test]
+        public void DruimLigenHasTheOwnersFourPointsAndEveryPlaceIsInsideThem()
+        {
+            Assert.That(AutonomousRvrWaitingAreas.TryGet("Druim Ligen", out Vector2[] corners, out float z), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(z, Is.EqualTo(5184f));
+                Assert.That(corners, Is.EqualTo(new[]
+                {
+                    new Vector2(334199, 419481), new Vector2(335056, 420397), new Vector2(334320, 420740), new Vector2(333856, 420269),
+                }));
+                Assert.That(Enumerable.Range(2700, 300).SelectMany(id => AutonomousRvrWaitingAreas.Candidates(corners, id))
+                    .All(point => AutonomousRvrWaitingAreas.Inside(corners, point)), Is.True);
             });
         }
 

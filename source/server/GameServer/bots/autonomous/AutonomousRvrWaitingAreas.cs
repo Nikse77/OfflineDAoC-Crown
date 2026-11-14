@@ -7,7 +7,7 @@ namespace DOL.GS;
 /// <summary>
 /// Owner 2026-11-13: a gamebot with no party waits for one at its home keep, but spread inside the keep, not piled on the pad. The
 /// owner marked four points of ground that is safe to stand on; each bot has a place of its own inside them (the same place every
-/// time, from its id), on floor the navmesh accepts and that joins the keep. Only Svasud Faste and Castle Sauvage have their area so far.
+/// time, from its id), on floor the navmesh accepts and that joins the keep. Only the three home keeps (Svasud Faste, Castle Sauvage, Druim Ligen) have their area so far.
 /// </summary>
 public static class AutonomousRvrWaitingAreas
 {
@@ -35,6 +35,18 @@ public static class AutonomousRvrWaitingAreas
 
     private const float CastleSauvageZ = 2600;
 
+    /// <summary>Druim Ligen (Hibernia), in Connacht of region 200: the owner's four points 47479,1689 / 48336,2605 / 47600,2948 / 47136,2477
+    /// of the zone (offset 286720,417792), in the order he gave them, which goes round the area.</summary>
+    private static readonly Vector2[] DruimLigen =
+    [
+        new(286720 + 47479, 417792 + 1689),
+        new(286720 + 48336, 417792 + 2605),
+        new(286720 + 47600, 417792 + 2948),
+        new(286720 + 47136, 417792 + 2477),
+    ];
+
+    private const float DruimLigenZ = 5184;
+
     /// <summary>How near the edges a place may be (a fraction of the area): the bots stand inside, not on the line.</summary>
     private const double EdgeMargin = 0.08;
 
@@ -50,6 +62,10 @@ public static class AutonomousRvrWaitingAreas
             case "Castle Sauvage":
                 corners = CastleSauvage;
                 z = CastleSauvageZ;
+                return true;
+            case "Druim Ligen":
+                corners = DruimLigen;
+                z = DruimLigenZ;
                 return true;
             default:
                 corners = null;
