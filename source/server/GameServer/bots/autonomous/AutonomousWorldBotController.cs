@@ -504,7 +504,7 @@ namespace DOL.GS
                 if (ObserveSavageMeleePull(brain, bot))
                     return true;
 
-                if (_rvrSharedEvent && _rvrDestination != null)
+                if (_rvrSharedEvent && _rvrDestination != null && _groupDirective?.Disbanding != true)
                     AutonomousRvrEventLayer.ReportTravel(_rvrDestination.Id,
                         _groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.DatabaseID,
                         double.PositiveInfinity, false, nowTick, bot);
@@ -644,7 +644,8 @@ namespace DOL.GS
                     // Owner 2026-11-02: "La scelta la fa il capo. Solo lui calcola la destinazione. e i componenti del
                     // gruppo la ereditano." The whole chain - candidate list, event-layer plan, choice and frontier pin -
                     // runs for the living leader only, and the party is told once, after all of it (PublishRvrOrder).
-                    if (LeadsRvrParty(bot) && _rvrDestination == null && nowTick >= _nextRvrPlanReview)
+                    if (LeadsRvrParty(bot) && _rvrDestination == null && nowTick >= _nextRvrPlanReview &&
+                        _groupDirective?.Disbanding != true)
                     {
                         _nextRvrPlanReview = nowTick + 90_000;
                         _rvrDestination = ChooseRvrDestination(bot);
@@ -2397,6 +2398,11 @@ namespace DOL.GS
             // at the keep for eleven minutes with every comrade alive. The living leader of the party is what counts.
             // Owner 2026-11-03: "se il gruppo è fuori combat e ci sono membri al keep che aspettano allora deve andare a
             // prenderli": the pickup is a step of the leader's decision chain, taken when no member of the party fights.
+            // Owner 2026-11-14: the time of the group is up. The destination of the leader is the nearest border keep; the party
+            // follows it as on any march and the coordinator dissolves the group when everybody is there.
+            if (IsLivingLeader(bot) && _groupDirective?.Disbanding == true)
+                return LeadToTheBorderKeep(bot, _groupDirective);
+
             if (IsLivingLeader(bot) && !AutonomousRvrEventLayer.IsEventForce(forceId, GameLoop.GameLoopTime) &&
                 !AutonomousGroupCombat.AnyHoldsGroup(bot.Group.GetMembersInTheGroup().OfType<GameBot>(), bot, GameLoop.GameLoopTime) &&
                 TryFetchReleasedMember(bot, out CampDestination pickup))
@@ -3698,6 +3704,39 @@ namespace DOL.GS
         }
 
         private bool _soloRvrStagingInOwnArea;
+
+        private string _disbandingGroupId = string.Empty;
+
+        /// <summary>
+        /// Owner 2026-11-14: the leader of a group whose time is up goes to the nearest border keep (the staging of a bot on its own,
+        /// with its crossings by teleporter). It stops for a fight and for the members like on any march, because it is reached from
+        /// the same place as the other destinations, after the combat, the support and the leash.
+        /// </summary>
+        private bool LeadToTheBorderKeep(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
+        {
+            if (!string.Equals(_disbandingGroupId, directive.GroupId, StringComparison.Ordinal))
+            {
+                _disbandingGroupId = directive.GroupId;
+                // The destination of the march is over: a keep is chosen from where the leader stands now.
+                _rvrDestination = null;
+                _rvrApproachDestination = null;
+                _rvrSharedEvent = false;
+                _soloRvrBorderStaged = false;
+                _soloRvrStagingPoint = null;
+                _soloRvrStagingInOwnArea = false;
+                _soloRvrBorderKeep = null;
+            }
+            StageSoloRvrAtBorderKeep(bot);
+            if (_soloRvrBorderStaged)
+            {
+                bot.TempProperties.SetProperty(AutonomousBotGroupCoordinator.DisbandArrivedKey, true);
+                SetRvrStatus(bot, "Disbanding the group at the border keep", directive.SharedGoal,
+                    "At the border keep; the group dissolves when everybody is here");
+            }
+            else
+                bot.TempProperties.RemoveProperty(AutonomousBotGroupCoordinator.DisbandArrivedKey);
+            return true;
+        }
 
         private static bool TryResolveOwnWaitingPlace(GameBot bot, AutonomousRvrStaging.BorderKeep keep, out Vector3 point)
         {

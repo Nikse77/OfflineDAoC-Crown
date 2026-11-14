@@ -43,6 +43,11 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- An RvR group whose task time is up no longer dissolves where it stands. Its new destination is the nearest border keep: the leader
+  decides it like any other destination (the party follows, fights and supports as on any march), and the group dissolves when the leader
+  is at the keep and every living member is there (a member waiting at the keep after a release counts as there, a dead one does not hold
+  the group). A siege the group is committed to still delays the end. The log says `AUTONOMOUS_GROUP_DISBAND_STARTED` and, at the end,
+  `Task ended at the border keep`. PvE groups and the forced endings are unchanged.
 - A gamebot with no party now waits for one at a place of its own inside the keep of Svasud Faste, in the area the owner marked with four 
   points (the same place every time for the same bot, on floor the navmesh accepts and that joins the keep), and not on the porter's pad. 
   Only Midgard's Svasud Faste has its area so far; the other keeps keep the usual waiting point.

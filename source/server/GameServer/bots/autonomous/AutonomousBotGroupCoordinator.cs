@@ -25,6 +25,12 @@ public static partial class AutonomousBotGroupCoordinator
     // declared a pile at the rendezvous center "assembled" even though every
     // intended formation point was still inside that broad radius.
     private const int CohesionRadius = 500;
+
+    /// <summary>Set on the leader's TempProperties by its controller once it stands at the border keep it was sent to (read here).</summary>
+    public const string DisbandArrivedKey = "RvrDisbandArrived";
+
+    /// <summary>How near its leader a member must be, at the keep, for the group to dissolve.</summary>
+    public const int DisbandGatherRadius = 700;
     private const int MaximumPveRecruitmentDistance = 30_000;
     // A verified broken route gets one bounded retry. Initial attendance then
     // sheds that no-show; an active locked party ends its task instead of
@@ -73,6 +79,8 @@ public static partial class AutonomousBotGroupCoordinator
         public string RendezvousName { get; init; } = string.Empty;
         public GameBot Puller { get; init; }
         public bool LeaderReadyForAssembly { get; init; }
+        /// <summary>Owner 2026-11-14: the group's time is up and its destination is the nearest border keep, where it dissolves.</summary>
+        public bool Disbanding { get; init; }
         public bool GroupCombatActive { get; init; }
         public bool RecoveringBetweenPulls { get; init; }
     }
@@ -113,6 +121,8 @@ public static partial class AutonomousBotGroupCoordinator
         public SharedCamp PlannedCamp { get; set; }
         public string RendezvousName { get; set; } = string.Empty;
         public bool LeaderReadyForAssembly { get; set; }
+        /// <summary>The task time is up: the group goes to the nearest border keep and dissolves there (UpdateDisbanding).</summary>
+        public bool Disbanding { get; set; }
         public bool CombatObserved { get; set; }
         public string RaidMusterEvent { get; set; }
         public bool RecoveringBetweenPulls { get; set; }
@@ -1861,8 +1871,15 @@ public static partial class AutonomousBotGroupCoordinator
                      AutonomousRealmRaid.GetView(session.Group) == null &&
                      !(session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
                        AutonomousRvrEventLayer.IsForceCommitted(session.Id, GameLoop.GameLoopTime))).ToArray())
-            FinishGroupTask(expired, AutonomousRealmRaid.TryConsumeRelease(expired.Group, out string releaseReason)
-                ? releaseReason : "Shared group task expired");
+        {
+            if (AutonomousRealmRaid.TryConsumeRelease(expired.Group, out string releaseReason))
+                FinishGroupTask(expired, releaseReason);
+            else if (expired.ObjectiveKind != eAutonomousObjectiveKind.RvR)
+                FinishGroupTask(expired, "Shared group task expired");
+            // Owner 2026-11-14: an RvR group whose time is up goes to the nearest border keep and dissolves there (UpdateDisbanding).
+            else if (!expired.Disbanding)
+                BeginDisbanding(expired, BotMembers(expired.Group));
+        }
 
         GameBot[] activeRoster = AutonomousBotRegistry.Snapshot()
             .Where(bot => !bot.IsTemporaryGroupHelper && AutonomousObjectiveAssignments.Is(bot, objectiveKind))
@@ -2198,8 +2215,13 @@ public static partial class AutonomousBotGroupCoordinator
             !(session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
               AutonomousRvrEventLayer.IsForceCommitted(session.Id, GameLoop.GameLoopTime)))
         {
-            FinishGroupTask(session, "Shared group task expired");
-            return false;
+            if (session.ObjectiveKind != eAutonomousObjectiveKind.RvR)
+            {
+                FinishGroupTask(session, "Shared group task expired");
+                return false;
+            }
+            if (!session.Disbanding)
+                BeginDisbanding(session, members);
         }
         if (raidView == null && session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
             !HasViablePveComposition(session, members))
@@ -2217,6 +2239,11 @@ public static partial class AutonomousBotGroupCoordinator
         if (leader == null && raidView == null)
         {
             FinishGroupTask(session, "No living group leader remains");
+            return false;
+        }
+        if (session.Disbanding && raidView == null && DisbandArrived(session, members, leader))
+        {
+            FinishGroupTask(session, "Task ended at the border keep");
             return false;
         }
 
@@ -3111,6 +3138,41 @@ public static partial class AutonomousBotGroupCoordinator
         member.MarkAutonomousStateDirty();
     }
 
+    /// <summary>One member of a group that is going to its border keep, as the dissolution reads it.</summary>
+    public readonly record struct DisbandMember(bool Alive, bool WaitingAtKeep, bool InLeaderRegion, float DistanceToLeader);
+
+    /// <summary>
+    /// True when the group may dissolve: its leader stands at the border keep and every living member is there - waiting at the keep
+    /// after a release, or within DisbandGatherRadius of the leader in its region. The dead do not hold it. Pure.
+    /// </summary>
+    public static bool DisbandComplete(bool leaderAtKeep, IEnumerable<DisbandMember> members) =>
+        leaderAtKeep && members.All(member => !member.Alive || member.WaitingAtKeep ||
+                                              member.InLeaderRegion && member.DistanceToLeader <= DisbandGatherRadius);
+
+    /// <summary>
+    /// Owner 2026-11-14: the task time is up. The group's new destination is the nearest border keep (the leader's decision, as for any
+    /// other destination: the party follows it, fights and supports as on any march) and it dissolves when it has arrived.
+    /// </summary>
+    private static void BeginDisbanding(Session session, GameBot[] members)
+    {
+        session.Disbanding = true;
+        // The group takes no part in a new event while it goes home.
+        AutonomousRvrEventLayer.RemoveForce(session.Id);
+        foreach (GameBot member in members)
+            member.TempProperties.RemoveProperty(DisbandArrivedKey);
+        Log.Info($"AUTONOMOUS_GROUP_DISBAND_STARTED group={session.Id} size={members.Length} phase=\"{session.Phase}\" " +
+                 $"leader=\"{ChooseLeader(session, members)?.Name}\"; the destination is the nearest border keep");
+        WriteSessionMetadata(session, members);
+    }
+
+    private static bool DisbandArrived(Session session, GameBot[] members, GameBot leader)
+    {
+        bool leaderAtKeep = leader.WaitingAtFrontierKeep || leader.TempProperties.GetProperty<bool>(DisbandArrivedKey);
+        return DisbandComplete(leaderAtKeep, members.Select(member => new DisbandMember(member.IsAlive, member.WaitingAtFrontierKeep,
+            member == leader || member.CurrentRegionID == leader.CurrentRegionID,
+            member == leader || member.CurrentRegionID != leader.CurrentRegionID ? 0 : member.GetDistanceTo(leader))));
+    }
+
     private static void DissolveSmallRvrGroup(Session session, GameBot[] members)
     {
         FinishGroupTask(session, $"The group fell to {members.Length} members, below the minimum of {AutonomousRvrFormation.SmallestGroup}");
@@ -3159,6 +3221,7 @@ public static partial class AutonomousBotGroupCoordinator
         session.Group.DisbandGroup();
         foreach (GameBot member in members)
         {
+            member.TempProperties.RemoveProperty(DisbandArrivedKey);
             ClearMetadata(member, true);
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve && session.TaskClock.HasExpired(GameLoop.GameLoopTime))
                 AutonomousObjectiveAssignments.MarkPveTaskCompleted(member);
@@ -3486,6 +3549,7 @@ public static partial class AutonomousBotGroupCoordinator
             RendezvousName = session.RendezvousName,
             Puller = puller,
             LeaderReadyForAssembly = session.LeaderReadyForAssembly,
+            Disbanding = session.Disbanding,
             GroupCombatActive = groupCombatActive,
             RecoveringBetweenPulls = session.RecoveringBetweenPulls
         };
