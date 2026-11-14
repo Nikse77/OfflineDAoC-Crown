@@ -89,18 +89,20 @@ namespace DOL.GS
         public const int ChargesPerPurchase = 50;
 
         /// <summary>
-        /// Charged effects, for weapons, armour and shields alike. The spells are the ones of the world's charged items (the strongest of
-        /// each kind that lasts twenty minutes, or ten for acuity, which has no stronger one that lasts longer).
+        /// Charged effects, for weapons, armour and shields alike. The seven timed ones are copies, with ids of their own (995001-995007) and
+        /// sixty minutes, of the spells of the world's charged items (the strongest of
+        /// each kind that lasts twenty minutes, or ten for acuity), made by tools/claude-version/add_enchanter_hour_charges.py; the three instant
+        /// ones are the world's own spells. Owner 2026-11-14: the charges last 60 minutes.
         /// </summary>
         public static readonly Effect[] ChargedEffects =
         [
-            new("magic shield", 2665, "+75 base armor factor for 20 minutes (3 second cast)"),
-            new("acuity 75", 31130, "+75 acuity for 10 minutes"),
-            new("dex/qui 63", 31132, "+63 dexterity and quickness for 20 minutes"),
-            new("str/con 75", 3537, "+75 strength and constitution for 20 minutes (3 second cast)"),
-            new("combat speed", 31022, "increases your combat speed by 17% for 20 minutes (3 second cast)"),
-            new("power regen", 31034, "+4 power regeneration for 20 minutes (3 second cast)"),
-            new("endurance regen", 31030, "+4 endurance regeneration for 20 minutes (3 second cast)"),
+            new("magic shield", 995001, "+75 base armor factor for 60 minutes (3 second cast)"),
+            new("acuity 75", 995002, "+75 acuity for 60 minutes"),
+            new("dex/qui 63", 995003, "+63 dexterity and quickness for 60 minutes"),
+            new("str/con 75", 995004, "+75 strength and constitution for 60 minutes (3 second cast)"),
+            new("combat speed", 995005, "increases your combat speed by 17% for 60 minutes (3 second cast)"),
+            new("power regen", 995006, "+4 power regeneration for 60 minutes (3 second cast)"),
+            new("endurance regen", 995007, "+4 endurance regeneration for 60 minutes (3 second cast)"),
             new("heal 254", 33033, "heals you for 254 (3 second cast)"),
             new("power restore", 33034, "restores 120 power"),
             new("endurance restore", 33100, "restores 100 endurance (3 second cast)"),

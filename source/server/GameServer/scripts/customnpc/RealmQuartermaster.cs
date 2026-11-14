@@ -321,6 +321,7 @@ namespace DOL.GS
                 Quality = 100,
                 Level = QuartermasterPlan.SetLevel,
                 BonusLevel = QuartermasterPlan.SetLevel,
+                Bonus = QuartermasterPlan.PieceBonus,
                 Price = PiecePrice,
                 IsTradable = false, // no trade, no consignment, no Realm Exchange
                 IsDropable = true,  // a merchant buys only what can be dropped (FrontierSupplyMerchantPolicy.CanSell)

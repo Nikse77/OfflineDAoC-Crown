@@ -81,5 +81,12 @@ namespace DOL.UnitTests
             Assert.That(QuartermasterPlan.ResistCap, Is.EqualTo(26));
             Assert.That(QuartermasterPlan.SkillCap, Is.EqualTo(11));
         }
+
+        // Owner 2026-11-14: pieces copied from an item that was never enchanted showed 0% bonus, the others 35%.
+        [Test]
+        public void EveryPieceHasTheLevelFiftyBonusOfTheEnchanter()
+        {
+            Assert.That(QuartermasterPlan.PieceBonus, Is.EqualTo(35));
+        }
     }
 }

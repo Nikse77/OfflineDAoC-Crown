@@ -37,7 +37,7 @@ namespace DOL.UnitTests.Gameserver
                 "heal 254", "power restore", "endurance restore",
             }));
             Assert.That(RealmEnchanter.ChargedEffects.Select(e => e.SpellId), Is.EqualTo(new[]
-                { 2665, 31130, 31132, 3537, 31022, 31034, 31030, 33033, 33034, 33100 }));
+                { 995001, 995002, 995003, 995004, 995005, 995006, 995007, 33033, 33034, 33100 }));
         }
 
         [Test]
@@ -57,15 +57,15 @@ namespace DOL.UnitTests.Gameserver
             RealmEnchanter.Effect acuity = RealmEnchanter.ChargedEffects.First(e => e.Name == "acuity 75");
 
             var empty = RealmEnchanter.PlacesFor(0, 0, 0, 0, 0, 0, speed);
-            Assert.That(empty, Is.EqualTo(new RealmEnchanter.ChargePlaces(31022, 50, 50, 0, 0, 0)), "the first place, fifty charges");
+            Assert.That(empty, Is.EqualTo(new RealmEnchanter.ChargePlaces(995005, 50, 50, 0, 0, 0)), "the first place, fifty charges");
 
-            var one = RealmEnchanter.PlacesFor(31022, 50, 12, 0, 0, 0, heal);
-            Assert.That(one, Is.EqualTo(new RealmEnchanter.ChargePlaces(31022, 50, 12, 33033, 50, 50)), "the second place; the first keeps its charges");
+            var one = RealmEnchanter.PlacesFor(995005, 50, 12, 0, 0, 0, heal);
+            Assert.That(one, Is.EqualTo(new RealmEnchanter.ChargePlaces(995005, 50, 12, 33033, 50, 50)), "the second place; the first keeps its charges");
 
-            var both = RealmEnchanter.PlacesFor(31022, 50, 12, 33033, 50, 7, acuity);
-            Assert.That(both, Is.EqualTo(new RealmEnchanter.ChargePlaces(31130, 50, 50, 33033, 50, 7)), "both taken: the first is replaced");
+            var both = RealmEnchanter.PlacesFor(995005, 50, 12, 33033, 50, 7, acuity);
+            Assert.That(both, Is.EqualTo(new RealmEnchanter.ChargePlaces(995002, 50, 50, 33033, 50, 7)), "both taken: the first is replaced");
 
-            Assert.That(RealmEnchanter.PlacesFor(31022, 50, 12, 33033, 50, 7, null), Is.EqualTo(new RealmEnchanter.ChargePlaces(0, 0, 0, 0, 0, 0)), "clears both");
+            Assert.That(RealmEnchanter.PlacesFor(995005, 50, 12, 33033, 50, 7, null), Is.EqualTo(new RealmEnchanter.ChargePlaces(0, 0, 0, 0, 0, 0)), "clears both");
         }
 
         [Test]

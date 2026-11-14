@@ -17,6 +17,10 @@ namespace DOL.GS
         /// <summary>Level of the set.</summary>
         public const int SetLevel = 50;
 
+        /// <summary>Owner 2026-11-14: the "% bonus" of every piece (the one the Enchanter gives at level 50). A piece copied from an item
+        /// that was never enchanted showed 0% while the others showed 35%; it makes the enemy miss more, so every piece has it.</summary>
+        public const int PieceBonus = 35;
+
         /// <summary>What the set should reach in total for one property, and the most one piece gives of it.</summary>
         public readonly record struct Target(eProperty Property, int Total, int Chunk);
 

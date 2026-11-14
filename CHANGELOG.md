@@ -26,6 +26,10 @@ The newest version is first. The history of the original project, up to its rele
   wearer casts on itself, as a potion does: the weaker one is paused and comes back when the better one ends. Before, a Bard's
   regeneration song ended the Strong Elixir of Invigoration of a charge for good.
 - The effects it sets go off 17% of the time per blow (a weapon's chance is scaled by its speed; before, the server's default of 10%).
+- The charged effects with a duration (magic shield, acuity, dex/qui, str/con, combat speed, power and endurance regen) now last 60 minutes, as copies of the world's spells with ids of their own (995001-995007; `tools/claude-version/add_enchanter_hour_charges.py`, server stopped, `restore` removes them). Charges already on items keep the old spell until cleared and bought again.
+**Realm Quartermaster**
+- Every piece it sells has the 35% bonus of the level 50 Enchanter. A piece copied from an item that was never enchanted showed 0% (the others 35%, or 25-30% on jewelry); the bonus makes the enemy miss more. Pieces already sold are set by `tools/claude-version/fix_quartermaster_piece_bonus.py` (server stopped, `restore` puts the old values back).
+
 
 **Hibernia services**
 - Tir na nOg now has a Master of Looks (weapon models) and a Reskin NPC (armour and melee-weapon skins) after the Sentinel, as Camelot
