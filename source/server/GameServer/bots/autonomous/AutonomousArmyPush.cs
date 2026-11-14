@@ -54,4 +54,14 @@ public static class AutonomousArmyPush
         }
         return now < state.PushUntil;
     }
+
+    /// <summary>
+    /// Owner 2026-11-14: a group of the march stuck in a fight of its own (a member shooting at an enemy nobody can reach, more than
+    /// <see cref="AutonomousWorldBotController.ArmyCombatHoldRadius"/> from the march leader, so the army's push never saw it) pushes
+    /// on with the same rule; its leader keeps the state. While a push lasts, the bot whose push it is drops its fight; every other
+    /// marcher drops only an enemy that is not attacking it. Pure.
+    /// </summary>
+    public static bool DropsFight(bool armyPushing, bool groupPushing, bool isMarchLeader, bool isGroupLeader, bool enemyAttacksIt) =>
+        (armyPushing || groupPushing) &&
+        (armyPushing && isMarchLeader || groupPushing && isGroupLeader || !enemyAttacksIt);
 }

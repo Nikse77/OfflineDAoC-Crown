@@ -1142,8 +1142,17 @@ public static partial class AutonomousRvrEventLayer
     }
 
     private static bool IsLiveArmyMember(ActiveEvent active, GameBot bot) =>
-        bot != null && bot.IsAlive && bot.ObjectState == GameObject.eObjectState.Active &&
-        active.Attackers.ContainsKey(bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}");
+        bot != null && CountsInTheColumn(bot.IsAlive, bot.ObjectState == GameObject.eObjectState.Active,
+            active.Attackers.ContainsKey(bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}"),
+            bot.WaitingAtFrontierKeep);
+
+    /// <summary>
+    /// Owner 2026-11-14: a casualty that released stays at its keep until its leader fetches it, so it is not part of the marching
+    /// column. It used to count: the release point is the muster in the target's frontier, so it stood in the keep's region, held the
+    /// leader's regroup stops and the twelve-minute wait at the camp edge, and could be chosen to lead the army from the keep. Pure.
+    /// </summary>
+    public static bool CountsInTheColumn(bool alive, bool inWorld, bool attacker, bool waitingAtFrontierKeep) =>
+        alive && inWorld && attacker && !waitingAtFrontierKeep;
 
     /// <summary>An attacker at (or leaving) its border-keep muster post.</summary>
     public static void ReportMusterAttendance(string targetId, string forceId, long botId, bool inPosition, long nowTick,

@@ -580,21 +580,39 @@ public sealed partial class AutonomousWorldBotController
         GameBot[] army = AutonomousRvrEventLayer.ArmyMembers(targetId);
         long now = GameLoop.GameLoopTime;
 
-        // A column stuck in a fight it cannot finish pushes on (AutonomousArmyPush).
+        // A column stuck in a fight it cannot finish pushes on (AutonomousArmyPush). The push is kept as the time it ends, so the
+        // push of a leader that stopped leading (fallen, replaced) runs out by itself.
+        GameBot groupLeader = bot.Group?.LivingLeader as GameBot;
         if (leader == bot)
         {
             // Only a stuck fight can start a push (owner 2026-11-14): the leader or the column near it is fighting.
             bool fightingNow = bot.InCombat || bot.IsAttacking || army.Any(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
                 (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
-            bool push = AutonomousArmyPush.Update(ref _armyPush, here, now, fightingNow, out bool started);
-            bot.TempProperties.SetProperty(ArmyPushProperty, push);
+            AutonomousArmyPush.Update(ref _armyPush, here, now, fightingNow, out bool started);
+            bot.TempProperties.SetProperty(ArmyPushProperty, _armyPush.PushUntil);
             if (started)
                 Log.Info($"RVR_MARCH_PUSH target={targetId} leader={bot.Name} at={(int)bot.X},{(int)bot.Y} " +
                          $"stalledSeconds={AutonomousArmyPush.StallMilliseconds / 1000} column={army.Length}");
         }
-        bool pushing = leader.TempProperties.GetProperty<bool>(ArmyPushProperty);
-        if (pushing && bot.TargetObject is GameLiving engaged && engaged.Realm != bot.Realm &&
-            (leader == bot || engaged.TargetObject != bot))
+        else if (groupLeader == bot)
+        {
+            // The same rule for a group's own fight (AutonomousArmyPush.DropsFight), only where the army's push does not look: a member
+            // fighting beyond ArmyCombatHoldRadius of the march leader. Nearer, the army fights and pushes as one.
+            bool groupFighting = bot.Group.GetMembersInTheGroup().OfType<GameBot>().Any(member => member.IsAlive &&
+                member.CurrentRegionID == bot.CurrentRegionID && !member.IsWithinRadius(leader, ArmyCombatHoldRadius) &&
+                AutonomousGroupCombat.IsFighting(member, now));
+            AutonomousArmyPush.Update(ref _armyPush, here, now, groupFighting, out bool started);
+            bot.TempProperties.SetProperty(ArmyPushProperty, _armyPush.PushUntil);
+            if (started)
+                Log.Info($"RVR_MARCH_GROUP_PUSH target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} at={(int)bot.X},{(int)bot.Y} " +
+                         $"stalledSeconds={AutonomousArmyPush.StallMilliseconds / 1000} toMarchLeader={(int)Vector2.Distance(here, new(leader.X, leader.Y))}");
+        }
+        bool armyPushing = now < leader.TempProperties.GetProperty<long>(ArmyPushProperty);
+        bool groupPushing = groupLeader != null && groupLeader != leader &&
+                            now < groupLeader.TempProperties.GetProperty<long>(ArmyPushProperty);
+        bool pushing = armyPushing || groupPushing;
+        if (bot.TargetObject is GameLiving engaged && engaged.Realm != bot.Realm &&
+            AutonomousArmyPush.DropsFight(armyPushing, groupPushing, leader == bot, groupLeader == bot, engaged.TargetObject == bot))
         {
             if (bot.Brain is BotBrain pushBrain) pushBrain.ClearAggroList();
             bot.StopAttack();
@@ -620,7 +638,7 @@ public sealed partial class AutonomousWorldBotController
         {
             AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
             int near = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(member, ArmyAssistRadius));
-            int marching = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID); // the fallen who released home don't hold the column
+            int marching = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID); // the fallen who released (at their keep or home) are not in the column (CountsInTheColumn)
             if (pushing)
             {
                 _armyRegroupUntil = 0;

@@ -6,6 +6,8 @@ The newest version is first. The history of the original project, up to its rele
 ## 0.1 (not released yet)
 
 **War map**
+- Army march: a casualty that released and waits at its keep for the fetch is no longer counted in the marching column. It used to hold the leader's regroup stops and the twelve-minute wait at the camp edge, and could be chosen to lead the army from the keep.
+- Army march: a group stuck in a fight of its own more than 8,000 units from the march leader (out of sight of the army push) pushes on with the same rule (four minutes without moving while a member fights, then two minutes of march; new log `RVR_MARCH_GROUP_PUSH`). A push now runs out by itself when its leader stops leading.
 - Army march: a group is all in a fight or all out of it. When a member fights, every other member of its group (the leader included) goes to help it instead of waiting or walking on (new log `RVR_MARCH_GROUP_HELP`). The army push now starts only for a fight that is stuck (the leader or the column near it fighting, without moving, for four minutes), never for a column that stands for another reason.
 - A group leader that survives a wipe while every other member waits alive at the frontier keep no longer stands at the rendezvous for the rest of the task: the regroup closes with the leader alone (RvR groups of three or more) and the leader then goes to fetch them, as it does after any regroup. A dead comrade, a party of two and a group that is not RvR still wait as before.
 - The cure of a mezz is now cast by the classes that have it on a line with no heal (Minstrel, Sorcerer, Bard, Spiritmaster): their cure pass used to be skipped because the cures are not counted among the heal spells.

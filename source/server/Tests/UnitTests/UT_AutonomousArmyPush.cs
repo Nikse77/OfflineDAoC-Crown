@@ -69,5 +69,33 @@ namespace DOL.UnitTests
             for (int i = 0; i < 20; i++)
                 Assert.That(AutonomousArmyPush.Update(ref state, new Vector2(400_000 + i * 2_500, 350_000), t + i * 60_000, true, out _), Is.False);
         }
+
+        [Test]
+        public void TheBotWhosePushItIsDropsItsFightTheOthersOnlyWhenNotAttacked()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousArmyPush.DropsFight(false, false, true, true, false), Is.False, "no push, nobody drops");
+                Assert.That(AutonomousArmyPush.DropsFight(true, false, true, true, true), Is.True, "the march leader walks on");
+                Assert.That(AutonomousArmyPush.DropsFight(false, true, false, true, true), Is.True, "the pushing group's leader walks on");
+                Assert.That(AutonomousArmyPush.DropsFight(false, true, true, false, true), Is.False,
+                    "a group's push does not make the march leader drop an enemy attacking it");
+                Assert.That(AutonomousArmyPush.DropsFight(false, true, false, false, true), Is.False, "a member defends itself");
+                Assert.That(AutonomousArmyPush.DropsFight(false, true, false, false, false), Is.True, "a member drops an enemy it chose");
+            });
+        }
+
+        [Test]
+        public void ACasualtyWaitingAtItsKeepIsNotInTheColumn()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousRvrEventLayer.CountsInTheColumn(true, true, true, false), Is.True);
+                Assert.That(AutonomousRvrEventLayer.CountsInTheColumn(true, true, true, true), Is.False, "released, waiting for the fetch");
+                Assert.That(AutonomousRvrEventLayer.CountsInTheColumn(false, true, true, false), Is.False);
+                Assert.That(AutonomousRvrEventLayer.CountsInTheColumn(true, false, true, false), Is.False);
+                Assert.That(AutonomousRvrEventLayer.CountsInTheColumn(true, true, false, false), Is.False);
+            });
+        }
     }
 }
