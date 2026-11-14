@@ -89,11 +89,12 @@ public static class AutonomousMarchRoad
 
     /// <summary>
     /// Pure: the last road point a follower may walk to, the one the leader passed last (the leader walks to
-    /// <paramref name="leaderIndex"/>, ahead of it). At the start of the march, before the leader has passed any, the first point:
-    /// the groups at the muster set off on the road at once instead of planning their own way for the first seconds.
+    /// <paramref name="leaderIndex"/>, ahead of it); -1 while the leader has passed none: the groups stay with their place beside the
+    /// leader. Owner 2026-11-14: with the first point as the limit they all set off for the first point of the road, the zone border
+    /// crossing on the slope of Druim Ligen (z 6561), and crowded on it.
     /// </summary>
     public static int LastPoint(int count, int leaderIndex) =>
-        count <= 0 || leaderIndex < 0 ? -1 : Math.Min(Math.Max(leaderIndex - 1, 0), count - 1);
+        count <= 0 || leaderIndex <= 0 ? -1 : Math.Min(leaderIndex - 1, count - 1);
 
     /// <summary>
     /// Pure: the index of the road point the follower at <paramref name="at"/> walks to next, or -1 when it is not on the road. It
@@ -123,8 +124,23 @@ public static class AutonomousMarchRoad
             if (index < last && Vector3.DistanceSquared(at, points[index + 1]) < Vector3.DistanceSquared(points[index], points[index + 1]))
                 index++;
         }
-        while (index < last && Vector3.DistanceSquared(at, points[index]) <= ReachedRadius * ReachedRadius)
-            index++;
+        // A reached point, or one the follower is already beyond (it overshot it on another way: a leg ordered by its place
+        // beside the leader carried it past), is behind it: it walks on, never back to a point it has passed.
+        while (index < last)
+        {
+            if (Vector3.DistanceSquared(at, points[index]) <= ReachedRadius * ReachedRadius ||
+                IsBeyond(points[index], points[index + 1], at))
+                index++;
+            else
+                break;
+        }
         return index;
     }
+
+    /// <summary>
+    /// Pure: whether <paramref name="at"/> has gone past <paramref name="point"/> along the leg toward <paramref name="next"/>
+    /// (in front of the plane through the point, and within <see cref="JoinRadius"/> of the next one).
+    /// </summary>
+    public static bool IsBeyond(Vector3 point, Vector3 next, Vector3 at) =>
+        Vector3.Dot(at - point, next - point) > 0 && Vector3.DistanceSquared(at, next) <= JoinRadius * JoinRadius;
 }

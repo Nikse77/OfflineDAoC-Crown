@@ -36,8 +36,9 @@ namespace DOL.UnitTests
             // The leader walks to point 4 (index 3): the follower stops at index 2, the last point the leader passed.
             Assert.That(AutonomousMarchRoad.LastPoint(Road.Length, 3), Is.EqualTo(2));
             Assert.That(AutonomousMarchRoad.NextIndex(Road, 3, new(333700, 417856, 5250), 2), Is.EqualTo(2));
-            Assert.That(AutonomousMarchRoad.NextIndex(Road, 0, new(333500, 421500, 5300), -1), Is.EqualTo(0),
-                "the leader has passed no point yet: the first point is the limit");
+            Assert.That(AutonomousMarchRoad.LastPoint(Road.Length, 0), Is.EqualTo(-1));
+            Assert.That(AutonomousMarchRoad.NextIndex(Road, 0, new(333500, 421500, 5300), -1), Is.EqualTo(-1),
+                "the leader has passed no point yet: the groups stay with their place beside it, none crowds on the first point");
             Assert.That(AutonomousMarchRoad.LastPoint(Road.Length, Road.Length), Is.EqualTo(Road.Length - 1),
                 "a leader at the end of its road lets the follower walk all of it");
         }
@@ -57,6 +58,17 @@ namespace DOL.UnitTests
         {
             // Between point 5 (335800,414500) and point 6, nearer point 5 but already past it toward point 6.
             Assert.That(AutonomousMarchRoad.NextIndex(Road, 6, new(337000, 413200, 5200), -1), Is.EqualTo(5));
+        }
+
+        [Test]
+        public void AFollowerThatOvershotAPointDoesNotWalkBackToIt()
+        {
+            // Run of 2026-11-14 22:27: a group leader was ordered to the outside point of the seam (333700,417728), another way
+            // carried it on to 335033,416283 in Cruachan Gorge, and it was sent back 1,456 units to the point it had passed.
+            Vector3 past = new(335033, 416283, 5200);
+            Assert.That(AutonomousMarchRoad.NextIndex(Road, 6, past, 3), Is.EqualTo(4), "on to the next point");
+            Assert.That(AutonomousMarchRoad.IsBeyond(Road[3], Road[4], past), Is.True);
+            Assert.That(AutonomousMarchRoad.IsBeyond(Road[3], Road[4], new(333500, 421000, 5300)), Is.False, "still north of the seam");
         }
 
         [Test]

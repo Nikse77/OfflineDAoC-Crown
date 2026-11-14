@@ -65,10 +65,8 @@ namespace DOL.GS
             if (AppliedImmunityType is not ImmunityType.Player)
                 return;
 
-            // Summoned pets don't give stun immunities (maybe tweak their spells instead?)
-            if (EffectType is eEffect.Stun && SpellHandler.Caster is GameSummonedPet)
-                return;
-
+            // Owner 2026-11-14: a summoned pet's stun gives the stun immunity too (a Theurgist's air pet used to stun the same player or
+            // bot again and again: the 2026-11-12 change set TriggersImmunity, but this method still skipped a pet's stun).
             if (SpellHandler is UnresistableStunSpellHandler)
                 return;
 

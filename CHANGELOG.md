@@ -6,6 +6,8 @@ The newest version is first. The history of the original project, up to its rele
 ## 0.1 (not released yet)
 
 **War map**
+- Army march, the shared road: the groups follow it only up to the last point the march leader passed, so none crowds on its first point (the zone border slope of Druim Ligen, z 6561); a marcher never walks back to a point it overshot; a marcher with no progress toward a point for 40 seconds leaves the road for 90 seconds and keeps its place beside the leader (new log `RVR_MARCH_ROAD_BLOCKED`).
+- Army march: a member stalled where it stands is brought beside its own leader after 45 seconds also in the march leader's own group. Only the code that follows the group leader asked for it, so the march leader waited five minutes (the last-resort release) for two members stuck at the Druim Ligen muster.
 - The monsters of the frontier zones (the four zones of each realm's frontier) are neutral: they never attack first, players or bots, and fight back (and bring their friends) when attacked. Keep guards, pets and monsters elsewhere are unchanged; the bots' route-threat checks no longer count frontier monsters as threats.
 - Army march: the groups walk the march leader's own road. The march leader shares the keep road it planned (validated points, zone-border crossings included); a marcher more than 2,500 units from its place walks that road point by point up to the last point the leader passed, then takes its place beside the leader. Chasing that moving place planned a fresh path every few seconds, and across a zone border the planner chose crossings far away (four group leaders walked 22,000 units north from the Connacht muster and back while the march leader crossed straight below it). A road replanned mid-march keeps the walked part in front. New log `RVR_MARCH_ROAD`, field `roadPoint` in `RVR_MARCH_CATCHUP`.
 - RvR groups (march, patrol, walk to the frontier teleporter): a member that does not move and stands more than 300 units from its waiting leader is now brought to the leader after 45 seconds. It used to count as stalled only beyond 600 (500 on patrol) while the leader goes on only when everyone is within 300, so a member stuck in between held its leader for good (a Friar against the north wall of the Albion portal keep in Odin's Gate held its group at the muster until the siege began without it).
@@ -60,6 +62,7 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- The stun of a summoned pet (a Theurgist's air pet) now gives the stun immunity to a player or bot, as any other stun: the 2026-11-12 change set the flag, but `TryApplyImmunity` still skipped a pet's stun. The immunity lasts six times the stun, 60 seconds at most.
 - An RvR group whose task time is up no longer dissolves where it stands. Its new destination is the nearest border keep (in its own frontier the nearer of its realm's keeps there, in an enemy frontier its portal keep there): the leader
   decides it like any other destination (the party follows, fights and supports as on any march), and the group dissolves when the leader
   is at the keep and every living member is there (a member waiting at the keep after a release counts as there, a dead one does not hold

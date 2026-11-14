@@ -534,7 +534,9 @@ public sealed partial class AutonomousWorldBotController
     private Vector3[] _marchRoadPoints;
     private int _marchRoadIndex = -1, _marchRoadOrdered = -1;
     private Vector3? _marchRoadHop;
-    private long _nextMarchRoadLog;
+    private long _nextMarchRoadLog, _marchRoadBlockedUntil, _marchRoadAnchorSince, _marchRoadLastTurn;
+    private Vector3 _marchRoadAnchor;
+    private int _marchRoadAnchorIndex = -1;
 
     /// <summary>
     /// Walks the march leader's road up to the last point the leader passed: the next point inside this zone by path, a proved seam
@@ -543,7 +545,8 @@ public sealed partial class AutonomousWorldBotController
     /// </summary>
     private bool TryWalkArmyRoad(GameBot bot, string targetId, long now)
     {
-        if (!AutonomousMarchRoad.TryGet(targetId, bot.CurrentRegionID, now, out Vector3[] points, out int leaderIndex))
+        if (now < _marchRoadBlockedUntil ||
+            !AutonomousMarchRoad.TryGet(targetId, bot.CurrentRegionID, now, out Vector3[] points, out int leaderIndex))
             return false;
         if (!ReferenceEquals(points, _marchRoadPoints))
         {
@@ -584,6 +587,26 @@ public sealed partial class AutonomousWorldBotController
             _marchRoadOrdered = index;
             return true;
         }
+        // No progress toward the point for 40 seconds (its ground does not join the bot's: run of 2026-11-14, two members at
+        // 333887,419085 could not reach the slope of Druim Ligen): the road is left for 90 seconds and the bot keeps its place
+        // beside the leader as before.
+        if (_marchRoadAnchorIndex != index || now - _marchRoadLastTurn > 10_000 ||
+            Vector3.DistanceSquared(here, _marchRoadAnchor) > 100 * 100)
+        {
+            _marchRoadAnchor = here;
+            _marchRoadAnchorIndex = index;
+            _marchRoadAnchorSince = now;
+        }
+        else if (now - _marchRoadAnchorSince >= 40_000)
+        {
+            _marchRoadBlockedUntil = now + 90_000;
+            _marchRoadAnchorIndex = -1;
+            _marchRoadOrdered = -1;
+            Log.Info($"RVR_MARCH_ROAD_BLOCKED bot=\"{bot.Name}\" id={bot.DatabaseID} target={targetId} point={index + 1}/{points.Length} " +
+                     $"at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} next={(int)next.X},{(int)next.Y},{(int)next.Z}");
+            return false;
+        }
+        _marchRoadLastTurn = now;
         if (_marchRoadOrdered == index && !AutonomousMarchRepath.ShouldReplan(bot.IsMoving, now, _nextMarchRepath))
             return true;
         _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
@@ -594,7 +617,10 @@ public sealed partial class AutonomousWorldBotController
             KeepTravelStallPolicy.TryShorterLeg(PathfindingProvider.Instance, zone, here, next, out Vector3 hop))
             _marchRoadHop = hop;
         _marchRoadOrdered = index;
-        return IssuePath(bot, _marchRoadHop ?? next, preciseArrival: _marchRoadHop == null, retargetWhileMoving: true);
+        if (IssuePath(bot, _marchRoadHop ?? next, preciseArrival: _marchRoadHop == null, retargetWhileMoving: true))
+            return true;
+        _marchRoadBlockedUntil = now + 90_000;
+        return false;
     }
 
     /// <summary>
@@ -767,6 +793,16 @@ public sealed partial class AutonomousWorldBotController
 
         // A group is all in a fight or all out of it: a member whose groupmate fights goes to help (not while the column pushes on).
         if (!pushing && TryHelpGroupFighter(bot, keep, targetId)) return true;
+
+        // Owner 2026-11-14: a member stalled where it stands (a pocket of the navigation mesh) is brought beside its own leader after
+        // 45 seconds (AutonomousGroupMemberStall). Only FollowDynamicGroupLeader asked for it, which the members of the march
+        // leader's own group never run: Rianelordan, the march leader on rvr-keep-100, waited five minutes (the last-resort release)
+        // for two members stuck at 333887,419085 while the whole army stood at the muster.
+        if (groupLeader != null && groupLeader != bot && AutonomousGroupMemberStall.TryRecoverToLeader(bot, groupLeader))
+        {
+            ResetRouteOrderState();
+            return true;
+        }
 
         // Siege rework phase 3 (owner 2026-11-03: "non si muovono in formazione come nelle pattuglie, si muovono in fila
         // indiana"): the march walks in formation as a patrol does. A member follows its own group leader with the patrol
