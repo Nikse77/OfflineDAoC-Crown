@@ -68,6 +68,34 @@ public static class AutonomousRvrStaging
         return keep.RegionId != 0;
     }
 
+    /// <summary>The keep of <paramref name="keeps"/> in <paramref name="region"/> nearest <paramref name="point"/>; false when none is there. Pure.</summary>
+    public static bool TryNearestInRegion(IEnumerable<BorderKeep> keeps, ushort region, Vector2 point, out BorderKeep keep)
+    {
+        keep = keeps.Where(k => k.RegionId == region)
+            .OrderBy(k => Vector2.DistanceSquared(new(k.Position.X, k.Position.Y), point)).FirstOrDefault();
+        return keep.RegionId != 0;
+    }
+
+    /// <summary>
+    /// Owner 2026-11-14: "il border keep più vicino" of a bot standing in a frontier: in its own frontier the nearer of its realm's border
+    /// keeps there; in an enemy frontier its portal keep there (where it is released). Away from the frontiers, the keep it reaches sooner.
+    /// </summary>
+    public static bool TryGetBorderKeepHere(GameBot bot, out BorderKeep keep)
+    {
+        ushort region = bot.CurrentRegionID;
+        if (bot.CurrentZone != null && AutonomousFrontierRelease.IsFrontierZone(region, bot.CurrentZone.ID))
+        {
+            if (TryNearestInRegion(BorderKeeps(bot.Realm), region, new(bot.X, bot.Y), out keep))
+                return true;
+            if (AutonomousFrontierRelease.TryPoint(bot.Realm, region, out ushort portalRegion, out Point3D gate))
+            {
+                keep = new(portalRegion, new(gate.X, gate.Y, gate.Z), $"its border keep in {bot.CurrentZone.Description}");
+                return true;
+            }
+        }
+        return TryGetNearestBorderKeep(bot, out keep);
+    }
+
     /// <summary>The border keep nearest a point in its region (shared by a whole army), else the first one.</summary>
     public static bool TryGetBorderKeepNear(eRealm realm, ushort regionId, Vector2 point, out BorderKeep keep)
     {

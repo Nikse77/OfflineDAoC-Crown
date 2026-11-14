@@ -3725,6 +3725,14 @@ namespace DOL.GS
                 _soloRvrStagingPoint = null;
                 _soloRvrStagingInOwnArea = false;
                 _soloRvrBorderKeep = null;
+                // Owner 2026-11-14: "il border keep più vicino": the one of the frontier the leader is in (its portal keep in an enemy
+                // frontier), not the nearer of the two keeps of the home frontier.
+                if (AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep nearest))
+                {
+                    _soloRvrBorderKeep = nearest;
+                    Log.Info($"AUTONOMOUS_GROUP_DISBAND_KEEP group={directive.GroupId} leader=\"{bot.Name}\" keep=\"{nearest.Name}\" " +
+                             $"region={nearest.RegionId} from={bot.CurrentRegionID}:{bot.X},{bot.Y}");
+                }
             }
             StageSoloRvrAtBorderKeep(bot);
             if (_soloRvrBorderStaged)

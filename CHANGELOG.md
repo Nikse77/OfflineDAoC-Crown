@@ -43,7 +43,7 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
-- An RvR group whose task time is up no longer dissolves where it stands. Its new destination is the nearest border keep: the leader
+- An RvR group whose task time is up no longer dissolves where it stands. Its new destination is the nearest border keep (in its own frontier the nearer of its realm's keeps there, in an enemy frontier its portal keep there): the leader
   decides it like any other destination (the party follows, fights and supports as on any march), and the group dissolves when the leader
   is at the keep and every living member is there (a member waiting at the keep after a release counts as there, a dead one does not hold
   the group). A siege the group is committed to still delays the end. The log says `AUTONOMOUS_GROUP_DISBAND_STARTED` and, at the end,

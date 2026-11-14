@@ -39,4 +39,20 @@ public sealed class UT_GroupDisbanding
             Assert.That(AutonomousBotGroupCoordinator.DisbandComplete(true, []), Is.True, "a leader alone at the keep");
         });
     }
+
+    // Owner 2026-11-14: "border keep più vicino": the nearer of the keeps of the frontier the group stands in, not of the other frontier.
+    [Test]
+    public void TheNearestBorderKeepIsTheNearerOneOfTheRegionTheGroupIsIn()
+    {
+        var midgard = AutonomousRvrStaging.BorderKeeps(eRealm.Midgard);
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 100, new(766000, 669000), out var svasud), Is.True);
+            Assert.That(svasud.Name, Is.EqualTo("Svasud Faste"));
+            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 100, new(704000, 738000), out var vindsaul), Is.True);
+            Assert.That(vindsaul.Name, Is.EqualTo("Vindsaul Faste"));
+            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 1, new(654000, 294000), out _), Is.False,
+                "no border keep of Midgard in Hadrian's Wall: the portal keep there is used (TryGetBorderKeepHere)");
+        });
+    }
 }
