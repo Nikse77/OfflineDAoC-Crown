@@ -3,31 +3,44 @@ using System.Numerics;
 namespace DOL.GS;
 
 /// <summary>
-/// A marching army that has stood in one place too long pushes on. Run 12 (2026-10-15): Midgard's relic army for Dun
+/// A marching army stuck in a fight it cannot finish pushes on. Run 12 (2026-10-15): Midgard's relic army for Dun
 /// Dagda fought Hibernian defenders on a ridge in Emain Macha for 40+ minutes without moving (the leader joined every
 /// fight of the column, most of the enemies stood 650-1,000 units below and could not be reached, and a fighting leader
-/// stays leader). When the leader has moved less than <see cref="StallDistance"/> in <see cref="StallMilliseconds"/>,
-/// the column marches on for <see cref="PushMilliseconds"/>: the leader drops its fight and walks, the others only
-/// fight enemies attacking them directly.
+/// stays leader). When the leader has moved less than <see cref="StallDistance"/> in <see cref="StallMilliseconds"/>
+/// while the leader or the column was fighting, the column marches on for <see cref="PushMilliseconds"/>: the leader
+/// drops its fight and walks, the others only fight enemies attacking them directly.
+///
+/// Owner 2026-11-14: only for a fight that is stuck (targets that cannot be reached and the like). A column that stands
+/// for any other reason, such as a leader waiting for the members of its own group, never pushes: the push used to leave
+/// the group's fighter alone 46,000 units behind.
 /// </summary>
 public static class AutonomousArmyPush
 {
     public const float StallDistance = 2_000f;
     public const long StallMilliseconds = 4 * 60_000;
     public const long PushMilliseconds = 2 * 60_000;
+    /// <summary>A pause in the fighting shorter than this does not restart the stall clock.</summary>
+    public const long FightGraceMilliseconds = 30_000;
 
     public struct State
     {
         public Vector2 Anchor;
         public long Since;
         public long PushUntil;
+        public long LastFighting;
     }
 
-    /// <summary>Updates the leader's progress; true while the column is pushing. <paramref name="started"/> is true on the turn a push begins.</summary>
-    public static bool Update(ref State state, Vector2 here, long now, out bool started)
+    /// <summary>
+    /// Updates the leader's progress; true while the column is pushing. <paramref name="fighting"/> is true while the leader or
+    /// the column near it is in a fight. <paramref name="started"/> is true on the turn a push begins.
+    /// </summary>
+    public static bool Update(ref State state, Vector2 here, long now, bool fighting, out bool started)
     {
         started = false;
-        if (state.Since == 0 || Vector2.Distance(here, state.Anchor) > StallDistance)
+        if (fighting)
+            state.LastFighting = now;
+        if (state.Since == 0 || Vector2.Distance(here, state.Anchor) > StallDistance ||
+            state.LastFighting == 0 || now - state.LastFighting > FightGraceMilliseconds)
         {
             state.Anchor = here;
             state.Since = now;

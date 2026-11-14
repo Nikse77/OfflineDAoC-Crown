@@ -359,11 +359,12 @@ public sealed partial class AutonomousWorldBotController
     private long _nextMarchFollowLog;
     private bool _marchGroupWaiting;
     private long _nextMarchGroupHoldLog;
+    private long _nextMarchGroupHelpLog;
 
     /// <summary>
     /// Owner 2026-11-14: a group leader on the army march (the march leader included) walks to the keep as a party on patrol does,
     /// with the same rules (WalkWithThePartyToThePorter, AutonomousGroupPace): it waits when a member of its own group is more than
-    /// 600 units behind, goes on when all are within 300, and holds while a member near it fights. Without it the member fell out of
+    /// 600 units behind, goes on when all are within 300, and, when a member fights, goes to help it instead of waiting. Without it the member fell out of
     /// the 2,000 units of the group speed song, ran at 195 against the leader's 488 and never caught up. As on patrol there is no
     /// time limit: a member that makes no progress is released by AutonomousGroupMemberStall, and members that are dead, in another
     /// region or waiting at their frontier keep do not count.
@@ -386,21 +387,74 @@ public sealed partial class AutonomousWorldBotController
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.CompactTrailRadius, now)) continue;
             farthest = Math.Max(farthest, distance);
         }
-        bool fighting = AutonomousGroupCombat.AnyHoldsGroup(members, bot, now);
+        if (TryHelpGroupFighter(bot, keep, targetId))
+        {
+            _marchGroupWaiting = false;
+            return true;
+        }
         bool wasWaiting = _marchGroupWaiting;
-        bool hold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true, partyFighting: fighting) ==
+        bool hold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true) ==
                     AutonomousGroupPace.Decision.Wait;
         _marchGroupWaiting = hold;
         if (hold != wasWaiting || hold && now >= _nextMarchGroupHoldLog)
         {
             _nextMarchGroupHoldLog = now + 30_000;
             Log.Info($"RVR_MARCH_GROUP_HOLD target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} " +
-                     $"state={(hold ? "waiting" : "going on")} farthest={(int)farthest} fighting={fighting} members={members.Length - 1}");
+                     $"state={(hold ? "waiting" : "going on")} farthest={(int)farthest} members={members.Length - 1}");
         }
         if (!hold) return false;
         bot.StopMovingOnPath(); bot.StopMoving();
         SetRvrStatus(bot, "Waiting for group members", keep.Name,
-            fighting ? "A member of the group is fighting" : $"The farthest member of the group is {(int)farthest} units behind");
+            $"The farthest member of the group is {(int)farthest} units behind");
+        return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-11-14: a group is all in a fight or all out of it, never one member fighting while the others wait or walk. A
+    /// member of the group that is fighting is helped by every other member (the leader included): at once when its enemy is
+    /// within assist range, otherwise by walking to it first. A Hibernian leader stood three and a half minutes beside its Hero's
+    /// fight until the army push left the Hero alone, 46,000 units behind.
+    /// </summary>
+    private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId)
+    {
+        if (bot.Group == null || bot.InCombat || bot.IsAttacking) return false;
+        long now = GameLoop.GameLoopTime;
+        GameBot fighter = bot.Group.GetMembersInTheGroup().OfType<GameBot>()
+            .Where(member => member != bot && member.IsAlive && member.CurrentRegionID == bot.CurrentRegionID &&
+                             AutonomousGroupCombat.IsFighting(member, now))
+            .OrderBy(member => member.GetDistanceTo(bot)).FirstOrDefault();
+        if (fighter == null) return false;
+        if (fighter.TargetObject is GameLiving foe && foe.IsAlive && foe.Realm != bot.Realm && !IgnoresTarget(foe) &&
+            bot.IsWithinRadius(fighter, ArmyAssistRadius) && bot.Brain is BotBrain helper &&
+            GameServer.ServerRules.IsAllowedToAttack(bot, foe, true))
+        {
+            bot.TargetObject = foe;
+            helper.AddToAggroList(foe, Math.Max(100, foe.EffectiveLevel * 12));
+            helper.FSM.SetCurrentState(eFSMStateType.AGGRO);
+            SetRvrStatus(bot, "Defending its own group", keep.Name, $"Helping {fighter.Name} against {foe.Name}");
+        }
+        else
+        {
+            float toFighter = fighter.GetDistanceTo(bot);
+            if (toFighter <= 400)
+            {
+                // Beside the fighter but not able to attack its enemy (out of reach, ignored): stand with the group, no route work.
+                bot.StopMovingOnPath(); bot.StopMoving();
+            }
+            else if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, now, _nextMarchRepath))
+            {
+                _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
+                IssuePath(bot, new(fighter.X, fighter.Y, fighter.Z), retargetWhileMoving: true);
+            }
+            SetRvrStatus(bot, "Going to help its own group", keep.Name,
+                $"{fighter.Name} is fighting {(int)fighter.GetDistanceTo(bot)} units away; the whole group goes to help");
+        }
+        if (now >= _nextMarchGroupHelpLog)
+        {
+            _nextMarchGroupHelpLog = now + 30_000;
+            Log.Info($"RVR_MARCH_GROUP_HELP target={targetId} bot=\"{bot.Name}\" id={bot.DatabaseID} leader={bot.Group.LivingLeader == bot} " +
+                     $"fighter=\"{fighter.Name}\" distance={(int)fighter.GetDistanceTo(bot)} foe=\"{(fighter.TargetObject as GameLiving)?.Name}\"");
+        }
         return true;
     }
 
@@ -526,10 +580,13 @@ public sealed partial class AutonomousWorldBotController
         GameBot[] army = AutonomousRvrEventLayer.ArmyMembers(targetId);
         long now = GameLoop.GameLoopTime;
 
-        // A column that has stood in one place too long pushes on (AutonomousArmyPush).
+        // A column stuck in a fight it cannot finish pushes on (AutonomousArmyPush).
         if (leader == bot)
         {
-            bool push = AutonomousArmyPush.Update(ref _armyPush, here, now, out bool started);
+            // Only a stuck fight can start a push (owner 2026-11-14): the leader or the column near it is fighting.
+            bool fightingNow = bot.InCombat || bot.IsAttacking || army.Any(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
+                (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
+            bool push = AutonomousArmyPush.Update(ref _armyPush, here, now, fightingNow, out bool started);
             bot.TempProperties.SetProperty(ArmyPushProperty, push);
             if (started)
                 Log.Info($"RVR_MARCH_PUSH target={targetId} leader={bot.Name} at={(int)bot.X},{(int)bot.Y} " +
@@ -618,6 +675,9 @@ public sealed partial class AutonomousWorldBotController
             SetRvrStatus(bot, "Leading the army", keep.Name, $"{near} of {marching} marching with the leader");
             return true;
         }
+
+        // A group is all in a fight or all out of it: a member whose groupmate fights goes to help (not while the column pushes on).
+        if (!pushing && TryHelpGroupFighter(bot, keep, targetId)) return true;
 
         // Siege rework phase 3 (owner 2026-11-03: "non si muovono in formazione come nelle pattuglie, si muovono in fila
         // indiana"): the march walks in formation as a patrol does. A member follows its own group leader with the patrol
