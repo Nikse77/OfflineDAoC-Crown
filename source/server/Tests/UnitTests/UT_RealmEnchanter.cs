@@ -40,6 +40,18 @@ namespace DOL.UnitTests.Gameserver
                 { 995001, 995002, 995003, 995004, 995005, 995006, 995007, 33033, 33034, 33100 }));
         }
 
+        // The copies of the acuity and dex/qui charges stand where the originals stood: two buff charges at a time, ended when the item is taken off.
+        [Test]
+        public void TheCopiesOfTheBuffChargesStillCountAsBuffCharges()
+        {
+            foreach (int original in new[] { 31130, 31132 })
+                Assert.That(GamePlayer.SelfBuffChargeIDs, Does.Contain(original));
+            RealmEnchanter.Effect acuity = RealmEnchanter.ChargedEffects.First(e => e.Name == "acuity 75");
+            RealmEnchanter.Effect dexQui = RealmEnchanter.ChargedEffects.First(e => e.Name == "dex/qui 63");
+            Assert.That(GamePlayer.SelfBuffChargeIDs, Does.Contain(acuity.SpellId));
+            Assert.That(GamePlayer.SelfBuffChargeIDs, Does.Contain(dexQui.SpellId));
+        }
+
         [Test]
         public void ChargedEffects_NeverShareANameWithAProcOfWeaponsOrArmour()
         {

@@ -9196,7 +9196,11 @@ namespace DOL.GS
                 31133, // Strength/Constitution Charge
                 31132, // Dexterity/Quickness Charge
                 31131, // Acuity Charge
-                31130  // AF Charge
+                31130, // AF Charge
+                // The Realm Enchanter's copies of the acuity (31130) and dexterity/quickness (31132) charges, which last 60 minutes:
+                // they count as buff charges as the originals do (two at a time, ended when the item is taken off).
+                995002, // 75 Acuity
+                995003  // 63 Dex/Qui
             ];
 
         /// <summary>
