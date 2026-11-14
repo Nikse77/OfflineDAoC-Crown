@@ -357,6 +357,53 @@ public sealed partial class AutonomousWorldBotController
     private long _armyArrivalHoldSince;
     private long _nextMarchCatchupLog;
     private long _nextMarchFollowLog;
+    private bool _marchGroupWaiting;
+    private long _nextMarchGroupHoldLog;
+
+    /// <summary>
+    /// Owner 2026-11-14: a group leader on the army march (the march leader included) walks to the keep as a party on patrol does,
+    /// with the same rules (WalkWithThePartyToThePorter, AutonomousGroupPace): it waits when a member of its own group is more than
+    /// 600 units behind, goes on when all are within 300, and holds while a member near it fights. Without it the member fell out of
+    /// the 2,000 units of the group speed song, ran at 195 against the leader's 488 and never caught up. As on patrol there is no
+    /// time limit: a member that makes no progress is released by AutonomousGroupMemberStall, and members that are dead, in another
+    /// region or waiting at their frontier keep do not count.
+    /// </summary>
+    private bool HoldForOwnGroup(GameBot bot, AbstractGameKeep keep, string targetId)
+    {
+        if (bot.Group == null || bot.Group.LivingLeader != bot)
+        {
+            _marchGroupWaiting = false;
+            return false;
+        }
+        long now = GameLoop.GameLoopTime;
+        GameBot[] members = bot.Group.GetMembersInTheGroup().OfType<GameBot>().ToArray();
+        float farthest = 0;
+        foreach (GameBot member in members)
+        {
+            if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
+            if (!AutonomousBotGroupCoordinator.CountsForPull(true, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
+            float distance = member.GetDistanceTo(bot);
+            if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.CompactTrailRadius, now)) continue;
+            farthest = Math.Max(farthest, distance);
+        }
+        bool fighting = AutonomousGroupCombat.AnyHoldsGroup(members, bot, now);
+        bool wasWaiting = _marchGroupWaiting;
+        bool hold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true, partyFighting: fighting) ==
+                    AutonomousGroupPace.Decision.Wait;
+        _marchGroupWaiting = hold;
+        if (hold != wasWaiting || hold && now >= _nextMarchGroupHoldLog)
+        {
+            _nextMarchGroupHoldLog = now + 30_000;
+            Log.Info($"RVR_MARCH_GROUP_HOLD target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} " +
+                     $"state={(hold ? "waiting" : "going on")} farthest={(int)farthest} fighting={fighting} members={members.Length - 1}");
+        }
+        if (!hold) return false;
+        bot.StopMovingOnPath(); bot.StopMoving();
+        SetRvrStatus(bot, "Waiting for group members", keep.Name,
+            fighting ? "A member of the group is fighting" : $"The farthest member of the group is {(int)farthest} units behind");
+        return true;
+    }
+
     private long _nextMarchLeaderLog;
 
     /// <summary>
@@ -557,6 +604,7 @@ public sealed partial class AutonomousWorldBotController
                 SetRvrStatus(bot, "Army regrouping", keep.Name, $"{near} of {marching} with the leader; waiting for the column");
                 return true;
             }
+            if (!pushing && HoldForOwnGroup(bot, keep, targetId)) return true;
             bool detouring = TryArmyDetour(bot, keep, targetId);
             bot.TempProperties.SetProperty(ArmyDetourProperty, detouring);
             if (detouring)
@@ -594,6 +642,9 @@ public sealed partial class AutonomousWorldBotController
             }
             return FollowDynamicGroupLeader(bot, _groupDirective);
         }
+
+        // A group leader that is not the march leader waits for its own members too (HoldForOwnGroup).
+        if (!pushing && HoldForOwnGroup(bot, keep, targetId)) return true;
 
         Vector3 center = leader.IsMoving ? AutonomousGroupMotion.PredictLeader(leader) : new(leader.X, leader.Y, leader.Z);
         int side = (int)((uint)(bot.Group?.GetHashCode() ?? (int)bot.DatabaseID) % 6U);
