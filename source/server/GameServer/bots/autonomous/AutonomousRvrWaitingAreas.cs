@@ -7,7 +7,7 @@ namespace DOL.GS;
 /// <summary>
 /// Owner 2026-11-13: a gamebot with no party waits for one at its home keep, but spread inside the keep, not piled on the pad. The
 /// owner marked four points of ground that is safe to stand on; each bot has a place of its own inside them (the same place every
-/// time, from its id), on floor the navmesh accepts and that joins the keep. Only Svasud Faste has its area so far.
+/// time, from its id), on floor the navmesh accepts and that joins the keep. Only Svasud Faste and Castle Sauvage have their area so far.
 /// </summary>
 public static class AutonomousRvrWaitingAreas
 {
@@ -23,16 +23,39 @@ public static class AutonomousRvrWaitingAreas
 
     private const float SvasudFasteZ = 5736;
 
+    /// <summary>Castle Sauvage (Albion), in Forest Sauvage of region 1: the owner's four points 20182,59834 / 20220,59162 / 18771,59043 /
+    /// 18748,59788 of the zone (offset 565248,417792), in the order he gave them, which goes round the area.</summary>
+    private static readonly Vector2[] CastleSauvage =
+    [
+        new(565248 + 20182, 417792 + 59834),
+        new(565248 + 20220, 417792 + 59162),
+        new(565248 + 18771, 417792 + 59043),
+        new(565248 + 18748, 417792 + 59788),
+    ];
+
+    private const float CastleSauvageZ = 2600;
+
     /// <summary>How near the edges a place may be (a fraction of the area): the bots stand inside, not on the line.</summary>
     private const double EdgeMargin = 0.08;
 
     /// <summary>The area of a keep, by its name.</summary>
     public static bool TryGet(string keepName, out Vector2[] corners, out float z)
     {
-        bool known = string.Equals(keepName, "Svasud Faste", StringComparison.Ordinal);
-        corners = known ? SvasudFaste : null;
-        z = known ? SvasudFasteZ : 0;
-        return known;
+        switch (keepName)
+        {
+            case "Svasud Faste":
+                corners = SvasudFaste;
+                z = SvasudFasteZ;
+                return true;
+            case "Castle Sauvage":
+                corners = CastleSauvage;
+                z = CastleSauvageZ;
+                return true;
+            default:
+                corners = null;
+                z = 0;
+                return false;
+        }
     }
 
     /// <summary>The point of the four-cornered area at (u, v), both 0 to 1 (corners taken round the area). Pure.</summary>
@@ -77,6 +100,20 @@ public static class AutonomousRvrWaitingAreas
             double v = EdgeMargin + (z & 0xFFFFFFFF) / 4294967296.0 * (1 - 2 * EdgeMargin);
             yield return PointAt(corners, u, v);
         }
+    }
+
+    /// <summary>
+    /// Owner 2026-11-14: the bots waiting in the area all stood facing the same way (the way they had walked in). Each one is turned to
+    /// a direction of its own, 0 to 4095 as the client reads a heading: the same one every time for the same bot, not tied to its place
+    /// (another salt of the same hash). Pure.
+    /// </summary>
+    public static ushort Facing(long botId)
+    {
+        ulong z = unchecked((ulong)botId * 0x9E3779B97F4A7C15UL + 0x632BE59BD9B4E019UL);
+        z = unchecked((z ^ (z >> 30)) * 0xBF58476D1CE4E5B9UL);
+        z = unchecked((z ^ (z >> 27)) * 0x94D049BB133111EBUL);
+        z ^= z >> 31;
+        return (ushort)(z % 4096);
     }
 
     /// <summary>

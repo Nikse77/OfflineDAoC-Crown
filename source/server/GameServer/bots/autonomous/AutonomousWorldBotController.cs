@@ -3673,6 +3673,12 @@ namespace DOL.GS
                 _soloRvrBorderStaged = true;
                 bot.StopMovingOnPath();
                 bot.StopMoving();
+                // Owner 2026-11-14: in its own place of the area a bot faces a direction of its own, once per place, not the way it walked in.
+                if (ownPlace && _soloRvrFacedAt != destination)
+                {
+                    _soloRvrFacedAt = destination;
+                    bot.TurnTo(AutonomousRvrWaitingAreas.Facing(bot.DatabaseID));
+                }
                 if (ambusher)
                 {
                     SetRvrStatus(bot, $"Staged at {keep.Name}", "Enter the frontier and roam for enemy forces",
@@ -3704,6 +3710,8 @@ namespace DOL.GS
         }
 
         private bool _soloRvrStagingInOwnArea;
+
+        private Vector3? _soloRvrFacedAt;
 
         private string _disbandingGroupId = string.Empty;
 

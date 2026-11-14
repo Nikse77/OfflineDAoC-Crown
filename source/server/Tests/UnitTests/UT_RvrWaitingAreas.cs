@@ -16,14 +16,31 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void OnlySvasudFasteHasAnAreaSoFar()
+        public void OnlySvasudFasteAndCastleSauvageHaveAnAreaSoFar()
         {
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Svasud Faste", out _, out _), Is.True);
+                Assert.That(AutonomousRvrWaitingAreas.TryGet("Castle Sauvage", out _, out _), Is.True);
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Vindsaul Faste", out _, out _), Is.False);
-                Assert.That(AutonomousRvrWaitingAreas.TryGet("Castle Sauvage", out _, out _), Is.False);
                 Assert.That(AutonomousRvrWaitingAreas.TryGet("Druim Ligen", out _, out _), Is.False);
+            });
+        }
+
+        // Owner 2026-11-14: Castle Sauvage, points 20182,59834 20220,59162 18771,59043 18748,59788 of Forest Sauvage (565248,417792).
+        [Test]
+        public void CastleSauvageHasTheOwnersFourPointsAndEveryPlaceIsInsideThem()
+        {
+            Assert.That(AutonomousRvrWaitingAreas.TryGet("Castle Sauvage", out Vector2[] corners, out float z), Is.True);
+            Assert.Multiple(() =>
+            {
+                Assert.That(z, Is.EqualTo(2600f));
+                Assert.That(corners, Is.EqualTo(new[]
+                {
+                    new Vector2(585430, 477626), new Vector2(585468, 476954), new Vector2(584019, 476835), new Vector2(583996, 477580),
+                }));
+                Assert.That(Enumerable.Range(2700, 300).SelectMany(id => AutonomousRvrWaitingAreas.Candidates(corners, id))
+                    .All(point => AutonomousRvrWaitingAreas.Inside(corners, point)), Is.True);
             });
         }
 
@@ -52,6 +69,20 @@ namespace DOL.UnitTests
                 Assert.That(AutonomousRvrWaitingAreas.PointAt(corners, 1, 0), Is.EqualTo(corners[1]));
                 Assert.That(AutonomousRvrWaitingAreas.PointAt(corners, 1, 1), Is.EqualTo(corners[2]));
                 Assert.That(AutonomousRvrWaitingAreas.PointAt(corners, 0, 1), Is.EqualTo(corners[3]));
+            });
+        }
+
+        [Test]
+        public void EveryBotFacesADirectionOfItsOwnAndTheSameOneEveryTime()
+        {
+            ushort[] facings = Enumerable.Range(2700, 300).Select(id => AutonomousRvrWaitingAreas.Facing(id)).ToArray();
+            Assert.Multiple(() =>
+            {
+                Assert.That(facings.All(heading => heading < 4096), Is.True, "a client heading");
+                Assert.That(AutonomousRvrWaitingAreas.Facing(2711), Is.EqualTo(AutonomousRvrWaitingAreas.Facing(2711)));
+                Assert.That(facings.Select(heading => heading / 512).Distinct().Count(), Is.EqualTo(8), "every eighth of the circle is used");
+                Assert.That(facings.GroupBy(heading => heading / 512).All(group => group.Count() is > 15 and < 60), Is.True, "spread, not one way");
+                Assert.That(facings.Distinct().Count(), Is.GreaterThan(200), "not a few fixed headings");
             });
         }
 

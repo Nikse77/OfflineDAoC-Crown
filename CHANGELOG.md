@@ -59,7 +59,11 @@ The newest version is first. The history of the original project, up to its rele
   in the first, the zones; diagnostics only, to find why bots dissolved at a portal keep in an enemy frontier loop on pocket escapes.
 - A gamebot with no party now waits for one at a place of its own inside the keep of Svasud Faste, in the area the owner marked with four 
   points (the same place every time for the same bot, on floor the navmesh accepts and that joins the keep), and not on the porter's pad. 
-  Only Midgard's Svasud Faste has its area so far; the other keeps keep the usual waiting point.
+  Castle Sauvage (Albion) has its area too, from the owner's four points in Forest Sauvage; the other keeps keep the usual waiting point.
+  Each bot waiting in an area also stands facing a direction of its own (the same one every time), not all the same way.
+- A group that joins an assault after the army has set out, or comes back from a wipe, no longer marches as lone bots: its members follow
+  their own leader even when the group never stood in the muster list (before, each chased the march leader's place on its own, 76,000-99,000
+  units behind, and the group leader walked on without them).
 - The place where Midgard's gamebots log in, wait and are reborn at Svasud Faste (the point in front of the gate) moved to 
   766979,667458,5736 (it was 766219,667345,5736), 768 units away. The fan around it is on floor the navmesh accepts: 120 of 120 sample places.
 - A new line of the log, `RVR_RELEASED_MEMBER_PICKED_UP`, says when the wait of a released member at its keep ends: how long it waited, 

@@ -542,9 +542,12 @@ public sealed partial class AutonomousWorldBotController
         // formation follow; the leaders of the groups follow the march leader in formation, each group standing apart on
         // its own side of it. Nobody holds because a leader's IsMoving flickers, and nobody is sent to the leader's exact
         // spot along the road (the single file of the old march).
+        // Owner 2026-11-14: a group never walks as lone bots. The own leader needs no place in the muster list (a group that
+        // joined after the march began, or came back from a wipe, is never in it): taking march turns is enough. Albion's
+        // groups 029, 043 and 019 chased the column one by one, 76,000-99,000 units behind their leaders.
         GameBot ownLeader = bot.Group?.LivingLeader as GameBot;
         if (ownLeader != null && ownLeader != bot && ownLeader != leader && ownLeader.IsAlive &&
-            ownLeader.CurrentRegionID == bot.CurrentRegionID && army.Contains(ownLeader) &&
+            ownLeader.CurrentRegionID == bot.CurrentRegionID &&
             AutonomousRvrEventLayer.IsMarching(targetId, ownLeader) &&
             _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader)
             return FollowDynamicGroupLeader(bot, _groupDirective);
