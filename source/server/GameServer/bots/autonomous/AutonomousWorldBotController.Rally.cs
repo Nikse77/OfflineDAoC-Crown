@@ -530,6 +530,73 @@ public sealed partial class AutonomousWorldBotController
         return true;
     }
 
+    // The march leader's road this bot walks (AutonomousMarchRoad), the point it walks to, the point last ordered and its shorter leg.
+    private Vector3[] _marchRoadPoints;
+    private int _marchRoadIndex = -1, _marchRoadOrdered = -1;
+    private Vector3? _marchRoadHop;
+    private long _nextMarchRoadLog;
+
+    /// <summary>
+    /// Walks the march leader's road up to the last point the leader passed: the next point inside this zone by path, a proved seam
+    /// pair across a border by a straight step (as FollowKeepTravel does). False when there is no fresh road, the bot is not on
+    /// it, it has caught up with that point, or a leg cannot be walked: the caller keeps its own way (its place beside the leader).
+    /// </summary>
+    private bool TryWalkArmyRoad(GameBot bot, string targetId, long now)
+    {
+        if (!AutonomousMarchRoad.TryGet(targetId, bot.CurrentRegionID, now, out Vector3[] points, out int leaderIndex))
+            return false;
+        if (!ReferenceEquals(points, _marchRoadPoints))
+        {
+            _marchRoadPoints = points;
+            _marchRoadIndex = _marchRoadOrdered = -1;
+            _marchRoadHop = null;
+        }
+        Vector3 here = new(bot.X, bot.Y, bot.Z);
+        int index = AutonomousMarchRoad.NextIndex(points, leaderIndex, here, _marchRoadIndex);
+        _marchRoadIndex = index;
+        if (index < 0) return false;
+        Vector3 next = points[index];
+        if (index >= AutonomousMarchRoad.LastPoint(points.Length, leaderIndex) &&
+            Vector3.DistanceSquared(here, next) <= AutonomousMarchRoad.ReachedRadius * AutonomousMarchRoad.ReachedRadius)
+            return false;
+        if (now >= _nextMarchRoadLog)
+        {
+            _nextMarchRoadLog = now + 60_000;
+            Log.Info($"RVR_MARCH_ROAD bot=\"{bot.Name}\" id={bot.DatabaseID} target={targetId} point={index + 1}/{points.Length} " +
+                     $"leaderPoint={leaderIndex + 1} at={(int)bot.X},{(int)bot.Y} next={(int)next.X},{(int)next.Y} " +
+                     $"toNext={(int)Vector3.Distance(here, next)} moving={bot.IsMoving}");
+        }
+        Zone zone = bot.CurrentZone;
+        Zone nextZone = bot.CurrentRegion?.GetZone((int)next.X, (int)next.Y);
+        if (zone == null || nextZone == null) return false;
+        if (nextZone != zone)
+        {
+            // Only the inside/outside pair of a seam the road proved; anything farther would go back to the zone-step planner.
+            if (Vector3.DistanceSquared(here, next) > 256 * 256) return false;
+            // A path of its own the bot was still walking (its place beside the leader) gives way to the proved step.
+            if (_marchRoadOrdered != index)
+            {
+                bot.StopMovingOnPath();
+                bot.WalkTo(next, bot.MaxSpeed);
+            }
+            else if (!bot.IsMoving)
+                bot.WalkTo(next, bot.MaxSpeed);
+            _marchRoadOrdered = index;
+            return true;
+        }
+        if (_marchRoadOrdered == index && !AutonomousMarchRepath.ShouldReplan(bot.IsMoving, now, _nextMarchRepath))
+            return true;
+        _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
+        if (_marchRoadOrdered != index ||
+            _marchRoadHop is Vector3 reachedHop && Vector3.DistanceSquared(here, reachedHop) <= 300 * 300)
+            _marchRoadHop = null;
+        if (_marchRoadHop == null && KeepTravelStallPolicy.NeedsShorterLeg(here, next) &&
+            KeepTravelStallPolicy.TryShorterLeg(PathfindingProvider.Instance, zone, here, next, out Vector3 hop))
+            _marchRoadHop = hop;
+        _marchRoadOrdered = index;
+        return IssuePath(bot, _marchRoadHop ?? next, preciseArrival: _marchRoadHop == null, retargetWhileMoving: true);
+    }
+
     /// <summary>
     /// The march from the muster to the siege camp as one column: the leader walks the keep route and holds briefly
     /// when most of the army has fallen behind; everyone else keeps within reach of the leader; a marcher who is not
@@ -637,7 +704,11 @@ public sealed partial class AutonomousWorldBotController
         if (leader == bot)
         {
             AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
-            int near = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(member, ArmyAssistRadius));
+            // Every leading turn, holds included, so the road stays fresh while the leader waits (AutonomousMarchRoad).
+            // Only the road to this keep (not a muster walk or a detour left in the same fields).
+            if (_keepTravelPoints != null && _keepTravelKey?.Contains($":{targetId}:", StringComparison.Ordinal) == true)
+                AutonomousMarchRoad.Publish(targetId, bot.CurrentRegionID, _keepTravelPoints, _keepTravelIndex, now);
+            int near =army.Count(member => member.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(member, ArmyAssistRadius));
             int marching = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID); // the fallen who released (at their keep or home) are not in the column (CountsInTheColumn)
             if (pushing)
             {
@@ -763,7 +834,14 @@ public sealed partial class AutonomousWorldBotController
                          $"at={(int)bot.X},{(int)bot.Y} slot={(int)formation.X},{(int)formation.Y} marchLeaderAt={(int)leader.X},{(int)leader.Y} " +
                          $"leaderToKeep={(int)Vector2.Distance(new(leader.X, leader.Y), new(keep.X, keep.Y))} destination=\"{_rvrDestination?.Id}\" " +
                          $"mode={(AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now) ? "keepTravel (slot unreachable)" : "slot")} " +
+                         $"roadPoint={_marchRoadIndex + 1}/{_marchRoadPoints?.Length ?? 0} " +
                          $"step=\"{bot.PersistentRecord?.Activity}\" lastPathCaller=\"{_lastIssuePathCaller}\" issued={(_issuedRouteDestination.HasValue ? $"{(int)_issuedRouteDestination.Value.X},{(int)_issuedRouteDestination.Value.Y}" : "none")}");
+            }
+            // Owner 2026-11-14: far from its place, a marcher walks the march leader's own road (AutonomousMarchRoad).
+            if (TryWalkArmyRoad(bot, targetId, now))
+            {
+                SetRvrStatus(bot, "Marching with the army", keep.Name, $"On the army's road behind {leader.Name}");
+                return true;
             }
             // Owner 2026-11-04: it replanned on every turn (about 170 ms each; 213 of 235 long ticks in an hour were marching
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.
