@@ -356,6 +356,28 @@ public sealed partial class AutonomousWorldBotController
     public const long ArmyArrivalHoldMilliseconds = 12 * 60_000;
     private long _armyArrivalHoldSince;
     private long _nextMarchCatchupLog;
+    private long _nextMarchFollowLog;
+    private long _nextMarchLeaderLog;
+
+    /// <summary>
+    /// Diagnostics (owner 2026-11-14: bots of a group walked the march alone, far behind): what the march leader is doing and how
+    /// the column stands. One line per minute for the leader.
+    /// </summary>
+    private void LogMarchLeader(GameBot bot, AbstractGameKeep keep, string targetId, string state, int near, int marching, int columnSize)
+    {
+        long now = GameLoop.GameLoopTime;
+        if (now < _nextMarchLeaderLog) return;
+        _nextMarchLeaderLog = now + 60_000;
+        GameBot[] column = AutonomousRvrEventLayer.ArmyMembers(targetId).Where(member => member.CurrentRegionID == bot.CurrentRegionID).ToArray();
+        int own = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Count(member => member != bot && member.IsAlive &&
+            member.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(member, ArmyAssistRadius)) ?? 0;
+        Log.Info($"RVR_MARCH_LEADER_STATE target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} state=\"{state}\" " +
+                 $"near={near} marching={marching} column={columnSize} ownGroupNear={own}/{(bot.Group?.MemberCount ?? 1) - 1} " +
+                 $"farthestMember={(column.Length == 0 ? 0 : (int)column.Max(member => Vector2.Distance(new(bot.X, bot.Y), new(member.X, member.Y))))} " +
+                 $"at={(int)bot.X},{(int)bot.Y} toKeep={(int)Vector2.Distance(new(bot.X, bot.Y), new(keep.X, keep.Y))} " +
+                 $"moving={bot.IsMoving} speed={bot.movementComponent?.CurrentSpeed} maxSpeed={bot.MaxSpeed} inCombat={bot.InCombat}");
+    }
+
     // Owner 2026-11-04: a marching follower far from its place replans its route at most every few seconds while it walks.
     private long _nextMarchRepath;
     private Vector3? _marchDetour;
@@ -496,6 +518,7 @@ public sealed partial class AutonomousWorldBotController
             if (now < _armyRegroupUntil && near < marching * 6 / 10)
             {
                 bot.StopMovingOnPath(); bot.StopMoving();
+                LogMarchLeader(bot, keep, targetId, "holding (regroup)", near, marching, army.Length);
                 SetRvrStatus(bot, "Army regrouping", keep.Name, $"{near} of {marching} with the leader; waiting for the column");
                 return true;
             }
@@ -513,6 +536,7 @@ public sealed partial class AutonomousWorldBotController
                     _nextArmyCombatHold = now + 180_000;
                 }
                 bot.StopMovingOnPath(); bot.StopMoving();
+                LogMarchLeader(bot, keep, targetId, "holding (column fighting)", near, marching, army.Length);
                 SetRvrStatus(bot, "Army holding for the column", keep.Name, $"{fightingBehind} of {marching} fighting behind the leader");
                 return true;
             }
@@ -522,6 +546,7 @@ public sealed partial class AutonomousWorldBotController
                 _armyRegroupUntil = now + 45_000;
                 _nextArmyRegroup = now + 165_000;
                 bot.StopMovingOnPath(); bot.StopMoving();
+                LogMarchLeader(bot, keep, targetId, "regroup begins", near, marching, army.Length);
                 SetRvrStatus(bot, "Army regrouping", keep.Name, $"{near} of {marching} with the leader; waiting for the column");
                 return true;
             }
@@ -529,10 +554,12 @@ public sealed partial class AutonomousWorldBotController
             bot.TempProperties.SetProperty(ArmyDetourProperty, detouring);
             if (detouring)
             {
+                LogMarchLeader(bot, keep, targetId, "detouring", near, marching, army.Length);
                 SetRvrStatus(bot, "Leading the army around an enemy keep", keep.Name, $"{near} of {marching} marching with the leader");
                 return true;
             }
             FollowKeepTravel(bot, _rvrDestination);
+            LogMarchLeader(bot, keep, targetId, pushing ? "walking (pushing on)" : "walking", near, marching, army.Length);
             SetRvrStatus(bot, "Leading the army", keep.Name, $"{near} of {marching} marching with the leader");
             return true;
         }
@@ -550,7 +577,16 @@ public sealed partial class AutonomousWorldBotController
             ownLeader.CurrentRegionID == bot.CurrentRegionID &&
             AutonomousRvrEventLayer.IsMarching(targetId, ownLeader) &&
             _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader)
+        {
+            if (now >= _nextMarchFollowLog)
+            {
+                _nextMarchFollowLog = now + 60_000;
+                Log.Info($"RVR_MARCH_GROUP_FOLLOW bot=\"{bot.Name}\" id={bot.DatabaseID} target={targetId} ownLeader=\"{ownLeader.Name}\" " +
+                         $"marchLeader=\"{leader.Name}\" toOwnLeader={(int)Vector2.Distance(new(bot.X, bot.Y), new(ownLeader.X, ownLeader.Y))} " +
+                         $"toMarchLeader={(int)Vector2.Distance(new(bot.X, bot.Y), new(leader.X, leader.Y))} moving={bot.IsMoving}");
+            }
             return FollowDynamicGroupLeader(bot, _groupDirective);
+        }
 
         Vector3 center = leader.IsMoving ? AutonomousGroupMotion.PredictLeader(leader) : new(leader.X, leader.Y, leader.Z);
         int side = (int)((uint)(bot.Group?.GetHashCode() ?? (int)bot.DatabaseID) % 6U);
@@ -575,7 +611,16 @@ public sealed partial class AutonomousWorldBotController
                          $"groupLeader={bot.Group?.LivingLeader == bot} groupSize={bot.Group?.MemberCount ?? 1} " +
                          $"ownLeaderRegion={(bot.Group?.LivingLeader as GameBot)?.CurrentRegionID} region={bot.CurrentRegionID} " +
                          $"returningAfterRelease={bot.IsReturningAfterRelease} waitingAtKeep={bot.WaitingAtFrontierKeep} " +
-                         $"deaths={bot.PersistentRecord?.DeathCount} moving={bot.IsMoving}");
+                         $"deaths={bot.PersistentRecord?.DeathCount} moving={bot.IsMoving} " +
+                         // Why the group's own leader was not followed (the bot chases the march leader's slot instead).
+                         $"marchLeader=\"{leader.Name}\" ownLeader=\"{(bot.Group?.LivingLeader as GameBot)?.Name}\" " +
+                         $"ownLeaderIsMarchLeader={ownLeader == leader} ownLeaderMarching={ownLeader != null && AutonomousRvrEventLayer.IsMarching(targetId, ownLeader)} " +
+                         $"ownLeaderToMarchLeader={(ownLeader == null ? -1 : (int)Vector2.Distance(new(ownLeader.X, ownLeader.Y), new(leader.X, leader.Y)))} " +
+                         $"directiveDynamic={_groupDirective?.IsDynamic} directiveLeader=\"{_groupDirective?.Leader?.Name}\" " +
+                         $"speed={bot.movementComponent?.CurrentSpeed} maxSpeed={bot.MaxSpeed} inCombat={bot.InCombat} " +
+                         $"casting={bot.IsCasting} crowdControlled={bot.IsCrowdControlled} resting={bot.IsRecoveryResting} " +
+                         $"fsm={(bot.Brain as BotBrain)?.FSM?.GetCurrentState()?.StateType} slotUnreachable={AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now)} " +
+                         $"columnAlive={army.Length}");
             }
             // Owner 2026-11-04: it replanned on every turn (about 170 ms each; 213 of 235 long ticks in an hour were marching
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.
