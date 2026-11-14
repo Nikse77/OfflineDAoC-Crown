@@ -45,5 +45,16 @@ namespace DOL.UnitTests
             Assert.That(AutonomousGroupPace.CompactTrailRadius, Is.EqualTo(600));
             Assert.That(AutonomousGroupPace.CompactResumeRadius, Is.EqualTo(300));
         }
+
+        [Test]
+        public void AMemberThatHoldsAWaitingLeaderCanAlwaysBeFoundStalled()
+        {
+            // Owner 2026-11-14: a Friar stuck 589 units from its waiting leader held it for four minutes: it was inside the 600 stall
+            // radius, so it was never brought, and outside the 300 resume radius, so the leader never went on.
+            Assert.That(AutonomousGroupPace.StallRadius(compact: true), Is.LessThanOrEqualTo(AutonomousGroupPace.CompactResumeRadius));
+            Assert.That(AutonomousGroupPace.Decide(AutonomousGroupPace.StallRadius(compact: true) + 1f, waiting: true, compact: true),
+                Is.EqualTo(AutonomousGroupPace.Decision.Wait), "a member just beyond the stall radius still holds the leader, and is brought");
+            Assert.That(AutonomousGroupPace.StallRadius(compact: false), Is.LessThanOrEqualTo(AutonomousGroupPace.ResumeRadius));
+        }
     }
 }

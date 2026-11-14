@@ -384,7 +384,7 @@ public sealed partial class AutonomousWorldBotController
             if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
             if (!AutonomousBotGroupCoordinator.CountsForPull(true, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
-            if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.CompactTrailRadius, now)) continue;
+            if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);
         }
         if (TryHelpGroupFighter(bot, keep, targetId))

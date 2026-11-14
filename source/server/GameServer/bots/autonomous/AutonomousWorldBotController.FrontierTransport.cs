@@ -258,7 +258,7 @@ public sealed partial class AutonomousWorldBotController
             if (!AutonomousBotGroupCoordinator.CountsForPull(_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR,
                     member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
-            if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.CompactTrailRadius, now)) continue;
+            if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);
         }
         bool fighting = AutonomousGroupCombat.AnyHoldsGroup(members, bot, now);

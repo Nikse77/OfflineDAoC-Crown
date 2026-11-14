@@ -771,7 +771,9 @@ public static partial class AutonomousBotGroupCoordinator
             if (member.CurrentRegionID != leader.CurrentRegionID) return float.MaxValue;
             float distance = member.GetDistanceTo(leader);
             // A member stuck for 45 seconds no longer holds the group (see AutonomousGroupMemberStall).
-            if (AutonomousGroupMemberStall.Release(member, leader, distance, CohesionRadius, now)) continue;
+            // The pace is compact for RvR (KeepGroupMovingAtPace), so is the stall radius.
+            if (AutonomousGroupMemberStall.Release(member, leader, distance,
+                    AutonomousGroupPace.StallRadius(compact: directive.ObjectiveKind == eAutonomousObjectiveKind.RvR), now)) continue;
             farthest = Math.Max(farthest, distance);
         }
         return farthest;

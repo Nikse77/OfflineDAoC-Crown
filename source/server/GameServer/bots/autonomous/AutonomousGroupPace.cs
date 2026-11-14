@@ -32,6 +32,14 @@ namespace DOL.GS
         public const int CompactResumeRadius = 300;
 
         /// <summary>
+        /// Owner 2026-11-14: the distance beyond which a member that does not move counts as stalled (AutonomousGroupMemberStall) and
+        /// is brought to its leader. For a compact group it is the resume radius: a waiting leader goes on only when every member is
+        /// within it, so a member stuck between 300 and 600 units (a Friar against the north wall of the Albion portal keep in Odin's
+        /// Gate) held its leader for good and was never brought.
+        /// </summary>
+        public static int StallRadius(bool compact) => compact ? CompactResumeRadius : CohesionRadius;
+
+        /// <summary>
         /// Owner 2026-11-02: "se un membro del gruppo entra in combat tutto il gruppo si ferma, il leader riparte
         /// solo quando tutto il gruppo è fuori combat". Combat outranks distance: while any member is fighting the
         /// party holds, and the resume radius keeps it from leaving before the freed members are back in formation.
