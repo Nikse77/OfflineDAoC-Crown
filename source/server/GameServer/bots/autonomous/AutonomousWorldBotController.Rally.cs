@@ -343,12 +343,10 @@ public sealed partial class AutonomousWorldBotController
         return true;
     }
 
-    private long _armyRegroupUntil;
-    private long _nextArmyRegroup;
     public const int ArmyAssistRadius = 2500;
     public const int ArmyCombatHoldRadius = 8000;
-    private long _armyCombatHoldUntil;
-    private long _nextArmyCombatHold;
+    /// <summary>How far a marcher helps a fighting member of the army: the march leader as far as it holds for a fight, the others near.</summary>
+    public static int ArmyHelpRadius(bool isMarchLeader) => isMarchLeader ? ArmyCombatHoldRadius : ArmyAssistRadius;
     public const int ArmyKeepUpDistance = 900;
     public const int ArmyArrivalRadius = 3000;
     // Run 10 (2026-10-15): Dun Dagda's siege opened with 11 of the army present after five minutes; the leader now waits
@@ -714,10 +712,28 @@ public sealed partial class AutonomousWorldBotController
 
         // Help a member under attack nearby before anything else (not while pushing on, and not against an enemy this
         // bot already gave up on as unreachable).
-        GameBot fighting = pushing ? null : army.FirstOrDefault(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
+        // Owner 2026-11-15: the march leader helps as far as it holds for a fight (ArmyCombatHoldRadius); beyond ArmyAssistRadius it walks
+        // to the fighter first, the others help within ArmyAssistRadius only.
+        int helpRadius = ArmyHelpRadius(leader == bot);
+        GameBot fighting = pushing ? null : army.Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
             (member.InCombat || member.IsAttacking) && member.TargetObject is GameLiving foe && foe.IsAlive &&
-            foe.Realm != bot.Realm && !IgnoresTarget(foe) && bot.IsWithinRadius(member, ArmyAssistRadius));
-        if (fighting?.TargetObject is GameLiving enemy && bot.Brain is BotBrain brain &&
+            foe.Realm != bot.Realm && !IgnoresTarget(foe) && bot.IsWithinRadius(member, helpRadius))
+            .OrderBy(member => member.GetDistanceTo(bot)).FirstOrDefault();
+        bool farFight = fighting != null && !bot.IsWithinRadius(fighting, ArmyAssistRadius);
+        if (farFight && leader == bot && !bot.InCombat && !bot.IsAttacking)
+        {
+            long walkNow = GameLoop.GameLoopTime;
+            AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
+            if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, walkNow, _nextMarchRepath))
+            {
+                _nextMarchRepath = walkNow + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
+                IssuePath(bot, new(fighting.X, fighting.Y, fighting.Z), retargetWhileMoving: true);
+            }
+            LogMarchLeader(bot, keep, targetId, "going to help the column", 0, army.Length, army.Length);
+            SetRvrStatus(bot, "Going to help the army column", keep.Name, $"{fighting.Name} is fighting {(int)fighting.GetDistanceTo(bot)} units away");
+            return true;
+        }
+        if (!farFight && fighting?.TargetObject is GameLiving enemy && bot.Brain is BotBrain brain &&
             GameServer.ServerRules.IsAllowedToAttack(bot, enemy, true))
         {
             bot.TargetObject = enemy;
@@ -736,44 +752,18 @@ public sealed partial class AutonomousWorldBotController
                 AutonomousMarchRoad.Publish(targetId, bot.CurrentRegionID, _keepTravelPoints, _keepTravelIndex, now);
             int near =army.Count(member => member.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(member, ArmyAssistRadius));
             int marching = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID); // the fallen who released (at their keep or home) are not in the column (CountsInTheColumn)
-            if (pushing)
-            {
-                _armyRegroupUntil = 0;
-                _armyCombatHoldUntil = 0;
-            }
-            if (now < _armyRegroupUntil && near < marching * 6 / 10)
-            {
-                bot.StopMovingOnPath(); bot.StopMoving();
-                LogMarchLeader(bot, keep, targetId, "holding (regroup)", near, marching, army.Length);
-                SetRvrStatus(bot, "Army regrouping", keep.Name, $"{near} of {marching} with the leader; waiting for the column");
-                return true;
-            }
             // Run 18: 13 of 50 marchers fought a hunter's avatar 10k behind while the leader walked on, and
-            // the column stretched to 10k before they caught up. The leader holds while a quarter of the
-            // column is fighting nearby (60 seconds at most, then two minutes before it holds again).
+            // the column stretched to 10k before they caught up. Owner 2026-11-15: the leader holds for as long as a quarter of the
+            // column is fighting nearby, with no time limit; a fight that cannot be finished ends through the push
+            // (AutonomousArmyPush, four minutes without progress). There is no other wait on the way: the stretched column
+            // closes up through the members' own rules, and the leader waits for it at the keep (ArmyArrivalHoldMilliseconds).
             int fightingBehind = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID &&
                 (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
-            if (!pushing && marching >= 8 && fightingBehind >= Math.Max(3, marching / 4) &&
-                (now < _armyCombatHoldUntil || now >= _nextArmyCombatHold))
+            if (!pushing && marching >= 8 && fightingBehind >= Math.Max(3, marching / 4))
             {
-                if (now >= _armyCombatHoldUntil)
-                {
-                    _armyCombatHoldUntil = now + 60_000;
-                    _nextArmyCombatHold = now + 180_000;
-                }
                 bot.StopMovingOnPath(); bot.StopMoving();
                 LogMarchLeader(bot, keep, targetId, "holding (column fighting)", near, marching, army.Length);
                 SetRvrStatus(bot, "Army holding for the column", keep.Name, $"{fightingBehind} of {marching} fighting behind the leader");
-                return true;
-            }
-            if (!pushing && now >= _nextArmyRegroup && marching >= 8 && near < marching / 2)
-            {
-                // At most 45 seconds of waiting, then two minutes of marching before the next wait.
-                _armyRegroupUntil = now + 45_000;
-                _nextArmyRegroup = now + 165_000;
-                bot.StopMovingOnPath(); bot.StopMoving();
-                LogMarchLeader(bot, keep, targetId, "regroup begins", near, marching, army.Length);
-                SetRvrStatus(bot, "Army regrouping", keep.Name, $"{near} of {marching} with the leader; waiting for the column");
                 return true;
             }
             if (!pushing && HoldForOwnGroup(bot, keep, targetId)) return true;

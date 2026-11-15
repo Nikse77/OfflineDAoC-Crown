@@ -25,6 +25,13 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheMarchLeaderHelpsAsFarAsItHoldsForAFightTheOthersNear()
+        {
+            Assert.That(AutonomousWorldBotController.ArmyHelpRadius(true), Is.EqualTo(AutonomousWorldBotController.ArmyCombatHoldRadius));
+            Assert.That(AutonomousWorldBotController.ArmyHelpRadius(false), Is.EqualTo(AutonomousWorldBotController.ArmyAssistRadius));
+        }
+
+        [Test]
         public void ColumnThatStandsWithoutFightingNeverPushes()
         {
             var state = new AutonomousArmyPush.State();
