@@ -10,6 +10,7 @@ namespace DOL.GS
         public string DisplayedItem = "ItemDisplay";
         public string TempModelID = "TempModelID";
         public string TempModelPrice = "TempModelPrice";
+        private const string PreviewProperty = "ItemModelPreview";
         private int Chance;
         private Random rnd = new Random();
 
@@ -6817,8 +6818,14 @@ namespace DOL.GS
 
         private void DisplayReskinPreviewTo(GamePlayer player, DbInventoryItem item)
         {
+            // One preview at a time: the one still on show goes before the next appears.
+            player.TempProperties.GetProperty<GameNPC>(PreviewProperty)?.RemoveFromWorld();
+
             GameNPC display = CreateDisplayNPC(player, item);
-            display.AddToWorld();
+            if (!display.AddToWorld())
+                return;
+
+            player.TempProperties.SetProperty(PreviewProperty, display);
 
             var tempAd = new AttackData();
             tempAd.Attacker = display;

@@ -53,12 +53,40 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>The preview shows for two minutes, then goes (owner 2026-11-15).</summary>
+        public const int LifetimeMilliseconds = 120 * 1000;
+
+        /// <summary>
+        /// The reflection is for its player only: it takes an object id from the region (the client ignores an object with id 0)
+        /// but is not put in a zone, so nobody else is sent it.
+        /// </summary>
         public override bool AddToWorld()
         {
+            if (CurrentRegion == null || !CurrentRegion.AddObject(this))
+                return false;
+
             ObjectState = eObjectState.Active;
-            m_spawnTick = GameLoop.GameLoopTime + 120*1000;
+            m_spawnTick = GameLoop.GameLoopTime + LifetimeMilliseconds;
             ClientService.CreateObjectForPlayer(m_displayedPlayer, this);
+            new ECSGameTimer(this, Expire, LifetimeMilliseconds);
             return true;
+        }
+
+        public override bool RemoveFromWorld()
+        {
+            if (ObjectState != eObjectState.Active)
+                return false;
+
+            ObjectState = eObjectState.Inactive;
+            m_displayedPlayer.Out.SendObjectRemove(this);
+            CurrentRegion.RemoveObject(this);
+            return true;
+        }
+
+        private static int Expire(ECSGameTimer timer)
+        {
+            (timer.Owner as DisplayModel)?.RemoveFromWorld();
+            return 0;
         }
     }
 }

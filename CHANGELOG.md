@@ -41,6 +41,9 @@ The newest version is first. The history of the original project, up to its rele
 - Every piece it sells has the 35% bonus of the level 50 Enchanter. A piece copied from an item that was never enchanted showed 0% (the others 35%, or 25-30% on jewelry); the bonus makes the enemy miss more. Pieces already sold are set by `tools/claude-version/fix_quartermaster_piece_bonus.py` (server stopped, `restore` puts the old values back).
 
 
+**Reskin NPC preview**
+- The preview ("your reflection") that the Reskin NPC shows when you try a skin or armour pad was never drawn: the reflection never got an object id, and the client ignores an object with id 0. It now takes one from the region, is sent only to its player, goes after 120 seconds, and a new preview removes the one still on show. Not checked in game.
+
 **Hibernia services**
 - Tir na nOg now has a Master of Looks (weapon models) and a Reskin NPC (armour and melee-weapon skins) after the Sentinel, as Camelot
   and Jordheim have. They are added to an existing world with `tools/claude-version/add_hibernia_reskin_npcs.py` (server stopped;
