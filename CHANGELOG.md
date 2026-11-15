@@ -44,7 +44,7 @@ The newest version is first. The history of the original project, up to its rele
 **Reskin NPC preview**
 - The preview ("your reflection") that the Reskin NPC shows when you try a skin or armour pad was never drawn: the reflection never got an object id, and the client ignores an object with id 0. It now takes one from the region, is sent only to its player, goes after 120 seconds, and a new preview removes the one still on show. Not checked in game.
 - The Reskin NPC answers when you pick an armour pad type ("Pad type N chosen ... [confirm model]"): it said nothing before. Each preview logs `RESKIN_PREVIEW` (object id, model, position, whether the player detects it).
-- The preview was made at position 0, 0, 0, far from the player, so it was never seen (the log showed it). The reflection now takes its position from its X, Y and Z, beside the Reskin NPC. Not checked in game.
+- The preview was made at position 0, 0, 0, far from the player, so it was never seen (the log showed it). The reflection now takes its position from its X, Y and Z, beside the Reskin NPC, facing the way the Reskin NPC faces (owner 2026-11-15). The preview works in game.
 
 **Hibernia services**
 - Tir na nOg now has a Master of Looks (weapon models) and a Reskin NPC (armour and melee-weapon skins) after the Sentinel, as Camelot
