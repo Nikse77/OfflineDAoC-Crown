@@ -8,22 +8,7 @@ namespace DOL.GS.Commands
 
         public void OnCommand(GameClient client, string[] args)
         {
-            GamePlayer player = client.Player;
-
-            if (player.Level >= TargetLevel)
-            {
-                DisplayMessage(client, $"You are already level {TargetLevel}.");
-                return;
-            }
-
-            // The same road as the GM command: the level-up grants the skill points of every level passed.
-            player.Level = TargetLevel;
-            long floor = player.GetExperienceNeededForLevel(TargetLevel);
-            if (player.Experience < floor)
-                player.Experience = floor;
-            player.Out.SendUpdatePoints();
-            player.SaveIntoDatabase();
-            DisplayMessage(client, $"You are now level {TargetLevel}. Visit your trainer to advance your class and train your skills.");
+            DisplayMessage(client, SetLevelCommandHandler.Raise(client.Player, TargetLevel));
         }
     }
 }

@@ -817,6 +817,11 @@ NORMAL PLAYER COMMANDS
   Usage: /servernews
   Handler: DOL.GS.Commands.ServerNewsCommandHandler
 
+/setlevel
+  Takes your character to the level you name at once
+  /setlevel <level 1-50>
+  Handler: DOL.GS.Commands.SetLevelCommandHandler
+
 /settitle
   Sets the current player title
   /settitle <index> - to change current title using index in the list

@@ -128,6 +128,7 @@ The newest version is first. The history of the original project, up to its rele
   through the transport) fell to one bot per group and never marched. The group's leader now renews it every turn.
 - `RVR_RALLY_DELAY` no longer names bots that are already at the muster: the bots at the muster now report their progress toward
   the post, so the line appears only for a bot that is really not approaching. Log only, no behaviour change.
+- New command `/setlevel <level>` (owner 2026-11-15): like `/level50` for any level from 1 to 50 (`/setlevel 12`). It only raises a level; `/level50` now uses the same code.
 - New command `/level50`: it takes your character to level 50 at once, with the skill points of every level passed. It needs no
   trainer and no level 50 on the account; a character already at 50 is told so. Advance the class and train at your trainer after.
 - The log now shows why an army does not gather. While a siege musters, `RVR_MUSTER_STATUS` (once a minute) lists each group as
