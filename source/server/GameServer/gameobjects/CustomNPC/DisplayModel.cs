@@ -63,11 +63,15 @@ namespace DOL.GS
         public override bool AddToWorld()
         {
             if (CurrentRegion == null || !CurrentRegion.AddObject(this))
+            {
+                log.Warn($"RESKIN_PREVIEW_REFUSED player={m_displayedPlayer.Name} region={CurrentRegionID} regionFound={CurrentRegion != null}");
                 return false;
+            }
 
             ObjectState = eObjectState.Active;
             m_spawnTick = GameLoop.GameLoopTime + LifetimeMilliseconds;
             ClientService.CreateObjectForPlayer(m_displayedPlayer, this);
+            log.Info($"RESKIN_PREVIEW player={m_displayedPlayer.Name} oid={ObjectID} model={Model} size={Size} region={CurrentRegionID} position={X},{Y},{Z} playerPosition={m_displayedPlayer.X},{m_displayedPlayer.Y},{m_displayedPlayer.Z} playerRegion={m_displayedPlayer.CurrentRegionID} canDetect={m_displayedPlayer.CanDetect(this)} visible={IsVisibleTo(m_displayedPlayer)} equipment={Inventory?.AllItems.Count ?? -1}");
             new ECSGameTimer(this, Expire, LifetimeMilliseconds);
             return true;
         }

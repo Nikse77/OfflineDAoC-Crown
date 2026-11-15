@@ -6022,6 +6022,7 @@ namespace DOL.GS
                 tmpItem.Extension = (byte)modelIDToAssign;
                 DisplayReskinPreviewTo(player, tmpItem);
                 tmpItem.Extension = tmp;
+                SendReply(player, "Pad type " + modelIDToAssign + " chosen. Let me know and I will [confirm model], or pick another type.");
             }
             else
             {
