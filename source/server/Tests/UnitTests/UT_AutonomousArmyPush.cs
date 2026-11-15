@@ -52,7 +52,7 @@ namespace DOL.UnitTests
             long quiet = t + 2 * 60_000;
             AutonomousArmyPush.Update(ref state, spot, quiet, false, out _);
             Assert.That(AutonomousArmyPush.Update(ref state, spot, t + AutonomousArmyPush.StallMilliseconds, true, out _), Is.False,
-                "the fight began again after a long quiet: four minutes are counted anew");
+                "the fight began again after a long quiet: six minutes are counted anew");
             Assert.That(AutonomousArmyPush.Update(ref state, spot, t + AutonomousArmyPush.StallMilliseconds + 20_000, true, out _), Is.False);
         }
 

@@ -17,7 +17,8 @@ namespace DOL.GS;
 public static class AutonomousArmyPush
 {
     public const float StallDistance = 2_000f;
-    public const long StallMilliseconds = 4 * 60_000;
+    // Owner 2026-11-15: six minutes (it was four; a real fight against another realm's group lasted longer than that and was cut).
+    public const long StallMilliseconds = 6 * 60_000;
     public const long PushMilliseconds = 2 * 60_000;
     /// <summary>A pause in the fighting shorter than this does not restart the stall clock.</summary>
     public const long FightGraceMilliseconds = 30_000;

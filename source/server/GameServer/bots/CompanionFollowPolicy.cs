@@ -79,7 +79,8 @@ namespace DOL.GS
             return BotBrain.IsMaintainableClassBuff(spell);
         }
 
-        // These four classes learn a stationary, three-second group speed pulse.
+        // These six classes learn a stationary, three-second group speed pulse (the Theurgist and the Warden were missing: owner 2026-11-15,
+        // other casters have the cast-time speed too).
         // Unlike a performer's mobile song, it requires a real stop and cast.
         // Restrict the exception to temporary player companions and learned
         // native speed spells; ordinary buffs and world-bot behavior stay put.
@@ -88,7 +89,8 @@ namespace DOL.GS
             bot.CharacterClass != null &&
             (eCharacterClass)bot.CharacterClass.ID is
                 (eCharacterClass.Enchanter or eCharacterClass.Sorcerer or
-                 eCharacterClass.Healer or eCharacterClass.Runemaster);
+                 eCharacterClass.Healer or eCharacterClass.Runemaster or
+                 eCharacterClass.Theurgist or eCharacterClass.Warden);
 
         public static bool IsNativeCompanionTravelSpeed(GameBot bot, Spell spell) =>
             HasNativeTravelSpeed(bot) &&

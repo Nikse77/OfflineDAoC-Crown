@@ -755,7 +755,7 @@ public sealed partial class AutonomousWorldBotController
             // Run 18: 13 of 50 marchers fought a hunter's avatar 10k behind while the leader walked on, and
             // the column stretched to 10k before they caught up. Owner 2026-11-15: the leader holds for as long as a quarter of the
             // column is fighting nearby, with no time limit; a fight that cannot be finished ends through the push
-            // (AutonomousArmyPush, four minutes without progress). There is no other wait on the way: the stretched column
+            // (AutonomousArmyPush, six minutes without progress). There is no other wait on the way: the stretched column
             // closes up through the members' own rules, and the leader waits for it at the keep (ArmyArrivalHoldMilliseconds).
             int fightingBehind = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID &&
                 (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));

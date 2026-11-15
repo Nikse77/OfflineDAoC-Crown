@@ -2421,9 +2421,8 @@ namespace DOL.AI.Brain
             _nextSongTwistTick = 0;
         }
 
-        /// <summary>A gamebot of a song class that is not fighting keeps only its speed song, with no twist, standing or walking. Pure.</summary>
-        public static bool OnlySpeedSongOutOfCombat(bool autonomousGamebot, bool inCombat) =>
-            autonomousGamebot && !inCombat;
+        /// <summary>A bot of a song class that is not fighting keeps only its speed song, with no twist, standing or walking (a gamebot or a companion). Pure.</summary>
+        public static bool OnlySpeedSongOutOfCombat(bool inCombat) => !inCombat;
 
         private bool TryMaintainClassicSongTwist()
         {
@@ -2483,10 +2482,9 @@ namespace DOL.AI.Brain
                              bot.PersistentRecord?.Activity?.Contains("walking", StringComparison.OrdinalIgnoreCase) == true;
 
             // Owner 2026-11-12: "Bard, Minstrel, Skald da fermi fuori combat basta che tengano la speed, niente twist" and "anche in movimento fuori combat
-            // non serve twistare". A gamebot out of a fight, standing or walking, keeps its speed song and twists nothing (below): its turns go to
-            // the buff pass, and the twist is only for a fight.
-            bool standsStillOutOfCombat = OnlySpeedSongOutOfCombat(bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper,
-                immediateCombat);
+            // non serve twistare". A performer out of a fight, standing or walking, keeps its speed song and twists nothing (below): its turns go to
+            // the buff pass, and the twist is only for a fight. A companion too (owner 2026-11-15: a companion Bard kept twisting).
+            bool standsStillOutOfCombat = OnlySpeedSongOutOfCombat(immediateCombat);
 
             IEnumerable<Spell> songCandidates = (bot.MiscSpells ?? [])
                 .Concat(bot.InstantMiscSpells ?? [])
@@ -2624,12 +2622,16 @@ namespace DOL.AI.Brain
                         bot.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS) && member.InCombat) == true;
                 bool traveling = bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true;
                 // Owner 2026-11-15: a gamebot Warden out of a fight keeps its speed chant, standing or walking.
-                bool keepsSpeed = OnlySpeedSongOutOfCombat(bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper, combat);
+                bool keepsSpeed = bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper && OnlySpeedSongOutOfCombat(combat);
                 eSpellType anchor = keepsSpeed ? eSpellType.SpeedEnhancement : BotSongTwistPolicy.WardenAnchor(traveling, combat,
                     bot.Group?.MemberCount > 1, chants.Any(spell => spell.SpellType == eSpellType.Bladeturn));
                 // A faster speed in the group (a performer's song) replaces the
                 // Warden's travel chant of a companion; it keeps bladeturn or damage add instead.
                 Spell speedChant = chants.FirstOrDefault(spell => spell.SpellType == eSpellType.SpeedEnhancement);
+                // The Warden's speed is a cast spell, not a chant: while it holds the speed no chant replaces it (the generic upkeep casts it).
+                if (anchor == eSpellType.SpeedEnhancement && speedChant == null && (bot.MiscSpells ?? []).Any(spell => spell != null &&
+                        spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !spell.IsInstantCast && spell.Level <= bot.Level))
+                    return;
                 if (!keepsSpeed && anchor == eSpellType.SpeedEnhancement && speedChant != null && GroupmateHasStrongerSpeed(speedChant))
                 {
                     chants.Remove(speedChant);

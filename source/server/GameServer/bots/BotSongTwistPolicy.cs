@@ -52,11 +52,15 @@ namespace DOL.GS
         // Only one helpful pulse source is legal. Generic buff selection must
         // not independently replace a tank's anchor with a resist/endurance
         // pulse; those are deliberately not part of the chosen core rotation.
+        // A Warden's group speed is a spell it casts in three seconds (Nurture, "Warden's Encouragement"), not an instant chant: no chant
+        // selector casts it, so it is not reserved and the generic upkeep holds it (owner 2026-11-15: a group with a Warden and no other
+        // speed class walked without speed).
         public static bool IsReservedPulse(GameLiving living, Spell spell) =>
             IsManagedSong(living, spell) ||
             living is GameBot bot && bot.CharacterClass != null &&
             (eCharacterClass)bot.CharacterClass.ID is eCharacterClass.Paladin or eCharacterClass.Warden &&
             spell != null && spell.IsPulsing && !spell.IsHarmful && !spell.IsFocus &&
+            !(spell.SpellType is eSpellType.SpeedEnhancement && !spell.IsInstantCast) &&
             BotBrain.IsMaintainableClassBuff(spell);
 
         public static bool HasMobileSongCast(GameLiving living)

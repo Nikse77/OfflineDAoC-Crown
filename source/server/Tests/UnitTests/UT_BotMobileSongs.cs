@@ -401,6 +401,16 @@ namespace DOL.UnitTests
             Assert.That((bool)deferred.GetValue(caster.Brain), Is.False, "an early return must not leave the flag set");
         }
 
+        [Test]
+        public void AWardensCastSpeedIsNotReservedButItsInstantSpeedChantIs()
+        {
+            Bot warden = NewBot(typeof(ClassWarden));
+            Assert.That(BotSongTwistPolicy.IsReservedPulse(warden, Song("SpeedEnhancement", cast: 3)), Is.False,
+                "the three-second Nurture speed is cast by the generic upkeep");
+            Assert.That(BotSongTwistPolicy.IsReservedPulse(warden, Song("SpeedEnhancement", cast: 0)), Is.True);
+            Assert.That(BotSongTwistPolicy.IsReservedPulse(warden, Song("Bladeturn", cast: 4)), Is.True);
+        }
+
         private static Spell Song(string type = "HealthRegenBuff", double cast = 0, int instrument = 0,
             bool focus = false, int id = 99971, int power = 0) =>
             new(new DbSpell { SpellID = id, Name = "Test chant", Type = type, Target = "Group",
@@ -523,6 +533,8 @@ namespace DOL.UnitTests
         [TestCase(typeof(ClassSorcerer))]
         [TestCase(typeof(ClassHealer))]
         [TestCase(typeof(ClassRunemaster))]
+        [TestCase(typeof(ClassTheurgist))]
+        [TestCase(typeof(ClassWarden))]
         public void MovingCompanionStopsForOnlyItsNativeGroupSpeed(Type type)
         {
             Bot bot = NewBot(type); Player player = Actor<Player>(); player.Moving = true;
@@ -605,7 +617,8 @@ namespace DOL.UnitTests
             Field(typeof(BotBrain), bot.Brain, "_nextInstrumentKitCheck", long.MaxValue);
             Spell buff = new(new DbSpell { SpellID = 99980, Type = "StrengthBuff", Target = "Group",
                 Range = 1500, Duration = 600, Value = 10, CastTime = 3 }, 1);
-            Spell song = Song(id: 99981);
+            // Out of combat a companion performer keeps only its speed song (owner 2026-11-15), so that is the song that resumes.
+            Spell song = Song("SpeedEnhancement", id: 99981);
             bot.MiscSpells = new List<Spell> { song, buff };
             MethodInfo maintain = typeof(BotBrain).GetMethod("TryMaintainTravelAndClassBuffs", Hidden);
             MethodInfo twist = typeof(BotBrain).GetMethod("TryMaintainClassicSongTwist", Hidden);

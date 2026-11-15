@@ -23,6 +23,12 @@ public sealed class UT_AutonomousPetTargeting
         Assert.That(kept, Is.EqualTo(new[] { "a-pet", "b-pet" }));
     }
 
+    [TestCase(false, true, true, TestName = "a player's or bot's ordinary pet is a pet")]
+    [TestCase(true, true, false, TestName = "a necromancer's servant is targeted like a bot of another realm")]
+    [TestCase(false, false, false, TestName = "a monster's pet is not a player's pet")]
+    public void OnlyAnOrdinaryPlayerPetIsAPet(bool necromancerServant, bool ownerIsPlayerLike, bool expected) =>
+        Assert.That(AutonomousPetTargeting.IsTargetedAsPet(necromancerServant, ownerIsPlayerLike), Is.EqualTo(expected));
+
     [Test]
     public void AnEmptyListStaysEmpty() =>
         Assert.That(AutonomousPetTargeting.WithoutPetsWhenPlayersPresent(System.Array.Empty<string>(), IsPet), Is.Empty);

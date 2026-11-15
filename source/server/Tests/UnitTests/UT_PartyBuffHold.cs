@@ -18,13 +18,11 @@ public class UT_PartyBuffHold
     public void ThePartyWaitsOnlyWhileSomeoneStillBuffs(long held, bool fighting, int buffing, bool expected) =>
         Assert.That(AutonomousBotGroupCoordinator.BuffHoldDone(held, fighting, buffing), Is.EqualTo(expected));
 
-    // autonomousGamebot, inCombat
-    [TestCase(true, false, true, TestName = "a gamebot out of combat keeps only its speed song, standing or walking")]
-    [TestCase(true, true, false, TestName = "in a fight it twists as before")]
-    [TestCase(false, false, false, TestName = "a companion or player-led bot keeps twisting")]
-    [TestCase(false, true, false, TestName = "and in a fight")]
-    public void ASongClassOutOfCombatKeepsOnlyTheSpeedSong(bool gamebot, bool inCombat, bool expected) =>
-        Assert.That(BotBrain.OnlySpeedSongOutOfCombat(gamebot, inCombat), Is.EqualTo(expected));
+    // inCombat
+    [TestCase(false, true, TestName = "a gamebot or a companion out of combat keeps only its speed song, standing or walking")]
+    [TestCase(true, false, TestName = "in a fight it twists as before")]
+    public void ASongClassOutOfCombatKeepsOnlyTheSpeedSong(bool inCombat, bool expected) =>
+        Assert.That(BotBrain.OnlySpeedSongOutOfCombat(inCombat), Is.EqualTo(expected));
 
     [Test]
     public void TheCapIsTwoMinutes() =>
