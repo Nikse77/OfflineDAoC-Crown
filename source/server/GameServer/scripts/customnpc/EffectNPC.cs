@@ -1023,7 +1023,7 @@ namespace DOL.GS
 
         private void PreviewEffect(GamePlayer player, int effect)
         {
-            DbInventoryItem item = (DbInventoryItem)player.TempProperties.GetProperty<DbInventoryItem>(TempProperty).Clone();
+            DbInventoryItem item = DisplayModel.PreviewCopy(player.TempProperties.GetProperty<DbInventoryItem>(TempProperty));
             DbInventoryItem displayItem = player.TempProperties.GetProperty<DbInventoryItem>(DisplayedItem);
             item.Effect = effect;
             player.TempProperties.SetProperty(TempEffectId, effect);

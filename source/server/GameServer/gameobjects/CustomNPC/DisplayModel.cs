@@ -59,6 +59,17 @@ namespace DOL.GS
         private const string PreviewProperty = "ReskinPreview";
 
         /// <summary>
+        /// A copy of an item to show with another model or effect. Clone() keeps the template of the item, and Model and Effect are
+        /// written to that template, so changing them on a plain clone changed the real item before the player confirmed.
+        /// </summary>
+        public static DbInventoryItem PreviewCopy(DbInventoryItem item)
+        {
+            var copy = (DbInventoryItem) item.Clone();
+            copy.Template = new DbItemUnique(item.Template);
+            return copy;
+        }
+
+        /// <summary>
         /// The reflection is for its player only: it takes an object id from the region (the client ignores an object with id 0)
         /// but is not put in a zone, so nobody else is sent it.
         /// </summary>

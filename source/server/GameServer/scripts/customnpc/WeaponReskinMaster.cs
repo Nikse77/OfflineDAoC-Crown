@@ -116,7 +116,7 @@ namespace DOL.GS
 
                 WeaponReskinCatalog.Look look = looks[number - 1];
                 player.TempProperties.SetProperty(TempModel, look.Model);
-                DbInventoryItem preview = (DbInventoryItem)item.Clone();
+                DbInventoryItem preview = DisplayModel.PreviewCopy(item);
                 preview.Model = look.Model;
                 Preview(player, preview);
                 SendReply(player, $"{look.Name}, as you see on your reflection.\nIf you like it, tell me to [confirm look]; or choose another, or [cancel].");
@@ -182,8 +182,14 @@ namespace DOL.GS
                 Heading = Heading,
                 CurrentRegion = CurrentRegion,
             };
-            display.AddToWorld();
-            display.BroadcastLivingEquipmentUpdate();
+            if (!display.AddToWorld())
+                return;
+
+            // A weapon is shown drawn and in combat (owner 2026-11-15).
+            display.SwitchWeapon(item.Hand == 1 ? eActiveWeaponSlot.TwoHanded : item.Item_Type == Slot.RANGED ? eActiveWeaponSlot.Distance : eActiveWeaponSlot.Standard);
+            display.TargetObject = display;
+            display.attackComponent.AttackState = true;
+            player.Out.SendLivingEquipmentUpdate(display);
             ClientService.UpdateNpcForPlayer(player, display);
         }
 

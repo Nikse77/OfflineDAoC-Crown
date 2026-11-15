@@ -6024,11 +6024,9 @@ namespace DOL.GS
             }
             else
             {
-                DbInventoryItem tmpItem = (DbInventoryItem) displayItem.Clone();
-                int tmp = tmpItem.Model;
+                DbInventoryItem tmpItem = DisplayModel.PreviewCopy(displayItem);
                 tmpItem.Model = modelIDToAssign;
                 DisplayReskinPreviewTo(player, tmpItem);
-                tmpItem.Model = tmp;
             }
             
             player.TempProperties.SetProperty(TempModelID, modelIDToAssign);
@@ -6822,14 +6820,8 @@ namespace DOL.GS
             if (!display.AddToWorld())
                 return;
 
-            var tempAd = new AttackData();
-            tempAd.Attacker = display;
-            tempAd.Target = display;
-            tempAd.AttackType = AttackData.eAttackType.MeleeOneHand;
-            tempAd.AttackResult = eAttackResult.HitUnstyled;
-            display.TargetObject = display;
+            // Armour is shown at rest, not in combat (owner 2026-11-15).
             display.ObjectState = eObjectState.Active;
-            display.attackComponent.AttackState = true;
             display.BroadcastLivingEquipmentUpdate();
             ClientService.UpdateNpcForPlayer(player, display);
         }
