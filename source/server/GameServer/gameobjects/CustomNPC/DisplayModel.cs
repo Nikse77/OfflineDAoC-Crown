@@ -62,6 +62,9 @@ namespace DOL.GS
         /// </summary>
         public override bool AddToWorld()
         {
+            // An NPC reports the position its movement component holds, which only this call copies from X, Y, Z (else 0, 0, 0).
+            movementComponent.ForceUpdatePosition();
+
             if (CurrentRegion == null || !CurrentRegion.AddObject(this))
             {
                 log.Warn($"RESKIN_PREVIEW_REFUSED player={m_displayedPlayer.Name} region={CurrentRegionID} regionFound={CurrentRegion != null}");
