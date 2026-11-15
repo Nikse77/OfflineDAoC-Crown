@@ -15,41 +15,40 @@ namespace DOL.GS
                 case 1: WeaponOneType = eObjectType.ThrustWeapon; break;
             }
 
-            int randVariance = Util.Random(3);
+            // Owner 2026-11-15: Stealth and Envenom at 35 (33 where the points run out), the rest between the weapon, Critical Strike
+            // and Dual Wield; what is left goes to Dual Wield. About 3,700 spec points at level 50.
+            int randVariance = Util.Random(9);
 
             SpecType = eSpecType.DualWield;
 
             switch (randVariance)
             {
                 case 0:
-                Add(ObjToSpec(WeaponOneType), 50, 0.8f);
-                Add(Specs.Dual_Wield, 14, 0.2f);
-                Add(Specs.Critical_Strike, 44, 0.9f);
-                Add(Specs.Stealth, 37, 0.5f);
-                Add(Specs.Envenom, 37, 0.6f);
-                break;
-
                 case 1:
-                Add(ObjToSpec(WeaponOneType), 39, 0.8f);
-                Add(Specs.Dual_Wield, 25, 0.2f);
-                Add(Specs.Critical_Strike, 50, 0.9f);
-                Add(Specs.Stealth, 37, 0.5f);
-                Add(Specs.Envenom, 37, 0.6f);
-                break;
-
                 case 2:
-                Add(ObjToSpec(WeaponOneType), 39, 0.8f);
-                Add(Specs.Dual_Wield, 50, 0.9f);
-                Add(Specs.Critical_Strike, 21, 0.3f);
-                Add(Specs.Stealth, 38, 0.5f);
-                Add(Specs.Envenom, 38, 0.6f);
+                case 3:
+                Add(ObjToSpec(WeaponOneType), 44, 0.8f);
+                Add(Specs.Dual_Wield, 18, 0.2f);
+                Add(Specs.Critical_Strike, 50, 0.9f);
+                Add(Specs.Stealth, 35, 0.5f);
+                Add(Specs.Envenom, 35, 0.6f);
                 break;
 
-                case 3:
+                case 4:
+                case 5:
+                case 6:
+                Add(ObjToSpec(WeaponOneType), 50, 0.8f);
+                Add(Specs.Dual_Wield, 18, 0.2f);
+                Add(Specs.Critical_Strike, 44, 0.9f);
+                Add(Specs.Stealth, 35, 0.5f);
+                Add(Specs.Envenom, 35, 0.6f);
+                break;
+
+                default:
                 Add(ObjToSpec(WeaponOneType), 39, 0.8f);
                 Add(Specs.Dual_Wield, 38, 0.9f);
                 Add(Specs.Critical_Strike, 44, 0.3f);
-                Add(Specs.Stealth, 35, 0.5f);
+                Add(Specs.Stealth, 33, 0.5f);
                 Add(Specs.Envenom, 35, 0.6f);
                 break;
             }

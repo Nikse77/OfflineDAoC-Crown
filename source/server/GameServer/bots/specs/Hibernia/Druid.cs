@@ -57,9 +57,9 @@ namespace DOL.GS
 
                 case 6:
                 SpecType = eSpecType.NatureDruid;
-                Add(Specs.Nurture, 40, 0.9f);
+                Add(Specs.Nurture, 37, 0.9f);
                 Add(Specs.Nature, 20, 0.1f);
-                Add(Specs.Regrowth, 30, 0.7f);
+                Add(Specs.Regrowth, 33, 0.7f);
                 break;
             }
         }

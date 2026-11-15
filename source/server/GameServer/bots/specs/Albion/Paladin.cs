@@ -37,24 +37,28 @@ namespace DOL.GS
                 _ => Util.Random(7),
             };
 
+            // Owner 2026-11-15: a build is a weapon with a shield, or a two-hander with parry, and what is left over goes to Parry
+            // (its cap is the rest: the other lines reach their caps first). A two-hander also trains the one-hand line of its damage
+            // type: Albion's advanced weapon spec takes its damage variance and weapon skill from that line (AttackComponent.CalculateSpec).
+            // About 2,990 spec points at level 50.
             switch (randVariance)
             {
                 case 0:
                 Is2H = true;
                 SpecType = eSpecType.TwoHandHybrid;
-                Add(ObjToSpec(WeaponOneType), 39, 0.6f);
-                Add(ObjToSpec(WeaponTwoType), 44, 0.8f);
+                Add(ObjToSpec(WeaponOneType), 44, 0.6f);
+                Add(ObjToSpec(WeaponTwoType), 36, 0.8f);
                 Add(Specs.Chants, 48, 0.9f);
-                Add(Specs.Parry, 19, 0.2f);
+                Add(Specs.Parry, 16, 0.2f);
                 break;
 
                 case 1:
                 Is2H = true;
                 SpecType = eSpecType.TwoHandHybrid;
-                Add(ObjToSpec(WeaponOneType), 34, 0.6f);
-                Add(ObjToSpec(WeaponTwoType), 50, 0.8f);
-                Add(Specs.Chants, 48, 0.9f);
-                Add(Specs.Parry, 13, 0.2f);
+                Add(ObjToSpec(WeaponOneType), 40, 0.6f);
+                Add(ObjToSpec(WeaponTwoType), 40, 0.8f);
+                Add(Specs.Chants, 50, 0.9f);
+                Add(Specs.Parry, 11, 0.2f);
                 break;
 
                 case 2:
@@ -63,7 +67,7 @@ namespace DOL.GS
                 Add(ObjToSpec(WeaponOneType), 39, 0.6f);
                 Add(Specs.Chants, 50, 1.0f);
                 Add(Specs.Shields, 42, 0.7f);
-                Add(Specs.Parry, 18, 0.1f);
+                Add(Specs.Parry, 6, 0.1f);
                 break;
 
                 case 4:
@@ -71,7 +75,7 @@ namespace DOL.GS
                 Add(ObjToSpec(WeaponOneType), 29, 0.6f);
                 Add(Specs.Chants, 46, 1.0f);
                 Add(Specs.Shields, 50, 0.7f);
-                Add(Specs.Parry, 25, 0.1f);
+                Add(Specs.Parry, 19, 0.1f);
                 break;
 
                 case 5:
@@ -79,7 +83,7 @@ namespace DOL.GS
                 Add(ObjToSpec(WeaponOneType), 29, 0.6f);
                 Add(Specs.Chants, 46, 1.0f);
                 Add(Specs.Shields, 42, 0.7f);
-                Add(Specs.Parry, 25, 0.1f);
+                Add(Specs.Parry, 33, 0.1f);
                 break;
 
                 case 6:
@@ -88,7 +92,7 @@ namespace DOL.GS
                 Add(ObjToSpec(WeaponOneType), 39, 0.6f);
                 Add(Specs.Chants, 48, 1.0f);
                 Add(Specs.Shields, 42, 0.7f);
-                Add(Specs.Parry, 23, 0.1f);
+                Add(Specs.Parry, 15, 0.1f);
                 break;
             }
         }

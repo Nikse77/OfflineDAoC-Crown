@@ -11,8 +11,8 @@ namespace DOL.GS
                 // Regrowth first, the healing Bard (owner 2026-10-29), on the same points as the others.
                 WeaponOneType = Util.Random(1) == 0 ? eObjectType.Blades : eObjectType.Blunt;
                 SpecType = eSpecType.Instrument;
-                Add(Specs.Regrowth, 47, 1.0f);
-                Add(Specs.Nurture, 38, 0.8f);
+                Add(Specs.Regrowth, 44, 1.0f);
+                Add(Specs.Nurture, 43, 0.8f);
                 Add(Specs.Music, 22, 0.3f);
                 return;
             }

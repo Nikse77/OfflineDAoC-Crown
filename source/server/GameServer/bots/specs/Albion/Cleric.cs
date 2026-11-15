@@ -12,8 +12,7 @@ namespace DOL.GS
             {
                 eSpecType.EnhanceCleric => Util.Random(0, 3),
                 eSpecType.RejuvCleric => Util.Random(4, 5),
-                eSpecType.SmiteCleric => Util.Random(6, 7),
-                _ => Util.Random(7),
+                _ => Util.Random(5),
             };
 
             switch (randVariance)
@@ -46,20 +45,6 @@ namespace DOL.GS
                 Add(Specs.Rejuvenation, 50, 0.8f);
                 Add(Specs.Enhancement, 20, 0.5f);
                 Add(Specs.Smite, 4, 0.0f);
-                break;
-
-                case 6:
-                SpecType = eSpecType.SmiteCleric;
-                Add(Specs.Rejuvenation, 6, 0.0f);
-                Add(Specs.Enhancement, 29, 0.5f);
-                Add(Specs.Smite, 45, 0.8f);
-                break;
-
-                case 7:
-                SpecType = eSpecType.SmiteCleric;
-                Add(Specs.Rejuvenation, 4, 0.0f);
-                Add(Specs.Enhancement, 36, 0.5f);
-                Add(Specs.Smite, 40, 0.8f);
                 break;
             }
         }

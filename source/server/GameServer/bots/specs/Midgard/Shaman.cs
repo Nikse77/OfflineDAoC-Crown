@@ -22,15 +22,15 @@ namespace DOL.GS
                 case 0:
                 case 1:
                 SpecType = eSpecType.AugShaman;
-                Add(Specs.Mending, 8, 0.2f);
-                Add(Specs.Augmentation, 46, 0.8f);
+                Add(Specs.Mending, 33, 0.2f);
+                Add(Specs.Augmentation, 32, 0.8f);
                 Add(Specs.Subterranean, 27, 0.5f);
                 break;
 
                 case 2:
                 SpecType = eSpecType.AugShaman;
-                Add(Specs.Mending, 26, 0.5f);
-                Add(Specs.Augmentation, 47, 0.8f);
+                Add(Specs.Mending, 33, 0.5f);
+                Add(Specs.Augmentation, 42, 0.8f);
                 Add(Specs.Subterranean, 5, 0.0f);
                 break;
 
@@ -43,23 +43,23 @@ namespace DOL.GS
 
                 case 4:
                 SpecType = eSpecType.AugShaman;
-                Add(Specs.Mending, 21, 0.5f);
-                Add(Specs.Augmentation, 48, 0.8f);
+                Add(Specs.Mending, 33, 0.5f);
+                Add(Specs.Augmentation, 40, 0.8f);
                 Add(Specs.Subterranean, 12, 0.0f);
                 break;
 
                 case 5:
                 SpecType = eSpecType.SubtShaman;
-                Add(Specs.Mending, 4, 0.2f);
+                Add(Specs.Mending, 33, 0.2f);
                 Add(Specs.Augmentation, 28, 0.5f);
-                Add(Specs.Subterranean, 46, 0.8f);
+                Add(Specs.Subterranean, 32, 0.8f);
                 break;
 
                 case 6:
                 SpecType = eSpecType.SubtShaman;
-                Add(Specs.Mending, 27, 0.5f);
+                Add(Specs.Mending, 33, 0.5f);
                 Add(Specs.Augmentation, 8, 0.1f);
-                Add(Specs.Subterranean, 46, 0.8f);
+                Add(Specs.Subterranean, 41, 0.8f);
                 break;
 
                 case 7:

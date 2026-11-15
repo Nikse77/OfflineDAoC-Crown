@@ -17,6 +17,8 @@ namespace DOL.GS
                 _ => Util.Random(8),
             };
 
+            // Owner 2026-11-15: every build keeps Mind Magic at 36 or more (Fascination mesmerize at 31, the group speed Amplify
+            // Equilibrium at 36); the Body and Matter builds spend the rest. About 1,490 spec points at level 50.
             switch (randVariance)
             {
                 case 0:
@@ -42,38 +44,25 @@ namespace DOL.GS
                 break;
 
                 case 4:
-                SpecType = eSpecType.BodySorc;
-                Add(Specs.Matter_Magic, 8, 0.0f);
-                Add(Specs.Body_Magic, 40, 0.6f);
-                Add(Specs.Mind_Magic, 36, 0.8f);
-                break;
-
                 case 5:
                 SpecType = eSpecType.BodySorc;
-                Add(Specs.Matter_Magic, 24, 0.6f);
-                Add(Specs.Body_Magic, 48, 0.8f);
-                Add(Specs.Mind_Magic, 6, 0.1f);
+                Add(Specs.Matter_Magic, 9, 0.0f);
+                Add(Specs.Body_Magic, 39, 0.6f);
+                Add(Specs.Mind_Magic, 36, 0.8f);
                 break;
 
                 case 6:
                 SpecType = eSpecType.BodySorc;
-                Add(Specs.Matter_Magic, 6, 0.0f);
-                Add(Specs.Body_Magic, 45, 0.8f);
-                Add(Specs.Mind_Magic, 29, 0.6f);
+                Add(Specs.Body_Magic, 36, 0.6f);
+                Add(Specs.Mind_Magic, 40, 0.8f);
                 break;
 
                 case 7:
-                SpecType = eSpecType.MatterSorc;
-                Add(Specs.Matter_Magic, 48, 1.0f);
-                Add(Specs.Body_Magic, 26, 0.2f);
-                Add(Specs.Mind_Magic, 11, 0.0f);
-                break;
-
                 case 8:
                 SpecType = eSpecType.MatterSorc;
-                Add(Specs.Matter_Magic, 45, 1.0f);
-                Add(Specs.Body_Magic, 24, 0.2f);
-                Add(Specs.Mind_Magic, 19, 0.1f);
+                Add(Specs.Matter_Magic, 39, 0.8f);
+                Add(Specs.Body_Magic, 9, 0.0f);
+                Add(Specs.Mind_Magic, 36, 0.8f);
                 break;
             }
         }

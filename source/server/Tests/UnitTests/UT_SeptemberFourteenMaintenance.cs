@@ -38,6 +38,13 @@ public class UT_SeptemberFourteenMaintenance
         Assert.That(BotMaintenancePulsePolicy.Choose([protection], true), Is.EqualTo(protection.ID));
     }
 
+    [TestCase(false, false, true, true, TestName = "A gamebot with a group speed keeps it standing out of combat")]
+    [TestCase(false, true, true, false, TestName = "...but not in a fight")]
+    [TestCase(false, false, false, false, TestName = "Anyone else standing does not")]
+    [TestCase(true, true, false, true, TestName = "Travelling always keeps it")]
+    public void AGamebotKeepsItsGroupSpeedOutOfCombat(bool traveling, bool inCombat, bool gamebotKnowsSpeed, bool expected) =>
+        Assert.That(BotMaintenancePulsePolicy.HoldsSpeed(traveling, inCombat, gamebotKnowsSpeed), Is.EqualTo(expected));
+
     [Test]
     public void OrdinaryBuffsRemainAvailableAndDarknessFallsCannotBeAGoal()
     {

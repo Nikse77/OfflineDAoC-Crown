@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class NecromancerBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-15: no Painworking build; half the Necromancers have the Greater Necroservant and the power drain up to Gift of
+        /// Force, the other half the Abomination and a smaller Deathsight. About 1,490 spec points at level 50.
+        /// </summary>
         public NecromancerBotSpec(eSpecType spec)
         {
             SpecName = "NecromancerBotSpec";
@@ -10,27 +14,18 @@ namespace DOL.GS
 
             if (spec == eSpecType.DeathServantNecro)
             {
-                // Death Servant build (owner 2026-10-29): the servant's own line first (its taunts, damage adds and
-                // heals), Deathsight second, on the same points as the other two builds.
+                // The Abomination (Death Servant 45) first; Deathsight keeps Lifeforce Vacuum and Gift of Essence.
                 SpecType = eSpecType.DeathServantNecro;
-                Add(Specs.Death_Servant, 49, 1.0f);
-                Add(Specs.Deathsight, 22, 0.2f);
+                Add(Specs.Death_Servant, 45, 1.0f);
+                Add(Specs.Deathsight, 29, 0.5f);
                 return;
             }
 
-            bool deathsight = spec != eSpecType.PainworkingNecro;
-            SpecType = deathsight ? eSpecType.DeathsightNecro : eSpecType.PainworkingNecro;
-
-            if (deathsight)
-            {
-                Add(Specs.Deathsight, 49, 1.0f);
-                Add(Specs.Painworking, 22, 0.2f);
-            }
-            else
-            {
-                Add(Specs.Deathsight, 22, 0.2f);
-                Add(Specs.Painworking, 49, 1.0f);
-            }
+            // The Greater Necroservant (Death Servant 32) and Deathsight 43: Spirit Vacuum, Gift of Force and Theft of Energy.
+            SpecType = eSpecType.DeathsightNecro;
+            Add(Specs.Death_Servant, 32, 1.0f);
+            Add(Specs.Deathsight, 43, 0.9f);
+            Add(Specs.Painworking, 6, 0.0f);
         }
     }
 }

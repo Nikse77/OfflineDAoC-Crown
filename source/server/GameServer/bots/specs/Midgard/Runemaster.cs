@@ -22,9 +22,9 @@ namespace DOL.GS
                 case 0:
                 case 1:
                 SpecType = eSpecType.DarkRune;
-                Add(Specs.Darkness, 47, 1.0f);
+                Add(Specs.Darkness, 30, 1.0f);
                 Add(Specs.Suppression, 26, 0.1f);
-                Add(Specs.Runecarving, 5, 0.0f);
+                Add(Specs.Runecarving, 36, 0.0f);
                 break;
 
                 case 2:
@@ -46,15 +46,15 @@ namespace DOL.GS
                 case 6:
                 SpecType = eSpecType.SuppRune;
                 Add(Specs.Darkness, 20, 0.1f);
-                Add(Specs.Suppression, 50, 1.0f);
-                Add(Specs.Runecarving, 4, 0.0f);
+                Add(Specs.Suppression, 34, 1.0f);
+                Add(Specs.Runecarving, 36, 0.0f);
                 break;
 
                 case 7:
                 SpecType = eSpecType.SuppRune;
-                Add(Specs.Darkness, 31, 0.1f);
-                Add(Specs.Suppression, 44, 1.0f);
-                Add(Specs.Runecarving, 4, 0.0f);
+                Add(Specs.Darkness, 28, 0.1f);
+                Add(Specs.Suppression, 28, 1.0f);
+                Add(Specs.Runecarving, 36, 0.0f);
                 break;
             }
         }

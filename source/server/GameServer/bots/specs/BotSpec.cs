@@ -78,17 +78,17 @@ namespace DOL.GS
 
         public static IReadOnlyList<eSpecType> GetSpecializationChoices(eCharacterClass charClass) => charClass switch
         {
-            eCharacterClass.Armsman => [eSpecType.OneHandAndShield, eSpecType.OneHandHybrid, eSpecType.TwoHandHybrid, eSpecType.TwoHanded],
+            eCharacterClass.Armsman => [eSpecType.OneHandAndShield, eSpecType.TwoHandHybrid, eSpecType.TwoHanded],
             eCharacterClass.Cabalist => [eSpecType.MatterCab, eSpecType.BodyCab, eSpecType.SpiritCab],
-            eCharacterClass.Cleric => [eSpecType.RejuvCleric, eSpecType.EnhanceCleric, eSpecType.SmiteCleric],
+            eCharacterClass.Cleric => [eSpecType.RejuvCleric, eSpecType.EnhanceCleric],
             eCharacterClass.Friar => [eSpecType.RejuvFriar, eSpecType.EnhanceFriar, eSpecType.StaffFriar],
-            eCharacterClass.Mercenary => [eSpecType.DualWield, eSpecType.DualWieldAndShield],
+            eCharacterClass.Mercenary => [eSpecType.DualWield, eSpecType.OneHandAndShield],
             eCharacterClass.Paladin => [eSpecType.OneHandAndShield, eSpecType.TwoHandHybrid],
             eCharacterClass.Sorcerer => [eSpecType.MatterSorc, eSpecType.BodySorc, eSpecType.MindSorc],
             eCharacterClass.Theurgist => [eSpecType.EarthTheur, eSpecType.IceTheur, eSpecType.AirTheur],
             eCharacterClass.Wizard => [eSpecType.EarthWiz, eSpecType.IceWiz, eSpecType.FireWiz],
             // Added builds (owner 2026-10-29): eSpecType.None is each class's original build with its own variants.
-            eCharacterClass.Necromancer => [eSpecType.DeathsightNecro, eSpecType.PainworkingNecro, eSpecType.DeathServantNecro],
+            eCharacterClass.Necromancer => [eSpecType.DeathsightNecro, eSpecType.DeathServantNecro],
             eCharacterClass.Reaver => [eSpecType.None, eSpecType.SoulrendingReaver],
             eCharacterClass.Bard => [eSpecType.None, eSpecType.RegrowthBard],
             eCharacterClass.Hunter => [eSpecType.None, eSpecType.SpearHunter],

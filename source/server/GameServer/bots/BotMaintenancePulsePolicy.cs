@@ -6,6 +6,13 @@ namespace DOL.GS;
 /// <summary>Generic upkeep may own one helpful native pulse, never a second twisting loop.</summary>
 public static class BotMaintenancePulsePolicy
 {
+    /// <summary>
+    /// Owner 2026-11-15: a gamebot that knows a group speed pulse and is not fighting keeps it, travelling or not (the other helpful
+    /// pulses wait for the fight); anyone else keeps it only while travelling. Pure.
+    /// </summary>
+    public static bool HoldsSpeed(bool traveling, bool inCombat, bool gamebotKnowsGroupSpeed) =>
+        traveling || gamebotKnowsGroupSpeed && !inCombat;
+
     public static int Choose(IEnumerable<Spell> known, bool traveling) => known
         .Where(spell => spell != null && spell.IsPulsing && !spell.IsHarmful && !spell.IsFocus &&
             (traveling || spell.SpellType != eSpellType.SpeedEnhancement))

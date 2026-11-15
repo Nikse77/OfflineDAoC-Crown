@@ -2130,13 +2130,15 @@ namespace DOL.AI.Brain
             // missing child alternated caster speed and bladeturn indefinitely,
             // stopping Runemasters/Theurgists on each cast before route work.
             // Managed performer/tank chants were already excluded above.
-            int maintenancePulse = BotMaintenancePulsePolicy.Choose(known, traveling);
+            // Owner 2026-11-15: a gamebot with a group speed pulse keeps it fixed whenever it is not fighting, standing or walking.
+            bool holdsSpeed = HoldsGroupSpeed(traveling);
+            int maintenancePulse = BotMaintenancePulsePolicy.Choose(known, holdsSpeed);
             IEnumerable<Spell> candidates = known
                 .Where(spell => BotMaintenancePulsePolicy.CanMaintain(spell, maintenancePulse))
-                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || traveling)
+                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || holdsSpeed)
                 .Where(spell => !leaderMoving || spell.SpellType == eSpellType.SpeedEnhancement)
                 .OrderByDescending(spell => BotBuffRules.CastsFirst(bot.CharacterClass, spell))
-                .ThenByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && traveling)
+                .ThenByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && holdsSpeed)
                 .ThenByDescending(BotBuffRules.IsOwnDexterityBuff)
                 .ThenByDescending(spell => spell.Value)
                 .ThenByDescending(spell => spell.Level);
@@ -2494,7 +2496,7 @@ namespace DOL.AI.Brain
                                 (!ownerMoving || BotSongTwistPolicy.IsCompanionTravelSong(
                                     (eCharacterClass)bot.CharacterClass.ID, spell.SpellType)))
                 .DistinctBy(spell => spell.ID)
-                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || !immediateCombat && (traveling || groupedSupport));
+                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || !immediateCombat && (traveling || groupedSupport || standsStillOutOfCombat));
             if (ownerMoving)
                 songCandidates = songCandidates.GroupBy(spell => spell.SpellType)
                     .Select(group => group.OrderByDescending(spell => spell.Level)
@@ -2621,12 +2623,14 @@ namespace DOL.AI.Brain
                         member.CurrentRegionID == bot.CurrentRegionID &&
                         bot.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS) && member.InCombat) == true;
                 bool traveling = bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true;
-                eSpellType anchor = BotSongTwistPolicy.WardenAnchor(traveling, combat,
+                // Owner 2026-11-15: a gamebot Warden out of a fight keeps its speed chant, standing or walking.
+                bool keepsSpeed = OnlySpeedSongOutOfCombat(bot.IsAutonomousWorldBot && !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper, combat);
+                eSpellType anchor = keepsSpeed ? eSpellType.SpeedEnhancement : BotSongTwistPolicy.WardenAnchor(traveling, combat,
                     bot.Group?.MemberCount > 1, chants.Any(spell => spell.SpellType == eSpellType.Bladeturn));
                 // A faster speed in the group (a performer's song) replaces the
-                // Warden's travel chant; it keeps bladeturn or damage add instead.
+                // Warden's travel chant of a companion; it keeps bladeturn or damage add instead.
                 Spell speedChant = chants.FirstOrDefault(spell => spell.SpellType == eSpellType.SpeedEnhancement);
-                if (anchor == eSpellType.SpeedEnhancement && speedChant != null && GroupmateHasStrongerSpeed(speedChant))
+                if (!keepsSpeed && anchor == eSpellType.SpeedEnhancement && speedChant != null && GroupmateHasStrongerSpeed(speedChant))
                 {
                     chants.Remove(speedChant);
                     anchor = eSpellType.Bladeturn;
@@ -4806,6 +4810,14 @@ namespace DOL.AI.Brain
             return false;
         }
 
+        /// <summary>The bot is an autonomous gamebot that knows a group speed pulse (the songs and the Warden's chant have their own selectors).</summary>
+        private bool KnowsGroupSpeedPulse() => BotBody is { IsAutonomousWorldBot: true, IsPlayerLedGroup: false, IsTemporaryGroupHelper: false } bot &&
+            (bot.MiscSpells ?? []).Concat(bot.InstantMiscSpells ?? []).Any(spell => spell != null && spell.SpellType == eSpellType.SpeedEnhancement &&
+                spell.IsPulsing && !spell.IsHarmful && spell.Target is eSpellTarget.GROUP && spell.Level <= bot.Level);
+
+        private bool HoldsGroupSpeed(bool traveling) => BotMaintenancePulsePolicy.HoldsSpeed(traveling,
+            BotBody != null && (BotBody.InCombat || HasAggro || BotBody.IsAttacking), KnowsGroupSpeedPulse());
+
         private bool IsMaintenanceTraveling() => BotBody is { } bot &&
             (bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true ||
              bot.PersistentRecord?.Activity?.Contains("travel", StringComparison.OrdinalIgnoreCase) == true ||
@@ -4813,7 +4825,7 @@ namespace DOL.AI.Brain
 
         protected bool CheckDefensiveSpells(Spell spell)
         {
-            if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !IsMaintenanceTraveling())
+            if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !HoldsGroupSpeed(IsMaintenanceTraveling()))
                 return false;
             if (!CanCastDefensiveSpell(spell))
                 return false;
@@ -5104,6 +5116,8 @@ namespace DOL.AI.Brain
                 if (spell.Level > Body.Level || Body.Mana < BotBody.PowerCost(spell) ||
                     !BotBody.CanAffordConcentration(spell) ||
                     BotSongTwistPolicy.IsReservedPulse(BotBody, spell) ||
+                    // The speed the bot holds is not replaced by another helpful pulse out of combat.
+                    spell.IsPulsing && !spell.IsHarmful && !spell.IsFocus && spell.SpellType != eSpellType.SpeedEnhancement && HoldsGroupSpeed(false) ||
                     spell.NeedInstrument || (!spell.Uninterruptible && Body.IsBeingInterrupted) ||
                     (spell.HasRecastDelay && Body.GetSkillDisabledDuration(spell) > 0))
                 {
@@ -5119,7 +5133,7 @@ namespace DOL.AI.Brain
         {
             // Do not let the secondary defensive selector undo stationary PBT
             // upkeep by starting caster speed again on the next FOLLOW pulse.
-            if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !IsMaintenanceTraveling())
+            if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !HoldsGroupSpeed(IsMaintenanceTraveling()))
                 return null;
             if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing && IsMaintainableClassBuff(spell))
                 return FindRandomMissingRealmBuffTarget(spell);

@@ -15,42 +15,13 @@ namespace DOL.GS
                 case 1: WeaponOneType = eObjectType.ThrustWeapon; break;
             }
 
-            int randVariance = Util.Random(3);
-
-            switch (randVariance)
-            {
-                case 0:
-                SpecType = eSpecType.OneHandAndShield;
-                Add(ObjToSpec(WeaponOneType), 29, 0.6f);
-                Add(Specs.Longbow, 44, 0.8f);
-                Add(Specs.Shields, 42, 0.7f);
-                Add(Specs.Stealth, 35, 0.1f);
-                break;
-
-                case 1:
-                SpecType = eSpecType.OneHandAndShield;
-                Add(ObjToSpec(WeaponOneType), 29, 0.7f);
-                Add(Specs.Longbow, 50, 0.8f);
-                Add(Specs.Shields, 35, 0.6f);
-                Add(Specs.Stealth, 35, 0.1f);
-                break;
-
-                case 2:
-                SpecType = eSpecType.OneHandAndShield;
-                Add(ObjToSpec(WeaponOneType), 39, 0.7f);
-                Add(Specs.Longbow, 35, 0.8f);
-                Add(Specs.Shields, 42, 0.6f);
-                Add(Specs.Stealth, 36, 0.1f);
-                break;
-
-                case 3:
-                SpecType = eSpecType.OneHandAndShield;
-                Add(ObjToSpec(WeaponOneType), 44, 0.7f);
-                Add(Specs.Longbow, 35, 0.8f);
-                Add(Specs.Shields, 35, 0.6f);
-                Add(Specs.Stealth, 36, 0.1f);
-                break;
-            }
+            // Owner 2026-11-15: every Scout is an archer first (Longbow 50: Critical Shot, Penetrating Arrow 3, Rapid Fire 2) with the
+            // shield stun style Slam (Shields 42) and Stealth 35; the rest goes to the one-hand weapon. About 2,980 spec points at level 50.
+            SpecType = eSpecType.OneHandAndShield;
+            Add(ObjToSpec(WeaponOneType), 18, 0.7f);
+            Add(Specs.Longbow, 50, 0.8f);
+            Add(Specs.Shields, 42, 0.6f);
+            Add(Specs.Stealth, 35, 0.1f);
         }
     }
 }
