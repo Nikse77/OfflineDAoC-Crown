@@ -40,7 +40,8 @@ namespace DOL.GS
         ];
 
         // Where weapons stand: one hand, both hands (also staffs and instruments), distance; the shield has the left hand.
-        private static readonly int[] WeaponItemTypes = [10, 12, 13];
+        private const int OneHandItemType = 10;
+        private static readonly int[] WeaponItemTypes = [OneHandItemType, 12, 13];
         private const int LeftHandItemType = 11;
 
         /// <summary>One piece of a set, ready to be given.</summary>
@@ -56,7 +57,7 @@ namespace DOL.GS
                 entry.Group != "shield").Select(entry => entry.Group).Distinct().Select(kind => $"[{kind}]"));
             Say(player, $"A full set for a {player.CharacterClass.Name}, made to the best this world allows, one gold a piece.\n\n" +
                         "[armor] - six pieces\n[jewelry] - eight pieces\n[shield]\n" +
-                        (kinds.Length > 0 ? $"Weapons, two of a kind at different speeds: {kinds}\n" : string.Empty) +
+                        (kinds.Length > 0 ? $"Weapons, at different speeds (one-hand weapons at three): {kinds}\n" : string.Empty) +
                         "[everything] - armor, jewelry, shield and every weapon above\n\n" +
                         "Or one piece: head, hands, feet, torso, legs, arms, jewel, neck, cloak, belt, left bracer, right bracer, left ring, right ring.\n" +
                         "They cannot be traded; a merchant will buy them back.");
@@ -162,6 +163,9 @@ namespace DOL.GS
                     else
                     {
                         weapons.Add((name, name + " fast", fast, 0));
+                        // Owner 2026-11-15: a one-hand weapon also comes at a middle speed.
+                        if (itemType == OneHandItemType && MiddleSpeed(bySpeed) is { } middle)
+                            weapons.Add((name, name + " medium", middle, 1));
                         if (slow != fast)
                             weapons.Add((name, name + " slow", slow, 1));
                     }
@@ -181,6 +185,8 @@ namespace DOL.GS
                         .Select(group => group.OrderByDescending(template => template.DPS_AF).First())
                         .ToList();
                     weapons.Add((name, name + " left fast", bySpeed.First(), 0));
+                    if (MiddleSpeed(bySpeed) is { } middle)
+                        weapons.Add((name, name + " left medium", middle, 1));
                     if (bySpeed.Last() != bySpeed.First())
                         weapons.Add((name, name + " left slow", bySpeed.Last(), 1));
                 }
@@ -281,6 +287,19 @@ namespace DOL.GS
                 !template.AllowedClasses.Split(',').Select(id => id.Trim()).Contains(player.CharacterClass.ID.ToString()))
                 return false;
             return player.HasAbilityToUseItem(template);
+        }
+
+        /// <summary>
+        /// The weapon of the middle speed: of the speeds strictly between the fastest and the slowest, the one nearest to their
+        /// mean. <paramref name="bySpeed"/> is the best weapon of each speed, fastest first. Null when no speed lies between them.
+        /// </summary>
+        public static DbItemTemplate MiddleSpeed(IReadOnlyList<DbItemTemplate> bySpeed)
+        {
+            if (bySpeed.Count < 3)
+                return null;
+
+            double mean = (bySpeed[0].SPD_ABS + bySpeed[^1].SPD_ABS) / 2.0;
+            return bySpeed.Skip(1).Take(bySpeed.Count - 2).OrderBy(template => Math.Abs(template.SPD_ABS - mean)).First();
         }
 
         private static List<DbItemTemplate> Candidates(GamePlayer player, int itemType, int? objectType)

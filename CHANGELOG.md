@@ -38,6 +38,7 @@ The newest version is first. The history of the original project, up to its rele
 - The effects it sets go off 17% of the time per blow (a weapon's chance is scaled by its speed; before, the server's default of 10%).
 - The charged effects with a duration (magic shield, acuity, dex/qui, str/con, combat speed, power and endurance regen) now last 60 minutes, as copies of the world's spells with ids of their own (995001-995007; `tools/claude-version/add_enchanter_hour_charges.py`, server stopped, `restore` removes them). Charges already on items keep the old spell until cleared and bought again. The script also lists the copies, and the Enchanter's power restore and endurance restore, in the spell line "Item Effects": the item window shows (and lets you drag to a quickbar) only the charges of that line, so they had no icon.
 **Realm Quartermaster**
+- A one-hand weapon (right hand, and left hand for a class that fights with two) is now sold at three speeds: the fastest, a middle one (the speed between the two nearest to their mean) and the slowest (owner 2026-11-15). A kind with fewer than three speeds is sold as before. Asked as "<kind> medium" or "<kind> left medium".
 - Every piece it sells has the 35% bonus of the level 50 Enchanter. A piece copied from an item that was never enchanted showed 0% (the others 35%, or 25-30% on jewelry); the bonus makes the enemy miss more. Pieces already sold are set by `tools/claude-version/fix_quartermaster_piece_bonus.py` (server stopped, `restore` puts the old values back).
 
 
