@@ -179,6 +179,7 @@ namespace DOL.GS
                 X = X + 50,
                 Y = Y,
                 Z = Z,
+                Heading = Heading,
                 CurrentRegion = CurrentRegion,
             };
             display.AddToWorld();

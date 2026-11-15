@@ -56,12 +56,17 @@ namespace DOL.GS
         /// <summary>The preview shows for two minutes, then goes (owner 2026-11-15).</summary>
         public const int LifetimeMilliseconds = 120 * 1000;
 
+        private const string PreviewProperty = "ReskinPreview";
+
         /// <summary>
         /// The reflection is for its player only: it takes an object id from the region (the client ignores an object with id 0)
         /// but is not put in a zone, so nobody else is sent it.
         /// </summary>
         public override bool AddToWorld()
         {
+            // One preview at a time: the one still on show goes before the next appears.
+            m_displayedPlayer.TempProperties.GetProperty<DisplayModel>(PreviewProperty)?.RemoveFromWorld();
+
             // An NPC reports the position its movement component holds, which only this call copies from X, Y, Z (else 0, 0, 0).
             movementComponent.ForceUpdatePosition();
 
@@ -71,6 +76,7 @@ namespace DOL.GS
                 return false;
             }
 
+            m_displayedPlayer.TempProperties.SetProperty(PreviewProperty, this);
             ObjectState = eObjectState.Active;
             m_spawnTick = GameLoop.GameLoopTime + LifetimeMilliseconds;
             ClientService.CreateObjectForPlayer(m_displayedPlayer, this);

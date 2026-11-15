@@ -1167,6 +1167,7 @@ namespace DOL.GS
             mob.X = this.X + 50;
             mob.Y = this.Y;
             mob.Z = this.Z;
+            mob.Heading = this.Heading;
             mob.CurrentRegion = this.CurrentRegion;
 
             return mob;
