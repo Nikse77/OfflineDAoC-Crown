@@ -481,6 +481,17 @@ namespace DOL.GS
             base.TakeDamage(source, damageType, damageAmount, criticalAmount);
         }
 
+        public override void ProcessDeath(GameObject killer)
+        {
+            // Owner 2026-11-16: the bots that were hitting the servant take its owner as target when it dies.
+            GameLiving owner = (Brain as IControlledBrain)?.GetLivingOwner();
+            (GameBot Bot, long Aggro)[] hunters = owner == null ? [] : AutonomousPetTargeting.HuntersOf(this);
+            base.ProcessDeath(killer);
+
+            if (owner != null)
+                AutonomousPetTargeting.TurnOnOwner(owner, hunters);
+        }
+
         /// <summary>
         /// Load equipment for the pet.
         /// </summary>

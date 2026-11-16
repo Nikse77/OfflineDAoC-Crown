@@ -29,6 +29,15 @@ public sealed class UT_AutonomousPetTargeting
     public void OnlyAnOrdinaryPlayerPetIsAPet(bool necromancerServant, bool ownerIsPlayerLike, bool expected) =>
         Assert.That(AutonomousPetTargeting.IsTargetedAsPet(necromancerServant, ownerIsPlayerLike), Is.EqualTo(expected));
 
+    [TestCase(true, true, eRealm.Hibernia, true, eRealm.Albion, true, TestName = "a living bot of another realm turns on the necromancer")]
+    [TestCase(false, true, eRealm.Hibernia, true, eRealm.Albion, false, TestName = "a player is left to choose for itself")]
+    [TestCase(true, false, eRealm.Hibernia, true, eRealm.Albion, false, TestName = "a dead bot turns on nobody")]
+    [TestCase(true, true, eRealm.Albion, true, eRealm.Albion, false, TestName = "a bot of the necromancer's own realm does not")]
+    [TestCase(true, true, eRealm.Hibernia, false, eRealm.Albion, false, TestName = "a dead necromancer is not a target")]
+    [TestCase(true, true, eRealm.Hibernia, true, eRealm.None, false, TestName = "an ownerless realm is not a target")]
+    public void OnlyALivingBotOfAnotherRealmTurnsOnTheNecromancer(bool hunterIsBot, bool hunterAlive, eRealm hunterRealm, bool ownerAlive, eRealm ownerRealm, bool expected) =>
+        Assert.That(AutonomousPetTargeting.TurnsOnOwner(hunterIsBot, hunterAlive, hunterRealm, ownerAlive, ownerRealm), Is.EqualTo(expected));
+
     [Test]
     public void AnEmptyListStaysEmpty() =>
         Assert.That(AutonomousPetTargeting.WithoutPetsWhenPlayersPresent(System.Array.Empty<string>(), IsPet), Is.Empty);

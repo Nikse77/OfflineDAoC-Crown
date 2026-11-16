@@ -42,6 +42,10 @@ namespace DOL.GS.Commands
 				return;
 			}
 
+			// A click on a name in the /mobs window arrives as a whisper, with or without a target.
+			if (MobsCommandHandler.TryFollowLink(client, string.Join(" ", args, 1, args.Length - 1)))
+				return;
+
 			GameObject obj = client.Player.TargetObject;
 			if (obj == null)
 			{

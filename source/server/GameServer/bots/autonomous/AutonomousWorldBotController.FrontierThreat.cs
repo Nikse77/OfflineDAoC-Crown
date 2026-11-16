@@ -75,6 +75,7 @@ public sealed partial class AutonomousWorldBotController
         if (_ignoredPvpTargets.Count > 32)
             foreach (GameLiving expired in _ignoredPvpTargets.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToArray())
                 _ignoredPvpTargets.Remove(expired);
+        string state = StalemateState(bot, target); // before the bot lets go of the fight
         _ignoredPvpTargets[target] = now + PvpIgnoreMilliseconds;
         brain.RemoveFromAggroList(target);
         bot.StopAttack();
@@ -82,8 +83,18 @@ public sealed partial class AutonomousWorldBotController
         ReleasePetsFrom(bot, target);
         _pvpWatch = null;
         Log.Info($"AUTONOMOUS_PVP_STALEMATE bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} target=\"{target.Name}\" " +
-                 $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={(now - _pvpWatchSince) / 1000}");
+                 $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={(now - _pvpWatchSince) / 1000} " +
+                 state);
         return true;
+    }
+
+    /// <summary>Owner 2026-11-16: what the bot and its target were doing when the stalemate was called (Necromancers gave up most often).</summary>
+    private static string StalemateState(GameBot bot, GameLiving target)
+    {
+        GameNPC pet = bot.ControlledBrain?.Body;
+        return $"class={bot.CharacterClass?.Name} distance={bot.GetDistanceTo(target)} botHealth={bot.HealthPercent}% botMana={bot.ManaPercent}% " +
+               $"targetHealth={target.HealthPercent}% targetClass={(target as GameBot)?.CharacterClass?.Name} casting={bot.IsCasting} attacking={bot.IsAttacking} " +
+               $"shade={bot.IsShade} pet={(pet == null ? "none" : pet.IsAlive ? $"alive {pet.HealthPercent}%" : "dead")}";
     }
 
     private bool IsIgnoredPvpTarget(GameLiving target) =>

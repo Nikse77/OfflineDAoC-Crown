@@ -873,11 +873,27 @@ public sealed class MobsCommandHandler : AbstractCommandHandler, ICommandHandler
             DisplayMessage(client, $"There are {pages.Count} pages. Use /mobs {level} <page>.");
             return;
         }
-        client.Out.SendCustomTextWindow($"Level {level} monsters — {page}/{pages.Count}", new[]
-            { "Use /tele mob <exact monster name>.", "Dungeon targets place you outside the entrance.", $"Page {page}/{pages.Count}. Use /mobs {level} <page>.", "" }
-            .Concat(pages[page - 1]).ToList());
+        // Owner 2026-11-16: a name in the list is a link, as in an NPC's window. The native detail window has no links, so the list is
+        // a popup message; the client answers a click with /whisper <name>, which WhisperCommandHandler hands to TryFollowLink.
+        player.TempProperties.SetProperty(LinksProperty, new HashSet<string>(entries.Select(entry => entry.Name), StringComparer.OrdinalIgnoreCase));
+        client.Out.SendMessage(string.Join("\n", new[]
+            { $"Level {level} monsters — page {page}/{pages.Count}", "Click a name to go there (same as /tele mob <name>).", "Dungeon targets place you outside the entrance.", "" }
+            .Concat(pages[page - 1])), eChatType.CT_System, eChatLoc.CL_PopupWindow);
         if (page < pages.Count) DisplayMessage(client, $"More names: /mobs {level} {page + 1} (page {page + 1}/{pages.Count}).");
-        DisplayMessage(client, "Use /tele mob <exact name>. Dungeon targets place you outside the entrance.");
+    }
+
+    private const string LinksProperty = "MobsLinks";
+
+    /// <summary>A click on a name of the last /mobs list: goes to that monster, as /tele mob does. False when the text is not one of them.</summary>
+    public static bool TryFollowLink(GameClient client, string text)
+    {
+        var names = client.Player.TempProperties.GetProperty<HashSet<string>>(LinksProperty);
+        if (names == null || !names.Contains(text.Trim()))
+            return false;
+
+        PlayerMobNavigator.TryTeleportToMonster(client.Player, text.Trim(), out string message);
+        client.Out.SendMessage(message, eChatType.CT_System, eChatLoc.CL_SystemWindow);
+        return true;
     }
 
     public static bool TryReadLevel(string[] args, byte currentLevel, out byte level)
@@ -894,7 +910,7 @@ public sealed class MobsCommandHandler : AbstractCommandHandler, ICommandHandler
         var pages = new List<string[]>(); var lines = new List<string>(); int length = 0;
         foreach (var entry in entries)
         {
-            string line = $"{entry.Name} ({entry.Level})";
+            string line = $"[{entry.Name}] ({entry.Level})";
             if (lines.Count > 0 && (length + line.Length + 2 > 1200 || lines.Count >= 40))
             { pages.Add(lines.ToArray()); lines.Clear(); length = 0; }
             lines.Add(line); length += line.Length + 2;

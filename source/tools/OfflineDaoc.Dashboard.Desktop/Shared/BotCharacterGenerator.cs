@@ -105,6 +105,12 @@ internal static class BotCharacterGenerator
     // Bonedancer is an attacker only (owner 2026-10-28).
     private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 24, 26, 27, 28, 29, 41, 42, 48, 47 };
 
+    /// <summary>The Necromancer (12), the Bonedancer (30) and the Animist (55): few of them are made (owner 2026-11-16).</summary>
+    private static readonly IReadOnlySet<int> CappedClasses = new HashSet<int> { 12, 30, 55 };
+
+    /// <summary>The most of a realm's roster each capped class may be: 2%.</summary>
+    internal const double CappedClassMaxShare = 0.02;
+
     internal static Role RolesOf(int classId)
     {
         Role roles = Role.None;
@@ -130,8 +136,11 @@ internal static class BotCharacterGenerator
     /// </summary>
     internal static int ChooseBalancedClass(IReadOnlyCollection<int> classIds, IReadOnlyDictionary<int, int> counts, Random random)
     {
-        int[] ids = classIds.ToArray();
         int total = counts.Values.Sum() + 1;
+        // Owner 2026-11-16: the Necromancer, the Bonedancer and the Animist are at most 2% of a realm's roster each; a class
+        // already at its share is not rolled, so a small roster has none of them yet.
+        int[] ids = classIds.Where(id => !CappedClasses.Contains(id) ||
+            (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total).ToArray();
         double Gap(Role role, double share) =>
             share * total - counts.Where(pair => RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));

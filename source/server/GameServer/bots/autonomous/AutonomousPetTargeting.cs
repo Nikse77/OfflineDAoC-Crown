@@ -22,6 +22,37 @@ namespace DOL.GS
         public static bool IsTargetedAsPet(bool necromancerServant, bool ownerIsPlayerLike) =>
             !necromancerServant && ownerIsPlayerLike;
 
+        /// <summary>
+        /// Owner 2026-11-16: a bot that was hitting a necromancer's servant turns on the necromancer when the servant dies (the
+        /// necromancer is then out of its shade and can be attacked). Only a living bot of another realm does. Pure.
+        /// </summary>
+        public static bool TurnsOnOwner(bool hunterIsBot, bool hunterAlive, eRealm hunterRealm, bool ownerAlive, eRealm ownerRealm) =>
+            hunterIsBot && hunterAlive && ownerAlive && hunterRealm != ownerRealm && ownerRealm != eRealm.None;
+
+        /// <summary>
+        /// The bots that were attacking the servant and the aggro each held for it, taken before it dies (the death clears the
+        /// attackers and the aggro).
+        /// </summary>
+        public static (GameBot Bot, long Aggro)[] HuntersOf(NecromancerPet servant) =>
+            servant.attackComponent.AttackerTracker.Attackers.OfType<GameBot>()
+                .Select(bot => (bot, (bot.Brain as BotBrain)?.GetBaseAggroAmount(servant) ?? 0)).ToArray();
+
+        /// <summary>
+        /// Each hunter takes the necromancer in the servant's place: it takes the aggro the servant had (at least 1) and the target
+        /// at once, instead of waiting for its next scan of the area.
+        /// </summary>
+        public static void TurnOnOwner(GameLiving owner, IEnumerable<(GameBot Bot, long Aggro)> hunters)
+        {
+            foreach ((GameBot hunter, long aggro) in hunters)
+            {
+                if (!TurnsOnOwner(true, hunter.IsAlive, hunter.Realm, owner.IsAlive, owner.Realm) || hunter.Brain is not BotBrain brain)
+                    continue;
+
+                brain.AddToAggroList(owner, Math.Max(1, aggro));
+                hunter.TargetObject = owner;
+            }
+        }
+
         /// <summary>The candidates without the pets, or all of them when only pets are left.</summary>
         public static IReadOnlyList<T> WithoutPetsWhenPlayersPresent<T>(IReadOnlyList<T> candidates, Func<T, bool> isPet)
         {

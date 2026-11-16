@@ -88,6 +88,24 @@ public sealed class UT_BotCharacterGenerator
         Assert.That(total, Is.InRange(1335, 1365));
     }
 
+    [TestCase(12, 4242)]
+    [TestCase(30, 4243)]
+    [TestCase(55, 4244)]
+    public void TheNecromancerTheBonedancerAndTheAnimistAreAtMostTwoPercentOfTheRoster(int cappedClass, int seed)
+    {
+        int[] pool = [Paladin, Minstrel, Cleric, Friar, 2, 3, 5, 7, 8, 9, 11, 13, 19, cappedClass];
+        Dictionary<int, int> roster = new();
+        var random = new Random(seed);
+        for (int bots = 1; bots <= 1500; bots++)
+        {
+            int id = BotCharacterGenerator.ChooseBalancedClass(pool, roster, random);
+            roster[id] = Count(roster, id) + 1;
+            Assert.That(Count(roster, cappedClass), Is.LessThanOrEqualTo(BotCharacterGenerator.CappedClassMaxShare * bots + 1e-9),
+                $"after {bots} bots");
+        }
+        Assert.That(Count(roster, cappedClass), Is.GreaterThan(0), "the class is still made once the roster is big enough");
+    }
+
     [Test]
     public void ARealmWithNoFriarKeepsThePlainHealerShare()
     {

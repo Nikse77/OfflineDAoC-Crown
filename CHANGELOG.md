@@ -71,6 +71,9 @@ The newest version is first. The history of the original project, up to its rele
   member list, as for the bots you invite.
 
 **Bots and raids**
+- When a necromancer's servant dies, the gamebots of another realm that were hitting it take the necromancer as target at once, with the aggro they held for the servant (owner 2026-11-16). Before, each waited for its next scan of the area.
+- `AUTONOMOUS_PVP_STALEMATE` now also says what the bot and its target were doing: classes, distance, health and mana, casting, attacking, shade and the state of the servant (owner 2026-11-16, to find why Necromancers give up most often). Log only.
+- New bots made by the dashboard: the Necromancer, the Bonedancer and the Animist are at most 2% of a realm's roster each (owner 2026-11-16). The bots already made stay as they are. It needs the rebuilt dashboard.
 - Bot specs reviewed (owner 2026-11-15; the points are the ones of a level 50 bot, each build now reaches its caps and the leftover goes to Parry, Stealth or Dual Wield): Albion and Midgard and Hibernia healers keep their healing line at 33 or more and every group speed class its speed line at 36 or more (43 for the songs). Cleric: the Smite builds are gone. Paladin, Armsman, Mercenary, Reaver and Scout: a weapon with a shield or a two-hander (a two-hander also trains the one-hand line of its damage type: Albion's advanced weapon spec takes its damage variance from it), Shields 42 for the Slam stun, the Armsman and the Reaver with their crossbow at 15 and Soulrending 44-50, the Scout one archer build (Longbow 50). Minstrel, Infiltrator, Wizard (Ice at Cold 50), Theurgist (Wind 36 or more; Air at Wind 49), Sorcerer (Mind 36 or more) and Necromancer (two builds: Greater Necroservant with Deathsight 43, or the Abomination with Deathsight 29) rebuilt the same way. Midgard and Hibernia: only the healer and speed classes changed (Healer, Shaman, Runemaster, Druid, Warden, Enchanter, Bard). A saved build is never changed: bots already in the database keep theirs.
 - A Bard, Minstrel or Skald companion out of combat keeps only its speed song too, no twist (it twisted all its songs, only the gamebots held the speed).
 - A Warden's group speed (a spell cast in three seconds, not an instant chant) is now cast: the chant code never cast it and the generic upkeep skipped it, so a group whose only speed class was a Warden walked without speed. The Theurgist and the Warden companions also stop for it while the player walks, as the Enchanter, Sorcerer, Healer and Runemaster did.
@@ -423,6 +426,7 @@ The newest version is first. The history of the original project, up to its rele
     the database and only changes rows that still hold the old values). Applies to every server (normal mode).
 
 **Companions and commands**
+- `/mobs`: the monster names are links (owner 2026-11-16). The list opens as a popup message instead of the detail window, which has no links; a click on a name is answered by the same code as `/tele mob <name>`. Not checked in game: whether the client sends the click with no target selected.
 - When you attack an enemy player or gamebot (not a monster or a pet) and none of your attacking companions is fighting
   it, the one nearest to it joins you, whatever /defensive says, and stays on your target for as long as you keep
   attacking it, over its own aggro, whoever attacks it and group protection; its pet follows. A companion that is not in a

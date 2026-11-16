@@ -186,7 +186,7 @@ namespace DOL.UnitTests
             var entries = Enumerable.Range(0, 450).Select(i => (Name: new string('x', 150) + i, Level: (byte)50)).ToArray();
             var pages = MobsCommandHandler.BuildPages(entries);
             Assert.That(pages.Count, Is.GreaterThan(1));
-            Assert.That(pages.SelectMany(page => page), Is.EqualTo(entries.Select(entry => $"{entry.Name} ({entry.Level})")));
+            Assert.That(pages.SelectMany(page => page), Is.EqualTo(entries.Select(entry => $"[{entry.Name}] ({entry.Level})")));
             Assert.That(pages.All(page => page.Sum(line => line.Length + 2) <= 1200 && page.Length <= 40), Is.True);
         }
 
