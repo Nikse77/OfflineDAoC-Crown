@@ -481,8 +481,12 @@ namespace DOL.GS
             base.TakeDamage(source, damageType, damageAmount, criticalAmount);
         }
 
+        /// <summary>Who killed the servant (owner 2026-11-16): a bot necromancer that dies with it in RvR is killed by the same one.</summary>
+        internal GameObject KilledBy { get; private set; }
+
         public override void ProcessDeath(GameObject killer)
         {
+            KilledBy = killer;
             // Owner 2026-11-16: the bots that were hitting the servant take its owner as target when it dies.
             GameLiving owner = (Brain as IControlledBrain)?.GetLivingOwner();
             (GameBot Bot, long Aggro)[] hunters = owner == null ? [] : AutonomousPetTargeting.HuntersOf(this);

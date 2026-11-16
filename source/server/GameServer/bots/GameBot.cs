@@ -2049,10 +2049,12 @@ namespace DOL.GS
 
             AutonomousPetSupport.CancelPendingCharm(this);
             bool necromancerPetDied = false;
+            GameNPC servantBody = null;
             if (ControlledBrain != null)
             {
                 var brain = ControlledBrain;
                 GameNPC petBody = brain.Body;
+                servantBody = petBody;
                 if (petBody is NecromancerPet servant)
                     servant.BotReleaseReason = !servant.IsAlive ? "death" : reason.ToString();
                 necromancerPetDied = CharacterClass?.ID == (int)eCharacterClass.Necromancer &&
@@ -2079,7 +2081,7 @@ namespace DOL.GS
                 // and temporary bots, while leaving normal voluntary releases
                 // and stable-travel despawns untouched.
                 if (necromancerPetDied && IsAlive)
-                    Health = 1;
+                    LoseHealthWithTheServant(servantBody);
             }
         }
 
@@ -2099,8 +2101,33 @@ namespace DOL.GS
             if (IsShade)
                 Shade(false);
             if (deadNecromancerPet && IsAlive)
-                Health = 1;
+                LoseHealthWithTheServant(controlledBrain.Body);
             return true;
+        }
+
+        /// <summary>
+        /// Owner 2026-11-16: in RvR a bot necromancer dies with its servant (it was left with 1 health, standing out of its shade
+        /// with no power and no servant). The frontier zones and the battlegrounds are RvR. Pure.
+        /// </summary>
+        public static bool NecromancerDiesWithItsServant(ushort region, ushort zone) =>
+            AutonomousFrontierRelease.IsFrontierZone(region, zone) || BattlegroundBrackets.IsBattlegroundRegion(region);
+
+        /// <summary>
+        /// The servant is dead: the bot necromancer dies with it in RvR, and the kill goes to whoever killed the servant (the owner of
+        /// a pet that did), or is left with 1 health elsewhere.
+        /// </summary>
+        private void LoseHealthWithTheServant(GameNPC servantBody)
+        {
+            if (!NecromancerDiesWithItsServant(CurrentRegionID, CurrentZone?.ID ?? 0))
+            {
+                Health = 1;
+                return;
+            }
+
+            GameObject killer = (servantBody as NecromancerPet)?.KilledBy;
+            if (killer is GameNPC { Brain: IControlledBrain killerBrain } && killerBrain.GetLivingOwner() is { } killerOwner)
+                killer = killerOwner;
+            Die(killer);
         }
 
         #endregion
