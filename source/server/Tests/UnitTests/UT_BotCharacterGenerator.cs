@@ -66,7 +66,9 @@ public sealed class UT_BotCharacterGenerator
         Dictionary<int, int> before = new(roster);
         Grow(Albion, roster, 100, seed: 2);
         Assert.That(Count(roster, Cleric) - Count(before, Cleric), Is.EqualTo(0));
-        Assert.That(Count(roster, Friar) - Count(before, Friar), Is.InRange(20, 35));
+        // The 78 Scouts and Infiltrators of that roster are no longer counted as attackers (owner 2026-11-16: stealth classes have a
+        // part of their own), so the attackers lack more and take a larger share of the 100 new bots.
+        Assert.That(Count(roster, Friar) - Count(before, Friar), Is.InRange(10, 25));
     }
 
     [Test]
@@ -104,6 +106,31 @@ public sealed class UT_BotCharacterGenerator
                 $"after {bots} bots");
         }
         Assert.That(Count(roster, cappedClass), Is.GreaterThan(0), "the class is still made once the roster is big enough");
+    }
+
+    [TestCase(1, 5151)]
+    [TestCase(2, 5152)]
+    [TestCase(3, 5153)]
+    public void TheStealthClassesTogetherAreAtMostFivePercentAndAreNotAttackers(int realm, int seed)
+    {
+        int[] stealth = realm switch { 1 => [3, 9], 2 => [23, 25], _ => [49, 50] };
+        int[] pool = realm switch
+        {
+            1 => [Paladin, Minstrel, Cleric, Friar, 2, 3, 5, 7, 8, 9, 11, 13, 19],
+            2 => [24, 26, 28, 21, 22, 23, 25, 27, 29, 31, 32, 44, 45],
+            _ => [48, 47, 46, 40, 41, 42, 43, 49, 50, 56, 45, 44, 22],
+        };
+        Dictionary<int, int> roster = new();
+        var random = new Random(seed);
+        for (int bots = 1; bots <= 1500; bots++)
+        {
+            int id = BotCharacterGenerator.ChooseBalancedClass(pool, roster, random);
+            roster[id] = Count(roster, id) + 1;
+            Assert.That(stealth.Sum(s => Count(roster, s)), Is.LessThanOrEqualTo(BotCharacterGenerator.StealthMaxShare * bots + 1e-9),
+                $"after {bots} bots");
+        }
+        Assert.That(stealth.Sum(s => Count(roster, s)), Is.GreaterThan(1000 * 0.05 - 1), "they are still made, up to their part");
+        Assert.That(BotCharacterGenerator.RolesOf(stealth[0]), Is.EqualTo(BotCharacterGenerator.Role.Stealth));
     }
 
     [Test]

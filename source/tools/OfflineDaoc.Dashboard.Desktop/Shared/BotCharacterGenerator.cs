@@ -87,7 +87,7 @@ internal static class BotCharacterGenerator
     // heal, one who can mez or root, one tank and three attackers. The roles are those of the server's RvR rosters
     // (AutonomousRvrRoster): a class counts in every role it has, and a Paladin is a tank, not a healer.
     [Flags]
-    internal enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16 }
+    internal enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Stealth = 32 }
 
     private static readonly IReadOnlySet<int> SpeedClasses = new HashSet<int> { 4, 24, 48 };
     // The healers are the Cleric, Friar, Druid, Warden, Healer and Shaman. Owner 2026-11-11: the Friar heals (it was an attacker
@@ -111,6 +111,15 @@ internal static class BotCharacterGenerator
     /// <summary>The most of a realm's roster each capped class may be: 2%.</summary>
     internal const double CappedClassMaxShare = 0.02;
 
+    /// <summary>
+    /// The stealth classes (Scout 3, Infiltrator 9, Shadowblade 23, Hunter 25, Nightshade 49, Ranger 50) roam alone, so they are not
+    /// counted as attackers of the party of eight, and together they are at most 5% of a realm's roster (owner 2026-11-16).
+    /// The Minstrel, the speed class of Albion, is not one of them.
+    /// </summary>
+    private static readonly IReadOnlySet<int> StealthClasses = new HashSet<int> { 3, 9, 23, 25, 49, 50 };
+
+    internal const double StealthMaxShare = 0.05;
+
     internal static Role RolesOf(int classId)
     {
         Role roles = Role.None;
@@ -118,16 +127,18 @@ internal static class BotCharacterGenerator
         if (HealerClasses.Contains(classId)) roles |= Role.Healer;
         if (ControlClasses.Contains(classId)) roles |= Role.Control;
         if (TankClasses.Contains(classId)) roles |= Role.Tank;
+        if (StealthClasses.Contains(classId)) return Role.Stealth;
         // Whoever has no other role attacks.
         if (roles == Role.None) roles |= Role.Attacker;
         return roles;
     }
 
     // What the roster of one realm should hold, as a share of its bots: speed 1/8, healers 2/8, control 1/8, tanks 1/8 and
-    // attackers (classes with no role) 3/8.
+    // attackers (classes with no role) 3/8 less the 5% of the stealth classes, which have a part of their own.
     private static readonly (Role Role, double Share)[] Targets =
     [
-        (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 1 / 8d), (Role.Tank, 1 / 8d), (Role.Attacker, 3 / 8d)
+        (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 1 / 8d), (Role.Tank, 1 / 8d),
+        (Role.Attacker, 3 / 8d - StealthMaxShare), (Role.Stealth, StealthMaxShare)
     ];
 
     /// <summary>
@@ -139,8 +150,11 @@ internal static class BotCharacterGenerator
         int total = counts.Values.Sum() + 1;
         // Owner 2026-11-16: the Necromancer, the Bonedancer and the Animist are at most 2% of a realm's roster each; a class
         // already at its share is not rolled, so a small roster has none of them yet.
-        int[] ids = classIds.Where(id => !CappedClasses.Contains(id) ||
-            (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total).ToArray();
+        // The stealth classes together are at most 5% (owner 2026-11-16); none is rolled once they are there.
+        int stealthCount = counts.Where(pair => StealthClasses.Contains(pair.Key)).Sum(pair => pair.Value);
+        int[] ids = classIds.Where(id => (!CappedClasses.Contains(id) ||
+            (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total) &&
+            (!StealthClasses.Contains(id) || stealthCount + 1 <= StealthMaxShare * total)).ToArray();
         double Gap(Role role, double share) =>
             share * total - counts.Where(pair => RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));

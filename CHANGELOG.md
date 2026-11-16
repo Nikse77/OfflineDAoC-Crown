@@ -71,6 +71,7 @@ The newest version is first. The history of the original project, up to its rele
   keep. You can still claim a keep with your own guild before they do.
 - These guilds give their bots no realm points, merit or guild bonuses: a bot's membership stays outside the real guild
   member list, as for the bots you invite.
+- The stealth classes (Scout, Infiltrator, Shadowblade, Hunter, Nightshade, Ranger) roam alone, so the dashboard's bot generator no longer counts them as attackers of the party of eight and makes at most 5% of a realm's roster of them together (owner 2026-11-16). Only new bots follow it; the Minstrel is not one of them.
 
 **Bots and raids**
 - Specializations of the bots reviewed class by class (owner 2026-11-16): identical copies fused into one build, builds the points could not pay or that made no sense dropped (Mercenary: only Dual Wield; Savage: Hand to Hand; Hero: one hand and shield or two hands; Healer, Runemaster, Spiritmaster and others with fewer families), leftover spec points spent on the line where a level can be bought. Builds are made on the quality of the attacks and not on the speed when it is free on a base line tied to the character level (Enchanter, Runemaster, Sorcerer, Theurgist); the Sorcerer always has a good area mesmerize; the Bard keeps its top speed song, a regen song and a weapon style; the Druid always has its heals. Saved builds are untouched.
