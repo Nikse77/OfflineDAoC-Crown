@@ -61,6 +61,14 @@ public sealed class UT_BotCharacterGenerator
     private static readonly int[] Hibernia = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 55, 56];
 
     [Test]
+    public void TheWarriorCountsAsATankAndAnAttacker()
+    {
+        // Owner 2026-11-16.
+        Assert.That(BotCharacterGenerator.RolesOf(22), Is.EqualTo(BotCharacterGenerator.Role.Tank | BotCharacterGenerator.Role.Attacker));
+        Assert.That(BotCharacterGenerator.RolesOf(21), Is.EqualTo(BotCharacterGenerator.Role.Tank), "the Thane only tanks");
+    }
+
+    [Test]
     public void AHiberniaRosterBuiltFromNothingIsTreatedLikeAlbion()
     {
         // Owner 2026-11-16: the Druid is the Cleric (two thirds of the healers), the Warden the Friar (one third), the Bard the

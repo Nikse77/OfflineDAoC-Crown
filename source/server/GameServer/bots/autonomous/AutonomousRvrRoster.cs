@@ -53,6 +53,8 @@ namespace DOL.GS
             if (characterClass is eCharacterClass.Friar or eCharacterClass.Warden) roles |= Role.Friar;
             if (IsControlClass(characterClass)) roles |= Role.Control;
             if (IsTankClass(characterClass)) roles |= Role.Tank;
+            // Owner 2026-11-16: the Warrior tanks and attacks, so it counts as both.
+            if (characterClass == eCharacterClass.Warrior) roles |= Role.Attacker;
             // Whoever has no other role attacks.
             if (roles == Role.None) roles |= Role.Attacker;
             return roles;
@@ -145,7 +147,9 @@ namespace DOL.GS
             // takes them as before, when they are few each party takes only its part and the next one still finds some.
             int poolAttackers = (leader.HasFlag(Role.Attacker) ? 1 : 0) + pool.Count(role => role.HasFlag(Role.Attacker));
             int attackerShare = (int)Math.Ceiling((count + 1) * poolAttackers / (double)(pool.Count + 1));
-            int attackers = (leader.HasFlag(Role.Attacker) ? 1 : 0) + chosen.Count(index => pool[index].HasFlag(Role.Attacker));
+            // A Warrior picked for the tank place does not count as an attacker (a second Warrior can be the attacker: owner 2026-11-16).
+            bool AttacksOnly(Role role) => role.HasFlag(Role.Attacker) && !role.HasFlag(Role.Tank);
+            int attackers = (AttacksOnly(leader) ? 1 : 0) + chosen.Count(index => AttacksOnly(pool[index]));
             int[] rest = Enumerable.Range(0, pool.Count).Where(index => !chosen.Contains(index)).ToArray();
             foreach (int index in rest.Where(index => pool[index].HasFlag(Role.Attacker)))
             {

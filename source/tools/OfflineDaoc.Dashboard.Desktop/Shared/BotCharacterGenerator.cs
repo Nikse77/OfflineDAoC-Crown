@@ -130,6 +130,8 @@ internal static class BotCharacterGenerator
         if (HealerClasses.Contains(classId)) roles |= Role.Healer;
         if (ControlClasses.Contains(classId)) roles |= Role.Control;
         if (TankClasses.Contains(classId)) roles |= Role.Tank;
+        // Owner 2026-11-16: the Warrior (22) tanks and attacks, so it counts as both.
+        if (classId == 22) roles |= Role.Attacker;
         if (StealthClasses.Contains(classId)) return Role.Stealth;
         // Whoever has no other role attacks.
         if (roles == Role.None) roles |= Role.Attacker;

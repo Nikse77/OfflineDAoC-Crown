@@ -51,6 +51,23 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
+    public void AWarriorCanBeTheTankAndAnotherOneAnAttacker()
+    {
+        // Owner 2026-11-16: the Warrior tanks or attacks. With a Warrior as the tank (the leader), a second Warrior of the pool is
+        // taken as an attacker, with the other attackers.
+        Role warrior = RolesOf(eCharacterClass.Warrior);
+        Role[] pool = [H, H, S, C, warrior, A, A, A];
+        int[] picks = Select(warrior, pool, 7);
+        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks, Does.Contain(4), "the second Warrior, as an attacker");
+        // A Warrior picked for the tank place does not count as an attacker: the party still takes its share of attackers.
+        Role[] withTank = [H, H, S, C, warrior, A, A, A];
+        int[] tankPicks = Select(A, withTank, 7);
+        Assert.That(tankPicks, Does.Contain(4), "the Warrior, for the tank place");
+        Assert.That(tankPicks.Count(index => withTank[index] == A), Is.GreaterThanOrEqualTo(2));
+    }
+
+    [Test]
     public void OneBotCoversTwoPlaces()
     {
         // A bot that is speed and control and one that heals and controls: the party needs fewer specialists.
@@ -112,7 +129,7 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(RolesOf(eCharacterClass.Paladin), Is.EqualTo(Role.Tank));
         Assert.That(RolesOf(eCharacterClass.Reaver), Is.EqualTo(Role.Attacker));
         Assert.That(RolesOf(eCharacterClass.Armsman), Is.EqualTo(Role.Attacker));
-        Assert.That(RolesOf(eCharacterClass.Warrior), Is.EqualTo(Role.Tank));
+        Assert.That(RolesOf(eCharacterClass.Warrior), Is.EqualTo(Role.Tank | Role.Attacker), "the Warrior tanks and attacks");
         Assert.That(RolesOf(eCharacterClass.Hero), Is.EqualTo(Role.Tank));
     }
 
