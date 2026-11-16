@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using System.Text;
 using DOL.Database;
 using DOL.GS.PacketHandler;
@@ -5979,6 +5980,20 @@ namespace DOL.GS
                     break;
                 #endregion
 
+                #region Normal armour
+                case "normal albion":
+                case "normal midgard":
+                case "normal hibernia":
+                    modelIDToAssign = NormalModel(NormalRealms.IndexOf(str.ToLower().Substring("normal ".Length)) + 1, item);
+                    if (modelIDToAssign <= 0)
+                    {
+                        SendNotValidMessage(player);
+                        break;
+                    }
+                    price = lowbie;
+                    break;
+                #endregion
+
                 #region Armor Pads
                 case "armor pad":
                     SendReply(player, "I can offer the following pad types:\n\n" +
@@ -6033,6 +6048,62 @@ namespace DOL.GS
             player.TempProperties.SetProperty(TempModelPrice, price);
 
             return true;
+        }
+
+        // Owner 2026-11-16: the ordinary look of the highest crafted piece of each realm, for the armour type and slot of the item.
+        // The crafted pieces of the highest crafting level of that realm, type and slot may have several models (a helm in a few
+        // shapes, a vest shared with another realm): the model used by no other realm's crafted pieces wins, then the lowest id.
+        private static readonly System.Collections.Generic.List<string> NormalRealms = ["albion", "midgard", "hibernia"];
+        private static System.Collections.Generic.Dictionary<string, int> _craftingLevels;
+
+        private static System.Collections.Generic.Dictionary<string, int> CraftingLevels()
+        {
+            if (_craftingLevels != null)
+                return _craftingLevels;
+            var levels = new System.Collections.Generic.Dictionary<string, int>();
+            foreach (DbCraftedItem crafted in GameServer.Database.SelectAllObjects<DbCraftedItem>())
+                if (!levels.TryGetValue(crafted.Id_nb, out int known) || crafted.CraftingLevel > known)
+                    levels[crafted.Id_nb] = crafted.CraftingLevel;
+            return _craftingLevels = levels;
+        }
+
+        private static System.Collections.Generic.List<int> HighestCraftedModels(int realm, DbInventoryItem item)
+        {
+            var levels = CraftingLevels();
+            var pieces = GameServer.Database.SelectObjects<DbItemTemplate>(DB.Column("Realm").IsEqualTo(realm)
+                    .And(DB.Column("Object_Type").IsEqualTo(item.Object_Type)).And(DB.Column("Item_Type").IsEqualTo(item.Item_Type)))
+                .Where(template => levels.ContainsKey(template.Id_nb)).ToList();
+            if (pieces.Count == 0)
+                return [];
+            int top = pieces.Max(template => levels[template.Id_nb]);
+            return pieces.Where(template => levels[template.Id_nb] == top && template.Model > 0)
+                .Select(template => template.Model).Distinct().OrderBy(model => model).ToList();
+        }
+
+        private static int NormalModel(int realm, DbInventoryItem item)
+        {
+            bool armourSlot = item.Item_Type == Slot.HELM || item.Item_Type == Slot.TORSO || item.Item_Type == Slot.ARMS ||
+                              item.Item_Type == Slot.LEGS || item.Item_Type == Slot.HANDS || item.Item_Type == Slot.FEET;
+            if (!armourSlot || item.Object_Type < (int)eObjectType.Cloth || item.Object_Type > (int)eObjectType.Scale)
+                return 0;
+            var models = HighestCraftedModels(realm, item);
+            if (models.Count == 0)
+                return 0;
+            var others = new System.Collections.Generic.HashSet<int>();
+            for (int other = 1; other <= NormalRealms.Count; other++)
+                if (other != realm)
+                    others.UnionWith(HighestCraftedModels(other, item));
+            return models.FirstOrDefault(model => !others.Contains(model), models[0]);
+        }
+
+        private void OfferNormalArmour(GamePlayer player, DbInventoryItem item)
+        {
+            var links = new StringBuilder();
+            for (int i = 0; i < NormalRealms.Count; i++)
+                if (NormalModel(i + 1, item) > 0)
+                    links.Append("[Normal " + char.ToUpper(NormalRealms[i][0]) + NormalRealms[i].Substring(1) + "]\n");
+            if (links.Length > 0)
+                SendReply(player, "The ordinary look of the best armour of each realm:\n" + links);
         }
 
         private void SendNotValidMessage(GamePlayer player)
@@ -6468,6 +6539,7 @@ namespace DOL.GS
                     break;
             }
 
+            OfferNormalArmour(t, item);
             SendReply(t, "When you are finished browsing, let me know and I will [confirm model]."
                          );
             var tmp = (DbInventoryItem) item.Clone();
