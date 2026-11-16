@@ -74,7 +74,7 @@ public sealed partial class AutonomousWorldBotController
         long stalledMilliseconds = now - _pvpWatchSince;
         bool engaged = bot.InCombat || bot.IsAttacking || bot.IsCasting;
         bool switchedRecently = _healerSwitchTarget == target && now - _healerSwitchAt < PvpStalemateMilliseconds;
-        if (SwitchesToHealer(stalledMilliseconds, IsHealerBody(target), engaged, switchedRecently) &&
+        if (SwitchesToHealer(stalledMilliseconds, IsHealerBody(target), engaged, switchedRecently, IsSupportBody(bot)) &&
             HealerKeepingAlive(target, bot) is { } healerEarly)
         {
             // Owner 2026-11-16: the target is not wearing down, and its group's healer is probably why: the bot goes for the healer
@@ -127,12 +127,19 @@ public sealed partial class AutonomousWorldBotController
 
     /// <summary>
     /// Whether the bot goes for the healer now: the target has not lost health for 10 seconds, the 90 of the stalemate are not up, the
-    /// bot is really fighting (not only holding a target), it has not done so for this target already in the last 90 seconds, and the
-    /// target is not itself a healer (a bot already on a healer does not hop to the next one). Pure.
+    /// bot is in a fight (not only holding a target), it has not done so for this target already in the last 90 seconds, the bot is
+    /// not a class with heal lines (it heals instead of doing damage, so a target that does not lose health says nothing about it:
+    /// a third of the first 767 switches were such bots', owner 2026-11-16), and the target is not itself a healer (a bot already on a
+    /// healer does not hop to the next one). Pure.
     /// </summary>
-    public static bool SwitchesToHealer(long stalledMilliseconds, bool targetIsHealer, bool engaged, bool switchedRecently) =>
-        !targetIsHealer && engaged && !switchedRecently &&
+    public static bool SwitchesToHealer(long stalledMilliseconds, bool targetIsHealer, bool engaged, bool switchedRecently, bool botIsSupport) =>
+        !targetIsHealer && engaged && !switchedRecently && !botIsSupport &&
         stalledMilliseconds >= HealerSwitchMilliseconds && stalledMilliseconds < PvpStalemateMilliseconds;
+
+    /// <summary>A class with heal lines (owner 2026-11-16): Cleric, Friar, Druid, Warden, Healer, Shaman and Bard.</summary>
+    private static bool IsSupportBody(GameLiving living) =>
+        living is IGamePlayer { CharacterClass: { } cls } &&
+        (AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID) || (eCharacterClass)cls.ID == eCharacterClass.Bard);
 
     private static bool IsHealerBody(GameLiving living) =>
         living is IGamePlayer { CharacterClass: { } cls } && AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID);
