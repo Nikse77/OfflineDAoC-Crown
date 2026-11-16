@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class WardenBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: every build has a weapon (a weapon style): the Regrowth build with none was dropped. Three builds,
+        /// two Nurture (weapon 33 and 27) and the Battle one.
+        /// </summary>
         public WardenBotSpec(eSpecType spec)
         {
             SpecName = "WardenBotSpec";
@@ -19,8 +23,7 @@ namespace DOL.GS
             {
                 eSpecType.NurtureWarden => Util.Random(0, 1),
                 eSpecType.BattleWarden => 2,
-                eSpecType.RegrowthWarden => 3,
-                _ => Util.Random(3),
+                _ => Util.Random(2),
             };
 
             switch (randVariance)
@@ -47,13 +50,6 @@ namespace DOL.GS
                 Add(Specs.Nurture, 49, 0.9f);
                 Add(Specs.Regrowth, 33, 0.3f);
                 Add(Specs.Parry, 12, 0.1f);
-                break;
-
-                case 3:
-                SpecType = eSpecType.RegrowthWarden;
-                Add(Specs.Nurture, 45, 0.9f);
-                Add(Specs.Regrowth, 48, 0.7f);
-                Add(Specs.Parry, 5, 0.0f);
                 break;
             }
         }

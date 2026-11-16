@@ -2,6 +2,11 @@ namespace DOL.GS
 {
     public class TheurgistBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: the speed (Lissome Wind at 46) and the combat speed buff are in Path of Air, a base line, so the Theurgist
+        /// has them at its character level. The builds are made on the quality of the attacks and the pets, and the points left over
+        /// go to the two other lines (about 1,490 spec points at level 50).
+        /// </summary>
         public TheurgistBotSpec(eSpecType spec)
         {
             SpecName = "TheurgistBotSpec";
@@ -17,28 +22,27 @@ namespace DOL.GS
                 _ => Util.Random(2),
             };
 
-            // Owner 2026-11-15: every build keeps Wind Magic at 36 or more (Lissome Wind, the group speed 147; the Air build has Lissome
-            // Wind (Major) at 46 and the Confusing Storm mesmerize at 49). About 1,490 spec points at level 50.
             switch (randVariance)
             {
                 case 0:
                 SpecType = eSpecType.AirTheur;
-                Add(Specs.Earth_Magic, 22, 0.1f);
-                Add(Specs.Wind_Magic, 49, 1.0f);
+                Add(Specs.Wind_Magic, 45, 1.0f);
+                Add(Specs.Earth_Magic, 21, 0.1f);
+                Add(Specs.Cold_Magic, 21, 0.0f);
                 break;
 
                 case 1:
                 SpecType = eSpecType.IceTheur;
-                Add(Specs.Earth_Magic, 4, 0.0f);
                 Add(Specs.Cold_Magic, 40, 1.0f);
-                Add(Specs.Wind_Magic, 36, 0.5f);
+                Add(Specs.Wind_Magic, 25, 0.1f);
+                Add(Specs.Earth_Magic, 26, 0.0f);
                 break;
 
                 case 2:
                 SpecType = eSpecType.EarthTheur;
                 Add(Specs.Earth_Magic, 40, 1.0f);
-                Add(Specs.Cold_Magic, 4, 0.0f);
-                Add(Specs.Wind_Magic, 36, 0.5f);
+                Add(Specs.Wind_Magic, 25, 0.1f);
+                Add(Specs.Cold_Magic, 26, 0.0f);
                 break;
             }
         }

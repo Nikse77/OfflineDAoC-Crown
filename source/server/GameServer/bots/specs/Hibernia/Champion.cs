@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class ChampionBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: two builds, one hand and shield, or two hands. The one-hand build with Shields 28 was dropped and the two
+        /// identical two-hand copies became one.
+        /// </summary>
         public ChampionBotSpec(eSpecType spec)
         {
             SpecName = "ChampionBotSpec";
@@ -19,10 +23,10 @@ namespace DOL.GS
 
             var randVariance = spec switch
             {
-                eSpecType.OneHanded => Util.Random(0, 1),
-                eSpecType.OneHandAndShield => Util.Random(0, 1),
-                eSpecType.TwoHanded => 2,
-                _ => Util.Random(3),
+                eSpecType.OneHanded => 0,
+                eSpecType.OneHandAndShield => 0,
+                eSpecType.TwoHanded => 1,
+                _ => Util.Random(1),
             };
 
             switch (randVariance)
@@ -36,15 +40,6 @@ namespace DOL.GS
                 break;
 
                 case 1:
-                SpecType = eSpecType.OneHandAndShield;
-                Add(ObjToSpec(WeaponOneType), 50, 0.8f);
-                Add(Specs.Valor, 50, 1.0f);
-                Add(Specs.Shields, 28, 0.5f);
-                Add(Specs.Parry, 6, 0.1f);
-                break;
-
-                case 2:
-                case 3:
                 Is2H = true;
                 SpecType = eSpecType.TwoHanded;
                 Add(ObjToSpec(WeaponTwoType), 50, 0.9f);

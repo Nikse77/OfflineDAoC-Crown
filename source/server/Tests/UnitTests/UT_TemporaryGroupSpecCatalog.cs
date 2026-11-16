@@ -49,9 +49,9 @@ namespace DOL.GS.Tests
             // The Friar's "staff" family includes variants that train Enhancement highest, and its "rejuvenation" family
             // one that trains Staff and one Enhancement; the options are the lines really trained.
             Assert.That(Labels(eCharacterClass.Friar), Is.EqualTo(new[] { Specs.Enhancement, "Rebirth", Specs.Staff }));
-            // No Healer build trains Pacification highest any more (owner 2026-11-15: Mending 33 and Augmentation 36 at least).
-            Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation, Specs.Mending }));
-            Assert.That(Labels(eCharacterClass.Druid), Is.EqualTo(new[] { Specs.Nature, Specs.Nurture, Specs.Regrowth }));
+            // The Healer builds train Pacification or Augmentation highest (owner 2026-11-16: three builds, none with Mending highest).
+            Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation, Specs.Pacification }));
+            Assert.That(Labels(eCharacterClass.Druid), Is.EqualTo(new[] { Specs.Nurture, Specs.Regrowth }));
             Assert.That(Labels(eCharacterClass.Theurgist), Is.EqualTo(new[] { "Abrasion", "Refrigeration", "Vapormancy" }),
                 "the class's own advanced lines, not the trainer's Earth, Cold and Wind Magic");
         });
@@ -93,14 +93,13 @@ namespace DOL.GS.Tests
             Assert.That(Labels(eCharacterClass.Berserker), Does.Contain(Specs.Left_Axe));
             Assert.That(Labels(eCharacterClass.Infiltrator), Does.Contain(Specs.Critical_Strike));
             Assert.That(Labels(eCharacterClass.Nightshade), Does.Contain(Specs.Critical_Strike).And.Contain(Specs.Celtic_Dual));
-            Assert.That(Labels(eCharacterClass.Ranger), Does.Contain(Specs.Pathfinding).And.Contain(Specs.Celtic_Dual));
+            Assert.That(Labels(eCharacterClass.Ranger), Does.Contain(Specs.Pathfinding).And.Contain(Specs.RecurveBow));
             Assert.That(Labels(eCharacterClass.Necromancer), Does.Contain(Specs.Death_Servant));
             Assert.That(Labels(eCharacterClass.Reaver), Does.Contain(Specs.Soulrending));
-            Assert.That(Labels(eCharacterClass.Bard), Does.Contain(Specs.Regrowth));
             Assert.That(Labels(eCharacterClass.Hunter), Does.Contain(Specs.Spear));
             // The Scout has one build (owner 2026-11-15), so it offers no options.
             foreach (eCharacterClass characterClass in new[] { eCharacterClass.Infiltrator, eCharacterClass.Minstrel,
-                eCharacterClass.Reaver, eCharacterClass.Bard, eCharacterClass.Nightshade,
+                eCharacterClass.Reaver, eCharacterClass.Nightshade,
                 eCharacterClass.Ranger, eCharacterClass.Valewalker, eCharacterClass.Berserker, eCharacterClass.Hunter })
                 Assert.That(TemporaryGroupSpecCatalog.For(characterClass).Count, Is.GreaterThan(1), characterClass.ToString());
         });

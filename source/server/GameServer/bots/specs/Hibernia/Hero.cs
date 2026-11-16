@@ -2,6 +2,11 @@ namespace DOL.GS
 {
     public class HeroBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: two builds, one hand and shield, or two hands. A bot does not change weapon, so the "hybrid" builds that
+        /// trained both weapons and the shield were dropped. The two-hand build trains its weapon and Parry to 50 and puts the rest of
+        /// the points (exactly 431) in the one-hand weapon (27) and the shield (10), which it does not use.
+        /// </summary>
         public HeroBotSpec(eSpecType spec)
         {
             SpecName = "HeroBotSpec";
@@ -27,10 +32,10 @@ namespace DOL.GS
             {
                 eSpecType.OneHanded => 0,
                 eSpecType.OneHandAndShield => 0,
-                eSpecType.TwoHanded => Util.Random(1, 4),
-                eSpecType.TwoHandAndShield => Util.Random(1, 4),
-                eSpecType.TwoHandHybrid => Util.Random(1, 4),
-                _ => Util.Random(4),
+                eSpecType.TwoHanded => 1,
+                eSpecType.TwoHandAndShield => 1,
+                eSpecType.TwoHandHybrid => 1,
+                _ => Util.Random(1),
             };
 
             switch (randVariance)
@@ -43,23 +48,12 @@ namespace DOL.GS
                 break;
 
                 case 1:
-                case 2:
                 Is2H = true;
                 SpecType = eSpecType.TwoHandHybrid;
-                Add(ObjToSpec(WeaponOneType), 39, 0.8f);
                 Add(ObjToSpec(WeaponTwoType), 50, 1.0f);
-                Add(Specs.Shields, 42, 0.5f);
-                Add(Specs.Parry, 6, 0.1f);
-                break;
-
-                case 3:
-                case 4:
-                Is2H = true;
-                SpecType = eSpecType.TwoHandHybrid;
-                Add(ObjToSpec(WeaponOneType), 39, 0.8f);
-                Add(ObjToSpec(WeaponTwoType), 44, 1.0f);
-                Add(Specs.Shields, 42, 0.5f);
-                Add(Specs.Parry, 24, 0.1f);
+                Add(Specs.Parry, 50, 0.1f);
+                Add(ObjToSpec(WeaponOneType), 27, 0.0f);
+                Add(Specs.Shields, 10, 0.0f);
                 break;
             }
         }

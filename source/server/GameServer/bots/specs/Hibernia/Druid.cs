@@ -2,6 +2,11 @@ namespace DOL.GS
 {
     public class DruidBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: a Druid heals, so Regrowth first, the buffs (Nurture) next and a minimum for the pet (Nature 13 or 14,
+        /// the third nature spirit at 12). Three builds: Regrowth 44, Regrowth 41 and Regrowth 32 (the first big heal, Greater
+        /// Resuscitation, with Nurture 41). The family decides the build, a third each.
+        /// </summary>
         public DruidBotSpec(eSpecType spec)
         {
             SpecName = "DruidBotSpec";
@@ -17,49 +22,33 @@ namespace DOL.GS
 
             var randVariance = spec switch
             {
-                eSpecType.NurtureDruid => Util.Random(3),
-                eSpecType.RegrowthDruid => 4,
-                eSpecType.NatureDruid => Util.Random(5, 6),
-                _ => Util.Random(6),
+                eSpecType.RegrowthDruid => 0,
+                eSpecType.NurtureDruid => 2,
+                eSpecType.NatureDruid => 1,
+                _ => Util.Random(2),
             };
 
             switch (randVariance)
             {
                 case 0:
+                SpecType = eSpecType.RegrowthDruid;
+                Add(Specs.Regrowth, 44, 1.0f);
+                Add(Specs.Nurture, 28, 0.5f);
+                Add(Specs.Nature, 13, 0.1f);
+                break;
+
                 case 1:
-                SpecType = eSpecType.NurtureDruid;
-                Add(Specs.Nurture, 42, 0.9f);
-                Add(Specs.Nature, 7, 0.0f);
-                Add(Specs.Regrowth, 33, 0.7f);
+                SpecType = eSpecType.NatureDruid;
+                Add(Specs.Regrowth, 41, 1.0f);
+                Add(Specs.Nurture, 32, 0.5f);
+                Add(Specs.Nature, 14, 0.1f);
                 break;
 
                 case 2:
-                case 3:
                 SpecType = eSpecType.NurtureDruid;
-                Add(Specs.Nurture, 40, 0.9f);
-                Add(Specs.Nature, 9, 0.0f);
-                Add(Specs.Regrowth, 35, 0.7f);
-                break;
-
-                case 4:
-                SpecType = eSpecType.RegrowthDruid;
-                Add(Specs.Nurture, 35, 0.7f);
-                Add(Specs.Nature, 3, 0.0f);
-                Add(Specs.Regrowth, 41, 0.8f);
-                break;
-
-                case 5:
-                SpecType = eSpecType.NatureDruid;
-                Add(Specs.Nurture, 14, 0.1f);
-                Add(Specs.Nature, 39, 0.9f);
-                Add(Specs.Regrowth, 34, 0.7f);
-                break;
-
-                case 6:
-                SpecType = eSpecType.NatureDruid;
-                Add(Specs.Nurture, 37, 0.9f);
-                Add(Specs.Nature, 20, 0.1f);
-                Add(Specs.Regrowth, 33, 0.7f);
+                Add(Specs.Regrowth, 32, 0.7f);
+                Add(Specs.Nurture, 41, 1.0f);
+                Add(Specs.Nature, 14, 0.1f);
                 break;
             }
         }

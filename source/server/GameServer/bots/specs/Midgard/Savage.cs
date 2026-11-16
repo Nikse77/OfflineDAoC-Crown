@@ -10,26 +10,11 @@ namespace DOL.GS
         {
             SpecName = "SavageBotSpec";
 
-            if (preferredWeapon is eObjectType.Sword or eObjectType.Axe or eObjectType.Hammer or eObjectType.HandToHand)
-                WeaponOneType = preferredWeapon;
-            else
-            {
-                var randBaseWeap = spec switch
-                {
-                    eSpecType.TwoHanded => Util.Random(0, 2),
-                    eSpecType.Mid => Util.Random(0, 2),
-                    eSpecType.DualWield => Util.Random(3, 4),
-                    _ => Util.Random(4),
-                };
-
-                WeaponOneType = randBaseWeap switch
-                {
-                    0 => eObjectType.Sword,
-                    1 => eObjectType.Axe,
-                    2 => eObjectType.Hammer,
-                    _ => eObjectType.HandToHand,
-                };
-            }
+            // Owner 2026-11-16: every new Savage fights hand to hand. A Savage already trained on Sword, Axe or Hammer keeps its weapon
+            // (preferredWeapon: the line it trained, from its saved specs).
+            WeaponOneType = preferredWeapon is eObjectType.Sword or eObjectType.Axe or eObjectType.Hammer or eObjectType.HandToHand
+                ? preferredWeapon
+                : eObjectType.HandToHand;
 
             if (WeaponOneType != eObjectType.HandToHand)
             {

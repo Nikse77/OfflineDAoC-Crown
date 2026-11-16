@@ -30,33 +30,25 @@ namespace DOL.GS
 
             Is2H = true;
 
-            int randVariance = Util.Random(4);
+            // Owner 2026-11-16: two builds (the identical copies became one each, and the build the points could not pay was dropped).
+            int randVariance = Util.Random(1);
 
             SpecType = eSpecType.None;
 
             switch (randVariance)
             {
                 case 0:
-                case 1:
                 Add(ObjToSpec(WeaponOneType), 39, 0.8f);
                 Add(Specs.CompositeBow, 35, 0.9f);
                 Add(Specs.Beastcraft, 40, 0.6f);
                 Add(Specs.Stealth, 38, 0.3f);
                 break;
 
-                case 2:
-                case 3:
+                case 1:
                 Add(ObjToSpec(WeaponOneType), 39, 0.8f);
                 Add(Specs.CompositeBow, 45, 0.9f);
                 Add(Specs.Beastcraft, 32, 0.6f);
                 Add(Specs.Stealth, 38, 0.3f);
-                break;
-
-                case 4:
-                Add(ObjToSpec(WeaponOneType), 44, 0.9f);
-                Add(Specs.CompositeBow, 35, 0.7f);
-                Add(Specs.Beastcraft, 50, 0.8f);
-                Add(Specs.Stealth, 37, 0.5f);
                 break;
             }
         }

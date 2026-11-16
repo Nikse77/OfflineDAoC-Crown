@@ -61,6 +61,7 @@ namespace DOL.GS
 
             if (source is GamePlayer p)
             {
+                DisplayModel.ForgetPrompts(p);
                 SendReply(p, "What service do you want to use ?\n" +
                              "I can add an [effect] to it or change its color with a [dye].\n\n" +
                              "Alternatively, I can [remove all effects] or [remove dye] from your weapon. "
@@ -1028,8 +1029,7 @@ namespace DOL.GS
             item.Effect = effect;
             player.TempProperties.SetProperty(TempEffectId, effect);
             DisplayReskinPreviewTo(player, item);
-            SendReply(player, "When you are finished browsing, let me know and I will [confirm effect]."
-            );
+            // The [confirm effect] line was given with the item (ReceiveItem); it is not repeated at every preview.
         }
         
         private void PreviewColor(GamePlayer player, int color)
@@ -1039,8 +1039,8 @@ namespace DOL.GS
             item.Color = color;
             player.TempProperties.SetProperty(TempColorId, color);
             DisplayReskinPreviewTo(player, item);
-            SendReply(player, "When you are finished browsing, let me know and I will [confirm color]."
-            );
+            if (DisplayModel.FirstPrompt(player, "confirm color"))
+                SendReply(player, "When you are finished browsing, let me know and I will [confirm color].");
         }
 
         #region seteffect

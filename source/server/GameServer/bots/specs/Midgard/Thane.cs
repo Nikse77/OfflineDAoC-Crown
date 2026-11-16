@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class ThaneBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: two builds, one hand and shield or two hands (the build with Stormcalling 48 was dropped, and the two
+        /// identical one-hand builds became one).
+        /// </summary>
         public ThaneBotSpec(eSpecType spec)
         {
             SpecName = "ThaneBotSpec";
@@ -15,40 +19,30 @@ namespace DOL.GS
                 case 2: WeaponOneType = eObjectType.Hammer; break;
             }
 
-            var randVariance = spec switch
+            bool twoHanded = spec switch
             {
-                eSpecType.OneHanded => Util.Random(0, 2),
-                eSpecType.OneHandAndShield => Util.Random(0,2),
-                eSpecType.OneHandHybrid => Util.Random(0, 2),
-                eSpecType.TwoHanded => 3,
-                _ => Util.Random(3),
+                eSpecType.OneHanded => false,
+                eSpecType.OneHandAndShield => false,
+                eSpecType.OneHandHybrid => false,
+                eSpecType.TwoHanded => true,
+                _ => Util.Random(3) == 3,
             };
 
             SpecType = eSpecType.Mid;
-            Is2H = randVariance == 3;
+            Is2H = twoHanded;
 
-            switch (randVariance)
+            if (!twoHanded)
             {
-                case 0:
-                case 1:
                 Add(ObjToSpec(WeaponOneType), 39, 0.8f);
                 Add(Specs.Stormcalling, 50, 1.0f);
                 Add(Specs.Shields, 42, 0.5f);
                 Add(Specs.Parry, 6, 0.0f);
-                break;
-
-                case 2:
-                Add(ObjToSpec(WeaponOneType), 44, 0.8f);
-                Add(Specs.Stormcalling, 48, 1.0f);
-                Add(Specs.Shields, 35, 0.5f);
-                Add(Specs.Parry, 18, 0.0f);
-                break;
-
-                case 3:
+            }
+            else
+            {
                 Add(ObjToSpec(WeaponOneType), 50, 0.8f);
                 Add(Specs.Stormcalling, 50, 1.0f);
                 Add(Specs.Parry, 28, 0.1f);
-                break;
             }
         }
     }

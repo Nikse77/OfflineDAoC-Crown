@@ -24,33 +24,33 @@ namespace DOL.GS
                 case 2: WeaponOneType = eObjectType.Hammer; break;
             }
 
-            int randVariance = spec == eSpecType.TwoHanded ? 4 : Util.Random(3);
+            // Owner 2026-11-16: the two identical one-hand builds became one (three one-hand builds, one two-hand build).
+            int randVariance = spec == eSpecType.TwoHanded ? 3 : Util.Random(2);
 
             SpecType = eSpecType.Mid;
-            Is2H = randVariance == 4;
+            Is2H = randVariance == 3;
 
             switch (randVariance)
             {
                 case 0:
-                case 1:
                 Add(ObjToSpec(WeaponOneType), 39, 0.7f);
                 Add(Specs.Battlesongs, 50, 0.8f);
                 Add(Specs.Parry, 18, 0.1f);
                 break;
 
-                case 2:
+                case 1:
                 Add(ObjToSpec(WeaponOneType), 44, 0.7f);
                 Add(Specs.Battlesongs, 46, 0.8f);
                 Add(Specs.Parry, 17, 0.1f);
                 break;
 
-                case 3:
+                case 2:
                 Add(ObjToSpec(WeaponOneType), 44, 0.7f);
                 Add(Specs.Battlesongs, 49, 0.8f);
                 Add(Specs.Parry, 4, 0.1f);
                 break;
 
-                case 4:
+                case 3:
                 Add(ObjToSpec(WeaponOneType), 44, 0.8f);
                 Add(Specs.Battlesongs, 47, 0.8f);
                 Add(Specs.Parry, 16, 0.1f);

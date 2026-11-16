@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using DOL.AI;
 using DOL.Database;
 
@@ -57,6 +58,25 @@ namespace DOL.GS
         public const int LifetimeMilliseconds = 120 * 1000;
 
         private const string PreviewProperty = "ReskinPreview";
+        private const string PromptsProperty = "ReskinPrompts";
+
+        /// <summary>
+        /// Owner 2026-11-16: the line that offers to [confirm ...] shows once for an item handed to a reskin NPC, not at every
+        /// preview. True the first time <paramref name="prompt"/> is asked for since <see cref="ForgetPrompts"/>.
+        /// </summary>
+        public static bool FirstPrompt(GamePlayer player, string prompt)
+        {
+            var shown = player.TempProperties.GetProperty<HashSet<string>>(PromptsProperty);
+            if (shown == null)
+            {
+                shown = new HashSet<string>();
+                player.TempProperties.SetProperty(PromptsProperty, shown);
+            }
+            return shown.Add(prompt);
+        }
+
+        /// <summary>A new item is handed over: the prompts show again.</summary>
+        public static void ForgetPrompts(GamePlayer player) => player.TempProperties.RemoveProperty(PromptsProperty);
 
         /// <summary>
         /// A copy of an item to show with another model or effect. Clone() keeps the template of the item, and Model and Effect are

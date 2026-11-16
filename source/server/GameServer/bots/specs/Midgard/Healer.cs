@@ -2,6 +2,12 @@ namespace DOL.GS
 {
     public class HealerBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: three builds, from the usual Midgard healer setups (31 Mending / 28 Augmentation / 34 Pacification costs
+        /// the whole 1,494 points). The Mending base line (heals to 47) and the Pacification base line (mesmerize to 43) are free; the
+        /// speed is in the Augmentation spec (146% at 35, 153% at 45). The Pacification family has the first build, the Augmentation
+        /// family the other two (half each).
+        /// </summary>
         public HealerBotSpec(eSpecType spec)
         {
             SpecName = "HealerBotSpec";
@@ -11,71 +17,32 @@ namespace DOL.GS
 
             var randVariance = spec switch
             {
-                eSpecType.PacHealer => Util.Random(0, 5),
-                eSpecType.MendHealer => Util.Random(6, 8),
-                eSpecType.AugHealer => Util.Random(9, 10),
-                _ => Util.Random(10),
+                eSpecType.PacHealer => 0,
+                eSpecType.AugHealer => Util.Random(1, 2),
+                _ => Util.Random(2),
             };
 
             switch (randVariance)
             {
                 case 0:
-                case 1:
                 SpecType = eSpecType.PacHealer;
-                Add(Specs.Mending, 33, 0.5f);
-                Add(Specs.Augmentation, 36, 0.1f);
-                Add(Specs.Pacification, 22, 0.8f);
+                Add(Specs.Pacification, 34, 1.0f);
+                Add(Specs.Mending, 31, 0.6f);
+                Add(Specs.Augmentation, 28, 0.5f);
+                break;
+
+                case 1:
+                SpecType = eSpecType.AugHealer;
+                Add(Specs.Augmentation, 35, 0.8f);
+                Add(Specs.Mending, 31, 0.5f);
+                Add(Specs.Pacification, 26, 0.1f);
                 break;
 
                 case 2:
-                case 3:
-                SpecType = eSpecType.PacHealer;
-                Add(Specs.Mending, 39, 0.5f);
-                Add(Specs.Augmentation, 36, 0.1f);
-                Add(Specs.Pacification, 8, 0.8f);
-                break;
-
-                case 4:
-                case 5:
-                SpecType = eSpecType.PacHealer;
-                Add(Specs.Mending, 33, 0.5f);
-                Add(Specs.Augmentation, 36, 0.1f);
-                Add(Specs.Pacification, 22, 0.8f);
-                break;
-
-                case 6:
-                SpecType = eSpecType.MendHealer;
-                Add(Specs.Mending, 39, 0.5f);
-                Add(Specs.Augmentation, 37, 0.8f);
-                Add(Specs.Pacification, 4, 0.1f);
-                break;
-
-                case 7:
-                SpecType = eSpecType.MendHealer;
-                Add(Specs.Mending, 40, 0.5f);
-                Add(Specs.Augmentation, 36, 0.8f);
-                Add(Specs.Pacification, 4, 0.1f);
-                break;
-
-                case 8:
-                SpecType = eSpecType.MendHealer;
-                Add(Specs.Mending, 39, 0.8f);
-                Add(Specs.Augmentation, 36, 0.5f);
-                Add(Specs.Pacification, 7, 0.2f);
-                break;
-
-                case 9:
                 SpecType = eSpecType.AugHealer;
-                Add(Specs.Mending, 33, 0.5f);
-                Add(Specs.Augmentation, 42, 0.8f);
-                Add(Specs.Pacification, 4, 0.1f);
-                break;
-
-                case 10:
-                SpecType = eSpecType.AugHealer;
-                Add(Specs.Mending, 33, 0.5f);
-                Add(Specs.Augmentation, 42, 0.8f);
-                Add(Specs.Pacification, 4, 0.2f);
+                Add(Specs.Augmentation, 45, 0.9f);
+                Add(Specs.Mending, 29, 0.5f);
+                Add(Specs.Pacification, 6, 0.1f);
                 break;
             }
         }

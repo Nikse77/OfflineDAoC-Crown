@@ -2,6 +2,10 @@ namespace DOL.GS
 {
     public class BlademasterBotSpec : BotSpec
     {
+        /// <summary>
+        /// Owner 2026-11-16: one build, Celtic Dual. The "Celtic Dual and shield" build was dropped: with two weapons in the hands the
+        /// shield is never used, and the two identical copies of the other build became one.
+        /// </summary>
         public BlademasterBotSpec(eSpecType spec)
         {
             SpecName = "BlademasterBotSpec";
@@ -16,31 +20,10 @@ namespace DOL.GS
                 case 2: WeaponOneType = eObjectType.Blunt; break;
             }
 
-            var randVariance = spec switch
-            {
-                eSpecType.DualWield => Util.Random(1),
-                eSpecType.DualWieldAndShield => 2,
-                _ => Util.Random(2),
-            };
-
-            switch (randVariance)
-            {
-                case 0:
-                case 1:
-                SpecType = eSpecType.DualWield;
-                Add(ObjToSpec(WeaponOneType), 50, 0.8f);
-                Add(Specs.Celtic_Dual, 50, 1.0f);
-                Add(Specs.Parry, 28, 0.2f);
-                break;
-
-                case 2:
-                SpecType = eSpecType.DualWieldAndShield;
-                Add(ObjToSpec(WeaponOneType), 39, 0.8f);
-                Add(Specs.Celtic_Dual, 50, 1.0f);
-                Add(Specs.Shields, 42, 0.5f);
-                Add(Specs.Parry, 6, 0.1f);
-                break;
-            }
+            SpecType = eSpecType.DualWield;
+            Add(ObjToSpec(WeaponOneType), 50, 0.8f);
+            Add(Specs.Celtic_Dual, 50, 1.0f);
+            Add(Specs.Parry, 28, 0.2f);
         }
     }
 }

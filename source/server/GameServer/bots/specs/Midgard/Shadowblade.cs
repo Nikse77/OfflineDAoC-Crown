@@ -16,19 +16,20 @@ namespace DOL.GS
 
             WeaponTwoType = eObjectType.Axe;
 
+            // Owner 2026-11-16: each pair of identical builds became one (two Left Axe builds, one two-hand build); the proportions
+            // are the ones the copies gave (two fifths, two fifths and a fifth when no family is asked for).
             var randVariance = spec switch
             {
-                eSpecType.DualWield => Util.Random(0, 3),
-                eSpecType.LeftAxe => Util.Random(0, 3),
-                eSpecType.TwoHanded => 4,
-                eSpecType.Mid => 4,
-                _ => Util.Random(4),
+                eSpecType.DualWield => Util.Random(0, 1),
+                eSpecType.LeftAxe => Util.Random(0, 1),
+                eSpecType.TwoHanded => 2,
+                eSpecType.Mid => 2,
+                _ => Util.Random(4) / 2,
             };
 
             switch (randVariance)
             {
                 case 0:
-                case 1:
                 SpecType = eSpecType.LeftAxe;
                 Add(ObjToSpec(WeaponOneType), 34, 0.6f);
                 Add(Specs.Left_Axe, 39, 0.8f);
@@ -37,8 +38,7 @@ namespace DOL.GS
                 Add(Specs.Envenom, 35, 0.5f);
                 break;
 
-                case 2:
-                case 3:
+                case 1:
                 SpecType = eSpecType.LeftAxe;
                 Add(ObjToSpec(WeaponOneType), 34, 0.6f);
                 Add(Specs.Left_Axe, 50, 0.8f);
@@ -47,7 +47,7 @@ namespace DOL.GS
                 Add(Specs.Envenom, 36, 0.5f);
                 break;
 
-                case 4:
+                case 2:
                 Is2H = true;
                 SpecType = eSpecType.Mid;
                 Add(ObjToSpec(WeaponOneType), 39, 0.8f);

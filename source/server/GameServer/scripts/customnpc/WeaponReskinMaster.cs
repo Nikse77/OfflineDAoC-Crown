@@ -61,6 +61,7 @@ namespace DOL.GS
             player.TempProperties.SetProperty(TempItem, item);
             player.TempProperties.SetProperty(TempPage, 0);
             player.TempProperties.RemoveProperty(TempModel);
+            DisplayModel.ForgetPrompts(player);
             ShowPage(player, item, 0);
             return false; // the weapon stays in the backpack until the change is confirmed
         }
@@ -119,7 +120,9 @@ namespace DOL.GS
                 DbInventoryItem preview = DisplayModel.PreviewCopy(item);
                 preview.Model = look.Model;
                 Preview(player, preview);
-                SendReply(player, $"{look.Name}, as you see on your reflection.\nIf you like it, tell me to [confirm look]; or choose another, or [cancel].");
+                // Owner 2026-11-16: only the first preview of an item says anything; the next ones are silent (a page change still shows).
+                if (DisplayModel.FirstPrompt(player, "confirm look"))
+                    SendReply(player, $"{look.Name}, as you see on your reflection.\nIf you like it, tell me to [confirm look]; or choose another, or [cancel].");
                 return true;
             }
 
