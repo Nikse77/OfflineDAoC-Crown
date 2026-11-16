@@ -133,8 +133,11 @@ namespace DOL.GS
                 for (int index = 0; index < pool.Count; index++)
                 {
                     if (chosen.Contains(index)) continue;
-                    int score = missing.Count(role => pool[index].HasFlag(role));
-                    if (score > bestScore) { best = index; bestScore = score; }
+                    // Owner 2026-11-16: at equal score the one that does only what the place asks goes first, so the tank place takes a
+                    // Thane when there is one and a Warrior only when there is not (the Warrior can attack, and is left for that).
+                    int score = missing.Count(role => pool[index].HasFlag(role)) * 2 +
+                                (pool[index].HasFlag(Role.Tank) && pool[index].HasFlag(Role.Attacker) ? 0 : 1);
+                    if (score > 1 && score > bestScore) { best = index; bestScore = score; }
                 }
                 if (best < 0) break;
                 chosen.Add(best);

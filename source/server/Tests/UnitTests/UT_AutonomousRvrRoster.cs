@@ -68,6 +68,21 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
+    public void TheTankPlaceTakesAThaneIfThereIsOneAndAWarriorOtherwise()
+    {
+        // Owner 2026-11-16: the Warrior can attack, so it is left for that when a Thane can tank.
+        Role warrior = RolesOf(eCharacterClass.Warrior), thane = RolesOf(eCharacterClass.Thane);
+        Role[] pool = [warrior, thane, H, H, S, C, A, A];
+        int[] picks = Select(A, pool, 7);
+        Assert.That(picks, Does.Contain(1), "the Thane tanks");
+        Assert.That(picks, Does.Contain(0), "the Warrior comes as an attacker");
+        // Without a Thane the Warrior is the tank.
+        Role[] noThane = [warrior, H, H, S, C, A, A, A];
+        Assert.That(Select(A, noThane, 7), Does.Contain(0));
+        Assert.That(Select(A, [A, A, A, A, A, A, A, warrior, H, H, S, C], 7).Select(index => index), Does.Contain(7));
+    }
+
+    [Test]
     public void OneBotCoversTwoPlaces()
     {
         // A bot that is speed and control and one that heals and controls: the party needs fewer specialists.
