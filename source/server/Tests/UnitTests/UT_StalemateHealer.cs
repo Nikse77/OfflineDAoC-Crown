@@ -18,12 +18,14 @@ namespace DOL.UnitTests
         public void OnlyALivingHealerInReachIsGoneFor(bool isTarget, bool alive, bool sameRealm, bool healerClass, bool ignored, int distance, bool expected) =>
             Assert.That(AutonomousWorldBotController.IsHealerToGoFor(isTarget, alive, sameRealm, healerClass, ignored, distance), Is.EqualTo(expected));
 
-        [TestCase(9_999L, false, false, TestName = "before 10 seconds the bot stays on its target")]
-        [TestCase(10_000L, false, true, TestName = "at 10 seconds it goes for the healer")]
-        [TestCase(89_999L, false, true, TestName = "up to the 90 seconds of the stalemate it may go for the healer")]
-        [TestCase(90_000L, false, false, TestName = "from 90 seconds the stalemate rule takes over")]
-        [TestCase(40_000L, true, false, TestName = "a bot already on a healer does not hop to another")]
-        public void TheBotGoesForTheHealerAfterTenSeconds(long stalledMilliseconds, bool targetIsHealer, bool expected) =>
-            Assert.That(AutonomousWorldBotController.SwitchesToHealer(stalledMilliseconds, targetIsHealer), Is.EqualTo(expected));
+        [TestCase(9_999L, false, true, false, false, TestName = "before 10 seconds the bot stays on its target")]
+        [TestCase(10_000L, false, true, false, true, TestName = "at 10 seconds it goes for the healer")]
+        [TestCase(89_999L, false, true, false, true, TestName = "up to the 90 seconds of the stalemate it may go for the healer")]
+        [TestCase(90_000L, false, true, false, false, TestName = "from 90 seconds the stalemate rule takes over")]
+        [TestCase(40_000L, true, true, false, false, TestName = "a bot already on a healer does not hop to another")]
+        [TestCase(40_000L, false, false, false, false, TestName = "a bot that only holds a target and does not fight stays")]
+        [TestCase(40_000L, false, true, true, false, TestName = "one switch for a target in 90 seconds, not one at every tick")]
+        public void TheBotGoesForTheHealerAfterTenSeconds(long stalledMilliseconds, bool targetIsHealer, bool engaged, bool switchedRecently, bool expected) =>
+            Assert.That(AutonomousWorldBotController.SwitchesToHealer(stalledMilliseconds, targetIsHealer, engaged, switchedRecently), Is.EqualTo(expected));
     }
 }

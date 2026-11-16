@@ -72,14 +72,18 @@ public sealed partial class AutonomousWorldBotController
             return false;
         }
         long stalledMilliseconds = now - _pvpWatchSince;
-        if (SwitchesToHealer(stalledMilliseconds, IsHealerBody(target)) && HealerKeepingAlive(target, bot) is { } healerEarly)
+        bool engaged = bot.InCombat || bot.IsAttacking || bot.IsCasting;
+        bool switchedRecently = _healerSwitchTarget == target && now - _healerSwitchAt < PvpStalemateMilliseconds;
+        if (SwitchesToHealer(stalledMilliseconds, IsHealerBody(target), engaged, switchedRecently) &&
+            HealerKeepingAlive(target, bot) is { } healerEarly)
         {
             // Owner 2026-11-16: the target is not wearing down, and its group's healer is probably why: the bot goes for the healer
-            // at 10 seconds instead of 90. The target is not ignored; the 90 seconds start over on the healer.
+            // at 10 seconds instead of 90, whoever else hits it (the forced target of the brain). The target is not ignored.
             Log.Info($"AUTONOMOUS_PVP_HEALER_SWITCH bot={bot.Name} id={bot.DatabaseID} target=\"{target.Name}\" healer=\"{healerEarly.Name}\" " +
                      $"seconds={stalledMilliseconds / 1000} region={bot.CurrentRegionID} {StalemateState(bot, target)}");
-            brain.AddToAggroList(healerEarly, HealerSwitchAggro);
-            bot.TargetObject = healerEarly;
+            _healerSwitchTarget = target;
+            _healerSwitchAt = now;
+            brain.ForceTarget(healerEarly);
             return false;
         }
         if (stalledMilliseconds < PvpStalemateMilliseconds) return false;
@@ -100,8 +104,9 @@ public sealed partial class AutonomousWorldBotController
         }
         else
         {
-            brain.AddToAggroList(healer, HealerSwitchAggro);
-            bot.TargetObject = healer;
+            _healerSwitchTarget = target;
+            _healerSwitchAt = now;
+            brain.ForceTarget(healer);
         }
         long stalledSeconds = (now - _pvpWatchSince) / 1000;
         _pvpWatch = null;
@@ -111,23 +116,23 @@ public sealed partial class AutonomousWorldBotController
         return true;
     }
 
-    /// <summary>
-    /// The aggro a healer gets when the bot goes for it (owner 2026-11-16). The bot keeps the target whose effective aggro (the base,
-    /// less with distance beyond 500 units) is highest, and a healer 2,000 units away counts for a quarter of its base: 100,000 is 25,000
-    /// there, more than the damage a fight of ten seconds adds to the target's. The healer is kept whoever else hits the bot, because
-    /// it heals the most dangerous of them.
-    /// </summary>
-    public const long HealerSwitchAggro = 100_000;
+    // The healer is the bot's forced target (BotBrain.ForceTarget): it goes before its aggro list and whoever attacks it, because the
+    // healer heals the most dangerous of its enemies (owner 2026-11-16). It has no time limit: it ends with the healer's death, or
+    // when this bot drops the healer as unreachable or stalemated like any other target.
+    private GameLiving _healerSwitchTarget;
+    private long _healerSwitchAt;
 
     /// <summary>Seconds without the target's health falling after which the bot goes for the target's healer (the stalemate is 90).</summary>
     public const long HealerSwitchMilliseconds = 10_000;
 
     /// <summary>
-    /// Whether the bot goes for the healer now: the target has not lost health for 10 seconds, the 90 of the stalemate are not up, and
-    /// the target is not itself a healer (a bot already on a healer does not hop to the next one). Pure.
+    /// Whether the bot goes for the healer now: the target has not lost health for 10 seconds, the 90 of the stalemate are not up, the
+    /// bot is really fighting (not only holding a target), it has not done so for this target already in the last 90 seconds, and the
+    /// target is not itself a healer (a bot already on a healer does not hop to the next one). Pure.
     /// </summary>
-    public static bool SwitchesToHealer(long stalledMilliseconds, bool targetIsHealer) =>
-        !targetIsHealer && stalledMilliseconds >= HealerSwitchMilliseconds && stalledMilliseconds < PvpStalemateMilliseconds;
+    public static bool SwitchesToHealer(long stalledMilliseconds, bool targetIsHealer, bool engaged, bool switchedRecently) =>
+        !targetIsHealer && engaged && !switchedRecently &&
+        stalledMilliseconds >= HealerSwitchMilliseconds && stalledMilliseconds < PvpStalemateMilliseconds;
 
     private static bool IsHealerBody(GameLiving living) =>
         living is IGamePlayer { CharacterClass: { } cls } && AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID);

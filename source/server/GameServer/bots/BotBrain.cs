@@ -612,6 +612,35 @@ namespace DOL.AI.Brain
         // Owner 2026-10-30: a small random reaction time (BotReactionDelay), rolled once per fight and once per injury.
         private bool _reactionFightStarted, _reactionHurtSeen;
         private long _engageReadyAt, _healReadyAt, _retargetReadyAt;
+        private GameLiving _forcedTarget;
+
+        /// <summary>
+        /// Owner 2026-11-16: the bot takes <paramref name="target"/> and keeps it, over its aggro list, its stickiness and whoever
+        /// attacks it, as a companion does with an order to assist (see the forced target in the combat decision). It has no time
+        /// limit: it ends when the target dies, leaves the region or is not a live object any more, when the bot lets it go (a
+        /// target it dropped as unreachable or stalemated) or when the bot dies.
+        /// </summary>
+        public void ForceTarget(GameLiving target)
+        {
+            if (target == null || Body?.IsAlive != true)
+                return;
+            _forcedTarget = target;
+        }
+
+        private GameLiving CurrentForcedTarget()
+        {
+            GameLiving target = _forcedTarget;
+            if (target == null)
+                return null;
+            if (!Body.IsAlive || !target.IsAlive || target.ObjectState != GameObject.eObjectState.Active ||
+                target.CurrentRegion != Body.CurrentRegion || _autonomousWorldController?.IgnoresTarget(target) == true)
+            {
+                _forcedTarget = null;
+                return null;
+            }
+            return target;
+        }
+
         private GameLiving _retargetCandidate;
         private long _nextPriorityTauntTick;
         private long _nextDeployablePetTick;
@@ -3411,9 +3440,11 @@ namespace DOL.AI.Brain
             GameObject previousAttackTarget = Body.TargetObject;
             // Owner 2026-11-11: the companion ordered to assist its leader's attack on an enemy character stays on that target,
             // over its own aggro list, its stickiness, whoever attacks it and group protection (CompanionEngagementMode.ForceAssist).
-            GameLiving forcedAssist = CompanionEngagementMode.ForcedAssistTarget(Body);
-            if (forcedAssist != null && !AggroList.ContainsKey(forcedAssist))
-                AddToAggroList(forcedAssist, Math.Max(100, forcedAssist.EffectiveLevel * 10));
+            // Owner 2026-11-16: one forced target for every case that forces one: the companion's assist order, or the target this
+            // bot itself was told to take (ForceTarget, for instance the healer of a target nobody can wear down).
+            GameLiving forcedTarget = CompanionEngagementMode.ForcedAssistTarget(Body) ?? CurrentForcedTarget();
+            if (forcedTarget != null && !AggroList.ContainsKey(forcedTarget))
+                AddToAggroList(forcedTarget, Math.Max(100, forcedTarget.EffectiveLevel * 10));
             GameLiving activePetTarget = BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup
                 ? AutonomousPetSupport.ActiveOwnedPetCombatTarget(BotBody)
                 : null;
@@ -3428,8 +3459,8 @@ namespace DOL.AI.Brain
             // previous pull and used to make archers/casters repeatedly switch
             // away from the fight their pet had already started.
             Body.TargetObject = HoldTargetBriefly(previousAttackTarget,
-                PreferPlayerOverPet(forcedAssist ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget()),
-                forcedAssist == null && protectionTarget != null);
+                PreferPlayerOverPet(forcedTarget ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget()),
+                forcedTarget == null && protectionTarget != null);
             RedirectPetFromControlledTarget(Body.TargetObject as GameLiving);
             MaintainTankPeel();
             // A tethered boss outside its tether is immune: stop hitting it and lead it home (AutonomousTetherReset).
