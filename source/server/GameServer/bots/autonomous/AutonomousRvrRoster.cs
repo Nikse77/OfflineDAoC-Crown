@@ -42,6 +42,9 @@ namespace DOL.GS
             characterClass is eCharacterClass.Paladin or eCharacterClass.Warrior or eCharacterClass.Thane or
                 eCharacterClass.Hero or eCharacterClass.Champion or eCharacterClass.Sluaghbinder;
 
+        /// <summary>Owner 2026-11-16: the most Warriors a party takes as attackers (the one that tanks is not counted).</summary>
+        public const int MaxFlexibleAttackers = 1;
+
         public static Role RolesOf(eCharacterClass characterClass)
         {
             Role roles = Role.None;
@@ -154,11 +157,17 @@ namespace DOL.GS
             bool AttacksOnly(Role role) => role.HasFlag(Role.Attacker) && !role.HasFlag(Role.Tank);
             int attackers = (AttacksOnly(leader) ? 1 : 0) + chosen.Count(index => AttacksOnly(pool[index]));
             int[] rest = Enumerable.Range(0, pool.Count).Where(index => !chosen.Contains(index)).ToArray();
+            // Owner 2026-11-16: at most one Warrior (a tank that can attack) attacks in a party, besides the one that tanks.
+            int flexibleAttackers = 0;
+            bool Flexible(Role role) => role.HasFlag(Role.Tank) && role.HasFlag(Role.Attacker);
+            bool MayAttack(int index) => !Flexible(pool[index]) || flexibleAttackers < MaxFlexibleAttackers;
             foreach (int index in rest.Where(index => pool[index].HasFlag(Role.Attacker)))
             {
                 if (chosen.Count >= count || attackers >= attackerShare) break;
+                if (!MayAttack(index)) continue;
                 chosen.Add(index);
                 attackers++;
+                if (Flexible(pool[index])) flexibleAttackers++;
             }
             foreach (int index in rest.Where(index => !chosen.Contains(index) && !pool[index].HasFlag(Role.Attacker)))
             {
@@ -168,7 +177,9 @@ namespace DOL.GS
             foreach (int index in rest.Where(index => !chosen.Contains(index)))
             {
                 if (chosen.Count >= count) break;
+                if (!MayAttack(index)) continue;
                 chosen.Add(index);
+                if (Flexible(pool[index])) flexibleAttackers++;
             }
             return chosen.ToArray();
         }

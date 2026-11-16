@@ -83,6 +83,24 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
+    public void AtMostOneWarriorAttacksInAParty()
+    {
+        // Owner 2026-11-16: with the tank covered, a party takes one Warrior as an attacker and no more, to keep the balance.
+        Role warrior = RolesOf(eCharacterClass.Warrior), thane = RolesOf(eCharacterClass.Thane);
+        Role[] pool = [thane, warrior, warrior, warrior, H, H, S, C, A];
+        int[] picks = Select(A, pool, 7);
+        Assert.That(picks.Count(index => pool[index] == warrior), Is.EqualTo(1));
+        Assert.That(picks, Has.Length.EqualTo(7));
+        // A Warrior leader tanks; of the Warriors in the pool one attacks.
+        Role[] withLeader = [H, H, S, C, warrior, warrior, warrior, A];
+        int[] leaderPicks = Select(warrior, withLeader, 7);
+        Assert.That(leaderPicks.Count(index => withLeader[index] == warrior), Is.EqualTo(1));
+        // Nothing else to take: the party is smaller rather than a third Warrior attacking.
+        Role[] onlyWarriors = [H, H, S, C, warrior, warrior, warrior];
+        Assert.That(Select(warrior, onlyWarriors, 7).Count(index => onlyWarriors[index] == warrior), Is.EqualTo(1));
+    }
+
+    [Test]
     public void OneBotCoversTwoPlaces()
     {
         // A bot that is speed and control and one that heals and controls: the party needs fewer specialists.
