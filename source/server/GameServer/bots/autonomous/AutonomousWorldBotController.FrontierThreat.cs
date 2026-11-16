@@ -71,29 +71,66 @@ public sealed partial class AutonomousWorldBotController
             _pvpWatchPosition = position;
             return false;
         }
-        if (now - _pvpWatchSince < PvpStalemateMilliseconds) return false;
+        long stalledMilliseconds = now - _pvpWatchSince;
+        if (SwitchesToHealer(stalledMilliseconds, IsHealerBody(target)) && HealerKeepingAlive(target, bot) is { } healerEarly)
+        {
+            // Owner 2026-11-16: the target is not wearing down, and its group's healer is probably why: the bot goes for the healer
+            // at 10 seconds instead of 90. The target is not ignored; the 90 seconds start over on the healer.
+            Log.Info($"AUTONOMOUS_PVP_HEALER_SWITCH bot={bot.Name} id={bot.DatabaseID} target=\"{target.Name}\" healer=\"{healerEarly.Name}\" " +
+                     $"seconds={stalledMilliseconds / 1000} region={bot.CurrentRegionID} {StalemateState(bot, target)}");
+            brain.AddToAggroList(healerEarly, HealerSwitchAggro);
+            bot.TargetObject = healerEarly;
+            return false;
+        }
+        if (stalledMilliseconds < PvpStalemateMilliseconds) return false;
         if (_ignoredPvpTargets.Count > 32)
             foreach (GameLiving expired in _ignoredPvpTargets.Where(pair => pair.Value <= now).Select(pair => pair.Key).ToArray())
                 _ignoredPvpTargets.Remove(expired);
         string state = StalemateState(bot, target); // before the bot lets go of the fight
-        _ignoredPvpTargets[target] = now + PvpIgnoreMilliseconds;
-        brain.RemoveFromAggroList(target);
-        bot.StopAttack();
-        bot.TargetObject = null;
-        ReleasePetsFrom(bot, target);
-        _pvpWatch = null;
-        // Owner 2026-11-16: a target nobody can wear down is kept alive by its group's healer: the bot goes for the healer.
+        // Owner 2026-11-16: a target nobody can wear down is kept alive by its group's healer: the bot goes for the healer, and the
+        // target stays on its aggro list (not ignored, its pets keep on) - the healer simply counts for more.
         GameLiving healer = HealerKeepingAlive(target, bot);
-        if (healer != null)
+        if (healer == null)
         {
-            brain.AddToAggroList(healer, 1);
+            _ignoredPvpTargets[target] = now + PvpIgnoreMilliseconds;
+            brain.RemoveFromAggroList(target);
+            bot.StopAttack();
+            bot.TargetObject = null;
+            ReleasePetsFrom(bot, target);
+        }
+        else
+        {
+            brain.AddToAggroList(healer, HealerSwitchAggro);
             bot.TargetObject = healer;
         }
+        long stalledSeconds = (now - _pvpWatchSince) / 1000;
+        _pvpWatch = null;
         Log.Info($"AUTONOMOUS_PVP_STALEMATE bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} target=\"{target.Name}\" " +
-                 $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={(now - _pvpWatchSince) / 1000} " +
+                 $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={stalledSeconds} " +
                  $"{state} healer={(healer == null ? "none" : $"\"{healer.Name}\"")}");
         return true;
     }
+
+    /// <summary>
+    /// The aggro a healer gets when the bot goes for it (owner 2026-11-16). The bot keeps the target whose effective aggro (the base,
+    /// less with distance beyond 500 units) is highest, and a healer 2,000 units away counts for a quarter of its base: 100,000 is 25,000
+    /// there, more than the damage a fight of ten seconds adds to the target's. The healer is kept whoever else hits the bot, because
+    /// it heals the most dangerous of them.
+    /// </summary>
+    public const long HealerSwitchAggro = 100_000;
+
+    /// <summary>Seconds without the target's health falling after which the bot goes for the target's healer (the stalemate is 90).</summary>
+    public const long HealerSwitchMilliseconds = 10_000;
+
+    /// <summary>
+    /// Whether the bot goes for the healer now: the target has not lost health for 10 seconds, the 90 of the stalemate are not up, and
+    /// the target is not itself a healer (a bot already on a healer does not hop to the next one). Pure.
+    /// </summary>
+    public static bool SwitchesToHealer(long stalledMilliseconds, bool targetIsHealer) =>
+        !targetIsHealer && stalledMilliseconds >= HealerSwitchMilliseconds && stalledMilliseconds < PvpStalemateMilliseconds;
+
+    private static bool IsHealerBody(GameLiving living) =>
+        living is IGamePlayer { CharacterClass: { } cls } && AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID);
 
     /// <summary>How far from the bot a healer of the target's group is still looked for.</summary>
     public const int HealerSearchRadius = 2000;
@@ -112,7 +149,7 @@ public sealed partial class AutonomousWorldBotController
         return group.GetMembersInTheGroup()
             .Where(member => member.ObjectState == GameObject.eObjectState.Active && member.CurrentRegionID == bot.CurrentRegionID &&
                              IsHealerToGoFor(member == target, member.IsAlive, member.Realm == target.Realm,
-                                 member is IGamePlayer { CharacterClass: { } cls } && AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID),
+                                 IsHealerBody(member),
                                  IsIgnoredPvpTarget(member), bot.GetDistanceTo(member)))
             .OrderBy(member => bot.GetDistanceTo(member))
             .FirstOrDefault();
