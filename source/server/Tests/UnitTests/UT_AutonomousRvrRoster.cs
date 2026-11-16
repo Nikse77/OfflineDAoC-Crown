@@ -53,7 +53,7 @@ public sealed class UT_AutonomousRvrRoster
     [Test]
     public void OneBotCoversTwoPlaces()
     {
-        // A Skald is speed and control, a Shaman heals and roots: the party needs fewer specialists.
+        // A bot that is speed and control and one that heals and controls: the party needs fewer specialists.
         Role[] pool = [A, A, A, S | C, H | C, H, T, A];
         int[] picks = Select(A, pool, 7);
         Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { S | C, H | C, H, T }));
@@ -67,8 +67,12 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(paladin.HasFlag(Role.Tank), Is.True);
         Assert.That(paladin.HasFlag(Role.Healer), Is.False);
         Assert.That(RolesOf(eCharacterClass.Cleric).HasFlag(Role.Healer), Is.True);
-        Assert.That(RolesOf(eCharacterClass.Shaman).HasFlag(Role.Healer | Role.Control), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Healer), "owner 2026-11-16: Midgard control is the Runemaster and the Spiritmaster");
+        Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer));
+        Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Control), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(Role.Speed), "the Bard is Hibernia's Minstrel: speed only");
+        Assert.That(RolesOf(eCharacterClass.Skald), Is.EqualTo(Role.Speed), "the Skald is Midgard's Minstrel: speed only");
     }
 
     [Test]

@@ -27,11 +27,12 @@ namespace DOL.GS
 
         /// <summary>Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the other realms
         /// from the game's spell lines, the Bonedancer being an attacker only. Owner 2026-11-16: Hibernia is treated like Albion, so
-        /// the Druid and the Bard do not control (the Enchanter and the Mentalist do, as the Sorcerer and the Theurgist). The launcher
+        /// the Druid, the Bard and the Skald do not control (the Enchanter and the Mentalist do, as the Sorcerer and the Theurgist); in Midgard
+        /// only the Runemaster and the Spiritmaster do, not the Healer and the Shaman. The launcher
         /// keeps the same lists when it rolls a new bot's class.</summary>
         public static bool IsControlClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Sorcerer or eCharacterClass.Theurgist or
-                eCharacterClass.Skald or eCharacterClass.Healer or eCharacterClass.Spiritmaster or eCharacterClass.Shaman or
+                eCharacterClass.Spiritmaster or
                 eCharacterClass.Runemaster or
                 eCharacterClass.Enchanter or eCharacterClass.Mentalist;
 

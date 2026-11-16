@@ -104,9 +104,9 @@ internal static class BotCharacterGenerator
     // Albion tanks with the Paladin alone (owner 2026-10-28).
     private static readonly IReadOnlySet<int> TankClasses = new HashSet<int> { 1, 22, 21, 44, 45, 63 };
     // Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the others from the game's
-    // spell lines (Midgard Skald, Healer, Spiritmaster, Shaman, Runemaster; Hibernia Enchanter and Mentalist). Owner 2026-11-16:
-    // the Druid and the Bard do not control (Hibernia is treated like Albion). The Bonedancer is an attacker only (owner 2026-10-28).
-    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 24, 26, 27, 28, 29, 41, 42 };
+    // spell lines (Midgard Spiritmaster and Runemaster only; Hibernia Enchanter and Mentalist). Owner 2026-11-16:
+    // the Druid, the Bard, the Skald, the Healer and the Shaman do not control (Hibernia is treated like Albion, the Skald like the Minstrel). The Bonedancer is an attacker only (owner 2026-10-28).
+    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 27, 29, 41, 42 };
 
     /// <summary>The Necromancer (12), the Bonedancer (30) and the Animist (55): few of them are made (owner 2026-11-16).</summary>
     private static readonly IReadOnlySet<int> CappedClasses = new HashSet<int> { 12, 30, 55 };
