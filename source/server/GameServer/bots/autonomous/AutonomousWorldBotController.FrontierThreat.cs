@@ -82,10 +82,40 @@ public sealed partial class AutonomousWorldBotController
         bot.TargetObject = null;
         ReleasePetsFrom(bot, target);
         _pvpWatch = null;
+        // Owner 2026-11-16: a target nobody can wear down is kept alive by its group's healer: the bot goes for the healer.
+        GameLiving healer = HealerKeepingAlive(target, bot);
+        if (healer != null)
+        {
+            brain.AddToAggroList(healer, 1);
+            bot.TargetObject = healer;
+        }
         Log.Info($"AUTONOMOUS_PVP_STALEMATE bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} target=\"{target.Name}\" " +
                  $"targetRealm={GlobalConstants.RealmToName(target.Realm)} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} seconds={(now - _pvpWatchSince) / 1000} " +
-                 state);
+                 $"{state} healer={(healer == null ? "none" : $"\"{healer.Name}\"")}");
         return true;
+    }
+
+    /// <summary>How far from the bot a healer of the target's group is still looked for.</summary>
+    public const int HealerSearchRadius = 2000;
+
+    /// <summary>Whether a member of the target's group is the healer to go for. Pure.</summary>
+    public static bool IsHealerToGoFor(bool isTarget, bool alive, bool sameRealmAsTarget, bool healerClass, bool ignored, int distance) =>
+        !isTarget && alive && sameRealmAsTarget && healerClass && !ignored && distance <= HealerSearchRadius;
+
+    /// <summary>The nearest healer of the target's group that this bot can go for, or null.</summary>
+    private GameLiving HealerKeepingAlive(GameLiving target, GameBot bot)
+    {
+        Group group = target.Group;
+        if (group == null)
+            return null;
+
+        return group.GetMembersInTheGroup()
+            .Where(member => member.ObjectState == GameObject.eObjectState.Active && member.CurrentRegionID == bot.CurrentRegionID &&
+                             IsHealerToGoFor(member == target, member.IsAlive, member.Realm == target.Realm,
+                                 member is IGamePlayer { CharacterClass: { } cls } && AutonomousRvrRoster.IsHealerClass((eCharacterClass)cls.ID),
+                                 IsIgnoredPvpTarget(member), bot.GetDistanceTo(member)))
+            .OrderBy(member => bot.GetDistanceTo(member))
+            .FirstOrDefault();
     }
 
     /// <summary>Owner 2026-11-16: what the bot and its target were doing when the stalemate was called (Necromancers gave up most often).</summary>
@@ -94,7 +124,7 @@ public sealed partial class AutonomousWorldBotController
         GameNPC pet = bot.ControlledBrain?.Body;
         return $"class={bot.CharacterClass?.Name} distance={bot.GetDistanceTo(target)} botHealth={bot.HealthPercent}% botMana={bot.ManaPercent}% " +
                $"targetHealth={target.HealthPercent}% targetClass={(target as GameBot)?.CharacterClass?.Name} casting={bot.IsCasting} attacking={bot.IsAttacking} " +
-               $"shade={bot.IsShade} pet={(pet == null ? "none" : pet.IsAlive ? $"alive {pet.HealthPercent}%" : "dead")}";
+               $"shade={(bot.CharacterClass?.ID == (int)eCharacterClass.Necromancer ? bot.IsShade.ToString() : "n/a")} pet={(pet == null ? "none" : pet.IsAlive ? $"alive {pet.HealthPercent}%" : "dead")}";
     }
 
     private bool IsIgnoredPvpTarget(GameLiving target) =>
