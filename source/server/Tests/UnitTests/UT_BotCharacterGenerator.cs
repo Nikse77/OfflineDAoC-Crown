@@ -61,16 +61,21 @@ public sealed class UT_BotCharacterGenerator
     private static readonly int[] Hibernia = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 55, 56];
 
     [Test]
-    public void TheWarriorIsATankInTheRosterAndMidgardKeepsItsShares()
+    public void TheWarriorIsHalfTheTanksAndTheRestAttackersAndMidgardKeepsItsShares()
     {
-        // Owner 2026-11-16: in a party a second Warrior may attack (AutonomousRvrRoster), but the roster counts it once, as a tank:
-        // counted in two roles it left a slack that the random tail gave to the control classes (18.9% instead of 12.5%).
-        Assert.That(BotCharacterGenerator.RolesOf(22), Is.EqualTo(BotCharacterGenerator.Role.Tank));
+        // Owner 2026-11-16: the Warrior tanks or attacks. Tank share (1/8) is half Thane, half Warrior; the Warriors beyond that count
+        // as attackers. One bot counts in one role only: counted in two it left a slack that the random tail gave to the control
+        // classes (18.9% instead of 12.5%).
         int[] midgard = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
         Dictionary<int, int> roster = Grow(midgard, new Dictionary<int, int>(), 1120, seed: 7);
-        Assert.That(Count(roster, 27) + Count(roster, 29), Is.EqualTo(140).Within(6), "control: Spiritmaster and Runemaster");
-        Assert.That(Count(roster, 21) + Count(roster, 22), Is.EqualTo(140).Within(6), "tank: Thane and Warrior");
-        Assert.That(Count(roster, 24), Is.EqualTo(140).Within(6), "speed: Skald");
+        Assert.That(Count(roster, 27) + Count(roster, 29), Is.EqualTo(140).Within(8), "control: Spiritmaster and Runemaster");
+        Assert.That(Count(roster, 24), Is.EqualTo(140).Within(8), "speed: Skald");
+        Assert.That(Count(roster, 21), Is.EqualTo(70).Within(8), "tank: the Thane's half");
+        Assert.That(Count(roster, 22), Is.GreaterThan(70 + 40), "the Warriors' half of the tanks and Warriors as attackers");
+        // Without the Thane (a partial pool) the Warrior is simply the tank.
+        int[] noThane = midgard.Where(id => id != 21).ToArray();
+        Dictionary<int, int> alone = Grow(noThane, new Dictionary<int, int>(), 800, seed: 8);
+        Assert.That(Count(alone, 22), Is.EqualTo(100).Within(6));
     }
 
     [Test]

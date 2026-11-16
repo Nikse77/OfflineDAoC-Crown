@@ -123,6 +123,9 @@ internal static class BotCharacterGenerator
 
     internal const double StealthMaxShare = 0.05;
 
+    /// <summary>The Thane (21) and the Warrior (22), the two tanks of Midgard; the Warrior may also attack.</summary>
+    private const int ThaneId = 21, WarriorId = 22;
+
     internal static Role RolesOf(int classId)
     {
         Role roles = Role.None;
@@ -158,8 +161,17 @@ internal static class BotCharacterGenerator
         int[] ids = classIds.Where(id => (!CappedClasses.Contains(id) ||
             (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total) &&
             (!StealthClasses.Contains(id) || stealthCount + 1 <= StealthMaxShare * total)).ToArray();
-        double Gap(Role role, double share) =>
-            share * total - counts.Where(pair => RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
+        // Owner 2026-11-16: the Warrior tanks or attacks. In a realm with the Thane the tank share is half Thane, half Warrior, and
+        // the Warriors beyond their half count as attackers (one bot counts in one role only: counted in two it left a slack that
+        // the random tail gave to the control classes).
+        bool warriorFlexes = ids.Contains(WarriorId) && ids.Contains(ThaneId);
+        double halfTank = Targets.First(target => target.Role == Role.Tank).Share / 2 * total;
+        int warriors = counts.TryGetValue(WarriorId, out int warriorCount) ? warriorCount : 0;
+        double warriorsAsTank = warriorFlexes ? Math.Min(warriors, halfTank) : warriors;
+        double Have(Role role) =>
+            counts.Where(pair => !(warriorFlexes && pair.Key == WarriorId) && RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value) +
+            (!warriorFlexes ? 0 : role == Role.Tank ? warriorsAsTank : role == Role.Attacker ? warriors - warriorsAsTank : 0);
+        double Gap(Role role, double share) => share * total - Have(role);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));
         // A realm whose pool holds the Cleric and the Friar (or the Druid and the Warden) cuts the healer share into one part per
         // class: what each of them lacks of its own part (a class over its part has no gap, even if the other one is far under).
@@ -170,6 +182,13 @@ internal static class BotCharacterGenerator
             Math.Max(0, HealerShare * HealerSplit[id] * total - (counts.TryGetValue(id, out int have) ? have : 0));
         double Score(int id)
         {
+            if (warriorFlexes && id == WarriorId)
+            {
+                double part = Math.Max(0, halfTank - warriorsAsTank);
+                return part > 0 ? part : gaps[Role.Attacker];
+            }
+            if (warriorFlexes && id == ThaneId)
+                return Math.Max(0, halfTank - (counts.TryGetValue(ThaneId, out int thanes) ? thanes : 0));
             Role roles = RolesOf(id);
             return Targets.Where(target => roles.HasFlag(target.Role)).Sum(target =>
                 target.Role == Role.Healer && SplitsHealers(id) ? ClassGap(id) : gaps[target.Role]);
