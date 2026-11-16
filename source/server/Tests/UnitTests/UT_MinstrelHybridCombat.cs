@@ -20,6 +20,17 @@ namespace DOL.UnitTests
             Assert.That(BotBrain.PrefersSpellRange(new ClassWizard(), true, true), Is.True);
         }
 
+        [Test]
+        public void OnlyAGamebotBardInAGroupFightsWithItsSpellsToKeepTheInstrument()
+        {
+            // Owner 2026-11-16: it sings the endurance regeneration song in a fight; alone, or as a companion, it fights as before.
+            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), true, true), Is.True);
+            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), false, true), Is.False);
+            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), true, false), Is.False);
+            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), false, false), Is.False);
+            Assert.That(BotBrain.PrefersSpellRange(new ClassSkald(), true, true), Is.False);
+        }
+
         [TestCase("DirectDamage", 0, true)]
         [TestCase("DirectDamage", 2, false)]
         [TestCase("Charm", 0, false)]

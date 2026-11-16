@@ -13,8 +13,6 @@ namespace DOL.AI.Brain
     /// </summary>
     public partial class BotBrain
     {
-        private readonly List<BotAoePolicy.Candidate> _blastCandidates = new();
-
         private Spell _pointBlankSpell;
         private Vector3 _pointBlankSpot;
         private long _pointBlankWalkUntil;
@@ -55,22 +53,27 @@ namespace DOL.AI.Brain
         {
             int radius = Math.Max(1, spell.Radius);
             ushort look = (ushort)Math.Min(ushort.MaxValue, radius + BotAoePolicy.SafetyMargin);
-            _blastCandidates.Clear();
-            foreach (GameNPC npc in center.GetNPCsInRadius(look))
-                AddBlastCandidate(center, npc);
-            foreach (GamePlayer player in center.GetPlayersInRadius(look))
-                AddBlastCandidate(center, player);
-            return BotAoePolicy.Evaluate(_blastCandidates, radius - BotAoePolicy.EdgeMargin - extraSlack, radius, IsMezSpell(spell));
+            // Owner 2026-11-16: a companion Wizard crashed here with "Collection was modified" (NpcService, ChooseAreaDamage). The lists
+            // of the area lookup come from the tick's pool and each check below asks for more of them, so they are copied first and the
+            // candidates are a list of this call, not a field of the brain.
+            GameNPC[] npcs = center.GetNPCsInRadius(look).ToArray();
+            GamePlayer[] players = center.GetPlayersInRadius(look).ToArray();
+            var candidates = new List<BotAoePolicy.Candidate>(npcs.Length + players.Length);
+            foreach (GameNPC npc in npcs)
+                AddBlastCandidate(candidates, center, npc);
+            foreach (GamePlayer player in players)
+                AddBlastCandidate(candidates, center, player);
+            return BotAoePolicy.Evaluate(candidates, radius - BotAoePolicy.EdgeMargin - extraSlack, radius, IsMezSpell(spell));
         }
 
-        private void AddBlastCandidate(GameObject center, GameLiving living)
+        private void AddBlastCandidate(List<BotAoePolicy.Candidate> candidates, GameObject center, GameLiving living)
         {
             // What the spell itself would skip (the caster's side, the untargetable, the dead) is neither counted nor feared.
             if (living == null || living == Body || !living.IsAlive || living.ObjectState != GameObject.eObjectState.Active ||
                 IsUntargetable(living) || !GameServer.ServerRules.IsAllowedToAttack(Body, living, true))
                 return;
             // Mesmerized, or rooted by a root that damage breaks: the blast would free it.
-            _blastCandidates.Add(new(center.GetDistanceTo(living), IsEngagedEnemy(living), IsBreakablyControlled(living)));
+            candidates.Add(new(center.GetDistanceTo(living), IsEngagedEnemy(living), IsBreakablyControlled(living)));
         }
 
         private bool HasBlastPlayerLike()

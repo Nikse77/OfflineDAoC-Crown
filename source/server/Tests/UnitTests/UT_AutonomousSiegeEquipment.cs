@@ -201,18 +201,5 @@ namespace DOL.UnitTests
             Assert.That(AutonomousSiegeOwnership.All(second),Is.Empty);
             engine.Owner=null;
         }
-        [Test]
-        public void CrowdControlClaimPreventsDuplicateCastersAndReleasesAfterFailedCast()
-        {
-            var first=(Bot)RuntimeHelpers.GetUninitializedObject(typeof(Bot));
-            var second=(Bot)RuntimeHelpers.GetUninitializedObject(typeof(Bot));
-            var enemy=(Bot)RuntimeHelpers.GetUninitializedObject(typeof(Bot));
-            first.Realm=second.Realm=eRealm.Albion; enemy.Realm=eRealm.Midgard;
-            Assert.That(BotPvpCrowdControl.Reserve(first,enemy,3000),Is.True);
-            Assert.That(BotPvpCrowdControl.Reserve(second,enemy,3000),Is.False);
-            BotPvpCrowdControl.Release(first,enemy);
-            Assert.That(BotPvpCrowdControl.Reserve(second,enemy,3000),Is.True);
-            BotPvpCrowdControl.Release(second,enemy);
-        }
     }
 }

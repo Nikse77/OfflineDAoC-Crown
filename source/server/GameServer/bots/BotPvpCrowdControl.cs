@@ -1,15 +1,16 @@
-using System;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
 
 namespace DOL.GS
 {
-    /// <summary>Short-lived reservations scoped to player-versus-player targets only.</summary>
+    /// <summary>
+    /// A mesmerized player-versus-player target is left alone while another enemy is free. Owner 2026-11-16: the reservations a bot made
+    /// on the target it was about to crowd-control are gone; they kept every other bot of the realm from attacking a target whose
+    /// mesmerize did not land (a comrade's Armsman hit a Druid for minutes while the group's Hero and the passing groups stood by).
+    /// </summary>
     public static class BotPvpCrowdControl
     {
-        private sealed class Claim { public long Until; public eRealm Realm; public WeakReference<GameBot> Caster; }
-        private static readonly ConditionalWeakTable<GameLiving, Claim> Claims = new();
         private sealed class FreeEnemyScan { public long Until; public int Free, Allies; }
         private static readonly ConditionalWeakTable<GameBot, FreeEnemyScan> FreeEnemyScans = new();
         public const ushort FreeEnemyRadius = 1500;
@@ -24,10 +25,7 @@ namespace DOL.GS
             if (CompanionPvpEngagement.Focused(attacker, target) || CompanionPvpEngagement.Defending(attacker, target)) return false;
             // A real player's explicit attack remains authoritative.
             if (bot.Owner is GamePlayer player && player.IsAttacking && player.TargetObject == target) return false;
-            if (target.IsMezzed) return OtherEnemyFree(bot, out int free, out int allies) && !FinishMezzed(target.HealthPercent, allies, free);
-            if (!Claims.TryGetValue(target, out Claim claim)) return false;
-            lock (claim) return claim.Realm == bot.Realm && claim.Until > GameLoop.GameLoopTime &&
-                claim.Caster != null && claim.Caster.TryGetTarget(out GameBot caster) && caster.IsAlive && caster != bot;
+            return target.IsMezzed && OtherEnemyFree(bot, out int free, out int allies) && !FinishMezzed(target.HealthPercent, allies, free);
         }
         // Owner 2026-10-30: a mesmerized enemy that is hurt (under half health) or outnumbered by manifest odds (twice as
         // many of ours near as free enemies, at least two) is finished by whoever fights it, mez or not.
@@ -62,22 +60,5 @@ namespace DOL.GS
             }
         }
 
-        public static bool Reserve(GameBot caster, GameLiving target, int duration)
-        {
-            Claim claim = Claims.GetOrCreateValue(target);
-            lock (claim)
-            {
-                if (claim.Until > GameLoop.GameLoopTime && claim.Caster != null && claim.Caster.TryGetTarget(out GameBot old) && old != caster && old.IsAlive) return false;
-                claim.Realm = caster.Realm;
-                claim.Caster = new(caster);
-                claim.Until = GameLoop.GameLoopTime + Math.Clamp(duration, 1000, 10_000);
-                return true;
-            }
-        }
-        public static void Release(GameBot caster, GameLiving target)
-        {
-            if (Claims.TryGetValue(target, out Claim claim)) lock (claim)
-                if (claim.Caster != null && claim.Caster.TryGetTarget(out GameBot owner) && owner == caster) claim.Until = 0;
-        }
     }
 }

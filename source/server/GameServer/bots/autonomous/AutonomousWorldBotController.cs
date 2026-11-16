@@ -2312,6 +2312,7 @@ namespace DOL.GS
                 AutonomousGroupCombat.ComradeInCombat(bot, GameLoop.GameLoopTime,
                     AutonomousGroupCombat.CompanionSupportRadius) is { } ally)
             {
+                DiagnoseSupportWithoutTarget(bot, ally);
                 IssuePath(bot, new Vector3(ally.X, ally.Y, ally.Z), retargetWhileMoving: true);
                 SetStatus(bot, $"Supporting {ally.Name} in combat", _groupDirective.SharedGoal,
                     $"{ally.Name} is fighting; the member goes to support it");
@@ -2439,8 +2440,17 @@ namespace DOL.GS
                         "Following the party leader until one destination is published for the group");
                     return FollowDynamicGroupLeader(bot, _groupDirective);
                 }
+                if (_rvrDestination != null)
+                    _waitingAtHomeBorderKeep = false;
                 if (_rvrDestination == null)
                 {
+                    // Owner 2026-11-16: a party with no objective (no patrol zone free, no siege, defense or relic to join) goes back to
+                    // its home border keep and waits there; its members follow the leader.
+                    if (bot.Group != null && LeadsRvrParty(bot))
+                    {
+                        WaitAtTheHomeBorderKeep(bot);
+                        return true;
+                    }
                     SetRvrStatus(bot, "Awaiting a frontier objective", "Roam active frontier keeps, relic routes, and enemy forces",
                         "No reachable live enemy force or frontier keep is currently available");
                     return true;
@@ -3714,6 +3724,76 @@ namespace DOL.GS
         private Vector3? _soloRvrFacedAt;
 
         private string _disbandingGroupId = string.Empty;
+
+        private long _supportStandingSince, _supportLastTick, _supportNextLog;
+
+        /// <summary>
+        /// Owner 2026-11-16 (diagnostics only): a member that walked to a fighting comrade and stands beside it for a minute still
+        /// has no enemy of its own (a tank beside a comrade that is hit and does not strike back). One line, at most every two minutes,
+        /// says what the threat scan sees around it and why it does not take the nearest enemy.
+        /// </summary>
+        private void DiagnoseSupportWithoutTarget(GameBot bot, GameBot ally)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now - _supportLastTick > 5_000)
+                _supportStandingSince = 0;
+            _supportLastTick = now;
+            if (bot.GetDistanceTo(ally) > 150)
+            {
+                _supportStandingSince = 0;
+                return;
+            }
+            if (_supportStandingSince == 0)
+                _supportStandingSince = now;
+            if (now - _supportStandingSince < 60_000 || now < _supportNextLog)
+                return;
+            _supportNextLog = now + 120_000;
+            try
+            {
+                var nav = PathfindingProvider.Instance;
+                var enemies = bot.GetPlayersInRadius(TargetSearchRadius).Cast<GameLiving>()
+                    .Concat(bot.GetNPCsInRadius(TargetSearchRadius).OfType<GameBot>())
+                    .Where(target => target != bot && target.Realm != bot.Realm && target.Realm != eRealm.None)
+                    .OrderBy(bot.GetDistanceTo).Take(4)
+                    .Select(target => $"{target.Name}({(target is GamePlayer ? "player" : "bot")} d={bot.GetDistanceTo(target)} dz={target.Z - bot.Z} " +
+                        $"alive={target.IsAlive} stealth={target.IsStealthed} ignored={IsIgnoredPvpTarget(target)} " +
+                        $"allowed={GameServer.ServerRules.IsAllowedToAttack(bot, target, true)} safe={IsSafeArea(target)} " +
+                        $"los={nav.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z), new(target.X, target.Y, target.Z), nav.DefaultFilters)} " +
+                        $"ccProtected={BotPvpCrowdControl.Protected(bot, target)} mezzed={target.IsMezzed} " +
+                        $"hitsAlly={target.TargetObject == ally} targetsMe={target.TargetObject == bot})");
+                BotBrain brain = bot.Brain as BotBrain;
+                Log.Info($"AUTONOMOUS_SUPPORT_WITHOUT_TARGET bot={bot.Name} id={bot.DatabaseID} class={bot.CharacterClass?.Name} ally=\"{ally.Name}\" " +
+                         $"seconds={(now - _supportStandingSince) / 1000} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
+                         $"hasAggro={brain?.HasAggro} inCombat={bot.InCombat} attacking={bot.IsAttacking} target=\"{bot.TargetObject?.Name}\" " +
+                         $"battleground={IsBattleground(bot)} safeArea={IsSafeArea(bot)} enemies=[{string.Join("; ", enemies)}]");
+            }
+            catch (Exception exception)
+            {
+                Log.Warn($"AUTONOMOUS_SUPPORT_WITHOUT_TARGET diagnostic failed for {bot.Name}: {exception.Message}");
+            }
+        }
+
+        private bool _waitingAtHomeBorderKeep;
+
+        /// <summary>
+        /// Owner 2026-11-16: the leader of a party that has nothing to do goes to the nearer of its realm's two border keeps (the staging
+        /// of a bot on its own) and waits there until an order comes; the keep is chosen again from where it stands each time it starts waiting.
+        /// </summary>
+        private void WaitAtTheHomeBorderKeep(GameBot bot)
+        {
+            if (!_waitingAtHomeBorderKeep)
+            {
+                _waitingAtHomeBorderKeep = true;
+                _soloRvrBorderStaged = false;
+                _soloRvrStagingPoint = null;
+                _soloRvrStagingInOwnArea = false;
+                _soloRvrBorderKeep = null;
+            }
+            StageSoloRvrAtBorderKeep(bot);
+            if (_soloRvrBorderStaged && _soloRvrBorderKeep is AutonomousRvrStaging.BorderKeep keep)
+                SetRvrStatus(bot, $"Waiting at {keep.Name}", "Wait for a siege, a defense or a free patrol zone",
+                    "The party has no objective; it waits at its home border keep", destination: keep.Name);
+        }
 
         /// <summary>
         /// Owner 2026-11-14: the leader of a group whose time is up goes to the nearest border keep (the staging of a bot on its own,

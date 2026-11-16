@@ -12,8 +12,10 @@ namespace DOL.GS
     /// Owner 2026-11-05: the spell list and the quick bar read the number as a spells.csv row, so the same mapping on a
     /// spell of a class without songs (the Sorcerer's Amplify, the Animist's Winds, the Runemaster's Movement, the
     /// Healer's, Enchanter's and Warden's speed spells, Saint's Vigor, Attack Unending) showed fire icons, empty frames
-    /// and question marks there. Those spells keep their database number; only the songs, and the Paladin's chants
-    /// of 1081.., stay mapped.
+    /// and question marks there. Those spells keep their database number; only the songs stay mapped.
+    /// Owner 2026-11-16: the Paladin's chants (1081-1085) keep their database number too. Mapped to 330-334 they had no icon in the
+    /// spell list and on the quick bar (the client has no spells.csv row 330-334; the effects bar, which reads the database number,
+    /// drew them); rows 1081-1085 draw the same picture.
     /// </summary>
     public static class OldClientSongIcons
     {
@@ -32,7 +34,6 @@ namespace DOL.GS
 
         private static readonly Dictionary<ushort, ushort> EnduranceRegeneration = new()
         {
-            [1081] = 330, [1082] = 331, [1083] = 332, [1084] = 333, [1085] = 334,
             [5161] = 330, [5162] = 331, [5163] = 332, [5164] = 333, [5165] = 334,
         };
 

@@ -93,6 +93,46 @@ namespace DOL.UnitTests
         /// <c>dotnet test Tests/Tests.csproj -c Release --filter "FullyQualifiedName~ShowSomeGeneratedGuilds" --logger "console;verbosity=detailed"</c>
         /// (add <c>--no-build</c> after a build). The seed can be changed to see other draws.
         /// </summary>
+        [Test]
+        public void TheColoursOfAnEmblemGoTogetherAndAreNeverLoud()
+        {
+            // Owner 2026-11-16: dark colours are 0 Red, 1 Dark Red, 2 Violet, 3 Purple, 4 Royal Blue, 5 Blue, 6 Teal, 7 Lt. Blue, 8 Green,
+            // 9 Dk. Green, 10 Olive, 11 Tan, 12 Brown, 13 Rust, 14 Gray, 15 Maroon; light ones are 0 Kak, 1 Dark Kak, 2 Gray, 3 Yellow,
+            // 4 Orange, 5 Green, 6 Blue, 7 Purp.
+            foreach (int loud in new[] { 2, 3 })
+                for (int secondary = 0; secondary < AutonomousGuildEmblems.SecondaryColours; secondary++)
+                    Assert.That(AutonomousGuildEmblems.Harmonizes(loud, secondary), Is.False, $"primary {loud} with {secondary}");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(15, 0), Is.True, "maroon with khaki");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(0, 3), Is.True, "red with yellow");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(0, 0), Is.True, "red with khaki");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(0, 5), Is.False, "red with light green");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(5, 4), Is.False, "blue with orange");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(5, 6), Is.True, "blue with light blue");
+            Assert.That(AutonomousGuildEmblems.Harmonizes(8, 5), Is.True, "green with light green");
+            var random = new Random(2026);
+            foreach (eRealm realm in Realms)
+                for (int i = 0; i < 300; i++)
+                {
+                    var (_, _, primary, secondary) = AutonomousGuildEmblems.Decode(AutonomousGuildEmblems.Generate(realm, _ => false, random));
+                    Assert.That(AutonomousGuildEmblems.Harmonizes(primary, secondary), Is.True);
+                }
+        }
+
+        [Test]
+        public void NoGeneratedEmblemHasThePlayersPlainCloakPattern()
+        {
+            // Owner 2026-11-16: pattern 3 (the plain one-colour cloak) is the player's guild's; the bots never get it.
+            var random = new Random(2026);
+            foreach (eRealm realm in Realms)
+            {
+                for (int i = 0; i < 500; i++)
+                    Assert.That(AutonomousGuildEmblems.Decode(AutonomousGuildEmblems.Generate(realm, _ => false, random)).Pattern,
+                        Is.Not.EqualTo(AutonomousGuildEmblems.PlayerPattern));
+                Assert.That(AutonomousGuildEmblems.IsValid(realm, AutonomousGuildEmblems.Encode(AutonomousGuildEmblems.LogosOf(realm)[0], 3, 0, 3)), Is.False);
+                Assert.That(AutonomousGuildEmblems.IsValid(realm, AutonomousGuildEmblems.Encode(AutonomousGuildEmblems.LogosOf(realm)[0], 2, 0, 3)), Is.True);
+            }
+        }
+
         [Test, Explicit("Prints generated guild names and emblems for the owner to look at; asserts nothing")]
         public void ShowSomeGeneratedGuilds()
         {
@@ -159,7 +199,7 @@ namespace DOL.UnitTests
                 Assert.That(taken.Add(AutonomousGuildEmblems.Generate(eRealm.Midgard, taken.Contains, random)), Is.True);
 
             // Leave exactly one free: the walk over all combinations must find it.
-            int free = AutonomousGuildEmblems.Encode(AutonomousGuildEmblems.LogosOf(eRealm.Midgard)[17], 2, 9, 4);
+            int free = AutonomousGuildEmblems.Encode(AutonomousGuildEmblems.LogosOf(eRealm.Midgard)[17], 2, 0, 3);
             int found = AutonomousGuildEmblems.Generate(eRealm.Midgard, emblem => emblem != free, random);
             Assert.That(found, Is.EqualTo(free));
 

@@ -3,9 +3,11 @@ namespace DOL.GS
     public class BardBotSpec : BotSpec
     {
         /// <summary>
-        /// Owner 2026-11-16: three builds, all with the top speed song (Nurture 43, Clear Horizon), the health regeneration song of
-        /// the second rank from the top (Regrowth 25, Psalm of Healing) and a weapon style (the weapon line from 9). The Regrowth
-        /// family gets the healer build; the others the music build or the balanced one.
+        /// Owner 2026-11-16: two builds, each spending every point (about 2,220 at level 50), both with the top speed song and the
+        /// top endurance regeneration song (Nurture 43). A gamebot Bard in a group fights with its spells and keeps its instrument
+        /// (BotBrain.PrefersSpellRange): Music is its attack, the direct damage songs to 114 at 44 and the area mesmerizes, and the
+        /// weapon is the fallback (a weapon style). The first build is the attack one (Music 44, Regrowth 18 for the resurrection
+        /// at 16), the Regrowth family gets the second (Music 40, Regrowth 25, the second health regeneration song from the top).
         /// </summary>
         public BardBotSpec(eSpecType spec = eSpecType.None)
         {
@@ -16,31 +18,24 @@ namespace DOL.GS
 
             int randVariance = spec switch
             {
-                eSpecType.RegrowthBard => 2,
-                _ => Util.Random(2),
+                eSpecType.RegrowthBard => 1,
+                _ => Util.Random(1),
             };
 
             switch (randVariance)
             {
                 case 0:
                 Add(Specs.Nurture, 43, 0.9f);
-                Add(Specs.Music, 42, 0.8f);
-                Add(Specs.Regrowth, 25, 0.5f);
-                Add(ObjToSpec(WeaponOneType), 9, 0.1f);
+                Add(Specs.Music, 44, 0.8f);
+                Add(Specs.Regrowth, 18, 0.3f);
+                Add(ObjToSpec(WeaponOneType), 15, 0.1f);
                 break;
 
                 case 1:
                 Add(Specs.Nurture, 43, 0.9f);
-                Add(Specs.Music, 37, 0.6f);
+                Add(Specs.Music, 40, 0.8f);
                 Add(Specs.Regrowth, 25, 0.5f);
-                Add(ObjToSpec(WeaponOneType), 22, 0.1f);
-                break;
-
-                case 2:
-                Add(Specs.Nurture, 43, 0.9f);
-                Add(Specs.Regrowth, 37, 0.8f);
-                Add(Specs.Music, 28, 0.4f);
-                Add(ObjToSpec(WeaponOneType), 18, 0.1f);
+                Add(ObjToSpec(WeaponOneType), 16, 0.1f);
                 break;
             }
         }

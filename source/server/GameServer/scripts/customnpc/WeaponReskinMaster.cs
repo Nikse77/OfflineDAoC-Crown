@@ -84,6 +84,8 @@ namespace DOL.GS
             if (text == "next page" || text == "previous page")
             {
                 page += text == "next page" ? 1 : -1;
+                // Owner 2026-11-16: a new page asks for the confirm again with its first preview.
+                DisplayModel.ForgetPrompts(player);
                 ShowPage(player, item, page);
                 return true;
             }

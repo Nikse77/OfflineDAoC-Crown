@@ -58,6 +58,21 @@ public sealed class UT_BotCharacterGenerator
         Assert.That(Count(roster, Paladin), Is.EqualTo(168).Within(3));
     }
 
+    private static readonly int[] Hibernia = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 55, 56];
+
+    [Test]
+    public void AHiberniaRosterBuiltFromNothingIsTreatedLikeAlbion()
+    {
+        // Owner 2026-11-16: the Druid is the Cleric (two thirds of the healers), the Warden the Friar (one third), the Bard the
+        // Minstrel (the speed place, no control). 1344 bots: healers 336 (224 Druids, 112 Wardens), speed 168.
+        Dictionary<int, int> roster = Grow(Hibernia, new Dictionary<int, int>(), 1344, seed: 6);
+        Assert.That(Count(roster, 47), Is.EqualTo(224).Within(3));
+        Assert.That(Count(roster, 46), Is.EqualTo(112).Within(3));
+        Assert.That(Count(roster, 48), Is.EqualTo(168).Within(4));
+        Assert.That(BotCharacterGenerator.RolesOf(48), Is.EqualTo(BotCharacterGenerator.Role.Speed));
+        Assert.That(BotCharacterGenerator.RolesOf(47), Is.EqualTo(BotCharacterGenerator.Role.Healer));
+    }
+
     [Test]
     public void TodaysAlbionRosterGetsFriarsAndNoClericsUntilTheShareIsReached()
     {

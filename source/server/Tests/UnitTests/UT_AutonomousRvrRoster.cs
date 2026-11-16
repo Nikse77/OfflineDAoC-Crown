@@ -38,9 +38,22 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
+    public void AnEightLeavesTheAttackersBeyondItsShareToTheNextParty()
+    {
+        // Owner 2026-11-16: attackers are 4 of the 14 free bots, so a party of eight takes its share (the leader and two more) and fills
+        // the rest with support; the fourth stays for the next party.
+        Role[] pool = [A, A, A, S | C, H | C, H | C, H, T, C, C, H, H, T];
+        int[] picks = Select(A, pool, 7);
+        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks.Count(index => pool[index] == A) + 1, Is.EqualTo(3), "the leader and two attackers");
+        // Without enough support the party still fills its places with attackers.
+        Assert.That(Select(A, [A, A, A, A, A, A, A, A], 7), Has.Length.EqualTo(7));
+    }
+
+    [Test]
     public void OneBotCoversTwoPlaces()
     {
-        // A Bard is speed and control, a Shaman heals and roots: the party needs fewer specialists.
+        // A Skald is speed and control, a Shaman heals and roots: the party needs fewer specialists.
         Role[] pool = [A, A, A, S | C, H | C, H, T, A];
         int[] picks = Select(A, pool, 7);
         Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { S | C, H | C, H, T }));
@@ -55,7 +68,24 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(paladin.HasFlag(Role.Healer), Is.False);
         Assert.That(RolesOf(eCharacterClass.Cleric).HasFlag(Role.Healer), Is.True);
         Assert.That(RolesOf(eCharacterClass.Shaman).HasFlag(Role.Healer | Role.Control), Is.True);
-        Assert.That(RolesOf(eCharacterClass.Bard).HasFlag(Role.Speed | Role.Control), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(Role.Speed), "the Bard is Hibernia's Minstrel: speed only");
+    }
+
+    [Test]
+    public void HiberniaIsTreatedLikeAlbion()
+    {
+        // Owner 2026-11-16: the Druid is the Cleric, the Warden the Friar, the Bard the Minstrel.
+        Assert.That(RolesOf(eCharacterClass.Druid), Is.EqualTo(Role.Healer | Role.Cleric));
+        Assert.That(RolesOf(eCharacterClass.Warden), Is.EqualTo(Role.Healer | Role.Friar));
+        Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(RolesOf(eCharacterClass.Minstrel)));
+        Assert.That(RolesOf(eCharacterClass.Enchanter).HasFlag(Role.Control), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Mentalist).HasFlag(Role.Control), Is.True);
+        // A Hibernian party takes a Druid and a Warden for its two healer places, as an Albion one a Cleric and a Friar.
+        Role druid = RolesOf(eCharacterClass.Druid), warden = RolesOf(eCharacterClass.Warden);
+        Role[] pool = [A, druid, druid, warden, A, S, C, T];
+        int[] picks = Select(A, pool, 7);
+        Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { druid, warden }));
+        Assert.That(picks.Select(index => pool[index]).Count(role => role == druid), Is.EqualTo(1));
     }
 
     [Test]

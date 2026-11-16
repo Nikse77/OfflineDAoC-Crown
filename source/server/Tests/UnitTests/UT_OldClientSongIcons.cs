@@ -17,7 +17,6 @@ namespace DOL.UnitTests
         [TestCase(5155, "SpeedEnhancement", 324)]  // Bard: Clear Horizon
         [TestCase(5161, "EnduranceRegenBuff", 330)]  // Bard: Rhythm of Hibernia
         [TestCase(5165, "EnduranceRegenBuff", 334)]  // Bard: Rhythm of the Cosmos
-        [TestCase(1081, "EnduranceRegenBuff", 330)]
         [TestCase(4971, "HealthRegenBuff", 1370)]  // Regrowth Bard: Chant of Healing
         [TestCase(4975, "HealthRegenBuff", 1374)]
         public void SongsGetTheIconsRowThatDrawsThem(int icon, string type, int expected) =>
@@ -37,6 +36,8 @@ namespace DOL.UnitTests
         [TestCase(3221, "SpeedEnhancement")]  // Healer: Ease of Movement
         [TestCase(4472, "SpeedEnhancement")]  // Enchanter: Effervescence
         [TestCase(5131, "SpeedEnhancement")]  // Warden: Guardian's Encouragement
+        [TestCase(1081, "EnduranceRegenBuff")] // Paladin: Chant of Endurance
+        [TestCase(1085, "EnduranceRegenBuff")] // Paladin: Chant of Perseverance
         [TestCase(1711, "EnduranceRegenBuff")] // Friar: Saint's Vigor
         [TestCase(4931, "EnduranceRegenBuff")] // Warden: Attack Unending
         public void OtherSpellsKeepTheirIcon(int icon, string type) =>

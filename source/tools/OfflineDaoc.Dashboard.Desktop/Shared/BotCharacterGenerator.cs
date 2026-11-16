@@ -95,15 +95,18 @@ internal static class BotCharacterGenerator
     private static readonly IReadOnlySet<int> HealerClasses = new HashSet<int> { 6, 10, 47, 46, 26, 28 };
 
     // Owner 2026-11-11: the healers of Albion are two thirds Cleric and one third Friar. Inside the healer share each of the two
-    // has its own part (Cleric 2/3 of 2/8, Friar 1/3 of 2/8) instead of the share being filled by either. The other realms
-    // have no split: the rule applies only to a pool that holds both classes.
-    private static readonly IReadOnlyDictionary<int, double> HealerSplit = new Dictionary<int, double> { [6] = 2 / 3d, [10] = 1 / 3d };
+    // has its own part (Cleric 2/3 of 2/8, Friar 1/3 of 2/8) instead of the share being filled by either. Owner 2026-11-16: Hibernia
+    // the same, the Druid as the Cleric and the Warden as the Friar. Midgard has no split: the rule applies only to a pool that
+    // holds both classes of a pair.
+    private static readonly IReadOnlyDictionary<int, double> HealerSplit = new Dictionary<int, double>
+        { [6] = 2 / 3d, [10] = 1 / 3d, [47] = 2 / 3d, [46] = 1 / 3d };
+    private static readonly (int Main, int Second)[] HealerPairs = [(6, 10), (47, 46)];
     // Albion tanks with the Paladin alone (owner 2026-10-28).
     private static readonly IReadOnlySet<int> TankClasses = new HashSet<int> { 1, 22, 21, 44, 45, 63 };
     // Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the others from the game's
-    // spell lines (Midgard Skald, Healer, Spiritmaster, Shaman, Runemaster; Hibernia Enchanter, Mentalist, Bard, Druid). The
-    // Bonedancer is an attacker only (owner 2026-10-28).
-    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 24, 26, 27, 28, 29, 41, 42, 48, 47 };
+    // spell lines (Midgard Skald, Healer, Spiritmaster, Shaman, Runemaster; Hibernia Enchanter and Mentalist). Owner 2026-11-16:
+    // the Druid and the Bard do not control (Hibernia is treated like Albion). The Bonedancer is an attacker only (owner 2026-10-28).
+    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 24, 26, 27, 28, 29, 41, 42 };
 
     /// <summary>The Necromancer (12), the Bonedancer (30) and the Animist (55): few of them are made (owner 2026-11-16).</summary>
     private static readonly IReadOnlySet<int> CappedClasses = new HashSet<int> { 12, 30, 55 };
@@ -158,9 +161,10 @@ internal static class BotCharacterGenerator
         double Gap(Role role, double share) =>
             share * total - counts.Where(pair => RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));
-        // A realm whose pool holds the Cleric and the Friar cuts the healer share into one part per class: what each of them
-        // lacks of its own part (a class over its part has no gap, even if the other one is far under).
-        bool splitHealers = HealerSplit.Keys.All(ids.Contains);
+        // A realm whose pool holds the Cleric and the Friar (or the Druid and the Warden) cuts the healer share into one part per
+        // class: what each of them lacks of its own part (a class over its part has no gap, even if the other one is far under).
+        bool SplitsHealers(int id) => HealerPairs.Any(pair => (pair.Main == id || pair.Second == id) &&
+                                                              ids.Contains(pair.Main) && ids.Contains(pair.Second));
         double HealerShare = Targets.First(target => target.Role == Role.Healer).Share;
         double ClassGap(int id) =>
             Math.Max(0, HealerShare * HealerSplit[id] * total - (counts.TryGetValue(id, out int have) ? have : 0));
@@ -168,7 +172,7 @@ internal static class BotCharacterGenerator
         {
             Role roles = RolesOf(id);
             return Targets.Where(target => roles.HasFlag(target.Role)).Sum(target =>
-                target.Role == Role.Healer && splitHealers && HealerSplit.ContainsKey(id) ? ClassGap(id) : gaps[target.Role]);
+                target.Role == Role.Healer && SplitsHealers(id) ? ClassGap(id) : gaps[target.Role]);
         }
         double best = ids.Max(Score);
         if (best <= 0) return ids[random.Next(ids.Length)];

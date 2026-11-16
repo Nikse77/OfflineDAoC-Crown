@@ -34,16 +34,13 @@ namespace DOL.AI.Brain
                 GameLiving candidate=enemies.Where(t=>Body.IsWithinRadius(t,range) && !LivingHasEffect(t,spell) &&
                     NeedsOffensiveSpellApplication(t,spell)).OrderByDescending(t=>enemies.Count(n=>n.IsWithinRadius(t,Math.Max(1,spell.Radius))))
                     .ThenBy(Body.GetDistanceTo).FirstOrDefault(t=>BotSiegeRuntime.Visible(Body,t));
-                if (candidate==null || !BotPvpCrowdControl.Reserve(BotBody,candidate,spell.CastTime+2000)) continue;
+                if (candidate==null) continue;
                 GameObject previous=Body.TargetObject;
                 Body.TargetObject=candidate;
                 if (spell.CastTime>0) { Body.StopMovingOnPath(); Body.StopMoving(); }
                 bool started=CheckOffensiveSpells(spell);
-                if (!started) { BotPvpCrowdControl.Release(BotBody,candidate); Body.TargetObject=previous; continue; }
+                if (!started) { Body.TargetObject=previous; continue; }
                 _pvpControlSpellId=spell.ID; _pvpControlCastUntil=GameLoop.GameLoopTime+spell.CastTime+2000;
-                if (spell.SpellType==eSpellType.Mesmerize && spell.Radius>0)
-                    foreach(GameLiving enemy in enemies.Where(t=>t.IsWithinRadius(spell.Target==eSpellTarget.SELF ? Body : candidate,spell.Radius)))
-                        BotPvpCrowdControl.Reserve(BotBody,enemy,spell.CastTime+2000);
                 return true;
             }
             return false;

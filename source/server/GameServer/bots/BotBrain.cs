@@ -846,6 +846,9 @@ namespace DOL.AI.Brain
         // summoners. Melee hybrids and archers retain their own combat policy.
         public static bool PrefersSpellRange(ICharacterClass characterClass, bool grouped = false, bool autonomous = false) =>
             characterClass?.ID == (int)eCharacterClass.Minstrel && !grouped && !autonomous ||
+            // Owner 2026-11-16: a gamebot Bard in a group keeps its instrument in a fight, to sing the endurance regeneration song
+            // (a song ends when the instrument leaves the hand), so it fights with its spells and not with its weapon.
+            characterClass?.ID == (int)eCharacterClass.Bard && grouped && autonomous ||
             characterClass?.ClassType == eClassType.ListCaster &&
             characterClass.ID != (int)eCharacterClass.Valewalker &&
             characterClass.ID != (int)eCharacterClass.Vampiir &&
@@ -2497,7 +2500,11 @@ namespace DOL.AI.Brain
             // support-only actor merely because a group exists.
             bool minstrelAtRange = !groupedSupport && !UsesMinstrelHybridCombat && (eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Minstrel &&
                                     !IsUnderImmediateMeleePressure();
-            if (immediateCombat && !minstrelAtRange)
+            // Owner 2026-11-16: a gamebot Bard in a group sings the endurance regeneration song in a fight, instrument in hand, and
+            // fights with its spells (PrefersSpellRange); a monster in melee reach sends it back to its weapon, as it does a Minstrel.
+            bool bardSingsInCombat = immediateCombat && groupedSupport && IsBard() && bot.IsAutonomousWorldBot &&
+                                     !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper && !IsUnderImmediateMeleePressure();
+            if (immediateCombat && !minstrelAtRange && !bardSingsInCombat)
             {
                 StopTwistedSong();
                 SwitchToUsableMeleeWeapon();
@@ -2523,6 +2530,7 @@ namespace DOL.AI.Brain
                                 (!ownerMoving || BotSongTwistPolicy.IsCompanionTravelSong(
                                     (eCharacterClass)bot.CharacterClass.ID, spell.SpellType)))
                 .DistinctBy(spell => spell.ID)
+                .Where(spell => !bardSingsInCombat || spell.SpellType == eSpellType.EnduranceRegenBuff)
                 .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || !immediateCombat && (traveling || groupedSupport || standsStillOutOfCombat));
             if (ownerMoving)
                 songCandidates = songCandidates.GroupBy(spell => spell.SpellType)

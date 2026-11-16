@@ -26,13 +26,14 @@ namespace DOL.GS
                 eCharacterClass.Warden or eCharacterClass.Healer or eCharacterClass.Shaman;
 
         /// <summary>Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the other realms
-        /// from the game's spell lines, the Bonedancer being an attacker only. The launcher keeps the same lists when it rolls a
-        /// new bot's class.</summary>
+        /// from the game's spell lines, the Bonedancer being an attacker only. Owner 2026-11-16: Hibernia is treated like Albion, so
+        /// the Druid and the Bard do not control (the Enchanter and the Mentalist do, as the Sorcerer and the Theurgist). The launcher
+        /// keeps the same lists when it rolls a new bot's class.</summary>
         public static bool IsControlClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Sorcerer or eCharacterClass.Theurgist or
                 eCharacterClass.Skald or eCharacterClass.Healer or eCharacterClass.Spiritmaster or eCharacterClass.Shaman or
                 eCharacterClass.Runemaster or
-                eCharacterClass.Enchanter or eCharacterClass.Mentalist or eCharacterClass.Bard or eCharacterClass.Druid;
+                eCharacterClass.Enchanter or eCharacterClass.Mentalist;
 
         /// <summary>Who tanks in a party: the Paladin alone in Albion (owner 2026-10-28), the Warrior and the Thane in Midgard, the
         /// Hero and the Champion in Hibernia (and the Sluaghbinder). Not the PvE tank list of BotPartyRoles.</summary>
@@ -45,9 +46,10 @@ namespace DOL.GS
             Role roles = Role.None;
             if (IsSpeedClass(characterClass)) roles |= Role.Speed;
             if (IsHealerClass(characterClass)) roles |= Role.Healer;
-            // Albion's two healer classes, told apart for the healer places (AlbionHealerPlan).
-            if (characterClass == eCharacterClass.Cleric) roles |= Role.Cleric;
-            if (characterClass == eCharacterClass.Friar) roles |= Role.Friar;
+            // The two healer classes of Albion and of Hibernia, told apart for the healer places (AlbionHealerPlan). Owner 2026-11-16:
+            // the Druid is the Cleric of Hibernia (the main healer) and the Warden its Friar; the Bard is its Minstrel (speed only).
+            if (characterClass is eCharacterClass.Cleric or eCharacterClass.Druid) roles |= Role.Cleric;
+            if (characterClass is eCharacterClass.Friar or eCharacterClass.Warden) roles |= Role.Friar;
             if (IsControlClass(characterClass)) roles |= Role.Control;
             if (IsTankClass(characterClass)) roles |= Role.Tank;
             // Whoever has no other role attacks.
@@ -103,7 +105,8 @@ namespace DOL.GS
             if (count <= 0) return [];
             var needs = Requirements(count + 1);
 
-            // Albion's healer places first (Cleric and Friar only exist there); another realm's pool gives (0, 0) and nothing happens.
+            // The healer places first, by the Cleric and Friar flags (Cleric and Friar in Albion, Druid and Warden in Hibernia);
+            // Midgard's pool has neither, gives (0, 0) and nothing happens.
             int healerPlaces = needs.Where(need => need.Role == Role.Healer).Sum(need => need.Count);
             int healerSlots = Math.Min(healerPlaces - (leader.HasFlag(Role.Healer) ? 1 : 0), count);
             if (healerSlots > 0)
@@ -134,9 +137,27 @@ namespace DOL.GS
                 chosen.Add(best);
             }
 
-            // The rest: attackers first, then whoever is nearest in the caller's order.
-            foreach (int index in Enumerable.Range(0, pool.Count).Where(index => !chosen.Contains(index))
-                         .OrderBy(index => pool[index].HasFlag(Role.Attacker) ? 0 : 1))
+            // The rest: attackers up to their share of the party, then whoever is nearest in the caller's order, then the attackers
+            // that are left. Owner 2026-11-16: without the share the first parties took every attacker (four each) and the last
+            // eight of thirty-four Hibernian parties were left with none (Bards, Druids, Wardens, Enchanters, Mentalists and a tank).
+            // The share is the attackers' proportion of the free bots (the pool and the leader): when attackers are plenty a party
+            // takes them as before, when they are few each party takes only its part and the next one still finds some.
+            int poolAttackers = (leader.HasFlag(Role.Attacker) ? 1 : 0) + pool.Count(role => role.HasFlag(Role.Attacker));
+            int attackerShare = (int)Math.Ceiling((count + 1) * poolAttackers / (double)(pool.Count + 1));
+            int attackers = (leader.HasFlag(Role.Attacker) ? 1 : 0) + chosen.Count(index => pool[index].HasFlag(Role.Attacker));
+            int[] rest = Enumerable.Range(0, pool.Count).Where(index => !chosen.Contains(index)).ToArray();
+            foreach (int index in rest.Where(index => pool[index].HasFlag(Role.Attacker)))
+            {
+                if (chosen.Count >= count || attackers >= attackerShare) break;
+                chosen.Add(index);
+                attackers++;
+            }
+            foreach (int index in rest.Where(index => !chosen.Contains(index) && !pool[index].HasFlag(Role.Attacker)))
+            {
+                if (chosen.Count >= count) break;
+                chosen.Add(index);
+            }
+            foreach (int index in rest.Where(index => !chosen.Contains(index)))
             {
                 if (chosen.Count >= count) break;
                 chosen.Add(index);

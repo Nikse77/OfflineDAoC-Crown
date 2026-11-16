@@ -8,14 +8,21 @@ namespace DOL.GS
     /// Emblems for the guilds the autonomous gamebots found (owner 2026-11-04): random, valid, and never the same as another
     /// guild's. A standalone generator: it knows nothing of guilds, the caller says which emblem numbers are taken.
     /// The emblem number is the client's: <c>logo &lt;&lt; 9 | pattern &lt;&lt; 7 | primary &lt;&lt; 3 | secondary</c>
-    /// : 4 patterns, 16 dark primary colours, 8 light
+    /// : 4 patterns (the generator keeps 3 of them, see <see cref="Patterns"/>), 16 dark primary colours, 8 light
     /// secondary colours, and a logo from the client's insignia list. The logos shown by the realm's own emblem editor are the
     /// ones used here (Albion B_, Midgard N_, Hibernia H_ files); the three "guard" logos (121-123) are left out.
     /// 0 means no emblem, so a generated emblem is never 0.
     /// </summary>
     public static class AutonomousGuildEmblems
     {
-        public const int Patterns = 4;
+        /// <summary>
+        /// The patterns the generator uses: 0, 1 and 2. Owner 2026-11-16: the fourth (3, the one that makes a plain one-colour cloak) is the
+        /// one the player's guild Sgaruja uses, so no guild of the gamebots gets it.
+        /// </summary>
+        public const int Patterns = 3;
+
+        /// <summary>The pattern kept for the player: the plain one-colour cloak.</summary>
+        public const int PlayerPattern = 3;
         public const int PrimaryColours = 16;
         public const int SecondaryColours = 8;
 
@@ -46,10 +53,50 @@ namespace DOL.GS
         public static double Contrast(int primary, int secondary) =>
             Math.Abs(Brightness(SecondaryRgb[secondary & 7]) - Brightness(PrimaryRgb[primary & 15]));
 
-        /// <summary>The (primary, secondary) pairs that contrast enough.</summary>
+        private static (double Hue, double Saturation) HueAndSaturation((int R, int G, int B) colour)
+        {
+            double r = colour.R / 255d, g = colour.G / 255d, b = colour.B / 255d;
+            double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), delta = max - min;
+            if (delta <= 0) return (0, 0);
+            double hue = max == r ? 60 * (((g - b) / delta) % 6) : max == g ? 60 * ((b - r) / delta + 2) : 60 * ((r - g) / delta + 4);
+            return ((hue + 360) % 360, delta / max);
+        }
+
+        /// <summary>
+        /// Owner 2026-11-16: no loud colours. A strongly saturated violet or purple (hue 265 to 320 degrees, saturation over one half)
+        /// is never used, as primary or secondary: Dk_Violet and Dk_Purple of the dark set. The pale Lt_Purp and the red-leaning
+        /// Dk_Maroon (hue 325) stay.
+        /// </summary>
+        private static bool IsLoud((int R, int G, int B) colour)
+        {
+            (double hue, double saturation) = HueAndSaturation(colour);
+            return hue is >= 265 and < 320 && saturation > 0.5;
+        }
+
+        /// <summary>
+        /// Owner 2026-11-16: the two colours go together. A light colour that is nearly grey or khaki (saturation under 0.3 with no
+        /// hue, or a warm khaki) goes with any dark one; a coloured light colour only with a dark colour of the same family of hues
+        /// (within 75 degrees): blue with blue and teal, orange and yellow with red, brown, rust and olive, green with green and teal.
+        /// </summary>
+        public static bool Harmonizes(int primary, int secondary)
+        {
+            var dark = PrimaryRgb[primary & 15];
+            var light = SecondaryRgb[secondary & 7];
+            if (IsLoud(dark) || IsLoud(light) || Contrast(primary, secondary) < MinimumContrast)
+                return false;
+            (double lightHue, double lightSaturation) = HueAndSaturation(light);
+            bool neutral = lightSaturation < 0.1 || lightHue is >= 30 and < 65 && lightSaturation < 0.3;
+            if (neutral)
+                return true;
+            (double darkHue, double darkSaturation) = HueAndSaturation(dark);
+            double distance = Math.Abs(darkHue - lightHue) % 360;
+            return darkSaturation == 0 || Math.Min(distance, 360 - distance) <= 75;
+        }
+
+        /// <summary>The (primary, secondary) pairs that contrast enough and go together.</summary>
         private static readonly (int Primary, int Secondary)[] ColourPairs =
             Enumerable.Range(0, PrimaryColours).SelectMany(primary => Enumerable.Range(0, SecondaryColours)
-                .Where(secondary => Contrast(primary, secondary) >= MinimumContrast).Select(secondary => (primary, secondary))).ToArray();
+                .Where(secondary => Harmonizes(primary, secondary)).Select(secondary => (primary, secondary))).ToArray();
 
         public static int Encode(int logo, int pattern, int primary, int secondary) =>
             (logo << 9) | ((pattern & 3) << 7) | ((primary & 15) << 3) | (secondary & 7);
@@ -70,8 +117,8 @@ namespace DOL.GS
         {
             if (emblem <= 0) return false;
             var (logo, pattern, primary, secondary) = Decode(emblem);
-            return LogosOf(realm).Contains(logo) && Encode(logo, pattern, primary, secondary) == emblem &&
-                   Contrast(primary, secondary) >= MinimumContrast;
+            return LogosOf(realm).Contains(logo) && pattern < Patterns && Encode(logo, pattern, primary, secondary) == emblem &&
+                   Harmonizes(primary, secondary);
         }
 
         /// <summary>How many different emblems a realm can have.</summary>

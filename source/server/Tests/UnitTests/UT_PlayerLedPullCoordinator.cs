@@ -699,25 +699,19 @@ namespace DOL.UnitTests
         }
 
         [TestCase(false)] [TestCase(true)]
-        public void ExplicitPvpPullBreaksCompanionMezReservationOnly(bool petTarget)
+        public void ExplicitPvpPullWakesTheCompanionAttackers(bool petTarget)
         {
-            var (player, tank, damage, _, enemy) = PvpParty(false);
+            var (player, _, damage, _, enemy) = PvpParty(false);
             GameLiving target = petTarget ? AttachPet(enemy).Body : enemy;
-            Assert.That(BotPvpCrowdControl.Reserve(tank, target, 3000), Is.True);
-            Assert.That(BotPvpCrowdControl.Protected(damage, target), Is.True);
             PlayerLedPullCoordinator.Begin(player, target);
             Assert.That(BotPvpCrowdControl.Protected(damage, target), Is.False);
             Assert.That(B(damage).HasAggro, Is.True);
-            Bot autonomous = MakeBot(new ClassMercenary());
-            Field(typeof(GameBot), autonomous, "<IsAutonomousWorldBot>k__BackingField", true);
-            Assert.That(BotPvpCrowdControl.Protected(autonomous, target), Is.True, "Autonomous CC guard is unchanged.");
         }
 
-        [Test] public void HumanPetOrderOverridesPvpReservationWithoutHumanSwing()
+        [Test] public void HumanPetOrderFocusesTheCompanionsWithoutHumanSwing()
         {
-            var (player, tank, damage, _, enemy) = PvpParty(false);
+            var (player, _, damage, _, enemy) = PvpParty(false);
             var pet = AttachPet(player);
-            BotPvpCrowdControl.Reserve(tank, enemy, 3000);
             pet.OrderedAttackTarget = enemy;
             Assert.That(CompanionPvpEngagement.Focused(damage, enemy), Is.True);
             CompanionPvpEngagement.Observe(damage);
@@ -813,7 +807,6 @@ namespace DOL.UnitTests
             var pet = AttachPet(enemy);
             ((Enemy)pet.Body).TestX = 1000;
             GameLiving attacker = victimKind % 2 == 0 ? enemy : pet.Body;
-            BotPvpCrowdControl.Reserve(tank, attacker, 3000);
             damage.BeginRecoveryRest();
             AttackData cc = Hit(attacker, victim);
             cc.AttackType = AttackData.eAttackType.Spell;
