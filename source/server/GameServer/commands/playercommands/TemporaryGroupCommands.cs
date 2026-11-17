@@ -360,6 +360,7 @@ namespace DOL.GS.Commands
                 return;
             }
 
+            AutonomousBotRealmAbilities.GrantToCompanion(helper, player.RealmLevel);
             helper.EnterPlayerLedGroup(player);
             helper.Follow(player, BotManager.FOLLOW_DISTANCE, BotManager.MAX_FOLLOW_DISTANCE);
             if (helper.Brain is BotBrain brain)

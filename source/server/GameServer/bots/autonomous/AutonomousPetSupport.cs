@@ -1368,6 +1368,10 @@ public static class AutonomousPetSupport
             _ => false
         });
 
+    /// <summary>The only creature a level 50 companion of this class charms (owner 2026-11-17); null for every other class.</summary>
+    public static string EndgameCompanionCharmName(eCharacterClass characterClass) =>
+        characterClass is eCharacterClass.Sorcerer or eCharacterClass.Minstrel ? "naburite drinker" : null;
+
     public static DbMob[] GetPlayerCharmChoices(GamePlayer owner, Spell spell)
     {
         if (owner == null || spell?.SpellType != eSpellType.Charm)
@@ -1418,6 +1422,13 @@ public static class AutonomousPetSupport
             templates = GetPlayerCharmChoices(player, spell);
             if (selectedTemplate == null || !templates.Contains(selectedTemplate))
                 return false;
+        }
+        if (owner is GameBot { IsEndgameCompanion: true } && EndgameCompanionCharmName(characterClass) is string fixedName)
+        {
+            // Owner 2026-11-17: the level 50 Sorcerer and Minstrel companions (never the autonomous bots) charm only this creature.
+            DbMob[] fixedTemplates = templates.Where(mob => string.Equals(mob.Name, fixedName, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (fixedTemplates.Length > 0)
+                templates = fixedTemplates;
         }
         if (templates.Length == 0)
             return false;

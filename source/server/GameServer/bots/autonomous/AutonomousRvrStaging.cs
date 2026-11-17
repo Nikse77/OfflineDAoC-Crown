@@ -58,6 +58,10 @@ public static class AutonomousRvrStaging
         return keep.RegionId != 0;
     }
 
+    /// <summary>True when going from one region to the other leaves one frontier for another: only the teleporter joins them.</summary>
+    public static bool CrossesFrontiers(ushort from, ushort to) =>
+        from != to && AutonomousRvrPatrolRegion.IsPatrolRegion(from) && AutonomousRvrPatrolRegion.IsPatrolRegion(to);
+
     /// <summary>The border keep this bot reaches sooner (travel estimate, teleporters and region crossings included).</summary>
     public static bool TryGetNearestBorderKeep(GameBot bot, out BorderKeep keep,
         Dictionary<(eRealm Realm, ushort Region), DOL.Database.DbZonePoint> crossings = null)

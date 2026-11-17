@@ -250,6 +250,27 @@ public static class AutonomousBotRealmAbilities
     public static bool WorthTrainerTrip(GameBot bot) =>
         HasPurchase(bot) && Points(bot.Level, bot.RealmLevel) - TrainedPoints(bot) >= PointsWorthATrip;
 
+    /// <summary>
+    /// A /spawn companion has the realm level of the character who called it (owner 2026-11-17) and the abilities that many
+    /// realm points buy (the same build as an autonomous bot of its class). It never visits a trainer, so they are given at once.
+    /// </summary>
+    public static void GrantToCompanion(GameBot companion, int ownerRealmLevel)
+    {
+        if (companion is not { IsTemporaryGroupHelper: true }) return;
+        int points = Points(companion.Level, Math.Max(0, ownerRealmLevel));
+        try
+        {
+            companion.RealmLevel = Math.Max(0, ownerRealmLevel);
+            string gained = string.Join(",", Grant(companion, PlanFor(companion, points)));
+            Log.Info($"BOT_COMPANION_REALM_ABILITIES bot=\"{companion.Name}\" class={ClassOf(companion)} realmLevel={companion.RealmLevel} " +
+                $"points={points} archetype={CatalogFor(ClassOf(companion)).Archetype} gained=\"{gained}\"");
+        }
+        catch (Exception exception)
+        {
+            Log.Warn($"BOT_REALM_ABILITY_FAILED bot={companion.Name} class={ClassOf(companion)} companion", exception);
+        }
+    }
+
     /// <summary>Spends the bot's realm points at a trainer. Returns what was bought ("" when nothing).</summary>
     public static string Train(GameBot bot)
     {

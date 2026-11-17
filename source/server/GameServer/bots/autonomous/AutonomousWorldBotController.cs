@@ -3714,6 +3714,24 @@ namespace DOL.GS
                 return false;
             }
 
+            if (AutonomousRvrStaging.CrossesFrontiers(bot.CurrentRegionID, keep.RegionId))
+            {
+                // Owner 2026-11-17: between two frontiers there is no road. The party walks to its own realm's border keep of the
+                // frontier it is in (Castle Sauvage, Odin, Emain), every member takes the medallion there, and the party reassembles
+                // on the other side. The cross-region search could only fail and move the leader away from its party.
+                CampDestination stage = new($"rvr-stage-{bot.Realm}", keep.Name, keep.Name, keep.RegionId,
+                    (int)destination.X, (int)destination.Y, (int)destination.Z, 0, false, false);
+                bool boarding = TryFrontierTransport(bot, stage);
+                if (!boarding)
+                {
+                    bot.StopMovingOnPath();
+                    bot.StopMoving();
+                }
+                SetRvrStatus(bot, $"Traveling to {keep.Name}", "Stage safely before frontier roaming",
+                    "Crossing to the realm border keep through the frontier teleporter", destination: keep.Name);
+                return false;
+            }
+
             if (bot.CurrentRegionID != keep.RegionId)
             {
                 CampDestination previous = _camp;

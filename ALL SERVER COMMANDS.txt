@@ -1,6 +1,6 @@
 OFFLINE DAOC 0.3 - SERVER COMMAND REFERENCE
 
-293 command registrations read from the shipped server assemblies.
+294 command registrations read from the shipped server assemblies.
 Normal commands can still have level, realm, cooldown or state requirements.
 GM/admin commands can change or delete game data. Back up before using them.
 Descriptions containing a localization key have no matching shipped English text.
@@ -367,6 +367,11 @@ NORMAL PLAYER COMMANDS
   Roleplay an action or emotion
   /emote <text>
   Handler: DOL.GS.Commands.CustomEmoteCommandHandler
+
+/emotelist
+  Opens a window with every emote: click one to do it
+  /emotelist
+  Handler: DOL.GS.Commands.EmoteListCommandHandler
 
 /facegloc
   Turns and faces your character into the direction of the x, y coordinates provided (using DOL region global coordinates).
