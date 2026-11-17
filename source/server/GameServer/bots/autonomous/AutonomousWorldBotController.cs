@@ -418,6 +418,7 @@ namespace DOL.GS
                     _nextPlanTick = 0;
                 }
                 ObserveDeaths(bot);
+                TrackStanding(bot);
 
                 // Every autonomous return uses the same navmesh controller,
                 // even before a casualty has propagated into group metadata.
@@ -2318,6 +2319,10 @@ namespace DOL.GS
                     $"{ally.Name} is fighting; the member goes to support it");
                 return true;
             }
+
+            // Owner 2026-11-17: a patrol leader that has stopped waits for its party's buffs before it goes on.
+            if (!battleActive && dynamicWarband && _groupDirective.Leader == bot && HoldForBuffsAtStop(bot, "patrol"))
+                return true;
 
             // The leader owns navigation and the single siege operator role.
             // Followers fight independently above, otherwise they keep the

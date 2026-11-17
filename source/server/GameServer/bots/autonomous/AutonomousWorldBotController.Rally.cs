@@ -767,6 +767,7 @@ public sealed partial class AutonomousWorldBotController
                 return true;
             }
             if (!pushing && HoldForOwnGroup(bot, keep, targetId)) return true;
+            if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
             bool detouring = TryArmyDetour(bot, keep, targetId);
             bot.TempProperties.SetProperty(ArmyDetourProperty, detouring);
             if (detouring)
@@ -820,6 +821,7 @@ public sealed partial class AutonomousWorldBotController
 
         // A group leader that is not the march leader waits for its own members too (HoldForOwnGroup).
         if (!pushing && HoldForOwnGroup(bot, keep, targetId)) return true;
+        if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
 
         Vector3 center = leader.IsMoving ? AutonomousGroupMotion.PredictLeader(leader) : new(leader.X, leader.Y, leader.Z);
         int side = (int)((uint)(bot.Group?.GetHashCode() ?? (int)bot.DatabaseID) % 6U);

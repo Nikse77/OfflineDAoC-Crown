@@ -677,6 +677,9 @@ namespace DOL.AI.Brain
         private long _nextFidelityCheckTick;
         private long _nextNaturalMobWakeTick;
         private eAutonomousFidelity _cachedFidelity = eAutonomousFidelity.Efficient;
+        /// <summary>Owner 2026-11-17: read by /checkbot; null until the brain has run an autonomous turn.</summary>
+        internal AutonomousWorldBotController AutonomousController => _autonomousWorldController;
+
         public GamePlayer AssistedPlayer => BotBody?.PlayerGroupLeader ?? BotBody?.Owner;
         public override int ThinkInterval { get; set; } = 500;
 
@@ -2113,6 +2116,9 @@ namespace DOL.AI.Brain
             AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Objective);
         }
 
+        /// <summary>Owner 2026-11-17: a party's wait for its buffs on the road asks each member for its buff scan now.</summary>
+        internal void RequestBuffScan() => _nextMaintenanceBuffTick = 0;
+
         private bool TryMaintainTravelAndClassBuffs()
         {
             using var _section = NavQueryProfile.Section("Brain.TravelBuffs");
@@ -2193,9 +2199,11 @@ namespace DOL.AI.Brain
                 // units ahead of it. Cast-time buffs are now cast only while standing still, out of combat and not on a
                 // route: the muster before departure, the halt, the siege camp. Instant buffs keep their ordinary path.
                 // Speed is the one cast-time exception, because it is what carries the party and the leader waits for it.
+                // Owner 2026-11-17: while the party waits for its buffs the follower's march mark (renewed every formation turn) no longer
+                // forbids the cast.
                 if (spell.CastTime > 0 && spell.SpellType != eSpellType.SpeedEnhancement &&
                     (traveling || bot.IsMoving || bot.Group?.LivingLeader?.IsMoving == true ||
-                     AutonomousGroupMarchRoster.IsMarching(bot, GameLoop.GameLoopTime)))
+                     AutonomousGroupMarchRoster.IsMarching(bot, GameLoop.GameLoopTime) && !AutonomousBotGroupCoordinator.IsBuffHold(bot)))
                     continue;
 
                 GameLiving target = FindMissingMaintenanceTarget(spell);

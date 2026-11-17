@@ -145,6 +145,8 @@ public static partial class AutonomousBotGroupCoordinator
         private long _buffHoldSince;
         /// <summary>The wait has ended (settled, fighting or cap) and was logged: it is not evaluated or logged again until the party leaves its muster.</summary>
         public bool BuffHoldFinished { get; set; }
+        /// <summary>Owner 2026-11-17: when a wait for the buffs on the road ended at its cap; the next one is not held before the rearm time.</summary>
+        public long TravelBuffHoldCapTick { get; set; }
         public string DungeonArrivalCompletedCampId { get; set; } = string.Empty;
         public SharedCamp Camp { get; set; }
         // When the current camp was chosen, and whether the party's arrival there was logged (AUTONOMOUS_GROUP_ARRIVED).
@@ -269,6 +271,22 @@ public static partial class AutonomousBotGroupCoordinator
                     return session.Leader;
         }
         return null;
+    }
+
+    /// <summary>Owner 2026-11-17 (/checkbot): the plan of a party in one line, read only; null when no session runs it.</summary>
+    public static string DescribeSession(Group group)
+    {
+        lock (Sync)
+        {
+            if (!TryGetSession(group, out Session session)) return null;
+            long remaining = session.TaskClock.DeadlineTick is long deadline
+                ? Math.Max(0, deadline - GameLoop.GameLoopTime)
+                : session.TaskClock.PausedRemainingMilliseconds;
+            string clock = session.TaskClock.HasStarted ? $"{remaining / 60_000} min left{(session.TaskClock.IsPaused ? " (paused)" : string.Empty)}" : "not started";
+            return $"{session.Id}  |  phase {session.Phase}  |  leader {session.Leader?.Name}  |  meeting point {session.RendezvousName}  |  " +
+                   $"camp {session.PlannedCamp?.MonsterName ?? "-"} ({session.PlannedCamp?.ZoneName ?? "-"})  |  task {clock}  |  " +
+                   $"disbanding {session.Disbanding}  |  fight seen {session.CombatObserved}  |  recovering between pulls {session.RecoveringBetweenPulls}";
+        }
     }
 
     public static Directive Pulse(GameBot bot)
@@ -2766,6 +2784,77 @@ public static partial class AutonomousBotGroupCoordinator
         if (starting)
             Log.Info($"AUTONOMOUS_GROUP_BUFF_HOLD group={session.Id} where={where} stillBuffing=\"{string.Join(",", buffing.Select(member => member.Name))}\"");
         return true;
+    }
+
+    /// <summary>Owner 2026-11-17: the leader of an RvR party on the road counts as stopped after this long on its feet (a fight included).</summary>
+    public const long TravelBuffHoldStopMilliseconds = 1_000;
+
+    /// <summary>Owner 2026-11-17: a member counts for the wait on the road when it is within a buff's cast reach of its leader. The group and
+    /// realm buffs of the database reach 700 to 2,000 units, most of them 1,000 or 1,500.</summary>
+    public const int BuffCastReach = 1_500;
+
+    /// <summary>After a wait on the road ended at its cap, the next stop is not held before this has passed.</summary>
+    public const long TravelBuffHoldRearmMilliseconds = 60_000;
+
+    /// <summary>
+    /// Owner 2026-11-17: "voglio che si attivi quando il capo si ferma per altre ragioni". A leader on patrol or on the march that has
+    /// stopped, for whatever reason (a fight, a straggler), does not go on while a member of its party still has buffs to cast: the
+    /// muster's wait for the buffs (BuffHoldActive, 120 s at most) runs on the road too. True while the leader should stay where it is.
+    /// </summary>
+    public static bool HoldForBuffsAtStop(GameBot leader, long stoodMilliseconds, string where)
+    {
+        if (leader?.Group == null) return false;
+        lock (Sync)
+        {
+            if (!TryGetSession(leader.Group, out Session session) || session.ObjectiveKind != eAutonomousObjectiveKind.RvR ||
+                session.Leader != leader || session.Disbanding || session.Phase == "Regrouping" || IsAssemblyPhase(session.Phase))
+                return false;
+            long now = GameLoop.GameLoopTime;
+            if (session.BuffHoldFinished)
+            {
+                // Ended at its cap: wait a minute before the next one. Any other end already re-armed itself below.
+                if (now - session.TravelBuffHoldCapTick < TravelBuffHoldRearmMilliseconds) return false;
+                session.BuffHoldSince = 0;
+            }
+            if (session.BuffHoldSince == 0 && stoodMilliseconds < TravelBuffHoldStopMilliseconds) return false;
+            long since = session.BuffHoldSince;
+            // Only the members that are there count: not the dead, not those who released and wait at their border keep or walk back,
+            // not those in another region or out of a buff's cast reach (the leader waits for those on its own).
+            GameBot[] present = BotMembers(leader.Group).Where(member => member == leader ||
+                member.IsAlive && !member.WaitingAtFrontierKeep && !member.IsReturningAfterRelease &&
+                member.CurrentRegionID == leader.CurrentRegionID &&
+                member.GetDistanceTo(leader) <= BuffCastReach).ToArray();
+            if (since == 0)
+            {
+                // A wait starts only for a member that stands and has not declared its buffs done. A walking member is never "settled"
+                // (its scan is skipped on the road), so the pause of a leader that stumbles mid-march would stop a column whose members
+                // are all walking; the leader's own wait for stragglers covers those.
+                if (!present.Any(member => !member.IsMoving && member.Brain is BotBrain brain && !brain.BuffsSettled(now)))
+                    return false;
+                // The first scan of every member now, not at its next turn of up to eight seconds.
+                foreach (GameBot member in present)
+                    (member.Brain as BotBrain)?.RequestBuffScan();
+            }
+            if (BuffHoldActive(session, present, where)) return true;
+            if (since != 0 && now - since >= BuffHoldCapMilliseconds)
+                session.TravelBuffHoldCapTick = now;
+            else
+                session.BuffHoldSince = 0;
+            return false;
+        }
+    }
+
+    /// <summary>Owner 2026-11-17: the leader fights or walks on before the wait for the buffs on the road is over: it ends, so the members'
+    /// "waiting for the buffs" state does not outlive it.</summary>
+    public static void EndTravelBuffHold(GameBot leader)
+    {
+        if (leader?.Group == null) return;
+        lock (Sync)
+        {
+            if (TryGetSession(leader.Group, out Session session) && session.Phase != "Regrouping" && !IsAssemblyPhase(session.Phase) &&
+                session.BuffHoldSince != 0 && !session.BuffHoldFinished)
+                session.BuffHoldSince = 0;
+        }
     }
 
     private static bool AtRendezvous(Session session, GameBot member) =>
