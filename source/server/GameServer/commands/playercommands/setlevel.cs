@@ -17,6 +17,11 @@ namespace DOL.GS.Commands
             DisplayMessage(client, Raise(client.Player, level));
         }
 
+        /// <summary>The level a character may be taken to: a base class that has not advanced stops at 5. Pure.</summary>
+        public const int BaseClassLevel = 5;
+
+        public static int TargetLevel(int requested, bool baseClass) => baseClass ? System.Math.Min(requested, BaseClassLevel) : requested;
+
         public static bool TryParseLevel(string text, out int level) =>
             int.TryParse(text, out level) && level >= 1 && level <= MaxLevel;
 
@@ -26,8 +31,14 @@ namespace DOL.GS.Commands
         /// </summary>
         public static string Raise(GamePlayer player, int level)
         {
+            // Owner 2026-11-17: a base class stops at level 5 until its trainer promotes it, as in the normal game; a base class that is
+            // taken past 5 gets no attribute points (it has no stats to raise) and the promotion does not give them back.
+            int requested = level;
+            level = TargetLevel(level, player.IsBaseClass);
             if (player.Level >= level)
-                return $"You are already level {player.Level}: this command only raises your level.";
+                return requested > level
+                    ? $"Your class has not advanced yet: it stops at level {level}. Visit your trainer to advance it, then use /setlevel again."
+                    : $"You are already level {player.Level}: this command only raises your level.";
 
             player.Level = (byte)level;
             long floor = player.GetExperienceNeededForLevel(level);
@@ -35,7 +46,9 @@ namespace DOL.GS.Commands
                 player.Experience = floor;
             player.Out.SendUpdatePoints();
             player.SaveIntoDatabase();
-            return $"You are now level {level}. Visit your trainer to advance your class and train your skills.";
+            return requested > level
+                ? $"You are now level {level}: your class has not advanced yet. Visit your trainer to advance it, then use /setlevel {requested}."
+                : $"You are now level {level}. Visit your trainer to advance your class and train your skills.";
         }
     }
 }

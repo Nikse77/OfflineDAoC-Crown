@@ -125,8 +125,8 @@ namespace DOL.GS
             info.Add($"Activity:  {Or(record.Activity)}");
             info.Add($"Target:  {Or(record.TargetName)}  |  travelling to {Or(record.TravelDestination)}");
             info.Add($"Progress:  {Or(record.ObjectiveProgress)}  |  kills {record.ObjectivePveKills} / {record.ObjectivePveKillTarget}");
-            info.Add($"Assigned:  {Or(record.ObjectiveAssignedUtc)}  |  expires {Or(record.ObjectiveExpiresUtc)}");
-            info.Add($"Last progress:  {Or(record.LastMeaningfulProgressUtc)}  |  recoveries {record.RecoveryCount}  |  deaths {record.DeathCount}");
+            info.Add($"Assigned:  {LocalTime(record.ObjectiveAssignedUtc)}  |  expires {LocalTime(record.ObjectiveExpiresUtc)}");
+            info.Add($"Last progress:  {LocalTime(record.LastMeaningfulProgressUtc)}  |  recoveries {record.RecoveryCount}  |  deaths {record.DeathCount}");
             info.Add($"Money:  {Money.GetString(record.MoneyCopper)}  |  realm points {bot.AutonomousRealmPoints}  |  unspent spec points {record.UnspentSpecPoints}");
         }
 
@@ -138,6 +138,16 @@ namespace DOL.GS
             info.Add("");
             info.Add("+ What the autonomous controller is working on:");
             info.AddRange(lines);
+        }
+
+        /// <summary>Owner 2026-11-17: a time saved in UTC, shown in the server's local time like the rest of the check. Pure.</summary>
+        public static string LocalTime(string utcText, TimeZoneInfo zone = null)
+        {
+            if (string.IsNullOrWhiteSpace(utcText)) return "-";
+            if (!DateTime.TryParse(utcText, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal, out DateTime utc))
+                return utcText;
+            return TimeZoneInfo.ConvertTimeFromUtc(utc, zone ?? TimeZoneInfo.Local).ToString("yyyy-MM-dd HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
         }
 
         private static string Or(string text) => string.IsNullOrWhiteSpace(text) ? "-" : text;

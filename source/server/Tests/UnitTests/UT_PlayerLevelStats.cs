@@ -44,5 +44,13 @@ namespace DOL.UnitTests
         [TestCase(15, 14, 1)]
         public void OnlyWhatIsMissingIsGiven(int due, int rose, int expected) =>
             Assert.That(PlayerLevelStats.Missing(due, rose), Is.EqualTo(expected));
+
+        [TestCase(50, true, 5)]
+        [TestCase(5, true, 5)]
+        [TestCase(3, true, 3)]
+        [TestCase(50, false, 50)]
+        [TestCase(12, false, 12)]
+        public void ABaseClassIsTakenOnlyToLevelFive(int requested, bool baseClass, int expected) =>
+            Assert.That(DOL.GS.Commands.SetLevelCommandHandler.TargetLevel(requested, baseClass), Is.EqualTo(expected));
     }
 }

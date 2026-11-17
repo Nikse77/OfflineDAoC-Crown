@@ -4356,8 +4356,7 @@ namespace DOL.GS
             if (expTotal >= 0)
             {
                 //Level up
-                if (Level >= 5 && (!CharacterClass.HasAdvancedFromBaseClass() ||
-                    (Realm == eRealm.Hibernia && CharacterClass.ID == (int)eCharacterClass.Acolyte)))
+                if (Level >= 5 && IsBaseClass)
                 {
                     if (expTotal > 0)
                     {
@@ -4480,8 +4479,7 @@ namespace DOL.GS
             if (expTotal >= 0)
             {
                 //Level up
-                if (Level >= 5 && (!CharacterClass.HasAdvancedFromBaseClass() ||
-                    (Realm == eRealm.Hibernia && CharacterClass.ID == (int)eCharacterClass.Acolyte)))
+                if (Level >= 5 && IsBaseClass)
                 {
                     if (expTotal > 0)
                     {
@@ -9016,6 +9014,13 @@ namespace DOL.GS
             _previousMaxCarryingCapacity = maxCarryingCapacity;
             Out.SendEncumbrance();
         }
+
+        /// <summary>
+        /// A base class (Fighter, Acolyte and so on) that has not advanced yet: its levels stop at 5 until the trainer promotes it, and it has
+        /// no primary, secondary or tertiary stat, so no level it passes gives attribute points.
+        /// </summary>
+        public bool IsBaseClass => !CharacterClass.HasAdvancedFromBaseClass() ||
+            (Realm == eRealm.Hibernia && CharacterClass.ID == (int)eCharacterClass.Acolyte);
 
         public void UpdateEquipmentAppearance()
         {

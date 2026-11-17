@@ -2277,6 +2277,7 @@ namespace DOL.GS
                 return true;
             }
             GameLiving enemy = FindRvrTarget(bot);
+            if (enemy != null || battleActive) LogHealerStation(bot, enemy);
             if (enemy != null && battleActive && HoldSiegeBackLine(bot, enemy))
                 return true;
             if (enemy != null && battleActive && KeepsSiegeBackLine(bot, enemy))
