@@ -54,7 +54,7 @@ namespace DOL.UnitTests
         [TestCaseSource(nameof(Classes))]
         public void TheBuildFitsTheClassGrowsWithPointsAndMeetsEveryPrerequisite(Dictionary<string, int> available, int classId, Archetype archetype)
         {
-            Assert.That(ArchetypeOf(available.Keys), Is.EqualTo(archetype));
+            Assert.That(ArchetypeOf(available.Keys, classId), Is.EqualTo(archetype));
             Dictionary<string, int> previous = new();
             for (int points = 0; points <= 120; points++)
             {
@@ -81,11 +81,109 @@ namespace DOL.UnitTests
         {
             var available = Catalog(Passives.Where(k => k.StartsWith("Aug") || k == "MasteryOfPain").ToArray());
             var plan = Plan(available, Archetype.Melee, (int)eCharacterClass.Armsman, 4, Cost);
-            Assert.That(plan, Is.EquivalentTo(new Dictionary<string, int> { ["AtlasOF_AugCon"] = 1, ["AtlasOF_AugDex"] = 1 }),
-                "4 points: AugCon 1 (1) + AugDex 1 (1); AugDex 2 costs 3 more, so it waits");
-            plan = Plan(available, Archetype.Melee, (int)eCharacterClass.Armsman, 6, Cost);
+            Assert.That(plan.Keys, Does.Not.Contain("AtlasOF_MasteryOfPain"), "4 points: the four stats at level 1, no mastery yet");
+            Assert.That(Plan(available, Archetype.Melee, (int)eCharacterClass.Armsman, 40, Cost).Keys, Does.Not.Contain("AtlasOF_MasteryOfPain"),
+                "40 points: the stats are at level 3, the mastery comes after them");
+            plan = Plan(available, Archetype.Melee, (int)eCharacterClass.Armsman, 41, Cost);
             Assert.That(plan["AtlasOF_MasteryOfPain"], Is.EqualTo(1));
+            Assert.That(plan["AtlasOF_AugDex"], Is.GreaterThanOrEqualTo(2), "its prerequisite");
         }
+
+        // The real prices of Determination (1, 2, 3, 6, 10); everything else as in Cost.
+        private static int RealCost(string key, int level) => key switch
+        {
+            "AtlasOF_Determination" or "AtlasOF_DeterminationHybrid" => new[] { 1, 2, 3, 6, 10 }[level],
+            _ => Cost(key, level),
+        };
+
+        private static string[] Bought(Dictionary<string, int> available, int points) =>
+            Plan(available, Archetype.Melee, (int)eCharacterClass.Armsman, points, RealCost)
+                .Select(pair => pair.Key.Replace("AtlasOF_", "") + pair.Value).OrderBy(x => x).ToArray();
+
+        [Test]
+        public void TheMeleeBuildStartsWithTirelessDeterminationPurgeAndAvoidanceOfMagicInTheOwnersOrder()
+        {
+            var available = Catalog("Tireless", "Determination", PurgeReduced, "AvoidanceOfMagic", "AugCon", "AugDex");
+            Assert.That(Bought(available, 1), Is.EqualTo(new[] { "Tireless1" }));
+            Assert.That(Bought(available, 4), Is.EqualTo(new[] { "Determination2", "Tireless1" }), "1 + 3");
+            Assert.That(Bought(available, 8), Is.EqualTo(new[] { "Determination2", "PurgeReduced1", "Tireless1" }), "+ 4");
+            Assert.That(Bought(available, 12), Is.EqualTo(new[] { "AvoidanceOfMagic2", "Determination2", "PurgeReduced1", "Tireless1" }), "+ 1 + 3");
+            Assert.That(Bought(available, 15), Is.EqualTo(new[] { "AvoidanceOfMagic2", "Determination3", "PurgeReduced1", "Tireless1" }), "+ 3");
+            Assert.That(Bought(available, 21), Is.EqualTo(new[] { "AvoidanceOfMagic3", "Determination3", "PurgeReduced1", "Tireless1" }), "+ 6");
+            Assert.That(Bought(available, 22), Does.Contain("AugCon1"), "then the stats");
+        }
+
+        [Test]
+        public void AClassWithTheFullPurgeAndTheHybridDeterminationTakesThePurgeAfterAvoidanceOfMagicThree()
+        {
+            var available = Catalog("Tireless", "DeterminationHybrid", Purge, "AvoidanceOfMagic", "AugCon");
+            available["AtlasOF_DeterminationHybrid"] = 3;
+            Assert.That(Bought(available, 26), Is.EqualTo(new[] { "AvoidanceOfMagic3", "DeterminationHybrid3", "Tireless1" }),
+                "1 + 3 + 4 + 3 + 6 = 17; the Purge costs 10 and the plan waits for it");
+            Assert.That(Bought(available, 27), Is.EqualTo(new[] { "AvoidanceOfMagic3", "DeterminationHybrid3", "Purge1", "Tireless1" }));
+        }
+
+        [Test]
+        public void TheStatsGoToLevelThreeAndOnlyThenTheMasteries()
+        {
+            var available = Catalog("AugCon", "AugDex", "AugStr", "AugQui", "MasteryOfPain");
+            Assert.That(Bought(available, 40), Is.EqualTo(new[] { "AugCon3", "AugDex3", "AugQui3", "AugStr3" }), "4 stats x (1 + 3 + 6)");
+            Assert.That(Bought(available, 41), Does.Contain("MasteryOfPain1"));
+        }
+
+        [Test]
+        public void TheHealerBuildFollowsTheOwnersOrder()
+        {
+            var available = Catalog("AugAcuity", "Serenity", "MasteryOfHealing", Purge, "AugDex", "MasteryOfTheArt");
+            string[] Healer(int points) => Plan(available, Archetype.Healer, (int)eCharacterClass.Cleric, points, Cost)
+                .Select(pair => pair.Key.Replace("AtlasOF_", "") + pair.Value).OrderBy(x => x).ToArray();
+            Assert.That(Healer(6), Is.EqualTo(new[] { "AugAcuity2", "MasteryOfHealing1", "Serenity1" }), "4 + 1 + 1");
+            Assert.That(Healer(15), Is.EqualTo(new[] { "AugAcuity2", "MasteryOfHealing1", "Serenity1" }), "the Purge costs 10: the build waits for it");
+            Assert.That(Healer(16), Is.EqualTo(new[] { "AugAcuity2", "MasteryOfHealing1", "Purge1", "Serenity1" }));
+            Assert.That(Healer(29), Is.EqualTo(new[] { "AugAcuity3", "AugDex2", "MasteryOfHealing1", "Purge1", "Serenity2" }), "+ Serenity 2 (3), AugDex 2 (4), AugAcuity 3 (6)");
+            Assert.That(Healer(39), Does.Contain("MasteryOfTheArt3"));
+        }
+
+        [Test]
+        public void TheCasterBuildFollowsTheOwnersOrder()
+        {
+            var available = Catalog("AugAcuity", "Serenity", Purge, "MasteryOfTheArt", "WildPower", "AugDex", "MasteryOfMagery");
+            string[] Caster(int points) => Plan(available, Archetype.Caster, (int)eCharacterClass.Wizard, points, Cost)
+                .Select(pair => pair.Key.Replace("AtlasOF_", "") + pair.Value).OrderBy(x => x).ToArray();
+            Assert.That(Caster(5), Is.EqualTo(new[] { "AugAcuity2", "Serenity1" }), "4 + 1");
+            Assert.That(Caster(14), Is.EqualTo(new[] { "AugAcuity2", "Serenity1" }), "the Purge costs 10: the build waits for it");
+            Assert.That(Caster(15), Is.EqualTo(new[] { "AugAcuity2", "Purge1", "Serenity1" }));
+            Assert.That(Caster(25), Is.EqualTo(new[] { "AugAcuity3", "MasteryOfTheArt2", "Purge1", "Serenity1" }), "+ AugAcuity 3 (6), Mastery of the Art 2 (4)");
+            Assert.That(Caster(37), Is.EqualTo(new[] { "AugAcuity3", "AugDex2", "MasteryOfMagery2", "MasteryOfTheArt2", "Purge1", "Serenity1", "WildPower2" }),
+                "+ Wild Power 2 (4), AugDex 2 (4), Mastery of Magery 2 (4)");
+        }
+
+        [Test]
+        public void TheArcherBuildTakesTirelessAfterFalconsEyeAndAvoidanceOfMagicTwoAfterFalconsEyeTwo()
+        {
+            var available = Catalog("AugDex", "MasteryOfArchery", "FalconsEye", "Tireless", "AugQui", "Dodger", "AugCon", Purge, "AugStr",
+                "Toughness", "AvoidanceOfMagic");
+            string[] Archer(int points) => Plan(available, Archetype.Archer, (int)eCharacterClass.Scout, points, Cost)
+                .Select(pair => pair.Key.Replace("AtlasOF_", "") + pair.Value).OrderBy(x => x).ToArray();
+            Assert.That(Archer(13), Is.EqualTo(new[] { "AugDex3", "FalconsEye1", "MasteryOfArchery1", "Tireless1" }), "10 + 1 + 1 + 1");
+            Assert.That(Archer(29), Is.EqualTo(new[] { "AugCon1", "AugDex3", "AugQui2", "Dodger1", "FalconsEye1", "MasteryOfArchery1", "Purge1", "Tireless1" }),
+                "+ AugQui 2 (4), Dodger 1 (1), AugCon 1 (1), Purge (10)");
+            Assert.That(Archer(60), Does.Contain("AvoidanceOfMagic2").And.Contain("FalconsEye2"));
+        }
+
+        [Test]
+        public void SerenityNeedsAugAcuityTwoAndEtherealBondNeedsSerenityTwo()
+        {
+            Assert.That(Requirement("AtlasOF_Serenity", (int)eCharacterClass.Cleric), Is.EqualTo(("AtlasOF_AugAcuity", 2)));
+            Assert.That(Requirement("AtlasOF_EtherealBond", (int)eCharacterClass.Cleric), Is.EqualTo(("AtlasOF_Serenity", 2)));
+        }
+
+        [TestCase((int)eCharacterClass.Friar, Archetype.Healer)]
+        [TestCase((int)eCharacterClass.Warden, Archetype.Healer)]
+        [TestCase((int)eCharacterClass.Bard, Archetype.Healer)]
+        [TestCase((int)eCharacterClass.Armsman, Archetype.Melee)]
+        public void TheMeleeClassesWithHealLinesPlayTheHealersBuild(int classId, Archetype expected) =>
+            Assert.That(ArchetypeOf(Catalog("MasteryOfPain", "AugCon", "AugAcuity").Keys, classId), Is.EqualTo(expected));
 
         [TestCase(5, 0, ExpectedResult = 0)]
         [TestCase(20, 0, ExpectedResult = 1)]

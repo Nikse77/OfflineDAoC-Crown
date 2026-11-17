@@ -39,6 +39,8 @@ public static class AutonomousBotRealmAbilities
         "AtlasOF_MasteryOfTheArt" or "AtlasOF_MasteryOfConcentration" => (AugAcuity, 3),
         "AtlasOF_MasteryOfArms" => classId == (int)eCharacterClass.Friar ? (AugDex, 3) : (AugStr, 3),
         "AtlasOF_Dodger" or "AtlasOF_MasteryOfStealth" => (AugQui, 2),
+        "AtlasOF_Serenity" => (AugAcuity, 2),
+        "AtlasOF_EtherealBond" => ("AtlasOF_Serenity", 2),
         SecondWind or "AtlasOF_ArmorOfFaith" or "AtlasOF_AvoidPain" or "AtlasOF_BattleYell" => (AugCon, 3),
         IgnorePain or IgnorePainTank => (FirstAid, 2),
         _ => null,
@@ -54,32 +56,53 @@ public static class AutonomousBotRealmAbilities
     private static Step[] Build(params (string Key, int Level)[] steps) =>
         steps.Select(s => new Step(s.Key.StartsWith("AtlasOF_") ? s.Key : "AtlasOF_" + s.Key, s.Level)).ToArray();
 
-    private static readonly Step[] MeleeBuild = Build(("AugCon", 1), ("AugDex", 2), ("MasteryOfPain", 1), ("AugStr", 1),
-        ("MasteryOfBlocking", 1), ("MasteryOfParrying", 1), ("Toughness", 1), ("AugCon", 2), (PurgeReduced, 1), (Purge, 1),
-        ("AugStr", 3), ("MasteryOfArms", 1), ("AugCon", 3), (SecondWind, 1), ("MasteryOfPain", 2), ("Determination", 1),
-        ("DeterminationHybrid", 1), ("AugDex", 3), (FirstAid, 2), (IgnorePainTank, 1), (IgnorePain, 1),
-        ("Toughness", 2), ("MasteryOfBlocking", 2), ("MasteryOfParrying", 2), ("MasteryOfArms", 2), ("MasteryOfPain", 3),
-        ("AvoidanceOfMagic", 1), ("AugQui", 2), ("Dodger", 1), ("DualistsReflexes", 1));
+    /// <summary>Each key at level 1, then each at level 2, and so on up to the level: every ability moves up together.</summary>
+    private static IEnumerable<(string Key, int Level)> Together(int levels, params string[] keys) =>
+        Enumerable.Range(1, levels).SelectMany(level => keys.Select(key => (key, level)));
 
-    private static readonly Step[] CasterBuild = Build(("AugAcuity", 2), ("MasteryOfMagery", 1), ("AugCon", 1),
-        ("WildPower", 1), ("Serenity", 1), ("AugDex", 1), ("MasteryOfTheArcane", 1), (PurgeReduced, 1), (Purge, 1),
-        ("AugAcuity", 3), ("MasteryOfMagery", 2), ("Toughness", 1), ("EtherealBond", 1), ("WildMinion", 1),
-        ("AvoidanceOfMagic", 1), (FirstAid, 1), ("Determination", 1), ("AugCon", 2), ("MasteryOfMagery", 3),
-        ("WildPower", 2), ("AugAcuity", 4), ("MasteryOfTheArcane", 2), ("WildArcana", 1));
+    // Owner 2026-11-17: Tireless, Determination 2, the reduced Purge, Avoidance of Magic 2, Determination 3, Avoidance of Magic 3,
+    // the full Purge (a class has one of the two; Redundant skips the other), then the stats, then the masteries; whatever is left
+    // is bought cheapest first. Determination and its Hybrid variant are the same step (a class has one of them). The stats go to
+    // level 3: that meets every mastery's prerequisite (AugDex 2, AugStr 3).
+    private static readonly Step[] MeleeBuild = Build(new (string Key, int Level)[]
+        {
+            ("Tireless", 1), ("Determination", 2), ("DeterminationHybrid", 2), (PurgeReduced, 1), ("AvoidanceOfMagic", 2),
+            ("Determination", 3), ("DeterminationHybrid", 3), ("AvoidanceOfMagic", 3), (Purge, 1),
+        }
+        .Concat(Together(3, "AugCon", "AugDex", "AugStr", "AugQui"))
+        .Concat(Together(5, "MasteryOfPain", "MasteryOfArms", "MasteryOfParrying", "MasteryOfBlocking"))
+        .ToArray());
 
-    private static readonly Step[] HealerBuild = Build(("AugAcuity", 2), ("MasteryOfHealing", 1), ("WildHealing", 1),
-        ("AugCon", 1), ("Serenity", 1), (PurgeReduced, 1), (Purge, 1), ("AugDex", 1), ("AugAcuity", 3),
-        ("MasteryOfHealing", 2), ("Toughness", 1), ("EtherealBond", 1), ("WildHealing", 2), ("AvoidanceOfMagic", 1),
-        ("AugCon", 2), (FirstAid, 1), ("Determination", 1), ("DeterminationHybrid", 1), ("MasteryOfHealing", 3),
-        ("AugAcuity", 4), ("WildPower", 1), ("MasteryOfMagery", 1));
+    // Owner 2026-11-17: AugAcuity 2, Serenity 1, the Purge, AugAcuity 3, Mastery of the Art 2, Wild Power 2, AugDex 2, Mastery of Magery 2;
+    // the rest is the author's choice: hit points and magic resistance, power (Serenity 2, Ethereal Bond), the pets' critical (Wild
+    // Minion), the buffs, the duration spells' critical, then higher levels. No class of this build has Determination.
+    private static readonly Step[] CasterBuild = Build(("AugAcuity", 2), ("Serenity", 1), (PurgeReduced, 1), (Purge, 1),
+        ("AugAcuity", 3), ("MasteryOfTheArt", 2), ("WildPower", 2), ("AugDex", 2), ("MasteryOfMagery", 2),
+        ("AugCon", 1), ("Toughness", 1), ("AvoidanceOfMagic", 2), ("Serenity", 2), ("EtherealBond", 1), ("WildMinion", 1),
+        ("MasteryOfTheArcane", 1), ("WildArcana", 1), ("AugAcuity", 4), ("MasteryOfMagery", 3), ("MasteryOfTheArt", 3),
+        ("WildPower", 3), ("AugCon", 2), ("Tireless", 1), (FirstAid, 1), ("AugAcuity", 5), ("MasteryOfMagery", 4),
+        ("MasteryOfTheArt", 4), ("WildPower", 4), ("MasteryOfMagery", 5), ("MasteryOfTheArt", 5), ("WildPower", 5));
 
-    private static readonly Step[] ArcherBuild = Build(("AugDex", 3), ("MasteryOfArchery", 1), ("FalconsEye", 1),
+    // Owner 2026-11-17: AugAcuity 2, Serenity 1, Mastery of Healing 1, the Purge, Serenity 2, AugDex 2, AugAcuity 3, Mastery of the Art 3;
+    // the rest is the author's choice: the heals first (Mastery of Healing, Wild Healing), hit points and magic resistance, power
+    // (Ethereal Bond), the buffs (Mastery of the Arcane), then higher levels. No class of this build has Determination.
+    private static readonly Step[] HealerBuild = Build(("AugAcuity", 2), ("Serenity", 1), ("MasteryOfHealing", 1),
+        (PurgeReduced, 1), (Purge, 1), ("Serenity", 2), ("AugDex", 2), ("AugAcuity", 3), ("MasteryOfTheArt", 3),
+        ("MasteryOfHealing", 2), ("WildHealing", 1), ("AugCon", 1), ("Toughness", 1), ("AvoidanceOfMagic", 2), ("EtherealBond", 1),
+        ("MasteryOfTheArcane", 1), ("AugAcuity", 4), ("MasteryOfHealing", 3), ("WildHealing", 2), ("AugCon", 2), ("Tireless", 1),
+        ("Serenity", 3), ("MasteryOfHealing", 4), ("WildHealing", 3), ("AugAcuity", 5), ("MasteryOfHealing", 5));
+
+    // Owner 2026-11-17: the earlier build kept, with Tireless 1 after Falcon's Eye 1 and Avoidance of Magic 2 after Falcon's Eye 2;
+    // no archer has Determination.
+    private static readonly Step[] ArcherBuild = Build(("AugDex", 3), ("MasteryOfArchery", 1), ("FalconsEye", 1), ("Tireless", 1),
         ("AugQui", 2), ("Dodger", 1), ("AugCon", 1), (PurgeReduced, 1), (Purge, 1), ("AugStr", 1),
-        ("MasteryOfArchery", 2), ("Toughness", 1), ("FalconsEye", 2), ("AugCon", 3), (SecondWind, 1),
-        ("MasteryOfPain", 1), ("MasteryOfArchery", 3), ("AvoidanceOfMagic", 1), ("Determination", 1));
+        ("MasteryOfArchery", 2), ("Toughness", 1), ("FalconsEye", 2), ("AvoidanceOfMagic", 2), ("AugCon", 3), (SecondWind, 1),
+        ("MasteryOfArchery", 3), ("MasteryOfPain", 1));
 
-    public static Archetype ArchetypeOf(ICollection<string> available)
+    public static Archetype ArchetypeOf(ICollection<string> available, int classId)
     {
+        // Owner 2026-11-17: the classes with heal lines that fight in melee play the healer's build.
+        if (classId is (int)eCharacterClass.Friar or (int)eCharacterClass.Warden or (int)eCharacterClass.Bard) return Archetype.Healer;
         if (available.Contains("AtlasOF_MasteryOfArchery")) return Archetype.Archer;
         bool melee = available.Contains("AtlasOF_MasteryOfPain") || available.Contains("AtlasOF_MasteryOfParrying");
         if (!melee && (available.Contains("AtlasOF_MasteryOfHealing") || available.Contains("AtlasOF_WildHealing"))) return Archetype.Healer;
@@ -166,7 +189,7 @@ public static class AutonomousBotRealmAbilities
             .Where(ra => ra is not RR5RealmAbility && (ra is not TimedRealmAbility || UsableActives.Contains(ra.KeyName)))
             .GroupBy(ra => ra.KeyName).ToDictionary(g => g.Key, g => g.First());
         var available = byKey.ToDictionary(pair => pair.Key, pair => pair.Value.MaxLevel);
-        return new Catalog(byKey, available, ArchetypeOf(available.Keys));
+        return new Catalog(byKey, available, ArchetypeOf(available.Keys, id));
     });
 
     private static int ClassOf(GameBot bot) => bot.CharacterClass?.ID ?? bot.ClassId;
