@@ -39,3 +39,6 @@
 
 # Local agent plans and notes
 .hermes/
+
+# Backups written by the DB scripts (never committed)
+tools/claude-version/*.backup.json

@@ -4526,7 +4526,9 @@ namespace DOL.GS
                 {
                     if (value > oldLevel)
                     {
+                        short[] statsBefore = SnapshotBaseStats();
                         OnLevelUp(oldLevel);
+                        EnsureLevelStatPoints(oldLevel, statsBefore);
                         Notify(GamePlayerEvent.LevelUp, this);
                     }
                     else
@@ -4535,6 +4537,32 @@ namespace DOL.GS
                         Out.SendLevelUpSound();
                     }
                 }
+            }
+        }
+
+        private short[] SnapshotBaseStats()
+        {
+            var stats = new short[eStat._Last - eStat._First + 1];
+            for (eStat stat = eStat._First; stat <= eStat._Last; stat++)
+                stats[stat - eStat._First] = (short)GetBaseStat(stat);
+            return stats;
+        }
+
+        /// <summary>
+        /// Owner 2026-11-17: whatever the road of the level raise (the XP, the trainer, /level50, /setlevel, a GM command), the attribute
+        /// points of the levels passed are given: a stat that rose by less than the levels are due gets the difference.
+        /// </summary>
+        private void EnsureLevelStatPoints(int previousLevel, short[] statsBefore)
+        {
+            ICharacterClass characterClass = CharacterClass;
+            if (characterClass == null) return;
+            foreach (var (stat, due) in PlayerLevelStats.Gains(previousLevel, Level, characterClass.PrimaryStat,
+                         characterClass.SecondaryStat, characterClass.TertiaryStat))
+            {
+                int missing = PlayerLevelStats.Missing(due, GetBaseStat(stat) - statsBefore[stat - eStat._First]);
+                if (missing == 0) continue;
+                ChangeBaseStat(stat, (short)missing);
+                log.Warn($"PLAYER_LEVEL_STATS_REPAIRED player={Name} class={characterClass.ID} {stat}=+{missing} levels={previousLevel}->{Level}");
             }
         }
 
