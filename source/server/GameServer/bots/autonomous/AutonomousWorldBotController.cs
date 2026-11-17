@@ -2284,8 +2284,12 @@ namespace DOL.GS
                 enemy = null;
             if (enemy != null)
             {
-                bot.StopMovingOnPath();
-                bot.StopMoving();
+                // A support healer on its way to its place in the party keeps walking (BotBrain.PerformStationSupport).
+                if (!brain.WalkingToStation)
+                {
+                    bot.StopMovingOnPath();
+                    bot.StopMoving();
+                }
                 bot.TargetObject = enemy;
                 AutonomousBotGroupCoordinator.MarkCombatObserved(bot.Group);
                 brain.AddToAggroList(enemy, Math.Max(100, enemy.EffectiveLevel * 12));

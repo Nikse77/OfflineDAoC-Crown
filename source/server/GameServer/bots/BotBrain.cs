@@ -3148,7 +3148,8 @@ namespace DOL.AI.Brain
                     }
                 }
 
-                _brain.CheckSpells(eCheckSpellType.Defensive);
+                if (!_brain.CheckSpells(eCheckSpellType.Defensive))
+                    _brain.TopUpQuietParty();
             }
         }
 
@@ -4117,6 +4118,11 @@ namespace DOL.AI.Brain
         {
             if (CompanionFollowPolicy.SendsDruidPet(BotBody))
                 TryCommandCompanionDruidPet(CalculateNextAttackTarget());
+            if (UsesHealerStation)
+            {
+                PerformStationSupport();
+                return;
+            }
             HoldSupportCombat();
             if (!CheckHeals() && !TryPvpCrowdControl() && !TryPveAddControl() && !TryGroupCelerity())
                 CheckSpells(eCheckSpellType.Defensive);
@@ -5377,7 +5383,8 @@ namespace DOL.AI.Brain
         /// </summary>
         public static bool HasHealOrMezzCure(bool canCastHealSpells, bool hasMezzCure) => canCastHealSpells || hasMezzCure;
 
-        public bool CheckHeals()
+        /// <param name="topUp">Owner 2026-11-17: a support healer standing with a quiet party heals everyone below 99% (not 65%).</param>
+        public bool CheckHeals(bool topUp = false)
         {
             const byte ManaThreshold = 90;
             const long CureDelay = 5000;
@@ -5386,10 +5393,12 @@ namespace DOL.AI.Brain
                 return false;
 
             AlreadyCheckedHeals = true;
+            int needsHealBelow = topUp ? BotHealerStation.TopUpBelowPercent : 65;
+            int hurtBelow = topUp ? BotHealerStation.TopUpBelowPercent : 90;
 
             // The first heal after someone gets hurt waits a moment (BotReactionDelay.Heal); a resurrection does not.
-            bool hurt = Body.HealthPercent < 90 || Body.Group is Group hurtGroup && hurtGroup.GetMembersInTheGroup()
-                .Any(member => member.IsAlive && member.HealthPercent < 90 && InSupportReach(member));
+            bool hurt = Body.HealthPercent < hurtBelow || Body.Group is Group hurtGroup && hurtGroup.GetMembersInTheGroup()
+                .Any(member => member.IsAlive && member.HealthPercent < hurtBelow && InSupportReach(member));
             if (!hurt)
                 _reactionHurtSeen = false;
             else if (!_reactionHurtSeen)
@@ -5412,7 +5421,7 @@ namespace DOL.AI.Brain
             bool canCastInstantHeal = CheckHealSpell(BotBody.HealInstant);
             bool canCastInstantGroupHeal = CheckHealSpell(BotBody.HealInstantGroup);
 
-            if (BotBody.IsBeingInterruptedByOther && !canCastInstantHeal && !canCastInstantGroupHeal)
+            if ((BotBody.IsBeingInterruptedByOther || _healsInstantOnly) && !canCastInstantHeal && !canCastInstantGroupHeal)
                 return false;
 
             bool isCastingHeal = BotBody.IsCasting && BotBody.castingComponent.SpellHandler.Spell.IsHealing &&
@@ -5443,7 +5452,7 @@ namespace DOL.AI.Brain
                     {
                         amountToHeal += deficit;
 
-                        if (member.HealthPercent < 65)
+                        if (member.HealthPercent < needsHealBelow)
                         {
                             numNeedHealing++;
 
