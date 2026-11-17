@@ -2,6 +2,13 @@
 
 This guide is for people (and AI assistants) who change the code.
 
+## The most important rule: PvE changes never touch the RvR
+
+A change made for a PvE situation (leveling groups, camps, pulls, level windows, solo grinding) must never change how the bots
+behave in RvR (owner 2026-11-17). Many paths are shared: the camp planner (`SelectCamp`) serves every dynamic group, RvR parties
+included. Gate the PvE rule on the objective, keep the RvR branch exactly as it was in its own function, and pin the old RvR result
+with a test (`UT_AutonomousGroupTargetPolicy` does it for the level windows). The full rule is in [AGENTS.md](../AGENTS.md).
+
 ## Layout
 
 | Where | What |

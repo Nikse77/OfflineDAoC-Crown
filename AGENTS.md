@@ -49,6 +49,12 @@ In a playable folder:
   - Darkness Falls is open to solo bots
 - **Tell bot types apart.** Real players, companion bots and autonomous gamebots are different.
   Check which one a change affects.
+- **PvE changes never touch the RvR (owner 2026-11-17, the most important rule).** Any change made for a PvE situation (leveling
+  groups, camps, pulls, level windows, solo grinding) must NEVER alter how the bots behave in RvR (frontier, battlegrounds,
+  sieges, relic duty, the level 50 parties). Many paths are shared (the camp planner `SelectCamp` serves every dynamic group, RvR
+  included): gate the new rule on the objective (`eAutonomousObjectiveKind.GroupPve` and the solo PvE ones), keep the RvR branch
+  exactly as it was in its own function, and prove it (`git diff` shows no old RvR line removed, a test pins the old RvR result).
+  Say in the report which paths a change reaches. If it cannot avoid reaching the RvR, ask first.
 - **Don't start, stop or deploy without permission.**
   - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
     its first step is stopping the server, and it ends with the start (unless "non avviare") and the push.

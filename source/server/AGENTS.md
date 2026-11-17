@@ -4,6 +4,14 @@ This file provides guidance for AI coding agents working in the server folder (`
 gameplay rules, the protection of player data, no push until the owner says so) are in the root [AGENTS.md](../../AGENTS.md):
 read it first.
 
+## PvE changes never touch the RvR
+
+The owner's most important rule (2026-11-17): a change made for a PvE situation must NEVER alter the behavior of the bots in RvR.
+Before touching a shared path (`AutonomousWorldBotController.SelectCamp`, the group coordinator, `BotBrain`, the policies), find out
+who else goes through it (a "dynamic" or "shared" group is not only a PvE group). Gate the PvE rule on the objective, put it in its
+own function, leave the RvR branch as it was, and add a test that pins the old RvR result (see `UT_AutonomousGroupTargetPolicy`:
+`SelectFixedEightManLevel` is the RvR window, `SelectPveGroupLevel` the PvE one). Full text in the root [AGENTS.md](../../AGENTS.md).
+
 ## Project Overview
 
 The server of Offline DAoC Crown: a .NET 10 Dark Age of Camelot server emulator for one player, with autonomous gamebots and
