@@ -4,68 +4,34 @@ using NUnit.Framework;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// Owner 2026-11-02: "i raduni in altre frontiere devono SEMPRE passare dai portali". A frontier merchant sells
-    /// the necklaces of its realm's frontier plus the home one, so the medallion of a third frontier is nowhere on
-    /// sale where the party stands and the crossing is two passages, home first. In the played world the stock is:
-    /// Gwulla in Emain (200) carries home_necklace only, Gwulla in Odin (100) carries emain and hadrian, Sall Fadri
-    /// in Hadrian (1) carries emain and odin.
+    /// Owner 2026-11-17: a change of frontier is always one passage. In a foreign frontier the realm's medallion merchant sells the
+    /// home medallion and the one of the third frontier (the stock is chosen by realm and region), so nobody goes home first.
     /// </summary>
     [TestFixture]
     public class UT_FrontierPassageHops
     {
-        [Test]
-        public void EachRealmHasItsOwnFrontierAsTheMedallionHome()
-        {
-            Assert.That(AutonomousFrontierTransport.HomeFrontier(eRealm.Albion), Is.EqualTo(1));
-            Assert.That(AutonomousFrontierTransport.HomeFrontier(eRealm.Midgard), Is.EqualTo(100));
-            Assert.That(AutonomousFrontierTransport.HomeFrontier(eRealm.Hibernia), Is.EqualTo(200));
-            Assert.That(AutonomousFrontierTransport.HomeFrontier(eRealm.None), Is.EqualTo(0));
-        }
+        [TestCase(eRealm.Albion, 100, "OFMerchant_Alb_HomeMid")] [TestCase(eRealm.Albion, 200, "OFMerchant_Alb_HomeHib")]
+        [TestCase(eRealm.Midgard, 1, "OFMerchant_Mid_HomeAlb")] [TestCase(eRealm.Midgard, 200, "OFMerchant_Mid_HomeHib")]
+        [TestCase(eRealm.Hibernia, 1, "OFMerchant_Hib_HomeAlb")] [TestCase(eRealm.Hibernia, 100, "OFMerchant_Hib_HomeMid")]
+        public void EachForeignFrontierHasItsOwnMedallionStockForTheThirdFrontier(eRealm realm, int region, string stock) =>
+            Assert.That(FrontierSupplyMerchantPolicy.MedallionStock(realm, (ushort)region), Is.EqualTo(stock));
 
-        [Test]
-        public void AMidgardPartyInEmainReachesHadriansWallThroughItsOwnFrontierFirst()
+        [TestCase(eRealm.Albion, 100, "home_necklace", "emain_necklace")]
+        [TestCase(eRealm.Albion, 200, "home_necklace", "odin_necklace")]
+        [TestCase(eRealm.Midgard, 1, "home_necklace", "emain_necklace")]
+        [TestCase(eRealm.Midgard, 200, "home_necklace", "hadrian_necklace")]
+        [TestCase(eRealm.Hibernia, 1, "home_necklace", "odin_necklace")]
+        [TestCase(eRealm.Hibernia, 100, "home_necklace", "hadrian_necklace")]
+        public void TheDestinationsOfAForeignFrontierAreTheHomeAndTheThirdFrontier(eRealm realm, int region, string home, string third)
         {
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 200, 1), Is.True);
-        }
-
-        [Test]
-        public void ATargetThatIsTheRealmsOwnFrontierNeedsNoExtraHop()
-        {
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 200, 100), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Albion, 200, 1), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Hibernia, 1, 200), Is.False);
-        }
-
-        [Test]
-        public void StandingInItsOwnFrontierTheMerchantOnTheSpotSellsEveryOtherFrontier()
-        {
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 100, 1), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 100, 200), Is.False);
-        }
-
-        [Test]
-        public void AnAlbionPartyInEmainAlsoGoesHomeFirstBecauseItsVendorSellsOnlyTheHomeNecklace()
-        {
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Albion, 200, 100), Is.True);
-        }
-
-        [Test]
-        public void ALeaderBoundForAThirdFrontierAnchorsTheHomeHopOnlyNotTheTarget()
-        {
-            // Emain to Hadrian for a Midgard party without the Hadrian ticket: no anchor in region 1, the home hop writes it.
-            Assert.That(AutonomousFrontierTransport.AnchorsTheTargetNow(eRealm.Midgard, 200, 1, false), Is.False);
-            Assert.That(AutonomousFrontierTransport.AnchorsTheTargetNow(eRealm.Midgard, 200, 100, false), Is.True);
-            Assert.That(AutonomousFrontierTransport.AnchorsTheTargetNow(eRealm.Midgard, 200, 1, true), Is.True);
-            Assert.That(AutonomousFrontierTransport.AnchorsTheTargetNow(eRealm.Midgard, 100, 1, false), Is.True);
-        }
-
-        [Test]
-        public void TheSameRegionAndRegionsOutsideTheFrontierNeverAskForAHop()
-        {
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 200, 200), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 200, 10), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.Midgard, 250, 1), Is.False);
-            Assert.That(AutonomousFrontierTransport.NeedsHomeHop(eRealm.None, 200, 1), Is.False);
+            var homePassage = AutonomousFrontierTransport.Destination(realm, (ushort)(realm switch
+            {
+                eRealm.Albion => 1, eRealm.Midgard => 100, _ => 200,
+            }));
+            Assert.That(homePassage.Medallion, Is.EqualTo(home));
+            ushort thirdRegion = (ushort)(third switch { "emain_necklace" => 200, "odin_necklace" => 100, _ => 1 });
+            Assert.That(thirdRegion, Is.Not.EqualTo(region));
+            Assert.That(AutonomousFrontierTransport.Destination(realm, thirdRegion).Medallion, Is.EqualTo(third));
         }
     }
 }

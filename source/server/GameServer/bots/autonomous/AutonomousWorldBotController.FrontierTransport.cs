@@ -53,9 +53,6 @@ public sealed partial class AutonomousWorldBotController
             home, passage.Location.X, passage.Location.Y, passage.Location.Z, bot.Level, false, true));
     }
 
-    /// <summary>Beyond this distance from the medallion merchant a bot enters the frontier on foot through its own border keep.</summary>
-    private const int FrontierMedallionReach = 20_000;
-
     private bool TryFrontierTransport(GameBot bot, CampDestination destination)
     {
         if (bot.CurrentRegionID == destination.RegionId || bot.CurrentRegionID is not (1 or 100 or 200) ||
@@ -71,9 +68,7 @@ public sealed partial class AutonomousWorldBotController
         // rewrite put the phase back to "Leader staging", which is the one phase where a member may cross alone: eight
         // bots queueing at the porter one at a time and never assembling. A follower that crosses still uses the anchor;
         // it just does not choose it.
-        if (bot.Group != null && bot.Group.LivingLeader == bot &&
-            AutonomousFrontierTransport.AnchorsTheTargetNow(bot.Realm, bot.CurrentRegionID, destination.RegionId,
-                AutonomousFrontierTransport.Ticket(bot, passage) != null))
+        if (bot.Group != null && bot.Group.LivingLeader == bot)
         {
             // Owner 2026-11-02: "dopo il salto a volte vedo che i gruppi si radunano dentro al mure del keep". A home
             // keep's passage pad sits inside its walls, so the shared anchor goes to the gate front instead - the same
@@ -119,19 +114,7 @@ public sealed partial class AutonomousWorldBotController
                 _medallionMerchant = _frontierPorter.GetNPCsInRadius(3000).OfType<GameMerchant>()
                     .Where(npc => (npc.Realm==bot.Realm || npc.Realm==eRealm.None) && npc.TradeItems?.GetAllItems().Values.OfType<DbItemTemplate>().Any(item=>item.Id_nb==passage.Medallion)==true)
                     .OrderBy(_frontierPorter.GetDistanceTo).FirstOrDefault();
-            if (_medallionMerchant == null) return TryHomeFrontierDetour(bot, destination, "no-medallion-merchant");
-            // Each realm sells frontier medallions only at its first border keep (Druim Ligen, Castle Sauvage, Svasud
-            // Faste). A bot staged at the other border keep walked into the frontier through that keep's gate, as players do,
-            // instead of crossing the realm for a medallion (run 24: Hibernians at Druim Cain stood still for 15 minutes
-            // "collecting a frontier medallion" 110,000 units from Araisa).
-            // Owner 2026-11-03: since every change of frontier goes through the teleporter there is no walk-in left, and a
-            // bot more than FrontierMedallionReach from the merchant simply stood at "Waiting at the frontier teleporter" for
-            // good (30 refusals in 25 minutes, merchants 40,000 to 58,000 units away). The only way is on foot to the
-            // realm's border keep, in an enemy frontier or in its own, so the limit now yields only to the home hop of a
-            // third frontier (NeedsHomeHop); otherwise the bot walks to the merchant by the porter.
-            if (bot.GetDistanceTo(_medallionMerchant) > FrontierMedallionReach &&
-                AutonomousFrontierTransport.NeedsHomeHop(bot.Realm, bot.CurrentRegionID, destination.RegionId))
-                return TryHomeFrontierDetour(bot, destination, "merchant-too-far");
+            if (_medallionMerchant == null) return RefuseFrontierTransport(bot, destination, "no-medallion-merchant");
             // A ride (town teleporter or horse route) when clearly faster than walking to the merchant.
             if (TryBeginFasterStableRoute(bot, new(_medallionMerchant.X, _medallionMerchant.Y, _medallionMerchant.Z), _medallionMerchant.Name))
                 return true;
@@ -272,16 +255,5 @@ public sealed partial class AutonomousWorldBotController
             fighting ? "A member of the party is fighting; holding the walk to the frontier teleporter"
                      : "Holding the walk to the frontier teleporter until every living bot is back in formation");
         return true;
-    }
-
-    private bool TryHomeFrontierDetour(GameBot bot, CampDestination destination, string cause)
-    {
-        if (!AutonomousFrontierTransport.NeedsHomeHop(bot.Realm, bot.CurrentRegionID, destination.RegionId))
-            return RefuseFrontierTransport(bot, destination, cause + "+no-home-hop");
-        AutonomousFrontierTransport.Passage home =
-            AutonomousFrontierTransport.Destination(bot.Realm, AutonomousFrontierTransport.HomeFrontier(bot.Realm));
-        if (home == null) return RefuseFrontierTransport(bot, destination, cause + "+no-home-passage");
-        return TryFrontierTransport(bot, new("frontier-passage", home.Location.Name, "frontier",
-            home.Region, home.Location.X, home.Location.Y, home.Location.Z, bot.Level, false, true));
     }
 }
