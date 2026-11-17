@@ -2175,9 +2175,7 @@ namespace DOL.AI.Brain
                 .Where(spell => BotMaintenancePulsePolicy.CanMaintain(spell, maintenancePulse))
                 .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || holdsSpeed)
                 .Where(spell => !leaderMoving || spell.SpellType == eSpellType.SpeedEnhancement)
-                .OrderByDescending(spell => BotBuffRules.CastsFirst(bot.CharacterClass, spell))
-                .ThenByDescending(spell => spell.SpellType == eSpellType.SpeedEnhancement && holdsSpeed)
-                .ThenByDescending(BotBuffRules.IsOwnDexterityBuff)
+                .OrderBy(spell => BotBuffRules.CastingStep(bot.CharacterClass, spell, holdsSpeed, LivingHasEffect(bot, spell)))
                 .ThenByDescending(spell => spell.Value)
                 .ThenByDescending(spell => spell.Level);
 
@@ -5156,7 +5154,7 @@ namespace DOL.AI.Brain
             (Spell spell, GameLiving target) spellToCast = first.spell != null ? first
                 : BotBody.IsEndgameCompanion
                 ? spellsToCast.OrderByDescending(entry => entry.Item1.Level).ThenByDescending(entry => entry.Item1.ID).First()
-                : spellsToCast[Util.Random(spellsToCast.Count - 1)];
+                : PickByBuffStep(spellsToCast);
             Body.TargetObject = spellToCast.target;
             bool cast = CastCoordinatedBuff(spellToCast.spell);
 
@@ -5182,6 +5180,16 @@ namespace DOL.AI.Brain
                 target = FindTargetForDefensiveSpell(spell);
                 return target != null;
             }
+        }
+
+        /// <summary>The spell of the lowest buff step (BotBuffRules.CastingStep); one at random among the spells of that step.</summary>
+        private (Spell spell, GameLiving target) PickByBuffStep(List<(Spell, GameLiving)> candidates)
+        {
+            var steps = candidates.Select(entry => (entry,
+                step: BotBuffRules.CastingStep(BotBody.CharacterClass, entry.Item1, false, LivingHasEffect(Body, entry.Item1)))).ToList();
+            int best = steps.Min(item => item.step);
+            var chosen = steps.Where(item => item.step == best).Select(item => item.entry).ToList();
+            return chosen[Util.Random(chosen.Count - 1)];
         }
 
         protected virtual GameLiving FindTargetForDefensiveSpell(Spell spell)

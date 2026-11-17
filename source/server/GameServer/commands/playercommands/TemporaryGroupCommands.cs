@@ -140,14 +140,13 @@ namespace DOL.GS.Commands
 
             // A class can be clicked repeatedly and other classes can be added
             // without typing /spawn again. Reassert the invisible conversation
-            // target and reopen the same popup because this client closes an
-            // NPC speech choice after the link is clicked.
+            // target. The popup is not sent again (owner 2026-11-17: the client
+            // keeps the window open, and each click rewrote the whole menu).
             if (!_closed && _owner.ObjectState is eObjectState.Active &&
                 _owner.CurrentRegion == CurrentRegion)
             {
                 _owner.TargetObject = this;
                 _owner.Out.SendChangeTarget(this);
-                _owner.Out.SendMessage(MenuText(), eChatType.CT_Say, eChatLoc.CL_PopupWindow);
             }
             return true;
         }
