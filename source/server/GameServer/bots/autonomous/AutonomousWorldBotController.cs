@@ -2321,8 +2321,12 @@ namespace DOL.GS
             }
 
             // Owner 2026-11-17: a patrol leader that has stopped waits for its party's buffs before it goes on.
-            if (!battleActive && dynamicWarband && _groupDirective.Leader == bot && HoldForBuffsAtStop(bot, "patrol"))
-                return true;
+            // A battle ends the wait (logs 2026-11-17: it stayed open through fights of up to 223 s).
+            if (dynamicWarband && _groupDirective.Leader == bot)
+            {
+                if (battleActive) EndBuffHold(bot);
+                else if (HoldForBuffsAtStop(bot, "patrol")) return true;
+            }
 
             // The leader owns navigation and the single siege operator role.
             // Followers fight independently above, otherwise they keep the

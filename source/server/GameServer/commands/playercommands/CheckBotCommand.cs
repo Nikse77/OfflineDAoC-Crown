@@ -36,7 +36,9 @@ namespace DOL.GS.Commands
                 }
             }
 
-            client.Out.SendCustomTextWindow($"[{bot.Name} check]", AutonomousBotCheck.Describe(bot));
+            var lines = AutonomousBotCheck.Describe(bot);
+            client.Out.SendCustomTextWindow($"[{bot.Name} check]", lines);
+            AutonomousBotCheckHistory.Record(client, bot, lines);
         }
     }
 }

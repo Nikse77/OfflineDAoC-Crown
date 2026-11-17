@@ -12,6 +12,13 @@ namespace DOL.GS
             else if (_standingSinceTick == 0) _standingSinceTick = GameLoop.GameLoopTime;
         }
 
+        private void EndBuffHold(GameBot bot)
+        {
+            if (!_holdingForBuffs) return;
+            _holdingForBuffs = false;
+            AutonomousBotGroupCoordinator.EndTravelBuffHold(bot);
+        }
+
         /// <summary>
         /// Owner 2026-11-17: the leader of an RvR party on patrol or on the march that has stopped, for whatever reason, waits for its
         /// party's buffs before it goes on (AutonomousBotGroupCoordinator.HoldForBuffsAtStop). True while it stays where it is. The leader's
@@ -22,11 +29,7 @@ namespace DOL.GS
             if (_standingSinceTick == 0 || bot.Group?.LivingLeader != bot || bot.InCombat || bot.IsAttacking ||
                 !AutonomousBotGroupCoordinator.HoldForBuffsAtStop(bot, GameLoop.GameLoopTime - _standingSinceTick, where))
             {
-                if (_holdingForBuffs)
-                {
-                    _holdingForBuffs = false;
-                    AutonomousBotGroupCoordinator.EndTravelBuffHold(bot);
-                }
+                EndBuffHold(bot);
                 return false;
             }
             _holdingForBuffs = true;
