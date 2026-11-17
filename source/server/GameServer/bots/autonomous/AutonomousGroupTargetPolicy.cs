@@ -42,6 +42,59 @@ namespace DOL.GS
             return best > 0 ? best : lowest == int.MaxValue ? 0 : lowest;
         }
 
+        /// <summary>Up to this average level a group fights monsters of its own level (owner 2026-11-17).</summary>
+        public const int RampStartLevel = 10;
+
+        /// <summary>From this average level the group's window is the full one: +3 up to +bonus.</summary>
+        public const int RampEndLevel = 30;
+
+        /// <summary>0 up to <see cref="RampStartLevel"/>, rising evenly to 1 at <see cref="RampEndLevel"/>.</summary>
+        public static double RampFactor(int averageLevel) =>
+            Math.Clamp((averageLevel - RampStartLevel) / (double)(RampEndLevel - RampStartLevel), 0, 1);
+
+        /// <summary>
+        /// Owner 2026-11-17: the levels of the monsters a group of this average level may take, relative to its average. Up to level 10
+        /// the monsters have the group's own level, then the difference grows evenly to the full window at level 30 (minimum
+        /// +3, maximum +the rolled bonus, 3 to 10). 0.5 rounds up.
+        /// </summary>
+        public static (int Minimum, int Maximum) LevelWindow(int averageLevel, int rolledBonus)
+        {
+            double factor = RampFactor(averageLevel);
+            int minimum = averageLevel + (int)Math.Round(3 * factor, MidpointRounding.AwayFromZero);
+            int maximum = averageLevel + (int)Math.Round(Math.Clamp(rolledBonus, 3, 10) * factor, MidpointRounding.AwayFromZero);
+            return (minimum, Math.Max(minimum, maximum));
+        }
+
+        /// <summary>
+        /// A monster level that can be a PvE group's target: inside the window, or one level above it (taken only when nothing
+        /// of the window exists, see <see cref="SelectPveGroupLevel"/>).
+        /// </summary>
+        public static bool IsInWindowOrOneAbove(int level, int averageLevel, int rolledBonus)
+        {
+            (int minimum, int maximum) = LevelWindow(averageLevel, rolledBonus);
+            return level >= minimum && level <= maximum + 1;
+        }
+
+        /// <summary>
+        /// For a PvE group only (owner 2026-11-17): the highest level inside the window; with none, the level one above the window;
+        /// with none either, 0. The RvR groups keep <see cref="SelectFixedEightManLevel"/>, unchanged.
+        /// </summary>
+        public static int SelectPveGroupLevel(IEnumerable<int> levels, int averageLevel, int rolledBonus)
+        {
+            (int minimum, int maximum) = LevelWindow(averageLevel, rolledBonus);
+            int best = 0;
+            bool oneAbove = false;
+            foreach (int level in levels ?? Array.Empty<int>())
+            {
+                if (level >= minimum && level <= maximum)
+                    best = Math.Max(best, level);
+                else if (level == maximum + 1)
+                    oneAbove = true;
+            }
+            return best > 0 ? best : oneAbove ? maximum + 1 : 0;
+        }
+
+        /// <summary>The window of the groups that are not PvE ones (the RvR parties): +3 up to +bonus (3 to 10), as it always was.</summary>
         public static int SelectFixedEightManLevel(IEnumerable<int> levels, int averageLevel, int rolledBonus)
         {
             int minimum = averageLevel + 3;

@@ -4085,6 +4085,9 @@ namespace DOL.GS
             _nextPlanTick = GameLoop.GameLoopTime + 30_000 + bot.ObjectID % 8_000;
             int groupSize = Math.Max(1, (int)(bot.Group?.MemberCount ?? 1));
             bool sharedGroup = _groupDirective?.IsDynamic == true;
+            // Owner 2026-11-17: the level window that grows with the group's level is for the PvE groups only; the other shared
+            // groups (the RvR parties) keep the window they always had.
+            bool pveGroup = sharedGroup && _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve;
             int planningLevel = sharedGroup ? _groupDirective.AverageLevel : bot.Level;
             int highestMemberLevel = sharedGroup
                 ? bot.Group.GetMembersInTheGroup().Max(member => member.EffectiveLevel) : bot.EffectiveLevel;
@@ -4146,8 +4149,11 @@ namespace DOL.GS
                 bool IsValidCampLevel(int level)
                     {
                         if (sharedGroup)
-                            return level >= planningLevel + 3 &&
-                                level <= planningLevel + _groupDirective.PreferredLevelBonus &&
+                            return (pveGroup
+                                    ? AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(level, planningLevel,
+                                        _groupDirective.PreferredLevelBonus)
+                                    : level >= planningLevel + 3 &&
+                                      level <= planningLevel + _groupDirective.PreferredLevelBonus) &&
                                 ConLevels.GetConColor(ConLevels.GetConLevel(highestMemberLevel, level)) > ConColor.GREY;
                         ConColor con = ConLevels.GetConColor(ConLevels.GetConLevel(bot.EffectiveLevel, level));
                         // Retain every naturally valid non-grey option in the
@@ -4195,7 +4201,10 @@ namespace DOL.GS
                     .Select(level => ConLevels.GetConColor(ConLevels.GetConLevel(bot.EffectiveLevel, level)))
                     .OrderBy(con => con)
                     .ToArray();
-                int averageLevel = sharedGroup
+                int averageLevel = pveGroup
+                    ? AutonomousGroupTargetPolicy.SelectPveGroupLevel(validLevels, planningLevel,
+                        _groupDirective.PreferredLevelBonus)
+                    : sharedGroup
                     ? AutonomousGroupTargetPolicy.SelectFixedEightManLevel(validLevels, planningLevel,
                         _groupDirective.PreferredLevelBonus)
                     : (int)Math.Round(validLevels.Average());
@@ -4273,9 +4282,11 @@ namespace DOL.GS
                     region: camp => camp.RegionId,
                     position: camp => new Vector3(destinations[camp.Id].X,
                         destinations[camp.Id].Y, destinations[camp.Id].Z));
-                int selectedLevel = AutonomousGroupTargetPolicy.SelectFixedEightManLevel(
-                    legal.Select(camp => camp.AverageMobLevel), planningLevel,
-                    _groupDirective.PreferredLevelBonus);
+                int selectedLevel = pveGroup
+                    ? AutonomousGroupTargetPolicy.SelectPveGroupLevel(
+                        legal.Select(camp => camp.AverageMobLevel), planningLevel, _groupDirective.PreferredLevelBonus)
+                    : AutonomousGroupTargetPolicy.SelectFixedEightManLevel(
+                        legal.Select(camp => camp.AverageMobLevel), planningLevel, _groupDirective.PreferredLevelBonus);
                 legal = legal.Where(camp => camp.AverageMobLevel == selectedLevel);
             }
             else

@@ -3618,7 +3618,7 @@ public static partial class AutonomousBotGroupCoordinator
         string goal = session.ObjectiveKind == eAutonomousObjectiveKind.RvR
             ? "Assemble, then roam frontier keeps, relic routes, and enemy realm forces"
             : session.Camp == null
-            ? $"Assemble, then choose a shared level {(int)Math.Round(members.Average(member => member.Level)) + session.PreferredLevelBonus} target"
+            ? $"Assemble, then choose a shared level {(session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve ? AutonomousGroupTargetPolicy.LevelWindow((int)Math.Round(members.Average(member => member.Level)), session.PreferredLevelBonus).Maximum : (int)Math.Round(members.Average(member => member.Level)) + session.PreferredLevelBonus)} target"
             : $"Group grind {session.Camp.MonsterName} (L{session.Camp.TargetLevel}) in {session.Camp.ZoneName}";
         string status = session.Phase switch
         {

@@ -31,6 +31,12 @@ namespace DOL.GS.Keeps
 		private static readonly Logging.Logger log = Logging.LoggerManager.Create(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
 		/// <summary>
+		/// Whether the capture of a keep in this region is announced to every player: the frontier keeps are, those of the
+		/// battlegrounds are not (owner 2026-11-17).
+		/// </summary>
+		public static bool AnnouncesCapture(ushort regionId) => !BattlegroundBrackets.IsBattlegroundRegion(regionId);
+
+		/// <summary>
 		/// Sends a message to all players to notify them of the keep capture
 		/// </summary>
 		/// <param name="keep">The keep object</param>
@@ -62,7 +68,9 @@ namespace DOL.GS.Keeps
 					}
 			}*/
 
-			BroadcastKeepTakeMessage(message, keep.Realm);
+			// Owner 2026-11-17: only the frontier keeps are announced to everyone; a battleground keep taken is not.
+			if (AnnouncesCapture(keep.Region))
+				BroadcastKeepTakeMessage(message, keep.Realm);
 			NewsMgr.CreateNews(message, keep.Realm, eNewsType.RvRGlobal, false);
 
 			if (ServerProperties.Properties.DISCORD_ACTIVE && (!string.IsNullOrEmpty(ServerProperties.Properties.DISCORD_RVR_WEBHOOK_ID)))

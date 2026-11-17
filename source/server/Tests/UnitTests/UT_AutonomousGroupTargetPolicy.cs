@@ -18,12 +18,61 @@ namespace DOL.UnitTests
                 Assert.That(AutonomousBotGroupCoordinator.RollPreferredLevelBonus(size, new Random(seed)), Is.InRange(3, 10));
         }
 
+        // The RvR parties keep their window: +3 up to +bonus at every level, no level above it (owner 2026-11-17: PvE changes
+        // never touch the RvR logic).
         [Test] public void FixedEightManTargetsStayBetweenPlusThreeAndPlusTen()
         {
             Assert.That(AutonomousGroupTargetPolicy.SelectFixedEightManLevel(new[] { 10, 12, 13, 16, 21 }, 10, 6),
                 Is.EqualTo(16));
             Assert.That(AutonomousGroupTargetPolicy.SelectFixedEightManLevel(new[] { 10, 12, 21 }, 10, 10),
                 Is.Zero);
+            Assert.That(AutonomousGroupTargetPolicy.SelectFixedEightManLevel(new[] { 1, 4, 8 }, 1, 10), Is.EqualTo(8));
+            Assert.That(AutonomousGroupTargetPolicy.SelectFixedEightManLevel(new[] { 50, 53, 61 }, 50, 10), Is.EqualTo(53));
+            Assert.That(AutonomousGroupTargetPolicy.SelectFixedEightManLevel(new[] { 50, 61 }, 50, 10), Is.Zero);
+        }
+
+        [Test] public void APveGroupTakesTheHighestLevelOfItsWindowThenOneAboveButNeverMore()
+        {
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 33, 36, 41 }, 30, 6), Is.EqualTo(36));
+            // Nothing inside the window (33-40): the level one above it (41) is taken, nothing farther.
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 41 }, 30, 10), Is.EqualTo(41));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 42 }, 30, 10), Is.Zero);
+        }
+
+        // Owner 2026-11-17: up to level 10 the monsters have the group's level, then the difference grows evenly to level 30.
+        [TestCase(1, 6, 1, 1)] [TestCase(5, 10, 5, 5)] [TestCase(10, 10, 10, 10)]
+        [TestCase(12, 6, 12, 13)] [TestCase(12, 10, 12, 13)]
+        [TestCase(14, 6, 15, 15)] [TestCase(14, 10, 15, 16)]
+        [TestCase(15, 6, 16, 17)] [TestCase(15, 10, 16, 18)]
+        [TestCase(18, 6, 19, 20)] [TestCase(18, 10, 19, 22)]
+        [TestCase(20, 6, 22, 23)] [TestCase(20, 10, 22, 25)]
+        [TestCase(22, 6, 24, 26)] [TestCase(22, 10, 24, 28)]
+        [TestCase(25, 6, 27, 30)] [TestCase(25, 10, 27, 33)]
+        [TestCase(28, 6, 31, 33)] [TestCase(28, 10, 31, 37)]
+        [TestCase(30, 6, 33, 36)] [TestCase(30, 10, 33, 40)]
+        [TestCase(40, 6, 43, 46)] [TestCase(40, 10, 43, 50)]
+        public void TheLevelWindowGrowsFromTheGroupsOwnLevelToTheFullWindow(int average, int bonus, int minimum, int maximum)
+        {
+            Assert.That(AutonomousGroupTargetPolicy.LevelWindow(average, bonus), Is.EqualTo((minimum, maximum)));
+        }
+
+        [Test] public void AGroupOfLevelOneTakesLevelOneMonstersAndOneAboveWhenThereAreNone()
+        {
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 1, 4, 8 }, 1, 10), Is.EqualTo(1));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 2, 4, 8 }, 1, 10), Is.EqualTo(2));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 3, 4, 8 }, 1, 10), Is.Zero);
+            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(1, 1, 10), Is.True);
+            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(2, 1, 10), Is.True);
+            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(4, 1, 10), Is.False);
+        }
+
+        [Test] public void ABonusBelowThreeOrAboveTenIsClampedAndTheWindowNeverShrinksBelowItsMinimum()
+        {
+            Assert.That(AutonomousGroupTargetPolicy.LevelWindow(30, 0), Is.EqualTo((33, 33)));
+            Assert.That(AutonomousGroupTargetPolicy.LevelWindow(30, 99), Is.EqualTo((33, 40)));
+            Assert.That(AutonomousGroupTargetPolicy.RampFactor(10), Is.Zero);
+            Assert.That(AutonomousGroupTargetPolicy.RampFactor(30), Is.EqualTo(1));
+            Assert.That(AutonomousGroupTargetPolicy.RampFactor(20), Is.EqualTo(0.5).Within(1e-9));
         }
 
         [TestCase(1)] [TestCase(16)] [TestCase(21)] [TestCase(23)] [TestCase(50)] [TestCase(65)] [TestCase(255)]
