@@ -211,10 +211,14 @@ namespace DOL.GS
         /// The bonuses a weapon carries: the skill of its kind (+11), the instruments skill on an instrument, and fifty levels of focus
         /// on every line on the staff of a list caster (as the bots' staffs have).
         /// </summary>
-        public static List<QuartermasterPlan.Line> WeaponLines(ICharacterClass cls, DbItemTemplate model)
+        public static List<QuartermasterPlan.Line> WeaponLines(ICharacterClass cls, DbItemTemplate model) =>
+            WeaponLines(cls, (eObjectType)model.Object_Type);
+
+        /// <summary>The same for a weapon of a kind (a level 50 companion's weapon is not a template of the table).</summary>
+        public static List<QuartermasterPlan.Line> WeaponLines(ICharacterClass cls, eObjectType kind)
         {
             var lines = new List<QuartermasterPlan.Line>();
-            switch ((eObjectType)model.Object_Type)
+            switch (kind)
             {
                 case eObjectType.Instrument:
                     lines.Add(new(eProperty.Skill_Instruments, QuartermasterPlan.SkillCap));

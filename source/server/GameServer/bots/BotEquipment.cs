@@ -24,10 +24,78 @@ namespace DOL.GS
         private static bool ShouldEquipRegularSlot(IGamePlayer player) =>
             player is not GameBot bot || TemporaryCompanionBalance.EquipRegularSlot(bot.IsTemporaryGroupHelper, bot.Level, Random.Shared.NextDouble());
 
+        /// <summary>The 14 pieces of armour and jewelry of a level 50 companion, in the order the bonuses are spread over them.</summary>
+        public static readonly int[] EndgamePieceSlots =
+        [
+            Slot.HELM, Slot.HANDS, Slot.FEET, Slot.TORSO, Slot.LEGS, Slot.ARMS,
+            Slot.JEWELRY, Slot.CLOAK, Slot.NECK, Slot.WAIST, Slot.LEFTWRIST, Slot.RIGHTWRIST, Slot.LEFTRING, Slot.RIGHTRING,
+        ];
+
+        /// <summary>Owner 2026-11-17: the DPS of a level 50 weapon (16.5), the most any weapon of the table has.</summary>
+        public const int EndgameWeaponDps = 165;
+
+        /// <summary>
+        /// Owner 2026-11-17: a level 50 companion carries what the Realm Quartermaster sells: the bonuses of its class at the item caps
+        /// (statistics, hit points, power, the nine resists, all skills) spread over its 14 pieces, the "% bonus" of 35 on each, the
+        /// skill of its kind on each weapon (and the focus on a caster's staff), weapons at DPS 16.5 and everything at quality 100.
+        /// </summary>
+        public static void ApplyEndgameBonuses(GameBot bot)
+        {
+            if (bot?.IsEndgameCompanion != true || bot.CharacterClass == null || bot.Inventory == null) return;
+
+            List<DbInventoryItem> pieces = EndgamePieceSlots.Select(slot => bot.Inventory.GetItem((eInventorySlot)slot))
+                .Where(item => item != null).ToList();
+            QuartermasterPlan.Line[][] plan = RealmQuartermaster.PlanFor(bot.CharacterClass, pieces.Count);
+            for (int i = 0; i < pieces.Count; i++)
+            {
+                SetEndgameLines(pieces[i], plan[i]);
+                pieces[i].Bonus = QuartermasterPlan.PieceBonus;
+                pieces[i].BonusLevel = QuartermasterPlan.SetLevel;
+                pieces[i].Quality = 100;
+            }
+
+            foreach (eInventorySlot slot in new[] { eInventorySlot.RightHandWeapon, eInventorySlot.LeftHandWeapon,
+                         eInventorySlot.TwoHandWeapon, eInventorySlot.DistanceWeapon })
+            {
+                DbInventoryItem weapon = bot.Inventory.GetItem(slot);
+                if (weapon == null) continue;
+                var kind = (eObjectType)weapon.Object_Type;
+                if (BotWeaponStats.NeedsCompanionDamageStats(kind))
+                    weapon.DPS_AF = EndgameWeaponDps;
+                // A shield carries no bonus, as the Quartermaster's.
+                SetEndgameLines(weapon, kind == eObjectType.Shield ? [] : RealmQuartermaster.WeaponLines(bot.CharacterClass, kind));
+                weapon.Quality = 100;
+            }
+        }
+
+        private static void SetEndgameLines(DbInventoryItem item, IReadOnlyList<QuartermasterPlan.Line> lines)
+        {
+            for (int number = 1; number <= QuartermasterPlan.MaxLines; number++)
+            {
+                QuartermasterPlan.Line line = number <= lines.Count ? lines[number - 1] : default;
+                int type = (int)line.Property, value = line.Value;
+                switch (number)
+                {
+                    case 1: item.Bonus1Type = type; item.Bonus1 = value; break;
+                    case 2: item.Bonus2Type = type; item.Bonus2 = value; break;
+                    case 3: item.Bonus3Type = type; item.Bonus3 = value; break;
+                    case 4: item.Bonus4Type = type; item.Bonus4 = value; break;
+                    case 5: item.Bonus5Type = type; item.Bonus5 = value; break;
+                    case 6: item.Bonus6Type = type; item.Bonus6 = value; break;
+                    case 7: item.Bonus7Type = type; item.Bonus7 = value; break;
+                    case 8: item.Bonus8Type = type; item.Bonus8 = value; break;
+                    case 9: item.Bonus9Type = type; item.Bonus9 = value; break;
+                    case 10: item.Bonus10Type = type; item.Bonus10 = value; break;
+                }
+            }
+            item.ExtraBonus = 0;
+            item.ExtraBonusType = 0;
+        }
+
         private static void PrepareEndgameItem(IGamePlayer player, DbItemTemplate item)
         {
             if (player is not GameBot { IsEndgameCompanion: true }) return;
-            item.Quality = 99;
+            item.Quality = 100;
             item.IsDropable = false;
             item.IsTradable = false;
         }
@@ -59,7 +127,7 @@ namespace DOL.GS
             if (slot == eInventorySlot.TwoHandWeapon) item.Hand = 1;
             else if (slot == eInventorySlot.LeftHandWeapon && type != eObjectType.Shield) item.Hand = 2;
             else if (slot == eInventorySlot.RightHandWeapon) item.Hand = 0;
-            if (level == 50) item.Quality = 99;
+            if (level == 50) item.Quality = 100;
             item.IsDropable = false;
             item.IsTradable = false;
             return item;

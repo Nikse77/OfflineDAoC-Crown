@@ -121,7 +121,7 @@ namespace DOL.UnitTests
                     DbItemTemplate template = BotEquipment.CreateEndgameCompanionItem(realm, characterClass,
                         armorSlots.Contains(slot) ? armor : eObjectType.Magical, slot);
                     Assert.That(template.Level, Is.EqualTo(50), $"{characterClass} {slot}");
-                    Assert.That(template.Quality, Is.EqualTo(99));
+                    Assert.That(template.Quality, Is.EqualTo(100)); // owner 2026-11-17: quality 100 (it was 99)
                     Assert.That(template.Item_Type, Is.EqualTo((int)slot));
                     Assert.That(inventory.AddItem(slot, GameInventoryItem.Create(template)), Is.True);
                 }

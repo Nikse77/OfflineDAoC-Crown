@@ -4265,6 +4265,7 @@ namespace DOL.GS
                 Level = equipmentLevel;
                 SetArmor();
                 SetJewelry();
+                BotEquipment.ApplyEndgameBonuses(this);
                 _endgameCompanionEquipped = IsEndgameCompanion;
             }
             finally
