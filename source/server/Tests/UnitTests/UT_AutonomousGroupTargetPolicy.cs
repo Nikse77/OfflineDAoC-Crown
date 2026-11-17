@@ -36,11 +36,12 @@ namespace DOL.UnitTests
             Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 33, 36, 41 }, 30, 6), Is.EqualTo(36));
             // Nothing inside the window (33-40): the level one above it (41) is taken, nothing farther.
             Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 41 }, 30, 10), Is.EqualTo(41));
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 42 }, 30, 10), Is.Zero);
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 42 }, 30, 10), Is.EqualTo(AutonomousGroupTargetPolicy.NoLevel));
         }
 
         // Owner 2026-11-17: up to level 10 the monsters have the group's level, then the difference grows evenly to level 30.
-        [TestCase(1, 6, 1, 1)] [TestCase(5, 10, 5, 5)] [TestCase(10, 10, 10, 10)]
+        [TestCase(1, 6, 0, 0)] [TestCase(2, 6, 1, 1)] [TestCase(3, 10, 2, 2)] [TestCase(4, 10, 3, 3)]
+        [TestCase(5, 10, 4, 4)] [TestCase(6, 10, 6, 6)] [TestCase(10, 10, 10, 10)]
         [TestCase(12, 6, 12, 13)] [TestCase(12, 10, 12, 13)]
         [TestCase(14, 6, 15, 15)] [TestCase(14, 10, 15, 16)]
         [TestCase(15, 6, 16, 17)] [TestCase(15, 10, 16, 18)]
@@ -58,12 +59,12 @@ namespace DOL.UnitTests
 
         [Test] public void AGroupOfLevelOneTakesLevelOneMonstersAndOneAboveWhenThereAreNone()
         {
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 1, 4, 8 }, 1, 10), Is.EqualTo(1));
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 2, 4, 8 }, 1, 10), Is.EqualTo(2));
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 3, 4, 8 }, 1, 10), Is.Zero);
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 0, 1, 4, 8 }, 1, 10), Is.EqualTo(0));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 1, 2, 4, 8 }, 1, 10), Is.EqualTo(1));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 3, 4, 8 }, 1, 10), Is.EqualTo(AutonomousGroupTargetPolicy.NoLevel));
+            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(0, 1, 10), Is.True);
             Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(1, 1, 10), Is.True);
-            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(2, 1, 10), Is.True);
-            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(4, 1, 10), Is.False);
+            Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(2, 1, 10), Is.False);
         }
 
         [Test] public void ABonusBelowThreeOrAboveTenIsClampedAndTheWindowNeverShrinksBelowItsMinimum()

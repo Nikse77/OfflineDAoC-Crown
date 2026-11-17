@@ -42,7 +42,10 @@ namespace DOL.GS
             return best > 0 ? best : lowest == int.MaxValue ? 0 : lowest;
         }
 
-        /// <summary>Up to this average level a group fights monsters of its own level (owner 2026-11-17).</summary>
+        /// <summary>Up to this average level a group fights monsters one level below its average, never below 0 (level 0 monsters exist, owner 2026-11-17).</summary>
+        public const int EasyEndLevel = 5;
+
+        /// <summary>Up to this average level (after the easy levels) a group fights monsters of its own level (owner 2026-11-17).</summary>
         public const int RampStartLevel = 10;
 
         /// <summary>From this average level the group's window is the full one: +3 up to +bonus.</summary>
@@ -59,6 +62,12 @@ namespace DOL.GS
         /// </summary>
         public static (int Minimum, int Maximum) LevelWindow(int averageLevel, int rolledBonus)
         {
+            if (averageLevel <= EasyEndLevel)
+            {
+                int easy = Math.Max(0, averageLevel - 1);
+                return (easy, easy);
+            }
+
             double factor = RampFactor(averageLevel);
             int minimum = averageLevel + (int)Math.Round(3 * factor, MidpointRounding.AwayFromZero);
             int maximum = averageLevel + (int)Math.Round(Math.Clamp(rolledBonus, 3, 10) * factor, MidpointRounding.AwayFromZero);
@@ -75,14 +84,17 @@ namespace DOL.GS
             return level >= minimum && level <= maximum + 1;
         }
 
+        /// <summary>The result of <see cref="SelectPveGroupLevel"/> when no level fits.</summary>
+        public const int NoLevel = -1;
+
         /// <summary>
         /// For a PvE group only (owner 2026-11-17): the highest level inside the window; with none, the level one above the window;
-        /// with none either, 0. The RvR groups keep <see cref="SelectFixedEightManLevel"/>, unchanged.
+        /// with none either, <see cref="NoLevel"/> (level 0 is a real monster level). The RvR groups keep <see cref="SelectFixedEightManLevel"/>, unchanged.
         /// </summary>
         public static int SelectPveGroupLevel(IEnumerable<int> levels, int averageLevel, int rolledBonus)
         {
             (int minimum, int maximum) = LevelWindow(averageLevel, rolledBonus);
-            int best = 0;
+            int best = NoLevel;
             bool oneAbove = false;
             foreach (int level in levels ?? Array.Empty<int>())
             {
@@ -91,7 +103,7 @@ namespace DOL.GS
                 else if (level == maximum + 1)
                     oneAbove = true;
             }
-            return best > 0 ? best : oneAbove ? maximum + 1 : 0;
+            return best >= 0 ? best : oneAbove ? maximum + 1 : NoLevel;
         }
 
         /// <summary>The window of the groups that are not PvE ones (the RvR parties): +3 up to +bonus (3 to 10), as it always was.</summary>
