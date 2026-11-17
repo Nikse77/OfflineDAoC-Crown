@@ -25,14 +25,15 @@ namespace DOL.GS
 
         /// <summary>The steps of the order a bot casts its buffs in (owner 2026-11-17); the rest is the last step.</summary>
         public const int StepOwnDexterity = 0, StepSpeed = 1, StepFirst = 2, StepDexterityQuickness = 3, StepStrengthConstitution = 4,
-            StepAcuity = 5, StepRest = 6;
+            StepAcuity = 5, StepConstitution = 6, StepDexterity = 7, StepStrength = 8, StepRest = 9, StepArmorFactor = 10;
 
         /// <summary>
         /// The order of the buffs, lowest step first, then the highest value (the caller): 1. its Dexterity and Dexterity/Quickness on
         /// itself (only the one it has), while it does not have them; 2. the speed, when the bot holds it; 3. the class's own first
         /// buff (the Shaman's endurance regeneration), on everyone; 4. Dexterity/Quickness, Strength/Constitution and acuity, in that
-        /// order, on everyone who lacks them (the ones for itself, its realm or its group, not a pet's or an item's); 5. everything
-        /// else, on everyone. The target of step 1 is the caster (BotBrain.FindMissingMaintenanceTarget).
+        /// order, on everyone who lacks them (the ones for itself, its realm or its group, not a pet's or an item's); then the single
+        /// stat buffs, Constitution, Dexterity, Strength, in that order; 5. everything else; the armor factor buffs last. The target of
+        /// step 1 is the caster (BotBrain.FindMissingMaintenanceTarget).
         /// </summary>
         public static int CastingStep(ICharacterClass characterClass, Spell spell, bool holdsSpeed, bool casterHasIt)
         {
@@ -45,8 +46,12 @@ namespace DOL.GS
                     case eSpellType.DexterityQuicknessBuff: return StepDexterityQuickness;
                     case eSpellType.StrengthConstitutionBuff: return StepStrengthConstitution;
                     case eSpellType.AcuityBuff: return StepAcuity;
+                    case eSpellType.ConstitutionBuff: return StepConstitution;
+                    case eSpellType.DexterityBuff: return StepDexterity;
+                    case eSpellType.StrengthBuff: return StepStrength;
                 }
-            return StepRest;
+            return spell?.SpellType is eSpellType.BaseArmorFactorBuff or eSpellType.SpecArmorFactorBuff or eSpellType.PaladinArmorFactorBuff
+                ? StepArmorFactor : StepRest;
         }
 
         /// <summary>The pure casters (the mages): the only classes that get an acuity buff (owner 2026-10-30).</summary>

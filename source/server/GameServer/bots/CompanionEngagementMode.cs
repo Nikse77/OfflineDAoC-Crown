@@ -45,6 +45,15 @@ namespace DOL.GS
                 ReferenceEquals(CompanionPvpEngagement.Character(actor), mode.AssistBot) ? target : null;
         }
 
+        /// <summary>The companion whose assist order is on now (it lives, the order has not run out, its target lives), or null.</summary>
+        public static GameBot ActiveAssistant(GamePlayer player) =>
+            player != null && Modes.TryGetValue(player, out Mode mode) && mode.AssistBot is { IsAlive: true } bot &&
+            mode.AssistTarget?.IsAlive == true && GameLoop.GameLoopTime < mode.AssistUntil ? bot : null;
+
+        /// <summary>The target of the assist order that is on now, or null.</summary>
+        public static GameLiving ActiveAssistTarget(GamePlayer player) =>
+            ActiveAssistant(player) != null ? Modes.GetOrCreateValue(player).AssistTarget : null;
+
         /// <summary>Keeps a still-fighting assistant's right to its target going (the same companion on the same target only).</summary>
         public static void RefreshAssist(GamePlayer player, GameBot bot, GameLiving target)
         {

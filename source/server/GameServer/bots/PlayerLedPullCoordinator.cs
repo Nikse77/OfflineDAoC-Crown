@@ -175,6 +175,17 @@ namespace DOL.GS
             long now = GameLoop.GameLoopTime;
             if (now < clock.Next) return;
             clock.Next = now + AssistCheckMilliseconds;
+            // Owner 2026-11-17: the player goes to another enemy character while an assist order is on: the same companion follows the
+            // player's target (the order moves to it). An attack on a monster never gets here: nothing changes.
+            GameBot current = CompanionEngagementMode.ActiveAssistant(player);
+            if (current?.Brain is BotBrain currentBrain &&
+                FollowsPlayerTarget(true, current.Group == player.Group && AttackersOf(player, target).Contains(current),
+                    CompanionEngagementMode.ActiveAssistTarget(player) == target))
+            {
+                CompanionEngagementMode.ForceAssist(player, current, target);
+                currentBrain.AssistPlayerAttack(target);
+                return;
+            }
             GameBot assistant = ChooseAssistant(player, target, out bool alreadyEngaged);
             if (alreadyEngaged)
             {
@@ -186,6 +197,13 @@ namespace DOL.GS
             CompanionEngagementMode.ForceAssist(player, assistant, target);
             brain.AssistPlayerAttack(target);
         }
+
+        /// <summary>
+        /// Whether the companion in assist follows the player to a new target: an order is on, the companion can reach the new target
+        /// (and is in the party), and the order is not already on it. Pure.
+        /// </summary>
+        public static bool FollowsPlayerTarget(bool assistOn, bool assistantCanReach, bool orderAlreadyOnTarget) =>
+            assistOn && assistantCanReach && !orderAlreadyOnTarget;
 
         /// <summary>The player's attacking (non-support) companions able to reach the target.</summary>
         private static GameBot[] AttackersOf(GamePlayer player, GameLiving target) =>

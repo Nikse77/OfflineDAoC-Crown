@@ -15,7 +15,8 @@ public class UT_BuffCastingStep
     public void TheOrderIsOwnDexteritySpeedTheShamansEnduranceThenTheDoubleBuffsAndAcuityThenTheRest()
     {
         Assert.That(new[] { BotBuffRules.StepOwnDexterity, BotBuffRules.StepSpeed, BotBuffRules.StepFirst, BotBuffRules.StepDexterityQuickness,
-            BotBuffRules.StepStrengthConstitution, BotBuffRules.StepAcuity, BotBuffRules.StepRest }, Is.Ordered);
+            BotBuffRules.StepStrengthConstitution, BotBuffRules.StepAcuity, BotBuffRules.StepConstitution, BotBuffRules.StepDexterity,
+            BotBuffRules.StepStrength, BotBuffRules.StepRest, BotBuffRules.StepArmorFactor }, Is.Ordered);
         var shaman = new ClassShaman();
         var cleric = new ClassCleric();
         Assert.That(BotBuffRules.CastingStep(shaman, NewSpell(eSpellType.EnduranceRegenBuff), false, false), Is.EqualTo(BotBuffRules.StepFirst));
@@ -30,9 +31,15 @@ public class UT_BuffCastingStep
     }
 
     [Test]
-    public void ADexterityBuffAloneOnOthersGoesWithTheRest()
+    public void TheSingleStatBuffsGoConstitutionDexterityStrengthAndArmorFactorIsLast()
     {
-        Assert.That(BotBuffRules.CastingStep(new ClassCleric(), NewSpell(eSpellType.DexterityBuff), false, true), Is.EqualTo(BotBuffRules.StepRest));
+        var cleric = new ClassCleric();
+        Assert.That(BotBuffRules.CastingStep(cleric, NewSpell(eSpellType.ConstitutionBuff), false, false), Is.EqualTo(BotBuffRules.StepConstitution));
+        Assert.That(BotBuffRules.CastingStep(cleric, NewSpell(eSpellType.DexterityBuff), false, true), Is.EqualTo(BotBuffRules.StepDexterity));
+        Assert.That(BotBuffRules.CastingStep(cleric, NewSpell(eSpellType.StrengthBuff), false, false), Is.EqualTo(BotBuffRules.StepStrength));
+        foreach (eSpellType armor in new[] { eSpellType.BaseArmorFactorBuff, eSpellType.SpecArmorFactorBuff, eSpellType.PaladinArmorFactorBuff })
+            Assert.That(BotBuffRules.CastingStep(cleric, NewSpell(armor), false, false), Is.EqualTo(BotBuffRules.StepArmorFactor));
+        Assert.That(BotBuffRules.StepArmorFactor, Is.GreaterThan(BotBuffRules.StepRest));
     }
 
     [Test]

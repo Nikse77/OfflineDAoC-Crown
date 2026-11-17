@@ -238,7 +238,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   **`source/server/build/Tests/Release/lib/GameServer.dll`** and its `.pdb`. (DEVELOPMENT.md also describes building the whole
   solution `"Dawn of Light.sln"`; in this workflow the Tests project is always the one built, so the installed file and the tested file are the same.)
 - The build prints several hundred warnings (about 640). That is normal; only errors matter.
-- At the time of writing (2026-11-16): **3,976 server tests pass**, 0 fail. The count grows with every change.
+- At the time of writing (2026-11-16): **3,980 server tests pass**, 0 fail. The count grows with every change.
 - A failing test after your change means either you broke something or the test documented the behaviour you changed on purpose. In the
   second case update the test to the new rule and say so in the commit message (an example: the old "the army marches at the deadline"
   test became "a rally under the army minimum fails" plus "the minimum gathered march"; the minimum was 16 and is 20
