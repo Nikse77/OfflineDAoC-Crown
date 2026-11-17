@@ -40,17 +40,18 @@ public sealed class UT_GroupDisbanding
         });
     }
 
-    // Owner 2026-11-14: "border keep più vicino": the nearer of the keeps of the frontier the group stands in, not of the other frontier.
+    // Owner 2026-11-17: the only border keep of a realm is the one with the frontier porter (the second classic keep is not offered).
     [Test]
-    public void TheNearestBorderKeepIsTheNearerOneOfTheRegionTheGroupIsIn()
+    public void EachRealmHasOnlyTheBorderKeepWithThePorter()
     {
-        var midgard = AutonomousRvrStaging.BorderKeeps(eRealm.Midgard);
         Assert.Multiple(() =>
         {
-            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 100, new(766000, 669000), out var svasud), Is.True);
-            Assert.That(svasud.Name, Is.EqualTo("Svasud Faste"));
-            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 100, new(704000, 738000), out var vindsaul), Is.True);
-            Assert.That(vindsaul.Name, Is.EqualTo("Vindsaul Faste"));
+            Assert.That(AutonomousRvrStaging.BorderKeeps(eRealm.Albion).Select(keep => keep.Name), Is.EqualTo(new[] { "Castle Sauvage" }));
+            Assert.That(AutonomousRvrStaging.BorderKeeps(eRealm.Midgard).Select(keep => keep.Name), Is.EqualTo(new[] { "Svasud Faste" }));
+            Assert.That(AutonomousRvrStaging.BorderKeeps(eRealm.Hibernia).Select(keep => keep.Name), Is.EqualTo(new[] { "Druim Ligen" }));
+            var midgard = AutonomousRvrStaging.BorderKeeps(eRealm.Midgard);
+            Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 100, new(704000, 738000), out var near), Is.True);
+            Assert.That(near.Name, Is.EqualTo("Svasud Faste"), "even standing at Vindsaul Faste");
             Assert.That(AutonomousRvrStaging.TryNearestInRegion(midgard, 1, new(654000, 294000), out _), Is.False,
                 "no border keep of Midgard in Hadrian's Wall: the portal keep there is used (TryGetBorderKeepHere)");
         });
