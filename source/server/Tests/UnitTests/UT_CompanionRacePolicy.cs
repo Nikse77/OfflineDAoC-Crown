@@ -69,6 +69,22 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheMinstrelIsABritonFemaleAndTheSorcererAnInconnuMale()
+        {
+            Assert.That(Allowed(eCharacterClass.Minstrel), Is.EqualTo(new[] { eRace.Briton }));
+            Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Albion, eCharacterClass.Minstrel), Is.EqualTo(eGender.Female));
+            Assert.That(Allowed(eCharacterClass.Sorcerer), Is.EqualTo(new[] { eRace.Inconnu }));
+            Assert.That(CompanionRacePolicy.RequiredGender(eRealm.Albion, eCharacterClass.Sorcerer), Is.EqualTo(eGender.Male));
+        }
+
+        [Test]
+        public void EveryCompanionIsSmallAndTheGamebotsKeepTheirRange()
+        {
+            Assert.That((CompanionRacePolicy.SmallSizeMin, CompanionRacePolicy.SmallSizeMax), Is.EqualTo(((byte)45, (byte)50)));
+            Assert.That(CompanionRacePolicy.AnySizeMax, Is.EqualTo((byte)60));
+        }
+
+        [Test]
         public void TheGeneratorHonoursTheAllowedRaces()
         {
             for (int i = 0; i < 200; i++)

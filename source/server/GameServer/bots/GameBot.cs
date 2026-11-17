@@ -3212,7 +3212,9 @@ namespace DOL.GS
                 }
             }
 
-            Size = (byte)Util.Random(45, 60);
+            // Owner 2026-11-17: every companion is small (CompanionRacePolicy); the autonomous gamebots keep 45 to 60.
+            byte sizeMax = owner == null ? CompanionRacePolicy.AnySizeMax : CompanionRacePolicy.SmallSizeMax;
+            Size = (byte)Util.Random(CompanionRacePolicy.SmallSizeMin, sizeMax);
         }
 
         #endregion
