@@ -39,7 +39,17 @@ namespace DOL.UnitTests
 
         [Test] public void EveryFileOfTheFolderIsUnderTheDashboardFolderOfTheZip()
         {
-            Assert.That(Names(Zip(null)), Is.EqualTo(new[] { "dashboard/client.exe", "dashboard/sub/deeper/data.json", "dashboard/sub/library.dll" }));
+            Assert.That(Names(Zip(null)), Is.EqualTo(new[] { "START CLIENT ONLY.cmd", "dashboard/client.exe", "dashboard/sub/deeper/data.json", "dashboard/sub/library.dll" }));
+        }
+
+        [Test] public void TheLauncherIsNextToTheDashboardFolderAndStartsTheProgramInIt()
+        {
+            using var archive = new ZipArchive(new MemoryStream(Zip(null)));
+            using var reader = new StreamReader(archive.GetEntry("START CLIENT ONLY.cmd")!.Open());
+            string script = reader.ReadToEnd();
+            Assert.That(script, Does.Contain("start \"\" \"%~dp0dashboard\\OfflineDaoc.Dashboard.Desktop.Client.exe\""));
+            Assert.That(script, Does.Contain("if not exist \"%~dp0dashboard\\OfflineDaoc.Dashboard.Desktop.Client.exe\""));
+            Assert.That(script.Replace("\r\n", "").Contains('\n'), Is.False, "Windows line ends only");
         }
 
         [Test] public void TheFilesKeepTheirContent()

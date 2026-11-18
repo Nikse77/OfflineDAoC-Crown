@@ -13,8 +13,24 @@ internal static class ClientPackage
 {
     public const string FolderInZip = "dashboard";
     public const string AddressFile = "server-address.txt";
+    public const string StartFile = "START CLIENT ONLY.cmd";
+    public const string ProgramFile = "OfflineDaoc.Dashboard.Desktop.Client.exe";
 
-    /// <summary>Writes the zip: every file of the folder under <c>dashboard/</c>, and the address file when an address is given.</summary>
+    /// <summary>The launcher next to <c>client-opendaoc</c> and <c>dashboard</c>: the same name as on the server computer.</summary>
+    public static readonly string StartScript =
+        "@echo off\r\n" +
+        "setlocal\r\n" +
+        "cd /d \"%~dp0\"\r\n" +
+        "rem Offline DAoC, client only: a small window to enter the realm of a server running on another computer.\r\n" +
+        "rem The server address is kept in server-address.txt and the account in account.txt, next to this file.\r\n" +
+        $"if not exist \"%~dp0{FolderInZip}\\{ProgramFile}\" (\r\n" +
+        "  echo This folder is incomplete. Download the client again from the web dashboard, then retry.\r\n" +
+        "  pause\r\n" +
+        "  exit /b 1\r\n" +
+        ")\r\n" +
+        $"start \"\" \"%~dp0{FolderInZip}\\{ProgramFile}\"\r\n";
+
+    /// <summary>Writes the zip: every file of the folder under <c>dashboard/</c>, the launcher, and the address file when an address is given.</summary>
     public static void Write(Stream output, string folder, string? serverAddress)
     {
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
@@ -25,6 +41,8 @@ internal static class ClientPackage
             zip.CreateEntryFromFile(file, $"{FolderInZip}/{relative}", CompressionLevel.Fastest);
         }
 
+        using (var script = new StreamWriter(zip.CreateEntry(StartFile, CompressionLevel.Fastest).Open()))
+            script.Write(StartScript);
         if (string.IsNullOrWhiteSpace(serverAddress)) return;
         ZipArchiveEntry entry = zip.CreateEntry(AddressFile, CompressionLevel.Fastest);
         using var writer = new StreamWriter(entry.Open());
