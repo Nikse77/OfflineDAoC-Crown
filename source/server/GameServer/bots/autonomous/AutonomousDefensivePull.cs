@@ -573,6 +573,13 @@ namespace DOL.GS
                     $"target={state.Target.Name} spell={state.Spell?.Name ?? "distance weapon"} range={range} shot={state.Shot} " +
                     $"distanceToTarget={(int)shooter.GetDistanceTo(state.Target)} " +
                     $"distanceToFiringPoint={(int)Vector3.Distance(new(shooter.X, shooter.Y, shooter.Z), state.FiringPoint)} lineOfSight={lineOfSight} " +
+                    // 2026-11-18, to tell a bot that stops short of its firing point (horizontal distance, or only the height of the navmesh floor against
+                    // the bot's own: the arrival test is 45 units in three dimensions) from one that has arrived and cannot shoot.
+                    $"horizontalToFiringPoint={(int)Vector2.Distance(new(shooter.X, shooter.Y), new(state.FiringPoint.X, state.FiringPoint.Y))} " +
+                    $"dzToFiringPoint={(int)(shooter.Z - state.FiringPoint.Z)} " +
+                    $"horizontalToTarget={(int)Vector2.Distance(new(shooter.X, shooter.Y), new(state.Target.X, state.Target.Y))} " +
+                    $"dzToTarget={shooter.Z - state.Target.Z} moving={shooter.IsMoving} attacking={shooter.IsAttacking} " +
+                    $"endurance={shooter.Endurance} speed={shooter.CurrentSpeed}/{shooter.MaxSpeed} " +
                     $"mana={shooter.Mana} cost={(state.Spell == null ? 0 : shooter.PowerCost(state.Spell))} " +
                     $"disabledMs={(state.Spell == null ? 0 : shooter.GetSkillDisabledDuration(state.Spell))} casting={shooter.IsCasting} " +
                     $"shotResult={state.ShotResult} msSinceShot={(state.ShotTick > 0 ? GameLoop.GameLoopTime - state.ShotTick : -1)} " +

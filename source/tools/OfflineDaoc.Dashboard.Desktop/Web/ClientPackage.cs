@@ -30,7 +30,32 @@ internal static class ClientPackage
         ")\r\n" +
         $"start \"\" \"%~dp0{FolderInZip}\\{ProgramFile}\"\r\n";
 
-    /// <summary>Writes the zip: every file of the folder under <c>dashboard/</c>, the launcher, and the address file when an address is given.</summary>
+    public const string ShortcutFile = "CREATE DESKTOP SHORTCUT.cmd";
+
+    /// <summary>
+    /// Makes the shortcut "Offline DAoC" on the desktop of whoever runs it, with the program's own icon (the program is the target, so no console
+    /// window appears). The desktop is asked of Windows: it may be a OneDrive folder.
+    /// </summary>
+    public static readonly string ShortcutScript = $"""
+        @echo off
+        setlocal
+        cd /d "%~dp0"
+        set "TARGET=%~dp0{FolderInZip}\{ProgramFile}"
+        if not exist "%TARGET%" (
+          echo This folder is incomplete. Download the client again from the web dashboard, then retry.
+          pause
+          exit /b 1
+        )
+        powershell -NoProfile -Command "$s = (New-Object -ComObject WScript.Shell).CreateShortcut((Join-Path ([Environment]::GetFolderPath('Desktop')) 'Offline DAoC.lnk')); $s.TargetPath = $env:TARGET; $s.WorkingDirectory = Split-Path $env:TARGET; $s.IconLocation = $env:TARGET + ',0'; $s.Description = 'Offline DAoC, client only'; $s.Save()"
+        if errorlevel 1 (
+          echo The shortcut could not be made.
+        ) else (
+          echo The shortcut "Offline DAoC" is on the desktop.
+        )
+        pause
+        """.ReplaceLineEndings("\r\n") + "\r\n";
+
+    /// <summary>Writes the zip: every file of the folder under <c>dashboard/</c>, the two launchers, and the address file when an address is given.</summary>
     public static void Write(Stream output, string folder, string? serverAddress)
     {
         using var zip = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen: true);
@@ -41,8 +66,12 @@ internal static class ClientPackage
             zip.CreateEntryFromFile(file, $"{FolderInZip}/{relative}", CompressionLevel.Fastest);
         }
 
-        using (var script = new StreamWriter(zip.CreateEntry(StartFile, CompressionLevel.Fastest).Open()))
-            script.Write(StartScript);
+        foreach ((string name, string text) in new[] { (StartFile, StartScript), (ShortcutFile, ShortcutScript) })
+        {
+            using var script = new StreamWriter(zip.CreateEntry(name, CompressionLevel.Fastest).Open());
+            script.Write(text);
+        }
+
         if (string.IsNullOrWhiteSpace(serverAddress)) return;
         ZipArchiveEntry entry = zip.CreateEntry(AddressFile, CompressionLevel.Fastest);
         using var writer = new StreamWriter(entry.Open());

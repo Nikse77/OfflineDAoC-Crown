@@ -39,7 +39,7 @@ namespace DOL.UnitTests
 
         [Test] public void EveryFileOfTheFolderIsUnderTheDashboardFolderOfTheZip()
         {
-            Assert.That(Names(Zip(null)), Is.EqualTo(new[] { "START CLIENT ONLY.cmd", "dashboard/client.exe", "dashboard/sub/deeper/data.json", "dashboard/sub/library.dll" }));
+            Assert.That(Names(Zip(null)), Is.EqualTo(new[] { "CREATE DESKTOP SHORTCUT.cmd", "START CLIENT ONLY.cmd", "dashboard/client.exe", "dashboard/sub/deeper/data.json", "dashboard/sub/library.dll" }));
         }
 
         [Test] public void TheLauncherIsNextToTheDashboardFolderAndStartsTheProgramInIt()
@@ -50,6 +50,19 @@ namespace DOL.UnitTests
             Assert.That(script, Does.Contain("start \"\" \"%~dp0dashboard\\OfflineDaoc.Dashboard.Desktop.Client.exe\""));
             Assert.That(script, Does.Contain("if not exist \"%~dp0dashboard\\OfflineDaoc.Dashboard.Desktop.Client.exe\""));
             Assert.That(script.Replace("\r\n", "").Contains('\n'), Is.False, "Windows line ends only");
+        }
+
+        [Test] public void TheShortcutScriptTargetsTheProgramWithItsOwnIconOnTheDesktop()
+        {
+            using var archive = new ZipArchive(new MemoryStream(Zip(null)));
+            using var reader = new StreamReader(archive.GetEntry("CREATE DESKTOP SHORTCUT.cmd")!.Open());
+            string script = reader.ReadToEnd();
+            Assert.That(script, Does.Contain("set \"TARGET=%~dp0dashboard\\OfflineDaoc.Dashboard.Desktop.Client.exe\""));
+            Assert.That(script, Does.Contain("CreateShortcut"));
+            Assert.That(script, Does.Contain("GetFolderPath('Desktop')"));
+            Assert.That(script, Does.Contain("IconLocation = $env:TARGET + ',0'"));
+            Assert.That(script.Replace("\r\n", "").Contains('\n'), Is.False, "Windows line ends only");
+            Assert.That(script, Does.Not.Contain("{"), "an interpolation that was not replaced");
         }
 
         [Test] public void TheFilesKeepTheirContent()

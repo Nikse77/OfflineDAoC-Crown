@@ -3433,7 +3433,14 @@ namespace DOL.GS
                             $"following={bot.FollowTarget?.Name ?? "none"} botTarget={bot.TargetObject?.Name ?? "none"} " +
                             $"targetBrain={target.Brain?.GetType().Name ?? "none"} targetBrainRunning={target.Brain?.ServiceObjectId.IsSet} " +
                             $"targetBrainActive={target.Brain?.IsActive} targetAggroLevel={(target.Brain as StandardMobBrain)?.AggroLevel} " +
-                            $"camp=\"{_camp?.Id ?? string.Empty}\"");
+                            $"camp=\"{_camp?.Id ?? string.Empty}\" " +
+                            // 2026-11-18 (Conellan, 6 timeouts at 3,800-4,300 units, standing still, brain IDLE): what the mover was doing, to tell a
+                            // pull that never asked to walk from a walk that found no route. Diagnostics only.
+                            $"horizontal={(int)Vector2.Distance(new(bot.X, bot.Y), new(target.X, target.Y))} " +
+                            $"path={(bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus.ToString() ?? "-"} " +
+                            $"mover=\"{(bot.movementComponent is NpcMovementComponent mover ? mover.DescribeRouteState() : "-")}\" " +
+                            $"startedAgoMs={nowTick - _savageMeleePullStartedTick} progressAgoMs={nowTick - _savageMeleePullProgressTick} " +
+                            $"retried={_savageMeleePullRetried}");
                     if (AbandonCampAfterUnreachablePulls(bot))
                         return true;
                     return noOtherAggro;

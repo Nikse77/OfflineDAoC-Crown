@@ -30,7 +30,8 @@ A client PC needs only the game client and the client-only program (no database,
    Account: <name>
    Password: <password>
    ```
-4. Start `dashboard\OfflineDaoc.Dashboard.Desktop.Client.exe`. **CHECK** tries port 10300 and says whether the server is reachable;
+4. Start `START CLIENT ONLY.cmd` (or `dashboard\OfflineDaoc.Dashboard.Desktop.Client.exe`). To have a shortcut with the program's icon on the desktop, run
+   `CREATE DESKTOP SHORTCUT.cmd` once (both files are in the zip, next to `dashboard`). **CHECK** tries port 10300 and says whether the server is reachable;
    **ENTER REALM** starts the game.
 5. The client's own settings live in the user folder of the Windows account (copy them from another PC to keep the same look and keys).
 
