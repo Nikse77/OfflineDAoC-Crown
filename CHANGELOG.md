@@ -87,6 +87,7 @@ The newest version is first. The history of the original project, up to its rele
 - The stealth classes (Scout, Infiltrator, Shadowblade, Hunter, Nightshade, Ranger) roam alone, so the dashboard's bot generator no longer counts them as attackers of the party of eight and makes at most 5% of a realm's roster of them together (owner 2026-11-16). Only new bots follow it; the Minstrel is not one of them.
 
 **Bots and raids**
+- Logs (owner 2026-11-18): `AUTONOMOUS_RESURRECTION_BLOCKED` reports only a refused cast now; the normal waits of a resurrector (busy, interrupted, attacked, out of power, no line of sight, crowd controlled, on recast, another resurrector on the corpse) are no longer logged. `AUTONOMOUS_DEFENSIVE_PULL_UNREACHABLE` names the check that failed (`because=`), the target's position, the distance, the range and whether a spell or a reserve puller shot. Logs only, no change to how the bots play.
 - `/checkbot` (owner 2026-11-17): `/checkbot` on your target, or `/checkbot <name>` for any bot of any realm, opens a window with what the bot is doing: who it is, where and its health, mana and endurance, held by crowd control, action and target, pet, group (members, roles, plan and task time), saved objective, and what the autonomous controller is working on. Read only.
 - `/checkbot` saves its last ten results (newest first, with time, asker and bot) in `logs/checkbot-last10.txt` next to the server logs (owner 2026-11-17).
 - `/checkbot` shows the objective's times (assigned, expires, last progress) in the local time, like its title, instead of UTC (owner 2026-11-17).
@@ -394,6 +395,7 @@ The newest version is first. The history of the original project, up to its rele
   posts it on the Realm Exchange like any other loot. Applies to every server (normal mode).
 
 **Dashboard**
+- Web dashboard, MAPS tab (owner 2026-11-18): where the bots and the players were at the last refresh, on the game client's own zone maps. One tab per realm, and in each a choice of frontier, classic zones or Shrouded Isles (the frontier is the four zones that hold keeps), plus the dungeons and other places that have somebody in them. The server's bot snapshot now carries each bot's and each player's region and position. The maps are converted from the client's files (`ui\custom\Maps`, read only) when first asked for; nothing is copied into the project.
 - Web dashboard, phase 1 (owner 2026-11-18): the dashboard can serve its tabs to a browser on the local network, read only (port 10350, off by default,
   never in `--client`; the OPTIONS tab has the box). Population, groups, RvR, frontiers, events, records, exchange, options and goals, with REFRESH
   as a button of the page; no server log. The services and the page are in the dashboard (`Web\`, contract in `openapi.yaml`). The dashboard now needs

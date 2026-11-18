@@ -139,9 +139,16 @@ internal sealed class GroupMetadata
 internal sealed record LiveBotStatus(long BotId, int Level, string ZoneName, string Activity,
     string CurrentGoal, string TargetName, string TravelDestination, string ObjectiveProgress,
     bool IsAlive, string ItineraryJson, string ObjectiveKind, string ObjectiveAssignmentId,
-    string ObjectiveAssignedUtc, string ObjectivePhase, string ObjectiveExpiresUtc);
+    string ObjectiveAssignedUtc, string ObjectivePhase, string ObjectiveExpiresUtc,
+    int RegionId = 0, int X = 0, int Y = 0);
 
-internal sealed record LiveBotSnapshot(DateTime UpdatedUtc, bool Running, string RequestId, List<LiveBotStatus> Bots);
+internal sealed record LivePlayerStatus(string Name, int Realm, int Level, string ClassName, bool IsAlive, int RegionId, int X, int Y);
+
+internal sealed record LiveBotSnapshot(DateTime UpdatedUtc, bool Running, string RequestId, List<LiveBotStatus> Bots,
+    List<LivePlayerStatus>? Players = null);
+
+/// <summary>A bot or a player as the last refresh saw it, for the web dashboard's realm maps (owner 2026-11-18).</summary>
+internal sealed record MapPoint(string Kind, string Name, string Realm, string ClassName, int Level, bool IsAlive, int RegionId, int X, int Y);
 
 internal sealed record RvrObjective(string Kind, string Name, string Owner, string State, string Location, string Carrier,
     string Forces, string Id = "", long CooldownMilliseconds = 0, bool IsCatalogOnly = false,
@@ -185,7 +192,7 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
     bool MakeMeGm = false, RvrWorldSnapshot? RvrWorld = null, bool RvrAnnouncements = true, bool PveAnnouncements = true,
     int LoginMinimumLevel = 1, int LoginMaximumLevel = 0, int StartupRampMinutes = 15, bool PopulationEnabled = false,
     List<KeepRow>? Keeps = null, List<LeaderRow>? Leaders = null, bool AutoFace = false,
-    double ManaRegenModifier = 1, double EnduranceRegenModifier = 1);
+    double ManaRegenModifier = 1, double EnduranceRegenModifier = 1, List<MapPoint>? MapPoints = null);
 
 /// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);

@@ -36,6 +36,7 @@ internal sealed class SnapshotReader
     {
         if (!File.Exists(_install.Database)) return new DashboardSnapshot("Not configured", [], [], 0, 0, null, 1, 1);
         var bots = new List<BotRow>();
+        var mapPoints = new List<MapPoint>();
         var (serverState, running, memoryMb) = _server.Probe();
         bool serverProcessPresent = serverState != "Stopped";
         LiveBotSnapshot? liveSnapshot = running ? RequestLiveBotSnapshot() : null;
@@ -108,8 +109,15 @@ internal sealed class SnapshotReader
                     GroupPullerName = group?.PullerName ?? string.Empty,
                     GroupRole = group?.MemberRole ?? string.Empty,
                 });
+                if (isOnline && hasLiveStatus && live!.RegionId > 0)
+                    mapPoints.Add(new MapPoint("bot", reader.GetString(1), Text.RealmName(reader.GetInt32(2)), reader.GetString(5), level,
+                        live.IsAlive, live.RegionId, live.X, live.Y));
             }
         }
+        if (liveSnapshotIsAuthoritative && liveSnapshot!.Players != null)
+            foreach (LivePlayerStatus player in liveSnapshot.Players)
+                mapPoints.Add(new MapPoint("player", player.Name, Text.RealmName(player.Realm), player.ClassName, player.Level,
+                    player.IsAlive, player.RegionId, player.X, player.Y));
 
         if (Sql.TableExists(connection, "bot_profiles"))
         {
@@ -165,7 +173,7 @@ internal sealed class SnapshotReader
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
-            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1));
+            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints);
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

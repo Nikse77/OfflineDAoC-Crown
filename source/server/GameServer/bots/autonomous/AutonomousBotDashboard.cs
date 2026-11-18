@@ -21,8 +21,11 @@ public static class AutonomousBotDashboard
     public sealed record BotStatus(long BotId, int Level, string ZoneName, string Activity,
         string CurrentGoal, string TargetName, string TravelDestination, string ObjectiveProgress,
         bool IsAlive, string ItineraryJson, string ObjectiveKind, string ObjectiveAssignmentId,
-        string ObjectiveAssignedUtc, string ObjectivePhase, string ObjectiveExpiresUtc);
-    public sealed record Snapshot(DateTime UpdatedUtc, bool Running, string RequestId, BotStatus[] Bots);
+        string ObjectiveAssignedUtc, string ObjectivePhase, string ObjectiveExpiresUtc,
+        int RegionId = 0, int X = 0, int Y = 0);
+    /// <summary>A player who is in the world (owner 2026-11-18, for the web dashboard's realm maps).</summary>
+    public sealed record PlayerStatus(string Name, int Realm, int Level, string ClassName, bool IsAlive, int RegionId, int X, int Y);
+    public sealed record Snapshot(DateTime UpdatedUtc, bool Running, string RequestId, BotStatus[] Bots, PlayerStatus[] Players = null);
 
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousBotDashboard));
     private static Timer _timer;
@@ -66,8 +69,12 @@ public static class AutonomousBotDashboard
             record?.ObjectiveAssignmentId ?? string.Empty,
             record?.ObjectiveAssignedUtc ?? string.Empty,
             record?.ObjectivePhase ?? string.Empty,
-            record?.ObjectiveExpiresUtc ?? string.Empty);
+            record?.ObjectiveExpiresUtc ?? string.Empty,
+            bot.CurrentRegionID, bot.X, bot.Y);
     }
+
+    internal static PlayerStatus Capture(GamePlayer player) => new(player.Name, (int)player.Realm, player.Level,
+        player.CharacterClass?.Name ?? string.Empty, player.IsAlive, player.CurrentRegionID, player.X, player.Y);
 
     private static void PollForRequest()
     {
@@ -110,7 +117,13 @@ public static class AutonomousBotDashboard
                     .Select(Capture)
                     .ToArray()
                 : [];
-            var snapshot = new Snapshot(DateTime.UtcNow, running, requestId, bots);
+            PlayerStatus[] players = running
+                ? ClientService.Instance.GetPlayers()
+                    .Where(player => player?.ObjectState == GameObject.eObjectState.Active)
+                    .Select(Capture)
+                    .ToArray()
+                : [];
+            var snapshot = new Snapshot(DateTime.UtcNow, running, requestId, bots, players);
             string temporaryPath = FilePath + ".tmp";
             using (var stream = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write,
                        FileShare.Read, 64 * 1024, FileOptions.SequentialScan))

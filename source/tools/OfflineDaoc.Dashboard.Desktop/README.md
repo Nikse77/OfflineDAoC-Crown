@@ -70,7 +70,7 @@ setting). It listens on port 10350, on this computer and its private network add
 
 - the files of the web dashboard (`web\`, next to the program; plain HTML, CSS and JavaScript, copied from `Web\app\`), at `/`;
 - the services of the contract in `Web\openapi.yaml`, at `/api/v1/...`: the data the tabs show (population, groups, RvR, frontiers,
-  events, records, exchange, options, goals; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
+  events, records, exchange, options, goals, and the realm maps of the MAPS tab with the bots and players as of the last refresh; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
 
 Reading needs no key. The actions (start and stop the server, create and delete bots, events, options, goals, keeps and relics, records) are
 off until the OPTIONS tab's "Web actions" box is ticked; the dashboard then makes one random key (shown there with COPY and REGENERATE) that

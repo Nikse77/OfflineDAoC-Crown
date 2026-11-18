@@ -135,6 +135,7 @@ const TABS = [
   { id: 'groups', title: 'ACTIVE GROUPS', render: renderGroups },
   { id: 'rvr', title: 'ACTIVE RVR', render: renderRvr },
   { id: 'frontiers', title: 'FRONTIERS', render: renderFrontiers },
+  { id: 'maps', title: 'MAPS', render: renderMaps },
   { id: 'events', title: 'REALM EVENTS', render: renderEvents },
   { id: 'records', title: 'REALM RECORDS', render: renderRecords },
   { id: 'options', title: 'OPTIONS', render: renderOptions },

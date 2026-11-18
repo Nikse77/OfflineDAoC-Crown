@@ -347,7 +347,8 @@ namespace DOL.GS
                 }
                 int range = spell?.Range ?? shooter.attackComponent.AttackRange;
                 Vector3 origin = new(shooter.X, shooter.Y, shooter.Z), enemy = new(target.X, target.Y, target.Z);
-                if (!TryFiringPoint(PathfindingProvider.Instance, shooter.CurrentZone, origin, enemy, range, out Vector3 point))
+                string firingFailure = FiringPointFailure(PathfindingProvider.Instance, shooter.CurrentZone, origin, enemy, range, out Vector3 point);
+                if (firingFailure != null)
                 {
                     shooter.SwitchWeapon(previous);
                     // No proven firing point: /pull falls back to the tank's melee pull at once.
@@ -366,7 +367,9 @@ namespace DOL.GS
                         return false;
                     }
                     LoggerManager.Create(typeof(AutonomousDefensivePull)).Info(
-                        $"AUTONOMOUS_DEFENSIVE_PULL_UNREACHABLE bot={shooter.Name} target={target.Name} region={shooter.CurrentRegionID} x={shooter.X} y={shooter.Y} z={shooter.Z}");
+                        $"AUTONOMOUS_DEFENSIVE_PULL_UNREACHABLE bot={shooter.Name} target={target.Name} region={shooter.CurrentRegionID} x={shooter.X} y={shooter.Y} z={shooter.Z} " +
+                        $"because=\"{firingFailure}\" targetPos={target.X},{target.Y},{target.Z} distance={(int)Vector3.Distance(origin, enemy)} range={range} " +
+                        $"usedSpell={spell != null} reserve={reserveShoots}");
                     // The same target again and again (26 times for one party, 2026-10-28): after the second the party pulls the
                     // ordinary way for a while instead of standing at its camp.
                     if (!flyingHandoff && NoteFailedTarget(state, target.ObjectID, struck: true))
@@ -414,20 +417,30 @@ namespace DOL.GS
         }
 
         public static bool TryFiringPoint(IPathfindingMgr nav, Zone zone, Vector3 origin, Vector3 target,
+            int range, out Vector3 point) => FiringPointFailure(nav, zone, origin, target, range, out point) == null;
+
+        /// <summary>
+        /// The first check that stops <see cref="TryFiringPoint"/>, or null when there is a firing point (owner 2026-11-18: the log of an
+        /// unreachable pull names it, because Haraorwin's party failed the same pull every five minutes with no way to tell why).
+        /// </summary>
+        public static string FiringPointFailure(IPathfindingMgr nav, Zone zone, Vector3 origin, Vector3 target,
             int range, out Vector3 point)
         {
             point = origin;
-            if (nav?.IsAvailable != true || zone == null || range < 1000) return false;
+            if (nav?.IsAvailable != true || zone == null) return "no navmesh";
+            if (range < 1000) return "range under 1000";
             float distance = Vector3.Distance(origin, target);
             float advance = Math.Max(0, distance - (range - 100));
             // No solo expedition into a pack: at most a short, proven approach from the party.
-            if (advance > MaximumFiringAdvance) return false;
+            if (advance > MaximumFiringAdvance) return "approach too long";
             Vector3 desired = advance == 0 ? origin : Vector3.Lerp(origin, target, advance / distance);
-            if (!AutonomousNavigationSurface.TryFloor(nav, zone, desired, out point)) return false;
-            return Vector3.Distance(origin, point) <= 450 && Vector3.Distance(point, target) <= range - 50 &&
-                nav.HasLineOfSight(zone, point, target, nav.DefaultFilters) &&
-                AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, origin, point) &&
-                AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, point, origin);
+            if (!AutonomousNavigationSurface.TryFloor(nav, zone, desired, out point)) return "no floor at the firing point";
+            if (Vector3.Distance(origin, point) > 450) return "firing point too far from the shooter";
+            if (Vector3.Distance(point, target) > range - 50) return "target out of range from the firing point";
+            if (!nav.HasLineOfSight(zone, point, target, nav.DefaultFilters)) return "no line of sight";
+            if (!AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, origin, point)) return "no corridor to the firing point";
+            if (!AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, point, origin)) return "no corridor back from the firing point";
+            return null;
         }
 
         public static bool Hold(GameBot bot)

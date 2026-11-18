@@ -26,6 +26,7 @@ tags:
   - { name: Bots }
   - { name: Groups }
   - { name: RvR }
+  - { name: Maps, description: Where the bots and players were at the last refresh }
   - { name: Events }
   - { name: Realm }
   - { name: Settings, description: Options and bot goals }
@@ -119,6 +120,26 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Leader" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
+  /maps:
+    get:
+      tags: [Maps]
+      summary: The realm maps and who stands on each (the last picture; no live positions)
+      description: |
+        For every realm a frontier map, a classic zones map and a Shrouded Isles map, then one map per other place (dungeon, city) that has a
+        bot or player in it. A map is a set of the game client's zone pictures side by side; a point's column and row are in blocks from the
+        drawing's corner (a zone is 8 by 8 blocks, its picture is 256 pixels, so `blocksToPixels` is 32).
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Maps" } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /maps/zones/{zoneId}.png:
+    get:
+      tags: [Maps]
+      summary: The picture of one zone, converted from the game client's map file
+      parameters:
+        - { name: zoneId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: The zone's map, content: { image/png: { schema: { type: string, format: binary } } } }
+        "404": { description: No such zone, or the client has no map of it }
   /events:
     get:
       tags: [Events]
@@ -562,6 +583,47 @@ components:
         originalRealm: { type: string }
         level: { type: integer }
         claimedBy: { type: string }
+    Maps:
+      type: object
+      properties:
+        updatedUtc: { type: string, format: date-time }
+        blocksToPixels: { type: integer }
+        maps: { type: array, items: { $ref: "#/components/schemas/Map" } }
+        elsewhere: { type: integer, description: Bots and players on no map (a house, a region with no zones) }
+    Map:
+      type: object
+      properties:
+        id: { type: string, example: albion-frontier }
+        kind: { type: string, enum: [frontier, classic, si, place] }
+        realm: { type: string }
+        title: { type: string }
+        columns: { type: integer }
+        rows: { type: integer }
+        zones:
+          type: array
+          items:
+            type: object
+            properties:
+              zoneId: { type: integer }
+              name: { type: string }
+              column: { type: integer }
+              row: { type: integer }
+              width: { type: integer }
+              height: { type: integer }
+              image: { type: string }
+        points:
+          type: array
+          items:
+            type: object
+            properties:
+              kind: { type: string, enum: [bot, player] }
+              name: { type: string }
+              realm: { type: string }
+              className: { type: string }
+              level: { type: integer }
+              isAlive: { type: boolean }
+              column: { type: number }
+              row: { type: number }
     Leader:
       type: object
       properties:

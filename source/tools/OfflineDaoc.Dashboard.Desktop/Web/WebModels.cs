@@ -85,3 +85,12 @@ internal sealed record ConfirmRequest(string? Confirm);
 internal sealed record EventRequest(int? ActingRealm, string? Confirm);
 
 internal sealed record JobDto(string Id, string Kind, string State, DateTime CreatedUtc, DateTime? FinishedUtc, int Done, int Total, string? Message);
+
+internal sealed record MapZoneDto(int ZoneId, string Name, int Column, int Row, int Width, int Height, string Image);
+
+internal sealed record MapPointDto(string Kind, string Name, string Realm, string ClassName, int Level, bool IsAlive, double Column, double Row);
+
+internal sealed record MapDto(string Id, string Kind, string Realm, string Title, int Columns, int Rows, IReadOnlyList<MapZoneDto> Zones,
+    IReadOnlyList<MapPointDto> Points);
+
+internal sealed record MapsDto(DateTime UpdatedUtc, int BlocksToPixels, IReadOnlyList<MapDto> Maps, int Elsewhere);

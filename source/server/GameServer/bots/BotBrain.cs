@@ -5858,8 +5858,10 @@ namespace DOL.AI.Brain
                 Body.IsWithinRadius(member, range));
             if (corpse == null)
                 return;
-            _nextResurrectionBlockReportTick = GameLoop.GameLoopTime + 60_000;
             reason ??= BotGroupSupport.DescribeResurrectionBlock(BotBody, resurrection, corpse);
+            if (!BotGroupSupport.IsReportableResurrectionBlock(reason))
+                return;
+            _nextResurrectionBlockReportTick = GameLoop.GameLoopTime + 60_000;
             log.Info($"AUTONOMOUS_RESURRECTION_BLOCKED bot=\"{BotBody.Name}\" class=\"{BotBody.ClassName}\" corpse=\"{corpse.Name}\" " +
                      $"distance={Body.GetDistanceTo(corpse)} spell=\"{resurrection.Name}\" mana={BotBody.Mana}/{BotBody.MaxMana} " +
                      $"inCombat={Body.InCombat} reason=\"{reason}\"");
@@ -5940,9 +5942,9 @@ namespace DOL.AI.Brain
                 if (resurrection == null) return false;
                 if (Body.IsCasting || !CheckHealSpell(resurrection))
                 {
-                    ReportResurrectionBlock(resurrection, Body.IsCasting ? "casting another spell" :
-                        BotBody.Mana < BotBody.PowerCost(resurrection) ? $"not enough power to cast ({BotBody.Mana}/{BotBody.PowerCost(resurrection)})" :
-                        BotBody.IsBeingInterruptedByOther ? "being interrupted" : "resurrection on recast");
+                    ReportResurrectionBlock(resurrection, Body.IsCasting ? BotGroupSupport.BlockCasting :
+                        BotBody.Mana < BotBody.PowerCost(resurrection) ? $"{BotGroupSupport.BlockNoPower} to cast ({BotBody.Mana}/{BotBody.PowerCost(resurrection)})" :
+                        BotBody.IsBeingInterruptedByOther ? BotGroupSupport.BlockInterrupted : "resurrection on recast");
                     return false;
                 }
                 GameLiving corpse = BotGroupSupport.ReserveResurrection(BotBody, resurrection);
@@ -5957,7 +5959,7 @@ namespace DOL.AI.Brain
                     BotBody.TargetObject = previous;
                     BotGroupSupport.CancelResurrection(BotBody);
                     ReportResurrectionBlock(resurrection, BotBody.castingComponent.HasPendingSkillRequests
-                        ? "another cast was already queued" : "the resurrection cast was refused", corpse);
+                        ? "another cast was already queued" : BotGroupSupport.BlockCastRefused, corpse);
                     return false;
                 }
                 ReportResurrectionBlock(resurrection, null);

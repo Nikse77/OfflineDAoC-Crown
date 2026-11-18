@@ -300,6 +300,7 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
+        MapMaps(api);
         MapActions(api);
 
         // Anything else under /api is an unknown call, not a page.

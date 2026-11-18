@@ -25,6 +25,15 @@ The dashboard does not refresh by itself (owner 2026-11-11), and neither does th
 - The picture is one for every browser. The desktop window keeps its own copy.
 - The clocks (`task`) are deadlines: the app computes the time left, as the dashboard does every second.
 
+## Maps
+
+`GET /maps` gives the realm maps and who stands on each, from the last picture (positions as of the last refresh, nothing live). For each
+realm: a frontier map (the four zones of the realm's region that hold keeps), a classic zones map (the other zones of the region) and a
+Shrouded Isles map; then one map per other region (dungeon, city) that has a bot or a player in it. A map is the game client's zone pictures
+side by side (`GET /maps/zones/{zoneId}.png`, converted from `ui\custom\Maps\zNNN.dds` the first time and kept in memory; the client's files
+are only read). A zone is 8 by 8 blocks of 8,192 units and its picture is 256 pixels, so a point's `column` and `row` (blocks from the
+drawing's corner) become pixels at 32 per block. The server publishes each bot's and each player's region, X and Y in `bot-world.json`.
+
 ## Actions
 
 Each action is the dashboard's button, through the same code and the same checks (the options only with the server fully stopped, a bot

@@ -109,16 +109,31 @@ namespace DOL.GS
         public static bool ResurrectionOutranksUpkeep(bool hasResurrection, bool grouped, bool enoughPower, bool corpseWaitingInRange) =>
             hasResurrection && grouped && enoughPower && corpseWaitingInRange;
 
+        public const string BlockCasting = "casting another spell";
+        public const string BlockInterrupted = "being interrupted";
+        public const string BlockUnderAttack = "under attack";
+        public const string BlockNoPower = "not enough power";
+        public const string BlockCorpseTaken = "another resurrection is already pending on the corpse";
+        public const string BlockReservationRefused = "the shared reservation refused (another resurrector holds it, or healers are needed for combat)";
+
+        public const string BlockCastRefused = "the resurrection cast was refused";
+
+        /// <summary>
+        /// Owner 2026-11-18: every reason a resurrector has not cast yet is normal (busy, interrupted, attacked, out of power, no line of sight,
+        /// crowd controlled, on recast, another resurrector on the corpse) except a refused cast, which nothing explains: only that one is reported.
+        /// </summary>
+        public static bool IsReportableResurrectionBlock(string reason) => reason == BlockCastRefused;
+
         public static string DescribeResurrectionBlock(GameBot bot, Spell spell, GameLiving corpse)
         {
-            if (bot.IsCasting) return "casting another spell";
+            if (bot.IsCasting) return BlockCasting;
             if (bot.IsCrowdControlled || bot.IsSilenced) return "crowd controlled or silenced";
-            if (UnderAttack(bot)) return "under attack";
+            if (UnderAttack(bot)) return BlockUnderAttack;
             if (!HasCorpseLineOfSight(bot, corpse)) return "no line of sight to the corpse";
-            if (corpse.TempProperties.GetProperty<GameLiving>("RESURRECT_CASTER") != null) return "another resurrection is already pending on the corpse";
+            if (corpse.TempProperties.GetProperty<GameLiving>("RESURRECT_CASTER") != null) return BlockCorpseTaken;
             int cost = ResurrectionReserve(bot, spell, corpse);
-            if (bot.Mana < cost) return $"not enough power for the reservation ({bot.Mana}/{cost} of {bot.MaxMana})";
-            return "the shared reservation refused (another resurrector holds it, or healers are needed for combat)";
+            if (bot.Mana < cost) return $"{BlockNoPower} for the reservation ({bot.Mana}/{cost} of {bot.MaxMana})";
+            return BlockReservationRefused;
         }
 
         public static void CancelHeal(GameBot bot)

@@ -215,5 +215,20 @@ namespace DOL.UnitTests
             Assert.That(AutonomousDefensivePull.TryFiringPoint(nav, UT_RealmRaidFormation.Zone(), origin,
                 origin + new Vector3(failure == "too-far" ? 2000 : 1600, 0, 0), 1500, out _), Is.False);
         }
+
+        // Owner 2026-11-18: the log of an unreachable pull names the check that failed.
+        [TestCase("wall", 1600, "no line of sight")]
+        [TestCase("too-far", 2000, "approach too long")]
+        [TestCase("open", 1600, null)]
+        public void TheFailedCheckOfAFiringPointIsNamed(string scene, int targetDistance, string expected)
+        {
+            var nav = new UT_RealmRaidFormation.Mesh { Visible = scene != "wall" };
+            Vector3 origin = new(10000, 10000, 1000);
+            Assert.That(AutonomousDefensivePull.FiringPointFailure(nav, UT_RealmRaidFormation.Zone(), origin,
+                origin + new Vector3(targetDistance, 0, 0), 1500, out _), Is.EqualTo(expected));
+        }
+
+        [Test] public void NoNavmeshIsNamed() =>
+            Assert.That(AutonomousDefensivePull.FiringPointFailure(null, null, Vector3.Zero, Vector3.UnitX * 1000, 1500, out _), Is.EqualTo("no navmesh"));
     }
 }

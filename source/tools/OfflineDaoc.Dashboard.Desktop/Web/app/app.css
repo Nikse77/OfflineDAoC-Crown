@@ -74,3 +74,16 @@ input.num { width: 84px; }
 #toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: 420px; }
 .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 8px; padding: 8px 12px; }
 .toast.bad { border-left-color: var(--bad); }
+
+/* ---------- maps (maps.js) ---------- */
+.worldmap { position: relative; width: min(100%, calc(82vh * var(--ar))); margin: 8px auto; background: #05070a; border: 1px solid var(--line);
+  border-radius: 6px; overflow: hidden; user-select: none; }
+.worldmap img { position: absolute; display: block; }
+.worldmap img.missing { opacity: .15; }
+.dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--muted);
+  border: 1px solid #05070a; }
+.dot.alb { background: var(--alb); } .dot.mid { background: var(--mid); } .dot.hib { background: var(--hib); }
+.dot.player { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--gold2); border: 2px solid #fff; z-index: 2; }
+.dot.dead { opacity: .45; border-style: dashed; border-color: #fff; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; color: var(--muted); font-size: 12px; }
+.legend .dot { position: static; display: inline-block; margin: 0 2px 0 0; vertical-align: middle; }
