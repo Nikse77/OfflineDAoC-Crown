@@ -107,8 +107,13 @@ async function unlock() {
   await show();
 }
 
+// True while this page waits for a start or a stop it asked for: both buttons are off.
+let serverJobRunning = false;
+
 async function startServer(ignoreLowMemory) {
   if (!ignoreLowMemory && !await ask('Start the server', 'Start the game server now?')) return;
+  serverJobRunning = true;
+  drawActionsBar();
   try {
     await act('POST', '/server/start', ignoreLowMemory ? { ignoreLowMemory: true } : null).then(async job => {
       toast('Starting the server…');
@@ -122,12 +127,17 @@ async function startServer(ignoreLowMemory) {
   } catch (error) {
     if (error.code === 'low-memory' && await ask('Low memory', error.message + ' Start anyway?')) return startServer(true);
     toast(error.message, true);
+  } finally {
+    serverJobRunning = false;
+    drawActionsBar();
   }
 }
 
 async function stopServer(force) {
   if (!force && !await ask('Stop the server', 'Stop the game server? It saves and exits cleanly.', 'STOP-SERVER')) return;
   const body = force ? { confirm: 'STOP-SERVER', forceIfNotStartedHere: true, confirmForce: 'FORCE-CLOSE-SERVER' } : { confirm: 'STOP-SERVER' };
+  serverJobRunning = true;
+  drawActionsBar();
   try {
     const job = await act('POST', '/server/stop', body);
     toast('Stopping the server…');
@@ -141,6 +151,9 @@ async function stopServer(force) {
     if (error.code === 'not-started-here' && !force &&
         await ask('Force-close the server', error.message, 'FORCE-CLOSE-SERVER')) return stopServer(true);
     toast(error.message, true);
+  } finally {
+    serverJobRunning = false;
+    drawActionsBar();
   }
 }
 
@@ -152,9 +165,11 @@ function drawActionsBar() {
     bar.replaceChildren(el('button', { type: 'button', onclick: unlock }, 'UNLOCK ACTIONS'));
     return;
   }
+  // Start only when the server is stopped, stop only when it runs or is starting; with no picture yet the server decides.
+  const state = lastStatus?.updatedUtc ? lastStatus.serverState : null;
   bar.replaceChildren(
-    el('button', { type: 'button', class: 'primary', onclick: () => startServer(false) }, 'START SERVER'),
-    el('button', { type: 'button', onclick: () => stopServer(false) }, 'STOP SERVER'),
+    el('button', { type: 'button', class: 'primary', disabled: serverJobRunning || (state !== null && state !== 'Stopped'), onclick: () => startServer(false) }, 'START SERVER'),
+    el('button', { type: 'button', disabled: serverJobRunning || state === 'Stopped', onclick: () => stopServer(false) }, 'STOP SERVER'),
     el('button', { type: 'button', onclick: () => { adminKey = ''; sessionStorage.removeItem(KEY_STORE); drawActionsBar(); show(); } }, 'LOCK'));
 }
 
@@ -243,8 +258,19 @@ wrapTab('records', content => {
   content.querySelector('.toolbar')?.append(el('span', { class: 'sep' }), wipe);
 });
 
+// While the server runs the options and the goals cannot be saved: the numbers stay readable (read-only), the boxes and lists, which have no
+// read-only state, are greyed out, and the save button is off.
+async function serverRuns() { return (await call('/status')).serverState !== 'Stopped'; }
+function lockFields(locked, ...nodes) {
+  if (!locked) return;
+  for (const node of nodes) {
+    if (node.type === 'number') node.readOnly = true; else node.disabled = true;
+  }
+}
+
 wrapTab('options', async content => {
   const o = await call('/options');
+  const locked = await serverRuns();
   const field = (label, node) => [el('dt', null, label), el('dd', null, node)];
   const rates = [1, 2, 3, 5, 10].map(r => [String(r), r + '×']);
   const pxp = select(rates, String(o.playerXpRate), () => {}), bxp = select(rates, String(o.botXpRate), () => {});
@@ -261,6 +287,8 @@ wrapTab('options', async content => {
       manaRegenModifier: Number(mana.value), enduranceRegenModifier: Number(endu.value),
     });
   } }, 'SAVE OPTIONS');
+  lockFields(locked, pxp, bxp, gm, rvr, pve, face, lmin, lmax, ramp, mana, endu);
+  save.disabled = locked;
   content.replaceChildren(el('dl', { class: 'kv' },
     field('Your player XP', pxp), field('Autonomous bot XP', bxp), field('Make me a GM', gm),
     field('RvR and battleground announcements', rvr), field('PvE announcements', pve),
@@ -268,11 +296,12 @@ wrapTab('options', async content => {
     field('Bot startup ramp (min)', ramp), field('Autonomous bots', el('span', null, o.populationEnabled ? 'Enabled (changed on the server, not here)' : 'Disabled (changed on the server, not here)')),
     field('Auto face (spells and arrows)', face), field('Mana regen ×', mana), field('Endurance regen ×', endu)),
     el('div', { class: 'toolbar' }, save),
-    el('p', { class: 'note' }, 'Saved only with the server fully stopped; used at the next server startup.'));
+    el('p', { class: 'note' }, locked ? 'Locked: stop the server to change these settings.' : 'Saved only with the server fully stopped; used at the next server startup.'));
 });
 
 wrapTab('goals', async content => {
   const g = await call('/goals');
+  const locked = await serverRuns();
   const rows = [['levels1To19', 'Levels 1–19'], ['levels20To49', 'Levels 20–49'], ['level50', 'Level 50']];
   const inputs = {};
   const body = rows.map(([key, label]) => {
@@ -284,11 +313,13 @@ wrapTab('goals', async content => {
     const row = key => { const [soloPve, groupPve, rvr, battlegrounds] = inputs[key].map(i => Number(i.value)); return { soloPve, groupPve, rvr, battlegrounds }; };
     await runNow('Save bot goals', 'PUT', '/goals', { levels1To19: row('levels1To19'), levels20To49: row('levels20To49'), level50: row('level50') });
   } }, 'SAVE GOALS');
+  lockFields(locked, ...Object.values(inputs).flat());
+  save.disabled = locked;
   content.replaceChildren(
     el('div', { class: 'scroll' }, el('table', null, el('thead', null, el('tr', null,
       ['LEVELS', 'SOLO PVE %', 'GROUP PVE %', 'RVR %', 'BATTLEGROUNDS %'].map(h => el('th', null, h)))), el('tbody', null, body))),
     el('div', { class: 'toolbar', style: 'margin-top:10px' }, save),
-    el('p', { class: 'note' }, 'Each row adds up to exactly 100; levels 1–19 have no RvR and level 50 no battlegrounds. Saved only with the server fully stopped.'));
+    el('p', { class: 'note' }, 'Each row adds up to exactly 100; levels 1–19 have no RvR and level 50 no battlegrounds. Saved only with the server fully stopped.' + (locked ? ' Locked now: the server is running.' : '')));
 });
 
 drawActionsBar();

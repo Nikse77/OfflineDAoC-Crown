@@ -40,7 +40,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
 
 - `serverconfig.xml` is local and ignored by git. The build only needs it to exist.
 - The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
-- At 0.1 development (2026-11-16): 4,222 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
+- At 0.1 development (2026-11-16): 4,232 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
 
 ## Deploy a build into a playable folder
 
@@ -50,6 +50,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
    `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
 4. **Copy the dashboard build** if you changed it: the files from
    `source/tools/OfflineDaoc.Dashboard.Desktop/bin/Release/net10.0-windows` go to `runtime/dashboard`.
+   The web pages (`Web/app`) are copied to `runtime/dashboard/web`; they need no stop, a page reload shows them.
 5. **Test in game.** Automated tests are not a substitute for an in-game check.
 
 ## Editions and the custom class

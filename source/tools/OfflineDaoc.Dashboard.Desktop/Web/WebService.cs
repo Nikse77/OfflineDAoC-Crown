@@ -156,18 +156,16 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
-        api.MapGet("/population", (string? realm, string? q, bool? onlineOnly, int? page, int? pageSize) =>
+        api.MapGet("/population", (string? realm, string? q, bool? onlineOnly, int? page, int? pageSize, string? sort, bool? desc) =>
         {
             Picture? picture = _picture.Current;
             if (picture == null) return NoPicture;
             List<BotRow> rows = picture.Snapshot.Bots
                 .Where(bot => string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase))
                 .Where(bot => onlineOnly != true || bot.IsOnline)
-                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity))
-                .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            var slice = WebPaging.Slice(rows, page, pageSize);
-            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize,
-                slice.Items.Select(WebMapper.Bot).ToList()));
+                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity)).ToList();
+            var slice = WebPaging.Slice(WebPaging.Order(rows.Select(WebMapper.Bot), sort, desc == true, WebSorting.Bots, bot => bot.Name), page, pageSize);
+            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize, slice.Items));
         });
 
         api.MapGet("/bots/{id:long}", (long id) =>
@@ -192,18 +190,16 @@ internal sealed partial class WebService : IAsyncDisposable
         });
 
         // The Active RVR tab: the bots that are online on an RvR task.
-        api.MapGet("/rvr", (string? realm, string? q, int? page, int? pageSize) =>
+        api.MapGet("/rvr", (string? realm, string? q, int? page, int? pageSize, string? sort, bool? desc) =>
         {
             Picture? picture = _picture.Current;
             if (picture == null) return NoPicture;
             List<BotRow> rows = picture.Snapshot.Bots
                 .Where(bot => bot.IsOnline && !bot.DeletionQueued && bot.ObjectiveKind.Equals("RvR", StringComparison.OrdinalIgnoreCase))
                 .Where(bot => string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase))
-                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity))
-                .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase).ToList();
-            var slice = WebPaging.Slice(rows, page, pageSize);
-            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize,
-                slice.Items.Select(WebMapper.Bot).ToList()));
+                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity)).ToList();
+            var slice = WebPaging.Slice(WebPaging.Order(rows.Select(WebMapper.Bot), sort, desc == true, WebSorting.Bots, bot => bot.Name), page, pageSize);
+            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize, slice.Items));
         });
 
         api.MapGet("/battlegrounds", () =>
@@ -248,14 +244,14 @@ internal sealed partial class WebService : IAsyncDisposable
             return Json((world.Participants ?? []).Where(item => item.EventId == id).Select(WebMapper.Participant).ToList());
         });
 
-        api.MapGet("/records", async (string? kind, string? realm, string? outcome, string? q, int? page, int? pageSize) =>
+        api.MapGet("/records", async (string? kind, string? realm, string? outcome, string? q, int? page, int? pageSize, string? sort, bool? desc) =>
         {
             int size = Math.Clamp(pageSize ?? 100, 1, 500);
             int number = Math.Max(1, page ?? 1);
             try
             {
                 var result = await Task.Run(() => RealmEventRecordStore.Read(_install.EventRecords, realm ?? string.Empty,
-                    kind ?? string.Empty, outcome ?? string.Empty, q ?? string.Empty, number - 1, size));
+                    kind ?? string.Empty, outcome ?? string.Empty, q ?? string.Empty, number - 1, size, sort ?? string.Empty, desc == true));
                 return Json(new RecordPageDto((int)result.Total, number, size, result.Rows.Select(WebMapper.Record).ToList()));
             }
             catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException)
@@ -264,16 +260,15 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
-        api.MapGet("/exchange/listings", (string? realm, string? q, int? page, int? pageSize) =>
+        api.MapGet("/exchange/listings", (string? realm, string? q, int? page, int? pageSize, string? sort, bool? desc) =>
         {
             Picture? picture = _picture.Current;
             if (picture == null) return NoPicture;
             List<AuctionRow> rows = picture.Auctions
                 .Where(row => string.IsNullOrEmpty(realm) || row.State.Equals(realm, StringComparison.OrdinalIgnoreCase))
                 .Where(row => WebPaging.Matches(q, row.ItemName, row.Seller)).ToList();
-            var slice = WebPaging.Slice(rows, page, pageSize);
-            return Json(new { total = slice.Total, page = slice.Page, pageSize = slice.PageSize,
-                listings = slice.Items.Select(WebMapper.Listing).ToList() });
+            var slice = WebPaging.Slice(WebPaging.Order(rows.Select(WebMapper.Listing), sort, desc == true, WebSorting.Listings, listing => listing.ItemName), page, pageSize);
+            return Json(new { total = slice.Total, page = slice.Page, pageSize = slice.PageSize, listings = slice.Items });
         });
 
         api.MapGet("/exchange/sales", () =>

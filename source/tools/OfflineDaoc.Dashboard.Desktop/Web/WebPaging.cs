@@ -21,6 +21,35 @@ internal static class WebPaging
         return (items, all.Count, number, size);
     }
 
+    /// <summary>
+    /// The rows in the order of a column the page asked for (owner 2026-11-18): the sort has to happen on the whole list, before it is cut into
+    /// pages, or a column would only reorder the page on screen. An unknown or empty column leaves the default order, by name. Text compares
+    /// ignoring case and with numbers by value; a tie always falls back to the name, ascending.
+    /// </summary>
+    public static IReadOnlyList<T> Order<T>(IEnumerable<T> rows, string? sort, bool descending, IReadOnlyDictionary<string, Func<T, IComparable>> keys,
+        Func<T, string> name)
+    {
+        if (!string.IsNullOrEmpty(sort) && keys.TryGetValue(sort, out Func<T, IComparable>? key))
+        {
+            var list = rows.ToList();
+            // List.Sort is not stable, so the name breaks every tie explicitly.
+            list.Sort((a, b) =>
+            {
+                int result = Compare(key(a), key(b));
+                if (descending) result = -result;
+                return result != 0 ? result : string.Compare(name(a), name(b), StringComparison.OrdinalIgnoreCase);
+            });
+            return list;
+        }
+        return rows.OrderBy(name, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static int Compare(IComparable a, IComparable b) =>
+        a is string x && b is string y
+            ? string.Compare(x, y, System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.NumericOrdering)
+            : a.CompareTo(b);
+
     /// <summary>True when the text is empty or any of the fields contains it, ignoring case.</summary>
     public static bool Matches(string? query, params string?[] fields)
     {

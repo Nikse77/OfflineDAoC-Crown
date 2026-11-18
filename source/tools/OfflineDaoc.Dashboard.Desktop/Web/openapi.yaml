@@ -66,6 +66,8 @@ paths:
         - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [name, realm, race, gender, class, level, zone, task, activity, state, formation, phase] } }
+        - { name: desc, in: query, schema: { type: boolean, default: false } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BotPage" } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
@@ -96,6 +98,8 @@ paths:
         - { name: q, in: query, description: Name, class, zone or activity contains, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [name, realm, race, gender, class, level, zone, task, activity, state, formation, phase] } }
+        - { name: desc, in: query, schema: { type: boolean, default: false } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BotPage" } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
@@ -168,6 +172,8 @@ paths:
         - { name: q, in: query, description: Name or details contain, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+        - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [started, ended, name, kind, realm, outcome] } }
+        - { name: desc, in: query, schema: { type: boolean, default: false } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RecordPage" } } } }
   /exchange/listings:
@@ -179,6 +185,8 @@ paths:
         - { name: q, in: query, description: Item or seller contains, schema: { type: string } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+        - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [item, seller, level, quantity, price, expires] } }
+        - { name: desc, in: query, schema: { type: boolean, default: false } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: object, properties: { total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, listings: { type: array, items: { $ref: "#/components/schemas/Listing" } } } } } } }
   /exchange/sales:

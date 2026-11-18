@@ -56,12 +56,6 @@ function taskText(bot) {
   if (bot.objective.assignmentId.startsWith('between-pve-services-')) return 'Town ' + mmss(remaining);
   return mmss(remaining) + (paused ? ' (paused)' : '');
 }
-const taskSort = bot => {
-  if (bot.state !== 'Online') return Number.MAX_SAFE_INTEGER;
-  const raw = bot.task.hasGroupClock ? bot.task.groupTaskExpiresUtc : bot.task.objectiveExpiresUtc;
-  return raw ? new Date(raw).getTime() : Number.MAX_SAFE_INTEGER;
-};
-
 setInterval(() => {
   for (const cell of document.querySelectorAll('[data-clock]')) cell.textContent = cell._clock();
 }, 1000);
@@ -74,8 +68,10 @@ function clockCell(text) {
 
 /* ---------- table ---------- */
 
-// columns: { label, get(row) -> string|Node, sort(row) -> comparable (optional), cls(row) -> class (optional) }
-function table(columns, rows, { rowClass, onPick, selected, actions } = {}) {
+// columns: { label, get(row) -> string|Node, sort(row) -> comparable (optional), cls(row) -> class (optional), key (the server's name of the column) }
+// A list the server cuts into pages passes `server` ({ sort, desc, onSort(key, desc) }): the server sorts the whole list, so the table shows the rows as
+// they come and a click on a header asks the server again; sorting here would only reorder the page on screen.
+function table(columns, rows, { rowClass, onPick, selected, actions, server } = {}) {
   // The ACTIONS column (actions.js) appears only when the actions are unlocked.
   if (actions && typeof canAct === 'function' && canAct()) columns = [...columns, { label: 'ACTIONS', get: actions, sort: () => 0 }];
   let sortIndex = -1, descending = false;
@@ -83,7 +79,8 @@ function table(columns, rows, { rowClass, onPick, selected, actions } = {}) {
   const head = el('tr');
   const draw = () => {
     const ordered = [...rows];
-    if (sortIndex >= 0) {
+    if (server) { sortIndex = columns.findIndex(col => col.key === server.sort); descending = !!server.desc; }
+    else if (sortIndex >= 0) {
       const key = columns[sortIndex].sort || (row => columns[sortIndex].get(row));
       ordered.sort((a, b) => {
         const x = key(a), y = key(b);
@@ -100,7 +97,10 @@ function table(columns, rows, { rowClass, onPick, selected, actions } = {}) {
     }));
     [...head.children].forEach((th, i) => th.className = i === sortIndex ? 'sorted' + (descending ? ' desc' : '') : '');
   };
-  columns.forEach((col, i) => head.append(el('th', { onclick: () => { descending = sortIndex === i && !descending; sortIndex = i; draw(); } }, col.label)));
+  columns.forEach((col, i) => head.append(el('th', { onclick: () => {
+    if (server) { if (col.key) server.onSort(col.key, server.sort === col.key && !server.desc); return; }
+    descending = sortIndex === i && !descending; sortIndex = i; draw();
+  } }, col.label)));
   draw();
   return el('div', { class: 'scroll' }, el('table', null, el('thead', null, head), body));
 }
@@ -118,9 +118,13 @@ function pager(page, pageSize, total, go) {
     el('button', { type: 'button', disabled: page >= last, onclick: () => go(page + 1) }, 'NEXT'));
 }
 
-function debounced(fn, ms = 300) {
-  let timer;
-  return (...args) => { clearTimeout(timer); timer = setTimeout(() => fn(...args), ms); };
+// A search runs when the SEARCH button or Enter is pressed, never while the person is still typing (owner 2026-11-18): the list is drawn again
+// at every search, which would also take the cursor away from the box.
+function searchBox(placeholder, value, run) {
+  const input = el('input', { type: 'search', placeholder, value });
+  const go = () => run(input.value);
+  input.addEventListener('keydown', event => { if (event.key === 'Enter') go(); });
+  return el('span', { class: 'searchbox' }, input, el('button', { type: 'button', onclick: go }, 'SEARCH'));
 }
 
 /* ---------- tabs ---------- */
@@ -164,32 +168,37 @@ async function show() {
   }
 }
 
+// The Activity column shows what comes before the first colon; the whole text is in the pop-up of the mouse (owner 2026-11-18).
+function activityCell(text) {
+  const colon = text.indexOf(':');
+  return colon < 0 ? text : el('span', { class: 'more', title: text }, text.slice(0, colon));
+}
+
 /* ---------- population ---------- */
 
 async function renderPopulation() {
-  const f = filters('population', { realm: '', q: '', onlineOnly: false, page: 1 });
-  const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, page: f.page, pageSize: 200 }));
+  const f = filters('population', { realm: '', q: '', onlineOnly: false, page: 1, sort: '', desc: false });
+  const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
   const redraw = () => show();
-  const search = el('input', { type: 'search', placeholder: 'Search name, class, zone, activity', value: f.q });
-  search.addEventListener('input', debounced(() => { f.q = search.value; f.page = 1; redraw(); }));
+  const search = searchBox('Search name, class, zone, activity', f.q, text => { f.q = text; f.page = 1; redraw(); });
   const columns = [
-    { label: 'NAME', get: b => b.name },
-    { label: 'REALM', get: b => b.realm, cls: b => realmClass(b.realm) + '-t' },
-    { label: 'RACE', get: b => b.raceName },
-    { label: 'GENDER', get: b => b.gender },
-    { label: 'CLASS', get: b => b.className },
-    { label: 'LVL', get: b => b.level, sort: b => b.level },
-    { label: 'ZONE', get: b => b.zoneName },
-    { label: 'TASK LEFT', get: b => clockCell(() => taskText(b)), sort: taskSort },
-    { label: 'ACTIVITY', get: b => b.activity },
-    { label: 'STATE', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
+    { label: 'NAME', key: 'name', get: b => b.name },
+    { label: 'REALM', key: 'realm', get: b => b.realm, cls: b => realmClass(b.realm) + '-t' },
+    { label: 'RACE', key: 'race', get: b => b.raceName },
+    { label: 'GENDER', key: 'gender', get: b => b.gender },
+    { label: 'CLASS', key: 'class', get: b => b.className },
+    { label: 'LVL', key: 'level', get: b => b.level },
+    { label: 'ZONE', key: 'zone', get: b => b.zoneName },
+    { label: 'TASK LEFT', key: 'task', get: b => clockCell(() => taskText(b)) },
+    { label: 'ACTIVITY', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
+    { label: 'STATE', key: 'state', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
   ];
   return el('div', null,
     el('div', { class: 'toolbar' },
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }),
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
       search),
-    table(columns, data.bots, { rowClass: b => realmClass(b.realm), actions: window.botActions }),
+    table(columns, data.bots, { rowClass: b => realmClass(b.realm), actions: window.botActions, server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; redraw(); } } }),
     pager(data.page, data.pageSize, data.total, p => { f.page = p; redraw(); }));
 }
 
@@ -198,8 +207,7 @@ async function renderPopulation() {
 async function renderGroups() {
   const f = filters('groups', { kind: '', q: '' });
   const data = await call('/groups' + query({ kind: f.kind, q: f.q }));
-  const search = el('input', { type: 'search', placeholder: 'Search bot, zone or goal', value: f.q });
-  search.addEventListener('input', debounced(() => { f.q = search.value; show(); }));
+  const search = searchBox('Search bot, zone or goal', f.q, text => { f.q = text; show(); });
   const cards = data.groups.map(group => {
     const clock = () => {
       const remaining = group.task.hasGroupClock && group.task.paused ? group.task.remainingMsWhenPaused
@@ -225,24 +233,23 @@ async function renderGroups() {
 /* ---------- RvR ---------- */
 
 async function renderRvr() {
-  const f = filters('rvr', { realm: '', q: '', page: 1 });
-  const data = await call('/rvr' + query({ realm: f.realm, q: f.q, page: f.page, pageSize: 200 }));
-  const search = el('input', { type: 'search', placeholder: 'Search name, class, zone, activity', value: f.q });
-  search.addEventListener('input', debounced(() => { f.q = search.value; f.page = 1; show(); }));
+  const f = filters('rvr', { realm: '', q: '', page: 1, sort: '', desc: false });
+  const data = await call('/rvr' + query({ realm: f.realm, q: f.q, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
+  const search = searchBox('Search name, class, zone, activity', f.q, text => { f.q = text; f.page = 1; show(); });
   const columns = [
-    { label: 'NAME', get: b => b.name },
-    { label: 'REALM', get: b => b.realm, cls: b => realmClass(b.realm) + '-t' },
-    { label: 'CLASS', get: b => b.className },
-    { label: 'LVL', get: b => b.level, sort: b => b.level },
-    { label: 'ZONE', get: b => b.zoneName },
-    { label: 'FORMATION', get: b => b.group ? `Warband ${b.group.id}` : 'Solo roamer' },
-    { label: 'PHASE', get: b => b.objective.phase },
-    { label: 'TASK LEFT', get: b => clockCell(() => taskText(b)), sort: taskSort },
-    { label: 'CURRENT OBJECTIVE', get: b => b.activity },
+    { label: 'NAME', key: 'name', get: b => b.name },
+    { label: 'REALM', key: 'realm', get: b => b.realm, cls: b => realmClass(b.realm) + '-t' },
+    { label: 'CLASS', key: 'class', get: b => b.className },
+    { label: 'LVL', key: 'level', get: b => b.level },
+    { label: 'ZONE', key: 'zone', get: b => b.zoneName },
+    { label: 'FORMATION', key: 'formation', get: b => b.group ? `Warband ${b.group.id}` : 'Solo roamer' },
+    { label: 'PHASE', key: 'phase', get: b => b.objective.phase },
+    { label: 'TASK LEFT', key: 'task', get: b => clockCell(() => taskText(b)) },
+    { label: 'CURRENT OBJECTIVE', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
   ];
   return el('div', null,
     el('div', { class: 'toolbar' }, select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; show(); }), search),
-    table(columns, data.bots, { rowClass: b => realmClass(b.realm) }),
+    table(columns, data.bots, { rowClass: b => realmClass(b.realm), server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; show(); } } }),
     pager(data.page, data.pageSize, data.total, p => { f.page = p; show(); }));
 }
 
@@ -310,12 +317,11 @@ async function renderEvents() {
 /* ---------- records ---------- */
 
 async function renderRecords() {
-  const f = filters('records', { realm: '', kind: '', outcome: '', q: '', page: 1 });
-  const data = await call('/records' + query({ realm: f.realm, kind: f.kind, outcome: f.outcome, q: f.q, page: f.page, pageSize: 100 }));
+  const f = filters('records', { realm: '', kind: '', outcome: '', q: '', page: 1, sort: '', desc: false });
+  const data = await call('/records' + query({ realm: f.realm, kind: f.kind, outcome: f.outcome, q: f.q, page: f.page, pageSize: 100, sort: f.sort, desc: f.desc }));
   const when = iso => iso ? new Date(iso).toLocaleString() : 'Unknown / not ended';
   const details = el('pre', { class: 'details' }, 'Select a record to see its details.');
-  const search = el('input', { type: 'search', placeholder: 'Search name or details', value: f.q });
-  search.addEventListener('input', debounced(() => { f.q = search.value; f.page = 1; show(); }));
+  const search = searchBox('Search name or details', f.q, text => { f.q = text; f.page = 1; show(); });
   const kinds = ['Dragon', 'Epic dungeon', 'Neutral raid', 'Keep', 'Relic keep', 'Relic'];
   const outcomes = ['In progress', 'Boss defeated', 'Failed rally', 'Stopped by player', 'Route blocked', 'Timed out', 'Defended (timeout)',
     'Captured', 'Captured / returned', 'Relic taken', 'Interrupted', 'Ended (unconfirmed)', 'Encounter unavailable'];
@@ -326,10 +332,11 @@ async function renderRecords() {
       select([['', 'All outcomes'], ...outcomes.map(o => [o, o])], f.outcome, v => { f.outcome = v; f.page = 1; show(); }),
       search),
     table([
-      { label: 'STARTED', get: r => when(r.startedUtc), sort: r => r.startedUtc || '' }, { label: 'ENDED', get: r => when(r.endedUtc), sort: r => r.endedUtc || '' },
-      { label: 'NAME', get: r => r.name }, { label: 'KIND', get: r => r.kind },
-      { label: 'REALM', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'OUTCOME', get: r => r.outcome },
-    ], data.records, { rowClass: r => realmClass(r.realm), onPick: r => { details.textContent = `${r.details}\nEvent: ${r.eventId} | Record: ${r.id}`; } }),
+      { label: 'STARTED', key: 'started', get: r => when(r.startedUtc) }, { label: 'ENDED', key: 'ended', get: r => when(r.endedUtc) },
+      { label: 'NAME', key: 'name', get: r => r.name }, { label: 'KIND', key: 'kind', get: r => r.kind },
+      { label: 'REALM', key: 'realm', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'OUTCOME', key: 'outcome', get: r => r.outcome },
+    ], data.records, { rowClass: r => realmClass(r.realm), onPick: r => { details.textContent = `${r.details}\nEvent: ${r.eventId} | Record: ${r.id}`; },
+      server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; show(); } } }),
     pager(data.page, data.pageSize, data.total, p => { f.page = p; show(); }),
     details);
 }
@@ -363,18 +370,17 @@ async function renderGoals() {
 /* ---------- realm exchange ---------- */
 
 async function renderExchange() {
-  const f = filters('exchange', { realm: 'Albion', q: '', page: 1 });
+  const f = filters('exchange', { realm: 'Albion', q: '', page: 1, sort: '', desc: false });
   const [listings, sales] = await Promise.all([
-    call('/exchange/listings' + query({ realm: f.realm, q: f.q, page: f.page, pageSize: 200 })), call('/exchange/sales')]);
-  const search = el('input', { type: 'search', placeholder: 'Search item or seller', value: f.q });
-  search.addEventListener('input', debounced(() => { f.q = search.value; f.page = 1; show(); }));
+    call('/exchange/listings' + query({ realm: f.realm, q: f.q, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc })), call('/exchange/sales')]);
+  const search = searchBox('Search item or seller', f.q, text => { f.q = text; f.page = 1; show(); });
   return el('div', null,
     el('div', { class: 'toolbar' }, REALMS.map(r => el('button', { type: 'button', class: r === f.realm ? 'on' : '', onclick: () => { f.realm = r; f.page = 1; show(); } }, r)), search),
     table([
-      { label: 'ITEM', get: l => l.itemName }, { label: 'SELLER', get: l => l.seller }, { label: 'LVL', get: l => l.itemLevel, sort: l => l.itemLevel },
-      { label: 'QTY', get: l => l.quantity, sort: l => l.quantity }, { label: 'PRICE', get: l => l.buyout, sort: l => l.buyoutCopper },
-      { label: 'EXPIRES', get: l => l.expires },
-    ], listings.listings),
+      { label: 'ITEM', key: 'item', get: l => l.itemName }, { label: 'SELLER', key: 'seller', get: l => l.seller }, { label: 'LVL', key: 'level', get: l => l.itemLevel },
+      { label: 'QTY', key: 'quantity', get: l => l.quantity }, { label: 'PRICE', key: 'price', get: l => l.buyout },
+      { label: 'EXPIRES', key: 'expires', get: l => l.expires },
+    ], listings.listings, { server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; show(); } } }),
     pager(listings.page, listings.pageSize, listings.total, p => { f.page = p; show(); }),
     el('h2', null, 'LATEST SALES'),
     sales.length ? table([
@@ -399,6 +405,7 @@ function drawStatus(status) {
     card('alb', 'ALBION', roster('Albion')), card('mid', 'MIDGARD', roster('Midgard')), card('hib', 'HIBERNIA', roster('Hibernia')),
     card('', 'BOT AI DELAY', delay));
   document.getElementById('updated').textContent = status.updatedUtc ? 'Picture of ' + new Date(status.updatedUtc).toLocaleTimeString() : 'No picture yet';
+  if (typeof drawActionsBar === 'function') drawActionsBar();
   document.getElementById('footer').textContent = `Offline DAoC web dashboard · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
 }
 

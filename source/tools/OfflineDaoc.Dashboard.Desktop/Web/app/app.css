@@ -17,7 +17,7 @@ header { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding
 .card.alb span { color: var(--alb); } .card.mid span { color: var(--mid); } .card.hib span { color: var(--hib); }
 .refresh { text-align: right; }
 .refresh small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
-button, select, input[type=search], input[type=text] {
+button, select, input[type=search], input[type=text], input[type=number] {
   background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit;
 }
 button { cursor: pointer; font-weight: 600; letter-spacing: .04em; }
@@ -31,6 +31,7 @@ nav button.active { background: var(--panel); color: var(--gold2); border-color:
 main { padding: 16px 18px; min-height: 60vh; }
 footer { padding: 10px 18px; color: var(--dim); font-size: 12px; border-top: 1px solid var(--line); }
 .toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.searchbox { display: inline-flex; gap: 6px; }
 .toolbar label { color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
 .note { color: var(--muted); font-style: italic; margin: 8px 0; }
 .error { color: var(--bad); margin: 8px 0; }
@@ -40,6 +41,9 @@ th, td { padding: 6px 10px; text-align: left; white-space: nowrap; border-bottom
 th { color: var(--gold); font-size: 11px; letter-spacing: .06em; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--panel); }
 th.sorted::after { content: " ▲"; } th.sorted.desc::after { content: " ▼"; }
 td.wrap { white-space: normal; min-width: 260px; }
+/* the Activity column of the population table: narrow, the text goes to the next line (owner 2026-11-18) */
+td.activity { white-space: normal; width: 200px; max-width: 200px; }
+.more { text-decoration: underline dotted var(--dim); text-underline-offset: 3px; cursor: help; }
 tr.alb td:first-child { box-shadow: inset 4px 0 var(--alb); } tr.mid td:first-child { box-shadow: inset 4px 0 var(--mid); }
 tr.hib td:first-child { box-shadow: inset 4px 0 var(--hib); }
 tr.pick { cursor: pointer; } tr.pick:hover td, tr.selected td { background: var(--panel2); }
@@ -65,6 +69,7 @@ button.danger:hover:not(:disabled) { background: var(--bad); color: #1a0705; }
 .row-actions button { padding: 2px 8px; font-size: 11px; }
 .sep { flex: 1; }
 input.num { width: 84px; }
+input[readonly] { background: #10151D; border-color: #1C2431; cursor: default; }
 .overlay { position: fixed; inset: 0; background: rgba(5, 7, 10, .72); display: flex; align-items: center; justify-content: center; z-index: 50; }
 .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; max-width: 520px; width: calc(100% - 32px); }
 .dialog h3 { margin: 0 0 8px; color: var(--gold2); }
@@ -80,10 +85,18 @@ input.num { width: 84px; }
   border-radius: 6px; overflow: hidden; user-select: none; }
 .worldmap img { position: absolute; display: block; }
 .worldmap img.missing { opacity: .15; }
-.dot { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--muted);
-  border: 1px solid #05070a; }
-.dot.alb { background: var(--alb); } .dot.mid { background: var(--mid); } .dot.hib { background: var(--hib); }
+.dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: var(--muted);
+  border: 2px solid #05070a; }
+/* a bot: orange, with the colour of its realm as the border (owner 2026-11-18) */
+.dot.bot { background: #f0a030; }
+.dot.bot.alb { border-color: #e03c31; } .dot.bot.mid { border-color: #3b82f6; } .dot.bot.hib { border-color: #3fae4d; }
 .dot.player { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--gold2); border: 2px solid #fff; z-index: 2; }
-.dot.dead { opacity: .45; border-style: dashed; border-color: #fff; }
+.dot.cluster { width: 20px; height: 20px; margin: -10px 0 0 -10px; display: flex; align-items: center; justify-content: center;
+  font-size: 11px; font-weight: 700; line-height: 1; color: #1a1005; cursor: default; }
+.dot.player.cluster { width: 22px; height: 22px; margin: -11px 0 0 -11px; font-size: 12px; }
+.dot.cluster.fight { width: 28px; height: 28px; margin: -14px 0 0 -14px; font-size: 17px; color: #f6e7c0; background: #3a1410; border: 2px solid #f0a030;
+  z-index: 1; }
+.dot.dead { opacity: .45; }
 .legend { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; color: var(--muted); font-size: 12px; }
-.legend .dot { position: static; display: inline-block; margin: 0 2px 0 0; vertical-align: middle; }
+/* the [class] makes this stronger than the sizes and negative margins of the clusters above, which place a dot by its centre on the map */
+.legend i.dot[class] { position: static; display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0 4px 0 0; font-style: normal; vertical-align: middle; }

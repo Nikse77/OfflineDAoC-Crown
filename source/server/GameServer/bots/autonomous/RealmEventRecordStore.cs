@@ -56,7 +56,11 @@ public static class RealmEventRecordStore
         command.CommandText="DELETE FROM Events";
         return command.ExecuteNonQuery();
     }
-    public static (List<RealmEventRecord> Rows,long Total) Read(string path,string realm,string kind,string outcome,string search,int page,int pageSize=100)
+    // The columns a list can be sorted by (the web dashboard's RECORDS table); a name that is not here keeps the newest-first order.
+    private static readonly Dictionary<string,string> SortColumns=new(){
+        ["started"]="COALESCE(NULLIF(StartedUtc,''),EndedUtc)",["ended"]="NULLIF(EndedUtc,'')",["name"]="Name COLLATE NOCASE",
+        ["kind"]="Kind COLLATE NOCASE",["realm"]="Realm COLLATE NOCASE",["outcome"]="Outcome COLLATE NOCASE"};
+    public static (List<RealmEventRecord> Rows,long Total) Read(string path,string realm,string kind,string outcome,string search,int page,int pageSize=100,string sort="",bool descending=true)
     {
         if(!File.Exists(path))return (new(),0);
         if(page<0 || pageSize<1 || pageSize>500)throw new ArgumentOutOfRangeException(nameof(page));
@@ -66,7 +70,7 @@ public static class RealmEventRecordStore
         command.Parameters.AddWithValue("@realm",realm);command.Parameters.AddWithValue("@kind",kind);command.Parameters.AddWithValue("@outcome",outcome);command.Parameters.AddWithValue("@search",search);
         command.CommandText="SELECT count(*) FROM Events"+where;
         long count=(long)command.ExecuteScalar();
-        command.CommandText="SELECT * FROM Events"+where+" ORDER BY COALESCE(NULLIF(StartedUtc,''),EndedUtc) DESC,Id DESC LIMIT @limit OFFSET @offset";
+        command.CommandText="SELECT * FROM Events"+where+" ORDER BY "+(SortColumns.TryGetValue(sort??"",out var column)?column+(descending?" DESC":" ASC")+",":"")+"COALESCE(NULLIF(StartedUtc,''),EndedUtc) DESC,Id DESC LIMIT @limit OFFSET @offset";
         command.Parameters.AddWithValue("@limit",pageSize);command.Parameters.AddWithValue("@offset",(long)page*pageSize);
         using var reader=command.ExecuteReader();var rows=new List<RealmEventRecord>();
         while(reader.Read())rows.Add(new(reader.GetString(0),reader.GetString(1),reader.GetString(2),reader.GetString(3),reader.GetString(4),reader.GetString(5),reader.GetString(6),reader.GetString(7),reader.GetString(8),reader.GetString(9),reader.GetInt32(10),reader.GetInt32(11)));

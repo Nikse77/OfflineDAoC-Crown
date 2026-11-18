@@ -6,13 +6,57 @@
 const MAP_REALM_TABS = ['Albion', 'Midgard', 'Hibernia', 'Places'];
 const MAP_KINDS = [{ kind: 'frontier', title: 'FRONTIER' }, { kind: 'classic', title: 'CLASSIC ZONES' }, { kind: 'si', title: 'SHROUDED ISLES' }];
 
+function place(map, thing) {
+  return `left:${(thing.column / map.columns * 100).toFixed(3)}%;top:${(thing.row / map.rows * 100).toFixed(3)}%`;
+}
+
 function mapDot(point, map) {
   const label = `${point.name} · ${point.className || '?'} · level ${point.level}${point.isAlive ? '' : ' · dead'}`;
+  return el('span', { class: `dot ${point.kind} ${realmClass(point.realm)}${point.isAlive ? '' : ' dead'}`, style: place(map, point), title: label });
+}
+
+// Bots close together are drawn as one marker, and so are players, each kind among itself (owner 2026-11-18). The distance is in blocks (a block
+// is 8,192 units), so it does not depend on the size of the window.
+const CLUSTER_RADIUS = 0.4;
+const CLUSTER_NAMES = 15;
+
+function clusterThings(things) {
+  const clusters = [];
+  for (const bot of things) {
+    let cluster = clusters.find(c => Math.hypot(c.column - bot.column, c.row - bot.row) <= CLUSTER_RADIUS);
+    if (!cluster) clusters.push(cluster = { column: bot.column, row: bot.row, members: [] });
+    cluster.members.push(bot);
+    cluster.column += (bot.column - cluster.column) / cluster.members.length;
+    cluster.row += (bot.row - cluster.row) / cluster.members.length;
+  }
+  return clusters;
+}
+
+function mapPlayerCluster(cluster, map) {
+  if (cluster.members.length === 1) return mapDot(cluster.members[0], map);
+  const names = cluster.members.slice(0, CLUSTER_NAMES).map(p => `${p.name} · ${p.realm} ${p.className || '?'} · ${p.level}${p.isAlive ? '' : ' · dead'}`);
+  if (cluster.members.length > CLUSTER_NAMES) names.push(`and ${cluster.members.length - CLUSTER_NAMES} more`);
   return el('span', {
-    class: `dot ${point.kind} ${realmClass(point.realm)}${point.isAlive ? '' : ' dead'}`,
-    style: `left:${(point.column / map.columns * 100).toFixed(3)}%;top:${(point.row / map.rows * 100).toFixed(3)}%`,
-    title: label,
-  });
+    class: `dot player cluster${cluster.members.every(p => !p.isAlive) ? ' dead' : ''}`, style: place(map, cluster),
+    title: `${cluster.members.length} players\n${names.join('\n')}`,
+  }, String(cluster.members.length));
+}
+
+function mapCluster(cluster, map) {
+  if (cluster.members.length === 1) return mapDot(cluster.members[0], map);
+  const counts = {};
+  for (const bot of cluster.members) counts[bot.realm] = (counts[bot.realm] || 0) + 1;
+  const realms = REALMS.filter(r => counts[r]);
+  const majority = realms.reduce((best, r) => (counts[r] > (counts[best] || 0) ? r : best), realms[0]);
+  const fight = realms.length > 1;
+  const names = cluster.members.slice(0, CLUSTER_NAMES).map(b => `${b.name} · ${b.className || '?'} · ${b.level}${b.isAlive ? '' : ' · dead'}`);
+  if (cluster.members.length > CLUSTER_NAMES) names.push(`and ${cluster.members.length - CLUSTER_NAMES} more`);
+  const title = `${cluster.members.length} bots (${realms.map(r => `${counts[r]} ${r}`).join(', ')})${fight ? ' — different realms: a fight' : ''}\n${names.join('\n')}`;
+  const allDead = cluster.members.every(b => !b.isAlive);
+  return el('span', {
+    class: `dot bot cluster ${fight ? 'fight' : 'together'} ${realmClass(majority)}${allDead ? ' dead' : ''}`,
+    style: place(map, cluster), title,
+  }, fight ? '⚔' : String(cluster.members.length));
 }
 
 function drawMap(map) {
@@ -26,11 +70,15 @@ function drawMap(map) {
   }));
   return el('div', null,
     el('p', { class: 'note' }, `${map.title}: ${bots} bots and ${players} players on this map.`),
-    el('div', { class: 'worldmap', style: `--ar:${map.columns / map.rows};aspect-ratio:var(--ar)` }, ...pictures, ...map.points.map(p => mapDot(p, map))),
+    el('div', { class: 'worldmap', style: `--ar:${map.columns / map.rows};aspect-ratio:var(--ar)` }, ...pictures, ...clusterThings(map.points.filter(p => p.kind === 'bot')).map(c => mapCluster(c, map)),
+      ...clusterThings(map.points.filter(p => p.kind === 'player')).map(c => mapPlayerCluster(c, map))),
     el('div', { class: 'legend' },
       el('span', null, el('i', { class: 'dot bot alb' }), ' Albion bot'), el('span', null, el('i', { class: 'dot bot mid' }), ' Midgard bot'),
       el('span', null, el('i', { class: 'dot bot hib' }), ' Hibernia bot'), el('span', null, el('i', { class: 'dot player' }), ' player'),
-      el('span', null, el('i', { class: 'dot bot dead' }), ' dead')));
+      el('span', null, el('i', { class: 'dot player cluster' }, '2'), ' players together (number)'),
+      el('span', null, el('i', { class: 'dot bot dead' }), ' dead'),
+      el('span', null, el('i', { class: 'dot bot cluster together' }, '3'), ' bots together (number)'),
+      el('span', null, el('i', { class: 'dot bot cluster fight' }, '⚔'), ' bots of different realms together (a fight)')));
 }
 
 async function renderMaps() {

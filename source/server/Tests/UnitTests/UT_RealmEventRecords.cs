@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using DOL.GS;
 using NUnit.Framework;
@@ -30,6 +31,30 @@ public class UT_RealmEventRecords
         RealmEventRecords.Begin("test","Encounter",kind,"Albion","A new rally");
         Assert.That(Field("Active")["test"].Id,Is.Not.EqualTo(first));
         Assert.That(Field("Pending").Count,Is.EqualTo(2));
+    }
+
+    [Test]
+    public void TheRecordsSortByTheColumnAskedForOnTheWholeLedger()
+    {
+        string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"realm-records-"+Guid.NewGuid().ToString("N"));
+        string path=System.IO.Path.Combine(folder,"realm-event-records.sqlite3");
+        try
+        {
+            RealmEventRecordStore.Save(path,new[]{
+                new RealmEventRecord("a","e1","Golestandt","Dragon","Albion","2026-10-01T00:00:00Z","2026-10-01T01:00:00Z","Ended","Boss defeated","",300,210),
+                new RealmEventRecord("b","e2","caer Benowyc","Keep","Midgard","2026-10-02T00:00:00Z","","Battle","In progress","",50,40),
+                new RealmEventRecord("c","e3","Abel","Keep","Hibernia","2026-10-03T00:00:00Z","2026-10-03T02:00:00Z","Ended","Captured","",50,40)});
+            string[] Ids(string sort,bool descending,int page=0,int size=100)=>RealmEventRecordStore.Read(path,"","","","",page,size,sort,descending).Rows.Select(r=>r.Id).ToArray();
+            Assert.That(Ids("",true),Is.EqualTo(new[]{"c","b","a"}),"no column: newest first, as before");
+            Assert.That(Ids("name",false),Is.EqualTo(new[]{"c","b","a"}),"Abel, caer Benowyc, Golestandt, ignoring case");
+            Assert.That(Ids("name",true),Is.EqualTo(new[]{"a","b","c"}));
+            Assert.That(Ids("started",false),Is.EqualTo(new[]{"a","b","c"}));
+            Assert.That(Ids("ended",false)[0],Is.EqualTo("b"),"the record with no end comes first ascending");
+            Assert.That(Ids("name",false,0,1),Is.EqualTo(new[]{"c"}),"the sort runs before the page is cut");
+            Assert.That(Ids("name",false,2,1),Is.EqualTo(new[]{"a"}));
+            Assert.That(Ids("Id; DROP TABLE Events",false),Is.EqualTo(new[]{"c","b","a"}),"an unknown column is ignored, never put in the query");
+        }
+        finally{System.Data.SQLite.SQLiteConnection.ClearAllPools();if(System.IO.Directory.Exists(folder))System.IO.Directory.Delete(folder,true);}
     }
 
     [Test]
