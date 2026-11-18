@@ -3404,7 +3404,10 @@ namespace DOL.GS
                     break;
 
                 case SavageBotCombatPolicy.MeleePullDecision.GiveUp:
-                    long retryAfter = nowTick + SavageBotCombatPolicy.FailedMeleePullRetryMilliseconds;
+                    // A camp monster the walk found no path to is set aside for a long time (PvE camps only: a keep or a patrol is not a camp to pull).
+                    bool noPath = _camp != null && !IsKeepOrKeepPatrolDestination(_camp) &&
+                        (bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus == PathfindingStatus.NoPathFound;
+                    long retryAfter = nowTick + SavageBotCombatPolicy.FailedPullRetryMilliseconds(noPath);
                     _failedSavageMeleePullTargets[target.ObjectID] = retryAfter;
                     bot.TempProperties.SetProperty(FailedSavageMeleePullHandoffKey,
                         new FailedSavageMeleePullHandoff(target.ObjectID, target.CurrentRegionID,

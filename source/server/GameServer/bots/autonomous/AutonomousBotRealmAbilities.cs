@@ -302,8 +302,10 @@ public static class AutonomousBotRealmAbilities
             Ability current = bot.GetAbility(key);
             if (current != null && current.Level >= level) continue;
             if (SkillBase.GetAbility(key, level) is not RealmAbility ability) continue;
+            // AddAbility raises the level of the ability the bot already has, in place: the old level is read before (2026-11-18 log: "AugAcuity:3->3" for a real upgrade from 2).
+            int before = current?.Level ?? 0;
             bot.AddAbility(ability, false);
-            gained.Add($"{key.Replace("AtlasOF_", "")}:{current?.Level ?? 0}->{level}");
+            gained.Add($"{key.Replace("AtlasOF_", "")}:{before}->{level}");
         }
         State state = States.GetOrCreateValue(bot);
         state.Actives = UsableActives.Select(key => bot.GetAbility(key) as TimedRealmAbility).Where(a => a != null).ToArray();

@@ -13,6 +13,12 @@ public static class SavageBotCombatPolicy
 {
     public const int FailedSoloPullRouteRetryMilliseconds = 6_000;
     public const int FailedMeleePullRetryMilliseconds = 90_000;
+    // 2026-11-18 log: a party's puller tried the same monster 30 times in two hours, one try every 90 seconds, and the walk found no path to it every
+    // time (a monster on a ledge 200-300 units higher). A group does not give up its camp as a solo bot does, so such a monster is set aside longer.
+    public const int NoPathPullRetryMilliseconds = 900_000;
+
+    /// <summary>How long a monster that was not reached is set aside for the pull: much longer when the walk found no path to it.</summary>
+    public static int FailedPullRetryMilliseconds(bool noPathFound) => noPathFound ? NoPathPullRetryMilliseconds : FailedMeleePullRetryMilliseconds;
     public const int MeleePullProgressDistance = 64;
     public const int MeleePullRetryAfterNoProgressMilliseconds = 8_000;
     public const int MeleePullGiveUpAfterNoProgressMilliseconds = 20_000;

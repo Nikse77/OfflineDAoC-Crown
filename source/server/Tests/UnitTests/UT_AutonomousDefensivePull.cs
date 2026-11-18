@@ -230,5 +230,32 @@ namespace DOL.UnitTests
 
         [Test] public void NoNavmeshIsNamed() =>
             Assert.That(AutonomousDefensivePull.FiringPointFailure(null, null, Vector3.Zero, Vector3.UnitX * 1000, 1500, out _), Is.EqualTo("no navmesh"));
+
+        // 2026-11-18 log: 18 of 26 failed pulls had the shooter standing 47-79 units short of the firing point, never within the 45 the test wanted.
+        [TestCase(30f, 30f, false, true, 0L, false, true, TestName = "Within the arrival radius it has arrived, whatever else")]
+        [TestCase(70f, 70f, true, false, 3000L, true, true, TestName = "Stopped 70 short, sent three seconds ago, in an ordinary attempt: arrived")]
+        [TestCase(79f, 78f, true, true, 3000L, true, false, TestName = "Still walking: not arrived")]
+        [TestCase(70f, 70f, true, false, 1000L, true, false, TestName = "Stopped a second after it was sent (the mover may not have started): not arrived")]
+        [TestCase(200f, 199f, true, false, 3000L, true, false, TestName = "Stopped more than 150 units short: not arrived")]
+        [TestCase(70f, 70f, false, false, 3000L, true, false, TestName = "A flying handoff or a companion's pull keeps the old test")]
+        [TestCase(70f, 70f, true, false, 3000L, false, false, TestName = "It was never sent to the point: not arrived")]
+        public void ASmallPullPartyShooterThatStoppedNearItsFiringPointHasArrived(float distance, float horizontal, bool ordinary, bool moving,
+            long sincePathIssued, bool pathIssued, bool expected) =>
+            Assert.That(AutonomousDefensivePull.HasArrived(distance, horizontal, ordinary, moving, sincePathIssued, pathIssued), Is.EqualTo(expected));
+
+        // 2026-11-18 log: a party's puller tried the same monster 30 times in two hours, the walk finding no path to it every time.
+        [Test] public void AMonsterTheWalkFoundNoPathToIsSetAsideMuchLongerThanOtherFailedPulls()
+        {
+            Assert.That(SavageBotCombatPolicy.FailedPullRetryMilliseconds(false), Is.EqualTo(SavageBotCombatPolicy.FailedMeleePullRetryMilliseconds).And.EqualTo(90_000),
+                "the ordinary retry is unchanged");
+            Assert.That(SavageBotCombatPolicy.FailedPullRetryMilliseconds(true), Is.EqualTo(900_000));
+        }
+
+        [Test] public void ANewFiringPointLiesFarEnoughThatTheMonsterIsInsideTheRange()
+        {
+            Assert.That(AutonomousDefensivePull.ReplanAdvance(1200, 1083), Is.EqualTo(1200 - (1083 - 160f)).Within(0.01), "the monster 160 units inside the range");
+            Assert.That(AutonomousDefensivePull.ReplanAdvance(900, 1083), Is.EqualTo(0f), "already inside: no advance");
+            Assert.That(AutonomousDefensivePull.ReplanAdvance(1500, 1083), Is.Null, "too far for a short approach");
+        }
     }
 }

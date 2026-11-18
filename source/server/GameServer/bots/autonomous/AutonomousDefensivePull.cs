@@ -100,6 +100,29 @@ namespace DOL.GS
         // 2026-10-29 log: 645 failed pulls in two hours, nearly all "shot=True" with the target 600-1,100 away and never coming.
         // A target that was shot and has not come in this time is not coming: the attempt ends without waiting out its 30 s.
         public const int ShotWaitMilliseconds = 15_000;
+        // 2026-11-18 log, 26 failed pulls by melee classes with a distance weapon, none of them shot: 18 times the bot stood still 47-79 units short of
+        // its firing point (the mover ends a walk a little short), where the old test wanted 45; 8 times it stood on the point and the monster had
+        // moved out of reach. A bot that was sent to the point and has stopped near it counts as arrived, and one that is out of reach there takes a
+        // new point a little deeper. Only the party's own attempt (state.Ordinary) does this: not a flying handoff or a companion's pull.
+        public const float ArrivalRadius = 45;
+        public const float StoppedShortRadius = 150;
+        public const long StoppedShortAfterMilliseconds = 2_000;
+        public const long ReplanIntervalMilliseconds = 2_000;
+        public const float ReplanDepth = 160;
+        public const float MaximumReplanAdvance = 300;
+
+        /// <summary>True when the shooter is at its firing point: within the arrival radius, or (ordinary attempt) stopped near it some time after it was sent.</summary>
+        public static bool HasArrived(float distance, float horizontalDistance, bool ordinary, bool moving, long sincePathIssuedMilliseconds, bool pathIssued) =>
+            distance <= ArrivalRadius ||
+            ordinary && pathIssued && !moving && sincePathIssuedMilliseconds >= StoppedShortAfterMilliseconds && horizontalDistance <= StoppedShortRadius;
+
+        /// <summary>How far toward the monster a new firing point lies: far enough that the monster is <see cref="ReplanDepth"/> units inside the range, never more than <see cref="MaximumReplanAdvance"/>; null when it is too far.</summary>
+        public static float? ReplanAdvance(float distanceToTarget, int range)
+        {
+            float advance = Math.Max(0, distanceToTarget - (range - ReplanDepth));
+            return advance > MaximumReplanAdvance ? null : advance;
+        }
+
         private sealed class State
         {
             public GameBot[] Members;
@@ -109,7 +132,7 @@ namespace DOL.GS
             public Spell Spell;
             public eActiveWeaponSlot PreviousWeapon;
             public readonly Dictionary<IControlledBrain, eAggressionState> Pets = new();
-            public long Until, RetryAfter, NextMove;
+            public long Until, RetryAfter, NextMove, PathIssuedTick, NextReplan;
             public bool Shot, Active;
             public long ShotTick;
             public eAttackResult ShotResult;
@@ -393,6 +416,8 @@ namespace DOL.GS
                 state.ShotResult = eAttackResult.Any;
                 state.Until = GameLoop.GameLoopTime + TimeoutMilliseconds;
                 state.NextMove = 0;
+                state.PathIssuedTick = 0;
+                state.NextReplan = 0;
                 state.Active = true;
                 foreach (GameBot member in members)
                 {
@@ -471,11 +496,14 @@ namespace DOL.GS
                 if (state.Ordinary)
                     AutonomousPveAggroPolicy.WakeForPull(bot, state.Target as GameNPC);
                 Vector3 destination = state.Shot ? state.Anchor : state.FiringPoint;
-                if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), destination) > 45 * 45)
+                Vector3 here = new(bot.X, bot.Y, bot.Z);
+                if (!HasArrived(Vector3.Distance(here, destination), Vector2.Distance(new(here.X, here.Y), new(destination.X, destination.Y)),
+                        state.Ordinary && !state.Shot, bot.IsMoving, GameLoop.GameLoopTime - state.PathIssuedTick, state.PathIssuedTick > 0))
                 {
                     if (!bot.IsCasting && GameLoop.GameLoopTime >= state.NextMove)
                     {
                         state.NextMove = GameLoop.GameLoopTime + 1500;
+                        if (state.PathIssuedTick == 0) state.PathIssuedTick = GameLoop.GameLoopTime;
                         bot.PathTo(destination, bot.MaxSpeed);
                     }
                     return true;
@@ -487,7 +515,11 @@ namespace DOL.GS
                 int range = state.Spell?.Range ?? bot.attackComponent.AttackRange;
                 if (!bot.IsWithinRadius(state.Target, range - 50) ||
                     !PathfindingProvider.Instance.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z),
-                        new(state.Target.X, state.Target.Y, state.Target.Z), PathfindingProvider.Instance.DefaultFilters)) return true;
+                        new(state.Target.X, state.Target.Y, state.Target.Z), PathfindingProvider.Instance.DefaultFilters))
+                {
+                    if (state.Ordinary) TryReplan(bot, state, range);
+                    return true;
+                }
                 bot.TargetObject = state.Target;
                 if (state.Spell != null)
                 {
@@ -498,6 +530,32 @@ namespace DOL.GS
                     bot.StartAttack(state.Target);
                 return true;
             }
+        }
+
+        /// <summary>
+        /// A new firing point for a shooter that stands out of reach of its monster (it moved, or the shooter stopped short): from where the
+        /// shooter is, a little deeper than the first point, with a floor, a line of sight and a way there and back. False when there is none.
+        /// </summary>
+        private static bool TryReplan(GameBot bot, State state, int range)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now < state.NextReplan) return false;
+            state.NextReplan = now + ReplanIntervalMilliseconds;
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            Zone zone = bot.CurrentZone;
+            Vector3 origin = new(bot.X, bot.Y, bot.Z), target = new(state.Target.X, state.Target.Y, state.Target.Z);
+            float distance = Vector3.Distance(origin, target);
+            if (nav?.IsAvailable != true || zone == null || distance <= 0 || ReplanAdvance(distance, range) is not float advance) return false;
+            Vector3 desired = advance == 0 ? origin : Vector3.Lerp(origin, target, advance / distance);
+            if (!AutonomousNavigationSurface.TryFloor(nav, zone, desired, out Vector3 point) || Vector3.Distance(origin, point) > 450 ||
+                !nav.HasLineOfSight(zone, point, target, nav.DefaultFilters) ||
+                !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, origin, point) ||
+                !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, point, origin))
+                return false;
+            state.FiringPoint = point;
+            state.PathIssuedTick = 0;
+            state.NextMove = 0;
+            return true;
         }
 
         public static void OnAttack(GameLiving actor, AttackData attack)
