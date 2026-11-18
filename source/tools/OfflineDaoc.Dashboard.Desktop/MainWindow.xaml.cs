@@ -64,6 +64,7 @@ public partial class MainWindow : Window
         SetUpGoals();
         SetUpExchange();
         SetUpLog();
+        SetUpWeb();
 
         StartButton.Click += (_, _) => StartServer();
         StopButton.Click += async (_, _) => await StopServerAsync();

@@ -238,7 +238,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   **`source/server/build/Tests/Release/lib/GameServer.dll`** and its `.pdb`. (DEVELOPMENT.md also describes building the whole
   solution `"Dawn of Light.sln"`; in this workflow the Tests project is always the one built, so the installed file and the tested file are the same.)
 - The build prints several hundred warnings (about 640). That is normal; only errors matter.
-- At the time of writing (2026-11-16): **4,099 server tests pass**, 0 fail. The count grows with every change.
+- At the time of writing (2026-11-16): **4,139 server tests pass**, 0 fail. The count grows with every change.
 - A failing test after your change means either you broke something or the test documented the behaviour you changed on purpose. In the
   second case update the test to the new rule and say so in the commit message (an example: the old "the army marches at the deadline"
   test became "a rally under the army minimum fails" plus "the minimum gathered march"; the minimum was 16 and is 20
@@ -341,7 +341,10 @@ the live bot snapshot, server start and stop, the options (saved only with the s
 the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
 (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from the `VERSION` file.
 It never refreshes by itself (only its clocks tick): REFRESH reads everything again. `--client` opens the small window of a computer that only
-plays (server address in `runtime/server-address.txt`, account in `runtime/account.txt`, CHECK, ENTER REALM). It has no automated tests.
+plays (server address in `runtime/server-address.txt`, account in `runtime/account.txt`, CHECK, ENTER REALM). The window has no automated tests; the pure
+parts of its web service (`Web/`, see its README) are compiled into the server's test project (`UT_DashboardWeb`). The web service (read only, port 10350,
+off until the OPTIONS tab's box is ticked, never in `--client`) needs the ASP.NET Core Runtime on every computer that starts the dashboard, and the
+install copies the `web` folder too.
 
 ```bash
 cd "$REPO/source/tools/OfflineDaoc.Dashboard.Desktop"

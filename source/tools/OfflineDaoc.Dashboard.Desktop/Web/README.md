@@ -1,0 +1,64 @@
+# Dashboard web service (contract of 2026-11-18)
+
+`openapi.yaml` is the contract of a service the dashboard hosts, so that a web app on the local network can show what the
+dashboard shows and run what its buttons run. Phase 1 (the reads, the page and the switch in the OPTIONS tab) is written; phase 2 (the actions) is not.
+
+## Rules
+
+- **Not in `--client`.** The small window of a computer that only plays (`App.xaml.cs`, the `--client` branch) never creates the
+  service, never reads its settings and has no key. The service is created only by the normal window, and only if the option is on.
+- **Off by default.** Two switches in the dashboard's options: *read* and *actions*. Actions never work with *read* off.
+- **Local network only.** It listens on the computer's own LAN address, on its own port (default 10350; the game uses 10300 and 10400), not
+  on every interface. The Windows firewall rule is the owner's to add.
+- **One key**, in `X-Admin-Key`, for the actions only; reading needs none (owner 2026-11-18). It is kept in the dashboard's own settings file, never in the
+  repository, never in a response, never in the log. A key is compared in constant time.
+- **Reading is open to the local network**: anybody on it can see the bots, the groups and the rest of the dashboard's data. There is no server log in the web dashboard (owner 2026-11-18): it may hold account names.
+- **No personal data in answers:** no account names, passwords or keys. The teleport action takes an account in its request and does not
+  echo it.
+
+## The picture and REFRESH
+
+The dashboard does not refresh by itself (owner 2026-11-11), and neither does the service.
+
+- `GET` calls return the last picture with its time (`updatedUtc`). They never read the server.
+- `POST /refresh` is the REFRESH button: it runs `SnapshotReader.ReadDashboard()` (writes `bot-world.request`, waits for the matching
+  `bot-world.json`), then renews the exchange listings and the sales. Calls that arrive while a reading runs share its result.
+- The picture is one for every browser. The desktop window keeps its own copy.
+- The clocks (`task`) are deadlines: the app computes the time left, as the dashboard does every second.
+
+## Actions
+
+Each action is the dashboard's button, through the same code and the same checks (the options only with the server fully stopped, a bot
+deleted with the server running becomes a `Delete` command, and so on). They run one at a time; a second one is refused with `busy`.
+Long ones answer `202` with a job (`GET /jobs/{id}`).
+
+| Request | The dashboard's button | Confirm text |
+|---|---|---|
+| `POST /server/start` | START SERVER | – |
+| `POST /server/stop` | STOP SERVER | `STOP-SERVER` (and `FORCE-CLOSE-SERVER` to close a server it did not start) |
+| `POST /bots` | the realm's CREATE | – |
+| `DELETE /bots/{id}` | DELETE (one bot) | – |
+| `POST /bots/delete-all` | DELETE ALL BOTS | `DELETE-ALL-BOTS` |
+| `POST /bots/{id}/teleport` | Teleport to bot | – |
+| `POST /events/{id}/start`, `/reset-cooldown`, `/stop` | START EVENT, RESET COOLDOWN, STOP EVENT | – |
+| `PUT /options`, `PUT /goals` | the Options and Bot Goals tabs | – |
+| `POST /keeps/reset` | Reset Keeps & Relics | `RESET-KEEPS-RELICS` |
+| `POST /records/delete-all` | DELETE ALL RECORDS | `DELETE-ALL-RECORDS` |
+
+Not offered: ENTER REALM (it starts the client on the dashboard's own computer).
+
+Every action is appended to `dashboard-web-actions.log` (time, address, action, outcome), without accounts or keys.
+
+## What is still to decide
+
+- Decided 2026-11-18: the port is 10350; the dashboard serves the web app (its files, from a `web` folder next to the dashboard) and the
+  services on the same port, so there is no CORS; the web app is written in plain HTML, CSS and JavaScript, in English like the dashboard.
+- Decided: the dashboard makes the one key (random and long), shows it in its options with COPY and REGENERATE, and keeps it in its own
+  settings file, never in the repository.
+- Still open: real time (server-sent events) after the first version, only if the app asks for it.
+
+## Tests (planned)
+
+The pieces that have no WPF in them are compiled into the server's test project, as `BotCharacterGenerator` is:
+the policy ("never in `--client`", switches), the key check, the confirm texts, the job registry, the paging and the filters.
+The glue to Kestrel stays thin and is checked by hand. The actions are not tested against the played database.

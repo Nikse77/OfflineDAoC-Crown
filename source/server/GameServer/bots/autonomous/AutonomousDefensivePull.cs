@@ -454,6 +454,9 @@ namespace DOL.GS
                     return false;
                 }
                 if (bot != state.Shooter) return true;
+                // Owner 2026-11-18: the monster that is being shot must be awake to come (see AutonomousPveAggroPolicy.WakeForPull).
+                if (state.Ordinary)
+                    AutonomousPveAggroPolicy.WakeForPull(bot, state.Target as GameNPC);
                 Vector3 destination = state.Shot ? state.Anchor : state.FiringPoint;
                 if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), destination) > 45 * 45)
                 {
@@ -564,6 +567,9 @@ namespace DOL.GS
                     $"targetFlying={(state.Target as GameNPC)?.Flags.HasFlag(GameNPC.eFlags.FLYING)} " +
                     $"crowdControlled={shooter.IsCrowdControlled} failures={state.Failures} meleeFallback={fallBack} " +
                     $"designated={state.Designated?.Name} reserveStage={stage} reserveToTry={reserveToTry} " +
+                    $"targetBrain={(state.Target as GameNPC)?.Brain?.GetType().Name ?? "none"} " +
+                    $"targetBrainRunning={(state.Target as GameNPC)?.Brain?.ServiceObjectId.IsSet} " +
+                    $"targetBrainActive={(state.Target as GameNPC)?.Brain?.IsActive} " +
                     $"targetSetAside={state.Ledger.IsBlocked(state.Target.ObjectID, GameLoop.GameLoopTime)}");
             }
             catch (Exception)

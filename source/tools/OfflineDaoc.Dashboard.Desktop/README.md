@@ -62,6 +62,20 @@ including a bot's place in a player's guild. Player guilds and players are never
   instead of copying them: `BotGoalSettings`, `RealmEventRecordStore` and `BotAiDelayReport`. The server's test project compiles
   `Shared\BotCharacterGenerator.cs`, which is how the class choice for new bots is tested (`UT_BotCharacterGenerator`).
 
+## Web dashboard (owner 2026-11-18)
+
+The normal window can also serve the dashboard to a browser on the local network, read only. It is **off** until the OPTIONS tab's
+"Web dashboard" box is ticked (saved in `runtime\dashboard-web.json`), and **never** in `--client` (that window does not read the
+setting). It listens on port 10350, on this computer and its private network addresses only, and serves two things:
+
+- the files of the web dashboard (`web\`, next to the program; plain HTML, CSS and JavaScript, copied from `Web\app\`), at `/`;
+- the services of the contract in `Web\openapi.yaml`, at `/api/v1/...`: the data the tabs show (population, groups, RvR, frontiers,
+  events, records, exchange, options, goals; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
+
+Reading needs no key. The actions (start and stop the server, create and delete bots, events, options, goals) are phase 2 and are not
+written yet. Every computer that starts the dashboard, `--client` included, now needs the ASP.NET Core Runtime (Kestrel is part of it).
+The pure parts (policy, saved switch, single reading, paging) are compiled into the server's test project (`UT_DashboardWeb`).
+
 ## Layout
 
 ```
@@ -71,6 +85,7 @@ Core/Text.cs               wording and number formats
 Core/ServerAddress.cs      runtime\server-address.txt
 Core/ClientCredentials.cs  runtime\account.txt
 Core/Models.cs             the roster row (with its clocks), groups, events, objectives, snapshots
+Web/                       the web service (Kestrel), its contract (openapi.yaml) and the web dashboard files (app/)
 Core/SnapshotReader.cs     the roster, the live snapshot request, the realm-at-war file, the exchange
 Core/ServerControl.cs      start, stop and recognise the server
 Core/ServerSettings.cs     the options written to the world database

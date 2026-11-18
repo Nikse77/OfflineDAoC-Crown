@@ -1,0 +1,640 @@
+openapi: 3.0.3
+info:
+  title: Offline DAoC dashboard web service
+  version: 1.0.0-draft
+  description: |
+    The data the desktop dashboard shows, and the actions its buttons run, for a web app on the local network.
+    Contract of 2026-11-18. Phase 1 is written: everything under the tags Picture, Bots, Groups, RvR, Events, Realm and Settings (reads).
+    Phase 2, not written yet and answering 404 until it is: the tags Server and Admin (the actions).
+
+    Rules (see README.md next to this file):
+    - Off by default. Two switches in the dashboard's options: "read" and "actions".
+    - Never started by `--client`, and never answers outside the local network.
+    - GET calls return the last picture and its time (`updatedUtc`); they never read the server. `POST /refresh` is the
+      REFRESH button: it asks the server for a new picture and waits for it. One picture for everybody.
+    - Reading needs no key (owner 2026-11-18); the actions need the one admin key, run the same checks as the dashboard's buttons, run one at a time, and are written to a log.
+      Destructive ones also need a `confirm` text in the body.
+    - No account names, passwords or keys appear in any response.
+servers:
+  - url: http://{host}:{port}/api/v1
+    variables:
+      host: { default: 192.168.1.68 }
+      port: { default: "10350" }
+tags:
+  - { name: Picture, description: The picture of the world and how to renew it }
+  - { name: Bots }
+  - { name: Groups }
+  - { name: RvR }
+  - { name: Events }
+  - { name: Realm }
+  - { name: Settings, description: Options and bot goals }
+  - { name: Server, description: Start and stop (admin) }
+  - { name: Admin, description: The actions of the dashboard's buttons (admin) }
+paths:
+  /capabilities:
+    get:
+      tags: [Picture]
+      summary: What this service offers now
+      description: Contract version, whether actions are on, and the limits of the lists. The only call that works with no picture.
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Capabilities" } } } }
+  /status:
+    get:
+      tags: [Picture]
+      summary: The header of the dashboard (server, bots online, realms, AI delay)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+  /refresh:
+    post:
+      tags: [Picture]
+      summary: REFRESH (writes bot-world.request, waits for the server's picture)
+      description: |
+        The same reading the dashboard's REFRESH button makes. Calls that arrive while a reading runs share its result.
+        It also renews the exchange listings and the sales.
+      responses:
+        "200": { description: The new picture, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+        "503": { description: The dashboard could not read the world (the last picture is kept), content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  /population:
+    get:
+      tags: [Bots]
+      summary: Active Population (every character of the roster)
+      parameters:
+        - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
+        - { name: q, in: query, description: Name, class, zone or activity contains, schema: { type: string } }
+        - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BotPage" } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /bots/{id}:
+    get:
+      tags: [Bots]
+      summary: One bot
+      parameters: [ { $ref: "#/components/parameters/BotId" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Bot" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /groups:
+    get:
+      tags: [Groups]
+      summary: Active Groups (every party of bots, PvE and RvR)
+      parameters:
+        - { name: kind, in: query, schema: { type: string, enum: [pve, rvr] } }
+        - { name: q, in: query, description: Bot, zone or goal contains, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { updatedUtc: { type: string, format: date-time }, groups: { type: array, items: { $ref: "#/components/schemas/Group" } } } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /rvr:
+    get:
+      tags: [RvR]
+      summary: Active RvR (the bots that are online on an RvR task; the group tells the warband)
+      parameters:
+        - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
+        - { name: q, in: query, description: Name, class, zone or activity contains, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/BotPage" } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /battlegrounds:
+    get:
+      tags: [RvR]
+      summary: Battlegrounds (bracket, holder, bots inside and on their way)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Battleground" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /frontiers:
+    get:
+      tags: [RvR]
+      summary: Frontier keeps, as the server last saved them
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Keep" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /leaders:
+    get:
+      tags: [RvR]
+      summary: The realm points ranking (players and gamebots)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Leader" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /events:
+    get:
+      tags: [Events]
+      summary: Realm Events (keeps, relics, dragons, epic dungeons, neutral raids)
+      parameters:
+        - { name: activeOnly, in: query, schema: { type: boolean, default: false } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Objective" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+  /events/{id}/bots:
+    get:
+      tags: [Events]
+      summary: The bots assigned to an event
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Participant" } } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /records:
+    get:
+      tags: [Events]
+      summary: Realm Records (the event ledger), newest first
+      parameters:
+        - { name: kind, in: query, schema: { type: string } }
+        - { name: realm, in: query, schema: { type: string } }
+        - { name: outcome, in: query, schema: { type: string } }
+        - { name: q, in: query, description: Name or details contain, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RecordPage" } } } }
+  /exchange/listings:
+    get:
+      tags: [Realm]
+      summary: Realm Exchange, what is for sale
+      parameters:
+        - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
+        - { name: q, in: query, description: Item or seller contains, schema: { type: string } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, listings: { type: array, items: { $ref: "#/components/schemas/Listing" } } } } } } }
+  /exchange/sales:
+    get:
+      tags: [Realm]
+      summary: The 50 most recent sales
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Sale" } } } } }
+  /options:
+    get:
+      tags: [Settings]
+      summary: Options (XP, GM, announcements, login range, ramp, regeneration, auto face)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
+    put:
+      tags: [Admin]
+      summary: Save the options (only with the server fully stopped, as in the dashboard)
+      security: [ { adminKey: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /goals:
+    get:
+      tags: [Settings]
+      summary: Bot Goals Setting (the twelve percentages)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Goals" } } } }
+    put:
+      tags: [Admin]
+      summary: Save the goal percentages (as the dashboard's SAVE; refused while the server starts or stops)
+      security: [ { adminKey: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/Goals" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/Goals" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /server/start:
+    post:
+      tags: [Server]
+      summary: START SERVER
+      security: [ { adminKey: [] } ]
+      responses:
+        "202": { description: Starting, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /server/stop:
+    post:
+      tags: [Server]
+      summary: STOP SERVER (types "exit" on the console of a server this dashboard started)
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                confirm: { type: string, enum: [STOP-SERVER] }
+                forceIfNotStartedHere: { type: boolean, default: false, description: "Closes a server this dashboard did not start; needs confirmForce too" }
+                confirmForce: { type: string, enum: [FORCE-CLOSE-SERVER] }
+      responses:
+        "202": { description: Stopping, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
+        "400": { $ref: "#/components/responses/ConfirmRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bots:
+    post:
+      tags: [Admin]
+      summary: Create bots (the realm's CREATE buttons)
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [realm, count, level]
+              properties:
+                realm: { type: string, enum: [Albion, Midgard, Hibernia] }
+                count: { type: integer, minimum: 1, maximum: 500 }
+                level: { type: integer, minimum: 1, maximum: 50 }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bots/{id}:
+    delete:
+      tags: [Admin]
+      summary: Delete one bot (a Delete command while the server runs, the database directly while it is stopped)
+      security: [ { adminKey: [] } ]
+      parameters: [ { $ref: "#/components/parameters/BotId" } ]
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bots/delete-all:
+    post:
+      tags: [Admin]
+      summary: DELETE ALL BOTS
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, enum: [DELETE-ALL-BOTS] } } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "400": { $ref: "#/components/responses/ConfirmRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bots/{id}/teleport:
+    post:
+      tags: [Admin]
+      summary: Teleport a player's character to a bot (a command the server runs)
+      security: [ { adminKey: [] } ]
+      parameters: [ { $ref: "#/components/parameters/BotId" } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [account], properties: { account: { type: string, description: "The game account whose character goes; not echoed back" } } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /events/{id}/start:
+    post:
+      tags: [Admin]
+      summary: START EVENT
+      security: [ { adminKey: [] } ]
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /events/{id}/reset-cooldown:
+    post:
+      tags: [Admin]
+      summary: RESET COOLDOWN
+      security: [ { adminKey: [] } ]
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /events/{id}/stop:
+    post:
+      tags: [Admin]
+      summary: STOP EVENT
+      security: [ { adminKey: [] } ]
+      parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      responses:
+        "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /keeps/reset:
+    post:
+      tags: [Admin]
+      summary: Reset Keeps and Relics (the server stopped, with a row backup, as in the dashboard)
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, enum: [RESET-KEEPS-RELICS] } } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "400": { $ref: "#/components/responses/ConfirmRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /records/delete-all:
+    post:
+      tags: [Admin]
+      summary: DELETE ALL RECORDS (the event ledger)
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [confirm], properties: { confirm: { type: string, enum: [DELETE-ALL-RECORDS] } } }
+      responses:
+        "200": { description: Deleted, content: { application/json: { schema: { type: object, properties: { deleted: { type: integer } } } } } }
+        "400": { $ref: "#/components/responses/ConfirmRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+  /jobs/{id}:
+    get:
+      tags: [Admin]
+      summary: The state of a queued action
+      security: [ { adminKey: [] } ]
+      parameters: [ { name: id, in: path, required: true, schema: { type: string } } ]
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+components:
+  securitySchemes:
+    adminKey: { type: apiKey, in: header, name: X-Admin-Key, description: Opens the actions (the only key; reading needs none) }
+  parameters:
+    BotId: { name: id, in: path, required: true, schema: { type: integer, format: int64 } }
+    EventId: { name: id, in: path, required: true, description: "The objective id the server publishes", schema: { type: string } }
+  responses:
+    Unauthorized: { description: Key missing or wrong, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    ActionsOff: { description: The actions switch is off in the dashboard, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    NotFound: { description: No such bot or event, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    NoPicture: { description: No picture yet; call POST /refresh, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Invalid: { description: A value out of range, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    ConfirmRequired: { description: The confirm text is missing or wrong, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    Refused: { description: "The dashboard's own rule refuses it now (server running or stopped, another action running, ...); `code` says which", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+  schemas:
+    Problem:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, example: server-stopped-required }
+        message: { type: string }
+    Capabilities:
+      type: object
+      properties:
+        contract: { type: string, example: 1.0.0 }
+        readEnabled: { type: boolean }
+        actionsEnabled: { type: boolean }
+        hasPicture: { type: boolean }
+        maxPageSize: { type: integer }
+    Status:
+      type: object
+      properties:
+        updatedUtc: { type: string, format: date-time, nullable: true, description: When the picture was made; null before the first refresh }
+        refreshing: { type: boolean }
+        serverState: { type: string, enum: [Stopped, Starting, Running, Stopping] }
+        serverMemoryMb: { type: number }
+        onlineBots: { type: integer }
+        realms:
+          type: object
+          additionalProperties:
+            type: object
+            properties: { online: { type: integer }, total: { type: integer } }
+        botAiDelay:
+          type: object
+          nullable: true
+          properties: { averageMs: { type: number }, peakMs: { type: number }, samples: { type: integer } }
+    GroupRef:
+      type: object
+      nullable: true
+      properties:
+        id: { type: string }
+        phase: { type: string }
+        sharedGoal: { type: string }
+        status: { type: string }
+        leaderName: { type: string }
+        rendezvousName: { type: string }
+        pullerName: { type: string }
+        role: { type: string }
+    Task:
+      type: object
+      description: The clocks. The app computes the remaining time from the deadlines, as the dashboard does every second.
+      properties:
+        objectiveExpiresUtc: { type: string, format: date-time, nullable: true }
+        groupTaskExpiresUtc: { type: string, format: date-time, nullable: true }
+        hasGroupClock: { type: boolean }
+        paused: { type: boolean }
+        remainingMsWhenPaused: { type: integer, format: int64 }
+        meetUpDeadlineUtc: { type: string, format: date-time, nullable: true }
+    Bot:
+      type: object
+      properties:
+        id: { type: integer, format: int64, nullable: true }
+        name: { type: string }
+        realm: { type: string }
+        raceName: { type: string }
+        gender: { type: string }
+        className: { type: string }
+        level: { type: integer }
+        zoneName: { type: string }
+        activity: { type: string }
+        state: { type: string, enum: [Online, Offline, Deleting] }
+        canDelete: { type: boolean }
+        group: { $ref: "#/components/schemas/GroupRef" }
+        objective:
+          type: object
+          properties: { kind: { type: string }, assignmentId: { type: string }, assignedUtc: { type: string }, phase: { type: string } }
+        task: { $ref: "#/components/schemas/Task" }
+    BotPage:
+      type: object
+      properties:
+        updatedUtc: { type: string, format: date-time }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        bots: { type: array, items: { $ref: "#/components/schemas/Bot" } }
+    Group:
+      type: object
+      properties:
+        id: { type: string }
+        realm: { type: string }
+        kind: { type: string, enum: [pve, rvr] }
+        phase: { type: string }
+        sharedGoal: { type: string }
+        status: { type: string }
+        leaderName: { type: string }
+        rendezvousName: { type: string }
+        pullerName: { type: string }
+        task: { $ref: "#/components/schemas/Task" }
+        members:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer, format: int64, nullable: true }
+              name: { type: string }
+              className: { type: string }
+              level: { type: integer }
+              role: { type: string }
+              isOnline: { type: boolean }
+              zoneName: { type: string }
+    Objective:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, example: Dragon }
+        name: { type: string }
+        owner: { type: string }
+        state: { type: string }
+        phase: { type: string }
+        location: { type: string }
+        carrier: { type: string }
+        forces: { type: string }
+        cooldownMs: { type: integer, format: int64 }
+        phaseRemainingMs: { type: integer, format: int64 }
+        isCatalogOnly: { type: boolean }
+        isActiveEvent: { type: boolean }
+    Participant:
+      type: object
+      properties:
+        eventId: { type: string }
+        groupId: { type: string }
+        name: { type: string }
+        realm: { type: string }
+        location: { type: string }
+        activity: { type: string }
+        x: { type: integer }
+        y: { type: integer }
+        z: { type: integer }
+    Battleground:
+      type: object
+      properties:
+        name: { type: string }
+        minLevel: { type: integer }
+        maxLevel: { type: integer }
+        centralKeep: { type: string }
+        owner: { type: string }
+        inside: { type: object, properties: { albion: { type: integer }, midgard: { type: integer }, hibernia: { type: integer } } }
+        travelling: { type: object, properties: { albion: { type: integer }, midgard: { type: integer }, hibernia: { type: integer } } }
+        monsters: { type: integer }
+    Keep:
+      type: object
+      properties:
+        name: { type: string }
+        location: { type: string }
+        realm: { type: string }
+        originalRealm: { type: string }
+        level: { type: integer }
+        claimedBy: { type: string }
+    Leader:
+      type: object
+      properties:
+        position: { type: integer }
+        name: { type: string }
+        realm: { type: string }
+        kind: { type: string, enum: [Player, Gamebot] }
+        className: { type: string }
+        level: { type: integer }
+        realmRank: { type: string }
+        realmPoints: { type: integer, format: int64 }
+    Listing:
+      type: object
+      properties:
+        itemName: { type: string }
+        seller: { type: string }
+        itemLevel: { type: integer }
+        quantity: { type: integer }
+        currentBid: { type: string }
+        buyout: { type: string }
+        buyoutCopper: { type: integer, format: int64 }
+        expires: { type: string }
+        realm: { type: string }
+    Sale:
+      type: object
+      properties:
+        sold: { type: string }
+        realm: { type: string }
+        itemName: { type: string }
+        quantity: { type: integer }
+        seller: { type: string }
+        buyer: { type: string }
+        price: { type: string }
+    RecordPage:
+      type: object
+      properties:
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        records:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              eventId: { type: string }
+              startedUtc: { type: string, nullable: true }
+              endedUtc: { type: string, nullable: true }
+              name: { type: string }
+              kind: { type: string }
+              realm: { type: string }
+              phase: { type: string }
+              outcome: { type: string }
+              details: { type: string }
+              assigned: { type: integer }
+              present: { type: integer }
+    Options:
+      type: object
+      properties:
+        playerXpRate: { type: number }
+        botXpRate: { type: number }
+        makeMeGm: { type: boolean }
+        rvrAnnouncements: { type: boolean }
+        pveAnnouncements: { type: boolean }
+        loginMinimumLevel: { type: integer }
+        loginMaximumLevel: { type: integer }
+        startupRampMinutes: { type: integer }
+        populationEnabled: { type: boolean }
+        autoFace: { type: boolean }
+        manaRegenModifier: { type: number }
+        enduranceRegenModifier: { type: number }
+    GoalWeights:
+      type: object
+      description: Percentages; the four of a band are the dashboard's four fields
+      properties:
+        soloPve: { type: integer }
+        groupPve: { type: integer }
+        rvr: { type: integer }
+        battlegrounds: { type: integer }
+    Goals:
+      type: object
+      properties:
+        levels1To19: { $ref: "#/components/schemas/GoalWeights" }
+        levels20To49: { $ref: "#/components/schemas/GoalWeights" }
+        level50: { $ref: "#/components/schemas/GoalWeights" }
+    Job:
+      type: object
+      properties:
+        id: { type: string }
+        kind: { type: string, example: bots.create }
+        state: { type: string, enum: [queued, running, done, failed] }
+        createdUtc: { type: string, format: date-time }
+        finishedUtc: { type: string, format: date-time, nullable: true }
+        done: { type: integer }
+        total: { type: integer }
+        message: { type: string, nullable: true }

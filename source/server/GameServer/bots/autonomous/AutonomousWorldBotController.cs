@@ -3431,6 +3431,8 @@ namespace DOL.GS
                             $"brainState={brain.FSM.GetCurrentState()?.StateType.ToString() ?? "none"} hasAggro={brain.HasAggro} " +
                             $"attacking={bot.IsAttacking} movingOnPath={bot.IsMovingOnPath} " +
                             $"following={bot.FollowTarget?.Name ?? "none"} botTarget={bot.TargetObject?.Name ?? "none"} " +
+                            $"targetBrain={target.Brain?.GetType().Name ?? "none"} targetBrainRunning={target.Brain?.ServiceObjectId.IsSet} " +
+                            $"targetBrainActive={target.Brain?.IsActive} targetAggroLevel={(target.Brain as StandardMobBrain)?.AggroLevel} " +
                             $"camp=\"{_camp?.Id ?? string.Empty}\"");
                     if (AbandonCampAfterUnreachablePulls(bot))
                         return true;
@@ -3486,6 +3488,7 @@ namespace DOL.GS
             }
             if (target != null)
             {
+                AutonomousPveAggroPolicy.WakeForPull(bot, target);
                 if (AutonomousDefensivePull.TryBeginFlyingHandoff(bot, target))
                 {
                     SetStatus(bot, $"Ranged pulling {target.Name}", GoalText(),

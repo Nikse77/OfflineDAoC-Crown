@@ -1,0 +1,314 @@
+using System.Data.SQLite;
+using System.IO;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Text.Json;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Logging;
+using DOL.GS;
+using OfflineDaoc.Configuration;
+
+namespace OfflineDaoc.Dashboard.Desktop.Web;
+
+/// <summary>
+/// The web service of the dashboard (owner 2026-11-18, contract in <c>openapi.yaml</c>): the data the tabs show, read-only, and the
+/// files of the web dashboard. It runs inside the normal window only (never <c>--client</c>), listens on this computer and its private
+/// network addresses only, and answers from the last picture; <c>POST /refresh</c> is the REFRESH button.
+/// </summary>
+internal sealed class WebService : IAsyncDisposable
+{
+    public const string ContractVersion = "1.0.0";
+
+    private readonly Install _install;
+    private readonly WebPicture _picture;
+    private WebApplication? _app;
+
+    public WebService(Install install, ServerControl server)
+    {
+        _install = install;
+        _picture = new WebPicture(new SnapshotReader(install, server));
+    }
+
+    /// <summary>The address a browser on the local network opens, while the service listens.</summary>
+    public string? BrowserAddress { get; private set; }
+
+    public bool IsRunning => _app != null;
+
+    /// <summary>Starts listening. The message says where, or why it could not.</summary>
+    public async Task<(bool Started, string Message)> StartAsync()
+    {
+        if (_app != null)
+            return (true, BrowserAddress ?? string.Empty);
+
+        IReadOnlyList<IPAddress> addresses = WebPolicy.ListenAddresses(LocalAddresses());
+        try
+        {
+            var builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { ContentRootPath = AppContext.BaseDirectory });
+            builder.Logging.ClearProviders();
+            builder.WebHost.ConfigureKestrel(options =>
+            {
+                options.AddServerHeader = false;
+                options.Limits.MaxRequestBodySize = 64 * 1024;
+                options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+                options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+                foreach (IPAddress address in addresses)
+                    options.Listen(address, WebPolicy.Port);
+            });
+            WebApplication app = builder.Build();
+            MapEverything(app);
+            await app.StartAsync();
+            _app = app;
+            BrowserAddress = WebPolicy.BrowserAddress(addresses);
+            return (true, BrowserAddress);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
+        {
+            return (false, "The web service could not start: " + ex.Message);
+        }
+    }
+
+    public async Task StopAsync()
+    {
+        WebApplication? app = _app;
+        _app = null;
+        BrowserAddress = null;
+        if (app == null)
+            return;
+        try
+        {
+            await app.StopAsync();
+        }
+        finally
+        {
+            await app.DisposeAsync();
+        }
+    }
+
+    public async ValueTask DisposeAsync() => await StopAsync();
+
+    private static IEnumerable<IPAddress> LocalAddresses()
+    {
+        foreach (NetworkInterface adapter in NetworkInterface.GetAllNetworkInterfaces())
+        {
+            if (adapter.OperationalStatus != OperationalStatus.Up)
+                continue;
+            foreach (UnicastIPAddressInformation address in adapter.GetIPProperties().UnicastAddresses)
+                yield return address.Address;
+        }
+    }
+
+    private static IResult Json(object value, int status = StatusCodes.Status200OK) => Results.Json(value, statusCode: status);
+
+    private static IResult Problem(int status, string code, string message) => Json(new ProblemDto(code, message), status);
+
+    private static readonly IResult NoPicture = Problem(StatusCodes.Status409Conflict, "no-picture",
+        "There is no picture yet: call POST /api/v1/refresh first.");
+
+    private static IResult NotFound(string what) => Problem(StatusCodes.Status404NotFound, "not-found", what);
+
+    private void MapEverything(WebApplication app)
+    {
+        app.Use(async (context, next) =>
+        {
+            context.Response.Headers["Cache-Control"] = "no-store";
+            context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) &&
+                !HttpMethods.IsPost(context.Request.Method))
+            {
+                context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
+                return;
+            }
+            await next();
+        });
+
+        MapWebApp(app);
+
+        RouteGroupBuilder api = app.MapGroup("/api/v1");
+
+        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, true, false, _picture.Current != null,
+            WebPaging.MaximumPageSize)));
+
+        api.MapGet("/status", () => Json(WebMapper.Status(_picture.Current, _picture.Refreshing)));
+
+        api.MapPost("/refresh", async () =>
+        {
+            try
+            {
+                Picture picture = await _picture.RefreshAsync();
+                return Json(WebMapper.Status(picture, false));
+            }
+            catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException or JsonException)
+            {
+                return Problem(StatusCodes.Status503ServiceUnavailable, "refresh-failed", "The dashboard could not read the world.");
+            }
+        });
+
+        api.MapGet("/population", (string? realm, string? q, bool? onlineOnly, int? page, int? pageSize) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            List<BotRow> rows = picture.Snapshot.Bots
+                .Where(bot => string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase))
+                .Where(bot => onlineOnly != true || bot.IsOnline)
+                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity))
+                .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var slice = WebPaging.Slice(rows, page, pageSize);
+            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize,
+                slice.Items.Select(WebMapper.Bot).ToList()));
+        });
+
+        api.MapGet("/bots/{id:long}", (long id) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            BotRow? bot = picture.Snapshot.Bots.FirstOrDefault(row => row.BotId == id);
+            return bot == null ? NotFound("No bot has this id.") : Json(WebMapper.Bot(bot));
+        });
+
+        api.MapGet("/groups", (string? kind, string? q) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            List<GroupDto> groups = picture.Snapshot.Groups
+                .Select(WebMapper.Group)
+                .Where(group => string.IsNullOrEmpty(kind) || group.Kind.Equals(kind, StringComparison.OrdinalIgnoreCase))
+                .Where(group => WebPaging.Matches(q, group.SharedGoal, group.LeaderName, group.Status,
+                    string.Join(' ', group.Members.Select(member => member.Name + " " + member.ZoneName))))
+                .OrderBy(group => group.Id, StringComparer.OrdinalIgnoreCase).ToList();
+            return Json(new GroupsDto(picture.UpdatedUtc, groups));
+        });
+
+        // The Active RVR tab: the bots that are online on an RvR task.
+        api.MapGet("/rvr", (string? realm, string? q, int? page, int? pageSize) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            List<BotRow> rows = picture.Snapshot.Bots
+                .Where(bot => bot.IsOnline && !bot.DeletionQueued && bot.ObjectiveKind.Equals("RvR", StringComparison.OrdinalIgnoreCase))
+                .Where(bot => string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase))
+                .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity))
+                .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            var slice = WebPaging.Slice(rows, page, pageSize);
+            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize,
+                slice.Items.Select(WebMapper.Bot).ToList()));
+        });
+
+        api.MapGet("/battlegrounds", () =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            return Json((picture.Snapshot.RvrWorld?.Battlegrounds ?? []).Select(WebMapper.Battleground).ToList());
+        });
+
+        api.MapGet("/frontiers", () =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            return Json((picture.Snapshot.Keeps ?? [])
+                .OrderBy(keep => keep.Location, StringComparer.OrdinalIgnoreCase).ThenBy(keep => keep.Name, StringComparer.OrdinalIgnoreCase)
+                .Select(WebMapper.Keep).ToList());
+        });
+
+        api.MapGet("/leaders", () =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            return Json((picture.Snapshot.Leaders ?? []).Select(WebMapper.Leader).ToList());
+        });
+
+        api.MapGet("/events", (bool? activeOnly) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            return Json((picture.Snapshot.RvrWorld?.Objectives ?? [])
+                .Where(item => !item.IsProtectedPortal && (activeOnly != true || item.IsActiveEvent))
+                .Select(WebMapper.Objective).ToList());
+        });
+
+        api.MapGet("/events/{id}/bots", (string id) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            RvrWorldSnapshot? world = picture.Snapshot.RvrWorld;
+            if (world == null || !world.Objectives.Any(item => item.Id == id))
+                return NotFound("No event has this id.");
+            return Json((world.Participants ?? []).Where(item => item.EventId == id).Select(WebMapper.Participant).ToList());
+        });
+
+        api.MapGet("/records", async (string? kind, string? realm, string? outcome, string? q, int? page, int? pageSize) =>
+        {
+            int size = Math.Clamp(pageSize ?? 100, 1, 500);
+            int number = Math.Max(1, page ?? 1);
+            try
+            {
+                var result = await Task.Run(() => RealmEventRecordStore.Read(_install.EventRecords, realm ?? string.Empty,
+                    kind ?? string.Empty, outcome ?? string.Empty, q ?? string.Empty, number - 1, size));
+                return Json(new RecordPageDto((int)result.Total, number, size, result.Rows.Select(WebMapper.Record).ToList()));
+            }
+            catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException)
+            {
+                return Problem(StatusCodes.Status503ServiceUnavailable, "records-unavailable", "The event records could not be read.");
+            }
+        });
+
+        api.MapGet("/exchange/listings", (string? realm, string? q, int? page, int? pageSize) =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            List<AuctionRow> rows = picture.Auctions
+                .Where(row => string.IsNullOrEmpty(realm) || row.State.Equals(realm, StringComparison.OrdinalIgnoreCase))
+                .Where(row => WebPaging.Matches(q, row.ItemName, row.Seller)).ToList();
+            var slice = WebPaging.Slice(rows, page, pageSize);
+            return Json(new { total = slice.Total, page = slice.Page, pageSize = slice.PageSize,
+                listings = slice.Items.Select(WebMapper.Listing).ToList() });
+        });
+
+        api.MapGet("/exchange/sales", () =>
+        {
+            Picture? picture = _picture.Current;
+            return picture == null ? NoPicture : Json(picture.Sales.Select(WebMapper.Sale).ToList());
+        });
+
+        api.MapGet("/options", () =>
+        {
+            Picture? picture = _picture.Current;
+            return picture == null ? NoPicture : Json(WebMapper.Options(picture.Snapshot));
+        });
+
+        api.MapGet("/goals", () =>
+        {
+            try
+            {
+                return Json(WebMapper.Goals(BotGoalSettings.Load(Path.Combine(_install.ServerDirectory, BotGoalSettings.FileName))));
+            }
+            catch (Exception ex) when (ex is IOException or InvalidDataException or JsonException or UnauthorizedAccessException)
+            {
+                return Problem(StatusCodes.Status503ServiceUnavailable, "goals-unavailable", "The goal settings could not be read.");
+            }
+        });
+
+        // Anything else under /api is an unknown call, not a page.
+        api.MapFallback(() => NotFound("No such call."));
+    }
+
+    /// <summary>The files of the web dashboard, from the <c>web</c> folder next to the dashboard (changed by copying files).</summary>
+    private static void MapWebApp(WebApplication app)
+    {
+        string root = Path.Combine(AppContext.BaseDirectory, "web");
+        if (!Directory.Exists(root))
+        {
+            app.MapGet("/", () => Results.Text("The web dashboard files are not installed (the 'web' folder next to the dashboard).",
+                "text/plain; charset=utf-8", statusCode: StatusCodes.Status404NotFound));
+            return;
+        }
+
+        var files = new PhysicalFileProvider(root);
+        app.UseDefaultFiles(new DefaultFilesOptions { FileProvider = files });
+        app.UseStaticFiles(new StaticFileOptions { FileProvider = files });
+    }
+}

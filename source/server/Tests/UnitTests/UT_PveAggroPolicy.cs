@@ -36,6 +36,16 @@ namespace DOL.UnitTests
         [Test] public void ABotThatIsNotGreyForTheMonsterIsStillAttacked() =>
             Assert.That(AutonomousPveAggroPolicy.MonsterIgnoresBot(true, 10, eAutonomousObjectiveKind.SoloPve, false, ConColor.GREEN), Is.False);
 
+        // Owner 2026-11-18: the monster a PvE bot pulls is woken (its brain runs only near a player or a bot it could attack).
+        [TestCase(eAutonomousObjectiveKind.SoloPve, true)] [TestCase(eAutonomousObjectiveKind.GroupPve, true)]
+        [TestCase(eAutonomousObjectiveKind.RvR, false, TestName = "An RvR bot's target is not woken")]
+        [TestCase(eAutonomousObjectiveKind.Battleground, false, TestName = "A battleground bot's target is not woken")]
+        public void OnlyThePveBotsWakeTheMonsterTheyPull(eAutonomousObjectiveKind objective, bool expected) =>
+            Assert.That(AutonomousPveAggroPolicy.WakesPullTarget(objective), Is.EqualTo(expected));
+
+        [Test] public void NothingToWakeIsNoProblem() =>
+            Assert.DoesNotThrow(() => AutonomousPveAggroPolicy.WakeForPull(null, null));
+
         [Test] public void AMonsterOfARealmIsNotCovered() =>
             Assert.That(AutonomousPveAggroPolicy.MonsterIgnoresBot(false, 10, eAutonomousObjectiveKind.SoloPve, false, ConColor.GREY), Is.False);
     }

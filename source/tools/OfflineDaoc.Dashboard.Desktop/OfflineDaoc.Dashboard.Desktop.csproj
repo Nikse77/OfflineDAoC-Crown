@@ -15,6 +15,17 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The web service of the dashboard (the Web folder): Kestrel, from the shared framework. Every computer that starts the dashboard,
+         the client-only window included, needs the ASP.NET Core Runtime (owner decision 2026-11-18). -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The files of the web dashboard, next to the program in a "web" folder; the dashboard serves them as they are. -->
+    <Content Include="Web\app\**\*" Link="web\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Resource Include="app.ico" />
     <Resource Include="logo.png" />
   </ItemGroup>

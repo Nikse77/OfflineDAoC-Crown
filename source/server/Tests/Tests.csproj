@@ -53,6 +53,11 @@
     <ItemGroup>
       <!-- The dashboard's class choice for new bots (Shared\BotCharacterGenerator.cs), tested in UnitTests\UT_BotCharacterGenerator.cs -->
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
+      <!-- The pure parts of the dashboard web service (Web folder), tested in UnitTests\UT_DashboardWeb.cs -->
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebPaging.cs" Link="Dashboard\WebPaging.cs" />
     </ItemGroup>
     <Target Name="CopyFiles" AfterTargets="AfterBuild">
         <Copy SourceFiles="@(ScriptFiles)" DestinationFiles="@(ScriptFiles->'$(MSBuildProjectDirectory)\$(OutputPath)\..\scripts\%(RecursiveDir)%(Filename)%(Extension)')" />

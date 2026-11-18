@@ -1,0 +1,69 @@
+namespace OfflineDaoc.Dashboard.Desktop.Web;
+
+// The shapes of the answers of the web service (see openapi.yaml). Property names go out in camelCase.
+
+internal sealed record ProblemDto(string Code, string Message);
+
+internal sealed record CapabilitiesDto(string Contract, bool ReadEnabled, bool ActionsEnabled, bool HasPicture, int MaxPageSize);
+
+internal sealed record RealmCountDto(int Online, int Total);
+
+internal sealed record AiDelayDto(double AverageMs, double PeakMs, long Samples);
+
+internal sealed record StatusDto(DateTime? UpdatedUtc, bool Refreshing, string ServerState, double ServerMemoryMb, int OnlineBots,
+    Dictionary<string, RealmCountDto> Realms, AiDelayDto? BotAiDelay);
+
+internal sealed record GroupRefDto(string Id, string Phase, string SharedGoal, string Status, string LeaderName, string RendezvousName,
+    string PullerName, string Role);
+
+internal sealed record TaskDto(string? ObjectiveExpiresUtc, string? GroupTaskExpiresUtc, bool HasGroupClock, bool Paused,
+    long RemainingMsWhenPaused, string? MeetUpDeadlineUtc);
+
+internal sealed record ObjectiveRefDto(string Kind, string AssignmentId, string AssignedUtc, string Phase);
+
+internal sealed record BotDto(long? Id, string Name, string Realm, string RaceName, string Gender, string ClassName, int Level,
+    string ZoneName, string Activity, string State, bool CanDelete, GroupRefDto? Group, ObjectiveRefDto Objective, TaskDto Task);
+
+internal sealed record BotPageDto(DateTime UpdatedUtc, int Total, int Page, int PageSize, IReadOnlyList<BotDto> Bots);
+
+internal sealed record GroupMemberDto(long? Id, string Name, string ClassName, int Level, string Role, bool IsOnline, string ZoneName);
+
+internal sealed record GroupDto(string Id, string Realm, string Kind, string Phase, string SharedGoal, string Status, string LeaderName,
+    string RendezvousName, string PullerName, TaskDto Task, IReadOnlyList<GroupMemberDto> Members);
+
+internal sealed record GroupsDto(DateTime UpdatedUtc, IReadOnlyList<GroupDto> Groups);
+
+internal sealed record ObjectiveDto(string Id, string Kind, string Name, string Owner, string State, string Phase, string Location,
+    string Carrier, string Forces, long CooldownMs, long PhaseRemainingMs, bool IsCatalogOnly, bool IsActiveEvent);
+
+internal sealed record ParticipantDto(string EventId, string GroupId, string Name, string Realm, string Location, string Activity,
+    int X, int Y, int Z);
+
+
+internal sealed record RealmCountsDto(int Albion, int Midgard, int Hibernia);
+
+internal sealed record BattlegroundDto(string Name, int MinLevel, int MaxLevel, string CentralKeep, string Owner, RealmCountsDto Inside,
+    RealmCountsDto Travelling, int Monsters);
+
+internal sealed record KeepDto(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
+
+internal sealed record LeaderDto(int Position, string Name, string Realm, string Kind, string ClassName, int Level, string RealmRank,
+    long RealmPoints);
+
+internal sealed record ListingDto(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid, string Buyout,
+    long BuyoutCopper, string Expires, string Realm);
+
+internal sealed record SaleDto(string Sold, string Realm, string ItemName, int Quantity, string Seller, string Buyer, string Price);
+
+internal sealed record RecordDto(string Id, string EventId, string Name, string Kind, string Realm, string? StartedUtc, string? EndedUtc,
+    string Phase, string Outcome, string Details, int Assigned, int Present);
+
+internal sealed record RecordPageDto(int Total, int Page, int PageSize, IReadOnlyList<RecordDto> Records);
+
+internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool MakeMeGm, bool RvrAnnouncements, bool PveAnnouncements,
+    int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,
+    double ManaRegenModifier, double EnduranceRegenModifier);
+
+internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
+
+internal sealed record GoalsDto(GoalWeightsDto Levels1To19, GoalWeightsDto Levels20To49, GoalWeightsDto Level50);

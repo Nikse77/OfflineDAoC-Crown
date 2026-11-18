@@ -554,6 +554,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
@@ -613,7 +614,12 @@
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
               <TextBlock Grid.Row="12" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="13" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <CheckBox Grid.Row="13" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebServiceEnabled" Content="Web dashboard (port 10350)"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="13" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
+                         Text="Off. Turn it on to open the dashboard in a browser on the local network (read only)." />
+
+              <TextBlock Grid.Row="14" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>
