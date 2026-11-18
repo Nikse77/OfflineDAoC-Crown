@@ -33,10 +33,29 @@ namespace DOL.UnitTests
 
         [Test] public void APveGroupTakesTheHighestLevelOfItsWindowThenOneAboveButNeverMore()
         {
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 33, 36, 41 }, 30, 6), Is.EqualTo(36));
-            // Nothing inside the window (33-40): the level one above it (41) is taken, nothing farther.
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 41 }, 30, 10), Is.EqualTo(41));
-            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 42 }, 30, 10), Is.EqualTo(AutonomousGroupTargetPolicy.NoLevel));
+            // Average 12, window 12-13: the highest inside it.
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 10, 12, 13, 15, 20 }, 12, 6), Is.EqualTo(13));
+            // Nothing inside the window: the level one above it (14) is taken, nothing farther.
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 10, 11, 14 }, 12, 6), Is.EqualTo(14));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 10, 11, 15 }, 12, 6), Is.EqualTo(AutonomousGroupTargetPolicy.NoLevel));
+        }
+
+        // Owner 2026-11-18: a PvE group's camp is never more than 3 levels above the group's average, the rolled bonus notwithstanding.
+        [Test] public void ACampIsNeverMoreThanThreeLevelsAboveTheGroupAverage()
+        {
+            for (int average = 1; average <= 60; average++)
+            for (int bonus = 3; bonus <= 10; bonus++)
+            {
+                (int minimum, int maximum) = AutonomousGroupTargetPolicy.LevelWindow(average, bonus);
+                Assert.That(maximum, Is.LessThanOrEqualTo(average + 3), $"average {average} bonus {bonus}");
+                Assert.That(AutonomousGroupTargetPolicy.IsInWindowOrOneAbove(average + 4, average, bonus), Is.False);
+                int[] levels = Enumerable.Range(0, 80).ToArray();
+                int chosen = AutonomousGroupTargetPolicy.SelectPveGroupLevel(levels, average, bonus);
+                Assert.That(chosen, Is.LessThanOrEqualTo(average + 3));
+            }
+            // At average 30 the window is exactly +3 and the level above it (34) is no fallback.
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 32, 34, 41 }, 30, 10), Is.EqualTo(AutonomousGroupTargetPolicy.NoLevel));
+            Assert.That(AutonomousGroupTargetPolicy.SelectPveGroupLevel(new[] { 30, 33, 34 }, 30, 10), Is.EqualTo(33));
         }
 
         // Owner 2026-11-17: up to level 10 the monsters have the group's level, then the difference grows evenly to level 30.
@@ -45,13 +64,13 @@ namespace DOL.UnitTests
         [TestCase(12, 6, 12, 13)] [TestCase(12, 10, 12, 13)]
         [TestCase(14, 6, 15, 15)] [TestCase(14, 10, 15, 16)]
         [TestCase(15, 6, 16, 17)] [TestCase(15, 10, 16, 18)]
-        [TestCase(18, 6, 19, 20)] [TestCase(18, 10, 19, 22)]
-        [TestCase(20, 6, 22, 23)] [TestCase(20, 10, 22, 25)]
-        [TestCase(22, 6, 24, 26)] [TestCase(22, 10, 24, 28)]
-        [TestCase(25, 6, 27, 30)] [TestCase(25, 10, 27, 33)]
-        [TestCase(28, 6, 31, 33)] [TestCase(28, 10, 31, 37)]
-        [TestCase(30, 6, 33, 36)] [TestCase(30, 10, 33, 40)]
-        [TestCase(40, 6, 43, 46)] [TestCase(40, 10, 43, 50)]
+        [TestCase(18, 6, 19, 20)] [TestCase(18, 10, 19, 21)]
+        [TestCase(20, 6, 22, 23)] [TestCase(20, 10, 22, 23)]
+        [TestCase(22, 6, 24, 25)] [TestCase(22, 10, 24, 25)]
+        [TestCase(25, 6, 27, 28)] [TestCase(25, 10, 27, 28)]
+        [TestCase(28, 6, 31, 31)] [TestCase(28, 10, 31, 31)]
+        [TestCase(30, 6, 33, 33)] [TestCase(30, 10, 33, 33)]
+        [TestCase(40, 6, 43, 43)] [TestCase(40, 10, 43, 43)]
         public void TheLevelWindowGrowsFromTheGroupsOwnLevelToTheFullWindow(int average, int bonus, int minimum, int maximum)
         {
             Assert.That(AutonomousGroupTargetPolicy.LevelWindow(average, bonus), Is.EqualTo((minimum, maximum)));
@@ -70,7 +89,7 @@ namespace DOL.UnitTests
         [Test] public void ABonusBelowThreeOrAboveTenIsClampedAndTheWindowNeverShrinksBelowItsMinimum()
         {
             Assert.That(AutonomousGroupTargetPolicy.LevelWindow(30, 0), Is.EqualTo((33, 33)));
-            Assert.That(AutonomousGroupTargetPolicy.LevelWindow(30, 99), Is.EqualTo((33, 40)));
+            Assert.That(AutonomousGroupTargetPolicy.LevelWindow(30, 99), Is.EqualTo((33, 33)));
             Assert.That(AutonomousGroupTargetPolicy.RampFactor(10), Is.Zero);
             Assert.That(AutonomousGroupTargetPolicy.RampFactor(30), Is.EqualTo(1));
             Assert.That(AutonomousGroupTargetPolicy.RampFactor(20), Is.EqualTo(0.5).Within(1e-9));

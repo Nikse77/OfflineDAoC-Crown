@@ -58,7 +58,8 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-11-17: the levels of the monsters a group of this average level may take, relative to its average. Up to level 10
         /// the monsters have the group's own level, then the difference grows evenly to the full window at level 30 (minimum
-        /// +3, maximum +the rolled bonus, 3 to 10). 0.5 rounds up.
+        /// +3, maximum +the rolled bonus, 3 to 10). 0.5 rounds up. Owner 2026-11-18: never more than
+        /// <see cref="MaximumAboveAverage"/> levels above the group's average, whatever the roll.
         /// </summary>
         public static (int Minimum, int Maximum) LevelWindow(int averageLevel, int rolledBonus)
         {
@@ -71,8 +72,15 @@ namespace DOL.GS
             double factor = RampFactor(averageLevel);
             int minimum = averageLevel + (int)Math.Round(3 * factor, MidpointRounding.AwayFromZero);
             int maximum = averageLevel + (int)Math.Round(Math.Clamp(rolledBonus, 3, 10) * factor, MidpointRounding.AwayFromZero);
-            return (minimum, Math.Max(minimum, maximum));
+            return (minimum, Math.Max(minimum, Math.Min(maximum, averageLevel + MaximumAboveAverage)));
         }
+
+        /// <summary>Owner 2026-11-18: a PvE group's camp is never more than this many levels above the group's average.</summary>
+        public const int MaximumAboveAverage = 3;
+
+        /// <summary>The level one above the window is a fallback only while it stays within <see cref="MaximumAboveAverage"/>.</summary>
+        private static bool OneAboveAllowed(int averageLevel, int windowMaximum) =>
+            windowMaximum + 1 <= averageLevel + MaximumAboveAverage;
 
         /// <summary>
         /// A monster level that can be a PvE group's target: inside the window, or one level above it (taken only when nothing
@@ -81,7 +89,7 @@ namespace DOL.GS
         public static bool IsInWindowOrOneAbove(int level, int averageLevel, int rolledBonus)
         {
             (int minimum, int maximum) = LevelWindow(averageLevel, rolledBonus);
-            return level >= minimum && level <= maximum + 1;
+            return level >= minimum && level <= maximum + (OneAboveAllowed(averageLevel, maximum) ? 1 : 0);
         }
 
         /// <summary>The result of <see cref="SelectPveGroupLevel"/> when no level fits.</summary>
@@ -100,7 +108,7 @@ namespace DOL.GS
             {
                 if (level >= minimum && level <= maximum)
                     best = Math.Max(best, level);
-                else if (level == maximum + 1)
+                else if (level == maximum + 1 && OneAboveAllowed(averageLevel, maximum))
                     oneAbove = true;
             }
             return best >= 0 ? best : oneAbove ? maximum + 1 : NoLevel;

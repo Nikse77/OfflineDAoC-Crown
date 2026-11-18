@@ -32,6 +32,12 @@ public static partial class AutonomousBotGroupCoordinator
     /// <summary>How near its leader a member must be, at the keep, for the group to dissolve.</summary>
     public const int DisbandGatherRadius = 700;
     private const int MaximumPveRecruitmentDistance = 30_000;
+
+    /// <summary>Owner 2026-11-18: a PvE bot that waits for a group in vain reaches farther as it waits; after this long there is no limit.</summary>
+    public const long PveRecruitmentUnlimitedAfterMilliseconds = 10 * 60_000L;
+
+    /// <summary>How much farther a waiting PvE bot may recruit for each minute it has waited.</summary>
+    public const int PveRecruitmentGrowthPerMinute = 30_000;
     // A verified broken route gets one bounded retry. Initial attendance then
     // sheds that no-show; an active locked party ends its task instead of
     // holding every survivor in a permanent regroup.
@@ -1995,6 +2001,7 @@ public static partial class AutonomousBotGroupCoordinator
             // below still guarantees that grouping pressure cannot consume
             // every solo RvR character.
             int rolledSize = 8;
+            long leaderQueueWait = objectiveKind == eAutonomousObjectiveKind.GroupPve ? PveQueueWaitMilliseconds(leader) : 0;
             GameBot[] compatiblePool = available
                 .Where(candidate => candidate != leader && !claimed.Contains(candidate) && candidate.Group == null &&
                                      AutonomousObjectiveAssignments.Is(candidate, objectiveKind) &&
@@ -2007,7 +2014,8 @@ public static partial class AutonomousBotGroupCoordinator
                                       CanRecruitPveMember(candidate.IsOnStableMasterRoute,
                                           candidate.IsReturningAfterRelease, candidate.InCombat,
                                           candidate.IsAttacking, (candidate.Brain as BotBrain)?.HasAggro == true,
-                                          candidate.GetDistanceTo(leader))))
+                                          candidate.GetDistanceTo(leader),
+                                          PveRecruitmentDistance(Math.Max(leaderQueueWait, PveQueueWaitMilliseconds(candidate))))))
                 .OrderBy(candidate => Math.Abs(candidate.Level - leader.Level))
                 .ThenBy(candidate => candidate.GetDistanceTo(leader))
                 .ToArray();
@@ -3448,8 +3456,11 @@ public static partial class AutonomousBotGroupCoordinator
                 member.ObjectState == GameObject.eObjectState.Active &&
                 member.CurrentRegionID == deadBot.CurrentRegionID &&
                 member.IsWithinRadius(deadBot, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
-            bool combat = rescuers.Any(member => member.IsAlive && (member.InCombat || member.IsAttacking ||
-                (member.Brain as BotBrain)?.HasAggro == true));
+            // Owner 2026-11-18: the same rule as the group's own fights (AutonomousGroupCombat): an aggro or an auto-attack with no real
+            // blow counts for 60 seconds only. A survivor stuck on a monster it could not reach held every corpse of albion-40407e-241
+            // for 53 minutes.
+            long combatNow = GameLoop.GameLoopTime;
+            bool combat = rescuers.Any(member => AutonomousGroupCombat.IsFighting(member, combatNow));
             long corpseKey = MemberKey(deadBot);
             if (combat)
             {
@@ -3690,9 +3701,23 @@ public static partial class AutonomousBotGroupCoordinator
         first >= 50 || second >= 50 ? first >= 50 && second >= 50 : Math.Abs(first - second) <= 5;
 
     public static bool CanRecruitPveMember(bool riding, bool returning, bool inCombat,
-        bool attacking, bool hasAggro, int distanceFromLeader) =>
+        bool attacking, bool hasAggro, int distanceFromLeader, int maximumDistance = MaximumPveRecruitmentDistance) =>
         !riding && !returning && !inCombat && !attacking && !hasAggro &&
-        distanceFromLeader >= 0 && distanceFromLeader <= MaximumPveRecruitmentDistance;
+        distanceFromLeader >= 0 && distanceFromLeader <= maximumDistance;
+
+    /// <summary>How far from its leader a PvE group may recruit: 30,000 units at first, 30,000 more for each minute waited, none at all
+    /// after ten minutes.</summary>
+    public static int PveRecruitmentDistance(long waitedMilliseconds) =>
+        waitedMilliseconds >= PveRecruitmentUnlimitedAfterMilliseconds
+            ? int.MaxValue
+            : MaximumPveRecruitmentDistance + (int)(PveRecruitmentGrowthPerMinute * Math.Max(0, waitedMilliseconds) / 60_000.0);
+
+    /// <summary>How long the bot has held its current group objective without a party (the assignment's age).</summary>
+    private static long PveQueueWaitMilliseconds(GameBot bot) =>
+        DateTime.TryParse(bot.PersistentRecord?.ObjectiveAssignedUtc, null,
+            System.Globalization.DateTimeStyles.RoundtripKind, out DateTime assigned)
+            ? Math.Max(0, (long)(DateTime.UtcNow - assigned.ToUniversalTime()).TotalMilliseconds)
+            : 0;
 
     private static bool TryBuildPveRoster(GameBot leader, GameBot[] candidates, out GameBot[] selected,
         out Dictionary<long, BotPveGroupRole> roles, int minimumSize = 8, int maximumSize = 8)

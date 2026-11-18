@@ -121,8 +121,14 @@ namespace DOL.GS
             int detours = _routeThreatDetours.GetValueOrDefault(blocker);
             bool mayRetarget = _camp != null &&
                                now - _lastRouteThreatRetargetTick >= AutonomousRouteThreatPolicy.RetargetCooldownMilliseconds;
-            // A party is measured by its average level (a leader of 38 may walk with members of 23), a lone bot by its own.
-            int levelsAbove = blocker.EffectiveLevel - (grouped ? _groupDirective.AverageLevel : bot.Level);
+            // A PvE party is measured by its weakest member (owner 2026-11-18: a party of 4-7 met a level 8 pixie scout that was
+            // 3 above its average and 4 above its cleric, and was wiped); any other shared group keeps its average (a leader of 38
+            // may walk with members of 23), a lone bot is measured by its own level.
+            int levelsAbove = blocker.EffectiveLevel - (grouped
+                ? _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve
+                    ? bot.Group.GetMembersInTheGroup().Min(member => (int)member.Level)
+                    : _groupDirective.AverageLevel
+                : bot.Level);
             bool mayForceRetarget = _camp != null &&
                                     now - _lastRouteThreatRetargetTick >= AutonomousRouteThreatPolicy.ForcedRetargetCooldownMilliseconds;
             RouteThreatAction action = AutonomousRouteThreatPolicy.Decide(con, grouped, pack, bossLike,
