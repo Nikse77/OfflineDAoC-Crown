@@ -14,7 +14,8 @@ with a test (`UT_AutonomousGroupTargetPolicy` does it for the level windows). Th
 | Where | What |
 |---|---|
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
-| `source/tools/OfflineDaoc.Dashboard.Desktop` | Windows dashboard (server control, bot creation, RvR views, ENTER REALM; `--client` for a computer that only plays). The old launcher was removed on 2026-11-11. |
+| `source/tools/OfflineDaoc.Dashboard.Desktop` | Windows dashboard (server control, bot creation, RvR views, ENTER REALM). The old launcher was removed on 2026-11-11. |
+| `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program for a computer that only plays (own .NET, offered by the web dashboard as a zip) |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/development-tools` | Navigation mesh builder and pathing source |
@@ -40,7 +41,7 @@ dotnet test source/server/Tests/Tests.csproj -c Release
 
 - `serverconfig.xml` is local and ignored by git. The build only needs it to exist.
 - The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
-- At 0.1 development (2026-11-16): 4,232 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
+- At 0.1 development (2026-11-16): 4,241 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
 
 ## Deploy a build into a playable folder
 
@@ -50,7 +51,8 @@ dotnet test source/server/Tests/Tests.csproj -c Release
    `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
 4. **Copy the dashboard build** if you changed it: the files from
    `source/tools/OfflineDaoc.Dashboard.Desktop/bin/Release/net10.0-windows` go to `runtime/dashboard`.
-   The web pages (`Web/app`) are copied to `runtime/dashboard/web`; they need no stop, a page reload shows them.
+   The web pages (`Web/app`) are copied to `runtime/dashboard/web`; they need no stop, a page reload shows them. The client-only program
+   (`source/tools/OfflineDaoc.Dashboard.Client`, built with `dotnet build -c Release`) is mirrored from `bin/Release/net10.0-windows/win-x64` to `runtime/dashboard-client`.
 5. **Test in game.** Automated tests are not a substitute for an in-game check.
 
 ## Editions and the custom class

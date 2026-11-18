@@ -9,19 +9,12 @@ using OfflineDaoc.Dashboard.Desktop.Web;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// The pure parts of the dashboard's web service (owner 2026-11-18): when it starts, where it listens, the saved switch, the single
+    /// The pure parts of the dashboard's web service (owner 2026-11-18): where it listens, the saved switch, the single
     /// reading and the paging. The Kestrel glue and the pages are checked by hand.
     /// </summary>
     [TestFixture]
     public class UT_DashboardWeb
     {
-        [TestCase(false, true, true, TestName = "The normal window with the switch on starts it")]
-        [TestCase(false, false, false, TestName = "The normal window with the switch off does not")]
-        [TestCase(true, true, false, TestName = "The --client window never starts it, whatever the switch")]
-        [TestCase(true, false, false)]
-        public void OnlyTheNormalWindowWithTheSwitchOnStartsTheService(bool clientMode, bool enabled, bool expected) =>
-            Assert.That(WebPolicy.ShouldStart(clientMode, enabled), Is.EqualTo(expected));
-
         [TestCase("10.0.0.5", true)] [TestCase("192.168.1.68", true)] [TestCase("172.16.0.1", true)] [TestCase("172.31.255.1", true)]
         [TestCase("172.15.0.1", false)] [TestCase("172.32.0.1", false)] [TestCase("169.254.3.4", false)]
         [TestCase("8.8.8.8", false)] [TestCase("100.64.0.1", false)] [TestCase("127.0.0.1", false)] [TestCase("fe80::1", false)]

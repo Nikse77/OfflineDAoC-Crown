@@ -3,7 +3,7 @@ using System.IO;
 namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
-/// The game account of a computer that only plays (<c>--client</c>): <c>runtime\account.txt</c>, in the format the server
+/// The game account of a computer that only plays (the client-only program): <c>runtime\account.txt</c>, in the format the server
 /// side already uses ("Account: x" and "Password: y"). It is read without creating anything (a random account made here
 /// would not exist on the server) and written only when the person changes it.
 /// </summary>

@@ -4,8 +4,8 @@ using OfflineDaoc.Dashboard.Desktop.Web;
 namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
-/// The web service switches of the OPTIONS tab (owner 2026-11-18). This window is never the <c>--client</c> one (that has its own
-/// window and does not come here), and the service stays off until the owner turns it on. The actions of the web (phase 2) work through
+/// The web service switches of the OPTIONS tab (owner 2026-11-18). The service stays off until the owner turns it on (the client-only
+/// program is a separate one and has none). The actions of the web (phase 2) work through
 /// the same objects as this window's buttons; <see cref="WebWindowBridge"/> tells the window what changed.
 /// </summary>
 public partial class MainWindow
@@ -39,7 +39,7 @@ public partial class MainWindow
 
     private async Task StartWebIfEnabledAsync()
     {
-        if (!WebPolicy.ShouldStart(clientMode: false, _webSettings.ServiceEnabled))
+        if (!_webSettings.ServiceEnabled)
             return;
         await StartWebAsync();
     }

@@ -1,0 +1,44 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="..\..\..\Version.props" />
+
+  <!--
+    The client-only dashboard (owner 2026-11-18): the small window of a computer that only plays (server address, account, CHECK,
+    ENTER REALM). It is its own program, apart from the dashboard: no web service, no database, no server code. It carries its own
+    .NET (self-contained, Windows x64), so a computer needs nothing installed. The dashboard serves it as a zip (runtime\dashboard-client).
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>OfflineDaoc.Dashboard.Desktop.Client</AssemblyName>
+    <!-- The namespace of the dashboard's files this program shares. -->
+    <RootNamespace>OfflineDaoc.Dashboard.Desktop</RootNamespace>
+    <ApplicationManifest>..\OfflineDaoc.Dashboard.Desktop\app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\OfflineDaoc.Dashboard.Desktop\app.ico</ApplicationIcon>
+    <DebugType>none</DebugType>
+    <Description>The client-only window of Offline DAoC: enter the realm of a server on another computer.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Include="System.IO" />
+  </ItemGroup>
+
+  <!-- Shared with the dashboard, compiled into both programs instead of copied. -->
+  <ItemGroup>
+    <Page Include="..\OfflineDaoc.Dashboard.Desktop\Theme.xaml" Link="Theme.xaml" />
+    <Resource Include="..\OfflineDaoc.Dashboard.Desktop\logo.png" Link="logo.png" />
+    <Resource Include="..\OfflineDaoc.Dashboard.Desktop\app.ico" Link="app.ico" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\Install.cs" Link="Shared\Install.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\ClientLauncher.cs" Link="Shared\ClientLauncher.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\ServerAddress.cs" Link="Shared\ServerAddress.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\ClientCredentials.cs" Link="Shared\ClientCredentials.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\PortableCredentials.cs" Link="Shared\PortableCredentials.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientSessionDiagnostics.cs" Link="Shared\ClientSessionDiagnostics.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\AppVersion.cs" Link="Shared\AppVersion.cs" />
+  </ItemGroup>
+
+</Project>

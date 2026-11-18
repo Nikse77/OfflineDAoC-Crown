@@ -431,6 +431,7 @@ refreshButton.addEventListener('click', refresh);
   drawTabs();
   try {
     capabilities = await call('/capabilities');
+    document.getElementById('client-download').hidden = !capabilities.hasClientPackage;
     if (typeof drawActionsBar === 'function') drawActionsBar();
     const status = await call('/status');
     drawStatus(status);

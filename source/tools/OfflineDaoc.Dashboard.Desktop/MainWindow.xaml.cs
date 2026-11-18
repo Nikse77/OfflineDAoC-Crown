@@ -113,8 +113,17 @@ public partial class MainWindow : Window
             _displayClock.Start();
             OnTabChanged();
         };
-        Closing += (_, _) =>
+        Closing += (_, closing) =>
         {
+            // The server writes into this window's pipes and only this window can stop it cleanly: it is stopped first (owner 2026-11-18).
+            if (_server.IsRunningOrPresent())
+            {
+                closing.Cancel = true;
+                MessageBox.Show(this, "The server is running. Stop it with STOP SERVER first, then close the dashboard.",
+                    "Server running", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
             _serverReadinessPoll.Stop();
             _displayClock.Stop();
             _server.Dispose();

@@ -19,7 +19,8 @@ project. The game plays with the original DAoC client.
 | `source/server` | Game server, all bot AI, tests (`Tests/`). The solution is `Dawn of Light.sln`. |
 | `source/server/GameServer/bots` | Companion bots, class AI, bot brains |
 | `source/server/GameServer/bots/autonomous` | Autonomous gamebots: goals, camps, groups, travel, watchdog |
-| `source/tools/OfflineDaoc.Dashboard.Desktop` | The dashboard (server control, bots, RvR views, ENTER REALM; `--client` is the small window of a computer that only plays). It replaced the old launcher on 2026-11-11 (the in-game version label is `MainWindow.VersionLabel`) |
+| `source/tools/OfflineDaoc.Dashboard.Desktop` | The dashboard (server control, bots, RvR views, ENTER REALM). It replaced the old launcher on 2026-11-11 (the in-game version label is `MainWindow.VersionLabel`) |
+| `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program: the small window of a computer that only plays, with its own .NET; the dashboard serves it as a zip |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool (`progress-policy.json` lists the saved-progress tables) |
 | `source/tools/release-world-defaults.json` | The default keep owners, levels and doors a clean world starts with |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |

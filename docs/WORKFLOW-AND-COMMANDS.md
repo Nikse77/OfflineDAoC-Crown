@@ -35,7 +35,9 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
      running server, deleting, changing the world database).
   8. **"installa"** (2026-11-11) means, in this order: stop the server (`tools/dev-workflow/stop_server.ps1`); close the dashboard only if it
      changed; install `GameServer.dll` and `.pdb` in `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64` (no backup), and the
-     dashboard if it changed; copy `Web/app` to `runtime/dashboard/web` when its files differ (it needs no restart: a page reload shows it); reopen the dashboard if it was closed; start the server (`start_server.ps1`) unless the owner said "non avviare";
+     dashboard if it changed; copy `Web/app` to `runtime/dashboard/web` when its files differ (it needs no restart: a page reload shows it); build the client-only program
+     (`dotnet build -c Release` in `source/tools/OfflineDaoc.Dashboard.Client`) and mirror its `bin/Release/net10.0-windows/win-x64` folder to `runtime/dashboard-client`
+     (robocopy /MIR) when it changed; reopen the dashboard if it was closed; start the server (`start_server.ps1`) unless the owner said "non avviare";
      push; check the hashes of the three copies. Only in the `playable` folder of the PC where the server runs.
   9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
      start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
@@ -97,7 +99,7 @@ The old setup (`D:\Giochi\OfflineDAoC\svil`, `playable-v0.37c-classic`, `playabl
 ```
 playable\
   START OFFLINE DAOC.cmd                 starts runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe with the bundled .NET (tools\dotnet)
-  START CLIENT ONLY.cmd                  the same with --client (the small window for a computer that only plays)
+  START CLIENT ONLY.cmd                  starts runtime\dashboard-client\OfflineDaoc.Dashboard.Desktop.Client.exe (the small window for a computer that only plays)
   runtime\
     server\                              CoreServer.exe, GameServer.dll (+ .pdb), all server libraries, navmesh\, bot-goals.json,
                                          rvr-world.json (written by the server every 30 s), logs\
@@ -105,7 +107,8 @@ playable\
     data\opendaoc.sqlite3.db             THE WORLD AND THE SAVES (never commit it, never overwrite it)
     account.txt                          the local account (never commit)
     client-opendaoc\app\                 the original game client (5 GB; never edit)
-    dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe); --client is the small client-only window
+    dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe), and web\ (the web dashboard)
+    dashboard-client\                    the client-only program (self-contained .NET); the dashboard serves it as a zip (DOWNLOAD CLIENT)
     server-address.txt                   the address ENTER REALM connects to (default 127.0.0.1); account.txt is the login
   tools\dotnet\                          the bundled .NET runtime for the other tools
 ```
@@ -165,7 +168,8 @@ document is written so that nothing in it is required, but it records rules the 
 | Companion bots, class combat AI, bot casting | `source/server/GameServer/bots/` (`BotBrain.cs`, `GameBot.cs`, ...) |
 | Keeps, doors, claims | `source/server/GameServer/keeps/` and `.../gameobjects/GameKeep*.cs` |
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
-| The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`, `ClientWindow.*` for `--client`) |
+| The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
+| The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |
 | The product version | the `VERSION` file at the root (read by `Version.props`; never write a version number in the code) |
 | Database helper scripts (world changes) | `tools/claude-version/` |
 | Settings stored in the database | tables `offline_population_settings`, `offline_local_options`; file `runtime/server/bot-goals.json` |
@@ -238,7 +242,7 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   **`source/server/build/Tests/Release/lib/GameServer.dll`** and its `.pdb`. (DEVELOPMENT.md also describes building the whole
   solution `"Dawn of Light.sln"`; in this workflow the Tests project is always the one built, so the installed file and the tested file are the same.)
 - The build prints several hundred warnings (about 640). That is normal; only errors matter.
-- At the time of writing (2026-11-16): **4,232 server tests pass**, 0 fail. The count grows with every change.
+- At the time of writing (2026-11-16): **4,241 server tests pass**, 0 fail. The count grows with every change.
 - A failing test after your change means either you broke something or the test documented the behaviour you changed on purpose. In the
   second case update the test to the new rule and say so in the commit message (an example: the old "the army marches at the deadline"
   test became "a rally under the army minimum fails" plus "the minimum gathered march"; the minimum was 16 and is 20
@@ -340,10 +344,11 @@ E
 the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
 the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
 (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from the `VERSION` file.
-It never refreshes by itself (only its clocks tick): REFRESH reads everything again. `--client` opens the small window of a computer that only
-plays (server address in `runtime/server-address.txt`, account in `runtime/account.txt`, CHECK, ENTER REALM). The window has no automated tests; the pure
+It never refreshes by itself (only its clocks tick): REFRESH reads everything again. The small window of a computer that only
+plays is a program of its own, `source/tools/OfflineDaoc.Dashboard.Client` (server address in `runtime/server-address.txt`, account in `runtime/account.txt`,
+CHECK, ENTER REALM): self-contained, nothing to install, offered by the web dashboard as a zip (DOWNLOAD CLIENT, from `runtime/dashboard-client`). The window has no automated tests; the pure
 parts of its web service (`Web/`, see its README) are compiled into the server's test project (`UT_DashboardWeb`). The web service (read only, port 10350,
-off until the OPTIONS tab's box is ticked, never in `--client`) needs the ASP.NET Core Runtime on every computer that starts the dashboard, and the
+off until the OPTIONS tab's box is ticked) needs the ASP.NET Core Runtime on every computer that starts the dashboard, and the
 install copies the `web` folder too.
 
 ```bash

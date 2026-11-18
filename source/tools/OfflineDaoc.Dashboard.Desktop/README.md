@@ -10,8 +10,11 @@ folder; `--runtime=<folder>` or the `OFFLINEDAOC_RUNTIME` variable override that
 opens a tab (`population`, `groups`, `rvr`, `battlegrounds`, `events`, `records`, `options`,
 `goals`, `exchange`, `log`).
 
-## Client mode (`--client`)
+## The client-only program (`OfflineDaoc.Dashboard.Client`)
 
+A program of its own (`source/tools/OfflineDaoc.Dashboard.Client`, `OfflineDaoc.Dashboard.Desktop.Client.exe`), since 2026-11-18; it replaced
+the `--client` mode of this dashboard. It carries its own .NET (self-contained, Windows x64: nothing to install), has no web service, no database
+and no server code. The dashboard offers it as a zip (**DOWNLOAD CLIENT** in the web dashboard, from `runtime\dashboard-client`).
 For a computer that only plays (the server runs on another one). A small window with the server address, the account
 and the password, **CHECK** (tries the server's port 10300, answers reachable or not), whether the game is already running,
 and **ENTER REALM**. It needs only the game client (`runtime\client-opendaoc\app\game.dll`): no database, no server files.
@@ -65,8 +68,7 @@ including a bot's place in a player's guild. Player guilds and players are never
 ## Web dashboard (owner 2026-11-18)
 
 The normal window can also serve the dashboard to a browser on the local network, read only. It is **off** until the OPTIONS tab's
-"Web dashboard" box is ticked (saved in `runtime\dashboard-web.json`), and **never** in `--client` (that window does not read the
-setting). It listens on port 10350, on this computer and its private network addresses only, and serves two things:
+"Web dashboard" box is ticked (saved in `runtime\dashboard-web.json`), (the client-only program is a separate one and has none). It listens on port 10350, on this computer and its private network addresses only, and serves two things:
 
 - the files of the web dashboard (`web\`, next to the program; plain HTML, CSS and JavaScript, copied from `Web\app\`), at `/`;
 - the services of the contract in `Web\openapi.yaml`, at `/api/v1/...`: the data the tabs show (population, groups, RvR, frontiers,
@@ -76,7 +78,9 @@ Reading needs no key. The actions (start and stop the server, create and delete 
 off until the OPTIONS tab's "Web actions" box is ticked; the dashboard then makes one random key (shown there with COPY and REGENERATE) that
 the page asks for once per browser session. Destructive actions also ask for a typed confirmation, five wrong keys from an address block it
 for five minutes, one action runs at a time, and each is written to `dashboard-web-actions.log` next to `dashboard-web.json`.
-Every computer that starts the dashboard, `--client` included, now needs the ASP.NET Core Runtime (Kestrel is part of it).
+Every computer that starts the dashboard needs the ASP.NET Core Runtime (Kestrel is part of it); the client-only program needs nothing.
+The client-only program is offered at `GET /api/v1/client-package.zip` (`Web\ClientPackage.cs`): the folder `dashboard` and a `server-address.txt`
+with the address the browser used, read only, no key.
 The pure parts (policy, saved switch, single reading, paging) are compiled into the server's test project (`UT_DashboardWeb`).
 
 ## Layout
@@ -95,7 +99,7 @@ Core/ServerSettings.cs     the options written to the world database
 Core/RosterAdmin.cs        create, delete and teleport characters
 Core/ClientLauncher.cs     ENTER REALM for the classic client
 MainWindow.xaml            the window; MainWindow.*.cs one partial per tab, plus the shell
-ClientWindow.xaml          the small window of --client (a computer that only plays)
+(the small client-only window is in `../OfflineDaoc.Dashboard.Client`, which shares Install, ClientLauncher, ServerAddress, ClientCredentials and the theme with this program)
 Shared/                    code shared inside the program and with the tests (see above)
 SalesWindow.xaml           the 50 most recent sales
 Theme.xaml                 palette and control styles

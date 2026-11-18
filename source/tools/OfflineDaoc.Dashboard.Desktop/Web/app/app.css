@@ -16,6 +16,9 @@ header { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding
 .card span { font-size: 15px; font-weight: 700; white-space: pre-line; }
 .card.alb span { color: var(--alb); } .card.mid span { color: var(--mid); } .card.hib span { color: var(--hib); }
 .refresh { text-align: right; }
+.refresh a.download { display: block; margin-top: 6px; color: var(--gold); font-size: 11px; letter-spacing: .06em; text-decoration: none; }
+.refresh a.download[hidden] { display: none; }
+.refresh a.download:hover { color: var(--gold2); text-decoration: underline; }
 .refresh small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
 button, select, input[type=search], input[type=text], input[type=number] {
   background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font: inherit;

@@ -15,8 +15,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- The web service of the dashboard (the Web folder): Kestrel, from the shared framework. Every computer that starts the dashboard,
-         the client-only window included, needs the ASP.NET Core Runtime (owner decision 2026-11-18). -->
+    <!-- The web service of the dashboard (the Web folder): Kestrel, from the shared framework. Every computer that starts the dashboard needs the
+         ASP.NET Core Runtime (owner decision 2026-11-18); the client-only program (OfflineDaoc.Dashboard.Client) needs nothing. -->
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 

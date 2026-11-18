@@ -5,8 +5,8 @@ dashboard shows and run what its buttons run. Phase 1 (the reads, the page and t
 
 ## Rules
 
-- **Not in `--client`.** The small window of a computer that only plays (`App.xaml.cs`, the `--client` branch) never creates the
-  service, never reads its settings and has no key. The service is created only by the normal window, and only if the option is on.
+- **Not in the client-only program.** The small program of a computer that only plays (`OfflineDaoc.Dashboard.Client`) has no service, reads
+  no settings and has no key. The service is created only by the dashboard, and only if the option is on.
 - **Off by default.** Two switches in the dashboard's options: the web dashboard (reading) and *Web actions*. The actions never work with the web dashboard off.
 - **Local network only.** It listens on the computer's own LAN address, on its own port (default 10350; the game uses 10300 and 10400), not
   on every interface. The Windows firewall rule is the owner's to add.
@@ -69,5 +69,5 @@ Every action is appended to `dashboard-web-actions.log` (time, address, action, 
 ## Tests (planned)
 
 The pieces that have no WPF in them are compiled into the server's test project, as `BotCharacterGenerator` is:
-the policy ("never in `--client`", switches), the key check, the confirm texts, the job registry, the paging and the filters.
+the policy (the listening addresses), the client zip (`ClientPackage`), the sort of the paged lists, the key check, the confirm texts, the job registry, the paging and the filters.
 The glue to Kestrel stays thin and is checked by hand. The actions are not tested against the played database.

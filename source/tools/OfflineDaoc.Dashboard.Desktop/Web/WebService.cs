@@ -6,6 +6,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.FileProviders;
@@ -17,7 +18,7 @@ namespace OfflineDaoc.Dashboard.Desktop.Web;
 
 /// <summary>
 /// The web service of the dashboard (owner 2026-11-18, contract in <c>openapi.yaml</c>): the data the tabs show, read-only, and the
-/// files of the web dashboard. It runs inside the normal window only (never <c>--client</c>), listens on this computer and its private
+/// files of the web dashboard. It runs inside the dashboard only (the client-only program has none), listens on this computer and its private
 /// network addresses only, and answers from the last picture; <c>POST /refresh</c> is the REFRESH button.
 /// </summary>
 internal sealed partial class WebService : IAsyncDisposable
@@ -108,6 +109,8 @@ internal sealed partial class WebService : IAsyncDisposable
         }
     }
 
+    private string ClientPackageFolder() => Path.Combine(_install.Runtime, "dashboard-client");
+
     private static IResult Json(object value, int status = StatusCodes.Status200OK) => Results.Json(value, statusCode: status);
 
     private static IResult Problem(int status, string code, string message) => Json(new ProblemDto(code, message), status);
@@ -139,7 +142,23 @@ internal sealed partial class WebService : IAsyncDisposable
         RouteGroupBuilder api = app.MapGroup("/api/v1");
 
         api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, true, ActionsOn(), _picture.Current != null,
-            WebPaging.MaximumPageSize)));
+            WebPaging.MaximumPageSize, Directory.Exists(ClientPackageFolder()))));
+
+        // The client-only program as a zip (owner 2026-11-18): read only, nothing secret in it, and as private as the rest of the service.
+        api.MapGet("/client-package.zip", async (HttpContext http) =>
+        {
+            string folder = ClientPackageFolder();
+            if (!Directory.Exists(folder))
+                return Problem(StatusCodes.Status404NotFound, "no-client-package", "The client-only program is not installed (the 'dashboard-client' folder of the runtime).");
+            string host = http.Request.Host.Host;
+            string? address = ServerAddress.IsValid(host) ? ClientPackage.AddressForClient(host) : null;
+            http.Response.ContentType = "application/zip";
+            http.Response.Headers.ContentDisposition = "attachment; filename=\"OfflineDaoc-client.zip\"";
+            // The zip library writes synchronously; this one response may.
+            http.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
+            await Task.Run(() => ClientPackage.Write(http.Response.Body, folder, address));
+            return Results.Empty;
+        });
 
         api.MapGet("/status", () => Json(WebMapper.Status(_picture.Current, _picture.Refreshing)));
 

@@ -40,6 +40,14 @@ paths:
       description: Contract version, whether actions are on, and the limits of the lists. The only call that works with no picture.
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Capabilities" } } } }
+  /client-package.zip:
+    get:
+      tags: [Picture]
+      summary: The client-only program (a zip)
+      description: The folder dashboard, to put next to client-opendaoc on a computer that only plays, and a server-address.txt with the address the browser used. No account or password.
+      responses:
+        "200": { description: The zip, content: { application/zip: { schema: { type: string, format: binary } } } }
+        "404": { description: The program is not installed on this computer, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
   /status:
     get:
       tags: [Picture]
@@ -450,6 +458,7 @@ components:
         contract: { type: string, example: 1.0.0 }
         readEnabled: { type: boolean }
         actionsEnabled: { type: boolean }
+        hasClientPackage: { type: boolean, description: The client-only program can be downloaded }
         hasPicture: { type: boolean }
         maxPageSize: { type: integer }
     Status:

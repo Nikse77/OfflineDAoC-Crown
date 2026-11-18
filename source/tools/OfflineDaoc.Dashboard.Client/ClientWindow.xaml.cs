@@ -24,7 +24,7 @@ public partial class ClientWindow : Window
         InitializeComponent();
         _install = install;
         _client = new ClientLauncher(install);
-        VersionText.Text = MainWindow.VersionLabel();
+        VersionText.Text = $"VERSION {OfflineDaoc.Launcher.AppVersion.Current}";
 
         AddressBox.Text = ServerAddress.Read(install.Runtime);
         (string account, string password) = ClientCredentials.Read(install.Runtime);

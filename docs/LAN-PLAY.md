@@ -20,16 +20,17 @@ server PC and one client PC; a second client PC and a second account are describ
 
 ## A client PC
 
-A client PC needs only the game client and the dashboard in `--client` mode: no database, no server files.
+A client PC needs only the game client and the client-only program (no database, no server files, nothing else to install: the program carries its own .NET).
 
-1. Copy `runtime\client-opendaoc` and `runtime\dashboard` from `playable\`.
-2. `runtime\server-address.txt`: one line, the server PC's address (for example `192.168.1.68`). Without the file the dashboard uses `127.0.0.1`.
+1. Copy `runtime\client-opendaoc` from `playable\` (5 GB, once).
+2. On the client PC open the web dashboard of the server PC (`http://192.168.1.68:10350`, the dashboard must be running with its web service on) and press **DOWNLOAD CLIENT**.
+   Unzip it next to `client-opendaoc`: the zip holds the folder `dashboard` and `server-address.txt` with the server PC's address (write that file by hand if you do not use the download: one line, for example `192.168.1.68`; without it the program uses `127.0.0.1`).
 3. `runtime\account.txt`:
    ```
    Account: <name>
    Password: <password>
    ```
-4. Start `OfflineDaoc.Dashboard.Desktop.exe --client`. **CHECK** tries port 10300 and says whether the server is reachable;
+4. Start `dashboard\OfflineDaoc.Dashboard.Desktop.Client.exe`. **CHECK** tries port 10300 and says whether the server is reachable;
    **ENTER REALM** starts the game.
 5. The client's own settings live in the user folder of the Windows account (copy them from another PC to keep the same look and keys).
 

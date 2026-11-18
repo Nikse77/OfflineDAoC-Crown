@@ -18,12 +18,6 @@ internal static class WebPolicy
     public const int Port = 10350;
 
     /// <summary>
-    /// Only the normal window starts the service, and only when the owner turned it on. The <c>--client</c> window (a computer that only
-    /// plays) never does: it does not even read the setting.
-    /// </summary>
-    public static bool ShouldStart(bool clientMode, bool serviceEnabled) => !clientMode && serviceEnabled;
-
-    /// <summary>
     /// The addresses to listen on: this computer's own (loopback) and its private IPv4 addresses (the local network). Never every
     /// interface, never a public or link-local address, never IPv6.
     /// </summary>
