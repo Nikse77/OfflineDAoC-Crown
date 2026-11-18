@@ -27,7 +27,13 @@ public partial class MainWindow
         WebKeyRegenerate.Click += (_, _) => RegenerateWebKey();
         WebStatus.Text = WebOffText;
         ShowWebActionsState();
-        Closed += (_, _) => _web?.StopAsync().GetAwaiter().GetResult();
+        // Closed runs on the window's thread. StopAsync must not run on it: its awaits come back to that thread, which would be waiting for
+        // them, and the process never ended once the window was closed with the service on (2026-11-18). It runs on the pool, and a request
+        // that waits for this thread cannot hold the close for more than a few seconds.
+        Closed += (_, _) =>
+        {
+            if (_web is { } web) Task.Run(web.StopAsync).Wait(TimeSpan.FromSeconds(5));
+        };
         _ = StartWebIfEnabledAsync();
     }
 
