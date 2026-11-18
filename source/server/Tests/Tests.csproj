@@ -58,6 +58,8 @@
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebPaging.cs" Link="Dashboard\WebPaging.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebAdmin.cs" Link="Dashboard\WebAdmin.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebModels.cs" Link="Dashboard\WebModels.cs" />
     </ItemGroup>
     <Target Name="CopyFiles" AfterTargets="AfterBuild">
         <Copy SourceFiles="@(ScriptFiles)" DestinationFiles="@(ScriptFiles->'$(MSBuildProjectDirectory)\$(OutputPath)\..\scripts\%(RecursiveDir)%(Filename)%(Extension)')" />

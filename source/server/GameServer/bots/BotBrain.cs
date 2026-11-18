@@ -162,10 +162,20 @@ namespace DOL.AI.Brain
         private GameLiving _committedDungeonPull;
         private long _committedDungeonPullUntil;
 
+        /// <summary>
+        /// Owner 2026-11-18: a pull is committed in a dungeon (as it always was) and now also in the open world for an autonomous bot on
+        /// a PvE task: the six-second idle timeout of the aggro state sent a bot that pulled a monster more than about a thousand units
+        /// away back to IDLE (target and aggro list cleared) before it got there, which is what 144 of 147 pull timeouts of an hour showed.
+        /// RvR, battleground and raid bots are not covered outdoors.
+        /// </summary>
+        public static bool CanCommitPull(bool autonomousWorldBot, bool playerLed, bool inDungeon, eAutonomousObjectiveKind objective,
+            bool targetAlive) =>
+            autonomousWorldBot && !playerLed && targetAlive && (inDungeon || AutonomousPveAggroPolicy.WakesPullTarget(objective));
+
         public void CommitDungeonPull(GameLiving target)
         {
-            if (BotBody?.IsAutonomousWorldBot != true || BotBody.IsPlayerLedGroup ||
-                Body.CurrentZone?.IsDungeon != true || target?.IsAlive != true)
+            if (!CanCommitPull(BotBody?.IsAutonomousWorldBot == true, BotBody?.IsPlayerLedGroup == true,
+                    Body.CurrentZone?.IsDungeon == true, AutonomousObjectiveAssignments.KindFor(BotBody), target?.IsAlive == true))
                 return;
             // Native combat's six-second idle timeout is shorter than travel
             // plus a first cast. Give a deliberately selected corridor pull a

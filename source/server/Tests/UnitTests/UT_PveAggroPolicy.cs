@@ -46,6 +46,19 @@ namespace DOL.UnitTests
         [Test] public void NothingToWakeIsNoProblem() =>
             Assert.DoesNotThrow(() => AutonomousPveAggroPolicy.WakeForPull(null, null));
 
+        // Owner 2026-11-18: the aggro state leaves after six seconds out of combat, so a pull from far away is committed (for thirty) outdoors too.
+        [TestCase(true, false, true, eAutonomousObjectiveKind.RvR, true, true, TestName = "In a dungeon every autonomous bot commits, as it always did")]
+        [TestCase(true, false, false, eAutonomousObjectiveKind.SoloPve, true, true, TestName = "Outdoors a solo PvE bot commits")]
+        [TestCase(true, false, false, eAutonomousObjectiveKind.GroupPve, true, true, TestName = "Outdoors a group PvE bot commits")]
+        [TestCase(true, false, false, eAutonomousObjectiveKind.RvR, true, false, TestName = "Outdoors an RvR bot does not")]
+        [TestCase(true, false, false, eAutonomousObjectiveKind.Battleground, true, false, TestName = "Outdoors a battleground bot does not")]
+        [TestCase(true, true, false, eAutonomousObjectiveKind.SoloPve, true, false, TestName = "A player-led helper does not")]
+        [TestCase(false, false, false, eAutonomousObjectiveKind.SoloPve, true, false, TestName = "A bot that is not autonomous does not")]
+        [TestCase(true, false, false, eAutonomousObjectiveKind.SoloPve, false, false, TestName = "A dead target is not committed")]
+        public void APullIsCommittedInADungeonAndOutdoorsOnlyForAPveBot(bool autonomous, bool playerLed, bool dungeon,
+            eAutonomousObjectiveKind objective, bool targetAlive, bool expected) =>
+            Assert.That(DOL.AI.Brain.BotBrain.CanCommitPull(autonomous, playerLed, dungeon, objective, targetAlive), Is.EqualTo(expected));
+
         [Test] public void AMonsterOfARealmIsNotCovered() =>
             Assert.That(AutonomousPveAggroPolicy.MonsterIgnoresBot(false, 10, eAutonomousObjectiveKind.SoloPve, false, ConColor.GREY), Is.False);
     }

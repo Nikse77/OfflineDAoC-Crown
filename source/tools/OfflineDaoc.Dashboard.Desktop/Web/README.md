@@ -1,20 +1,19 @@
 # Dashboard web service (contract of 2026-11-18)
 
 `openapi.yaml` is the contract of a service the dashboard hosts, so that a web app on the local network can show what the
-dashboard shows and run what its buttons run. Phase 1 (the reads, the page and the switch in the OPTIONS tab) is written; phase 2 (the actions) is not.
+dashboard shows and run what its buttons run. Phase 1 (the reads, the page and the switch in the OPTIONS tab) and phase 2 (the actions) are written.
 
 ## Rules
 
 - **Not in `--client`.** The small window of a computer that only plays (`App.xaml.cs`, the `--client` branch) never creates the
   service, never reads its settings and has no key. The service is created only by the normal window, and only if the option is on.
-- **Off by default.** Two switches in the dashboard's options: *read* and *actions*. Actions never work with *read* off.
+- **Off by default.** Two switches in the dashboard's options: the web dashboard (reading) and *Web actions*. The actions never work with the web dashboard off.
 - **Local network only.** It listens on the computer's own LAN address, on its own port (default 10350; the game uses 10300 and 10400), not
   on every interface. The Windows firewall rule is the owner's to add.
-- **One key**, in `X-Admin-Key`, for the actions only; reading needs none (owner 2026-11-18). It is kept in the dashboard's own settings file, never in the
+- **One key**, in `X-Admin-Key`, for the actions only; reading needs none (owner 2026-11-18). The dashboard makes it (random, 43 characters), shows it in the OPTIONS tab with COPY and REGENERATE, and five wrong keys from one address block it for five minutes. It is kept in the dashboard's own settings file, never in the
   repository, never in a response, never in the log. A key is compared in constant time.
 - **Reading is open to the local network**: anybody on it can see the bots, the groups and the rest of the dashboard's data. There is no server log in the web dashboard (owner 2026-11-18): it may hold account names.
-- **No personal data in answers:** no account names, passwords or keys. The teleport action takes an account in its request and does not
-  echo it.
+- **No personal data in answers:** no account names, passwords or keys. The teleport action uses the dashboard's own account (never sent in a request).
 
 ## The picture and REFRESH
 
@@ -55,6 +54,7 @@ Every action is appended to `dashboard-web-actions.log` (time, address, action, 
   services on the same port, so there is no CORS; the web app is written in plain HTML, CSS and JavaScript, in English like the dashboard.
 - Decided: the dashboard makes the one key (random and long), shows it in its options with COPY and REGENERATE, and keeps it in its own
   settings file, never in the repository.
+- Decided: the actions are in; the web dashboard asks for the key once per browser session (kept in `sessionStorage`).
 - Still open: real time (server-sent events) after the first version, only if the app asks for it.
 
 ## Tests (planned)

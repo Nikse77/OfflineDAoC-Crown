@@ -555,6 +555,8 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
@@ -619,7 +621,19 @@
               <TextBlock Grid.Row="13" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
                          Text="Off. Turn it on to open the dashboard in a browser on the local network (read only)." />
 
-              <TextBlock Grid.Row="14" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <CheckBox Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebActionsEnabled" Content="Web actions"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="14" Grid.Column="2" x:Name="WebActionsStatus" Style="{StaticResource OptionHelp}"
+                         Text="Off. Turn it on to let the web dashboard start and stop the server, make and delete bots, and so on (it needs the key below)." />
+
+              <TextBlock Grid.Row="15" Grid.Column="0" Text="WEB ACTIONS KEY" Style="{StaticResource OptionName}" />
+              <StackPanel Grid.Row="15" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+                <TextBox x:Name="WebActionsKey" Style="{StaticResource SearchBox}" Width="360" IsReadOnly="True" Text="" />
+                <Button x:Name="WebKeyCopy" Content="COPY" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="80" />
+                <Button x:Name="WebKeyRegenerate" Content="REGENERATE" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="110" />
+              </StackPanel>
+
+              <TextBlock Grid.Row="16" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

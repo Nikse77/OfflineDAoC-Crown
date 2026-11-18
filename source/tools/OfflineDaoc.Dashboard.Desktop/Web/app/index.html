@@ -4,11 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline DAoC - Crown</title>
+  <link rel="icon" href="favicon.ico">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <header>
-    <div class="brand">OFFLINE DAoC <span>CROWN</span><small>web dashboard · read only</small></div>
+    <img class="logo" src="logo.png" alt="Offline DAoC Crown">
+    <div class="brand">OFFLINE DAoC <span>CROWN</span><small>web dashboard</small></div>
     <div class="cards" id="cards"></div>
     <div class="refresh">
       <button id="refresh" type="button">REFRESH</button>
@@ -19,5 +21,6 @@
   <main id="view"></main>
   <footer id="footer"></footer>
   <script src="app.js"></script>
+  <script src="actions.js"></script>
 </body>
 </html>

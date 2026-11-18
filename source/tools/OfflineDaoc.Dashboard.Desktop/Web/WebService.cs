@@ -20,18 +20,24 @@ namespace OfflineDaoc.Dashboard.Desktop.Web;
 /// files of the web dashboard. It runs inside the normal window only (never <c>--client</c>), listens on this computer and its private
 /// network addresses only, and answers from the last picture; <c>POST /refresh</c> is the REFRESH button.
 /// </summary>
-internal sealed class WebService : IAsyncDisposable
+internal sealed partial class WebService : IAsyncDisposable
 {
     public const string ContractVersion = "1.0.0";
 
     private readonly Install _install;
     private readonly WebPicture _picture;
+    private readonly WebActions _actions;
+    private readonly Func<WebSettings> _settings;
+    private readonly FailureThrottle _throttle = new();
     private WebApplication? _app;
 
-    public WebService(Install install, ServerControl server)
+    public WebService(Install install, ServerControl server, RosterAdmin roster, ServerSettings serverSettings, IWebWindow window,
+        Func<WebSettings> settings)
     {
         _install = install;
+        _settings = settings;
         _picture = new WebPicture(new SnapshotReader(install, server));
+        _actions = new WebActions(install, server, roster, serverSettings, window, _picture);
     }
 
     /// <summary>The address a browser on the local network opens, while the service listens.</summary>
@@ -117,8 +123,10 @@ internal sealed class WebService : IAsyncDisposable
         {
             context.Response.Headers["Cache-Control"] = "no-store";
             context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+            bool api = context.Request.Path.StartsWithSegments("/api");
             if (!HttpMethods.IsGet(context.Request.Method) && !HttpMethods.IsHead(context.Request.Method) &&
-                !HttpMethods.IsPost(context.Request.Method))
+                !HttpMethods.IsPost(context.Request.Method) &&
+                !(api && (HttpMethods.IsPut(context.Request.Method) || HttpMethods.IsDelete(context.Request.Method))))
             {
                 context.Response.StatusCode = StatusCodes.Status405MethodNotAllowed;
                 return;
@@ -130,7 +138,7 @@ internal sealed class WebService : IAsyncDisposable
 
         RouteGroupBuilder api = app.MapGroup("/api/v1");
 
-        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, true, false, _picture.Current != null,
+        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, true, ActionsOn(), _picture.Current != null,
             WebPaging.MaximumPageSize)));
 
         api.MapGet("/status", () => Json(WebMapper.Status(_picture.Current, _picture.Refreshing)));
@@ -291,6 +299,8 @@ internal sealed class WebService : IAsyncDisposable
                 return Problem(StatusCodes.Status503ServiceUnavailable, "goals-unavailable", "The goal settings could not be read.");
             }
         });
+
+        MapActions(api);
 
         // Anything else under /api is an unknown call, not a page.
         api.MapFallback(() => NotFound("No such call."));

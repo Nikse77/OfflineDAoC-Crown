@@ -95,15 +95,13 @@ public partial class MainWindow
 
     private void Wire(Button button, int realm, string realmName, int level)
     {
-        button.ToolTip = $"Create 5 level {level} {realmName} characters. Hold Shift for 10, Control for 100.";
+        button.ToolTip = $"Create 8 level {level} {realmName} characters. Hold Shift or Control for 80.";
         button.Click += async (_, _) => await GenerateAsync(realm, realmName, level);
     }
 
-    // A click makes five bots at a time (owner 2026-10-28), so the roster keeps the proportions of a party of eight.
+    // A click makes eight bots at a time, a full party (owner 2026-11-18; five before), and Shift or Control eighty.
     private static int GenerationBatchSize() =>
-        Keyboard.Modifiers.HasFlag(ModifierKeys.Control) ? 100
-        : Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 10
-        : 5;
+        Keyboard.Modifiers.HasFlag(ModifierKeys.Control) || Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 80 : 8;
 
     private void SetRealmGenerationEnabled(bool enabled)
     {

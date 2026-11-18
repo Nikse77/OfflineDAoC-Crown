@@ -1,13 +1,18 @@
+using System.Windows;
 using OfflineDaoc.Dashboard.Desktop.Web;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
-/// The web service switch of the OPTIONS tab (owner 2026-11-18). This window is never the <c>--client</c> one (that has its own
-/// window and does not come here), and the service stays off until the owner turns it on.
+/// The web service switches of the OPTIONS tab (owner 2026-11-18). This window is never the <c>--client</c> one (that has its own
+/// window and does not come here), and the service stays off until the owner turns it on. The actions of the web (phase 2) work through
+/// the same objects as this window's buttons; <see cref="WebWindowBridge"/> tells the window what changed.
 /// </summary>
 public partial class MainWindow
 {
+    private const string WebOffText = "Off. Turn it on to open the dashboard in a browser on the local network.";
+    private const string WebActionsOffText = "Off. Turn it on to let the web dashboard start and stop the server, make and delete bots, and so on (it needs the key below).";
+
     private WebService? _web;
     private WebSettings _webSettings = new();
 
@@ -16,6 +21,12 @@ public partial class MainWindow
         _webSettings = WebSettings.Load(_install.Runtime);
         WebServiceEnabled.IsChecked = _webSettings.ServiceEnabled;
         WebServiceEnabled.Click += async (_, _) => await ApplyWebSettingAsync();
+        WebActionsEnabled.IsChecked = _webSettings.ActionsEnabled;
+        WebActionsEnabled.Click += (_, _) => ApplyWebActionsSetting();
+        WebKeyCopy.Click += (_, _) => CopyWebKey();
+        WebKeyRegenerate.Click += (_, _) => RegenerateWebKey();
+        WebStatus.Text = WebOffText;
+        ShowWebActionsState();
         Closed += (_, _) => _web?.StopAsync().GetAwaiter().GetResult();
         _ = StartWebIfEnabledAsync();
     }
@@ -29,10 +40,10 @@ public partial class MainWindow
 
     private async Task StartWebAsync()
     {
-        _web ??= new WebService(_install, _server);
+        _web ??= new WebService(_install, _server, _roster, _settings, new WebWindowBridge(this), () => _webSettings);
         (bool started, string message) = await _web.StartAsync();
         WebStatus.Text = started
-            ? $"On: open {message} in a browser on the local network (read only; REFRESH is a button of the page)."
+            ? $"On: open {message} in a browser on the local network (REFRESH is a button of the page)."
             : message;
         if (!started)
         {
@@ -56,12 +67,13 @@ public partial class MainWindow
             {
                 await _web.StopAsync();
                 _web = null;
-                WebStatus.Text = "Off. Turn it on to open the dashboard in a browser on the local network (read only).";
+                WebStatus.Text = WebOffText;
             }
 
             WebServiceEnabled.IsChecked = wanted;
             _webSettings.ServiceEnabled = wanted;
             _webSettings.Save(_install.Runtime);
+            ShowWebActionsState();
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -71,5 +83,99 @@ public partial class MainWindow
         {
             WebServiceEnabled.IsEnabled = true;
         }
+    }
+
+    /// <summary>The actions switch: turning it on makes the key the first time; the key stays when it is turned off.</summary>
+    private void ApplyWebActionsSetting()
+    {
+        bool wanted = WebActionsEnabled.IsChecked == true;
+        try
+        {
+            _webSettings.ActionsEnabled = wanted;
+            if (wanted) _webSettings.EnsureKey();
+            _webSettings.Save(_install.Runtime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WebActionsStatus.Text = "The setting could not be saved: " + ex.Message;
+            return;
+        }
+
+        ShowWebActionsState();
+    }
+
+    private void ShowWebActionsState()
+    {
+        WebActionsKey.Text = _webSettings.AdminKey;
+        WebKeyCopy.IsEnabled = _webSettings.AdminKey.Length > 0;
+        WebKeyRegenerate.IsEnabled = _webSettings.AdminKey.Length > 0;
+        WebActionsStatus.Text = !_webSettings.ActionsEnabled ? WebActionsOffText
+            : !_webSettings.ServiceEnabled ? "On, but the web dashboard above is off: the actions work only while it is on."
+            : "On: the page asks for the key below before it shows its action buttons.";
+    }
+
+    private void CopyWebKey()
+    {
+        if (_webSettings.AdminKey.Length == 0) return;
+        try
+        {
+            Clipboard.SetText(_webSettings.AdminKey);
+            WebActionsStatus.Text = "The key is on the clipboard.";
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            WebActionsStatus.Text = "The clipboard is busy; select the key and copy it by hand.";
+        }
+    }
+
+    private void RegenerateWebKey()
+    {
+        if (MessageBox.Show(this, "Make a new key? The old one stops working at once, in every browser that holds it.",
+                "Regenerate the web actions key", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        try
+        {
+            _webSettings.AdminKey = string.Empty;
+            _webSettings.EnsureKey();
+            _webSettings.Save(_install.Runtime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WebActionsStatus.Text = "The key could not be saved: " + ex.Message;
+            return;
+        }
+
+        ShowWebActionsState();
+        WebActionsStatus.Text = "A new key was made. " + WebActionsStatus.Text;
+    }
+
+    /// <summary>What the web actions ask of this window; each call runs on the window's own thread.</summary>
+    private sealed class WebWindowBridge(MainWindow window) : IWebWindow
+    {
+        public async Task<string?> BusyReasonAsync() => await window.Dispatcher.InvokeAsync(() =>
+            window._generatingBot ? "The window is creating bots."
+            : window._savingOptions ? "The window is saving an option."
+            : window._resettingKeepsRelics ? "The window is resetting keeps and relics."
+            : window._eventRequestPending ? "The window is sending an event request."
+            : null);
+
+        public async Task ServerStartingAsync() => await window.Dispatcher.InvokeAsync(() =>
+        {
+            window.ShowStartingState();
+            window._serverReadinessPoll.Stop();
+            window._serverReadinessPoll.Start();
+        });
+
+        public async Task ServerStoppingAsync() => await window.Dispatcher.InvokeAsync(window.ShowStoppingState);
+
+        public async Task RefreshAsync() => await await window.Dispatcher.InvokeAsync(() => window.RefreshDashboardAsync());
+
+        public double AvailableMemoryGb() => AvailableMemoryBytes() / 1024d / 1024d / 1024d;
+
+        public async Task NoteKeepRelicResetAsync(DateTime resetUtc) => await window.Dispatcher.InvokeAsync(() =>
+        {
+            window._reader.NoteKeepRelicReset(resetUtc);
+            window._rvrWorld = null;
+        });
     }
 }

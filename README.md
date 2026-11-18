@@ -29,7 +29,7 @@ This project starts from zero. There is no downloadable release yet: the first o
 this page will link to it when it exists. Until then the project is built from its source code; see
 [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-**Handy commands:** [QUICK COMMANDS.txt](QUICK%20COMMANDS.txt) lists the in-game commands and dashboard shortcuts: teleport to a bot (`/tele`), find monsters of a level (`/mobs`), add 10 or 100 bots at once (Shift or Ctrl + click), and more. Every command is in [ALL SERVER COMMANDS.txt](ALL%20SERVER%20COMMANDS.txt), and both files are in your game folder too.
+**Handy commands:** [QUICK COMMANDS.txt](QUICK%20COMMANDS.txt) lists the in-game commands and dashboard shortcuts: teleport to a bot (`/tele`), find monsters of a level (`/mobs`), add 8 or 80 bots at once (a click, or Shift or Ctrl + click), and more. Every command is in [ALL SERVER COMMANDS.txt](ALL%20SERVER%20COMMANDS.txt), and both files are in your game folder too.
 
 ## Earlier versions of the original project
 

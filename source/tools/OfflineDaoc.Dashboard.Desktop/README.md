@@ -72,8 +72,11 @@ setting). It listens on port 10350, on this computer and its private network add
 - the services of the contract in `Web\openapi.yaml`, at `/api/v1/...`: the data the tabs show (population, groups, RvR, frontiers,
   events, records, exchange, options, goals; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
 
-Reading needs no key. The actions (start and stop the server, create and delete bots, events, options, goals) are phase 2 and are not
-written yet. Every computer that starts the dashboard, `--client` included, now needs the ASP.NET Core Runtime (Kestrel is part of it).
+Reading needs no key. The actions (start and stop the server, create and delete bots, events, options, goals, keeps and relics, records) are
+off until the OPTIONS tab's "Web actions" box is ticked; the dashboard then makes one random key (shown there with COPY and REGENERATE) that
+the page asks for once per browser session. Destructive actions also ask for a typed confirmation, five wrong keys from an address block it
+for five minutes, one action runs at a time, and each is written to `dashboard-web-actions.log` next to `dashboard-web.json`.
+Every computer that starts the dashboard, `--client` included, now needs the ASP.NET Core Runtime (Kestrel is part of it).
 The pure parts (policy, saved switch, single reading, paging) are compiled into the server's test project (`UT_DashboardWeb`).
 
 ## Layout

@@ -155,8 +155,6 @@ public partial class MainWindow
                                     selected.Objective.Kind is "Dragon" or "Epic dungeon" or "Neutral raid";
     }
 
-    private sealed record EventCommandResult(string Id, bool Success, string Message, DateTime UpdatedUtc);
-
     private async Task SendEventCommandAsync(string action)
     {
         if (_eventRequestPending || !_rvrServerRunning || EventGrid.SelectedItem is not EventView view ||
@@ -177,37 +175,14 @@ public partial class MainWindow
 
         _eventRequestPending = true;
         RenderEventParticipants();
-        string id = Guid.NewGuid().ToString();
         EventStatus.Text = "Sending request…";
         try
         {
-            string requestPath = Path.Combine(_install.ServerDirectory, "realm-events.request.json");
-            string json = JsonSerializer.Serialize(new
-            {
-                Id = id, Action = action, TargetId = target.Id, Realm = EventActingRealm.SelectedIndex + 1,
-                CreatedUtc = DateTime.UtcNow, Confirmed = action is "reset-cooldown" or "stop",
-            });
-            await File.WriteAllTextAsync(requestPath + ".tmp", json);
-            File.Move(requestPath + ".tmp", requestPath, true);
-            for (int attempt = 0; attempt < 40; attempt++)
-            {
-                await Task.Delay(250);
-                if (!IsLoaded) return;
-                string resultPath = Path.Combine(_install.ServerDirectory, "realm-events.result.json");
-                try
-                {
-                    if (!File.Exists(resultPath) || new FileInfo(resultPath).Length > 8192) continue;
-                    var result = JsonSerializer.Deserialize<EventCommandResult>(await File.ReadAllTextAsync(resultPath));
-                    if (result?.Id != id) continue;
-                    EventStatus.Text = (result.Success ? "Applied: " : "Not applied: ") + result.Message;
-                    RefreshRvrSnapshot();
-                    return;
-                }
-                catch (IOException) { }
-                catch (JsonException) { }
-            }
-
-            EventStatus.Text = "No acknowledgment yet. The request may still be processed; refresh before retrying.";
+            (bool? success, string message) = await RealmEventCommands.SendAsync(_install, action, target.Id,
+                EventActingRealm.SelectedIndex + 1, action is "reset-cooldown" or "stop", () => !IsLoaded);
+            if (!IsLoaded) return;
+            EventStatus.Text = success switch { true => "Applied: " + message, false => "Not applied: " + message, _ => message };
+            if (success != null) RefreshRvrSnapshot();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {

@@ -4,8 +4,9 @@ info:
   version: 1.0.0-draft
   description: |
     The data the desktop dashboard shows, and the actions its buttons run, for a web app on the local network.
-    Contract of 2026-11-18. Phase 1 is written: everything under the tags Picture, Bots, Groups, RvR, Events, Realm and Settings (reads).
-    Phase 2, not written yet and answering 404 until it is: the tags Server and Admin (the actions).
+    Contract of 2026-11-18. Phase 1 (the reads) and phase 2 (the actions: tags Server and Admin) are written.
+    The actions answer 403 `actions-off` until the dashboard's OPTIONS tab turns "Web actions" on, 401 without the key.
+    The queued ones answer 202 with a job to follow at `GET /jobs/{id}`; the rest answer at once.
 
     Rules (see README.md next to this file):
     - Off by default. Two switches in the dashboard's options: "read" and "actions".
@@ -244,8 +245,8 @@ paths:
               required: [realm, count, level]
               properties:
                 realm: { type: string, enum: [Albion, Midgard, Hibernia] }
-                count: { type: integer, minimum: 1, maximum: 500 }
-                level: { type: integer, minimum: 1, maximum: 50 }
+                count: { type: integer, enum: [8, 80], description: "A click of the dashboard makes 8 (a party); Shift or Control, 80" }
+                level: { type: integer, enum: [1, 50] }
       responses:
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "400": { $ref: "#/components/responses/Invalid" }
@@ -283,14 +284,9 @@ paths:
   /bots/{id}/teleport:
     post:
       tags: [Admin]
-      summary: Teleport a player's character to a bot (a command the server runs)
+      summary: Teleport the dashboard owner's logged-in character to a bot (a command the server runs; the account is the dashboard's own, never sent)
       security: [ { adminKey: [] } ]
       parameters: [ { $ref: "#/components/parameters/BotId" } ]
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { type: object, required: [account], properties: { account: { type: string, description: "The game account whose character goes; not echoed back" } } }
       responses:
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "404": { $ref: "#/components/responses/NotFound" }
@@ -303,6 +299,14 @@ paths:
       summary: START EVENT
       security: [ { adminKey: [] } ]
       parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -315,6 +319,14 @@ paths:
       summary: RESET COOLDOWN
       security: [ { adminKey: [] } ]
       parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -327,6 +339,14 @@ paths:
       summary: STOP EVENT
       security: [ { adminKey: [] } ]
       parameters: [ { $ref: "#/components/parameters/EventId" } ]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }

@@ -30,7 +30,7 @@ internal sealed class RosterAdmin
     {
         if (!File.Exists(_install.Database))
             throw new InvalidOperationException("The prepared world database is missing.");
-        if (count is not (5 or 10 or 100))
+        if (count is not (8 or 80))
             throw new ArgumentOutOfRangeException(nameof(count));
         if (level is not (1 or 50)) throw new ArgumentOutOfRangeException(nameof(level));
 

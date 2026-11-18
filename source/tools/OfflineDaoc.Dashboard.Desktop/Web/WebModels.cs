@@ -1,3 +1,7 @@
+#nullable enable
+using System;
+using System.Collections.Generic;
+
 namespace OfflineDaoc.Dashboard.Desktop.Web;
 
 // The shapes of the answers of the web service (see openapi.yaml). Property names go out in camelCase.
@@ -67,3 +71,17 @@ internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool Ma
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 
 internal sealed record GoalsDto(GoalWeightsDto Levels1To19, GoalWeightsDto Levels20To49, GoalWeightsDto Level50);
+
+// The requests of the actions (phase 2) and the answer for a queued one.
+
+internal sealed record StartServerRequest(bool? IgnoreLowMemory);
+
+internal sealed record StopServerRequest(string? Confirm, bool? ForceIfNotStartedHere, string? ConfirmForce);
+
+internal sealed record CreateBotsRequest(string? Realm, int Count, int Level);
+
+internal sealed record ConfirmRequest(string? Confirm);
+
+internal sealed record EventRequest(int? ActingRealm, string? Confirm);
+
+internal sealed record JobDto(string Id, string Kind, string State, DateTime CreatedUtc, DateTime? FinishedUtc, int Done, int Total, string? Message);

@@ -75,7 +75,9 @@ function clockCell(text) {
 /* ---------- table ---------- */
 
 // columns: { label, get(row) -> string|Node, sort(row) -> comparable (optional), cls(row) -> class (optional) }
-function table(columns, rows, { rowClass, onPick, selected } = {}) {
+function table(columns, rows, { rowClass, onPick, selected, actions } = {}) {
+  // The ACTIONS column (actions.js) appears only when the actions are unlocked.
+  if (actions && typeof canAct === 'function' && canAct()) columns = [...columns, { label: 'ACTIONS', get: actions, sort: () => 0 }];
   let sortIndex = -1, descending = false;
   const body = el('tbody');
   const head = el('tr');
@@ -92,6 +94,7 @@ function table(columns, rows, { rowClass, onPick, selected } = {}) {
     body.replaceChildren(...ordered.map(row => {
       const tr = el('tr', { class: [rowClass?.(row) || '', onPick ? 'pick' : '', selected?.(row) ? 'selected' : ''].join(' ').trim() },
         columns.map(col => el('td', { class: col.cls?.(row) || '' }, col.get(row))));
+      tr._row = row; // the actions add their buttons to the rows (actions.js)
       if (onPick) tr.addEventListener('click', () => onPick(row));
       return tr;
     }));
@@ -185,7 +188,7 @@ async function renderPopulation() {
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }),
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
       search),
-    table(columns, data.bots, { rowClass: b => realmClass(b.realm) }),
+    table(columns, data.bots, { rowClass: b => realmClass(b.realm), actions: window.botActions }),
     pager(data.page, data.pageSize, data.total, p => { f.page = p; redraw(); }));
 }
 
@@ -395,7 +398,7 @@ function drawStatus(status) {
     card('alb', 'ALBION', roster('Albion')), card('mid', 'MIDGARD', roster('Midgard')), card('hib', 'HIBERNIA', roster('Hibernia')),
     card('', 'BOT AI DELAY', delay));
   document.getElementById('updated').textContent = status.updatedUtc ? 'Picture of ' + new Date(status.updatedUtc).toLocaleTimeString() : 'No picture yet';
-  document.getElementById('footer').textContent = `Offline DAoC web dashboard · read only · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
+  document.getElementById('footer').textContent = `Offline DAoC web dashboard · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
 }
 
 let capabilities = null;
@@ -420,6 +423,7 @@ refreshButton.addEventListener('click', refresh);
   drawTabs();
   try {
     capabilities = await call('/capabilities');
+    if (typeof drawActionsBar === 'function') drawActionsBar();
     const status = await call('/status');
     drawStatus(status);
     // Like the desktop dashboard, the page reads the world once when it opens.

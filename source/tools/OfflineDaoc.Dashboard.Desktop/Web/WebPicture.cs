@@ -18,6 +18,13 @@ internal sealed class WebPicture
 
     public Picture? Current => _current;
 
+    /// <summary>After a keeps-and-relics reset the reader ignores every older rvr-world.json, and the picture held is forgotten.</summary>
+    public void NoteKeepRelicReset(DateTime resetUtc)
+    {
+        _reader.NoteKeepRelicReset(resetUtc);
+        _current = null;
+    }
+
     public bool Refreshing => _flight.IsRunning;
 
     /// <summary>Reads the world as the dashboard's REFRESH does; calls that arrive during a reading share its result.</summary>

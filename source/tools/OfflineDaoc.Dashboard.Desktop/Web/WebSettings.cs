@@ -18,6 +18,21 @@ internal sealed class WebSettings
 
     public bool ServiceEnabled { get; set; }
 
+    /// <summary>The actions (phase 2) work only with this on, and only with <see cref="ServiceEnabled"/> on and a key.</summary>
+    public bool ActionsEnabled { get; set; }
+
+    /// <summary>The one key of the actions (random, made by the dashboard; shown in the options only, never in an answer or the log).</summary>
+    public string AdminKey { get; set; } = string.Empty;
+
+    /// <summary>Makes the key the first time it is needed; true when it made one.</summary>
+    public bool EnsureKey()
+    {
+        if (AdminKey.Length >= WebAdmin.MinimumKeyLength)
+            return false;
+        AdminKey = WebAdmin.NewKey();
+        return true;
+    }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     public static string PathIn(string runtime) => Path.Combine(runtime, FileName);

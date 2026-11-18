@@ -6,6 +6,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
 header { display: flex; flex-wrap: wrap; gap: 14px; align-items: center; padding: 12px 18px; background: var(--panel); border-bottom: 1px solid var(--line); }
+.logo { height: 84px; width: auto; display: block; }
 .brand { font-size: 20px; font-weight: 700; color: var(--gold2); letter-spacing: .06em; }
 .brand span { color: var(--gold); }
 .brand small { display: block; font-size: 11px; font-weight: 400; color: var(--muted); letter-spacing: 0; }
@@ -55,3 +56,21 @@ h2:first-child { margin-top: 0; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 600; }
 pre.details { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--muted); }
 @media (max-width: 700px) { .groups { grid-template-columns: 1fr; } .kv { grid-template-columns: 1fr; } }
+
+/* ---------- actions (actions.js) ---------- */
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; width: 100%; }
+button.danger { border-color: var(--bad); color: var(--bad); }
+button.danger:hover:not(:disabled) { background: var(--bad); color: #1a0705; }
+.row-actions { display: inline-flex; gap: 6px; }
+.row-actions button { padding: 2px 8px; font-size: 11px; }
+.sep { flex: 1; }
+input.num { width: 84px; }
+.overlay { position: fixed; inset: 0; background: rgba(5, 7, 10, .72); display: flex; align-items: center; justify-content: center; z-index: 50; }
+.dialog { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px 22px; max-width: 520px; width: calc(100% - 32px); }
+.dialog h3 { margin: 0 0 8px; color: var(--gold2); }
+.dialog p { margin: 6px 0; }
+.dialog input { width: 100%; margin: 8px 0; }
+.dialog .buttons { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+#toasts { position: fixed; right: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; z-index: 60; max-width: 420px; }
+.toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 8px; padding: 8px 12px; }
+.toast.bad { border-left-color: var(--bad); }

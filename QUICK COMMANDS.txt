@@ -1,9 +1,8 @@
 OFFLINE DAOC - QUICK COMMANDS AND DASHBOARD SHORTCUTS
 
 On the dashboard, click + Lv.1 or + Lv.50 under a faction:
-  Normal click: +1 bot
-  Hold Shift while clicking: +10 bots
-  Hold Ctrl while clicking: +100 bots
+  Normal click: +8 bots (a full party)
+  Hold Shift or Ctrl while clicking: +80 bots
 
 /tele X
   X = a gamebot's name. Teleports you to that bot.
