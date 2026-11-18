@@ -151,9 +151,19 @@ const fromLink = location.hash.slice(1);
 let current = TABS.some(t => t.id === fromLink) ? fromLink : sessionStorage.getItem('tab') || TABS[0].id;
 let renderToken = 0;
 
+// On a phone the tabs are a menu behind the button at the top (the usual app way): the button shows the open tab, a tap opens the list, choosing one closes it.
+const menuButton = document.getElementById('menu');
+function setMenu(open) {
+  document.body.classList.toggle('menu-open', open);
+  menuButton.setAttribute('aria-expanded', String(open));
+}
+menuButton.addEventListener('click', () => setMenu(!document.body.classList.contains('menu-open')));
+document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
+
 function drawTabs() {
   document.getElementById('tabs').replaceChildren(...TABS.map(tab =>
-    el('button', { type: 'button', class: tab.id === current ? 'active' : '', onclick: () => { current = tab.id; sessionStorage.setItem('tab', current); location.hash = current; drawTabs(); show(); } }, tab.title)));
+    el('button', { type: 'button', class: tab.id === current ? 'active' : '', onclick: () => { current = tab.id; sessionStorage.setItem('tab', current); location.hash = current; setMenu(false); drawTabs(); show(); } }, tab.title)));
+  document.getElementById('menu-title').textContent = (TABS.find(tab => tab.id === current) || TABS[0]).title;
 }
 
 async function show() {
@@ -168,10 +178,14 @@ async function show() {
   }
 }
 
-// The Activity column shows what comes before the first colon; the whole text is in the pop-up of the mouse (owner 2026-11-18).
+// The Activity column shows what comes before the first colon; the whole text is in the pop-up of the mouse (owner 2026-11-18). A touch screen has
+// no mouse pop-up: a tap shows the whole text, and another tap the short one again.
 function activityCell(text) {
   const colon = text.indexOf(':');
-  return colon < 0 ? text : el('span', { class: 'more', title: text }, text.slice(0, colon));
+  if (colon < 0) return text;
+  const cell = el('span', { class: 'more', title: text }, text.slice(0, colon));
+  cell.addEventListener('click', () => { cell.textContent = cell.textContent === text ? text.slice(0, colon) : text; });
+  return cell;
 }
 
 /* ---------- population ---------- */
@@ -308,7 +322,7 @@ async function renderEvents() {
       { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
       { label: 'OWNER', get: e => e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
       { label: 'PHASE', get: e => e.phase }, { label: 'LOCATION', get: e => e.location }, { label: 'CARRIER', get: e => e.carrier },
-      { label: 'FORCES', get: e => e.forces }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
+      { label: 'FORCES', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
       { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
     ], events, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected }),
     el('h2', null, 'BOTS ASSIGNED'), holder);
@@ -426,6 +440,16 @@ async function refresh() {
 }
 
 refreshButton.addEventListener('click', refresh);
+
+// The files are never cached (the service says no-store), but an app on a phone's home screen is never closed, only put away: it would keep the old files
+// after the site changed. Coming back after a few minutes (or from the browser's back-forward memory) the page loads the files again; it does not read the world again.
+const AWAY_RELOAD_MILLISECONDS = 5 * 60 * 1000;
+let hiddenSince = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenSince = Date.now(); return; }
+  if (hiddenSince && Date.now() - hiddenSince > AWAY_RELOAD_MILLISECONDS) location.reload();
+});
+window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 
 (async function start() {
   drawTabs();

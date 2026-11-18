@@ -5,9 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Offline DAoC - Crown</title>
   <link rel="icon" href="favicon.ico">
+  <!-- Add to Home Screen (iOS and Android): its own name and icon, opened without the browser bars (owner 2026-11-18) -->
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Offline DAoC">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="theme-color" content="#151b26">
   <link rel="stylesheet" href="app.css">
 </head>
 <body>
+  <button id="menu" type="button" aria-controls="tabs" aria-expanded="false"><span class="bars">&#9776;</span><span id="menu-title"></span></button>
   <header>
     <img class="logo" src="logo.png" alt="Offline DAoC Crown">
     <div class="brand">OFFLINE DAoC <span>CROWN</span><small>web dashboard</small></div>
