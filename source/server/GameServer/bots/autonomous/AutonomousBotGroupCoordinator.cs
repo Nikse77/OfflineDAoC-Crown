@@ -203,6 +203,10 @@ public static partial class AutonomousBotGroupCoordinator
         public Vector3 SharedWatchdogPosition { get; set; }
         public ushort SharedWatchdogRegion { get; set; }
         public Dictionary<long, (int Deaths, long SinceTick)> CorpseCombatClearSince { get; } = new();
+        /// <summary>The camp of the wipe that is being waited out was already set aside (once per wipe).</summary>
+        public bool WipeRecorded { get; set; }
+        /// <summary>The members that died (or released and are on their way back) in the casualty episode being waited out.</summary>
+        public HashSet<long> WipeEpisode { get; } = new();
         public string PhaseBeforeCasualty { get; set; } = string.Empty;
         public eAutonomousObjectiveKind ObjectiveKind { get; init; }
         public Directive PublishedDirective;
@@ -2493,6 +2497,22 @@ public static partial class AutonomousBotGroupCoordinator
                     Log.Info($"AUTONOMOUS_GROUP_RESURRECTION_WAIT group={session.Id} " +
                              $"dead=\"{string.Join(",", members.Where(member => !member.IsAlive).Select(member => member.Name))}\"");
                 }
+                // Owner 2026-11-18: a PvE group every member of which died in the same episode (one that has already released and
+                // walks back counts), at its camp or on the way to it, leaves that camp for a while: the leader chooses another one
+                // when the party is back together.
+                foreach (GameBot member in members)
+                    if (!member.IsAlive || member.IsReturningAfterRelease || member.WaitingAtFrontierKeep)
+                        session.WipeEpisode.Add(MemberKey(member));
+                if (ShouldBenchCampAfterWipe(session.WipeRecorded, session.Camp != null, members.Length,
+                        members.Count(member => session.WipeEpisode.Contains(MemberKey(member)))))
+                {
+                    session.WipeRecorded = true;
+                    session.RejectedDungeonCamps[session.Camp.Id] = GameLoop.GameLoopTime + WipedCampBenchMilliseconds;
+                    Log.Warn($"AUTONOMOUS_GROUP_WIPED group={session.Id} camp=\"{session.Camp.Id}\" target=\"{session.Camp.MonsterName}\" " +
+                             $"zone=\"{session.Camp.ZoneName}\" phase=\"{session.PhaseBeforeCasualty}\" size={members.Length} " +
+                             $"levels=\"{string.Join(",", members.Select(member => (int)member.Level))}\" " +
+                             $"benchMinutes={WipedCampBenchMilliseconds / 60_000}");
+                }
                 session.RecoveringBetweenPulls = true;
                 foreach (GameBot member in members.Where(member => member.IsAlive))
                     session.CorpseCombatClearSince.Remove(MemberKey(member));
@@ -2510,6 +2530,8 @@ public static partial class AutonomousBotGroupCoordinator
                 session.Phase = PhaseAfterCasualty(session.PhaseBeforeCasualty,
                     session.Recovery.IsRegrouping);
                 session.PhaseBeforeCasualty = string.Empty;
+                session.WipeRecorded = false;
+                session.WipeEpisode.Clear();
                 session.CorpseCombatClearSince.Clear();
                 session.RecoveringBetweenPulls = !MembersReadyForPull(members);
                 Log.Info($"AUTONOMOUS_GROUP_CASUALTY_CLEARED group={session.Id} localRecovery={localRecovery} " +
@@ -3696,6 +3718,13 @@ public static partial class AutonomousBotGroupCoordinator
         [T, T, H, H, A, A], [T, H, H, B, A, A], [T, T, H, B, A, A], [T, H, B, A, A, A], [T, T, H, A, A, A],
         [T, H, H, A, A], [T, T, H, A, A], [T, H, B, A, A], [T, H, A, A, A]
     ];
+
+    /// <summary>How long a PvE group stays away from the camp where (or on the way to which) every member of it died.</summary>
+    public const long WipedCampBenchMilliseconds = 30 * 60_000L;
+
+    /// <summary>Pure rule: the camp is set aside once, when it exists and every member of the party died in the episode.</summary>
+    public static bool ShouldBenchCampAfterWipe(bool alreadyRecorded, bool hasCamp, int members, int died) =>
+        !alreadyRecorded && hasCamp && members > 0 && died >= members;
 
     public static bool LevelsCompatible(int first, int second) =>
         first >= 50 || second >= 50 ? first >= 50 && second >= 50 : Math.Abs(first - second) <= 5;

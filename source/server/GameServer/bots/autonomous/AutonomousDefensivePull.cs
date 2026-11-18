@@ -46,6 +46,41 @@ namespace DOL.GS
         public bool IsBlocked(int targetId, long now) => _blockedUntil.TryGetValue(targetId, out long until) && now < until;
     }
 
+    /// <summary>
+    /// Owner 2026-11-18: who shoots the ranged pull of a PvE party. The designated puller first; after two failed attempts a reserve
+    /// puller (see <see cref="AutonomousDefensivePull.FindReserve"/>); after two more the party goes on as it always did (a target set
+    /// aside, then the ordinary pull).
+    /// </summary>
+    public sealed class PullReserveStage
+    {
+        public enum Stage { Primary, Reserve, Ordinary }
+
+        public const int FailuresPerStage = 2;
+
+        public Stage Current { get; private set; }
+        public int Failures { get; private set; }
+
+        /// <summary>One failed attempt. <paramref name="reserveToTry"/>: a reserve puller exists. Returns the stage after it.</summary>
+        public Stage Note(bool reserveToTry)
+        {
+            if (Current == Stage.Ordinary)
+                return Current;
+            Failures++;
+            if (Failures < FailuresPerStage)
+                return Current;
+            Failures = 0;
+            Current = Current == Stage.Primary && reserveToTry ? Stage.Reserve : Stage.Ordinary;
+            return Current;
+        }
+
+        /// <summary>A monster came, or the party fell back to the ordinary pull: the next ranged pull starts again with the designated puller.</summary>
+        public void Reset()
+        {
+            Current = Stage.Primary;
+            Failures = 0;
+        }
+    }
+
     /// <summary>One bounded, real ranged pull per level-50 PvE party. No new timers or world scans.</summary>
     public static class AutonomousDefensivePull
     {
@@ -81,6 +116,11 @@ namespace DOL.GS
             public readonly PullTargetLedger Ledger = new();
             public int Failures { get => Ledger.BlockedInARow; set => Ledger.BlockedInARow = value; }
             public long MeleeFallbackUntil;
+            // The designated puller of the attempt in progress (Shooter is a reserve puller in the reserve stage), and whether it
+            // is an ordinary autonomous party attempt (not a flying handoff or a companion's pull).
+            public GameBot Designated;
+            public bool Ordinary;
+            public readonly PullReserveStage Reserve = new();
         }
         private static readonly ConditionalWeakTable<Group, State> States = new();
         private static readonly ConditionalWeakTable<GameBot, State> Holding = new();
@@ -98,6 +138,32 @@ namespace DOL.GS
 
         private static Spell PullSpell(GameBot bot) => bot.Spells?.Where(spell => IsPullSpell(spell, bot.Level))
             .OrderByDescending(spell => spell.Range).ThenByDescending(spell => spell.Level).FirstOrDefault();
+
+        /// <summary>
+        /// A reserve puller's spell (owner 2026-11-18): a single-target spell from a distance that damages the monster or draws its
+        /// aggro (a taunt). The same range and area rules as <see cref="IsPullSpell"/>.
+        /// </summary>
+        public static bool IsReservePullSpell(Spell spell, int level) => IsPullSpell(spell, level) ||
+            spell != null && spell.Level <= level && spell.SpellType == eSpellType.Taunt && spell.Target == eSpellTarget.ENEMY &&
+            spell.Range >= 1000 && spell.Radius == 0 && !spell.NeedInstrument;
+
+        private static Spell ReservePullSpell(GameBot bot) => bot.Spells?.Where(spell => IsReservePullSpell(spell, bot.Level))
+            .OrderBy(spell => IsPullSpell(spell, bot.Level) ? 0 : 1)
+            .ThenByDescending(spell => spell.Range).ThenByDescending(spell => spell.Level).FirstOrDefault();
+
+        /// <summary>
+        /// The reserve puller of a party (owner 2026-11-18): of the other living members in the monster's region that have a spell
+        /// of <see cref="IsReservePullSpell"/>, the one of the highest level.
+        /// </summary>
+        public static GameBot FindReserve(IEnumerable<GameBot> members, GameBot designated, GameLiving target) => members?
+            .Where(member => member != null && member != designated && member.IsAlive && member.Group == designated?.Group &&
+                             member.CurrentRegion == target?.CurrentRegion && !member.IsOnStableMasterRoute &&
+                             member.CharacterClass != null &&
+                             !SavageBotCombatPolicy.MustMeleePull((eCharacterClass)member.CharacterClass.ID) &&
+                             ReservePullSpell(member) != null)
+            .OrderByDescending(member => (int)member.Level)
+            .ThenBy(member => member.DatabaseID > 0 ? member.DatabaseID : member.ObjectID)
+            .FirstOrDefault();
 
         // Flying-target handoff must choose a spell that can be fired now.
         // This is deliberately separate from the established level-50 pull
@@ -256,8 +322,19 @@ namespace DOL.GS
                     return true;
                 // An enemy already in the party is a real defensive fight, not a ranged pull.
                 if (!flyingHandoff && members.Any(member => member.IsWithinRadius(target, ContactRadius))) return false;
+                // Owner 2026-11-18: after two failed attempts the party's reserve puller shoots (see PullReserveStage).
+                GameBot designated = shooter;
+                bool ordinary = !flyingHandoff && !companionPull;
+                bool reserveShoots = false;
+                if (ordinary && state.Reserve.Current == PullReserveStage.Stage.Reserve &&
+                    FindReserve(members, designated, target) is { } reserve)
+                {
+                    shooter = reserve;
+                    reserveShoots = true;
+                }
                 // A companion shooter always uses its distance weapon, never a spell.
-                Spell spell = companionPull ? null : flyingHandoff ? ReadyPullSpell(shooter) : PullSpell(shooter);
+                Spell spell = companionPull ? null : flyingHandoff ? ReadyPullSpell(shooter) :
+                    reserveShoots ? ReservePullSpell(shooter) : PullSpell(shooter);
                 // A puller with no ranged pull at all (common below level 50) pulls the ordinary way;
                 // reporting "handled" here left such a party standing at its camp for good.
                 if (spell == null && !flyingHandoff && !HasRangedPull(shooter)) return false;
@@ -301,6 +378,8 @@ namespace DOL.GS
                 }
                 state.Members = members;
                 state.Shooter = shooter;
+                state.Designated = designated;
+                state.Ordinary = ordinary;
                 state.Target = target;
                 state.Anchor = origin;
                 state.FiringPoint = point;
@@ -438,12 +517,13 @@ namespace DOL.GS
         /// times, is set aside for <see cref="BlockedTargetMilliseconds"/> (the party then pulls another one); true when
         /// <see cref="MaximumBlockedTargets"/> targets in a row were set aside: the party pulls the ordinary way for a while.
         /// </summary>
-        private static bool NoteFailedTarget(State state, int targetId, bool struck)
+        private static bool NoteFailedTarget(State state, int targetId, bool struck, bool fallbackAllowed = true)
         {
             long now = GameLoop.GameLoopTime;
-            if (!state.Ledger.Note(targetId, struck, now))
+            if (!state.Ledger.Note(targetId, struck, now) || !fallbackAllowed)
                 return false;
             state.MeleeFallbackUntil = now + MeleeFallbackMilliseconds;
+            state.Reserve.Reset();
             return true;
         }
 
@@ -462,7 +542,11 @@ namespace DOL.GS
             GameBot shooter = state.Shooter;
             // A shot that struck and still did not bring the target says the ranged pull does not draw this one: another target.
             bool struck = state.Shot && state.ShotResult is eAttackResult.HitUnstyled or eAttackResult.HitStyle;
-            bool fallBack = NoteFailedTarget(state, state.Target.ObjectID, struck);
+            // Owner 2026-11-18: two failed attempts by the designated puller bring in the reserve puller, two more end the reserve's turn.
+            bool reserveToTry = state.Ordinary && FindReserve(state.Members, state.Designated, state.Target) != null;
+            PullReserveStage.Stage stage = state.Ordinary ? state.Reserve.Note(reserveToTry) : PullReserveStage.Stage.Ordinary;
+            bool fallBack = NoteFailedTarget(state, state.Target.ObjectID, struck,
+                stage == PullReserveStage.Stage.Ordinary || !reserveToTry);
             try
             {
                 int range = state.Spell?.Range ?? shooter.attackComponent.AttackRange;
@@ -479,6 +563,7 @@ namespace DOL.GS
                     $"targetInCombat={state.Target.InCombat} targetTargets={state.Target.TargetObject?.Name ?? "none"} " +
                     $"targetFlying={(state.Target as GameNPC)?.Flags.HasFlag(GameNPC.eFlags.FLYING)} " +
                     $"crowdControlled={shooter.IsCrowdControlled} failures={state.Failures} meleeFallback={fallBack} " +
+                    $"designated={state.Designated?.Name} reserveStage={stage} reserveToTry={reserveToTry} " +
                     $"targetSetAside={state.Ledger.IsBlocked(state.Target.ObjectID, GameLoop.GameLoopTime)}");
             }
             catch (Exception)
@@ -490,7 +575,11 @@ namespace DOL.GS
         private static void Finish(State state, bool engage)
         {
             state.Active = false;
-            if (engage) state.Failures = 0;
+            if (engage)
+            {
+                state.Failures = 0;
+                state.Reserve.Reset();
+            }
             state.RetryAfter = GameLoop.GameLoopTime + 10_000;
             state.Shooter.StopAttack();
             state.Shooter.SwitchWeapon(state.PreviousWeapon);

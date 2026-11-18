@@ -701,6 +701,10 @@ namespace DOL.AI.Brain
             if (realTarget.IsObjectGreyCon(Body))
                 return false;
 
+            // Owner 2026-11-18: and only if the target is not grey for the monster, when it is an autonomous PvE bot below level 50.
+            if (AutonomousPveAggroPolicy.MonsterIgnoresBot(Body, realTarget))
+                return false;
+
             // A monster the player must talk to for a quest step leaves that player alone (QuestTalkTruce).
             if (realTarget is GamePlayer questPlayer && DOL.GS.Quests.QuestTalkTruce.Holds(Body, questPlayer))
                 return false;

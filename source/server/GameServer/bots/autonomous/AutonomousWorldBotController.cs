@@ -3423,7 +3423,15 @@ namespace DOL.GS
                             $"targetLevel={target.Level} distance={distance} casting={bot.IsCasting} " +
                             $"pendingCast={bot.castingComponent?.HasPendingSkillRequests == true} resting={bot.IsRecoveryResting} " +
                             $"manaPercent={bot.ManaPercent} moving={bot.IsMoving} pet={bot.ControlledBrain?.Body?.Name ?? "none"} " +
-                            $"region={bot.CurrentRegionID} x={bot.X} y={bot.Y} z={bot.Z}");
+                            $"region={bot.CurrentRegionID} x={bot.X} y={bot.Y} z={bot.Z} " +
+                            // Owner 2026-11-18: what was missing to tell why a pull never started.
+                            $"group={(bot.Group == null ? "solo" : _groupDirective?.GroupId ?? bot.Group.GetHashCode().ToString())} " +
+                            $"groupSize={bot.Group?.MemberCount ?? 1} puller={_groupDirective?.Puller == bot} " +
+                            $"targetPos={target.X},{target.Y},{target.Z} dz={target.Z - bot.Z} " +
+                            $"brainState={brain.FSM.GetCurrentState()?.StateType.ToString() ?? "none"} hasAggro={brain.HasAggro} " +
+                            $"attacking={bot.IsAttacking} movingOnPath={bot.IsMovingOnPath} " +
+                            $"following={bot.FollowTarget?.Name ?? "none"} botTarget={bot.TargetObject?.Name ?? "none"} " +
+                            $"camp=\"{_camp?.Id ?? string.Empty}\"");
                     if (AbandonCampAfterUnreachablePulls(bot))
                         return true;
                     return noOtherAggro;
