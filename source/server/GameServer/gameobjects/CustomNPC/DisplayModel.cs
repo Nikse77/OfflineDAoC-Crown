@@ -64,11 +64,16 @@ namespace DOL.GS
             return null;
         }
 
-        /// <summary>The preview stands 50 units beside <paramref name="anchor"/>, looking the way it looks; false if the region refused it.</summary>
+        /// <summary>
+        /// The preview stands 50 units to the side of <paramref name="anchor"/> (a quarter turn from where it looks, whatever its
+        /// heading: owner 2026-11-19, with a fixed offset it showed behind the Midgard and Hibernia masters), looking the way it looks;
+        /// false if the region refused it.
+        /// </summary>
         public bool PlaceBeside(GameNPC anchor)
         {
-            X = anchor.X + 50;
-            Y = anchor.Y;
+            Point2D side = anchor.GetPointFromHeading((ushort)((anchor.Heading + 1024) & 0xFFF), 50);
+            X = side.X;
+            Y = side.Y;
             Z = anchor.Z;
             Heading = anchor.Heading;
             CurrentRegion = anchor.CurrentRegion;
