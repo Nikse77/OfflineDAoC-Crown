@@ -24,11 +24,14 @@ public class UT_ArmoryReskinCatalog
 
     [TestCase("Eldritch Epic Staff", "staff")]
     [TestCase("Eldritch Epic Staff DF", "staff")]
-    [TestCase("Hero Epic Large Blade", "large-slash")]
-    [TestCase("Hero Epic Large Pierce DF", "large-thrust")]
+    [TestCase("Hero Epic Large Blade", "2h-slash")]
+    [TestCase("Hero Epic Large Pierce DF", "2h-thrust")]
     [TestCase("Champion Epic Crush -DF", "crush")]
     [TestCase("Champion Epic Two Handed Slash -DF", "2h-slash")]
-    [TestCase("Savage Epic Two Handed Hammer", "2h-hammer")]
+    [TestCase("Savage Epic Two Handed Hammer", "2h-crush")]
+    [TestCase("Savage Epic Sword", "slash")]
+    [TestCase("Hero Epic Blunt", "crush")]
+    [TestCase("Hero Epic Pierce", "thrust")]
     [TestCase("Thane Epic Axe DF", "axe")]
     [TestCase("Hero Epic Celtic 2H Spear", "celtic-spear")]
     [TestCase("Hero Epic Celtic Spear DF", "celtic-spear")]
@@ -45,16 +48,20 @@ public class UT_ArmoryReskinCatalog
         Assert.That(ArmoryReskinCatalog.KindOfLook(name), Is.EqualTo(kind));
     }
 
-    [TestCase(eObjectType.Sword, Slot.RIGHTHAND, 2, "sword")]
-    [TestCase(eObjectType.Sword, Slot.TWOHAND, 2, "2h-sword")]
+    [TestCase(eObjectType.Sword, Slot.RIGHTHAND, 2, "slash")]
+    [TestCase(eObjectType.Sword, Slot.TWOHAND, 2, "2h-slash")]
+    [TestCase(eObjectType.SlashingWeapon, Slot.RIGHTHAND, 2, "slash")]
+    [TestCase(eObjectType.CrushingWeapon, Slot.LEFTHAND, 1, "crush")]
+    [TestCase(eObjectType.Piercing, Slot.RIGHTHAND, 3, "thrust")]
     [TestCase(eObjectType.Axe, Slot.RIGHTHAND, 2, "axe")]
     [TestCase(eObjectType.LeftAxe, Slot.LEFTHAND, 2, "axe")]
-    [TestCase(eObjectType.Hammer, Slot.TWOHAND, 1, "2h-hammer")]
+    [TestCase(eObjectType.Hammer, Slot.TWOHAND, 1, "2h-crush")]
+    [TestCase(eObjectType.Hammer, Slot.RIGHTHAND, 1, "crush")]
     [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 1, "2h-crush")]
     [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 3, "2h-thrust")]
     [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 14, null)]
-    [TestCase(eObjectType.LargeWeapons, Slot.TWOHAND, 2, "large-slash")]
-    [TestCase(eObjectType.Blades, Slot.LEFTHAND, 2, "blade")]
+    [TestCase(eObjectType.LargeWeapons, Slot.TWOHAND, 2, "2h-slash")]
+    [TestCase(eObjectType.Blades, Slot.LEFTHAND, 2, "slash")]
     [TestCase(eObjectType.Staff, Slot.TWOHAND, 1, "staff")]
     [TestCase(eObjectType.Instrument, Slot.TWOHAND, 0, "instrument")]
     [TestCase(eObjectType.Cloth, Slot.TORSO, 0, null)]
@@ -82,19 +89,39 @@ public class UT_ArmoryReskinCatalog
     {
         var choices = new[]
         {
-            C(1, "Hero Epic Two Handed Hammer", "weapon"),
+            C(1, "Hero Epic Large Blunt", "weapon"),
             C(2, "Savage Epic Two Handed Hammer DF", "weapon"),
             C(3, "Savage Epic Hammer", "weapon"),
             C(4, "Savage Epic Two Handed Axe", "weapon"),
             C(5, "Egg shield", "shield"),
         };
 
-        var looks = ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-hammer", currentModel: 2);
+        var looks = ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-crush", currentModel: 2);
 
         Assert.That(looks.Select(look => look.Model), Is.EqualTo(new[] { 1 }));
-        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-hammer", currentModel: 99).Select(look => look.Model),
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-crush", currentModel: 99).Select(look => look.Model),
             Is.EqualTo(new[] { 1, 2 }), "ordered by name");
         Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, null, currentModel: 0), Is.Empty);
+    }
+
+    [Test]
+    public void ASlashWeaponTakesTheSlashLooksOfEveryRealmButAnAxeOnlyTheAxes()
+    {
+        var choices = new[]
+        {
+            C(1, "Paladin Epic Slash", "weapon"), C(2, "Savage Epic Sword", "weapon"), C(3, "Hero Epic Blade", "weapon"),
+            C(4, "Savage Epic Axe", "weapon"), C(5, "Hero Epic Blunt", "weapon"), C(6, "Paladin Epic Two Handed Slash", "weapon"),
+        };
+
+        foreach (eObjectType objectType in new[] { eObjectType.SlashingWeapon, eObjectType.Sword, eObjectType.Blades })
+        {
+            string kind = ArmoryReskinCatalog.KindOfItem((int)objectType, Slot.RIGHTHAND, 2);
+            Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, kind, 0).Select(look => look.Model),
+                Is.EquivalentTo(new[] { 1, 2, 3 }), objectType.ToString());
+        }
+
+        string axe = ArmoryReskinCatalog.KindOfItem((int)eObjectType.Axe, Slot.RIGHTHAND, 2);
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, axe, 0).Select(look => look.Model), Is.EqualTo(new[] { 4 }));
     }
 
     [Test]

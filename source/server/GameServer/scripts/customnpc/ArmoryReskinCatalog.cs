@@ -64,9 +64,11 @@ namespace DOL.GS
         private static string WithDamage(string prefix, int typeDamage) => Damage(typeDamage) is { } damage ? prefix + damage : null;
 
         /// <summary>
-        /// The kind of a weapon: its object type, told apart by damage where one type holds several looks (a two-handed weapon is a
-        /// slash, a thrust or a crush one) and by the two-hand slot for the Midgard weapons. A weapon of no kind the list has looks
-        /// for gives null. A left-hand axe is an axe: the hand does not matter.
+        /// The kind of a weapon, the same whatever the realm and the hand (owner 2026-11-19): a one-handed slash weapon (Albion
+        /// slashing, Midgard sword, Hibernia blades) takes the looks of all of them, likewise crush (crushing, hammer, blunt) and
+        /// thrust (thrust, piercing); the two-handed ones (two-handed, two-handed Midgard sword and hammer, large weapons) are told
+        /// apart by damage. An axe is only an axe, and the rest (staffs, bows, spears, scythes...) are their own kinds. A weapon of
+        /// no kind the list has looks for gives null.
         /// </summary>
         public static string KindOfItem(int objectType, int itemType, int typeDamage)
         {
@@ -82,15 +84,15 @@ namespace DOL.GS
                 eObjectType.Longbow => "longbow",
                 eObjectType.RecurvedBow => "recurve",
                 eObjectType.Flexible => WithDamage("flex-", typeDamage),
-                eObjectType.Sword => twoHanded ? "2h-sword" : "sword",
-                eObjectType.Hammer => twoHanded ? "2h-hammer" : "hammer",
+                eObjectType.Sword => twoHanded ? "2h-slash" : "slash",
+                eObjectType.Hammer => twoHanded ? "2h-crush" : "crush",
                 eObjectType.Axe or eObjectType.LeftAxe => twoHanded ? "2h-axe" : "axe",
                 eObjectType.Spear => WithDamage("spear-", typeDamage),
                 eObjectType.HandToHand => WithDamage("h2h-", typeDamage),
-                eObjectType.Blades => "blade",
-                eObjectType.Blunt => "blunt",
-                eObjectType.Piercing => "pierce",
-                eObjectType.LargeWeapons => WithDamage("large-", typeDamage),
+                eObjectType.Blades => "slash",
+                eObjectType.Blunt => "crush",
+                eObjectType.Piercing => "thrust",
+                eObjectType.LargeWeapons => WithDamage("2h-", typeDamage),
                 eObjectType.CelticSpear => "celtic-spear",
                 eObjectType.Scythe => "scythe",
                 eObjectType.Instrument => "instrument",
@@ -108,13 +110,13 @@ namespace DOL.GS
             ["Polearm Crush"] = "polearm-crush", ["Polearm Slash"] = "polearm-slash",
             ["Staff"] = "staff", ["Longbow"] = "longbow", ["Recurve Bow"] = "recurve",
             ["Flex Crush"] = "flex-crush", ["Flex Slash"] = "flex-slash",
-            ["Sword"] = "sword", ["Two Handed Sword"] = "2h-sword",
-            ["Hammer"] = "hammer", ["Two Handed Hammer"] = "2h-hammer",
+            ["Sword"] = "slash", ["Two Handed Sword"] = "2h-slash",
+            ["Hammer"] = "crush", ["Two Handed Hammer"] = "2h-crush",
             ["Axe"] = "axe", ["Two Handed Axe"] = "2h-axe",
             ["Spear Slash"] = "spear-slash", ["Spear Thrust"] = "spear-thrust",
             ["Hand to Hand Crush"] = "h2h-crush", ["Hand to Hand Slash"] = "h2h-slash",
-            ["Blade"] = "blade", ["Blunt"] = "blunt", ["Pierce"] = "pierce",
-            ["Large Blade"] = "large-slash", ["Large Blunt"] = "large-crush", ["Large Pierce"] = "large-thrust",
+            ["Blade"] = "slash", ["Blunt"] = "crush", ["Pierce"] = "thrust",
+            ["Large Blade"] = "2h-slash", ["Large Blunt"] = "2h-crush", ["Large Pierce"] = "2h-thrust",
             ["Celtic Spear"] = "celtic-spear", ["Celtic 2H Spear"] = "celtic-spear",
             ["Scythe"] = "scythe",
             ["Drum"] = "instrument", ["Flute"] = "instrument", ["Harp"] = "instrument", ["Lute"] = "instrument",
