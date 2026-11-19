@@ -243,6 +243,16 @@ namespace DOL.UnitTests
             long sincePathIssued, bool pathIssued, bool expected) =>
             Assert.That(AutonomousDefensivePull.HasArrived(distance, horizontal, ordinary, moving, sincePathIssued, pathIssued), Is.EqualTo(expected));
 
+        [TestCase(true, false, 3000L, true, true, true, TestName = "Stopped far from the point, the monster in range and in sight: shoots from there")]
+        [TestCase(true, false, 3000L, true, false, false, TestName = "Stopped far from the point but nothing to shoot at: not arrived")]
+        [TestCase(true, true, 3000L, true, true, false, TestName = "Still walking: not arrived")]
+        [TestCase(true, false, 1000L, true, true, false, TestName = "Stopped for less than two seconds: not arrived")]
+        [TestCase(false, false, 3000L, true, true, false, TestName = "A flying handoff or a companion's pull keeps the old test")]
+        [TestCase(true, false, 3000L, false, true, false, TestName = "Never sent to the point: not arrived")]
+        public void AShooterThatStoppedFarFromItsPointShootsFromWhereItStandsOnlyWithAShot(bool ordinary, bool moving, long sincePathIssued,
+            bool pathIssued, bool canShootHere, bool expected) =>
+            Assert.That(AutonomousDefensivePull.HasArrived(300f, 260f, ordinary, moving, sincePathIssued, pathIssued, canShootHere), Is.EqualTo(expected));
+
         // 2026-11-18 log: a party's puller tried the same monster 30 times in two hours, the walk finding no path to it every time.
         [Test] public void AMonsterTheWalkFoundNoPathToIsSetAsideMuchLongerThanOtherFailedPulls()
         {

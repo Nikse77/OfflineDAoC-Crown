@@ -1492,12 +1492,19 @@ public static partial class AutonomousBotGroupCoordinator
 
     private static long MemberKey(GameBot bot) => bot.DatabaseID > 0 ? bot.DatabaseID : bot.ObjectID;
 
-    private static bool TryBuildRendezvousSlots(Session session, GameBot[] members)
+    private static bool TryBuildRendezvousSlots(Session session, GameBot[] members) =>
+        TryBuildRendezvousSlots(session, members, out _);
+
+    private static bool TryBuildRendezvousSlots(Session session, GameBot[] members, out string failedMember)
     {
+        failedMember = string.Empty;
         Region region = WorldMgr.GetRegion(session.RendezvousRegion);
         Zone zone = region?.GetZone((int)session.Rendezvous.X, (int)session.Rendezvous.Y);
         if (zone == null)
+        {
+            failedMember = "no zone at the rendezvous";
             return false;
+        }
         bool tight = zone.IsDungeon;
         var resolved = new Dictionary<long, Vector3>();
         foreach (GameBot member in members)
@@ -1505,7 +1512,10 @@ public static partial class AutonomousBotGroupCoordinator
             Vector3 desired = DesiredFormationPoint(member, session.Rendezvous, tight);
             if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(PathfindingProvider.Instance,
                     zone, session.Rendezvous, desired, out Vector3 slot))
+            {
+                failedMember = member.Name;
                 return false;
+            }
             resolved[MemberKey(member)] = slot;
         }
         session.RendezvousSlots.Clear();
@@ -1715,6 +1725,10 @@ public static partial class AutonomousBotGroupCoordinator
             Log.Warn($"AUTONOMOUS_GROUP_UNREACHABLE_RENDEZVOUS group={session.Id} bot=\"{bot.Name}\" " +
                      $"id={bot.DatabaseID} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
                      $"rendezvous={session.RendezvousRegion}:{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} " +
+                     // 2026-11-19: the slot the member is sent to (none: the formation point around the rendezvous), to tell a slot of an earlier
+                     // meeting from one of this regroup.
+                     $"slot={(session.RendezvousSlots.TryGetValue(key, out Vector3 reportedSlot) ? $"{(int)reportedSlot.X},{(int)reportedSlot.Y},{(int)reportedSlot.Z} slotFromRendezvous={(int)Vector3.Distance(reportedSlot, session.Rendezvous)}" : "none")} " +
+                     $"phase=\"{session.Phase}\" disbanding={session.Disbanding} " +
                      $"reason=\"{reason}\"");
             return true;
         }
@@ -3573,7 +3587,16 @@ public static partial class AutonomousBotGroupCoordinator
                     session.Rendezvous = outsideGate;
                     session.RendezvousName = $"the gate of {keepName}";
                 }
-                TryBuildRendezvousSlots(session, roster);
+                // 2026-11-19 log: a regroup point whose slots could not be built left the slots of the earlier meeting in place, and the leader
+                // walked toward them (hibernia-f14609-090 stood 4.5 hours between the two points, albion-f14609-214 for 1.5). The old slots
+                // belong to another place: without them each member takes the formation point around the new one.
+                if (!TryBuildRendezvousSlots(session, roster, out string failedMember))
+                {
+                    session.RendezvousSlots.Clear();
+                    Log.Warn($"AUTONOMOUS_GROUP_RENDEZVOUS_SLOTS_FAILED group={session.Id} region={session.RendezvousRegion} " +
+                             $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
+                             $"members={roster.Length}; the old slots are dropped");
+                }
                 return;
             }
             return;

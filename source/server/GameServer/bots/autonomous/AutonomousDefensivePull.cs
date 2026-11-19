@@ -112,9 +112,11 @@ namespace DOL.GS
         public const float MaximumReplanAdvance = 300;
 
         /// <summary>True when the shooter is at its firing point: within the arrival radius, or (ordinary attempt) stopped near it some time after it was sent.</summary>
-        public static bool HasArrived(float distance, float horizontalDistance, bool ordinary, bool moving, long sincePathIssuedMilliseconds, bool pathIssued) =>
+        public static bool HasArrived(float distance, float horizontalDistance, bool ordinary, bool moving, long sincePathIssuedMilliseconds, bool pathIssued,
+            bool canShootHere = false) =>
             distance <= ArrivalRadius ||
-            ordinary && pathIssued && !moving && sincePathIssuedMilliseconds >= StoppedShortAfterMilliseconds && horizontalDistance <= StoppedShortRadius;
+            ordinary && pathIssued && !moving && sincePathIssuedMilliseconds >= StoppedShortAfterMilliseconds &&
+            (horizontalDistance <= StoppedShortRadius || canShootHere);
 
         /// <summary>How far toward the monster a new firing point lies: far enough that the monster is <see cref="ReplanDepth"/> units inside the range, never more than <see cref="MaximumReplanAdvance"/>; null when it is too far.</summary>
         public static float? ReplanAdvance(float distanceToTarget, int range)
@@ -497,8 +499,16 @@ namespace DOL.GS
                     AutonomousPveAggroPolicy.WakeForPull(bot, state.Target as GameNPC);
                 Vector3 destination = state.Shot ? state.Anchor : state.FiringPoint;
                 Vector3 here = new(bot.X, bot.Y, bot.Z);
+                int reach = state.Spell?.Range ?? bot.attackComponent.AttackRange;
+                // 2026-11-19 log: a hero stood still 150-185 units short of its point (a ledge), 15 times in a row, with the monster in range and in
+                // sight, and never shot. A shooter that has stopped (see HasArrived) and can shoot from where it stands shoots from there.
+                bool stopped = state.Ordinary && !state.Shot && state.PathIssuedTick > 0 && !bot.IsMoving &&
+                    GameLoop.GameLoopTime - state.PathIssuedTick >= StoppedShortAfterMilliseconds;
+                bool canShootHere = stopped && bot.IsWithinRadius(state.Target, reach - 50) &&
+                    PathfindingProvider.Instance.HasLineOfSight(bot.CurrentZone, here,
+                        new(state.Target.X, state.Target.Y, state.Target.Z), PathfindingProvider.Instance.DefaultFilters);
                 if (!HasArrived(Vector3.Distance(here, destination), Vector2.Distance(new(here.X, here.Y), new(destination.X, destination.Y)),
-                        state.Ordinary && !state.Shot, bot.IsMoving, GameLoop.GameLoopTime - state.PathIssuedTick, state.PathIssuedTick > 0))
+                        state.Ordinary && !state.Shot, bot.IsMoving, GameLoop.GameLoopTime - state.PathIssuedTick, state.PathIssuedTick > 0, canShootHere))
                 {
                     if (!bot.IsCasting && GameLoop.GameLoopTime >= state.NextMove)
                     {

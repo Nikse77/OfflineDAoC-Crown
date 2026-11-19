@@ -1811,6 +1811,11 @@ namespace DOL.GS
             // Normal resurrection/healing and reactive combat remain enabled.
             // No teleport, resource refill, or forced stable dismount occurs.
             if (brain.CheckHeals()) return true;
+            // 2026-11-19 log: hibernia-f14609-090 was still regrouping when its time ran out; its leader kept looking for a regroup point it had no
+            // path to (every three minutes, for four hours) and never went to the border keep, so the group never dissolved. The leader of an
+            // RvR group that is disbanding goes to the keep, regroup or not (only the RvR disbands: a PvE group never reaches this).
+            if (IsLivingLeader(bot) && _groupDirective?.Disbanding == true)
+                return LeadToTheBorderKeep(bot, _groupDirective);
             HandleGroupRendezvous(bot, _groupDirective);
             if (bot.CurrentRegionID == _groupDirective.RendezvousRegion &&
                 AutonomousRendezvousAttendance.IsAtSlot(new(bot.X, bot.Y, bot.Z),
