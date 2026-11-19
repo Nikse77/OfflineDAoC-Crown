@@ -40,6 +40,7 @@ NPC_NAME = 'Bounty Armsmaster'
 NPC_MODEL = 583
 REALM_OF = {}  # filled from the identity generator
 NOW = '2026-11-19 00:00:00'
+ITEM_BONUS = 35  # the item bonus ("Bonus: 35%"): owner 2026-11-19; 2,282 of the real level 50 items of quality 100 have it
 
 # The Bounty Reskin Master spot of each capital (add_bounty_reskin_master.py); the armsmaster stands this far to its right.
 SIDE_OFFSET = 150
@@ -287,7 +288,7 @@ def build(con):
             for n in range(1, 11):
                 row[f'Bonus{n}'] = rows[n - 1][1] if n <= len(rows) else 0
                 row[f'Bonus{n}Type'] = rows[n - 1][0] if n <= len(rows) else 0
-            row.update(Id_nb=item_id, Name=item_id, Level=50, Quality=100, Bonus=0, ExtraBonus=0, ExtraBonusType=0, Price=0,
+            row.update(Id_nb=item_id, Name=item_id, Level=50, Quality=100, Bonus=ITEM_BONUS, ExtraBonus=0, ExtraBonusType=0, Price=0,
                        Realm=realm, AllowedClasses=str(class_id), PackageID=PACKAGE, IsTradable=0, IsDropable=0, CanDropAsLoot=0,
                        ItemTemplate_ID=str(uuid.uuid4()), LastTimeRowUpdated=NOW)
             items.append((name, class_id, label, row, base[cols.index('Id_nb')]))
@@ -341,6 +342,8 @@ def main():
                 continue
             con.execute(f"INSERT INTO ItemTemplate ({','.join(cols)}) VALUES ({','.join('?' * len(cols))})", [row[c] for c in cols])
             added_items.append(row['Id_nb'])
+        # An item added by an earlier run takes the item bonus too.
+        con.execute("UPDATE ItemTemplate SET Bonus=? WHERE PackageID=? AND Bonus<>?", (ITEM_BONUS, PACKAGE, ITEM_BONUS))
         con.execute("DELETE FROM MerchantItem WHERE ItemListID LIKE 'bounty_arms_%'")
         for class_id, ids in lists.items():
             for slot, item_id in enumerate(ids):

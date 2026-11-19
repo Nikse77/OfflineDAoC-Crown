@@ -78,5 +78,45 @@ namespace DOL.UnitTests
 
             Assert.That(ranked.Select(entry => entry.Name), Is.EqualTo(new[] { "Cal", "Bea", "Eve", "Zed" }));
         }
+
+        [Test]
+        public void TheWantedWindowHasAHeaderOneLinePerEntryAndANote()
+        {
+            var wanted = new[]
+            {
+                new WantedEntry("Cal", eRealm.Albion, "Cleric", false, 10, 121, true, "Emain Macha"),
+                new WantedEntry("Dan", eRealm.Midgard, "Skald", true, 2, 33, false, ""),
+            };
+
+            var lines = WantedList.WindowLines(wanted, new System.DateTime(2026, 11, 19, 21, 30, 0), "note");
+
+            Assert.That(lines[0], Is.EqualTo("Updated 2026-11-19 21:30 (server time)"));
+            Assert.That(lines[2], Is.Empty, "a blank line after the header");
+            Assert.That(lines[3], Is.EqualTo("#1 | Cal (Cleric, Albion) | 121 BP | 10 kills"));
+            Assert.That(lines[4], Is.EqualTo("      Emain Macha"));
+            Assert.That(lines[5], Is.EqualTo("#2 | Dan (Skald, Midgard) | 33 BP | 2 kills"));
+            Assert.That(lines[6], Is.EqualTo("      unknown place (offline)"));
+            Assert.That(lines[^2], Is.Empty, "a blank line before the note");
+            Assert.That(lines[^1], Is.EqualTo("note"));
+            Assert.That(lines, Has.All.Length.LessThan(80));
+        }
+
+        [Test]
+        public void TheNoteSaysWhereThePlayerIsOnTheList()
+        {
+            var wanted = new[]
+            {
+                new WantedEntry("Cal", eRealm.Albion, "Cleric", true, 10, 121, true, "x"),
+                new WantedEntry("Dan", eRealm.Midgard, "Skald", false, 2, 33, true, "x"),
+            };
+
+            Assert.That(WantedList.NoteFor(wanted, "dan", 2), Is.EqualTo("You are number 2 on the list."));
+            Assert.That(WantedList.NoteFor(wanted, "Cal", 0), Does.StartWith("You are not on the list"), "a bot of that name is not the player");
+            Assert.That(WantedList.NoteFor(wanted, "Zed", 1), Does.Contain("streak is 1"));
+        }
+
+        [Test]
+        public void AnEmptyListSaysSo() =>
+            Assert.That(WantedList.WindowLines(new WantedEntry[0], new System.DateTime(2026, 1, 1), "n"), Does.Contain("Nobody is on the list."));
     }
 }
