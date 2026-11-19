@@ -10,6 +10,17 @@ namespace DOL.GS;
 /// <summary>Bot passengers on the existing Old Frontiers porter's cast cycle.</summary>
 public static class AutonomousFrontierTransport
 {
+    /// <summary>Within this distance of the porter the party's walk is over and it boards (see <see cref="LeaderMayAnchorFarSide"/>).</summary>
+    public const int PartyWalkEndRadius = 2_000;
+
+    /// <summary>
+    /// Owner 2026-11-19: "quando cambia l'obiettivo e deve cambiare frontiera va al border keep e solo lì cambia il punto
+    /// d'incontro". The leader writes the party's rendezvous on the far side only once it stands at the porter; writing it
+    /// at the start of the walk put the party back to "Leader staging" (the phase where a member may cross alone) five
+    /// minutes from the porter, and every member walked there by itself instead of with the party.
+    /// </summary>
+    public static bool LeaderMayAnchorFarSide(double distanceToPorter) => distanceToPorter <= PartyWalkEndRadius;
+
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<OFTeleporter, byte> Porters = new();
     public static void Register(OFTeleporter porter) => Porters[porter] = 0;
     public static void Unregister(OFTeleporter porter) => Porters.TryRemove(porter, out _);

@@ -68,17 +68,8 @@ public sealed partial class AutonomousWorldBotController
         // rewrite put the phase back to "Leader staging", which is the one phase where a member may cross alone: eight
         // bots queueing at the porter one at a time and never assembling. A follower that crosses still uses the anchor;
         // it just does not choose it.
-        if (bot.Group != null && bot.Group.LivingLeader == bot)
-        {
-            // Owner 2026-11-02: "dopo il salto a volte vedo che i gruppi si radunano dentro al mure del keep". A home
-            // keep's passage pad sits inside its walls, so the shared anchor goes to the gate front instead - the same
-            // ground the release uses - and the party gathers out in the open in front of the gate.
-            Point3D anchor = AutonomousFrontierRelease.TryGateFront(bot.Realm, passage.Region, out Point3D gateFront)
-                ? gateFront
-                : new Point3D(passage.Location.X, passage.Location.Y, passage.Location.Z);
-            AutonomousBotGroupCoordinator.MoveRvRRendezvous(bot.Group, passage.Region,
-                new Vector3(anchor.X, anchor.Y, anchor.Z), passage.Location.Name);
-        }
+        // Owner 2026-11-19, third pass: and only once the leader stands at the porter (the anchor is written below, after
+        // the porter is known). Before, the party walked the whole way in "Leader staging" and every member went alone.
         bool returningToPve = passage.Medallion == "home_necklace" &&
             AutonomousObjectiveAssignments.Parse(bot.PersistentRecord?.ObjectiveKind) != eAutonomousObjectiveKind.RvR;
         var party=AutonomousFrontierTransport.BoardingParty(bot, passage);
@@ -99,6 +90,17 @@ public sealed partial class AutonomousWorldBotController
             _nextWaitingPointSearch = 0;
         }
         if (_frontierPorter == null) return RefuseFrontierTransport(bot, destination, "no-porter-in-region");
+        if (bot.Group != null && bot.Group.LivingLeader == bot && AutonomousFrontierTransport.LeaderMayAnchorFarSide(bot.GetDistanceTo(_frontierPorter)))
+        {
+            // Owner 2026-11-02: "dopo il salto a volte vedo che i gruppi si radunano dentro al mure del keep". A home
+            // keep's passage pad sits inside its walls, so the shared anchor goes to the gate front instead - the same
+            // ground the release uses - and the party gathers out in the open in front of the gate.
+            Point3D anchor = AutonomousFrontierRelease.TryGateFront(bot.Realm, passage.Region, out Point3D gateFront)
+                ? gateFront
+                : new Point3D(passage.Location.X, passage.Location.Y, passage.Location.Z);
+            AutonomousBotGroupCoordinator.MoveRvRRendezvous(bot.Group, passage.Region,
+                new Vector3(anchor.X, anchor.Y, anchor.Z), passage.Location.Name);
+        }
         // Owner 2026-11-03: the walk to the realm's border keep is made as a patrol is: the leader walks, the members follow
         // it in formation, the leader waits for whoever trails and for any fight, and the party boards together.
         if (WalkWithThePartyToThePorter(bot)) return true;
@@ -197,7 +199,7 @@ public sealed partial class AutonomousWorldBotController
     private bool _walkingWithTheParty;
 
     /// <summary>Within this distance of the porter the walk is over and the party boards (see BoardingParty).</summary>
-    private const int PartyWalkEndRadius = 2_000;
+    private const int PartyWalkEndRadius = AutonomousFrontierTransport.PartyWalkEndRadius;
 
     /// <summary>
     /// Owner 2026-11-03: "vorrei che il capo andasse al raduno e che i membri lo seguissero come fanno quando pattugliano ...
