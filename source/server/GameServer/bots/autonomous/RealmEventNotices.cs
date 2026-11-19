@@ -89,7 +89,7 @@ namespace DOL.GS
                         (!forces.TryGetValue(force, out string target) || target != notice.EventId)) continue;
                     if (Random.Shared.Next(++candidates) == 0) speaker = bot;
                 }
-                AutonomousBotChatCoordinator.BroadcastFaction(speaker?.Name ?? fallback?.Name ?? "Realm herald", notice.Realm, notice.Text);
+                AutonomousBotChatCoordinator.BroadcastFaction(speaker?.Name ?? fallback?.Name ?? "Realm herald", notice.Realm, notice.Text, timestamp: true);
             }
         }
     }

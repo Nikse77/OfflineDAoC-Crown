@@ -209,14 +209,28 @@ public static class AutonomousBotChatCoordinator
         return false;
     }
 
-    public static void BroadcastFaction(string speakerName, eRealm realm, string message)
+    /// <summary>
+    /// The faction chat line: "(Speaker) &lt;Faction&gt; text", at most 240 characters of text, null for an empty text. With
+    /// <paramref name="localTime"/> it starts with that clock time as HH:mm (owner 2026-11-19: the announcements of the event
+    /// notices and of the group leaders carry the local time of the server PC, not the game's time).
+    /// </summary>
+    public static string FactionLine(string speakerName, string message, DateTime? localTime = null)
     {
         string safe = (message ?? string.Empty).Trim();
         if (safe.Length == 0)
-            return;
+            return null;
         if (safe.Length > 240)
             safe = safe[..240];
-        string formatted = $"({speakerName}) <Faction> {safe}";
+        string stamp = localTime.HasValue ? localTime.Value.ToString("HH:mm", System.Globalization.CultureInfo.InvariantCulture) + " " : string.Empty;
+        return $"{stamp}({speakerName}) <Faction> {safe}";
+    }
+
+    /// <param name="timestamp">Puts the local time of the server PC in front of the line (event notices and leaders' announcements).</param>
+    public static void BroadcastFaction(string speakerName, eRealm realm, string message, bool timestamp = false)
+    {
+        string formatted = FactionLine(speakerName, message, timestamp ? DateTime.Now : null);
+        if (formatted == null)
+            return;
         foreach (GamePlayer player in ClientService.Instance.GetPlayersOfRealm(realm))
             player.Out.SendMessage(formatted, eChatType.CT_Broadcast, eChatLoc.CL_ChatWindow);
     }

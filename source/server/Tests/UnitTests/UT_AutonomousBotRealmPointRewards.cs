@@ -7,6 +7,7 @@ using DOL.AI.Brain;
 using DOL.Database;
 using DOL.Database.Handlers;
 using DOL.GS;
+using DOL.GS.PacketHandler;
 using DOL.GS.ServerRules;
 using NUnit.Framework;
 
@@ -131,5 +132,27 @@ public class UT_AutonomousBotRealmPointRewards
         Assert.That(AutonomousRvrDefense.IsCombatant(null), Is.False);
         Assert.That(AutonomousBotRealmPointRewards.IsEligibleVictim(companion), Is.False);
         Assert.That(AutonomousBotRealmPointRewards.IsEligibleVictim(pet), Is.False);
+    }
+
+    [TestCase(eRealm.Albion, eChatType.CT_KilledByAlb)]
+    [TestCase(eRealm.Midgard, eChatType.CT_KilledByMid)]
+    [TestCase(eRealm.Hibernia, eChatType.CT_KilledByHib)]
+    [TestCase(eRealm.None, eChatType.CT_PlayerDied)]
+    public void ARvrKillIsShownWithTheChatTypeOfTheKillersRealm(eRealm killerRealm, eChatType expected)
+    {
+        Assert.That(AutonomousBotRealmPointRewards.DeathChatType(killerRealm), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void ARvrKillIsShownOnlyToThePlayersOfTheZoneWhereTheBotFell()
+    {
+        Zone here = new(null, 1, "Here", 0, 0, 65536, 65536, 1, false, 0, false, 0, 0, 0, 0, 0);
+        Zone elsewhere = new(null, 2, "Elsewhere", 65536, 0, 65536, 65536, 2, false, 0, false, 0, 0, 0, 0, 0);
+
+        Assert.That(AutonomousBotRealmPointRewards.ReceivesDeathMessage(here, here), Is.True);
+        Assert.That(AutonomousBotRealmPointRewards.ReceivesDeathMessage(elsewhere, here), Is.False);
+        Assert.That(AutonomousBotRealmPointRewards.ReceivesDeathMessage(null, here), Is.False, "a player with no zone sees nothing");
+        Assert.That(AutonomousBotRealmPointRewards.ReceivesDeathMessage(here, null), Is.False, "a kill in a place with no zone is shown to nobody");
+        Assert.That(AutonomousBotRealmPointRewards.ReceivesDeathMessage(null, null), Is.False);
     }
 }

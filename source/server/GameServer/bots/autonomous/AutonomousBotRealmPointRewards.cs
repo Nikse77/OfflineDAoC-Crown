@@ -80,9 +80,9 @@ public static class AutonomousBotRealmPointRewards
     }
 
     /// <summary>
-    /// Owner 2026-11-02: "possibile mettere in broadcast un messaggio tipo nomebot(alb) killed by nomebot(mid)?" on the
-    /// broadcast channel. It goes to everyone in the region where the bot fell, the scope /broadcast uses when the
-    /// server is set to Region, because a kill in the open field has no broadcast area to carry it.
+    /// Owner 2026-11-02: "possibile mettere in broadcast un messaggio tipo nomebot(alb) killed by nomebot(mid)?".
+    /// Owner 2026-11-19: it belongs where the deaths of other players are shown (the system window, with the chat type of the
+    /// killer's realm, as <c>GamePlayer.Die</c> sends them) and only to the players who stand in the zone where the bot fell.
     /// </summary>
     private static void BroadcastRvrDeath(GameBot victim, GameLiving killer, GameLiving owner)
     {
@@ -101,9 +101,23 @@ public static class AutonomousBotRealmPointRewards
         string text = zone == null
             ? $"{victim.Name}({ShortRealm(victim.Realm)}) killed by {slayer}"
             : $"{victim.Name}({ShortRealm(victim.Realm)}) killed by {slayer} — {zone}";
+        eChatType type = DeathChatType(owner.Realm);
         foreach (GamePlayer player in ClientService.Instance.GetPlayersOfRegion(victim.CurrentRegion))
-            player.Out.SendMessage(text, eChatType.CT_Broadcast, eChatLoc.CL_ChatWindow);
+            if (ReceivesDeathMessage(player.CurrentZone, victim.CurrentZone))
+                player.Out.SendMessage(text, type, eChatLoc.CL_SystemWindow);
     }
+
+    /// <summary>The chat type <c>GamePlayer.Die</c> uses for a death, by the realm of the killer (the client colors it by realm).</summary>
+    public static eChatType DeathChatType(eRealm killerRealm) => killerRealm switch
+    {
+        eRealm.Albion => eChatType.CT_KilledByAlb,
+        eRealm.Midgard => eChatType.CT_KilledByMid,
+        eRealm.Hibernia => eChatType.CT_KilledByHib,
+        _ => eChatType.CT_PlayerDied,
+    };
+
+    /// <summary>Owner 2026-11-19: only a player in the zone where the bot fell sees the kill; nobody does when that place has no zone.</summary>
+    public static bool ReceivesDeathMessage(Zone viewerZone, Zone victimZone) => victimZone != null && viewerZone == victimZone;
 
     private static string ShortRealm(eRealm realm) => realm switch
     {

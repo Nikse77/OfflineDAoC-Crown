@@ -51,13 +51,12 @@ public static class AutonomousRvrChatAnnouncer
                 continue;
 
             string key = $"{plan.Intent}|{plan.TargetId}";
-            // Owner 2026-11-01: a patrol is announced when it starts, not while it runs; an ongoing siege may repeat.
-            bool transitionOnly = plan.Intent == AutonomousRvrEventLayer.Intent.Roam;
             lock (Sync)
             {
                 LastForceAnnouncement.TryGetValue(forceId, out (string Key, long Tick) previous);
                 bool samePlan = previous.Key == key;
-                if (samePlan && (transitionOnly || now - previous.Tick < ForceIntervalMilliseconds))
+                // An ongoing siege may repeat, but not before ForceIntervalMilliseconds.
+                if (samePlan && now - previous.Tick < ForceIntervalMilliseconds)
                     continue;
                 if (LastRealmAnnouncement.TryGetValue(realm, out long realmTick) &&
                     now - realmTick < RealmIntervalMilliseconds)
@@ -66,16 +65,14 @@ public static class AutonomousRvrChatAnnouncer
                 LastRealmAnnouncement[realm] = now;
             }
 
-            AutonomousBotChatCoordinator.BroadcastFaction(leader.Name, realm, text);
+            AutonomousBotChatCoordinator.BroadcastFaction(leader.Name, realm, text, timestamp: true);
         }
     }
 
     /// <summary>
-    /// One line per intent a follower can act on. A patrol says only that it is starting (the transition is announced,
-    /// the thirty minutes that follow are not): "we are patrolling" repeated every few minutes is noise, but a patrol
-    /// setting out is exactly the moment a reader could join it.
+    /// One line per intent a follower can act on. Owner 2026-11-19: a patrol is not announced at all (null).
     /// </summary>
-    private static string Compose(AutonomousRvrEventLayer.Plan plan)
+    public static string Compose(AutonomousRvrEventLayer.Plan plan)
     {
         string place = AutonomousRvrEventLayer.Place(plan.Name);
         if (string.IsNullOrWhiteSpace(place))
@@ -91,8 +88,6 @@ public static class AutonomousRvrChatAnnouncer
                 $"We are moving to defend {place}.",
             AutonomousRvrEventLayer.Intent.HuntEnemy =>
                 $"We are hunting the enemy force near {place}.",
-            AutonomousRvrEventLayer.Intent.Roam =>
-                $"We are setting out on patrol around {place} - join us if you are heading that way.",
             _ => null,
         };
     }
