@@ -366,7 +366,9 @@ namespace DOL.GS.PacketHandler
 
 			for (int i = 0; i < updateResists.Length; i++)
 			{
-				caps[i] = cap;
+				// Owner 2026-11-19: the cap the client is told includes the cap bonus of the items (up to 5%, the resist cap
+				// increase of ResistCalculator); without it the client showed the resist the items add as "over the cap".
+				caps[i] = cap + PropertyCalc.ResistCalculator.GetItemBonusCapIncrease(m_gameClient.Player, (eProperty) updateResists[i]);
 			}
 
 			using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.StatsUpdate)))
