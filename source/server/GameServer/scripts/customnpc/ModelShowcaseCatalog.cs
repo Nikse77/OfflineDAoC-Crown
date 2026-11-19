@@ -88,16 +88,32 @@ namespace DOL.GS
             return result;
         }
 
+        /// <summary>A race with fewer bodies than this is not a group of its own: the group list must fit one popup (2,048 bytes).</summary>
+        public const int SmallestBodyGroup = 10;
+
+        /// <summary>The group of the races too small to have their own.</summary>
+        public const string OtherBodies = "other";
+
         /// <summary>
-        /// One entry per body, grouped by race (the first word of its name), each with the number of mobs and templates that use
-        /// it. Entries are ordered by group, then name, then model.
+        /// One entry per body, grouped by race (the first word of its name; the races with fewer than
+        /// <see cref="SmallestBodyGroup"/> bodies share <see cref="OtherBodies"/>), each with the number of mobs and templates
+        /// that use it. Entries are ordered by group, then name, then model.
         /// </summary>
-        public static IReadOnlyList<Entry> BodyEntries(IEnumerable<Body> bodies, IReadOnlyDictionary<int, int> usedBy) => bodies
-            .Select(body => new Entry(body.Model, body.Name, GroupOfBody(body.Name), 0,
-                $"NIF {body.Nif}{(body.Female ? ", female" : "")}", usedBy.TryGetValue(body.Model, out int used) ? used : 0))
-            .OrderBy(entry => entry.Group, StringComparer.Ordinal).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(entry => entry.Model)
-            .ToList();
+        public static IReadOnlyList<Entry> BodyEntries(IEnumerable<Body> bodies, IReadOnlyDictionary<int, int> usedBy)
+        {
+            List<Body> all = bodies.ToList();
+            var size = all.GroupBy(body => GroupOfBody(body.Name)).ToDictionary(group => group.Key, group => group.Count());
+            return all
+                .Select(body =>
+                {
+                    string race = GroupOfBody(body.Name);
+                    return new Entry(body.Model, body.Name, size[race] < SmallestBodyGroup ? OtherBodies : race, 0,
+                        $"NIF {body.Nif}{(body.Female ? ", female" : "")}", usedBy.TryGetValue(body.Model, out int used) ? used : 0);
+                })
+                .OrderBy(entry => entry.Group, StringComparer.Ordinal).ThenBy(entry => entry.Name, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(entry => entry.Model)
+                .ToList();
+        }
 
         /// <summary>
         /// One entry per piece of gear. A model some item already uses takes its slot and its shield or not from the item table

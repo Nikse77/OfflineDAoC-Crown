@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-11-19: the looks the Bounty Reskin Master offers. They are not read from the item table (the Weapon Reskin Master
+    /// does that): they are a fixed list of models that no item uses yet, chosen by name (<c>armory_reskin_looks.csv</c>, written
+    /// by <c>tools/pet-art/export_armory_reskins.py</c>). A weapon takes the looks of its own kind, whichever hand it is for;
+    /// a shield, a helm and a cloak take every look of their category. Pure logic, so it can be tested without a database.
+    /// </summary>
+    public static class ArmoryReskinCatalog
+    {
+        public const string Weapon = "weapon";
+        public const string Shield = "shield";
+        public const string Helm = "helm";
+        public const string Cloak = "cloak";
+
+        public const string LooksResource = "armory_reskin_looks.csv";
+
+        public sealed record Choice(int Model, string Name, string Category);
+
+        /// <summary>The rows (id;name;category) of the list; a header, a blank or a malformed row is skipped.</summary>
+        public static IReadOnlyList<Choice> Parse(IEnumerable<string> lines)
+        {
+            var result = new List<Choice>();
+            foreach (string line in lines)
+            {
+                string[] parts = line.Split(';');
+                if (parts.Length >= 3 && int.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int model) && model > 0 &&
+                    !string.IsNullOrWhiteSpace(parts[1]) && !string.IsNullOrWhiteSpace(parts[2]))
+                    result.Add(new Choice(model, parts[1].Trim(), parts[2].Trim().ToLowerInvariant()));
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// The category of an item the master works on, or null for anything else. A cloak is an item of slot 26 and a helm of
+        /// slot 21 (the item table gives them every armor type and "magical"), a shield is a shield, a weapon is one of the
+        /// kinds <see cref="KindOfItem"/> knows.
+        /// </summary>
+        public static string CategoryOf(int objectType, int itemType, int typeDamage)
+        {
+            if (objectType == (int)eObjectType.Shield)
+                return Shield;
+            if (itemType == Slot.CLOAK)
+                return Cloak;
+            if (itemType == Slot.HELM)
+                return Helm;
+            return KindOfItem(objectType, itemType, typeDamage) != null ? Weapon : null;
+        }
+
+        private static string Damage(int typeDamage) => typeDamage switch
+        {
+            1 => "crush",
+            2 => "slash",
+            3 => "thrust",
+            _ => null,
+        };
+
+        private static string WithDamage(string prefix, int typeDamage) => Damage(typeDamage) is { } damage ? prefix + damage : null;
+
+        /// <summary>
+        /// The kind of a weapon: its object type, told apart by damage where one type holds several looks (a two-handed weapon is a
+        /// slash, a thrust or a crush one) and by the two-hand slot for the Midgard weapons. A weapon of no kind the list has looks
+        /// for gives null. A left-hand axe is an axe: the hand does not matter.
+        /// </summary>
+        public static string KindOfItem(int objectType, int itemType, int typeDamage)
+        {
+            bool twoHanded = itemType == Slot.TWOHAND;
+            return (eObjectType)objectType switch
+            {
+                eObjectType.CrushingWeapon => "crush",
+                eObjectType.SlashingWeapon => "slash",
+                eObjectType.ThrustWeapon => "thrust",
+                eObjectType.TwoHandedWeapon => WithDamage("2h-", typeDamage),
+                eObjectType.PolearmWeapon => WithDamage("polearm-", typeDamage),
+                eObjectType.Staff => "staff",
+                eObjectType.Longbow => "longbow",
+                eObjectType.RecurvedBow => "recurve",
+                eObjectType.Flexible => WithDamage("flex-", typeDamage),
+                eObjectType.Sword => twoHanded ? "2h-sword" : "sword",
+                eObjectType.Hammer => twoHanded ? "2h-hammer" : "hammer",
+                eObjectType.Axe or eObjectType.LeftAxe => twoHanded ? "2h-axe" : "axe",
+                eObjectType.Spear => WithDamage("spear-", typeDamage),
+                eObjectType.HandToHand => WithDamage("h2h-", typeDamage),
+                eObjectType.Blades => "blade",
+                eObjectType.Blunt => "blunt",
+                eObjectType.Piercing => "pierce",
+                eObjectType.LargeWeapons => WithDamage("large-", typeDamage),
+                eObjectType.CelticSpear => "celtic-spear",
+                eObjectType.Scythe => "scythe",
+                eObjectType.Instrument => "instrument",
+                _ => null,
+            };
+        }
+
+        // What a look's name says after "<class> Epic ", in the words of the weapon kinds. "DF" only marks the Darkness Falls copy.
+        private static readonly Regex EpicName = new(@"^\S+ Epic (?<what>.+?)(?:\s*-?\s*DF)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+
+        private static readonly Dictionary<string, string> KindsOfLooks = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Crush"] = "crush", ["Slash"] = "slash", ["Thrust"] = "thrust",
+            ["Two Handed Crush"] = "2h-crush", ["Two Handed Slash"] = "2h-slash", ["Two Handed Thrust"] = "2h-thrust",
+            ["Polearm Crush"] = "polearm-crush", ["Polearm Slash"] = "polearm-slash",
+            ["Staff"] = "staff", ["Longbow"] = "longbow", ["Recurve Bow"] = "recurve",
+            ["Flex Crush"] = "flex-crush", ["Flex Slash"] = "flex-slash",
+            ["Sword"] = "sword", ["Two Handed Sword"] = "2h-sword",
+            ["Hammer"] = "hammer", ["Two Handed Hammer"] = "2h-hammer",
+            ["Axe"] = "axe", ["Two Handed Axe"] = "2h-axe",
+            ["Spear Slash"] = "spear-slash", ["Spear Thrust"] = "spear-thrust",
+            ["Hand to Hand Crush"] = "h2h-crush", ["Hand to Hand Slash"] = "h2h-slash",
+            ["Blade"] = "blade", ["Blunt"] = "blunt", ["Pierce"] = "pierce",
+            ["Large Blade"] = "large-slash", ["Large Blunt"] = "large-crush", ["Large Pierce"] = "large-thrust",
+            ["Celtic Spear"] = "celtic-spear", ["Celtic 2H Spear"] = "celtic-spear",
+            ["Scythe"] = "scythe",
+            ["Drum"] = "instrument", ["Flute"] = "instrument", ["Harp"] = "instrument", ["Lute"] = "instrument",
+        };
+
+        /// <summary>The kind of weapon an "Epic" look is for, from its name, or null when the name says nothing the list knows.</summary>
+        public static string KindOfLook(string name)
+        {
+            Match match = EpicName.Match((name ?? string.Empty).Trim());
+            return match.Success && KindsOfLooks.TryGetValue(match.Groups["what"].Value.Trim(), out string kind) ? kind : null;
+        }
+
+        /// <summary>
+        /// The looks an item can take: those of its category, and for a weapon only those of its kind; never the model it has.
+        /// Ordered by name, then model, like the other reskin master.
+        /// </summary>
+        public static IReadOnlyList<WeaponReskinCatalog.Look> Looks(IEnumerable<Choice> choices, string category, string kind, int currentModel) => choices
+            .Where(choice => choice.Category == category && choice.Model != currentModel &&
+                             (category != Weapon || (kind != null && KindOfLook(choice.Name) == kind)))
+            .GroupBy(choice => choice.Model)
+            .Select(group => group.First())
+            .Select(choice => new WeaponReskinCatalog.Look(choice.Model, choice.Name, 0))
+            .OrderBy(look => look.Name, StringComparer.OrdinalIgnoreCase).ThenBy(look => look.Model)
+            .ToList();
+    }
+}

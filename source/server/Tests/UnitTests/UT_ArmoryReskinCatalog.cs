@@ -1,0 +1,143 @@
+using System.Collections.Generic;
+using System.Linq;
+using DOL.GS;
+using NUnit.Framework;
+
+namespace DOL.UnitTests;
+
+[TestFixture]
+public class UT_ArmoryReskinCatalog
+{
+    private static ArmoryReskinCatalog.Choice C(int model, string name, string category) => new(model, name, category);
+
+    private static IReadOnlyList<ArmoryReskinCatalog.Choice> RealLooks() =>
+        ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource));
+
+    [Test]
+    public void ParseReadsTheRowsAndSkipsTheHeaderAndTheBrokenOnes()
+    {
+        var choices = ArmoryReskinCatalog.Parse(new[] { "id;name;category", "7;Egg shield;shield", "x;Bad;shield", "8;;helm", "9;Yule Hat -Alb;HELM", "", "10;Short" });
+
+        Assert.That(choices.Select(c => (c.Model, c.Name, c.Category)),
+            Is.EqualTo(new[] { (7, "Egg shield", "shield"), (9, "Yule Hat -Alb", "helm") }));
+    }
+
+    [TestCase("Eldritch Epic Staff", "staff")]
+    [TestCase("Eldritch Epic Staff DF", "staff")]
+    [TestCase("Hero Epic Large Blade", "large-slash")]
+    [TestCase("Hero Epic Large Pierce DF", "large-thrust")]
+    [TestCase("Champion Epic Crush -DF", "crush")]
+    [TestCase("Champion Epic Two Handed Slash -DF", "2h-slash")]
+    [TestCase("Savage Epic Two Handed Hammer", "2h-hammer")]
+    [TestCase("Thane Epic Axe DF", "axe")]
+    [TestCase("Hero Epic Celtic 2H Spear", "celtic-spear")]
+    [TestCase("Hero Epic Celtic Spear DF", "celtic-spear")]
+    [TestCase("Bard Epic Harp", "instrument")]
+    [TestCase("Bard Epic Flute DF", "instrument")]
+    [TestCase("Ranger Epic Recurve Bow DF", "recurve")]
+    [TestCase("Mauler Epic Hand to Hand Crush", "h2h-crush")]
+    [TestCase("Savage Epic Vest", null)]
+    [TestCase("Tower Shield", null)]
+    [TestCase("", null)]
+    [TestCase(null, null)]
+    public void ALookIsOfTheKindItsNameSays(string name, string kind)
+    {
+        Assert.That(ArmoryReskinCatalog.KindOfLook(name), Is.EqualTo(kind));
+    }
+
+    [TestCase(eObjectType.Sword, Slot.RIGHTHAND, 2, "sword")]
+    [TestCase(eObjectType.Sword, Slot.TWOHAND, 2, "2h-sword")]
+    [TestCase(eObjectType.Axe, Slot.RIGHTHAND, 2, "axe")]
+    [TestCase(eObjectType.LeftAxe, Slot.LEFTHAND, 2, "axe")]
+    [TestCase(eObjectType.Hammer, Slot.TWOHAND, 1, "2h-hammer")]
+    [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 1, "2h-crush")]
+    [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 3, "2h-thrust")]
+    [TestCase(eObjectType.TwoHandedWeapon, Slot.TWOHAND, 14, null)]
+    [TestCase(eObjectType.LargeWeapons, Slot.TWOHAND, 2, "large-slash")]
+    [TestCase(eObjectType.Blades, Slot.LEFTHAND, 2, "blade")]
+    [TestCase(eObjectType.Staff, Slot.TWOHAND, 1, "staff")]
+    [TestCase(eObjectType.Instrument, Slot.TWOHAND, 0, "instrument")]
+    [TestCase(eObjectType.Cloth, Slot.TORSO, 0, null)]
+    [TestCase(eObjectType.Arrow, Slot.RANGED, 0, null)]
+    public void AWeaponIsOfTheKindOfItsObjectTypeWhateverTheHand(eObjectType objectType, int itemType, int typeDamage, string kind)
+    {
+        Assert.That(ArmoryReskinCatalog.KindOfItem((int)objectType, itemType, typeDamage), Is.EqualTo(kind));
+    }
+
+    [TestCase(eObjectType.Shield, Slot.LEFTHAND, ArmoryReskinCatalog.Shield)]
+    [TestCase(eObjectType.Magical, Slot.CLOAK, ArmoryReskinCatalog.Cloak)]
+    [TestCase(eObjectType.Cloth, Slot.CLOAK, ArmoryReskinCatalog.Cloak)]
+    [TestCase(eObjectType.Plate, Slot.HELM, ArmoryReskinCatalog.Helm)]
+    [TestCase(eObjectType.GenericArmor, Slot.HELM, ArmoryReskinCatalog.Helm)]
+    [TestCase(eObjectType.Sword, Slot.RIGHTHAND, ArmoryReskinCatalog.Weapon)]
+    [TestCase(eObjectType.Plate, Slot.TORSO, null)]
+    [TestCase(eObjectType.Arrow, Slot.RANGED, null)]
+    public void TheMasterWorksOnWeaponsShieldsHelmsAndCloaksOnly(eObjectType objectType, int itemType, string category)
+    {
+        Assert.That(ArmoryReskinCatalog.CategoryOf((int)objectType, itemType, 2), Is.EqualTo(category));
+    }
+
+    [Test]
+    public void AWeaponTakesTheLooksOfItsKindOnlyAndNeverItsOwnModel()
+    {
+        var choices = new[]
+        {
+            C(1, "Hero Epic Two Handed Hammer", "weapon"),
+            C(2, "Savage Epic Two Handed Hammer DF", "weapon"),
+            C(3, "Savage Epic Hammer", "weapon"),
+            C(4, "Savage Epic Two Handed Axe", "weapon"),
+            C(5, "Egg shield", "shield"),
+        };
+
+        var looks = ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-hammer", currentModel: 2);
+
+        Assert.That(looks.Select(look => look.Model), Is.EqualTo(new[] { 1 }));
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, "2h-hammer", currentModel: 99).Select(look => look.Model),
+            Is.EqualTo(new[] { 1, 2 }), "ordered by name");
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Weapon, null, currentModel: 0), Is.Empty);
+    }
+
+    [Test]
+    public void AShieldAHelmAndACloakTakeEveryLookOfTheirCategory()
+    {
+        var choices = new[]
+        {
+            C(1, "Tower Shield", "shield"), C(2, "TOA_A_Shield_SmallAerusShield01", "shield"), C(3, "Egg shield", "shield"),
+            C(4, "mask death01 (Alb)", "helm"), C(5, "cloak_paladin_Epic01", "cloak"),
+        };
+
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Shield, null, currentModel: 3).Select(look => look.Model),
+            Is.EquivalentTo(new[] { 1, 2 }), "no split by size, and not the model it has");
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Helm, null, currentModel: 0).Select(look => look.Model), Is.EqualTo(new[] { 4 }));
+        Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Cloak, null, currentModel: 0).Select(look => look.Model), Is.EqualTo(new[] { 5 }));
+    }
+
+    [Test]
+    public void TheListEmbeddedInTheServerHasAllFourCategories()
+    {
+        var choices = RealLooks();
+
+        foreach (string category in new[] { ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm, ArmoryReskinCatalog.Cloak })
+            Assert.That(choices.Count(c => c.Category == category), Is.GreaterThan(0), category);
+        Assert.That(choices.Select(c => c.Model).Distinct().Count(), Is.EqualTo(choices.Count), "one row per model");
+    }
+
+    [Test]
+    public void EveryWeaponLookOfTheListIsOfAKindSomeItemHas()
+    {
+        // A look no weapon could ever take would be offered to nobody: its kind must be one an item can have.
+        var itemKinds = new HashSet<string>();
+        for (int objectType = 1; objectType <= 45; objectType++)
+            foreach (int itemType in new[] { Slot.RIGHTHAND, Slot.TWOHAND })
+                for (int damage = 1; damage <= 3; damage++)
+                    if (ArmoryReskinCatalog.KindOfItem(objectType, itemType, damage) is { } kind)
+                        itemKinds.Add(kind);
+
+        foreach (ArmoryReskinCatalog.Choice choice in RealLooks().Where(c => c.Category == ArmoryReskinCatalog.Weapon))
+        {
+            string kind = ArmoryReskinCatalog.KindOfLook(choice.Name);
+            Assert.That(kind, Is.Not.Null, $"{choice.Name} ({choice.Model}) says no kind of weapon");
+            Assert.That(itemKinds, Does.Contain(kind), $"{choice.Name} ({choice.Model}) is of kind {kind} that no item has");
+        }
+    }
+}

@@ -20,8 +20,8 @@ BACKUP = os.path.join(os.path.dirname(DB), 'add_model_showcase_masters.backup.js
 REGION = 1
 MASTERS = [
     # class, name, guild, x, y, z, heading
-    ('DOL.GS.MasterOfForms', 'Master of Forms', 'Body Models', 528351, 358290, 8320, 0),
-    ('DOL.GS.MasterOfGear', 'Master of Gear', 'Weapon and Armor Models', 528551, 358290, 8320, 0),
+    ('DOL.GS.MasterOfForms', 'Master of Forms', 'Body Models', 529290, 359042, 8320, 3072),
+    ('DOL.GS.MasterOfGear', 'Master of Gear', 'Weapon and Armor Models', 529290, 358842, 8320, 3072),
 ]
 
 

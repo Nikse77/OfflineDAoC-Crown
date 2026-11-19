@@ -30,10 +30,23 @@ namespace DOL.GS
                 return false;
 
             TurnTo(player, 500);
-            SendReply(player, "I can give a weapon or a shield the look of another of its kind... free of charge.\n" +
-                              "Hand me the weapon or shield from your backpack and I will show you the looks I know.");
+            SendReply(player, Greeting);
             return true;
         }
+
+        /// <summary>What the master says first.</summary>
+        protected virtual string Greeting =>
+            "I can give a weapon or a shield the look of another of its kind... free of charge.\n" +
+            "Hand me the weapon or shield from your backpack and I will show you the looks I know.";
+
+        /// <summary>What the master calls the thing it works on, in its replies.</summary>
+        protected virtual string Noun => "weapon";
+
+        /// <summary>Whether the master works on this item at all.</summary>
+        protected virtual bool CanReskin(DbInventoryItem item) => WeaponReskinCatalog.IsReskinnable(item.Object_Type);
+
+        /// <summary>What the master says to an item it does not work on.</summary>
+        protected virtual string RefusalText => "I only work on weapons and shields.";
 
         public override bool ReceiveItem(GameLiving source, DbInventoryItem item)
         {
@@ -46,9 +59,9 @@ namespace DOL.GS
                 return false;
             }
 
-            if (!WeaponReskinCatalog.IsReskinnable(item.Object_Type))
+            if (!CanReskin(item))
             {
-                SendReply(player, "I only work on weapons and shields.");
+                SendReply(player, RefusalText);
                 return false;
             }
 
@@ -75,7 +88,7 @@ namespace DOL.GS
             DbInventoryItem item = player.TempProperties.GetProperty<DbInventoryItem>(TempItem);
             if (item == null)
             {
-                SendReply(player, "Hand me a weapon first.");
+                SendReply(player, $"Hand me a {Noun} first.");
                 return false;
             }
 
@@ -93,7 +106,7 @@ namespace DOL.GS
             if (text == "cancel")
             {
                 Forget(player);
-                SendReply(player, "As you wish. Hand me a weapon whenever you like.");
+                SendReply(player, $"As you wish. Hand me a {Noun} whenever you like.");
                 return true;
             }
 
@@ -134,7 +147,8 @@ namespace DOL.GS
         private static bool IsInBackpack(DbInventoryItem item) =>
             item.SlotPosition >= (int)eInventorySlot.FirstBackpack && item.SlotPosition <= (int)eInventorySlot.LastBackpack;
 
-        private static IReadOnlyList<WeaponReskinCatalog.Look> LooksFor(DbInventoryItem item)
+        /// <summary>The looks this item can take, as numbered in the menu.</summary>
+        protected virtual IReadOnlyList<WeaponReskinCatalog.Look> LooksFor(DbInventoryItem item)
         {
             var kind = WeaponReskinCatalog.KindOf(item.Object_Type, item.Item_Type, item.Hand, item.Type_Damage);
             IReadOnlyList<WeaponReskinCatalog.Candidate> candidates = Kinds.GetOrAdd(kind, key =>
@@ -150,12 +164,15 @@ namespace DOL.GS
             return WeaponReskinCatalog.Looks(candidates, item.Model);
         }
 
+        /// <summary>What the master says when an item has no look to change to.</summary>
+        protected virtual string NoLooksText => "I know no other look for this kind of weapon or shield.";
+
         private void ShowPage(GamePlayer player, DbInventoryItem item, int page)
         {
             IReadOnlyList<WeaponReskinCatalog.Look> looks = LooksFor(item);
             if (looks.Count == 0)
             {
-                SendReply(player, "I know no other look for this kind of weapon or shield.");
+                SendReply(player, NoLooksText);
                 return;
             }
 
@@ -180,7 +197,7 @@ namespace DOL.GS
         private void Preview(GamePlayer player, DbInventoryItem item)
         {
             var display = new DisplayModel(player, item);
-            if (display.PlaceBeside(this))
+            if (display.PlaceBeside(this) && GlobalConstants.IsWeapon(item.Object_Type))
                 display.ShowDrawn(item);
         }
 
@@ -189,7 +206,7 @@ namespace DOL.GS
             if (item.OwnerID != player.InternalID || !IsInBackpack(item) || player.Inventory.GetItem((eInventorySlot)item.SlotPosition) != item)
             {
                 Forget(player);
-                SendReply(player, "That weapon is no longer in your backpack. Please start over.");
+                SendReply(player, $"That {Noun} is no longer in your backpack. Please start over.");
                 return false;
             }
 
@@ -207,14 +224,14 @@ namespace DOL.GS
                 // Put the original back; nothing is lost.
                 player.Inventory.AddItem((eInventorySlot)slot, item);
                 Forget(player);
-                SendReply(player, "I could not put the weapon back in your backpack. Please make some room and start over.");
+                SendReply(player, $"I could not put the {Noun} back in your backpack. Please make some room and start over.");
                 return false;
             }
 
             player.Out.SendInventoryItemsUpdate(new[] { changed });
             player.SaveIntoDatabase();
             Forget(player);
-            SendReply(player, "It is done. Your weapon has its new look.");
+            SendReply(player, $"It is done. Your {Noun} has its new look.");
             return true;
         }
 

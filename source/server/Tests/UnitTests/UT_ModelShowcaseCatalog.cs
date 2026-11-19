@@ -43,12 +43,40 @@ namespace DOL.UnitTests
         [Test]
         public void BodiesCarryHowManyMobsAndTemplatesUseThem()
         {
-            var entries = ModelShowcaseCatalog.BodyEntries(
-                new[] { new ModelShowcaseCatalog.Body(9, "Briton Male Merchant 2", "5", false), new ModelShowcaseCatalog.Body(8, "Briton Male Merchant 1", "5", false) },
-                new Dictionary<int, int> { [9] = 77 });
+            var bodies = Enumerable.Range(1, ModelShowcaseCatalog.SmallestBodyGroup)
+                .Select(i => new ModelShowcaseCatalog.Body(i + 10, "Briton Male Merchant " + (11 - i), "5", false)).ToList();
+            var entries = ModelShowcaseCatalog.BodyEntries(bodies, new Dictionary<int, int> { [19] = 77 });
 
-            Assert.That(entries.Select(entry => (entry.Model, entry.Used)), Is.EqualTo(new[] { (8, 0), (9, 77) }), "ordered by name, unused ones show 0");
+            Assert.That(entries.First().Used, Is.EqualTo(0), "ordered by name, unused ones show 0");
+            Assert.That(entries.Single(entry => entry.Model == 19).Used, Is.EqualTo(77));
             Assert.That(entries.All(entry => entry.Group == "briton"));
+        }
+
+        [Test]
+        public void RacesWithFewBodiesShareTheOtherGroup()
+        {
+            var bodies = Enumerable.Range(1, ModelShowcaseCatalog.SmallestBodyGroup)
+                .Select(i => new ModelShowcaseCatalog.Body(i, "Briton Guard " + i, "5", false))
+                .Append(new ModelShowcaseCatalog.Body(50, "Zombie Walker", "6", false))
+                .Append(new ModelShowcaseCatalog.Body(51, "Vendo Man", "7", false));
+
+            var groups = ModelShowcaseCatalog.Groups(ModelShowcaseCatalog.BodyEntries(bodies, new Dictionary<int, int>()));
+
+            Assert.That(groups.Select(group => (group.Group, group.Count)),
+                Is.EqualTo(new[] { ("briton", ModelShowcaseCatalog.SmallestBodyGroup), (ModelShowcaseCatalog.OtherBodies, 2) }));
+        }
+
+        [Test]
+        public void TheGroupListOfTheRealBodiesFitsOnePopup()
+        {
+            var entries = ModelShowcaseCatalog.BodyEntries(
+                ModelShowcaseCatalog.ParseBodies(ModelShowcaseCatalog.ReadResource(ModelShowcaseCatalog.BodiesResource)), new Dictionary<int, int>());
+            var groups = ModelShowcaseCatalog.Groups(entries);
+
+            // The popup also carries a header and a footer, so the lines of the groups get the same budget as a page.
+            int length = groups.Sum(group => $"[{group.Group}] {group.Count} ({group.Unused} not used)\n".Length);
+            Assert.That(length, Is.LessThan(ModelShowcaseCatalog.PageCharacters),
+                "an oversized popup is discarded by the server (it was 74 groups, 2,188 bytes)");
         }
 
         [Test]

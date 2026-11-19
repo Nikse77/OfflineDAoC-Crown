@@ -63,6 +63,7 @@
         <EmbeddedResource Include=".\bots\autonomous\data\darkness_falls_raid_event_mobs.json" />
         <EmbeddedResource Include=".\bots\autonomous\data\darkness_falls_navigation_proofs.json" />
         <EmbeddedResource Include=".\scripts\customnpc\data\model_showcase_*.csv" />
+        <EmbeddedResource Include=".\scripts\customnpc\data\armory_reskin_looks.csv" />
         <TranslationFiles Include=".\language\**\*.txt" />
         <APIDocs Include=".\API\docs\*" />
         <Content Include="API\docs\index.css" />
