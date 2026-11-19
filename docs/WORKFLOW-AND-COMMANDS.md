@@ -26,7 +26,7 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   2. **A check or an investigation is read-only.** When asked "controlla i log" / "come sta andando" / "controlla che..." you report
      what you found, the cause and a proposal, and you change nothing until the owner says "fix it". (Changes the owner explicitly
      asked for are made at once.)
-  3. **No backup copies when installing** `GameServer.dll` / `.pdb` ("non servono a niente"). Verify the hash after copying.
+  3. **No backup copies when installing** `GameServer.dll` / `.pdb` ("non servono a niente"). Verify the hash after copying. A change in `source/server/CoreDatabase` (a table column) also needs `CoreDatabase.dll` copied to the same three folders: compare every `*.dll` of `source/server/build/Tests/Release/lib` with the installed one before copying (2026-11-19).
      Install only in the dedicated folder `playable\` of this project (2026-11-05), never in the old `playable-v0.37c-classic`.
   4. **This project takes nothing more from the original project** (see section 4.4): no merges, no cherry-picks, no world updates.
   5. **Be honest in reports:** say which results are automated tests and which were seen in the game. Say what you did not check.
