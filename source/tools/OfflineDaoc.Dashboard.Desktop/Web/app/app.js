@@ -142,6 +142,7 @@ const TABS = [
   { id: 'maps', title: 'MAPS', render: renderMaps },
   { id: 'events', title: 'REALM EVENTS', render: renderEvents },
   { id: 'records', title: 'REALM RECORDS', render: renderRecords },
+  { id: 'wanted', title: 'WANTED', render: renderWanted },
   { id: 'options', title: 'OPTIONS', render: renderOptions },
   { id: 'goals', title: 'BOT GOALS', render: renderGoals },
   { id: 'exchange', title: 'REALM EXCHANGE', render: renderExchange },
@@ -295,6 +296,21 @@ async function renderFrontiers() {
       { label: 'CLASS', get: l => l.className }, { label: 'LVL', get: l => l.level, sort: l => l.level },
       { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
     ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, 'Nobody has earned any realm points yet.'));
+}
+
+/* ---------- wanted ---------- */
+
+async function renderWanted() {
+  const wanted = await call('/wanted');
+  return el('div', null,
+    el('h2', null, 'MOST WANTED'),
+    wanted.length ? table([
+      { label: '#', get: w => w.position, sort: w => w.position }, { label: 'NAME', get: w => w.name },
+      { label: 'REALM', get: w => w.realm, cls: w => realmClass(w.realm) + '-t' }, { label: 'TYPE', get: w => w.kind },
+      { label: 'CLASS', get: w => w.className }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak },
+      { label: 'BOUNTY POINTS', get: w => w.bountyPoints.toLocaleString(), sort: w => w.bountyPoints },
+      { label: 'STATE', get: w => w.state }, { label: 'ZONE', get: w => w.zone },
+    ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, 'Nobody is on a streak of 2 deathblows or more.'));
 }
 
 /* ---------- events ---------- */

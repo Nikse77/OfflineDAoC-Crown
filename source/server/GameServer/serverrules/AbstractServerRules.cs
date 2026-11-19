@@ -1037,6 +1037,7 @@ namespace DOL.GS.ServerRules
             // /spawn companions never satisfy this eligibility check.
             if (AutonomousBotRealmPointRewards.IsEligibleVictim(killedNpc))
             {
+                BountyHunt.OnKilled(killedNpc, killer);
                 AutonomousBotRealmPointRewards.Award((GameBot)killedNpc, killer);
                 return;
             }
@@ -1914,6 +1915,7 @@ namespace DOL.GS.ServerRules
             killedPlayer.Statistics.AddToDeaths();
             killedPlayer.LastDeathRealmPoints = 0; // Reset first in case this is a PvE death for example.
             AutonomousBotRealmPointRewards.PayGamebotsForPlayerKill(killedPlayer);
+            BountyHunt.OnKilled(killedPlayer, killer);
 
             ProcessXpGainers(killedPlayer,
                 out double totalDamage,
@@ -2034,7 +2036,6 @@ namespace DOL.GS.ServerRules
             isWorthAnything = killedPlayer.DeathTime + Properties.RP_WORTH_SECONDS <= killedPlayer.PlayedTime;
             double damagePercent = CalculateDamagePercent();
             int baseRpReward;
-            int baseBpReward;
             long baseXpReward;
             long baseMoneyReward;
             int realmPointsEarned = 0;
@@ -2042,15 +2043,13 @@ namespace DOL.GS.ServerRules
             if (isWorthAnything)
             {
                 // Players don't drop bags of money, it's immediately split and awarded.
-                CalculateRewardsModifiedByGroup(entityCountTotalDamagePair, out baseRpReward, out baseBpReward, out baseXpReward, out baseMoneyReward);
+                CalculateRewardsModifiedByGroup(entityCountTotalDamagePair, out baseRpReward, out baseXpReward, out baseMoneyReward);
 
                 baseRpReward = Math.Min(baseRpReward, CalculateRpCap());
-                baseBpReward = Math.Min(baseBpReward, CalculateBpCap());
                 baseXpReward = Math.Min(baseXpReward, CalculateXpCap());
                 baseMoneyReward = Math.Min(baseMoneyReward, CalculateMoneyCap());
 
                 RewardRealmPoints(out realmPointsEarned);
-                RewardBountyPoints();
                 RewardExperience();
                 RewardMoney();
             }
@@ -2074,23 +2073,17 @@ namespace DOL.GS.ServerRules
                 return damagePercent;
             }
 
-            void CalculateRewardsModifiedByGroup(EntityCountTotalDamagePair entityCountTotalDamagePair, out int baseRpReward, out int baseBpReward, out long baseXpReward, out long baseMoneyReward)
+            void CalculateRewardsModifiedByGroup(EntityCountTotalDamagePair entityCountTotalDamagePair, out int baseRpReward, out long baseXpReward, out long baseMoneyReward)
             {
                 int entityCount = entityCountTotalDamagePair.Count;
                 baseXpReward = killedPlayer.ExperienceValue / entityCount;
                 baseRpReward = killedPlayer.RealmPointsValue / entityCount;
-                baseBpReward = (!Properties.ALLOW_BPS_IN_BGS && killedPlayer.CurrentZone.IsBG ? 0 : killedPlayer.BountyPointsValue) / entityCount;
                 baseMoneyReward = killedPlayer.MoneyValue / entityCount;
             }
 
             int CalculateRpCap()
             {
                 return playerToAward.RealmPointsValue * 2;
-            }
-
-            int CalculateBpCap()
-            {
-                return playerToAward.BountyPointsValue * 2;
             }
 
             long CalculateXpCap()
@@ -2125,26 +2118,6 @@ namespace DOL.GS.ServerRules
                         return 0;
 
                     return (int) (realmPoints * (value.Count - 1) * 0.125);
-                }
-            }
-
-            void RewardBountyPoints()
-            {
-                int bountyPoints = (int) (baseBpReward * damagePercent);
-                bountyPoints += CalculateOutpostBonus();
-
-                if (bountyPoints > 0)
-                    playerToAward.GainBountyPoints(bountyPoints);
-
-                int CalculateOutpostBonus()
-                {
-                    if (KeepBonusMgr.RealmHasBonus(eKeepBonusType.Bounty_Points_5, playerToAward.Realm))
-                        return (int) (bountyPoints / 100.0 * 5);
-
-                    if (KeepBonusMgr.RealmHasBonus(eKeepBonusType.Bounty_Points_3, playerToAward.Realm))
-                        return (int) (bountyPoints / 100.0 * 3);
-
-                    return 0;
                 }
             }
 

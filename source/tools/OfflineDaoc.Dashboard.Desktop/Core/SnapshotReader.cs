@@ -167,13 +167,14 @@ internal sealed class SnapshotReader
 
         List<KeepRow> keeps = ReadKeeps(connection);
         List<LeaderRow> leaders = ReadRealmPointLeaders(connection);
+        List<WantedRow> wanted = ReadWanted(connection, liveSnapshot);
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
-            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints);
+            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted);
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */
@@ -237,6 +238,59 @@ internal sealed class SnapshotReader
             .Take(20)
             .Select(candidate => new LeaderRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
                 candidate.Level, Text.RealmRankName(Text.RealmLevelFor(candidate.Points)), candidate.Points))
+            .ToList();
+    }
+
+    private const int WantedListSize = 10;
+
+    /// <summary>
+    /// The ten most wanted: level 50 players and gamebots on a streak of at least <see cref="BountyHunt.StreakThatMakesWanted"/>
+    /// deathblows since their last death, by what they are worth (a player who is offline stays on the list).
+    /// </summary>
+    private static List<WantedRow> ReadWanted(SQLiteConnection connection, LiveBotSnapshot? live)
+    {
+        var candidates = new List<(string Name, string Realm, string Kind, string ClassName, int Streak, long Value, string State, string Zone)>();
+        if (Sql.TableExists(connection, "DOLCharacters") && Sql.ColumnExists(connection, "DOLCharacters", "KillStreak"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, Class, Level, KillStreak, Region FROM DOLCharacters WHERE Level = @level AND KillStreak >= @streak";
+            command.Parameters.AddWithValue("@level", BountyHunt.RequiredLevel);
+            command.Parameters.AddWithValue("@streak", BountyHunt.StreakThatMakesWanted);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string name = reader.GetString(0);
+                LivePlayerStatus? online = live?.Players?.FirstOrDefault(player => string.Equals(player.Name, name, StringComparison.OrdinalIgnoreCase));
+                int region = online?.RegionId ?? reader.GetInt32(5);
+                string zone = region switch { 1 => "Albion frontier", 100 => "Midgard frontier", 200 => "Hibernia frontier", _ => $"Region {region}" };
+                int streak = reader.GetInt32(4);
+                candidates.Add((name, Text.RealmName(reader.GetInt32(1)), "Player", Text.ClassInfo(reader.GetInt32(2)).Name, streak,
+                    BountyHunt.ValueOf(reader.GetInt32(3), streak), online != null ? "Online" : "Offline", zone));
+            }
+        }
+
+        if (Sql.TableExists(connection, "offline_world_bots") && Sql.ColumnExists(connection, "offline_world_bots", "KillStreak"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, ClassId, Level, KillStreak, IsOnline, COALESCE(ZoneName, '—') FROM offline_world_bots " +
+                                  "WHERE IsRetired = 0 AND Level = @level AND KillStreak >= @streak";
+            command.Parameters.AddWithValue("@level", BountyHunt.RequiredLevel);
+            command.Parameters.AddWithValue("@streak", BountyHunt.StreakThatMakesWanted);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                int streak = reader.GetInt32(4);
+                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot", Text.ClassInfo(reader.GetInt32(2)).Name, streak,
+                    BountyHunt.ValueOf(reader.GetInt32(3), streak), reader.GetBoolean(5) ? "Online" : "Offline", reader.GetString(6)));
+            }
+        }
+
+        int position = 0;
+        return candidates.OrderByDescending(candidate => candidate.Value).ThenByDescending(candidate => candidate.Streak)
+            .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(WantedListSize)
+            .Select(candidate => new WantedRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
+                candidate.Streak, candidate.Value, candidate.State, candidate.Zone))
             .ToList();
     }
 

@@ -132,6 +132,13 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Leader" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
+  /wanted:
+    get:
+      tags: [RvR]
+      summary: The ten most wanted (level 50 players and gamebots on a streak of at least 2 deathblows), by bounty points
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Wanted" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
   /maps:
     get:
       tags: [Maps]
@@ -652,6 +659,18 @@ components:
         level: { type: integer }
         realmRank: { type: string }
         realmPoints: { type: integer, format: int64 }
+    Wanted:
+      type: object
+      properties:
+        position: { type: integer }
+        name: { type: string }
+        realm: { type: string }
+        kind: { type: string, enum: [Player, Bot] }
+        className: { type: string }
+        streak: { type: integer, description: Deathblows since the last death }
+        bountyPoints: { type: integer, format: int64, description: What the one who kills it earns }
+        state: { type: string, enum: [Online, Offline] }
+        zone: { type: string }
     Listing:
       type: object
       properties:

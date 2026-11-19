@@ -12590,6 +12590,17 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>The bounty streak: valid deathblows since the last death (see <see cref="BountyHunt"/>); saved with the character.</summary>
+        public int KillStreak
+        {
+            get => DBCharacter != null ? DBCharacter.KillStreak : 0;
+            set
+            {
+                if (DBCharacter != null)
+                    DBCharacter.KillStreak = value;
+            }
+        }
+
         public virtual int KillsAlbionDeathBlows
         {
             get => DBCharacter != null ? DBCharacter.KillsAlbionDeathBlows : 0;

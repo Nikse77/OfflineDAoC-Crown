@@ -1304,12 +1304,6 @@ namespace DOL.GS.ServerProperties
 		public static bool ALLOW_ALL_REALMS_DF;
 
 		/// <summary>
-		/// Allow Bounty Points to be gained in Battlegrounds
-		/// </summary>
-		[ServerProperty("pvp", "allow_bps_in_bgs", "Allow bounty points to be gained in battlegrounds", false)]
-		public static bool ALLOW_BPS_IN_BGS;
-
-		/// <summary>
 		/// This if the server battleground zones are open to players
 		/// </summary>
 		[ServerProperty("pvp", "bg_zones_open", "Can the players teleport to battleground", true)]

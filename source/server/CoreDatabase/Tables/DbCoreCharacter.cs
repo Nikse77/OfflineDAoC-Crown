@@ -1908,6 +1908,18 @@ namespace DOL.Database
 			set { m_deathsPvP = value; Dirty = true; }
 		}
 
+		private int m_killStreak;
+
+		/// <summary>
+		/// Owner 2026-11-19: deathblows on enemy level 50 characters since the last death (the bounty streak)
+		/// </summary>
+		[DataElement(AllowDbNull = false)]
+		public int KillStreak
+		{
+			get { return m_killStreak; }
+			set { m_killStreak = value; Dirty = true; }
+		}
+
 		private int m_killsLegion;
 		private int m_killsEpicBoss;
 

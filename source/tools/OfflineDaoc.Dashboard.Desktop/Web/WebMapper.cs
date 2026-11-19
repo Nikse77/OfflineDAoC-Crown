@@ -57,6 +57,9 @@ internal static class WebMapper
     public static LeaderDto Leader(LeaderRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Level,
         item.RealmRank, item.RealmPoints);
 
+    public static WantedDto Wanted(WantedRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Streak,
+        item.Value, item.State, item.Zone);
+
     public static ListingDto Listing(AuctionRow item) => new(item.ItemName, item.Seller, item.ItemLevel, item.Quantity, item.CurrentBid,
         item.Buyout, item.BuyoutCopper, item.Expires, item.State);
 
