@@ -64,7 +64,10 @@ KINDS = {
     'cspear': (23, TWO, 1, (3,)), 'scythe': (26, TWO, 1, (2,)), 'spear': (14, TWO, 1, (3,)),
     'crossbow': (10, RANGED, 1, (3,)), 'longbow': (9, RANGED, 1, (3,)), 'composite': (15, RANGED, 1, (3,)), 'recurve': (18, RANGED, 1, (3,)),
     'instrument': (45, TWO, 1, (0,)), 'leftaxe': (17, LEFT, 2, (2,)),
+    # Midgard has no two-handed specialization: its two-handed swords, axes and hammers are the Sword, Axe and Hammer ones with Item_Type 12.
+    'sword2h': (11, TWO, 1, (2,)), 'axe2h': (13, TWO, 1, (2,)), 'hammer2h': (12, TWO, 1, (1,)),
 }
+TWO_HANDED_OF = {'sword': 'sword2h', 'axe': 'axe2h', 'hammer': 'hammer2h'}  # right-hand kind -> its two-handed kind (a class that has the first has the second)
 LEFT_OF = {'crush': (2, 1), 'slash': (3, 2), 'thrust': (4, 3), 'blades': (19, 2), 'blunt': (20, 1), 'piercing': (21, 3), 'h2h': (25, 2)}
 RIGHT_KINDS = ['crush', 'slash', 'thrust', 'flex', 'axe', 'hammer', 'sword', 'blades', 'blunt', 'piercing', 'h2h']
 TWO_KINDS = ['2h', 'polearm', 'staff', 'large', 'cspear', 'scythe', 'spear']
@@ -199,6 +202,9 @@ def item_plans(name, class_id, realm, stats, kinds, shield):
     for kind in TWO_KINDS + RANGED_KINDS:
         if kind in kinds:
             plans.append((f'bp_{low}_{kind}', kind, KINDS[kind], bonus_list(26, right_extra)))
+    for kind, two in TWO_HANDED_OF.items():
+        if kind in kinds:
+            plans.append((f'bp_{low}_{kind}_2h', two, KINDS[two], bonus_list(26, right_extra)))
     if 'instrument' in kinds:
         plans.append((f'bp_{low}_instrument', 'instrument', KINDS['instrument'], bonus_list(26, right_extra)))
     if shield == 3:
@@ -215,6 +221,8 @@ SHIELD_SPEED = {2: 30, 3: 35}  # by size: medium 3.0, large 3.5 (owner 2026-11-1
 # A speed the owner asked for, in tenths of a second, by (object type, item type); the item of that speed (or the nearest) is taken.
 WANTED_SPEED = {(3, RIGHT): 33, (4, RIGHT): 32}  # slashing one-handed 3.3, thrusting 3.2 (owner 2026-11-19)
 WANTED_SPEED.update({(11, RIGHT): 32, (13, RIGHT): 34, (12, RIGHT): 33})  # Midgard sword 3.2, axe 3.4, hammer 3.3 (owner 2026-11-19)
+# Midgard two-handed sword, axe and hammer: 4.3 like the Albion two-handed (the owner gave no figure for them; the fastest of the kind is 4.2)
+WANTED_SPEED.update({(11, TWO): 43, (13, TWO): 43, (12, TWO): 43})
 WANTED_SPEED.update({(24, RIGHT): 32, (19, RIGHT): 31, (20, RIGHT): 34})  # flexible 3.2, Hibernia blades 3.1, blunt 3.4 (owner 2026-11-19)
 # Two-handed weapons, staffs and bows (owner 2026-11-19): two-handed 4.3, polearm 4.8, large weapons 5.0, Celtic spear 4.5, spear 4.0,
 # scythe 3.9, staff 3.0, longbow 5.0, composite bow 4.4, recurve bow 4.2. The crossbow keeps the speed of its item.
