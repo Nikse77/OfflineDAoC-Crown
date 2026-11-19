@@ -479,9 +479,12 @@ namespace DOL.GS
 				} // foreach
 		}
 
+		/// <summary>The items this player is offered; a subclass may offer each player a list of their own.</summary>
+		protected virtual MerchantTradeItems ItemsFor(GamePlayer player) => m_tradeItems;
+
 		public override void SendMerchantWindow(GamePlayer player)
 		{
-			player.Out.SendMerchantWindow(m_tradeItems, eMerchantWindowType.Bp);
+			player.Out.SendMerchantWindow(ItemsFor(player), eMerchantWindowType.Bp);
 		}
 
 		/// <summary>
@@ -516,7 +519,7 @@ namespace DOL.GS
 			int pagenumber = item_slot / MerchantTradeItems.MAX_ITEM_IN_TRADEWINDOWS;
 			int slotnumber = item_slot % MerchantTradeItems.MAX_ITEM_IN_TRADEWINDOWS;
 
-			DbItemTemplate template = this.TradeItems.GetItem(pagenumber, (eMerchantWindowSlot)slotnumber);
+			DbItemTemplate template = ItemsFor(player)?.GetItem(pagenumber, (eMerchantWindowSlot)slotnumber);
 			if (template == null) return;
 
 			//Calculate the amout of items
