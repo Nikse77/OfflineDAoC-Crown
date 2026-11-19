@@ -40,16 +40,61 @@ public static class AutonomousRendezvousNavigation
         Zone zone,
         Vector3 center,
         Vector3 desired,
-        out Vector3 slot)
+        out Vector3 slot) =>
+        TryResolveFormationSlot(nav, zone, center, desired, out slot, out _);
+
+    /// <summary>
+    /// Same as above, and <paramref name="failure"/> says which of the checks refused the slot (2026-11-19 log: 51 failed slot
+    /// builds in 3 hours, always a different member, and nothing said whether it was the ground, the 48 units, the height or the corridor).
+    /// </summary>
+    public static bool TryResolveFormationSlot(
+        IPathfindingMgr nav,
+        Zone zone,
+        Vector3 center,
+        Vector3 desired,
+        out Vector3 slot,
+        out string failure)
     {
         slot = default;
+        failure = string.Empty;
         if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+        {
+            failure = "no navmesh in the zone";
             return false;
+        }
 
         Vector3? moved = AutonomousNavigationSurface.MoveAlongGround(nav, zone, center, desired);
-        if (!moved.HasValue || Vector2.Distance(new(moved.Value.X, moved.Value.Y), new(desired.X, desired.Y)) > 48 ||
-            MathF.Abs(moved.Value.Z - center.Z) > 160 || !ConnectedBothWays(nav, zone, center, moved.Value))
+        if (!moved.HasValue)
+        {
+            failure = "no ground between the center and the slot";
             return false;
+        }
+
+        float off = Vector2.Distance(new(moved.Value.X, moved.Value.Y), new(desired.X, desired.Y));
+        if (off > 48)
+        {
+            failure = $"the ground ends {(int)off} units from the slot";
+            return false;
+        }
+
+        float dz = moved.Value.Z - center.Z;
+        if (MathF.Abs(dz) > 160)
+        {
+            failure = $"the slot is {(int)dz} units from the height of the center";
+            return false;
+        }
+
+        if (!AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, center, moved.Value))
+        {
+            failure = "no corridor from the center to the slot";
+            return false;
+        }
+
+        if (!AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, moved.Value, center))
+        {
+            failure = "no corridor from the slot to the center";
+            return false;
+        }
 
         slot = moved.Value;
         return true;

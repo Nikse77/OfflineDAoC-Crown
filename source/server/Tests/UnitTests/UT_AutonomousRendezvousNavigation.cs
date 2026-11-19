@@ -78,4 +78,32 @@ public class UT_AutonomousRendezvousNavigation
 
         Assert.That(AutonomousRendezvousNavigation.CanReachFrom(nav, TestZone, member, slot), Is.False);
     }
+
+    [Test]
+    public void AFormationSlotThatFailsSaysWhichCheckRefusedIt()
+    {
+        Vector3 center = new(1000, 1000, 0), desired = new(1088, 1000, 0);
+
+        Assert.That(AutonomousRendezvousNavigation.TryResolveFormationSlot(new Mesh { Available = false }, TestZone, center, desired, out _, out string noMesh), Is.False);
+        Assert.That(noMesh, Is.EqualTo("no navmesh in the zone"));
+
+        Assert.That(AutonomousRendezvousNavigation.TryResolveFormationSlot(new Mesh(), null, center, desired, out _, out string noZone), Is.False);
+        Assert.That(noZone, Is.EqualTo("no navmesh in the zone"));
+
+        // A provider that cannot walk along the ground (not the local one) finds no ground between the center and the slot.
+        Assert.That(AutonomousRendezvousNavigation.TryResolveFormationSlot(new Mesh(), TestZone, center, desired, out _, out string noGround), Is.False);
+        Assert.That(noGround, Is.EqualTo("no ground between the center and the slot"));
+    }
+
+    [Test]
+    public void TheShortFormOfTheSlotResolverAnswersAsTheLongOneDoes()
+    {
+        Vector3 center = new(1000, 1000, 0), desired = new(1088, 1000, 0);
+        var nav = new Mesh();
+
+        bool shortForm = AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, TestZone, center, desired, out Vector3 slotShort);
+        bool longForm = AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, TestZone, center, desired, out Vector3 slotLong, out _);
+
+        Assert.That((shortForm, slotShort), Is.EqualTo((longForm, slotLong)));
+    }
 }

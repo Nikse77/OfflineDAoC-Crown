@@ -179,23 +179,9 @@ namespace DOL.GS
 
         private void Preview(GamePlayer player, DbInventoryItem item)
         {
-            var display = new DisplayModel(player, item)
-            {
-                X = X + 50,
-                Y = Y,
-                Z = Z,
-                Heading = Heading,
-                CurrentRegion = CurrentRegion,
-            };
-            if (!display.AddToWorld())
-                return;
-
-            // A weapon is shown drawn and in combat (owner 2026-11-15).
-            display.SwitchWeapon(item.Hand == 1 ? eActiveWeaponSlot.TwoHanded : item.Item_Type == Slot.RANGED ? eActiveWeaponSlot.Distance : eActiveWeaponSlot.Standard);
-            display.TargetObject = display;
-            display.attackComponent.AttackState = true;
-            player.Out.SendLivingEquipmentUpdate(display);
-            ClientService.UpdateNpcForPlayer(player, display);
+            var display = new DisplayModel(player, item);
+            if (display.PlaceBeside(this))
+                display.ShowDrawn(item);
         }
 
         private bool Apply(GamePlayer player, DbInventoryItem item, int model)

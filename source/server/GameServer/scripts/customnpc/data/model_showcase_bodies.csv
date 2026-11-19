@@ -1,0 +1,1032 @@
+id;name;nif;fem
+3;Vendo Man;290;0
+4;Stag Man;291;0
+5;Briton Female Merchant 1;209;1
+6;Briton Female Merchant 2;209;1
+7;Briton Female Merchant 3;209;1
+8;Briton Male Merchant 1;206;0
+9;Briton Male Merchant 2;206;0
+10;Briton Male Merchant 3;206;0
+12;Mini Vendo Man Form;290;0
+13;Lurikeen Stag Man;291;0
+14;Briton Male;206;0
+19;Female briton bandit caster;273;0
+27;Highlander Guard;210;0
+28;Briton Guard;206;0
+32;Briton Male;206;0
+33;Briton Male;206;0
+34;Briton Male;206;0
+35;Briton Female;209;1
+36;Briton Female;209;1
+37;Briton Female;209;1
+38;Briton Female;209;1
+39;High Male;210;0
+40;High Male;210;0
+41;High Male;210;0
+42;High Male;210;0
+43;High Female;211;1
+44;High Female;211;1
+45;High Female;211;1
+46;High Female;211;1
+48;Saracen Male;213;0
+49;Saracen Male;213;0
+50;Saracen Male;213;0
+51;Saracen Male;213;0
+52;Saracen Female;214;1
+53;Saracen Female;214;1
+54;Saracen Female;214;1
+55;Saracen Female;214;1
+61;Avalonian Male;217;0
+62;Avalonian Male;217;0
+63;Avalonian Male;217;0
+64;Avalonian Male;217;0
+65;Avalonian Female;218;1
+66;Avalonian Female;218;1
+67;Avalonian Female;218;1
+68;Avalonian Female;218;1
+73;Saracen Guard;213;0
+74;Avalonian Guard;217;0
+75;High Female Merchant 1;211;1
+76;High Female Merchant 2;211;1
+77;High Female Merchant 3;211;1
+78;High Male Merchant 1;210;0
+79;High Male Merchant 2;210;0
+80;High Male Merchant 3;210;0
+81;Saracen Female Merchant 1;214;1
+82;Saracen Female Merchant 2;214;1
+83;Saracen Female Merchant 3;214;1
+84;Saracen Male Merchant 1;213;0
+85;Saracen Male Merchant 2;213;0
+86;Saracen Male Merchant 3;213;0
+87;Av Female Merchant 1;218;1
+88;av Female Merchant 2;218;1
+89;av Female Merchant 3;218;1
+90;av Male Merchant 1;217;0
+91;av Male Merchant 2;217;0
+92;Av Male Merchant 3;217;0
+95;Goblin Shaman;215;0
+106;Roman Dead;224;0
+107;Robed Roman Dead;225;0
+108;Grungy Roman Dead;224;0
+109;Robed Grungy Roman Dead;225;0
+137;Troll Male;237;0
+138;Troll Male 2;237;0
+139;Troll Male 3;237;0
+140;Troll Male 4;237;0
+141;Troll Male 5;237;0
+142;Troll Male 6;237;0
+143;Troll Male 7;237;0
+144;Troll Male 8;237;0
+145;Troll Female;238;0
+146;Troll Female 2;238;0
+147;Troll Female 3;238;0
+148;Troll Female 4;238;0
+149;Troll Female 5;238;0
+150;Troll Female 6;238;0
+151;Troll Female 7;238;0
+152;Troll Female 8;238;0
+153;Norse Male;239;0
+154;Norse Male 2;239;0
+155;Norse Male 3;239;0
+156;Norse Male 4;239;0
+157;Norse Male 5;239;0
+158;Norse Male 6;239;0
+159;Norse Male 7;239;0
+160;Norse Male 8;239;0
+161;Norse Female 1;240;1
+162;Norse Female 2;240;1
+163;Norse Female 3;240;1
+164;Norse Female 4;240;1
+165;Norse Female 5;240;1
+166;Norse Female 6;240;1
+167;Norse Female 7;240;1
+168;Norse Female 8;240;1
+169;Kobold Male 1;241;0
+170;Kobold Male 2;241;0
+171;Kobold Male 3;241;0
+172;Kobold Male 4;241;0
+173;Kobold Male 5;241;0
+174;Kobold Male 6;241;0
+175;Kobold Male 7;241;0
+176;Kobold Male 8;241;0
+177;Kobold Female 1;242;1
+178;Kobold Female 2;242;1
+179;Kobold Female 3;242;1
+180;Kobold Female 4;242;1
+181;Kobold Female 5;242;1
+182;Kobold Female 6;242;1
+183;Kobold Female 7;242;1
+184;Kobold Female 8;242;1
+185;Dwarf Male 1;243;0
+186;Dwarf Male 2;243;0
+187;Dwarf Male 3;243;0
+188;Dwarf Male 4;243;0
+189;Dwarf Male 5;243;0
+190;Dwarf Male 6;243;0
+191;Dwarf Male 7;243;0
+192;Dwarf Male 8;243;0
+193;Dwarf Female 1;244;1
+194;Dwarf Female 2;244;1
+195;Dwarf Female 3;244;1
+196;Dwarf Female 4;244;1
+197;Dwarf Female 5;244;1
+198;Dwarf Female 6;244;1
+199;Dwarf Female 7;244;1
+200;Dwarf Female 8;244;1
+201;Troll Male shop 1;237;0
+202;Troll Male shop 2;237;0
+203;Troll Male shop 3;237;0
+204;Troll Male shop 4;237;0
+205;Troll Male shop 5;237;0
+206;Troll Fem Shop 1;238;1
+207;Troll Female shop 1;238;1
+208;Troll Female shop 2;238;1
+209;Troll Female shop 3;238;1
+210;Troll Female shop 4;238;1
+211;Troll Female shop 5;238;1
+212;Norse Male shop 2;239;0
+213;Norse Male shop 3;239;0
+214;Norse Male shop 4;239;0
+215;Norse Male shop 5;239;0
+216;Norse Female shop 1;240;1
+217;Norse Female shop 2;240;1
+218;Norse Female shop 3;240;1
+219;Norse Female shop 4;240;1
+220;Norse Female shop 5;240;1
+221;Kobold Male shop 1;241;0
+222;Kobold Male shop 2;241;0
+223;Kobold Male shop 3;241;0
+224;Kobold Male shop 4;241;0
+225;Kobold Male shop 5;241;0
+226;Kobold Female shop 1;242;1
+227;Kobold Female shop 2;242;1
+228;Kobold Female shop 3;242;1
+229;Kobold Female shop 4;242;1
+230;Kobold Female shop 5;242;1
+231;Dwarf Male shop 1;243;0
+232;Dwarf Male shop 2;243;0
+233;Dwarf Male shop 3;243;0
+234;Dwarf Male shop 4;243;0
+235;Dwarf Male shop 5;243;0
+236;Dwarf Female shop 1;244;1
+237;Dwarf Female shop 2;244;1
+238;Dwarf Female shop 3;244;1
+239;Dwarf Female shop 4;244;1
+240;Dwarf Female shop 5;244;1
+248;Goblin 2 Shaman;246;0
+252;Hobgoblin Shaman;247;0
+254;Briton Male;206;0
+255;Briton Male;206;0
+256;Briton Male;206;0
+257;Briton Male;206;0
+258;Briton Female;209;1
+259;Briton Female;209;1
+260;Briton Female;209;1
+261;Briton Female;209;1
+262;High Male;210;0
+263;High Male;210;0
+264;High Male;210;0
+265;High Male;210;0
+266;High Female;211;1
+267;High Female;211;1
+268;High Female;211;1
+269;High Female;211;1
+270;Saracen Male;213;0
+271;Saracen Male;213;0
+272;Saracen Male;213;0
+273;Saracen Male;213;0
+274;Saracen Female;214;1
+275;Saracen Female;214;1
+276;Saracen Female;214;1
+277;Saracen Female;214;1
+278;Avalonian Male;217;0
+279;Avalonian Male;217;0
+280;Avalonian Male;217;0
+281;Avalonian Male;217;0
+282;Avalonian Female;218;1
+283;Avalonian Female;218;1
+284;Avalonian Female;218;1
+285;Avalonian Female;218;1
+286;Firbolg Male 1;254;0
+287;Firbolg Male 2;254;0
+288;Firbolg Male 3;254;0
+289;Firbolg Male 4;254;0
+290;Firbolg Male 5;254;0
+291;Firbolg Male 6;254;0
+292;Firbolg Male 7;254;0
+293;Firbolg Male 8;254;0
+294;Firbolg Female 1;255;1
+295;Firbolg Female 2;255;1
+296;Firbolg Female 3;255;1
+297;Firbolg Female 4;255;1
+298;Firbolg Female 5;255;1
+299;Firbolg Female 6;255;1
+300;Firbolg Female 7;255;1
+301;Firbolg Female 8;255;1
+302;Celt Male 1;250;0
+303;Celt Male 2;250;0
+304;Celt Male 3;250;0
+305;Celt Male 4;250;0
+306;Celt Male 5;250;0
+307;Celt Male 6;250;0
+308;Celt Male 7;250;0
+309;Celt Male 8;250;0
+310;Celt Female 1;251;1
+311;Celt Female 2;251;1
+312;Celt Female 3;251;1
+313;Celt Female 4;251;1
+314;Celt Female 5;251;1
+315;Celt Female 6;251;1
+316;Celt Female 7;251;1
+317;Celt Female 8;251;1
+318;Lurikeen Male 1;256;0
+319;Lurikeen Male 2;256;0
+320;Lurikeen Male 3;256;0
+321;Lurikeen Male 4;256;0
+322;Lurikeen Male 5;256;0
+323;Lurikeen Male 6;256;0
+324;Lurikeen Male 7;256;0
+325;Lurikeen Male 8;256;0
+326;Lurikeen Female 1;257;1
+327;Lurikeen Female 2;257;1
+328;Lurikeen Female 3;257;1
+329;Lurikeen Female 4;257;1
+330;Lurikeen Female 5;257;1
+331;Lurikeen Female 6;257;1
+332;Lurikeen Female 7;257;1
+333;Lurikeen Female 8;257;1
+334;Elf Male 1;252;0
+335;Elf Male 2;252;0
+336;Elf Male 3;252;0
+337;Elf Male 4;252;0
+338;Elf Male 5;252;0
+339;Elf Male 6;252;0
+340;Elf Male 7;252;0
+341;Elf Male 8;252;0
+342;Elf Female;253;1
+343;Elf Female 2;253;1
+344;Elf Female 3;253;1
+345;Elf Female 4;253;1
+346;Elf Female 5;253;1
+347;Elf Female 6;253;1
+348;Elf Female 7;253;1
+349;Elf Female 8;253;1
+350;Firbolg Male shop1;254;0
+351;Firbolg Maleshop 2;254;0
+352;Firbolg Maleshop 3;254;0
+353;Firbolg Maleshop 4;254;0
+354;Firbolg Maleshop 5;254;0
+355;Firbolg female shop 1;255;1
+356;Firbolg female shop 2;255;1
+357;Firbolg female shop 3;255;1
+358;Firbolg female shop 4;255;1
+359;Firbolg female shop 5;255;1
+360;Celt male shop1;250;0
+361;Celt male shop 2;250;0
+362;Celt male shop 3;250;0
+363;Celt male shop 4;250;0
+364;Celt male shop 5;250;0
+365;Celt female shop 1;251;1
+366;Celt female shop 2;251;1
+367;Celt female shop 3;251;1
+368;Celt female shop 4;251;1
+369;Celt female shop 5;251;1
+370;Lurikeen male shop 1;256;0
+371;Lurikeen male shop 2;256;0
+372;Lurikeen male shop 3;256;0
+373;Lurikeen male shop 4;256;0
+374;Lurikeen male shop 5;256;0
+375;Lurikeen Female Shop 1;257;1
+376;Lurikeen Female Shop 2;257;1
+377;Lurikeen Female Shop 3;257;1
+378;Lurikeen Female Shop 4;257;1
+379;Lurikeen Female Shop 5;257;1
+380;Elf Male Shop 1;252;0
+381;Elf male shop 2;252;0
+382;Elf male shop3;252;0
+383;Elf male shop 4;252;0
+384;Elf male shop 5;252;0
+385;Elf female shop 1;253;1
+386;Elf female shop 2;253;1
+387;Elf female shop 3;253;1
+388;Elf female shop 4;253;1
+389;Elf female shop 5;253;1
+390;Celt male shop 2;250;0
+394;vendo shaman;248;0
+397;werewolf shaman;249;0
+442;Norse undead Male;268;0
+443;Norse undead Female;272;0
+444;Troll undead Male;278;0
+445;Hibernian undead female;280;0
+446;Hibernian undead male;279;0
+451;Avalonian undead female;282;0
+452;avalonian undead male;281;0
+467;Briton undead male;268;0
+468;Briton undead female;272;0
+471;Briton Male;206;0
+472;Briton Male;206;0
+473;Briton Male;206;0
+474;Briton Male;206;0
+475;Briton Female;209;1
+476;Briton Female;209;1
+477;Briton Female;209;1
+478;Briton Female;209;1
+479;Saracen Male;213;0
+480;Saracen Male;213;0
+481;Saracen Male;213;0
+482;Saracen Male;213;0
+483;Saracen Female;214;1
+484;Saracen Female;214;1
+485;Saracen Female;214;1
+486;Saracen Female;214;1
+487;High Male;210;0
+488;High Male;210;0
+489;High Male;210;0
+490;High Male;210;0
+491;High Female;211;1
+492;High Female;211;1
+493;High Female;211;1
+494;High Female;211;1
+495;Avalonian Male;217;0
+496;Avalonian Male;217;0
+497;Avalonian Male;217;0
+498;Avalonian Male;217;0
+499;Avalonian Female;218;1
+500;Avalonian Female;218;1
+501;Avalonian Female;218;1
+502;Avalonian Female;218;1
+503;Norse Male;239;0
+504;norse male;239;0
+505;norse male;239;0
+506;norse male;239;0
+507;norse female 9;240;1
+508;norse female 10;240;1
+509;norse female 11;240;1
+510;norse female 12;240;1
+511;Troll Male 9;237;0
+512;Troll Male 10;237;0
+513;Troll Male 11;237;0
+514;Troll Male 12;237;0
+515;Troll Female 9;238;1
+516;Troll Female 10;238;1
+517;Troll Female 11;238;1
+518;Troll Female 12;238;1
+519;Dwarf Male 9;243;0
+520;Dwarf Male 10;243;0
+521;Dwarf Male 11;243;0
+522;Dwarf Male 12;243;0
+523;Dwarf Female 9;244;0
+524;Dwarf Female 10;244;1
+525;Dwarf Female 11;244;1
+526;Dwarf Female 12;244;1
+527;Kobold Male 9;241;0
+528;Kobold Male 10;241;0
+529;Kobold Male 11;241;0
+530;Kobold Male 12;241;0
+531;Kobold Female 9;242;1
+532;Kobold Female 10;242;1
+533;Kobold Female 11;242;1
+534;Kobold Female 12;242;1
+535;Celt Male 9;250;0
+536;Celt Male 10;250;0
+537;Celt Male 11;250;0
+538;Celt Male 12;250;0
+539;Celt Female 9;251;1
+540;Celt Female 10;251;1
+541;Celt Female 11;251;1
+542;Celt Female 12;251;1
+543;Lurikeen Male 9;256;0
+544;Lurikeen Male 10;256;0
+545;Lurikeen Male 11;256;0
+546;Lurikeen Male 12;256;0
+547;Lurikeen Female 9;257;1
+548;Lurikeen Female 10;257;1
+549;Lurikeen Female 11;257;1
+550;Lurikeen Female 12;257;1
+551;Firbolg Male;254;0
+552;Firbolg Male;254;0
+553;Firbolg Male;254;0
+554;Firbolg Male;254;0
+555;Firbolg Female;255;1
+556;Firbolg Female;255;1
+557;Firbolg Female;255;1
+558;Firbolg Female;255;1
+559;Elf Male;252;0
+560;Elf Male;252;0
+561;Elf Male;252;0
+562;Elf Male;252;0
+563;Elf Female;253;1
+564;Elf Female;253;1
+565;Elf Female;253;1
+566;Elf Female;253;1
+582;Vendo Man;290;0
+583;Stag Man;291;0
+589;Cave Goblin Shaman;246;0
+621;Svartalf Male;306;0
+622;Svartalf fe-Male;311;0
+624;Scaley Werewolf Shaman - Revamped;249;0
+645;Demon Svartalf Male;306;0
+646;demon Svartalf fe-Male;311;0
+674;Human Diseased 1(Low);268;0
+675;Human Diseased 2(Low);269;0
+676;Human Diseased 3(High);270;0
+677;Human Diseased 4(High);271;0
+680;Zombie Male Firby;325;0
+681;Zombie Female Firby;326;0
+682;Zombie Kobold Female;327;0
+683;Zombie Kobold Male;328;0
+684;Praying Mantis (Normal);329;0
+685;Praying Mantis (Green);329;0
+686;Praying Mantis (Red);329;0
+700;Sylvan Male 1;346;0
+701;Sylvan Male 2;346;0
+702;Sylvan Male 3;346;0
+703;Sylvan Male 4;346;0
+704;Sylvan Male 5;346;0
+705;Sylvan Male 6;346;0
+706;Sylvan Male 7;346;0
+707;Sylvan Male 8;346;0
+708;Sylvan Female 1;347;1
+709;Sylvan Female 2;347;1
+710;Sylvan Female 3;347;1
+711;Sylvan Female 4;347;1
+712;Sylvan Female 5;347;1
+713;Sylvan Female 6;347;1
+714;Sylvan Female 7;347;1
+715;Sylvan Female 8;347;1
+716;Inconnu Male 1;348;0
+717;Inconnu Male 2;348;0
+718;Inconnu Male 3;348;0
+719;Inconnu Male 4;348;0
+720;Inconnu Male 5;348;0
+721;Inconnu Male 6;348;0
+722;Inconnu Male 7;348;0
+723;Inconnu Male 8;348;0
+724;Inconnu Female 1;349;1
+725;Inconnu Female 2;349;1
+726;Inconnu Female 3;349;1
+727;Inconnu Female 4;349;1
+728;Inconnu Female 5;349;1
+729;Inconnu Female 6;349;1
+730;Inconnu Female 7;349;1
+731;Inconnu Female 8;349;1
+732;Sylvan Shopkeeper Male 1;346;0
+733;Sylvan Shopkeeper Male 2;346;0
+734;Sylvan Shopkeeper Male 3;346;0
+735;Sylvan Shopkeeper Male 4;346;0
+736;Sylvan Shopkeeper Male 5;346;0
+737;Sylvan  ShopkeeperMale 6;346;0
+738;Sylvan Shopkeeper Male 7;346;0
+739;Sylvan Shopkeeper Male 8;346;0
+740;Sylvan  ShopkeeperFemale 1;347;1
+741;Sylvan  ShopkeeperFemale 2;347;1
+742;Sylvan  ShopkeeperFemale 3;347;1
+743;Sylvan Shopkeeper Female 4;347;1
+744;Sylvan Shopkeeper Female 5;347;1
+745;Sylvan Shopkeeper Female 6;347;1
+746;Sylvan  ShopkeeperFemale 7;347;1
+747;Sylvan  ShopkeeperFemale 8;347;1
+748;Inconnu  ShopkeeperMale 1;348;0
+749;Inconnu  ShopkeeperMale 2;348;0
+750;Inconnu  ShopkeeperMale 3;348;0
+751;Inconnu  ShopkeeperMale 4;348;0
+752;Inconnu  ShopkeeperMale 5;348;0
+753;Inconnu  ShopkeeperMale 6;348;0
+754;Inconnu  ShopkeeperMale 7;348;0
+755;Inconnu  ShopkeeperMale 8;348;0
+756;Inconnu Shopkeeper Female 1;349;1
+757;Inconnu Shopkeeper Female 2;349;1
+758;Inconnu Shopkeeper Female 3;349;1
+759;Inconnu Shopkeeper Female 4;349;1
+760;Inconnu Shopkeeper Female 5;349;1
+761;Inconnu Shopkeeper Female 6;349;1
+762;Inconnu Shopkeeper Female 7;349;1
+763;Inconnu Shopkeeper Female 8;349;1
+773;Valkyn Male 1;351;0
+774;Valkyn Male 2;351;0
+775;Valkyn Male 3;351;0
+776;Valkyn Male 4;351;0
+777;Valkyn Male 5;351;0
+778;Valkyn Male 6;351;0
+779;Valkyn Male 7;351;0
+780;Valkyn Male 8;351;0
+781;Valkyn Female 1;352;1
+782;Valkyn Female 2;352;1
+783;Valkyn Female 3;352;1
+784;Valkyn Female 4;352;1
+785;Valkyn Female 5;352;1
+786;Valkyn Female 6;352;1
+787;Valkyn Female 7;352;1
+788;Valkyn Female 8;352;1
+789;Valkyn Shopkeeper Male 1;351;0
+790;Valkyn Shopkeeper Male 2;351;0
+791;Valkyn Shopkeeper Male 3;351;0
+792;Valkyn Shopkeeper Male 4;351;0
+793;Valkyn Shopkeeper Male 5;351;0
+794;Valkyn Shopkeeper Male 6;351;0
+795;Valkyn Shopkeeper Male 7;351;0
+796;Valkyn Shopkeeper Male 8;351;0
+797;Valkyn Shopkeeper Female 1;352;1
+798;Valkyn Shopkeeper Female 2;352;1
+799;Valkyn Shopkeeper Female 3;352;1
+800;Valkyn Shopkeeper Female 4;352;1
+801;Valkyn Shopkeeper Female 5;352;1
+802;Valkyn Shopkeeper Female 6;352;1
+803;Valkyn Shopkeeper Female 7;352;1
+804;Valkyn Shopkeeper Female 8;352;1
+805;Inconnu Male9;348;0
+806;Inconnu Male10;348;0
+807;Inconnu Male11;348;0
+808;Inconnu Male12;348;0
+809;Inconnu Female 9;349;1
+810;Inconnu Female 10;349;1
+811;Inconnu Female 11;349;1
+812;Inconnu Female 12;349;1
+816;Manta;356;0
+822;Necromancer Shade;369;0
+832;Valkyn Male 9;351;0
+833;Valkyn Male 10;351;0
+834;Valkyn Male 11;351;0
+835;Valkyn Male 12;351;0
+836;Valkyn Female 9;352;1
+837;Valkyn Female 9;352;1
+838;Valkyn Female 11;352;1
+839;Valkyn Female 12;352;1
+840;Morvalt Lord Male;351;0
+841;Morvalt Lord Female;352;0
+847;Clock Work Human;377;0
+849;Sylvan Male 9;346;0
+850;Sylvan Male 10;346;0
+851;Sylvan Male 11;346;0
+852;Sylvan Male 12;346;0
+853;Sylvan Female 9;347;1
+854;Sylvan Female 10;347;1
+855;Sylvan Female 11;347;1
+856;Sylvan Female 12;347;1
+859;Lurikeen Stag Man;291;0
+864;Sea Elf female;385;0
+865;Wood Elf female;385;0
+866;Sea Elf male;384;0
+867;Wood Elf male;384;0
+868;Morvalt Male Peon Leather;387;0
+869;Morvalt Female Peon Leather;386;0
+870;Morvalt Male Peon Studded;387;0
+871;Morvalt Female Peon Studded;386;0
+872;Morvalt Male Peon Chain;387;0
+873;Morvalt Female Peon Chain;386;0
+874;Morvalt Male Peon Rags;387;0
+875;Morvalt Female Peon Rags;386;0
+889;Sylvan Shade Male;346;0
+890;Sylvan Shade Female;347;0
+893;Griffman;394;0
+952;Bone Dancer Commander;419;0
+954;Albion Old Man;420;0
+955;Albion Old Woman;421;1
+956;Hibernian Old Man;422;0
+957;Hibernian Old Woman;423;1
+958;Norse Old Man;424;0
+959;Norse Old Woman;425;1
+960;Albion Old Man;420;0
+961;Albion Old Woman;421;1
+962;Hibernian Old Man;422;0
+963;Hibernian Old Woman;423;1
+964;Norse Old Man;424;0
+965;Norse Old Woman;425;1
+1008;Half Ogre Male 1;449;0
+1009;Half Ogre Male 2;449;0
+1010;Half Ogre Male 3;449;0
+1011;Half Ogre Male 4;449;0
+1012;Half Ogre Male 5;449;0
+1013;Half Ogre Male 6;449;0
+1014;Half Ogre Male 7;449;0
+1015;Half Ogre Male 8;449;0
+1016;Half Ogre Male 9;449;0
+1017;Half Ogre Male 10;449;0
+1018;Half Ogre Male 11;449;0
+1019;Half Ogre Male 12;449;0
+1020;Half Ogre Female 1;450;1
+1021;Half Ogre Female 2;450;1
+1022;Half Ogre Female 3;450;1
+1023;Half Ogre Female 4;450;1
+1024;Half Ogre Female 5;450;1
+1025;Half Ogre Female 6;450;1
+1026;Half Ogre Female 7;450;1
+1027;Half Ogre Female 8;450;1
+1028;Half Ogre Female 9;450;1
+1029;Half Ogre Female 10;450;1
+1030;Half Ogre Female 11;450;1
+1031;Half Ogre Female 12;450;1
+1051;Frostalf Male 1;464;0
+1052;Frostalf Male 2;464;0
+1053;Frostalf Male 3;464;0
+1054;Frostalf Male 4;464;0
+1055;Frostalf Male 5;464;0
+1056;Frostalf Male 6;464;0
+1057;Frostalf Male 7;464;0
+1058;Frostalf Male 8;464;0
+1059;Frostalf Male 9;464;0
+1060;Frostalf Male 10;464;0
+1061;Frostalf Male 11;464;0
+1062;Frostalf Male 12;464;0
+1063;Frostalf Female 1;465;1
+1064;Frostalf Female 2;465;1
+1065;Frostalf Female 3;465;1
+1066;Frostalf Female 4;465;1
+1067;Frostalf Female 5;465;1
+1068;Frostalf Female 6;465;1
+1069;Frostalf Female 7;465;1
+1070;Frostalf Female 8;465;1
+1071;Frostalf Female 9;465;1
+1072;Frostalf Female 10;465;1
+1073;Frostalf Female 11;465;1
+1074;Frostalf Female 12;465;1
+1075;Shar Male 1;490;0
+1076;Shar Male 2;490;0
+1077;Shar Male 3;490;0
+1078;Shar Male 4;490;0
+1079;Shar Male 5;490;0
+1080;Shar Male 6;490;0
+1081;Shar Male 7;490;0
+1082;Shar Male 8;490;0
+1083;Shar Male 9;490;0
+1084;Shar Male 10;490;0
+1085;Shar Male 11;490;0
+1086;Shar Male 12;490;0
+1087;Shar Female 1;491;1
+1088;Shar Female 2;491;1
+1089;Shar Female 3;491;1
+1090;Shar Female 4;491;1
+1091;Shar Female 5;491;1
+1092;Shar Female 6;491;1
+1093;Shar Female 7;491;1
+1094;Shar Female 8;491;1
+1095;Shar Female 9;491;1
+1096;Shar Female 10;491;1
+1097;Shar Female 11;491;1
+1098;Shar Female 12;491;1
+1099;Half Ogre Merchant Male 1;449;0
+1100;Half Ogre Merchant Male 2;449;0
+1101;Half Ogre Merchant Male 3;449;0
+1102;Half Ogre Merchant Male 4;449;0
+1103;Half Ogre Merchant Male 5;449;0
+1104;Half Ogre Merchant Male 6;449;0
+1105;Half Ogre Merchant Male 7;449;0
+1106;Half Ogre Merchant Male 8;449;0
+1107;Half Ogre Merchant Male 9;449;0
+1108;Half Ogre Merchant Male 10;449;0
+1109;Half Ogre Merchant Male 11;449;0
+1110;Half Ogre Merchant Male 12;449;0
+1111;Half Ogre Merchant Female 1;450;1
+1112;Half Ogre Merchant Female 2;450;1
+1113;Half Ogre Merchant Female 3;450;1
+1114;Half Ogre Merchant Female 4;450;1
+1115;Half Ogre Merchant Female 5;450;1
+1116;Half Ogre Merchant Female 6;450;1
+1117;Half Ogre Merchant Female 7;450;1
+1118;Half Ogre Merchant Female 8;450;1
+1119;Half Ogre Merchant Female 9;450;1
+1120;Half Ogre Merchant Female 10;450;1
+1121;Half Ogre Merchant Female 11;450;1
+1122;Half Ogre Merchant Female 12;450;1
+1123;Frostalf Merchant Male 1;464;0
+1124;Frostalf Merchant Male 2;464;0
+1125;Frostalf Merchant Male 3;464;0
+1126;Frostalf Merchant Male 4;464;0
+1127;Frostalf Merchant Male 5;464;0
+1128;Frostalf Merchant Male 6;464;0
+1129;Frostalf Merchant Male 7;464;0
+1130;Frostalf Merchant Male 8;464;0
+1131;Frostalf Merchant Male 9;464;0
+1132;Frostalf Merchant Male 10;464;0
+1133;Frostalf Merchant Male 11;464;0
+1134;Frostalf Merchant Male 12;464;0
+1135;Frostalf Merchant Female 1;465;1
+1136;Frostalf Merchant Female 2;465;1
+1137;Frostalf Merchant Female 3;465;1
+1138;Frostalf Merchant Female 4;465;1
+1139;Frostalf Merchant Female 5;465;1
+1140;Frostalf Merchant Female 6;465;1
+1141;Frostalf Merchant Female 7;465;1
+1142;Frostalf Merchant Female 8;465;1
+1143;Frostalf Merchant Female 9;465;1
+1144;Frostalf Merchant Female 10;465;1
+1145;Frostalf Merchant Female 11;465;1
+1146;Frostalf Merchant Female 12;465;1
+1147;Shar Merchant Male 1;490;0
+1148;Shar Merchant Male 2;490;0
+1149;Shar Merchant Male 3;490;0
+1150;Shar Merchant Male 4;490;0
+1151;Shar Merchant Male 5;490;0
+1152;Shar Merchant Male 6;490;0
+1153;Shar Merchant Male 7;490;0
+1154;Shar Merchant Male 8;490;0
+1155;Shar Merchant Male 9;490;0
+1156;Shar Merchant Male 10;490;0
+1157;Shar Merchant Male 11;490;0
+1158;Shar Merchant Male 12;490;0
+1159;Shar Merchant Female 1;491;1
+1160;Shar Merchant Female 2;491;1
+1161;Shar Merchant Female 3;491;1
+1162;Shar Merchant Female 4;491;1
+1163;Shar Merchant Female 5;491;1
+1164;Shar Merchant Female 6;491;1
+1165;Shar Merchant Female 7;491;1
+1166;Shar Merchant Female 8;491;1
+1167;Shar Merchant Female 9;491;1
+1168;Shar Merchant Female 10;491;1
+1169;Shar Merchant Female 11;491;1
+1170;Shar Merchant Female 12;491;1
+1210;Undead Morvalt Male;387;0
+1211;Green Leafy Sylvan Shade Male;346;0
+1261;Salamander;502;0
+1264;Manticore;504;0
+1265;Briton Relic Guard;505;0
+1271;Hib Relic Guardian;513;0
+1277;Inconnu Male Mummy;348;0
+1278;Inconnu Female Mummy;349;1
+1279;Briton Male Mummy;206;0
+1280;Briton Female Mummy;209;1
+1281;High Male Mummy;210;0
+1282;High Female Mummy;211;1
+1283;Saracen Male Mummy;213;0
+1284;Saracen Female Mummy;214;1
+1285;Avalonian Male Mummy;217;0
+1286;Avalonian Female Mummy;218;1
+1287;Half Ogre Male Mummy;449;0
+1288;Half Ogre Female Mummy;450;1
+1289;Troll Male Mummy;237;0
+1290;Troll Female Mummy;238;1
+1291;Norse Male Mummy;239;0
+1292;Norse Female Mummy;240;1
+1293;Kobold Male Mummy;241;0
+1294;Kobold Female Mummy;242;1
+1295;Dwarf Male Mummy;243;0
+1296;Dwarf Female Mummy;244;1
+1297;Valkyn Male Mummy;351;0
+1298;Valkyn Female Mummy;352;1
+1299;Frostalf Male Mummy;464;0
+1300;Frostalf Female Mummy;465;1
+1301;Firbolg Male Mummy;254;0
+1302;Firbolg Female Mummy;255;1
+1303;Celt Male Mummy;250;0
+1304;Celt Female Mummy;251;1
+1305;Lurikeen Male Mummy;256;0
+1306;Lurikeen Female Mummy;257;1
+1307;Elf Male Mummy;252;0
+1308;Elf Female Mummy;253;1
+1309;Sylvan Male Mummy;346;0
+1310;Sylvan Female Mummy;347;1
+1311;Shar Male Mummy;490;1
+1312;Shar Female Mummy;491;1
+1313;Inconnu Male Stoned;348;0
+1314;Inconnu Female Stoned;349;1
+1315;Briton Male Stoned;206;0
+1316;Briton Female Stoned;209;1
+1317;High Male Stoned;210;0
+1318;High Female Stoned;211;1
+1319;Saracen Male Stoned;213;0
+1320;Saracen Female Stoned;214;1
+1321;Avalonian Male Stoned;217;0
+1322;Avalonian Female Stoned;218;1
+1323;Half Ogre Male Stoned;449;0
+1324;Half Ogre Female Stoned;450;1
+1325;Troll Male Stoned;237;0
+1326;Troll Female Stoned;238;1
+1327;Norse Male Stoned;239;0
+1328;Norse Female Stoned;240;1
+1329;Kobold Male Stoned;241;0
+1330;Kobold Female Stoned;242;1
+1331;Dwarf Male Stoned;243;0
+1332;Dwarf Female Stoned;244;1
+1333;Valkyn Male Stoned;351;0
+1334;Valkyn Female Stoned;352;1
+1335;Frostalf Male Stoned;464;0
+1336;Frostalf Female Stoned;465;1
+1337;Firbolg Male Stoned;254;0
+1338;Firbolg Female Stoned;255;1
+1339;Celt Male Stoned;250;0
+1340;Celt Female Stoned;251;1
+1341;Lurikeen Male Stoned;256;0
+1342;Lurikeen Female Stoned;257;1
+1343;Elf Male Stoned;252;0
+1344;Elf Female Stoned;253;1
+1345;Sylvan Male Stoned;346;0
+1346;Sylvan Female Stoned;347;1
+1347;Shar Male Stoned;490;1
+1348;Shar Female Stoned;491;1
+1372;Roman Dead;224;0
+1373;Robed Roman Dead;225;0
+1374;Grungy Roman Dead;224;0
+1375;Robed Grungy Roman Dead;225;0
+1563;Wounded High Male;528;0
+1670;NPC Necromancer Shade;369;0
+1687;Salamander;502;0
+1741;Crewman_Body;641;0
+1797;Blackmane Gnolls;630;0
+1798;Armored BlackMane Gnoll 1;631;0
+1799;Armored BlackMane Gnoll 2;631;0
+1800;Armored BlackMane Gnoll 3;631;0
+1801;Armored BlackMane Gnoll 4;631;0
+1802;Armored BlackMane Gnoll 5;631;0
+1803;Lost Gnoll BlackMane;630;0
+1804;Armored Lost BlackMane Gnoll 1;631;0
+1805;Armored Lost BlackMane Gnoll 2;631;0
+1806;Armored Lost BlackMane Gnoll 3;631;0
+1807;Armored Lost BlackMane Gnoll 4;631;0
+1808;Armored Lost BlackMane Gnoll 5;631;0
+1827;Inconnu Male Shade Monster;348;0
+1828;Inconnu Female Shade Monster;349;1
+1829;Briton Male Shade Monster;206;0
+1830;Briton Female Shade Monster;209;1
+1831;High Male Shade Monster;210;0
+1832;High Female Shade Monster;211;1
+1833;Saracen Male Shade Monster;213;0
+1834;Saracen Female Shade Monster;214;1
+1835;Avalonian Male Shade Monster;217;0
+1836;Avalonian Female Shade Monster;218;1
+1837;Half Ogre Male Shade Monster;449;0
+1838;Half Ogre Female Shade Monster;450;1
+1839;Troll Male Shade Monster;237;0
+1840;Troll Female Shade Monster;238;1
+1841;Norse Male Shade Monster;239;0
+1842;Norse Female Shade Monster;240;1
+1843;Kobold Male Shade Monster;241;0
+1844;Kobold Female Shade Monster;242;1
+1845;Dwarf Male Shade Monster;243;0
+1846;Dwarf Female Shade Monster;244;1
+1847;Valkyn Male Shade Monster;351;0
+1848;Valkyn Female Shade Monster;352;1
+1849;Frostalf Male Shade Monster;464;0
+1850;Frostalf Female Shade Monster;465;1
+1851;Firbolg Male Shade Monster;254;0
+1852;Firbolg Female Shade Monster;255;1
+1853;Celt Male Shade Monster;250;0
+1854;Celt Female Shade Monster;251;1
+1855;Lurikeen Male Shade Monster;256;0
+1856;Lurikeen Female Shade Monster;257;1
+1857;Elf Male Shade Monster;252;0
+1858;Elf Female Shade Monster;253;1
+1859;Sylvan Male Shade Monster;346;0
+1860;Sylvan Female Shade Monster;347;1
+1861;Shar Male Shade Monster;490;1
+1864;Glashtin Shaman;639;0
+1888;Celt Male Vampiir;250;0
+1889;Celt Female Vampiir;251;1
+1890;Lurikeen Male Vampiir;256;0
+1891;Lurikeen Female Vampiir;257;1
+1892;Shar Male Vampiir;490;1
+1893;Shar Female Vampiir;491;1
+1912;Dark Elf Male;663;0
+1913;Dark Elf Female;662;0
+1938;Brittle Guard;438;0
+1945;Tutorial Dead Half Ogre Male;686;0
+1946;Tutorial Dead Briton Male;688;0
+1947;Tutorial Dead Saracen Male;690;0
+1948;Tutorial Dead Norse Male;692;0
+1949;Tutorial Dead Troll Male;694;0
+1950;Tutorial Dead Dwarf Male;696;0
+1951;Tutorial Dead Frostalf Male;698;0
+1952;Tutorial Dead Celt Male;700;0
+1953;Tutorial Dead Firbolg Male;702;0
+1954;Tutorial Dead Elf Male;704;0
+1955;Tutorial Dead Shar Male;706;0
+1960;Briton Male Tutorial;206;0
+1961;Briton Female Tutorial;209;1
+1962;High Male Tutorial;210;0
+1963;High Female Tutorial;211;1
+1964;Saracen Male Tutorial;213;0
+1965;Saracen Female Tutorial;214;1
+1966;Inconnu Male Tutorial;348;0
+1967;Inconnu Female Tutorial;349;1
+1968;Half Ogre Male Tutorial;449;0
+1969;Half Ogre Female Tutorial;450;1
+1970;Troll Male Tutorial;237;0
+1971;Troll Female Tutorial;238;1
+1972;Norse Male Tutorial;239;0
+1973;Norse Female Tutorial;240;1
+1974;Kobold Male Tutorial;241;0
+1975;Kobold Female Tutorial;242;1
+1976;Dwarf Male Tutorial;243;0
+1977;Dwarf Female Tutorial;244;1
+1978;Valkyn Male Tutorial;351;0
+1979;Valkyn Female Tutorial;352;1
+1980;Frostalf Male Tutorial;464;0
+1981;Frostalf Female Tutorial;465;1
+1982;Firbolg Male Tutorial;254;0
+1983;Firbolg Female Tutorial;255;1
+1984;Celt Male Tutorial;250;0
+1985;Celt Female Tutorial;251;1
+1986;Lurikeen Male Tutorial;256;0
+1987;Lurikeen Female Tutorial;257;1
+1988;Elf Male Tutorial;252;0
+1989;Elf Female Tutorial;253;1
+1990;Sylvan Male Tutorial;346;0
+1991;Sylvan Female Tutorial;347;1
+1992;Shar Male Tutorial;490;0
+1993;Shar Female Tutorial;491;1
+1994;Celt Male Tutorial Vampiir;250;0
+1995;Celt Female Tutorial Vampiir;251;1
+1996;Lurikeen Male Tutorial Vampiir;256;0
+1997;Lurikeen Female Tutorial Vampiir;257;1
+1998;Shar Male Tutorial Vampiir;490;1
+1999;Shar Female Tutorial Vampiir;491;1
+2022;Avalonian Male;217;0
+2023;Avalonian Female;218;1
+2024;Tutorial Vendo Man;290;0
+2025;Tutorial Stag Man;291;0
+2032;Mini Vendo Man Form;290;0
+2045;Celt Male Vampiir (always flying);250;0
+2060;Dead Celt Female;251;1
+2061;Dead Briton Female;209;1
+2062;Dead Kobold Female;242;1
+2063;Dead Elf Female;253;1
+2064;Dead Norse Female;240;1
+2065;Dead High Female;211;1
+2066;Dead Avalonian Female;218;1
+2076;KneelingMale;206;0
+2077;KneelingFemale;209;1
+2078;Bri Male Vampiir;206;0
+2079;Briton Female Vampiir;209;1
+2080;High Male Vampiir;210;0
+2081;High Female Vampiir;211;1
+2082;Saracen Male Vampiir;213;0
+2083;Saracen Female Vampiir;214;1
+2084;Avalonian Male Vampiir;217;0
+2085;Avalonian Female Vampiir;218;1
+2086;Troll Male Vampiir;237;0
+2087;Troll Female Vampiir;238;1
+2088;Norse Male Vampiir;239;0
+2089;Norse Female Vampiir;240;1
+2090;Kobold Male Vampiir;241;0
+2091;Kobold Female Vampiir;242;1
+2092;Dwarf Male Vampiir;243;0
+2093;Dwarf Female Vampiir;244;1
+2094;Elf Male Vampiir;252;0
+2095;Elf Female Vampiir;253;1
+2096;Firbolg Male Vampiir;254;0
+2097;Firbolg Female Vampiir;255;1
+2098;Albion Old Man Vampiir;420;0
+2099;Albion Old Woman Vampiir;421;1
+2100;Hibernian Old Man Vampiir;422;0
+2101;Hibernian Old Woman Vampiir;423;1
+2102;Norse Old Man Vampiir;424;0
+2103;Norse Old Woman Vampiir;425;1
+2104;Albion Old Man Vampiir;420;0
+2105;Albion Old Woman Vampiir;421;1
+2106;Hibernian Old Man Vampiir;422;0
+2107;Hibernian Old Woman Vampiir;423;1
+2108;Norse Old Man Vampiir;424;0
+2109;Norse Old Woman Vampiir;425;1
+2110;Elf Male Pale Skin;252;0
+2111;Elf Female Pale Skin;253;1
+2119;Inquisitor Male;306;0
+2120;Inquisitor Female;311;0
+2133;Bri Male Vampiir (DR Fallback);317;0
+2136;DR Albion Peasant 1;792;0
+2137;DR Albion Peasant 2;792;0
+2138;DR Midgard Peasant 1;792;0
+2139;DR Midagard Peasant 1;792;0
+2144;DR Hib Peasant 1;799;0
+2145;DR Hib Peasant 2;799;0
+2166;Belials Children;815;0
+2169;DR Svartalf Female;314;0
+2170;DR Svartalf Female Blue;311;0
+2211;Male Infernalist;206;0
+2212;Female Infernalist;209;1
+2215;Valkyn Male Vampiir;351;0
+2216;Valkyn Female Vampiir;352;1
+2218;Frostalf Male Vampiir;464;0
+2219;Frostalf Female Vampiir;465;1
+2220;New Bone Dancer Commander;419;0
+2269;Goblin Construct Shaman;246;0
+2310;Troll Male Pale Skin;237;0
+2311;Troll Female Pale Skin;238;1
+2312;Norse Male Pale Skin;239;0
+2313;Norse Female Pale Skin;240;1
+2314;Kobold Male Pale Skin;241;0
+2315;Kobold Female Pale Skin;242;1
+2316;Dwarf Male Pale Skin;243;0
+2317;Dwarf Female Pale Skin;244;1
+2343;Dead Svartalf Male Shade Face Down;252;0
+2344;Dead Svartalf Female Shade Face Down;253;1
+2345;Dead Svartalf Male Shade Face up;252;0
+2364;Pict Female 1;211;1
+2365;Pict female 2;211;1
+2366;Pict Female 3;211;1
+2367;Snow Pict Female 1;211;1
+2368;Snow Pict Female 2;211;1
+2369;Snow Pict Female 3;211;1
+2370;Pict Male 1;210;0
+2371;Pict Male 2;210;0
+2372;Pict Male 3;210;0
+2373;Snow Pict Male 1;210;0
+2374;Snow Pict Male 1;210;0
+2375;Snow Pict Male 1;210;0
+2381;NecromancerPet;318;0
+2391;Scaley Werewolf Shaman;249;0
+2398;werewolf shaman;249;0
+2412;Goblin 2 Shaman;246;0
+2486;Inquisitor Male;306;0
+2487;Inquisitor Female;311;0
+2490;DR Svartalf Female;314;0
+2491;DR Svartalf Female Blue;311;0

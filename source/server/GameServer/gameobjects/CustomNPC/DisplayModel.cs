@@ -42,10 +42,49 @@ namespace DOL.GS
             this.Inventory = template.CloseTemplate();
         }
 
+        /// <summary>
+        /// Owner 2026-11-19: a plain body with nothing worn, for the Master of Forms to show a model id of the client's
+        /// monsters.csv. Like the reflection it is for its viewer only and goes after two minutes.
+        /// </summary>
+        public DisplayModel(GamePlayer viewer, ushort model, string name)
+        {
+            m_displayedPlayer = viewer;
+            Level = viewer.Level;
+            Realm = viewer.Realm;
+            Model = model;
+            Name = name;
+            MaxSpeedBase = 0;
+            GuildName = "A Model";
+            Size = 50;
+        }
+
         public override ABrain SetOwnBrain(ABrain brain)
         {
             // Every created NPC receives a default brain trough this method.
             return null;
+        }
+
+        /// <summary>The preview stands 50 units beside <paramref name="anchor"/>, looking the way it looks; false if the region refused it.</summary>
+        public bool PlaceBeside(GameNPC anchor)
+        {
+            X = anchor.X + 50;
+            Y = anchor.Y;
+            Z = anchor.Z;
+            Heading = anchor.Heading;
+            CurrentRegion = anchor.CurrentRegion;
+            return AddToWorld();
+        }
+
+        /// <summary>
+        /// A weapon is shown drawn and in combat (owner 2026-11-15); the viewer is sent the new equipment and the NPC again.
+        /// </summary>
+        public void ShowDrawn(DbInventoryItem item)
+        {
+            SwitchWeapon(item.Hand == 1 ? eActiveWeaponSlot.TwoHanded : item.Item_Type == Slot.RANGED ? eActiveWeaponSlot.Distance : eActiveWeaponSlot.Standard);
+            TargetObject = this;
+            attackComponent.AttackState = true;
+            m_displayedPlayer.Out.SendLivingEquipmentUpdate(this);
+            ClientService.UpdateNpcForPlayer(m_displayedPlayer, this);
         }
 
         public override bool Interact(GamePlayer player)
