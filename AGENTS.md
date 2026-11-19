@@ -69,6 +69,10 @@ In a playable folder:
   - `tools/pet-art` shows the pattern: byte copies of NIFs with same-length texture renames, and
     new catalog rows.
 - **Navigation:** don't rebuild or replace navmeshes globally to fix one route without evidence.
+- **Learn from tool and workflow failures.** When a tool, a command, an encoding or a way of working turns out wrong here (a failed
+  commit, a mangled edit, a shell quirk, a step done in the wrong order), say so, fix it, and write the lesson into your persistent
+  memory (Claude Code: the project's memory folder) the same day: what failed, why, and what to do instead. Update an existing note
+  instead of adding a duplicate. A lesson that stays in the conversation is lost at the next compaction and the mistake comes back.
 - **Be honest in reports.** Report automated tests separately from real in-game checks. Don't
   describe Darkness Falls raid AI, Legion or the hardest level 70+ encounters as implemented.
 - **Keep the old releases.** v0.3–v0.36c stay available as legacy releases, and their branches
