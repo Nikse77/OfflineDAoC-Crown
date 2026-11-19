@@ -201,14 +201,25 @@ def item_plans(name, class_id, realm, stats, kinds, shield):
             plans.append((f'bp_{low}_{kind}', kind, KINDS[kind], bonus_list(26, right_extra)))
     if 'instrument' in kinds:
         plans.append((f'bp_{low}_instrument', 'instrument', KINDS['instrument'], bonus_list(26, right_extra)))
-    if shield:
+    if shield == 3:
+        # A class that can use every shield is offered the medium and the large one (owner 2026-11-19).
+        plans.append((f'bp_{low}_shield_medium', 'shield medium', (42, LEFT, 2, (2,)), bonus_list(13, left_extra)))
+        plans.append((f'bp_{low}_shield_large', 'shield large', (42, LEFT, 2, (3,)), bonus_list(13, left_extra)))
+    elif shield:
         plans.append((f'bp_{low}_shield', f'shield {shield}', (42, LEFT, 2, (shield,)), bonus_list(13, left_extra)))
     return plans
 
 
 INSTRUMENT_OF_REALM = {1: 2, 3: 4}
+SHIELD_SPEED = {2: 30, 3: 35}  # by size: medium 3.0, large 3.5 (owner 2026-11-19); the small shield keeps the speed of its item
 # A speed the owner asked for, in tenths of a second, by (object type, item type); the item of that speed (or the nearest) is taken.
-WANTED_SPEED = {(3, RIGHT): 33}  # slashing one-handed: 3.3 (owner 2026-11-19)
+WANTED_SPEED = {(3, RIGHT): 33, (4, RIGHT): 32}  # slashing one-handed 3.3, thrusting 3.2 (owner 2026-11-19)
+WANTED_SPEED.update({(11, RIGHT): 32, (13, RIGHT): 34, (12, RIGHT): 33})  # Midgard sword 3.2, axe 3.4, hammer 3.3 (owner 2026-11-19)
+WANTED_SPEED.update({(24, RIGHT): 32, (19, RIGHT): 31, (20, RIGHT): 34})  # flexible 3.2, Hibernia blades 3.1, blunt 3.4 (owner 2026-11-19)
+# Two-handed weapons, staffs and bows (owner 2026-11-19): two-handed 4.3, polearm 4.8, large weapons 5.0, Celtic spear 4.5, spear 4.0,
+# scythe 3.9, staff 3.0, longbow 5.0, composite bow 4.4, recurve bow 4.2. The crossbow keeps the speed of its item.
+WANTED_SPEED.update({(6, TWO): 43, (7, TWO): 48, (22, TWO): 50, (23, TWO): 45, (14, TWO): 40, (26, TWO): 39, (8, TWO): 30,
+                     (9, RANGED): 50, (15, RANGED): 44, (18, RANGED): 42})
 for _left_object in (2, 3, 4, 17, 19, 20, 21, 25):
     WANTED_SPEED[(_left_object, LEFT)] = 30  # every left-hand weapon: 3.0 (owner 2026-11-19)
 FAST_SHARE = 0.25  # owner 2026-11-19: a medium speed that leans to the fastest: the speed a quarter of the items of the kind are as fast as
@@ -259,7 +270,7 @@ def build(con):
                 skipped.append((item_id, spec))
                 continue
             row = dict(zip(cols, base))
-            wanted = WANTED_SPEED.get((spec[0], spec[1]))
+            wanted = SHIELD_SPEED.get(spec[3][0]) if spec[0] == 42 else WANTED_SPEED.get((spec[0], spec[1]))
             if wanted is not None:
                 # The copy takes exactly the speed asked for, at the standard damage of a level 50 weapon.
                 row['SPD_ABS'] = wanted
