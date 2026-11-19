@@ -61,6 +61,14 @@ namespace DOL.UnitTests
         public void TheKeepBonusAddsAWholeNumberOfPoints(long value, bool five, bool three, long expected) =>
             Assert.That(BountyHunt.WithKeepBonus(value, five, three), Is.EqualTo(expected));
 
+        [TestCase(1, 0, true)]
+        [TestCase(5, 4, true)]
+        [TestCase(5, 5, false)]
+        [TestCase(3, 5, false)]
+        [TestCase(0, 0, false)]
+        public void OnlyALongerStreakIsANewRecord(int streak, int best, bool expected) =>
+            Assert.That(BountyHunt.IsNewRecord(streak, best), Is.EqualTo(expected));
+
         [Test]
         public void TheMostWantedAreTheMostValuableFirstThenTheLongestStreakThenByName()
         {

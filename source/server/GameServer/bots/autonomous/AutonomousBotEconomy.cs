@@ -1108,6 +1108,9 @@ public sealed class OfflineWorldBotRecord : DataObject
     /// <summary>Owner 2026-11-19: the bounty points the bot has earned and its streak of deathblows since its last death (<see cref="BountyHunt"/>).</summary>
     [DataElement(AllowDbNull = false)] public long BountyPoints { get; set; }
     [DataElement(AllowDbNull = false)] public int KillStreak { get; set; }
+    /// <summary>The longest streak the bot ever reached and when it first did (UTC, round-trip format).</summary>
+    [DataElement(AllowDbNull = false)] public int BestKillStreak { get; set; }
+    [DataElement(AllowDbNull = false)] public string BestKillStreakUtc { get; set; } = string.Empty;
     [DataElement(AllowDbNull = false)] public bool IsRetired { get; set; }
     [DataElement(AllowDbNull = false)] public string LastSavedUtc { get; set; } = string.Empty;
     [DataElement(AllowDbNull = false)] public int PersistedStateVersion { get; set; } = 1;

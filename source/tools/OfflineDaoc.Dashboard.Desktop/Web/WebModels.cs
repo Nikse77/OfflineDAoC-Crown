@@ -59,6 +59,10 @@ internal sealed record LeaderDto(int Position, string Name, string Realm, string
 internal sealed record WantedDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, long BountyPoints,
     string State, string Zone);
 
+/// <summary>One line of the historical ranking: the longest streak a player or bot ever reached and when it first did (local time).</summary>
+internal sealed record StreakRecordDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, string When,
+    string State);
+
 internal sealed record ListingDto(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid, string Buyout,
     long BuyoutCopper, string Expires, string Realm);
 

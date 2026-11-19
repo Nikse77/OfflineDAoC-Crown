@@ -54,6 +54,23 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>Keeps the streak if it is the longest the character ever had, with the moment it first was (the caller saves).</summary>
+        private static void NoteRecord(GameLiving living, int streak)
+        {
+            string now = DateTime.UtcNow.ToString("O");
+            switch (living)
+            {
+                case GamePlayer player when IsNewRecord(streak, player.BestKillStreak):
+                    player.BestKillStreak = streak;
+                    player.BestKillStreakUtc = now;
+                    break;
+                case GameBot { PersistentRecord: { } record } when IsNewRecord(streak, record.BestKillStreak):
+                    record.BestKillStreak = streak;
+                    record.BestKillStreakUtc = now;
+                    break;
+            }
+        }
+
         /// <summary>
         /// Called for the death of a player or of a persistent gamebot, whoever killed it. The victim's streak is read, then
         /// cleared; the killer, if it counts, is paid and its own streak grows.
@@ -68,6 +85,8 @@ namespace DOL.GS
             victim.TempProperties.SetProperty(LastDeathTickProperty, now);
 
             int streak = StreakOf(victim);
+            // A streak that ended with this death may not have been noted yet (one that was running before the records existed).
+            NoteRecord(victim, streak);
             SetStreak(victim, 0);
 
             GameLiving credited = AutonomousBotRealmPointRewards.ResolveRootRewardOwner(killer as GameLiving);
@@ -86,6 +105,7 @@ namespace DOL.GS
                     {
                         player.GainBountyPoints(value, false, false, true);
                         player.KillStreak++;
+                        NoteRecord(player, player.KillStreak);
                         player.Out.SendMessage(
                             $"{AutonomousNameMask.NameFor(player, victim, 0, true)} was worth {value} bounty points" +
                             (streak >= StreakThatRaisesTheValue ? $" (a streak of {streak} kills)." : "."),
@@ -95,6 +115,7 @@ namespace DOL.GS
                 case GameBot { PersistentRecord: { } record } bot:
                     record.BountyPoints += value;
                     record.KillStreak++;
+                    NoteRecord(bot, record.KillStreak);
                     bot.MarkAutonomousStateDirty();
                     AutonomousBotStatusPersistence.Queue(bot);
                     break;

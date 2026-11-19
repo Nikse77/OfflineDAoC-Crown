@@ -301,7 +301,7 @@ async function renderFrontiers() {
 /* ---------- wanted ---------- */
 
 async function renderWanted() {
-  const wanted = await call('/wanted');
+  const [wanted, records] = await Promise.all([call('/wanted'), call('/wanted/records')]);
   return el('div', null,
     el('h2', null, 'MOST WANTED'),
     wanted.length ? table([
@@ -310,7 +310,14 @@ async function renderWanted() {
       { label: 'CLASS', get: w => w.className }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak },
       { label: 'BOUNTY POINTS', get: w => w.bountyPoints.toLocaleString(), sort: w => w.bountyPoints },
       { label: 'STATE', get: w => w.state }, { label: 'ZONE', get: w => w.zone },
-    ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, 'Nobody is on a streak of 2 deathblows or more.'));
+    ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, 'Nobody is on a streak of 2 deathblows or more.'),
+    el('h2', null, 'STREAK RECORDS'),
+    records.length ? table([
+      { label: '#', get: r => r.position, sort: r => r.position }, { label: 'NAME', get: r => r.name },
+      { label: 'REALM', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'TYPE', get: r => r.kind },
+      { label: 'CLASS', get: r => r.className }, { label: 'STREAK', get: r => r.streak, sort: r => r.streak },
+      { label: 'FIRST REACHED', get: r => r.when }, { label: 'STATE', get: r => r.state },
+    ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, 'Nobody has reached a streak of 2 deathblows yet.'));
 }
 
 /* ---------- events ---------- */

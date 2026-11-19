@@ -20,6 +20,9 @@ namespace DOL.GS
         /// <summary>The value of a victim without a streak: 1 + level * 0.2, rounded down.</summary>
         public static int BaseValue(int level) => 1 + Math.Max(0, level) / 5;
 
+        /// <summary>Whether a streak beats the best one so far; a streak that only ties it leaves the date of the first time.</summary>
+        public static bool IsNewRecord(int streak, int best) => streak > best;
+
         /// <summary>What a victim of the level and the streak is worth in bounty points.</summary>
         public static long ValueOf(int level, int streak)
         {

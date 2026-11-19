@@ -192,7 +192,7 @@ public partial class MainWindow : Window
             ShowBattlegrounds(_rvrWorld?.Battlegrounds, _rvrServerRunning);
             ShowKeeps(snapshot.Keeps);
             ShowLeaders(snapshot.Leaders);
-            ShowWanted(snapshot.Wanted);
+            ShowWanted(snapshot.Wanted, snapshot.StreakRecords);
 
             bool snapshotStarting = snapshot.ServerState.Equals("Starting", StringComparison.OrdinalIgnoreCase);
             string displayedState = _server.Stopping ? "Stopping…" : snapshotStarting ? "Starting…" : snapshot.ServerState;

@@ -12601,6 +12601,27 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>The longest streak this character ever reached, and when it first did (UTC, round-trip format).</summary>
+        public int BestKillStreak
+        {
+            get => DBCharacter != null ? DBCharacter.BestKillStreak : 0;
+            set
+            {
+                if (DBCharacter != null)
+                    DBCharacter.BestKillStreak = value;
+            }
+        }
+
+        public string BestKillStreakUtc
+        {
+            get => DBCharacter != null ? DBCharacter.BestKillStreakUtc : string.Empty;
+            set
+            {
+                if (DBCharacter != null)
+                    DBCharacter.BestKillStreakUtc = value;
+            }
+        }
+
         public virtual int KillsAlbionDeathBlows
         {
             get => DBCharacter != null ? DBCharacter.KillsAlbionDeathBlows : 0;

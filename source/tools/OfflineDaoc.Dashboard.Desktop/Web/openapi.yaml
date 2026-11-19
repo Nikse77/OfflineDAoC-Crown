@@ -139,6 +139,13 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Wanted" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
+  /wanted/records:
+    get:
+      tags: [RvR]
+      summary: The ten longest streaks of deathblows ever reached by a player or a gamebot, with the time each first got there
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StreakRecord" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
   /maps:
     get:
       tags: [Maps]
@@ -671,6 +678,17 @@ components:
         bountyPoints: { type: integer, format: int64, description: What the one who kills it earns }
         state: { type: string, enum: [Online, Offline] }
         zone: { type: string }
+    StreakRecord:
+      type: object
+      properties:
+        position: { type: integer }
+        name: { type: string }
+        realm: { type: string }
+        kind: { type: string, enum: [Player, Bot] }
+        className: { type: string }
+        streak: { type: integer }
+        when: { type: string, description: When the streak was first reached, local time of the server PC }
+        state: { type: string, enum: [Online, Offline, Retired] }
     Listing:
       type: object
       properties:

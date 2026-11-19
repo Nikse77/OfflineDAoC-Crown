@@ -1920,6 +1920,29 @@ namespace DOL.Database
 			set { m_killStreak = value; Dirty = true; }
 		}
 
+		private int m_bestKillStreak;
+		private string m_bestKillStreakUtc = string.Empty;
+
+		/// <summary>
+		/// Owner 2026-11-19: the longest bounty streak this character ever reached (the historical ranking of the dashboards)
+		/// </summary>
+		[DataElement(AllowDbNull = false)]
+		public int BestKillStreak
+		{
+			get { return m_bestKillStreak; }
+			set { m_bestKillStreak = value; Dirty = true; }
+		}
+
+		/// <summary>
+		/// When the best streak was first reached, UTC, round-trip format
+		/// </summary>
+		[DataElement(AllowDbNull = false)]
+		public string BestKillStreakUtc
+		{
+			get { return m_bestKillStreakUtc; }
+			set { m_bestKillStreakUtc = value ?? string.Empty; Dirty = true; }
+		}
+
 		private int m_killsLegion;
 		private int m_killsEpicBoss;
 

@@ -168,13 +168,14 @@ internal sealed class SnapshotReader
         List<KeepRow> keeps = ReadKeeps(connection);
         List<LeaderRow> leaders = ReadRealmPointLeaders(connection);
         List<WantedRow> wanted = ReadWanted(connection, liveSnapshot);
+        List<StreakRecordRow> streakRecords = ReadStreakRecords(connection, liveSnapshot);
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
-            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted);
+            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords);
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */
@@ -293,6 +294,53 @@ internal sealed class SnapshotReader
                 candidate.Streak, candidate.Value, candidate.State, candidate.Zone))
             .ToList();
     }
+
+    /// <summary>
+    /// The ten longest streaks ever reached by a player or a gamebot (a retired bot stays), the one who got there first first on a tie.
+    /// </summary>
+    private static List<StreakRecordRow> ReadStreakRecords(SQLiteConnection connection, LiveBotSnapshot? live)
+    {
+        var candidates = new List<(string Name, string Realm, string Kind, string ClassName, int Streak, string WhenUtc, string State)>();
+        if (Sql.TableExists(connection, "DOLCharacters") && Sql.ColumnExists(connection, "DOLCharacters", "BestKillStreak"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, Class, BestKillStreak, BestKillStreakUtc FROM DOLCharacters WHERE BestKillStreak >= @streak";
+            command.Parameters.AddWithValue("@streak", BountyHunt.StreakThatMakesWanted);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                string name = reader.GetString(0);
+                bool online = live?.Players?.Any(player => string.Equals(player.Name, name, StringComparison.OrdinalIgnoreCase)) == true;
+                candidates.Add((name, Text.RealmName(reader.GetInt32(1)), "Player", Text.ClassInfo(reader.GetInt32(2)).Name, reader.GetInt32(3),
+                    reader.GetString(4), online ? "Online" : "Offline"));
+            }
+        }
+
+        if (Sql.TableExists(connection, "offline_world_bots") && Sql.ColumnExists(connection, "offline_world_bots", "BestKillStreak"))
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = "SELECT Name, Realm, ClassId, BestKillStreak, BestKillStreakUtc, IsOnline, IsRetired FROM offline_world_bots WHERE BestKillStreak >= @streak";
+            command.Parameters.AddWithValue("@streak", BountyHunt.StreakThatMakesWanted);
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot", Text.ClassInfo(reader.GetInt32(2)).Name, reader.GetInt32(3),
+                    reader.GetString(4), reader.GetBoolean(6) ? "Retired" : reader.GetBoolean(5) ? "Online" : "Offline"));
+        }
+
+        int position = 0;
+        return candidates.OrderByDescending(candidate => candidate.Streak)
+            .ThenBy(candidate => candidate.WhenUtc, StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
+            .Take(WantedListSize)
+            .Select(candidate => new StreakRecordRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName, candidate.Streak,
+                LocalTime(candidate.WhenUtc), candidate.State))
+            .ToList();
+    }
+
+    private static string LocalTime(string utc) =>
+        DateTime.TryParse(utc, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime parsed)
+            ? parsed.ToLocalTime().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)
+            : "—";
 
     private LiveBotSnapshot? RequestLiveBotSnapshot()
     {
