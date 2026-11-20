@@ -4127,7 +4127,7 @@ namespace DOL.AI.Brain
         {
             if (CompanionFollowPolicy.SendsDruidPet(BotBody))
                 TryCommandCompanionDruidPet(CalculateNextAttackTarget());
-            if (UsesHealerStation)
+            if (UsesStationInFight)
             {
                 PerformStationSupport();
                 return;

@@ -6,26 +6,27 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-11-17: how a support healer (Cleric, Druid, Healer) of an autonomous group plays a fight. Heals come first; it casts
-    /// offensive spells only with mana kept back for the heals; it stands where all the party is in heal reach (the middle of the
-    /// members who are closest to one another, with wide margins); a melee attacker is answered with the weapon, which goes away as soon
-    /// as nobody hits it in melee. The rules are pure, the brain applies them (BotBrain.PerformGroupSupport).
+    /// offensive spells only with mana kept back for the heals; it stands where all the party is in heal reach (owner 2026-11-20: on a
+    /// ring of 1,500 units, plus or minus 250, around the middle of the members who are closest to one another); a melee attacker is
+    /// answered with the weapon, which goes away as soon as nobody hits it in melee. The rules are pure, the brain applies them
+    /// (BotBrain.PerformGroupSupport).
     /// </summary>
     public static class BotHealerStation
     {
         /// <summary>The offensive spells wait until the mana is above this, so the heals always have it (owner's rule, value mine).</summary>
         public const int OffenseManaReserve = 75;
 
-        /// <summary>Members within this of each other count as the same cluster (the party's core).</summary>
-        public const int ClusterRadius = 1_200;
+        /// <summary>Members within this of each other count as the same cluster (the party's core). Owner 2026-11-20: 2,000 (was 1,200).</summary>
+        public const int ClusterRadius = 2_000;
 
-        /// <summary>No member farther than this from the healer: under the heal reach (BotSupportReach.SupportRadius, 2,500) with a margin.</summary>
-        public const int MemberReach = 2_000;
+        /// <summary>No member farther than this from the healer: under the heal reach (BotSupportReach.SupportRadius, 2,500) with a margin of 100.</summary>
+        public const int MemberReach = 2_400;
 
-        /// <summary>The healer is left where it stands within this of the cluster's middle (the margin is wide on purpose).</summary>
-        public const int StationMargin = 1_200;
+        /// <summary>Owner 2026-11-20: the healer stands this far from the cluster's middle...</summary>
+        public const int StationDistance = 1_500;
 
-        /// <summary>The healer stops walking when it is this near the cluster's middle.</summary>
-        public const int ArrivalDistance = 500;
+        /// <summary>...and is left where it stands within this of that distance (1,250 to 1,750 from the middle).</summary>
+        public const int StationMargin = 250;
 
         public static bool MayCastOffense(int manaPercent) => manaPercent > OffenseManaReserve;
 
@@ -33,7 +34,7 @@ namespace DOL.GS
         public const int TopUpBelowPercent = 99;
 
         /// <summary>
-        /// The point equidistant from the party's core: the cluster of members within <see cref="ClusterRadius"/> of one another that has the
+        /// The middle of the party's core: the cluster of members within <see cref="ClusterRadius"/> of one another that has the
         /// most members (the one nearest the healer when equal), and the center of the smallest circle that holds them all, which is as far
         /// from the farthest members as it can be (two members: their middle; three: the point equidistant from the three, or the middle of
         /// the two farthest when the third is inside). Null with no member.
@@ -101,25 +102,38 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>The distance on the ground between two points (the height does not count: a healer on a slope is still on its ring).</summary>
+        private static float Ground(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Y), new Vector2(b.X, b.Y));
+
         /// <summary>
-        /// Whether the healer has to walk: a member is out of its reach, or it is far from the cluster's middle. With every member in
-        /// reach and the healer within the margin it stays where it is, whatever the exact spot.
+        /// Whether the healer has to walk: it is outside the ring (nearer than 1,250 or farther than 1,750 from the cluster's middle), or a
+        /// member is out of its reach. Inside the ring with every member in reach it stays where it is, whatever the exact spot.
         /// </summary>
-        public static bool MustMove(Vector3 healer, Vector3 station, IReadOnlyList<Vector3> members)
+        public static bool MustMove(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members)
         {
-            if (Vector3.Distance(healer, station) > StationMargin) return true;
+            float distance = Ground(healer, middle);
+            if (distance < StationDistance - StationMargin || distance > StationDistance + StationMargin) return true;
             foreach (Vector3 member in members)
                 if (Vector3.Distance(healer, member) > MemberReach) return true;
             return false;
         }
 
-        /// <summary>A walk to the station ends when the healer is near it and every member is in reach.</summary>
-        public static bool Arrived(Vector3 healer, Vector3 station, IReadOnlyList<Vector3> members)
+        /// <summary>A walk to the station ends as soon as the healer is inside the ring with every member in reach.</summary>
+        public static bool Arrived(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members) => !MustMove(healer, middle, members);
+
+        /// <summary>
+        /// Where the healer walks to: the point of the ring (1,500 from the middle) on the side where it already stands, so it does not cross
+        /// the party. At the middle itself (no side) it goes to the side away from the enemy; with no enemy either, to the west.
+        /// </summary>
+        public static Vector3 Spot(Vector3 middle, Vector3 healer, Vector3? enemy)
         {
-            if (Vector3.Distance(healer, station) > ArrivalDistance) return false;
-            foreach (Vector3 member in members)
-                if (Vector3.Distance(healer, member) > MemberReach) return false;
-            return true;
+            Vector2 side = new(healer.X - middle.X, healer.Y - middle.Y);
+            if (side.Length() < 50f)
+                side = enemy.HasValue ? new Vector2(middle.X - enemy.Value.X, middle.Y - enemy.Value.Y) : new Vector2(-1f, 0f);
+            if (side.Length() < 1f)
+                side = new Vector2(-1f, 0f);
+            side = Vector2.Normalize(side) * StationDistance;
+            return new Vector3(middle.X + side.X, middle.Y + side.Y, middle.Z);
         }
 
         /// <summary>

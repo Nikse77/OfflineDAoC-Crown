@@ -18,6 +18,9 @@ namespace DOL.AI.Brain
         /// <summary>The support healers (Cleric, Druid, Healer) of an autonomous gamebot party play by BotHealerStation; a companion's do not.</summary>
         private bool UsesHealerStation => BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup;
 
+        /// <summary>Owner 2026-11-20: the companions of a player's group play the fight on the station and top up a quiet party too, as the gamebots do.</summary>
+        private bool UsesStationInFight => UsesHealerStation || BotBody?.IsPlayerLedGroup == true;
+
         /// <summary>A group member in heal reach that CheckHeals would heal now (below 65%, or 80% for a healing class).</summary>
         private bool SomeoneNeedsHealing() =>
             Body.Group?.GetMembersInTheGroup().Any(member => member.IsAlive && InSupportReach(member) &&
@@ -85,37 +88,49 @@ namespace DOL.AI.Brain
 
         /// <summary>
         /// Owner 2026-11-17: a support healer that stands still (it is not buffing, nobody in its party fights) heals every member below
-        /// 99%, not only those below 65%. Called by the idle state after the buffs, and (owner 2026-11-20) by the controller's hold of a
-        /// frontier party before a new pull, which returns before the idle state ever runs. True when it cast a heal.
+        /// 99%, not only those below 65%. Called by the idle state after the buffs (the companions of a player's group too, owner 2026-11-20),
+        /// and (same day) by the controller's hold of a frontier party before a new pull, which returns before the idle state ever runs.
+        /// True when it cast a heal.
         /// </summary>
         public bool TopUpQuietParty()
         {
-            if (!UsesHealerStation || !BotPartyRoles.IsSupport(BotBody) || Body.IsMoving || Body.IsCasting ||
+            if (!UsesStationInFight || !BotPartyRoles.IsSupport(BotBody) || Body.IsMoving || Body.IsCasting ||
                 Body.Group is not Group group || group.GetMembersInTheGroup().Any(member => member.IsAlive && member.InCombat))
                 return false;
             AlreadyCheckedHeals = false;
             return CheckHeals(topUp: true);
         }
 
-        /// <summary>Walks to the point equidistant from the party's core when a member is out of heal reach or the healer is far from it; stops there.</summary>
+        /// <summary>The place of the enemy this healer faces (its target when it is hostile, else the nearest on its aggro list), or null.</summary>
+        private Vector3? NearestFoePosition()
+        {
+            GameLiving foe = Body.TargetObject is GameLiving { IsAlive: true } target && target.Realm != Body.Realm ? target
+                : AggroList.Keys.Where(candidate => candidate.IsAlive).OrderBy(candidate => Body.GetDistanceTo(candidate)).FirstOrDefault();
+            return foe == null ? null : new Vector3(foe.X, foe.Y, foe.Z);
+        }
+
+        /// <summary>
+        /// Owner 2026-11-20: walks to its ring (1,500 units, plus or minus 250, from the middle of the party's core) when it is outside it or a
+        /// member is out of heal reach; stops as soon as it is inside it.
+        /// </summary>
         private void MoveToStation()
         {
             List<Vector3> members = Body.Group?.GetMembersInTheGroup()
                 .Where(member => member != Body && member.IsAlive && member.CurrentRegionID == Body.CurrentRegionID)
                 .Select(member => new Vector3(member.X, member.Y, member.Z)).ToList();
             Vector3 me = new(Body.X, Body.Y, Body.Z);
-            if (members == null || BotHealerStation.Station(members, me) is not { } station)
+            if (members == null || BotHealerStation.Station(members, me) is not { } middle)
             {
                 StopWalkingToStation();
                 return;
             }
-            if (_walkingToStation ? BotHealerStation.Arrived(me, station, members) : !BotHealerStation.MustMove(me, station, members))
+            if (_walkingToStation ? BotHealerStation.Arrived(me, middle, members) : !BotHealerStation.MustMove(me, middle, members))
             {
                 StopWalkingToStation();
                 return;
             }
             _walkingToStation = true;
-            BotBody.WalkTo(station, BotBody.MaxSpeed);
+            BotBody.WalkTo(BotHealerStation.Spot(middle, me, NearestFoePosition()), BotBody.MaxSpeed);
         }
 
         private void StopWalkingToStation()

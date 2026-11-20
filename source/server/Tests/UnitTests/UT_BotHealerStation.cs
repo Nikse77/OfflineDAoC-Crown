@@ -57,29 +57,80 @@ public class UT_BotHealerStation
         Assert.That(BotHealerStation.Station(new List<Vector3>(), At(0, 0)), Is.Null);
     }
 
+    // Owner 2026-11-20: the healer stands on a ring of 1,500 units around the middle of the party's core, plus or minus 250.
     [Test]
-    public void AHealerWithEveryoneInReachStaysWhereItIsWithinWideMargins()
+    public void AHealerInsideTheRingWithEveryoneInReachStaysWhereItIs()
     {
         var members = new List<Vector3> { At(0, 0), At(400, 0), At(0, 400) };
-        Vector3 station = BotHealerStation.Station(members, At(900, 0))!.Value;
-        Assert.That(BotHealerStation.MustMove(At(900, 0), station, members), Is.False);
+        Vector3 middle = BotHealerStation.Station(members, At(1_500, 0))!.Value;
+        Assert.That(BotHealerStation.MustMove(At(middle.X + 1_250, middle.Y), middle, members), Is.False);
+        Assert.That(BotHealerStation.MustMove(At(middle.X + 1_750, middle.Y), middle, members), Is.False);
     }
 
     [Test]
-    public void AHealerWalksWhenAMemberIsOutOfReachOrItIsFarFromTheMiddle()
-    {
-        var members = new List<Vector3> { At(0, 0), At(400, 0), At(0, 400), At(2_300, 0) };
-        Assert.That(BotHealerStation.MustMove(At(0, 0), At(200, 200), members), Is.True);
-        var close = new List<Vector3> { At(0, 0), At(400, 0) };
-        Assert.That(BotHealerStation.MustMove(At(3_000, 0), At(200, 0), close), Is.True);
-    }
-
-    [Test]
-    public void TheWalkEndsNearTheMiddleWithEveryoneInReach()
+    public void AHealerWalksWhenItIsInsideOrOutsideTheRing()
     {
         var members = new List<Vector3> { At(0, 0), At(400, 0) };
-        Assert.That(BotHealerStation.Arrived(At(300, 0), At(200, 0), members), Is.True);
-        Assert.That(BotHealerStation.Arrived(At(1_000, 0), At(200, 0), members), Is.False);
+        Vector3 middle = At(200, 0);
+        Assert.That(BotHealerStation.MustMove(At(200 + 1_249, 0), middle, members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(200 + 1_751, 0), middle, members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(200, 100), middle, members), Is.True);
+    }
+
+    [Test]
+    public void AHealerOnItsRingWalksWhenAMemberIsOutOfReach()
+    {
+        var members = new List<Vector3> { At(0, 0), At(400, 0), At(-800, 0) };
+        // On the ring, 1,500 from the middle, the far member (at -800) is 2,500 from the healer: out of the 2,400 reach.
+        Assert.That(BotHealerStation.MustMove(At(1_700, 0), At(200, 0), members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(1_700, 0), At(200, 0), new List<Vector3> { At(0, 0), At(400, 0) }), Is.False);
+    }
+
+    [Test]
+    public void TheHeightDoesNotCountForTheRing()
+    {
+        var members = new List<Vector3> { new(0, 0, 0), new(400, 0, 0) };
+        Assert.That(BotHealerStation.MustMove(new Vector3(1_700, 0, 900), new Vector3(200, 0, 0), members), Is.False);
+    }
+
+    [Test]
+    public void TheWalkEndsAsSoonAsTheHealerIsInsideTheRing()
+    {
+        var members = new List<Vector3> { At(0, 0), At(400, 0) };
+        Assert.That(BotHealerStation.Arrived(At(200 + 1_300, 0), At(200, 0), members), Is.True);
+        Assert.That(BotHealerStation.Arrived(At(200 + 3_000, 0), At(200, 0), members), Is.False);
+    }
+
+    [Test]
+    public void TheSpotIsOnTheRingOnTheSideWhereTheHealerStands()
+    {
+        Vector3 spot = BotHealerStation.Spot(At(200, 0), At(200, 3_000), null);
+        Assert.That(spot.X, Is.EqualTo(200f).Within(0.01f));
+        Assert.That(spot.Y, Is.EqualTo(1_500f).Within(0.01f));
+    }
+
+    [Test]
+    public void AHealerAtTheMiddleGoesToTheSideAwayFromTheEnemy()
+    {
+        Vector3 spot = BotHealerStation.Spot(At(0, 0), At(10, 0), At(3_000, 0));
+        Assert.That(spot.X, Is.EqualTo(-1_500f).Within(0.01f));
+        Assert.That(spot.Y, Is.EqualTo(0f).Within(0.01f));
+    }
+
+    [Test]
+    public void AHealerAtTheMiddleWithNoEnemyGoesWest()
+    {
+        Vector3 spot = BotHealerStation.Spot(At(0, 0), At(0, 0), null);
+        Assert.That(spot.X, Is.EqualTo(-1_500f).Within(0.01f));
+    }
+
+    [Test]
+    public void TheCoreIsTheMembersWithin2000OfOneAnother()
+    {
+        Assert.That(BotHealerStation.ClusterRadius, Is.EqualTo(2_000));
+        var members = new List<Vector3> { At(0, 0), At(1_900, 0), At(10_000, 0) };
+        Vector3 middle = BotHealerStation.Station(members, At(0, 0))!.Value;
+        Assert.That(middle.X, Is.EqualTo(950f).Within(1));
     }
 
     [Test]
