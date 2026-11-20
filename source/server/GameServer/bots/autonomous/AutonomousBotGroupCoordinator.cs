@@ -3561,6 +3561,56 @@ public static partial class AutonomousBotGroupCoordinator
             .OfType<AbstractArea>().FirstOrDefault(IsNamedRendezvousArea);
     }
 
+    /// <summary>
+    /// The rendezvous of an RvR regroup stands on ground: the floor under it when the mesh has one at its height, otherwise the gate of
+    /// the realm's border keep in that frontier. True when it was moved to the keep. A zone with no mesh leaves it as it is.
+    /// </summary>
+    private static bool RendezvousGroundOrKeep(Session session, eRealm realm)
+    {
+        Region region = WorldMgr.GetRegion(session.RendezvousRegion);
+        Zone zone = region?.GetZone((int)session.Rendezvous.X, (int)session.Rendezvous.Y);
+        IPathfindingMgr nav = PathfindingProvider.Instance;
+        if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+            return false;
+
+        bool hasKeep = AutonomousRvrStaging.TryGetBorderKeepNear(realm, session.RendezvousRegion,
+            new Vector2(session.Rendezvous.X, session.Rendezvous.Y), out AutonomousRvrStaging.BorderKeep keep) &&
+            keep.RegionId == session.RendezvousRegion;
+        Vector3? ground = AutonomousRvrRecovery.GroundedRendezvous(session.Rendezvous,
+            point => nav.GetClosestPoint(zone, point, 96, 96, 192, nav.DefaultFilters),
+            floor => OnMainGround(region, hasKeep, keep, floor));
+        if (ground.HasValue)
+        {
+            session.Rendezvous = ground.Value;
+            return false;
+        }
+
+        if (!AutonomousFrontierRelease.TryGateFront(realm, session.RendezvousRegion, out Point3D gate))
+            return false;
+
+        session.Rendezvous = new Vector3(gate.X, gate.Y, gate.Z);
+        session.RendezvousName = "its border keep";
+        session.RegroupAtKeep = true;
+        return true;
+    }
+
+    /// <summary>
+    /// A floor is the zone's main ground, not a ledge cut off from it. In the zone of the border keep: the walk from the keep reaches it.
+    /// In any other zone (Breifine, for Druim Ligen): the seam file's main area of that zone, by the road anchor nearest the floor (an
+    /// estimate, as everywhere it is used); no road data or no main area leaves the floor accepted.
+    /// </summary>
+    private static bool OnMainGround(Region region, bool hasKeep, AutonomousRvrStaging.BorderKeep keep, Vector3 floor)
+    {
+        Zone floorZone = region.GetZone((int)floor.X, (int)floor.Y);
+        if (floorZone == null)
+            return false;
+        if (hasKeep && floorZone == region.GetZone((int)keep.Position.X, (int)keep.Position.Y))
+            return AutonomousRvrStaging.IsConnectedToKeep(keep, floor);
+        int? area = AutonomousZoneRoads.AreaAt(floorZone, floor);
+        int? main = AutonomousZoneSeams.MainArea(region.ID, floorZone.ID);
+        return area == null || main == null || area == main;
+    }
+
     private static void ChooseRecoveryRendezvous(Session session, eRealm realm)
     {
         if (session.RecoveryRendezvousChosen) return;
@@ -3585,11 +3635,19 @@ public static partial class AutonomousBotGroupCoordinator
                 session.RendezvousName = $"its leader {regroupLeader.Name}";
                 // Owner 2026-11-12: a leader inside a keep of its realm (a keep just taken) does not hold the regroup there, near the lord:
                 // the slots around it were disconnected for hours. The point is safe ground outside the main gate.
-                if (AutonomousKeepRegroupPoint.TryFor(regroupLeader, out Vector3 outsideGate, out string keepName))
+                bool atKeepGate = AutonomousKeepRegroupPoint.TryFor(regroupLeader, out Vector3 outsideGate, out string keepName);
+                if (atKeepGate)
                 {
                     session.Rendezvous = outsideGate;
                     session.RendezvousName = $"the gate of {keepName}";
                 }
+                // Owner 2026-11-20: a rendezvous is never off the mesh. A leader standing on a ledge (Breifine, z 6995) made the regroup point
+                // there and the party tried for 20 minutes to reach it: the point moves to the ground under it, and when none is there to the
+                // gate of the border keep, as when the leader releases.
+                // The gate of a keep of the realm was validated by its own code and is left as it is.
+                if (!atKeepGate && !session.RegroupAtKeep && RendezvousGroundOrKeep(session, realm))
+                    Log.Info($"RVR_RENDEZVOUS_MOVED group={session.Id} name=\"{session.RendezvousName}\" region={session.RendezvousRegion} " +
+                             $"at={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} reason=\"no ground under the leader\"");
                 // 2026-11-19 log: a regroup point whose slots could not be built left the slots of the earlier meeting in place, and the leader
                 // walked toward them (hibernia-f14609-090 stood 4.5 hours between the two points, albion-f14609-214 for 1.5). The old slots
                 // belong to another place: without them each member takes the formation point around the new one.

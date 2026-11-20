@@ -306,8 +306,16 @@ async function renderFrontiers() {
 /* ---------- wanted ---------- */
 
 async function renderWanted() {
-  const [wanted, records, leaders] = await Promise.all([call('/wanted'), call('/wanted/records'), call('/leaders')]);
+  const f = filters('wanted', { realm: '' });
+  const [wantedAll, recordsAll, leadersAll] = await Promise.all([call('/wanted'), call('/wanted/records'), call('/leaders')]);
+  // Each realm has its own top (owner 2026-11-20): a row carries its rank in the list of all realms (position, 0 when it is outside that top)
+  // and its rank among its realm (realmPosition, 0 when outside).
+  const view = rows => f.realm
+    ? rows.filter(r => r.realm === f.realm && r.realmPosition > 0).sort((a, b) => a.realmPosition - b.realmPosition).map(r => ({ ...r, position: r.realmPosition }))
+    : rows.filter(r => r.position > 0);
+  const wanted = view(wantedAll), records = view(recordsAll), leaders = view(leadersAll);
   return el('div', null,
+    el('div', { class: 'toolbar' }, select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; show(); })),
     el('h2', null, 'MOST WANTED'),
     wanted.length ? table([
       { label: '#', get: w => w.position, sort: w => w.position }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak }, { label: 'NAME', get: w => w.name },
@@ -315,21 +323,21 @@ async function renderWanted() {
       { label: 'CLASS', get: w => w.className },
       { label: 'BOUNTY POINTS', get: w => w.bountyPoints.toLocaleString(), sort: w => w.bountyPoints },
       { label: 'STATE', get: w => w.state }, { label: 'ZONE', get: w => w.zone },
-    ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, 'Nobody is on a streak of 2 deathblows or more.'),
+    ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, f.realm ? `Nobody of ${f.realm} is on a streak of 2 deathblows or more.` : 'Nobody is on a streak of 2 deathblows or more.'),
     el('h2', null, 'STREAK RECORDS'),
     records.length ? table([
       { label: '#', get: r => r.position, sort: r => r.position }, { label: 'STREAK', get: r => r.streak, sort: r => r.streak }, { label: 'NAME', get: r => r.name },
       { label: 'REALM', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'TYPE', get: r => r.kind },
       { label: 'CLASS', get: r => r.className },
       { label: 'FIRST REACHED', get: r => r.when }, { label: 'STATE', get: r => r.state },
-    ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, 'Nobody has reached a streak of 2 deathblows yet.'),
+    ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, f.realm ? `Nobody of ${f.realm} has reached a streak of 2 deathblows yet.` : 'Nobody has reached a streak of 2 deathblows yet.'),
     el('h2', null, 'MOST REALM POINTS (BOTS)'),
     leaders.length ? table([
       { label: '#', get: l => l.position, sort: l => l.position }, { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'NAME', get: l => l.name },
       { label: 'REALM', get: l => l.realm, cls: l => realmClass(l.realm) + '-t' },
       { label: 'CLASS', get: l => l.className }, { label: 'LVL', get: l => l.level, sort: l => l.level },
       { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
-    ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, 'No bot has earned any realm points yet.'));
+    ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, f.realm ? `No ${f.realm} bot has earned any realm points yet.` : 'No bot has earned any realm points yet.'));
 }
 
 /* ---------- events ---------- */
@@ -380,7 +388,7 @@ async function renderRecords() {
   const outcomes = ['In progress', 'Boss defeated', 'Failed rally', 'Stopped by player', 'Route blocked', 'Timed out', 'Defended (timeout)',
     'Captured', 'Captured / returned', 'Relic taken', 'Interrupted', 'Ended (unconfirmed)', 'Encounter unavailable'];
   return el('div', null,
-    el('div', { class: 'toolbar' },
+    el('div', { class: 'toolbar selects' },
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; show(); }),
       select([['', 'All events'], ...kinds.map(k => [k, k])], f.kind, v => { f.kind = v; f.page = 1; show(); }),
       select([['', 'All outcomes'], ...outcomes.map(o => [o, o])], f.outcome, v => { f.outcome = v; f.page = 1; show(); }),

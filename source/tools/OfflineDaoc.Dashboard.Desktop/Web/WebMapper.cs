@@ -55,13 +55,13 @@ internal static class WebMapper
     public static KeepDto Keep(KeepRow item) => new(item.Name, item.Location, item.Realm, item.OriginalRealm, item.Level, item.ClaimedBy);
 
     public static LeaderDto Leader(LeaderRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Level,
-        item.RealmRank, item.RealmPoints);
+        item.RealmRank, item.RealmPoints, item.RealmPosition);
 
     public static WantedDto Wanted(WantedRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Streak,
-        item.Value, item.State, item.Zone);
+        item.Value, item.State, item.Zone, item.RealmPosition);
 
     public static StreakRecordDto StreakRecord(StreakRecordRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName,
-        item.Streak, item.When, item.State);
+        item.Streak, item.When, item.State, item.RealmPosition);
 
     public static ListingDto Listing(AuctionRow item) => new(item.ItemName, item.Seller, item.ItemLevel, item.Quantity, item.CurrentBid,
         item.Buyout, item.BuyoutCopper, item.Expires, item.State);

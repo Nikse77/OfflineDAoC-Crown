@@ -199,22 +199,26 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
 
 /// <summary>One line of the realm points ranking: a player character or a gamebot.</summary>
+/// <remarks>
+/// Position is the rank in the list of all realms (0 when the row is only in the top of its own realm); RealmPosition is the rank among
+/// the rows of its realm (0 when it is only in the overall top). Owner 2026-11-20: the WANTED tab filters by realm, and each realm has its own top.
+/// </remarks>
 internal sealed record LeaderRow(int Position, string Name, string Realm, string Kind, string ClassName, int Level,
-    string RealmRank, long RealmPoints);
+    string RealmRank, long RealmPoints, int RealmPosition = 0);
 
 /// <summary>
 /// One line of the WANTED tab (owner 2026-11-19): a level 50 player or gamebot on a streak of at least 2 deathblows since its last
 /// death, worth <see cref="Value"/> bounty points to whoever kills it.
 /// </summary>
 internal sealed record WantedRow(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, long Value,
-    string State, string Zone);
+    string State, string Zone, int RealmPosition = 0);
 
 /// <summary>
 /// One line of the historical ranking (owner 2026-11-19): the longest streak of deathblows a player or gamebot ever reached and
 /// when it first did.
 /// </summary>
 internal sealed record StreakRecordRow(int Position, string Name, string Realm, string Kind, string ClassName, int Streak,
-    string When, string State);
+    string When, string State, int RealmPosition = 0);
 
 internal sealed record AuctionRow(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid,
     string Buyout, long BuyoutCopper, string Expires, string State);

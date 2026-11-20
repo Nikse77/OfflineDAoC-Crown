@@ -604,7 +604,11 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
-          <TextBlock Grid.Row="0" x:Name="WantedSummary" Text="MOST WANTED" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,8" />
+          <DockPanel Grid.Row="0" Margin="0,0,0,8">
+            <ComboBox x:Name="WantedRealmFilter" DockPanel.Dock="Right" Width="130" Margin="8,0,0,0" ToolTip="Filter the three lists by realm" />
+            <TextBlock x:Name="WantedSummary" Text="MOST WANTED" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,0"
+                       VerticalAlignment="Center" />
+          </DockPanel>
           <DataGrid Grid.Row="1" x:Name="WantedGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />

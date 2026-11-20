@@ -139,6 +139,8 @@ pre.details:empty { display: none; }
   footer { padding: 10px 12px; }
   .toolbar { gap: 6px; }
   .toolbar .searchbox { flex: 1 1 100%; }
+  /* the three filters of the realm events records (realm, event, outcome) share one row (owner 2026-11-20), the search box goes below */
+  .toolbar.selects select { flex: 1 1 0; min-width: 0; padding-left: 6px; padding-right: 4px; font-size: 12px; text-overflow: ellipsis; }
   .searchbox input { flex: 1; min-width: 0; }
   #toasts { left: 12px; right: 12px; bottom: 12px; max-width: none; }
   .dialog { padding: 14px 16px; }

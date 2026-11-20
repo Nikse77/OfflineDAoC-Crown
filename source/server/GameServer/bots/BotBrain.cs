@@ -1351,6 +1351,7 @@ namespace DOL.AI.Brain
         public override void Think()
         {
             BotEmotes.Tick(BotBody);
+            LogCompanionState();
             if (!HasAggro && Body != null && !Body.InCombat)
                 _reactionFightStarted = false;
             bool nativeSpeedTravelStarted;

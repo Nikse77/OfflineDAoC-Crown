@@ -58,6 +58,7 @@ public partial class MainWindow : Window
         SetUpPopulation();
         SetUpGroups();
         SetUpRvr();
+        SetUpWantedFilter();
         SetUpEvents();
         SetUpRecords();
         SetUpOptions();

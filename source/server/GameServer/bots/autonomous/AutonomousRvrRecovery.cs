@@ -36,6 +36,44 @@ public static class AutonomousRvrRecovery
         return points.ToArray();
     }
 
+    /// <summary>How far the floor under a rendezvous may lie from its height before the point counts as off the mesh (a ledge above it).</summary>
+    public const float MaximumRendezvousHeightGap = 96f;
+
+    /// <summary>How far from the point a replacement floor may be (units, in steps), and how much lower or higher it may lie.</summary>
+    public static readonly float[] RendezvousSearchRadii = [0f, 150f, 300f, 500f, 800f];
+    public const float MaximumReplacementHeightGap = 400f;
+
+    /// <summary>
+    /// Owner 2026-11-20: a rendezvous must be on walkable ground. The point itself when the mesh has a floor under it at its height (it
+    /// is not moved, and not tested for the main ground: the leader stands there); else the nearest floor around it (rings of 8
+    /// directions up to 800 units) that is the main ground (<paramref name="connected"/>), not a ledge cut off from it. Null when there
+    /// is none: the point stands on a ledge or in the void and nobody can be asked to go there. Pure.
+    /// </summary>
+    public static Vector3? GroundedRendezvous(Vector3 point, Func<Vector3, Vector3?> closestFloor, Func<Vector3, bool> connected)
+    {
+        foreach (float radius in RendezvousSearchRadii)
+        {
+            int directions = radius == 0f ? 1 : 8;
+            for (int index = 0; index < directions; index++)
+            {
+                double angle = index * Math.PI * 2 / directions;
+                Vector3 desired = point + new Vector3((float)(Math.Cos(angle) * radius), (float)(Math.Sin(angle) * radius), 0f);
+                Vector3? floor = closestFloor(desired);
+                if (!floor.HasValue)
+                    continue;
+                if (radius == 0f)
+                {
+                    if (Math.Abs(floor.Value.Z - point.Z) <= MaximumRendezvousHeightGap)
+                        return point;
+                    continue;
+                }
+                if (Math.Abs(floor.Value.Z - point.Z) <= MaximumReplacementHeightGap && connected(floor.Value))
+                    return floor;
+            }
+        }
+        return null;
+    }
+
     /// <summary>
     /// The first candidate that is not where the bot already stands. A point under the bot cannot repair anything: the
     /// relocation would report success while the bot failed again from the same spot.

@@ -53,15 +53,15 @@ internal sealed record BattlegroundDto(string Name, int MinLevel, int MaxLevel, 
 internal sealed record KeepDto(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
 
 internal sealed record LeaderDto(int Position, string Name, string Realm, string Kind, string ClassName, int Level, string RealmRank,
-    long RealmPoints);
+    long RealmPoints, int RealmPosition);
 
 /// <summary>One line of the WANTED tab: a level 50 on a streak of deathblows and what it is worth in bounty points.</summary>
 internal sealed record WantedDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, long BountyPoints,
-    string State, string Zone);
+    string State, string Zone, int RealmPosition);
 
 /// <summary>One line of the historical ranking: the longest streak a player or bot ever reached and when it first did (local time).</summary>
 internal sealed record StreakRecordDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, string When,
-    string State);
+    string State, int RealmPosition);
 
 internal sealed record ListingDto(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid, string Buyout,
     long BuyoutCopper, string Expires, string Realm);

@@ -212,24 +212,46 @@ internal sealed class SnapshotReader
 
     private const int RealmPointLeaderCount = 30;
 
+    /// <summary>
+    /// Owner 2026-11-20: the WANTED tab filters by realm, and each realm has its own top. From the candidates in order, the rows that are in
+    /// the top <paramref name="size"/> of all realms or of their own realm, each with its rank in both (0 when it is outside that top).
+    /// </summary>
+    internal static List<TRow> RankedByRealm<TCandidate, TRow>(IEnumerable<TCandidate> ordered, Func<TCandidate, string> realmOf, int size,
+        Func<TCandidate, int, int, TRow> make)
+    {
+        var inRealm = new Dictionary<string, int>(StringComparer.Ordinal);
+        var rows = new List<TRow>();
+        int overall = 0;
+        foreach (TCandidate candidate in ordered)
+        {
+            overall++;
+            string realm = realmOf(candidate);
+            inRealm[realm] = inRealm.GetValueOrDefault(realm) + 1;
+            if (overall <= size || inRealm[realm] <= size)
+                rows.Add(make(candidate, overall <= size ? overall : 0, inRealm[realm] <= size ? inRealm[realm] : 0));
+        }
+
+        return rows;
+    }
+
     /// <summary>The 30 gamebots with most realm points (owner 2026-11-20; players and retired bots left out), for the WANTED tab.</summary>
     private static List<LeaderRow> ReadRealmPointLeaders(SQLiteConnection connection)
     {
         var leaders = new List<LeaderRow>();
         if (!Sql.TableExists(connection, "offline_world_bots")) return leaders;
         using var command = connection.CreateCommand();
+        // The top of each realm too: the rows come in the order of the points and the first 30 of each realm are kept (90 rows at most).
         command.CommandText = "SELECT Name, Realm, ClassId, Level, RealmPoints FROM offline_world_bots WHERE IsRetired = 0 AND RealmPoints > 0 " +
-                              "ORDER BY RealmPoints DESC, Name LIMIT @count";
-        command.Parameters.AddWithValue("@count", RealmPointLeaderCount);
+                              "ORDER BY RealmPoints DESC, Name";
         using var reader = command.ExecuteReader();
+        var candidates = new List<(string Name, string Realm, string ClassName, int Level, long Points)>();
         while (reader.Read())
-        {
-            long points = reader.GetInt64(4);
-            leaders.Add(new LeaderRow(leaders.Count + 1, reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot",
-                Text.ClassInfo(reader.GetInt32(2)).Name, reader.GetInt32(3), Text.RealmRankName(Text.RealmLevelFor(points)), points));
-        }
+            candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), Text.ClassInfo(reader.GetInt32(2)).Name, reader.GetInt32(3),
+                reader.GetInt64(4)));
 
-        return leaders;
+        return RankedByRealm(candidates, candidate => candidate.Realm, RealmPointLeaderCount,
+            (candidate, position, realmPosition) => new LeaderRow(position, candidate.Name, candidate.Realm, "Bot", candidate.ClassName,
+                candidate.Level, Text.RealmRankName(Text.RealmLevelFor(candidate.Points)), candidate.Points, realmPosition));
     }
 
     private const int WantedListSize = 10;
@@ -276,13 +298,12 @@ internal sealed class SnapshotReader
             }
         }
 
-        int position = 0;
-        return candidates.OrderByDescending(candidate => candidate.Value).ThenByDescending(candidate => candidate.Streak)
-            .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(WantedListSize)
-            .Select(candidate => new WantedRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
-                candidate.Streak, candidate.Value, candidate.State, candidate.Zone))
-            .ToList();
+        return RankedByRealm(
+            candidates.OrderByDescending(candidate => candidate.Value).ThenByDescending(candidate => candidate.Streak)
+                .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase),
+            candidate => candidate.Realm, WantedListSize,
+            (candidate, position, realmPosition) => new WantedRow(position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
+                candidate.Streak, candidate.Value, candidate.State, candidate.Zone, realmPosition));
     }
 
     /// <summary>
@@ -317,14 +338,13 @@ internal sealed class SnapshotReader
                     reader.GetString(4), reader.GetBoolean(6) ? "Retired" : reader.GetBoolean(5) ? "Online" : "Offline"));
         }
 
-        int position = 0;
-        return candidates.OrderByDescending(candidate => candidate.Streak)
-            .ThenBy(candidate => candidate.WhenUtc, StringComparer.Ordinal)
-            .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(WantedListSize)
-            .Select(candidate => new StreakRecordRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName, candidate.Streak,
-                LocalTime(candidate.WhenUtc), candidate.State))
-            .ToList();
+        return RankedByRealm(
+            candidates.OrderByDescending(candidate => candidate.Streak)
+                .ThenBy(candidate => candidate.WhenUtc, StringComparer.Ordinal)
+                .ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase),
+            candidate => candidate.Realm, WantedListSize,
+            (candidate, position, realmPosition) => new StreakRecordRow(position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
+                candidate.Streak, LocalTime(candidate.WhenUtc), candidate.State, realmPosition));
     }
 
     private static string LocalTime(string utc) =>

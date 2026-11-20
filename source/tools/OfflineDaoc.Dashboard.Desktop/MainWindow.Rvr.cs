@@ -50,11 +50,19 @@ public partial class MainWindow
 
     private void ShowLeaders(IReadOnlyList<LeaderRow>? leaders)
     {
+        _leaderRows = leaders;
+        RenderLeaders();
+    }
+
+    private void RenderLeaders()
+    {
         if (LeaderGrid == null) return;
-        SetGridItems(LeaderGrid, (leaders ?? []).ToList());
-        LeaderSummary.Text = leaders == null || leaders.Count == 0
-            ? "MOST REALM POINTS  ·  no bot has earned any yet"
-            : $"MOST REALM POINTS  ·  TOP {leaders.Count} BOTS  ·  as last saved";
+        string? realm = WantedRealm;
+        List<LeaderRow> leaders = LeadersFor(_leaderRows, realm);
+        SetGridItems(LeaderGrid, leaders);
+        LeaderSummary.Text = leaders.Count == 0
+            ? $"MOST REALM POINTS  ·  {RealmWords(realm)}no bot has earned any yet"
+            : $"MOST REALM POINTS  ·  {RealmWords(realm)}TOP {leaders.Count} BOTS  ·  as last saved";
     }
 
     private void ShowBattlegrounds(IReadOnlyList<BattlegroundStatus>? battlegrounds, bool serverRunning)

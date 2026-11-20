@@ -1447,6 +1447,43 @@ namespace DOL.GS
             _waitingAtKeepSinceTick = 0;
         }
 
+        /// <summary>
+        /// Owner 2026-11-20: a member of an RvR party that the watchdog takes back to the keep (it stood where no mesh exists) is in the
+        /// same state as a casualty that released there: it waits for its leader and never walks back to the party's rendezvous, which
+        /// moves to the keep (RVR_REGROUP_AT_BORDER_KEEP) when the leader is the one that waits. It goes to the place a release goes
+        /// to. False (nothing moved) when this is not an RvR party member in a frontier, its party is still meeting up, or it belongs to a
+        /// siege force (which has its own release point).
+        /// </summary>
+        public bool ReturnToFrontierKeepAsReleased()
+        {
+            if (!IsAutonomousWorldBot || IsPlayerLedGroup || !IsAlive || Group == null ||
+                AutonomousBotGroupCoordinator.IsAssembling(this) ||
+                AutonomousRvrEventLayer.IsEventForce(AutonomousBotGroupCoordinator.RvrForceId(this), GameLoop.GameLoopTime) ||
+                !AutonomousFrontierRelease.TryPoint(Realm, CurrentRegionID, out ushort region, out Point3D gate))
+                return false;
+
+            Point3D spot = SpreadAroundGate(gate, region);
+            StopMovingOnPath();
+            StopMoving();
+            bool moved = region == CurrentRegionID
+                ? MoveInRegion(region, spot.X, spot.Y, spot.Z, Heading, true)
+                : MoveTo(region, spot.X, spot.Y, spot.Z, Heading);
+            if (!moved)
+                return false;
+
+            IsReturningAfterRelease = false;
+            WaitingAtFrontierKeep = true;
+            _waitingAtKeepSinceTick = GameLoop.GameLoopTime;
+            _releaseWalkLogged = false;
+            if (PersistentRecord != null)
+            {
+                PersistentRecord.Activity = "Waiting at the border keep for the leader";
+                PersistentRecord.CurrentGoal = "Waiting at the border keep for the leader to fetch it";
+                MarkAutonomousStateDirty();
+            }
+            return true;
+        }
+
         /// <summary>The RVR_RELEASED_MEMBER_PICKED_UP line: who, how long it waited at the keep, what ended the wait and how far its leader was.</summary>
         public static string PickupLogText(string name, long id, long waitedMilliseconds, string how, int? leaderDistance) =>
             $"RVR_RELEASED_MEMBER_PICKED_UP bot=\"{name}\" id={id} waitedSeconds={Math.Max(0, waitedMilliseconds) / 1000} how={how} " +

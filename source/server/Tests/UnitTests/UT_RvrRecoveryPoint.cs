@@ -74,5 +74,53 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrRecovery.TryPick(rvrDuty: false, new Vector3(0f, 0f, 0f),
                 new[] { Muster, BorderKeep }, out _), Is.False);
         }
+
+        // Owner 2026-11-20: a rendezvous is never off the mesh (a leader on a Breifine ledge, z 6995, held its party for 20 minutes).
+        [Test]
+        public void ARendezvousWithGroundAtItsHeightIsNotMovedNorTestedForMainGround()
+        {
+            Vector3 point = new(100f, 100f, 6_995f);
+            Vector3? ground = AutonomousRvrRecovery.GroundedRendezvous(point,
+                desired => new Vector3(desired.X + 10f, desired.Y, 6_950f), _ => false);
+
+            Assert.That(ground, Is.EqualTo(point));
+        }
+
+        [Test]
+        public void ARendezvousWithNoGroundAnywhereNearIsRefused()
+        {
+            Assert.That(AutonomousRvrRecovery.GroundedRendezvous(new Vector3(0f, 0f, 6_995f), _ => null, _ => true), Is.Null);
+        }
+
+        [Test]
+        public void ARendezvousOnALedgeTakesTheNearestMainGroundAround()
+        {
+            // No mesh under the point or within 250 units of it; main ground exists 300 units to the east, 60 lower.
+            Vector3 point = new(0f, 0f, 6_995f);
+            Vector3? ground = AutonomousRvrRecovery.GroundedRendezvous(point,
+                desired => desired.X > 250f ? new Vector3(desired.X, desired.Y, 6_935f) : null,
+                _ => true);
+
+            Assert.That(ground.HasValue, Is.True);
+            Assert.That(ground.Value.X, Is.EqualTo(300f).Within(0.01f));
+            Assert.That(ground.Value.Z, Is.EqualTo(6_935f));
+        }
+
+        [Test]
+        public void AFloorAroundThatIsNotTheMainGroundIsNotTaken()
+        {
+            Vector3 point = new(0f, 0f, 6_995f);
+            Assert.That(AutonomousRvrRecovery.GroundedRendezvous(point,
+                desired => desired == point ? null : new Vector3(desired.X, desired.Y, 6_990f), _ => false), Is.Null);
+        }
+
+        [Test]
+        public void AFloorTooFarAboveOrBelowIsNotTaken()
+        {
+            Vector3 point = new(0f, 0f, 6_995f);
+            Assert.That(AutonomousRvrRecovery.GroundedRendezvous(point,
+                desired => desired == point ? null : new Vector3(desired.X, desired.Y, 6_995f - AutonomousRvrRecovery.MaximumReplacementHeightGap - 1f),
+                _ => true), Is.Null);
+        }
     }
 }

@@ -713,9 +713,19 @@ public static class AutonomousStuckWatchdog
     private static bool TryReturnOffMeshRvrBot(GameBot bot, string reason)
     {
         Vector3 current = new(bot.X, bot.Y, bot.Z);
+        ushort oldRegion = bot.CurrentRegionID;
+        // Owner 2026-11-20: a member of a party is taken to the keep as a casualty that released is: it waits there for its leader
+        // and does not walk back to the rendezvous (the regroup moves to the keep when the leader is the one that waits).
+        if (bot.ReturnToFrontierKeepAsReleased())
+        {
+            Log.Warn($"RVR_OFF_MESH_RETURNED bot=\"{bot.Name}\" id={bot.DatabaseID} from={oldRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
+                     $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} place=\"the border keep, as a release\" reason=\"{reason}\" " +
+                     $"activity=\"{bot.PersistentRecord?.Activity}\"");
+            MarkProgress(bot, eAutonomousProgressKind.Recovery);
+            return true;
+        }
         if (!AutonomousRvrRecovery.TryPick(true, current, AutonomousRvrRecovery.Candidates(bot, current), out var rally))
             return false;
-        ushort oldRegion = bot.CurrentRegionID;
         bot.StopMovingOnPath();
         bot.StopMoving();
         bool moved = rally.RegionId == bot.CurrentRegionID
