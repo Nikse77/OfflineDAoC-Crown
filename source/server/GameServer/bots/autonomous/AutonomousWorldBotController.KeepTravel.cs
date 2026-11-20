@@ -102,6 +102,19 @@ public sealed partial class AutonomousWorldBotController
             {
                 int queries = _keepPlanning.Queries;
                 _keepPlanning = null;
+                // Owner 2026-11-20: standing a little above the mesh (a steep slope, 60-130 units off the floor) no route can
+                // start, and the retries below repeated for minutes from the same spot (Eirikarrik, Sigearulf: one query each).
+                // Step onto the nearest real floor, as the route recovery does (AUTONOMOUS_FLOOR_STEP), and plan again at once.
+                if (AutonomousNavigationSurface.TryNearestWalkableFloor(PathfindingProvider.Instance, bot.CurrentZone, current, 300,
+                        out Vector3 floorStep) &&
+                    bot.MoveInRegion(bot.CurrentRegionID, (int)floorStep.X, (int)floorStep.Y, (int)floorStep.Z, bot.Heading, true))
+                {
+                    Log.Info($"AUTONOMOUS_FLOOR_STEP bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
+                             $"from={(int)current.X},{(int)current.Y},{(int)current.Z} to={(int)floorStep.X},{(int)floorStep.Y},{(int)floorStep.Z} " +
+                             $"distance={Vector2.Distance(new(current.X, current.Y), new(floorStep.X, floorStep.Y)):0} caller=KeepTravel");
+                    _keepTravelRetry = 0;
+                    return true;
+                }
                 _keepTravelFailures = Math.Min(4, _keepTravelFailures + 1);
                 _keepTravelRetry = now + _keepTravelFailures * 30_000 + Math.Abs(bot.DatabaseID % 3000);
                 bot.StopMovingOnPath(); bot.StopMoving();
