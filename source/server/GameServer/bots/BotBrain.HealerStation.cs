@@ -85,15 +85,16 @@ namespace DOL.AI.Brain
 
         /// <summary>
         /// Owner 2026-11-17: a support healer that stands still (it is not buffing, nobody in its party fights) heals every member below
-        /// 99%, not only those below 65%. Called by the idle state after the buffs.
+        /// 99%, not only those below 65%. Called by the idle state after the buffs, and (owner 2026-11-20) by the controller's hold of a
+        /// frontier party before a new pull, which returns before the idle state ever runs. True when it cast a heal.
         /// </summary>
-        private void TopUpQuietParty()
+        public bool TopUpQuietParty()
         {
             if (!UsesHealerStation || !BotPartyRoles.IsSupport(BotBody) || Body.IsMoving || Body.IsCasting ||
                 Body.Group is not Group group || group.GetMembersInTheGroup().Any(member => member.IsAlive && member.InCombat))
-                return;
+                return false;
             AlreadyCheckedHeals = false;
-            CheckHeals(topUp: true);
+            return CheckHeals(topUp: true);
         }
 
         /// <summary>Walks to the point equidistant from the party's core when a member is out of heal reach or the healer is far from it; stops there.</summary>

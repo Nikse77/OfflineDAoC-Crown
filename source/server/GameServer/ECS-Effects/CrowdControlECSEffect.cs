@@ -1,7 +1,9 @@
 using System;
 using System.Linq;
+using System.Reflection;
 using DOL.AI;
 using DOL.GS.Effects;
+using DOL.Logging;
 using DOL.GS.PacketHandler;
 using DOL.GS.ServerProperties;
 using DOL.GS.Spells;
@@ -119,7 +121,9 @@ namespace DOL.GS
         /// 10,000 ms only, whatever the spell lasts (up to 80 s), and the server sends it once. It is sent again a little before it
         /// ends, without the sound, for as long as the mesmerize lasts. Not seen in the game yet: the interval is a guess.
         /// </summary>
-        public const int AnimationRepeatMilliseconds = 9_500;
+        public const int AnimationRepeatMilliseconds = 10_100;
+
+        private static readonly Logger log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
 
         public MezECSGameEffect(in ECSGameEffectInitParams initParams)
             : base(initParams)
@@ -136,8 +140,17 @@ namespace DOL.GS
             if (clientEffect == 0)
                 return;
 
+            int sent = 0;
+
             foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            {
                 player.Out.SendSpellEffectAnimation(SpellHandler.Caster, Owner, clientEffect, 0, true, 1);
+                sent++;
+            }
+
+            // Diagnostics for the in-game check of the repeat (a log line per repeat that a real player received).
+            if (sent > 0 && log.IsInfoEnabled)
+                log.Info($"MEZ_ANIMATION_REPEAT target={Owner.Name} effect={clientEffect} players={sent} elapsedMs={GameLoop.GameLoopTime - StartTick}");
         }
 
         public override void OnStartEffect()

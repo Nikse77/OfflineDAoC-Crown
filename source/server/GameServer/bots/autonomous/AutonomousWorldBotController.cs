@@ -1917,6 +1917,11 @@ namespace DOL.GS
                 return HandleRecoveryRegroup(brain, bot);
             if (AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase))
                 return HandleGroupRendezvous(bot, _groupDirective);
+            // Owner 2026-11-20: the party waits here for every member to be at 100% (recoveringBetweenPulls) and this return skips the idle
+            // state where the support healers top the party up to 99%; hibernia-e81849-103 stood six minutes at one point while its Druid,
+            // with full power, rose from 60% to 77% by itself. Frontier parties only: the PvE hold keeps its own rule.
+            if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR && brain.TopUpQuietParty())
+                return true;
             if (_groupDirective.Leader != bot)
             {
                 if (_groupDirective.Puller == bot)
