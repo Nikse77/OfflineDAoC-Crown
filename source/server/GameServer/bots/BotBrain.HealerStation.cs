@@ -170,7 +170,20 @@ namespace DOL.AI.Brain
                 return;
             }
             _walkingToStation = true;
-            BotBody.WalkTo(BotHealerStation.Spot(middle, me, FoePositions(), BehindTheGroup()), BotBody.MaxSpeed);
+            BotBody.WalkTo(OnTheFloor(BotHealerStation.Spot(middle, me, FoePositions(), BehindTheGroup())), BotBody.MaxSpeed);
+        }
+
+        /// <summary>
+        /// Owner 2026-11-20: the spot of the ring is put on the mesh floor under it (it had the height of the party, not the ground's). With no
+        /// mesh or no floor within 400 units of it, the spot is left as it was.
+        /// </summary>
+        private Vector3 OnTheFloor(Vector3 spot)
+        {
+            Zone zone = Body.CurrentRegion?.GetZone((int)spot.X, (int)spot.Y);
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+                return spot;
+            return nav.GetClosestPoint(zone, spot, 400, 400, 1_500, nav.DefaultFilters) ?? spot;
         }
 
         private void StopWalkingToStation()

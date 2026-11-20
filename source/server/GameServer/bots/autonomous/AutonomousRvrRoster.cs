@@ -58,6 +58,9 @@ namespace DOL.GS
             if (IsTankClass(characterClass)) roles |= Role.Tank;
             // Owner 2026-11-16: the Warrior tanks and attacks, so it counts as both.
             if (characterClass == eCharacterClass.Warrior) roles |= Role.Attacker;
+            // Owner 2026-11-20: the Runemaster and the Spiritmaster, Midgard's control, control and attack: the one that takes the control place
+            // is a control, the others are attackers with the Berserkers and the Savages (the party gets casters of damage as Albion's does).
+            if (characterClass is eCharacterClass.Runemaster or eCharacterClass.Spiritmaster) roles |= Role.Attacker;
             // Whoever has no other role attacks.
             if (roles == Role.None) roles |= Role.Attacker;
             return roles;

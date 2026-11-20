@@ -121,6 +121,11 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer));
         Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Control), Is.True);
+        // Owner 2026-11-20: they also attack, like the Warrior tanks and attacks.
+        Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Attacker), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Attacker), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Attacker), Is.False, "Albion and Hibernia control stay control only");
+        Assert.That(RolesOf(eCharacterClass.Enchanter).HasFlag(Role.Attacker), Is.False);
         Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(Role.Speed), "the Bard is Hibernia's Minstrel: speed only");
         Assert.That(RolesOf(eCharacterClass.Skald), Is.EqualTo(Role.Speed), "the Skald is Midgard's Minstrel: speed only");
     }

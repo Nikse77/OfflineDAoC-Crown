@@ -30,27 +30,30 @@ namespace DOL.GS
                 : null;
 
         /// <summary>A companion hidden with its player stays hidden while it has no fight of its own.</summary>
-        public static bool HoldsStealth(GameBot bot) => bot != null && bot.IsStealthed && StealthedLeader(bot) != null;
+        public static bool HoldsStealth(GameBot bot) => bot != null && bot.IsStealthed && StealthedLeader(bot) != null &&
+            BotRvrAmbush.GroupMayStealth(bot);
 
         private static bool InOwnFight(GameBot bot) =>
             bot.InCombat || bot.attackComponent?.AttackState == true || bot.Brain is BotBrain { HasAggro: true };
 
         /// <summary>A stealthing companion casts nothing while its player is hidden and nothing fights it.</summary>
         public static bool SuppressesCasting(GameBot bot) =>
-            bot != null && StealthedLeader(bot) != null && CanStealth(bot) && !InOwnFight(bot);
+            bot != null && StealthedLeader(bot) != null && CanStealth(bot) && BotRvrAmbush.GroupMayStealth(bot) && !InOwnFight(bot);
 
         public static void Maintain(GameBot bot)
         {
             if (bot is not { IsTemporaryGroupHelper: true, IsAutonomousWorldBot: false })
                 return;
             GamePlayer leader = StealthedLeader(bot);
+            // Owner 2026-11-20: a stealth class in a group plays as an attacker without stealth, unless every member of the group can stealth.
+            bool groupMayStealth = BotRvrAmbush.GroupMayStealth(bot);
             if (bot.IsStealthed)
             {
-                if (leader == null)
+                if (leader == null || !groupMayStealth)
                     bot.Stealth(false);
                 return;
             }
-            if (leader == null || !CanStealth(bot))
+            if (leader == null || !CanStealth(bot) || !groupMayStealth)
                 return;
 
             State state = States.GetOrCreateValue(bot);

@@ -108,6 +108,14 @@ internal static class BotCharacterGenerator
     // the Druid, the Bard, the Skald, the Healer and the Shaman do not control (Hibernia is treated like Albion, the Skald like the Minstrel). The Bonedancer is an attacker only (owner 2026-10-28).
     private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 27, 29, 41, 42 };
 
+    /// <summary>
+    /// Owner 2026-11-20: the Spiritmaster (27) and the Runemaster (29), the control of Midgard, count as control and as attackers, as the
+    /// Warrior counts as tank and as attacker: they fill the control share (1/8), and the ones beyond it are attackers, a part of the
+    /// attackers' share like the Berserker, the Savage and the Warrior. Midgard's attackers were all melee (5% casters against 43% in Albion
+    /// and 27% in Hibernia) and Midgard had the worst kills to deaths of the three realms.
+    /// </summary>
+    private static readonly IReadOnlySet<int> ControlAttackerClasses = new HashSet<int> { 27, 29 };
+
     /// <summary>The Necromancer (12), the Bonedancer (30) and the Animist (55): few of them are made (owner 2026-11-16).</summary>
     private static readonly IReadOnlySet<int> CappedClasses = new HashSet<int> { 12, 30, 55 };
 
@@ -168,9 +176,17 @@ internal static class BotCharacterGenerator
         double halfTank = Targets.First(target => target.Role == Role.Tank).Share / 2 * total;
         int warriors = counts.TryGetValue(WarriorId, out int warriorCount) ? warriorCount : 0;
         double warriorsAsTank = warriorFlexes ? Math.Min(warriors, halfTank) : warriors;
+        // Owner 2026-11-20: the Spiritmaster and the Runemaster fill the control share, and the ones beyond it count as attackers (the same
+        // way, in a realm whose pool holds both).
+        bool controlFlexes = ControlAttackerClasses.All(ids.Contains);
+        double controlShare = Targets.First(target => target.Role == Role.Control).Share * total;
+        int casters = controlFlexes ? ControlAttackerClasses.Sum(id => counts.TryGetValue(id, out int have) ? have : 0) : 0;
+        double castersAsControl = Math.Min(casters, controlShare);
         double Have(Role role) =>
-            counts.Where(pair => !(warriorFlexes && pair.Key == WarriorId) && RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value) +
-            (!warriorFlexes ? 0 : role == Role.Tank ? warriorsAsTank : role == Role.Attacker ? warriors - warriorsAsTank : 0);
+            counts.Where(pair => !(warriorFlexes && pair.Key == WarriorId) && !(controlFlexes && ControlAttackerClasses.Contains(pair.Key)) &&
+                                 RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value) +
+            (!warriorFlexes ? 0 : role == Role.Tank ? warriorsAsTank : role == Role.Attacker ? warriors - warriorsAsTank : 0) +
+            (!controlFlexes ? 0 : role == Role.Control ? castersAsControl : role == Role.Attacker ? casters - castersAsControl : 0);
         double Gap(Role role, double share) => share * total - Have(role);
         var gaps = Targets.ToDictionary(target => target.Role, target => Math.Max(0, Gap(target.Role, target.Share)));
         // A realm whose pool holds the Cleric and the Friar (or the Druid and the Warden) cuts the healer share into one part per
@@ -189,6 +205,11 @@ internal static class BotCharacterGenerator
             }
             if (warriorFlexes && id == ThaneId)
                 return Math.Max(0, halfTank - (counts.TryGetValue(ThaneId, out int thanes) ? thanes : 0));
+            if (controlFlexes && ControlAttackerClasses.Contains(id))
+            {
+                double part = Math.Max(0, controlShare - castersAsControl);
+                return part > 0 ? part : gaps[Role.Attacker];
+            }
             Role roles = RolesOf(id);
             return Targets.Where(target => roles.HasFlag(target.Role)).Sum(target =>
                 target.Role == Role.Healer && SplitsHealers(id) ? ClassGap(id) : gaps[target.Role]);

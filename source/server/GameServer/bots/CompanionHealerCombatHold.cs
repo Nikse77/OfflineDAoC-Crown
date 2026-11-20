@@ -38,6 +38,19 @@ namespace DOL.GS
             return false;
         }
 
+        /// <summary>For the log (COMPANION_FOLLOW_CHECK): who counts as fighting for the hold, by name; empty when nobody does.</summary>
+        public static string FightingNames(GameBot bot, GamePlayer leader)
+        {
+            var names = new System.Collections.Generic.List<string>();
+            if (leader != null && Fighting(leader)) names.Add($"{leader.Name}(leader)");
+            if (bot != null && Fighting(bot)) names.Add($"{bot.Name}(self)");
+            if (bot?.Group != null)
+                foreach (GameLiving member in bot.Group.GetMembersInTheGroup())
+                    if (member != null && member != leader && member != bot && member.IsAlive && Fighting(member))
+                        names.Add($"{member.Name}({(member.IsAttacking ? "attacking" : "combat")})");
+            return string.Join(",", names);
+        }
+
         private static bool Fighting(GameLiving living) =>
             living.IsAttacking || living.InCombatInLast(CombatGraceMilliseconds) ||
             living.ControlledBrain?.Body is { IsAlive: true } pet &&

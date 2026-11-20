@@ -68,7 +68,14 @@ public sealed class UT_BotCharacterGenerator
         // classes (18.9% instead of 12.5%).
         int[] midgard = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
         Dictionary<int, int> roster = Grow(midgard, new Dictionary<int, int>(), 1120, seed: 7);
-        Assert.That(Count(roster, 27) + Count(roster, 29), Is.EqualTo(140).Within(8), "control: Spiritmaster and Runemaster");
+        // Owner 2026-11-20: the Spiritmaster and the Runemaster also count as attackers: the control share (140) and, beyond it, a part of the
+        // attackers with the Berserker, the Savage and the Warrior. Simulated outside the repository (30 rosters of 1,120): each of the five
+        // attacking classes ends near 110 (200 rosters: Spiritmaster and Runemaster together 191 to 265, mean 221; Berserker and Savage 85 to 137
+        // each, mean 110, a standard deviation of 10, because the ties are settled at random).
+        int casters = Count(roster, 27) + Count(roster, 29);
+        Assert.That(casters, Is.InRange(180, 270), "control and attackers: Spiritmaster and Runemaster");
+        Assert.That(Count(roster, 31), Is.InRange(75, 145), "attackers: the Berserker");
+        Assert.That(Count(roster, 32), Is.InRange(75, 145), "attackers: the Savage");
         Assert.That(Count(roster, 24), Is.EqualTo(140).Within(8), "speed: Skald");
         Assert.That(Count(roster, 21), Is.EqualTo(70).Within(8), "tank: the Thane's half");
         Assert.That(Count(roster, 22), Is.GreaterThan(70 + 40), "the Warriors' half of the tanks and Warriors as attackers");
@@ -76,6 +83,16 @@ public sealed class UT_BotCharacterGenerator
         int[] noThane = midgard.Where(id => id != 21).ToArray();
         Dictionary<int, int> alone = Grow(noThane, new Dictionary<int, int>(), 800, seed: 8);
         Assert.That(Count(alone, 22), Is.EqualTo(100).Within(6));
+    }
+
+    [Test]
+    public void TheSpiritmasterAndTheRunemasterAreControlAndAttackersAndOtherRealmsAreUnchanged()
+    {
+        Assert.That(BotCharacterGenerator.RolesOf(27), Is.EqualTo(BotCharacterGenerator.Role.Control));
+        Assert.That(BotCharacterGenerator.RolesOf(29), Is.EqualTo(BotCharacterGenerator.Role.Control));
+        // Without both of them in the pool nothing changes: Albion's control is the Sorcerer and the Theurgist at 1/8.
+        Dictionary<int, int> albion = Grow(Albion, new Dictionary<int, int>(), 1344, seed: 11);
+        Assert.That(Count(albion, 5) + Count(albion, 8), Is.EqualTo(168).Within(10), "Albion control stays at 1/8");
     }
 
     [Test]

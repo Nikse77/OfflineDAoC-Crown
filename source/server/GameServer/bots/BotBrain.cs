@@ -1600,7 +1600,7 @@ namespace DOL.AI.Brain
             // conservative maintenance pass. It uses only learned spells and
             // real equipment, and never refreshes routine buffs in combat.
             bool deferCasterUpkeep = BotRestRecovery.DeferOptionalCasterUpkeep(BotBody);
-            if (!companionPerformerBuffPriority && !movementFirstPetClass && !deferCasterUpkeep &&
+            if (!companionPerformerBuffPriority && !movementFirstPetClass && !deferCasterUpkeep && !TooFarFromLeaderToBuff() &&
                 TryMaintainTravelAndClassBuffs())
                 return;
 
@@ -2239,6 +2239,7 @@ namespace DOL.AI.Brain
                 bot.TargetObject = target;
                 bool cast = CastCoordinatedBuff(spell, false);
                 bot.TargetObject = previousTarget;
+                LogCompanionBuff(spell, target, cast);
                 if (cast && companionPerformerBuff)
                     _companionPerformerBuffBatch = true;
                 bool isMainPetTarget = target == bot.ControlledBrain?.Body;
@@ -2278,6 +2279,7 @@ namespace DOL.AI.Brain
             // a buff: walk toward them (not while following a moving leader).
             if (outOfRangeBuffTarget != null && !waitingForLeader && ApproachSupportTarget(outOfRangeBuffTarget))
             {
+                LogCompanionBuff(null, outOfRangeBuffTarget, false);
                 _nextMaintenanceBuffTick = GameLoop.GameLoopTime + 1_000;
                 return true;
             }
