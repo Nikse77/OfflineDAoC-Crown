@@ -251,6 +251,14 @@ public sealed partial class AutonomousWorldBotController
         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
         AutonomousBattlegroundWave.IsCalled(bot.CurrentRegionID, bot.Realm);
 
+    /// <summary>
+    /// Owner 2026-11-20: a bot of the frontier and of the battlegrounds picks its enemy by the same sight as the battleground hunt
+    /// (<see cref="BattlegroundSees"/>: 4,000 units in the 120 degree arc ahead, 800 in the rest of the circle), not in a full circle of 5,000.
+    /// An enemy firing at a realm-mate near the bot (<see cref="FiringOnRealm"/>) is still seen from anywhere in the search radius. Pure.
+    /// </summary>
+    public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm) =>
+        firingOnRealm || BattlegroundSees(distance, angleDegrees);
+
     // Called before optional upkeep and the world controller's rendezvous,
     // recovery and follow returns. Assignment/level do not restrict defense.
     // It starts real combat without replacing the bot's durable task or event.
@@ -288,6 +296,7 @@ public sealed partial class AutonomousWorldBotController
                     (siegeFighter ? AutonomousRvrDefense.IsCombatant(npc) :
                         npc.Brain is IControlledBrain pet && pet.GetLivingOwner() is IGamePlayer)) && Eligible(npc)))
             .Where(target => bot.GetDistanceTo(target) <= TargetSearchRadius)
+            .Where(target => SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target)))
             .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450) && target is not GameSiegeWeapon)
             .Where(target => !assaultFocus || FiringOnRealm(bot, target) || bot.IsWithinRadius(target, AssaultFocusRadius))
             .OrderBy(target => target.TargetObject is GameBot friendly && friendly.Realm == bot.Realm &&

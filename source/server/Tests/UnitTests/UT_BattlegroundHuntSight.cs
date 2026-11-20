@@ -21,5 +21,15 @@ namespace DOL.UnitTests
         [TestCase(0f, 180f, true)]
         public void SeesFarAheadAndNearEverywhere(float distance, float angle, bool expected) =>
             Assert.That(AutonomousWorldBotController.BattlegroundSees(distance, angle), Is.EqualTo(expected));
+
+        // Owner 2026-11-20: the frontier and the battlegrounds pick their enemy by the same sight (TryEngageFrontierThreat).
+        [TestCase(3900f, 0f, false, true)]
+        [TestCase(3900f, 180f, false, false)]   // behind, far: not seen
+        [TestCase(3900f, 180f, true, true)]     // behind, far, but firing at a realm-mate: seen
+        [TestCase(790f, 180f, false, true)]
+        [TestCase(4900f, 0f, false, false)]     // ahead, beyond 4,000
+        [TestCase(4900f, 0f, true, true)]
+        public void TheEngagementSeesWhatTheHuntSeesAndWhoFiresOnTheRealm(float distance, float angle, bool firing, bool expected) =>
+            Assert.That(AutonomousWorldBotController.SeesEnemy(distance, angle, firing), Is.EqualTo(expected));
     }
 }
