@@ -49,8 +49,9 @@ namespace DOL.GS.Tests
             // The Friar's "staff" family includes variants that train Enhancement highest, and its "rejuvenation" family
             // one that trains Staff and one Enhancement; the options are the lines really trained.
             Assert.That(Labels(eCharacterClass.Friar), Is.EqualTo(new[] { Specs.Enhancement, "Rebirth", Specs.Staff }));
-            // The Healer builds train Pacification or Augmentation highest (owner 2026-11-16: three builds, none with Mending highest).
+            // The Healer builds are named by hand (owner 2026-11-20: both train Mending highest now, 41; they differ by their second line).
             Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation, Specs.Pacification }));
+            Assert.That(Labels(eCharacterClass.Shaman), Is.EqualTo(new[] { Specs.Augmentation, Specs.Mending, Specs.Subterranean }));
             Assert.That(Labels(eCharacterClass.Druid), Is.EqualTo(new[] { Specs.Nurture, Specs.Regrowth }));
             Assert.That(Labels(eCharacterClass.Theurgist), Is.EqualTo(new[] { "Abrasion", "Refrigeration", "Vapormancy" }),
                 "the class's own advanced lines, not the trainer's Earth, Cold and Wind Magic");
@@ -59,11 +60,27 @@ namespace DOL.GS.Tests
         [Test]
         public void AnOptionSpawnsABuildThatTrainsItHighest()
         {
-            foreach (eCharacterClass characterClass in new[] { eCharacterClass.Friar, eCharacterClass.Healer, eCharacterClass.Druid })
+            foreach (eCharacterClass characterClass in new[] { eCharacterClass.Friar, eCharacterClass.Druid })
                 foreach (TemporaryGroupSpecCatalog.Option option in TemporaryGroupSpecCatalog.For(characterClass))
                     for (int i = 0; i < 20; i++)
                         Assert.That(TemporaryGroupSpecCatalog.TopLine(TemporaryGroupSpecCatalog.Create(characterClass, option)),
                             Is.EqualTo(option.Line ?? option.Label), $"{characterClass} ({option.Label})");
+        }
+
+        [Test]
+        public void AHealerOrShamanOptionSpawnsItsOwnFamilyAndTrainsItsLineAmongItsTwoHighest()
+        {
+            // Owner 2026-11-20: these options are build families (the builds share Mending as their highest line).
+            foreach (eCharacterClass characterClass in new[] { eCharacterClass.Healer, eCharacterClass.Shaman })
+                foreach (TemporaryGroupSpecCatalog.Option option in TemporaryGroupSpecCatalog.For(characterClass))
+                    for (int i = 0; i < 20; i++)
+                    {
+                        BotSpec spec = TemporaryGroupSpecCatalog.Create(characterClass, option);
+                        Assert.That(option.ByFamily, Is.True);
+                        Assert.That(spec.SpecType, Is.EqualTo(option.Families.Single()), $"{characterClass} ({option.Label})");
+                        string[] twoHighest = spec.SpecLines.OrderByDescending(line => line.SpecCap).Take(2).Select(line => line.Spec).ToArray();
+                        Assert.That(twoHighest, Does.Contain(option.Line), $"{characterClass} ({option.Label})");
+                    }
         }
 
         [Test]

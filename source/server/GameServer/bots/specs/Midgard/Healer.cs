@@ -3,11 +3,16 @@ namespace DOL.GS
     public class HealerBotSpec : BotSpec
     {
         /// <summary>
-        /// Owner 2026-11-16: three builds, from the usual Midgard healer setups (31 Mending / 28 Augmentation / 34 Pacification costs
-        /// the whole 1,494 points). The Mending base line (heals to 47) and the Pacification base line (mesmerize to 43) are free; the
-        /// speed is in the Augmentation spec (146% at 35, 153% at 45). The Pacification family has the first build, the Augmentation
-        /// family the other two (half each).
+        /// Owner 2026-11-20: the Healer's Mending is at least 41 in both builds (Greater Reconstruction, 549, from 41; the second group
+        /// heal and Remigration from Valhalla from 39 and 40). It used to be 29 to 31, so no Healer had them. The budget is the whole 1,494
+        /// points (a line at level n costs n (n + 1) / 2 - 1): Mending 41 takes 860.
+        /// Build A (two thirds, the Augmentation family): Augmentation 35 (group speed 146%, Amplified Celerity 31%) and the Pacification
+        /// points that are left (3). Build B (a third, the Pacification family): Pacification 35 (the power regeneration up to Purity of
+        /// Contemplation, Harmonize Area, Interrupt Charge) and the Augmentation points that are left (3). The Mending base line (heals
+        /// to 47) and the Pacification base line (mesmerize to 43) are free.
         /// </summary>
+        public const uint MinimumMending = 41;
+
         public HealerBotSpec(eSpecType spec)
         {
             SpecName = "HealerBotSpec";
@@ -15,35 +20,27 @@ namespace DOL.GS
             WeaponOneType = eObjectType.Hammer;
             Is2H = Util.Random(1) == 0;
 
-            var randVariance = spec switch
+            // With no family: two rolls of three give the Augmentation build, one the Pacification one.
+            bool pacification = spec switch
             {
-                eSpecType.PacHealer => 0,
-                eSpecType.AugHealer => Util.Random(1, 2),
-                _ => Util.Random(2),
+                eSpecType.PacHealer => true,
+                eSpecType.AugHealer => false,
+                _ => Util.Random(2) == 2,
             };
 
-            switch (randVariance)
+            if (pacification)
             {
-                case 0:
                 SpecType = eSpecType.PacHealer;
-                Add(Specs.Pacification, 34, 1.0f);
-                Add(Specs.Mending, 31, 0.6f);
-                Add(Specs.Augmentation, 28, 0.5f);
-                break;
-
-                case 1:
+                Add(Specs.Mending, MinimumMending, 1.0f);
+                Add(Specs.Pacification, 35, 0.8f);
+                Add(Specs.Augmentation, 3, 0.1f);
+            }
+            else
+            {
                 SpecType = eSpecType.AugHealer;
+                Add(Specs.Mending, MinimumMending, 1.0f);
                 Add(Specs.Augmentation, 35, 0.8f);
-                Add(Specs.Mending, 31, 0.5f);
-                Add(Specs.Pacification, 26, 0.1f);
-                break;
-
-                case 2:
-                SpecType = eSpecType.AugHealer;
-                Add(Specs.Augmentation, 45, 0.9f);
-                Add(Specs.Mending, 29, 0.5f);
-                Add(Specs.Pacification, 6, 0.1f);
-                break;
+                Add(Specs.Pacification, 3, 0.1f);
             }
         }
     }

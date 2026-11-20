@@ -16,7 +16,24 @@ namespace DOL.GS.Commands
     {
         /// <param name="Label">What the player sees and types: the class's own advanced spell line.</param>
         /// <param name="Line">The specialization the build trains highest (null for weapon setups); also accepted when typed.</param>
-        public sealed record Option(string Label, eSpecType[] Families, bool WeaponSetup, string Line = null);
+        /// <param name="ByFamily">An option that is one build family, named by <see cref="FamilyLines"/> (the build trains Mending highest in the
+        /// two Healer builds and in two of the three Shaman builds, so "the line trained highest" cannot tell them apart).</param>
+        public sealed record Option(string Label, eSpecType[] Families, bool WeaponSetup, string Line = null, bool ByFamily = false);
+
+        /// <summary>
+        /// Owner 2026-11-20: the build families that are named by hand. The new Healer builds (Mending 41 / Augmentation 35 / Pacification 3 and
+        /// Mending 41 / Pacification 35 / Augmentation 3) and the Shaman builds both have Mending as their highest line in more than one
+        /// family, so they would collapse into one option (and a class with one option has none: /spawn healer augmentation stopped working).
+        /// Each family keeps the name it is named after.
+        /// </summary>
+        private static readonly Dictionary<(eCharacterClass, eSpecType), string> FamilyLines = new()
+        {
+            [(eCharacterClass.Healer, eSpecType.AugHealer)] = Specs.Augmentation,
+            [(eCharacterClass.Healer, eSpecType.PacHealer)] = Specs.Pacification,
+            [(eCharacterClass.Shaman, eSpecType.SubtShaman)] = Specs.Subterranean,
+            [(eCharacterClass.Shaman, eSpecType.AugShaman)] = Specs.Augmentation,
+            [(eCharacterClass.Shaman, eSpecType.MendShaman)] = Specs.Mending,
+        };
 
         /// <summary>
         /// The class's own advanced (specialization) spell line for a trained specialization (owner 2026-10-29: a
@@ -116,6 +133,11 @@ namespace DOL.GS.Commands
             // (owner 2026-10-29: Infiltrator, Minstrel, Scout, Nightshade, Ranger, Valewalker, Berserker...).
             IReadOnlyList<eSpecType> families = BotSpec.GetSpecializationChoices(characterClass);
 
+            if (families.Any(family => FamilyLines.ContainsKey((characterClass, family))))
+                return families.Where(family => FamilyLines.ContainsKey((characterClass, family)))
+                    .Select(family => new Option(FamilyLines[(characterClass, family)], [family], false, FamilyLines[(characterClass, family)], true))
+                    .ToList();
+
             List<Option> options = new();
             Dictionary<string, List<eSpecType>> byLine = new();
             List<string> order = new();
@@ -157,7 +179,7 @@ namespace DOL.GS.Commands
         /// <summary>A new build for the option: a weapon setup as asked; otherwise one of the existing variants that trains the line highest.</summary>
         public static BotSpec Create(eCharacterClass characterClass, Option option)
         {
-            if (option.WeaponSetup)
+            if (option.WeaponSetup || option.ByFamily)
                 return BotSpec.GetSpec(characterClass, option.Families[0]);
             BotSpec spec = null;
             for (int i = 0; i < SpawnTries; i++)
