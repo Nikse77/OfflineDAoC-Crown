@@ -7,7 +7,7 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-11-17: how a support healer (Cleric, Druid, Healer) of an autonomous group plays a fight. Heals come first; it casts
     /// offensive spells only with mana kept back for the heals; it stands where all the party is in heal reach (owner 2026-11-20: on a
-    /// ring of 1,000 units, plus or minus 250, around the middle of the members who are closest to one another); a melee attacker is
+    /// ring of 600 units, plus or minus 100, around the middle of the members who are closest to one another); a melee attacker is
     /// answered with the weapon, which goes away as soon as nobody hits it in melee. The rules are pure, the brain applies them
     /// (BotBrain.PerformGroupSupport).
     /// </summary>
@@ -23,10 +23,10 @@ namespace DOL.GS
         public const int MemberReach = 2_400;
 
         /// <summary>Owner 2026-11-20: the healer stands this far from the cluster's middle...</summary>
-        public const int StationDistance = 1_000;
+        public const int StationDistance = 600;
 
-        /// <summary>...and is left where it stands within this of that distance (750 to 1,250 from the middle).</summary>
-        public const int StationMargin = 250;
+        /// <summary>...and is left where it stands within this of that distance (500 to 700 from the middle).</summary>
+        public const int StationMargin = 100;
 
         public static bool MayCastOffense(int manaPercent) => manaPercent > OffenseManaReserve;
 
@@ -118,7 +118,7 @@ namespace DOL.GS
         private static float Ground(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Y), new Vector2(b.X, b.Y));
 
         /// <summary>
-        /// Whether the healer has to walk: it is outside the ring (nearer than 750 or farther than 1,250 from the cluster's middle), or a
+        /// Whether the healer has to walk: it is outside the ring (nearer than 500 or farther than 700 from the cluster's middle), or a
         /// member is out of its reach. Inside the ring with every member in reach it stays where it is, whatever the exact spot.
         /// </summary>
         public static bool MustMove(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members)
@@ -140,7 +140,7 @@ namespace DOL.GS
         public const int SpotTolerance = 300;
 
         /// <summary>
-        /// Where the healer walks to (owner 2026-11-20): the point of the ring (1,000 from the middle) farthest from the enemies, the distance
+        /// Where the healer walks to (owner 2026-11-20): the point of the ring (600 from the middle) farthest from the enemies, the distance
         /// to the nearest enemy being what counts; of the points about as far as the best one (<see cref="SpotTolerance"/>) the one nearest
         /// to the healer, so it does not cross more of the fight than it must. With no enemy known: the point of the ring on the side where
         /// the healer already stands; at the middle itself (no side), behind the group (<paramref name="behind"/>, a direction on the ground:

@@ -57,14 +57,14 @@ public class UT_BotHealerStation
         Assert.That(BotHealerStation.Station(new List<Vector3>(), At(0, 0)), Is.Null);
     }
 
-    // Owner 2026-11-20: the healer stands on a ring of 1,000 units around the middle of the party's core, plus or minus 250.
+    // Owner 2026-11-20: the healer stands on a ring of 600 units around the middle of the party's core, plus or minus 250.
     [Test]
     public void AHealerInsideTheRingWithEveryoneInReachStaysWhereItIs()
     {
         var members = new List<Vector3> { At(0, 0), At(400, 0), At(0, 400) };
         Vector3 middle = BotHealerStation.Station(members, At(1_500, 0))!.Value;
-        Assert.That(BotHealerStation.MustMove(At(middle.X + 750, middle.Y), middle, members), Is.False);
-        Assert.That(BotHealerStation.MustMove(At(middle.X + 1_250, middle.Y), middle, members), Is.False);
+        Assert.That(BotHealerStation.MustMove(At(middle.X + 500, middle.Y), middle, members), Is.False);
+        Assert.That(BotHealerStation.MustMove(At(middle.X + 700, middle.Y), middle, members), Is.False);
     }
 
     [Test]
@@ -72,32 +72,32 @@ public class UT_BotHealerStation
     {
         var members = new List<Vector3> { At(0, 0), At(400, 0) };
         Vector3 middle = At(200, 0);
-        Assert.That(BotHealerStation.MustMove(At(200 + 749, 0), middle, members), Is.True);
-        Assert.That(BotHealerStation.MustMove(At(200 + 1_251, 0), middle, members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(200 + 499, 0), middle, members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(200 + 701, 0), middle, members), Is.True);
         Assert.That(BotHealerStation.MustMove(At(200, 100), middle, members), Is.True);
     }
 
     [Test]
     public void AHealerOnItsRingWalksWhenAMemberIsOutOfReach()
     {
-        var members = new List<Vector3> { At(0, 0), At(400, 0), At(-1_300, 0) };
-        // On the ring, 1,000 from the middle, the far member (at -1,300) is 2,500 from the healer: out of the 2,400 reach.
-        Assert.That(BotHealerStation.MustMove(At(1_200, 0), At(200, 0), members), Is.True);
-        Assert.That(BotHealerStation.MustMove(At(1_200, 0), At(200, 0), new List<Vector3> { At(0, 0), At(400, 0) }), Is.False);
+        var members = new List<Vector3> { At(0, 0), At(400, 0), At(-1_700, 0) };
+        // On the ring, 600 from the middle, the far member (at -1,700) is 2,500 from the healer: out of the 2,400 reach.
+        Assert.That(BotHealerStation.MustMove(At(800, 0), At(200, 0), members), Is.True);
+        Assert.That(BotHealerStation.MustMove(At(800, 0), At(200, 0), new List<Vector3> { At(0, 0), At(400, 0) }), Is.False);
     }
 
     [Test]
     public void TheHeightDoesNotCountForTheRing()
     {
         var members = new List<Vector3> { new(0, 0, 0), new(400, 0, 0) };
-        Assert.That(BotHealerStation.MustMove(new Vector3(1_200, 0, 900), new Vector3(200, 0, 0), members), Is.False);
+        Assert.That(BotHealerStation.MustMove(new Vector3(800, 0, 900), new Vector3(200, 0, 0), members), Is.False);
     }
 
     [Test]
     public void TheWalkEndsAsSoonAsTheHealerIsInsideTheRing()
     {
         var members = new List<Vector3> { At(0, 0), At(400, 0) };
-        Assert.That(BotHealerStation.Arrived(At(200 + 1_000, 0), At(200, 0), members), Is.True);
+        Assert.That(BotHealerStation.Arrived(At(200 + 600, 0), At(200, 0), members), Is.True);
         Assert.That(BotHealerStation.Arrived(At(200 + 3_000, 0), At(200, 0), members), Is.False);
     }
 
@@ -106,7 +106,7 @@ public class UT_BotHealerStation
     {
         Vector3 spot = BotHealerStation.Spot(At(200, 0), At(200, 3_000), new List<Vector3>());
         Assert.That(spot.X, Is.EqualTo(200f).Within(0.01f));
-        Assert.That(spot.Y, Is.EqualTo(1_000f).Within(0.01f));
+        Assert.That(spot.Y, Is.EqualTo(600f).Within(0.01f));
     }
 
     [Test]
@@ -114,8 +114,8 @@ public class UT_BotHealerStation
     {
         // The enemies are to the east; the healer stands at the middle: the spot is on the west of the ring.
         Vector3 spot = BotHealerStation.Spot(At(0, 0), At(10, 0), new List<Vector3> { At(3_000, 0), At(3_000, 400) });
-        Assert.That(spot.X, Is.LessThan(-600f));
-        Assert.That(Vector3.Distance(spot, At(0, 0)), Is.EqualTo(1_000f).Within(1));
+        Assert.That(spot.X, Is.LessThan(-250f));
+        Assert.That(Vector3.Distance(spot, At(0, 0)), Is.EqualTo(600f).Within(1));
     }
 
     [Test]
@@ -123,7 +123,7 @@ public class UT_BotHealerStation
     {
         // One enemy east and one west: the best points are north or south, not the one farthest from the average.
         Vector3 spot = BotHealerStation.Spot(At(0, 0), At(0, 1_500), new List<Vector3> { At(3_000, 0), At(-3_000, 0) });
-        Assert.That(spot.Y, Is.GreaterThan(800f));
+        Assert.That(spot.Y, Is.GreaterThan(500f));
     }
 
     [Test]
@@ -141,21 +141,21 @@ public class UT_BotHealerStation
         // The leader faces north (+Y in this test): behind it is south.
         Vector3 spot = BotHealerStation.Spot(At(0, 0), At(0, 0), new List<Vector3>(), new Vector2(0f, -1_000f));
         Assert.That(spot.X, Is.EqualTo(0f).Within(0.01f));
-        Assert.That(spot.Y, Is.EqualTo(-1_000f).Within(0.01f));
+        Assert.That(spot.Y, Is.EqualTo(-600f).Within(0.01f));
     }
 
     [Test]
     public void AHealerAtTheMiddleWithNoEnemyAndNoLeaderGoesWest()
     {
         Vector3 spot = BotHealerStation.Spot(At(0, 0), At(0, 0), new List<Vector3>());
-        Assert.That(spot.X, Is.EqualTo(-1_000f).Within(0.01f));
+        Assert.That(spot.X, Is.EqualTo(-600f).Within(0.01f));
     }
 
     [Test]
     public void TheDirectionBehindTheGroupOnlyCountsAtTheMiddle()
     {
         Vector3 spot = BotHealerStation.Spot(At(0, 0), At(0, 3_000), new List<Vector3>(), new Vector2(0f, -1_000f));
-        Assert.That(spot.Y, Is.EqualTo(1_000f).Within(0.01f));
+        Assert.That(spot.Y, Is.EqualTo(600f).Within(0.01f));
     }
 
     [Test]

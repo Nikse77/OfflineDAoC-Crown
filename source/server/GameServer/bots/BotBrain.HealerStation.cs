@@ -146,7 +146,7 @@ namespace DOL.AI.Brain
         }
 
         /// <summary>
-        /// Owner 2026-11-20: walks to its ring (1,000 units, plus or minus 250, from the middle of the party's core) when it is outside it or a
+        /// Owner 2026-11-20: walks to its ring (600 units, plus or minus 100, from the middle of the party's core) when it is outside it or a
         /// member is out of heal reach; stops as soon as it is inside it.
         /// </summary>
         private void MoveToStation()
