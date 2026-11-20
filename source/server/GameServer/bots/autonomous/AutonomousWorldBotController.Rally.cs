@@ -518,7 +518,9 @@ public sealed partial class AutonomousWorldBotController
         Zone zone = bot.CurrentRegion?.GetZone((int)point.Value.X, (int)point.Value.Y);
         IPathfindingMgr nav = PathfindingProvider.Instance;
         if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return false;
-        Vector3? floor = nav.GetClosestPoint(zone, new(point.Value.X, point.Value.Y, bot.Z), 2_000, 2_000, 4_000, nav.DefaultFilters);
+        // Owner 2026-11-20: searched at the target keep's height, not the leader's: a leader high on a mountain (Z 9000-12000)
+        // found no ground within the vertical range for half of the detour points and the detour was silently skipped.
+        Vector3? floor = nav.GetClosestPoint(zone, new(point.Value.X, point.Value.Y, keep.Z), 2_000, 2_000, 4_000, nav.DefaultFilters);
         if (floor == null) return false;
         _marchDetour = floor;
         _marchDetourUntil = now + 10 * 60_000;

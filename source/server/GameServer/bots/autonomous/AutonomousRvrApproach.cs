@@ -115,8 +115,11 @@ public static class AutonomousRvrApproach
             for (int degrees = 0; degrees < 360; degrees += 15)
             {
                 float angle = degrees * MathF.PI / 180f;
+                // Owner 2026-11-20: the ring is searched at the keep's height, like TryResolveAcrossZones does. At the actor's
+                // height a bot on a mountain top (Jamtland, Z 9000-12000, keeps at 4400-5700) found no ground within the
+                // vertical range and got RVR_KEEP_ROUTE_FAILED again and again.
                 Vector3 raw = new(keep.X + MathF.Cos(angle) * radius,
-                    keep.Y + MathF.Sin(angle) * radius, start.Z);
+                    keep.Y + MathF.Sin(angle) * radius, keep.Z);
                 Vector3? floor = nav.GetClosestPoint(zone, raw, 96, 96, 4_096, nav.DefaultFilters);
                 if (!floor.HasValue || !float.IsFinite(floor.Value.X) || !float.IsFinite(floor.Value.Y) ||
                     !float.IsFinite(floor.Value.Z) || !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value))
