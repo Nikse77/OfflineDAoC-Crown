@@ -3561,9 +3561,14 @@ public static partial class AutonomousBotGroupCoordinator
             .OfType<AbstractArea>().FirstOrDefault(IsNamedRendezvousArea);
     }
 
+    /// <summary>The same reach as the watchdog's "no walkable mesh exists within 768 units" (AutonomousStuckWatchdog.PositionSnapRange).</summary>
+    private const float OffMeshRange = 768f;
+
     /// <summary>
-    /// The rendezvous of an RvR regroup stands on ground: the floor under it when the mesh has one at its height, otherwise the gate of
-    /// the realm's border keep in that frontier. True when it was moved to the keep. A zone with no mesh leaves it as it is.
+    /// The rendezvous of an RvR regroup is not off the mesh. Owner 2026-11-20: it is left where it is when the mesh is within 768 units of it
+    /// (the watchdog's own definition of a bot off the mesh; a leader on a rampart or a slope is not). Only a point with no mesh that near is
+    /// replaced by the nearest main ground within 800 units, and when there is none by the gate of the realm's border keep. True when it was moved
+    /// to the keep. A zone with no mesh leaves it as it is.
     /// </summary>
     private static bool RendezvousGroundOrKeep(Session session, eRealm realm)
     {
@@ -3571,6 +3576,9 @@ public static partial class AutonomousBotGroupCoordinator
         Zone zone = region?.GetZone((int)session.Rendezvous.X, (int)session.Rendezvous.Y);
         IPathfindingMgr nav = PathfindingProvider.Instance;
         if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+            return false;
+        Vector3 snapped = session.Rendezvous;
+        if (nav.TrySnapToMesh(zone, ref snapped, OffMeshRange))
             return false;
 
         bool hasKeep = AutonomousRvrStaging.TryGetBorderKeepNear(realm, session.RendezvousRegion,
@@ -3641,13 +3649,13 @@ public static partial class AutonomousBotGroupCoordinator
                     session.Rendezvous = outsideGate;
                     session.RendezvousName = $"the gate of {keepName}";
                 }
-                // Owner 2026-11-20: a rendezvous is never off the mesh. A leader standing on a ledge (Breifine, z 6995) made the regroup point
-                // there and the party tried for 20 minutes to reach it: the point moves to the ground under it, and when none is there to the
-                // gate of the border keep, as when the leader releases.
+                // Owner 2026-11-20: a rendezvous is never off the mesh. A leader standing where no mesh exists within 768 units (a ledge in
+                // Breifine, z 6995) made the regroup point there and the party tried for 20 minutes to reach it: the point moves to the nearest main
+                // ground, and when there is none to the gate of the border keep, as when the leader releases.
                 // The gate of a keep of the realm was validated by its own code and is left as it is.
                 if (!atKeepGate && !session.RegroupAtKeep && RendezvousGroundOrKeep(session, realm))
-                    Log.Info($"RVR_RENDEZVOUS_MOVED group={session.Id} name=\"{session.RendezvousName}\" region={session.RendezvousRegion} " +
-                             $"at={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} reason=\"no ground under the leader\"");
+                    Log.Info($"RVR_RENDEZVOUS_OFF_MESH group={session.Id} name=\"{session.RendezvousName}\" region={session.RendezvousRegion} " +
+                             $"at={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} reason=\"no mesh within 768 units of the leader\"");
                 // 2026-11-19 log: a regroup point whose slots could not be built left the slots of the earlier meeting in place, and the leader
                 // walked toward them (hibernia-f14609-090 stood 4.5 hours between the two points, albion-f14609-214 for 1.5). The old slots
                 // belong to another place: without them each member takes the formation point around the new one.

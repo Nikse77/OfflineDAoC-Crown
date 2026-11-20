@@ -7,7 +7,7 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-11-17: how a support healer (Cleric, Druid, Healer) of an autonomous group plays a fight. Heals come first; it casts
     /// offensive spells only with mana kept back for the heals; it stands where all the party is in heal reach (owner 2026-11-20: on a
-    /// ring of 1,500 units, plus or minus 250, around the middle of the members who are closest to one another); a melee attacker is
+    /// ring of 1,000 units, plus or minus 250, around the middle of the members who are closest to one another); a melee attacker is
     /// answered with the weapon, which goes away as soon as nobody hits it in melee. The rules are pure, the brain applies them
     /// (BotBrain.PerformGroupSupport).
     /// </summary>
@@ -23,9 +23,9 @@ namespace DOL.GS
         public const int MemberReach = 2_400;
 
         /// <summary>Owner 2026-11-20: the healer stands this far from the cluster's middle...</summary>
-        public const int StationDistance = 1_500;
+        public const int StationDistance = 1_000;
 
-        /// <summary>...and is left where it stands within this of that distance (1,250 to 1,750 from the middle).</summary>
+        /// <summary>...and is left where it stands within this of that distance (750 to 1,250 from the middle).</summary>
         public const int StationMargin = 250;
 
         public static bool MayCastOffense(int manaPercent) => manaPercent > OffenseManaReserve;
@@ -39,9 +39,21 @@ namespace DOL.GS
         /// from the farthest members as it can be (two members: their middle; three: the point equidistant from the three, or the middle of
         /// the two farthest when the third is inside). Null with no member.
         /// </summary>
-        public static Vector3? Station(IReadOnlyList<Vector3> members, Vector3 healer)
+        /// <param name="anchor">
+        /// Owner 2026-11-20, for the companions of a player's group: the player. The core is then the members within
+        /// <see cref="ClusterRadius"/> of it, the player included, whatever the biggest cluster is (a cluster of companions 2,700 units from the
+        /// player kept the healers away from it for the whole fight).
+        /// </param>
+        public static Vector3? Station(IReadOnlyList<Vector3> members, Vector3 healer, Vector3? anchor = null)
         {
             if (members == null || members.Count == 0) return null;
+            if (anchor.HasValue)
+            {
+                var around = new List<Vector3>();
+                foreach (Vector3 member in members)
+                    if (Vector3.Distance(anchor.Value, member) <= ClusterRadius) around.Add(member);
+                if (around.Count > 0) return CenterOfSmallestCircle(around);
+            }
             int best = -1, bestCount = 0;
             float bestDistance = float.MaxValue;
             for (int i = 0; i < members.Count; i++)
@@ -106,7 +118,7 @@ namespace DOL.GS
         private static float Ground(Vector3 a, Vector3 b) => Vector2.Distance(new Vector2(a.X, a.Y), new Vector2(b.X, b.Y));
 
         /// <summary>
-        /// Whether the healer has to walk: it is outside the ring (nearer than 1,250 or farther than 1,750 from the cluster's middle), or a
+        /// Whether the healer has to walk: it is outside the ring (nearer than 750 or farther than 1,250 from the cluster's middle), or a
         /// member is out of its reach. Inside the ring with every member in reach it stays where it is, whatever the exact spot.
         /// </summary>
         public static bool MustMove(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members)
@@ -121,19 +133,59 @@ namespace DOL.GS
         /// <summary>A walk to the station ends as soon as the healer is inside the ring with every member in reach.</summary>
         public static bool Arrived(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members) => !MustMove(healer, middle, members);
 
+        /// <summary>How many points of the ring are tried (one every 15 degrees).</summary>
+        public const int RingPoints = 24;
+
+        /// <summary>Points of the ring that are this much nearer to an enemy than the best one count as equally good: the nearest to the healer is taken.</summary>
+        public const int SpotTolerance = 300;
+
         /// <summary>
-        /// Where the healer walks to: the point of the ring (1,500 from the middle) on the side where it already stands, so it does not cross
-        /// the party. At the middle itself (no side) it goes to the side away from the enemy; with no enemy either, to the west.
+        /// Where the healer walks to (owner 2026-11-20): the point of the ring (1,000 from the middle) farthest from the enemies, the distance
+        /// to the nearest enemy being what counts; of the points about as far as the best one (<see cref="SpotTolerance"/>) the one nearest
+        /// to the healer, so it does not cross more of the fight than it must. With no enemy known: the point of the ring on the side where
+        /// the healer already stands; at the middle itself (no side), behind the group (<paramref name="behind"/>, a direction on the ground:
+        /// opposite to where the group's leader and the healer itself face), and to the west when none is given.
         /// </summary>
-        public static Vector3 Spot(Vector3 middle, Vector3 healer, Vector3? enemy)
+        public static Vector3 Spot(Vector3 middle, Vector3 healer, IReadOnlyList<Vector3> enemies, Vector2? behind = null)
         {
-            Vector2 side = new(healer.X - middle.X, healer.Y - middle.Y);
-            if (side.Length() < 50f)
-                side = enemy.HasValue ? new Vector2(middle.X - enemy.Value.X, middle.Y - enemy.Value.Y) : new Vector2(-1f, 0f);
-            if (side.Length() < 1f)
-                side = new Vector2(-1f, 0f);
-            side = Vector2.Normalize(side) * StationDistance;
-            return new Vector3(middle.X + side.X, middle.Y + side.Y, middle.Z);
+            if (enemies == null || enemies.Count == 0)
+            {
+                Vector2 side = new(healer.X - middle.X, healer.Y - middle.Y);
+                if (side.Length() < 1f)
+                    side = behind is { } back && back.Length() >= 1f ? back : new Vector2(-1f, 0f);
+                side = Vector2.Normalize(side) * StationDistance;
+                return new Vector3(middle.X + side.X, middle.Y + side.Y, middle.Z);
+            }
+
+            var points = new Vector3[RingPoints];
+            var scores = new float[RingPoints];
+            float best = float.MinValue;
+            for (int index = 0; index < RingPoints; index++)
+            {
+                double angle = index * Math.PI * 2 / RingPoints;
+                points[index] = new Vector3(middle.X + (float)(Math.Cos(angle) * StationDistance),
+                    middle.Y + (float)(Math.Sin(angle) * StationDistance), middle.Z);
+                float nearest = float.MaxValue;
+                foreach (Vector3 enemy in enemies)
+                    nearest = Math.Min(nearest, Ground(points[index], enemy));
+                scores[index] = nearest;
+                best = Math.Max(best, nearest);
+            }
+
+            int chosen = -1;
+            float chosenDistance = float.MaxValue;
+            for (int index = 0; index < RingPoints; index++)
+            {
+                if (scores[index] < best - SpotTolerance) continue;
+                float distance = Ground(points[index], healer);
+                if (distance < chosenDistance)
+                {
+                    chosen = index;
+                    chosenDistance = distance;
+                }
+            }
+
+            return points[chosen];
         }
 
         /// <summary>

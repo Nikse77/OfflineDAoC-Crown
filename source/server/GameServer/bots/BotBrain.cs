@@ -3305,6 +3305,9 @@ namespace DOL.AI.Brain
                 _brain.Body.StopAttack();
                 _brain.Body.TargetObject = null;
                 _brain.ClearAggroList();
+                // Owner 2026-11-20: when the fight is over a support healer leaves its station at once, so the formation walk of the Follow state is
+                // the only order it has (a walk to the station still on its way kept it out of the formation).
+                _brain.StopWalkingToStation();
             }
 
             public override void Think()

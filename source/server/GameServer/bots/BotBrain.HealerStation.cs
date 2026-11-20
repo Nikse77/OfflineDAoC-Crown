@@ -101,16 +101,52 @@ namespace DOL.AI.Brain
             return CheckHeals(topUp: true);
         }
 
-        /// <summary>The place of the enemy this healer faces (its target when it is hostile, else the nearest on its aggro list), or null.</summary>
-        private Vector3? NearestFoePosition()
+        /// <summary>The direction on the ground opposite to where a living faces: 1 unit long.</summary>
+        private static Vector2 BehindOf(GameLiving living)
         {
-            GameLiving foe = Body.TargetObject is GameLiving { IsAlive: true } target && target.Realm != Body.Realm ? target
-                : AggroList.Keys.Where(candidate => candidate.IsAlive).OrderBy(candidate => Body.GetDistanceTo(candidate)).FirstOrDefault();
-            return foe == null ? null : new Vector3(foe.X, foe.Y, foe.Z);
+            Point2D back = living.GetPointFromHeading((ushort)((living.Heading + 2048) & 0xFFF), 1_000);
+            return Vector2.Normalize(new Vector2(back.X - living.X, back.Y - living.Y));
         }
 
         /// <summary>
-        /// Owner 2026-11-20: walks to its ring (1,500 units, plus or minus 250, from the middle of the party's core) when it is outside it or a
+        /// Owner 2026-11-20: the direction behind the group, from both where the group's leader faces (the player for a companion, when it is in
+        /// this region) and where the healer itself faces: the two backs added; when they cancel out, the healer's own.
+        /// </summary>
+        private Vector2 BehindTheGroup()
+        {
+            Vector2 own = BehindOf(Body);
+            GameLiving leader = Body.Group?.LivingLeader;
+            if (leader == null || leader == Body || leader.CurrentRegionID != Body.CurrentRegionID)
+                return own;
+            Vector2 both = own + BehindOf(leader);
+            return both.Length() < 0.1f ? own : both;
+        }
+
+        /// <summary>
+        /// Owner 2026-11-20: the enemies the party fights, as places: this healer's target and aggro list and the target of every member of its
+        /// group (the player's target tells a companion where the fight begins), those it may attack, alive, in its region, within 6,000 units.
+        /// </summary>
+        private List<Vector3> FoePositions()
+        {
+            var foes = new HashSet<GameLiving>();
+            void Add(GameObject candidate)
+            {
+                if (candidate is GameLiving { IsAlive: true } living && living != Body && living.CurrentRegionID == Body.CurrentRegionID &&
+                    Body.IsWithinRadius(living, 6_000) && GameServer.ServerRules.IsAllowedToAttack(Body, living, true))
+                    foes.Add(living);
+            }
+
+            Add(Body.TargetObject);
+            foreach (GameLiving key in AggroList.Keys)
+                Add(key);
+            if (Body.Group != null)
+                foreach (GameLiving member in Body.Group.GetMembersInTheGroup())
+                    Add(member.TargetObject);
+            return foes.Select(foe => new Vector3(foe.X, foe.Y, foe.Z)).ToList();
+        }
+
+        /// <summary>
+        /// Owner 2026-11-20: walks to its ring (1,000 units, plus or minus 250, from the middle of the party's core) when it is outside it or a
         /// member is out of heal reach; stops as soon as it is inside it.
         /// </summary>
         private void MoveToStation()
@@ -119,7 +155,11 @@ namespace DOL.AI.Brain
                 .Where(member => member != Body && member.IsAlive && member.CurrentRegionID == Body.CurrentRegionID)
                 .Select(member => new Vector3(member.X, member.Y, member.Z)).ToList();
             Vector3 me = new(Body.X, Body.Y, Body.Z);
-            if (members == null || BotHealerStation.Station(members, me) is not { } middle)
+            // The companions of a player's group gather around the player (the anchor of the core), not around the biggest cluster.
+            GamePlayer player = BotBody.IsPlayerLedGroup ? AssistedPlayer : null;
+            Vector3? anchor = player is { IsAlive: true } && player.CurrentRegionID == Body.CurrentRegionID
+                ? new Vector3(player.X, player.Y, player.Z) : null;
+            if (members == null || BotHealerStation.Station(members, me, anchor) is not { } middle)
             {
                 StopWalkingToStation();
                 return;
@@ -130,7 +170,7 @@ namespace DOL.AI.Brain
                 return;
             }
             _walkingToStation = true;
-            BotBody.WalkTo(BotHealerStation.Spot(middle, me, NearestFoePosition()), BotBody.MaxSpeed);
+            BotBody.WalkTo(BotHealerStation.Spot(middle, me, FoePositions(), BehindTheGroup()), BotBody.MaxSpeed);
         }
 
         private void StopWalkingToStation()
