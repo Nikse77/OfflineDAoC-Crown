@@ -5,6 +5,15 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Dashboard and web-dashboard** (owner 2026-11-20)
+- WANTED tab: a third list, the 30 gamebots with most realm points (players left out), under the most wanted and the streak records. The realm points list left the FRONTIERS tab (it was the 20 players and bots with most points).
+- FRONTIERS tab: the frontier keeps come first; the battleground keeps have a list of their own, and the two battleground lists (the battlegrounds, then their keeps) come last.
+- REALM EVENTS tab: "Active events only" is on at first. The relics and the patrols have a list each, under the other events; picking a row in any list shows its bots. A patrol with a group on it counts as an active event (it never did, so the filter would have hidden every patrol).
+- Web-dashboard on a phone: the menu shows only Maps, Frontiers, Wanted, Realm events and Realm records, in this order.
+
+**Spells**
+- Mesmerize: the Z's over the head of a mesmerized target now stay for the whole mesmerize. The client plays that effect for 10 seconds only, so the server sends it again every 9.5 seconds (without the sound) while the mesmerize lasts, to the players nearby. The interval is a guess, not yet seen in the game. Roots are not changed.
+
 **War map**
 - Keep routes: the ring of approach points around a keep (same zone) and the march leader's detour point are now searched at the keep's height, not at the bot's. A bot high on a mountain (Jamtland and Uppland, z 9,000-12,000, keeps at 4,400-7,400) found no ground within the vertical range and logged `RVR_KEEP_ROUTE_FAILED` again and again (47 in 3.8 hours; navmesh check: 0 candidates before, 111-119 reachable of 120 after); half of the detour points were skipped for the same reason.
 - Keep routes: a bot standing above the floor (a steep slope, 60-130 units off the mesh: Eirikarrik, Sigearulf) could not start any route, so the keep planning failed at its first query and retried from the same spot for minutes. It now steps onto the nearest real floor (the same `AUTONOMOUS_FLOOR_STEP` the route recovery uses, new field `caller=KeepTravel`) and plans again at once.

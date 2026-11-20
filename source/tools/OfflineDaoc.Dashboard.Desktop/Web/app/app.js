@@ -138,15 +138,18 @@ const TABS = [
   { id: 'population', title: 'ACTIVE POPULATION', render: renderPopulation },
   { id: 'groups', title: 'ACTIVE GROUPS', render: renderGroups },
   { id: 'rvr', title: 'ACTIVE RVR', render: renderRvr },
-  { id: 'frontiers', title: 'FRONTIERS', render: renderFrontiers },
-  { id: 'maps', title: 'MAPS', render: renderMaps },
-  { id: 'events', title: 'REALM EVENTS', render: renderEvents },
-  { id: 'records', title: 'REALM RECORDS', render: renderRecords },
-  { id: 'wanted', title: 'WANTED', render: renderWanted },
+  { id: 'frontiers', title: 'FRONTIERS', render: renderFrontiers, phone: 2 },
+  { id: 'maps', title: 'MAPS', render: renderMaps, phone: 1 },
+  { id: 'events', title: 'REALM EVENTS', render: renderEvents, phone: 4 },
+  { id: 'records', title: 'REALM RECORDS', render: renderRecords, phone: 5 },
+  { id: 'wanted', title: 'WANTED', render: renderWanted, phone: 3 },
   { id: 'options', title: 'OPTIONS', render: renderOptions },
   { id: 'goals', title: 'BOT GOALS', render: renderGoals },
   { id: 'exchange', title: 'REALM EXCHANGE', render: renderExchange },
 ];
+// On a phone (the width where the tabs become a menu) the menu shows only the tabs that have a `phone` position, in that order (owner 2026-11-20).
+const phoneScreen = window.matchMedia('(max-width: 700px)');
+const visibleTabs = () => phoneScreen.matches ? TABS.filter(t => t.phone).sort((a, b) => a.phone - b.phone) : TABS;
 // A link such as /#groups opens that tab; otherwise the tab of the last visit.
 const fromLink = location.hash.slice(1);
 let current = TABS.some(t => t.id === fromLink) ? fromLink : sessionStorage.getItem('tab') || TABS[0].id;
@@ -162,10 +165,13 @@ menuButton.addEventListener('click', () => setMenu(!document.body.classList.cont
 document.addEventListener('keydown', event => { if (event.key === 'Escape') setMenu(false); });
 
 function drawTabs() {
-  document.getElementById('tabs').replaceChildren(...TABS.map(tab =>
+  const tabs = visibleTabs();
+  if (!tabs.some(t => t.id === current)) current = tabs[0].id;
+  document.getElementById('tabs').replaceChildren(...tabs.map(tab =>
     el('button', { type: 'button', class: tab.id === current ? 'active' : '', onclick: () => { current = tab.id; sessionStorage.setItem('tab', current); location.hash = current; setMenu(false); drawTabs(); show(); } }, tab.title)));
-  document.getElementById('menu-title').textContent = (TABS.find(tab => tab.id === current) || TABS[0]).title;
+  document.getElementById('menu-title').textContent = (tabs.find(tab => tab.id === current) || tabs[0]).title;
 }
+phoneScreen.addEventListener('change', () => { drawTabs(); show(); });
 
 async function show() {
   const token = ++renderToken;
@@ -270,10 +276,20 @@ async function renderRvr() {
 
 /* ---------- frontiers ---------- */
 
+// The frontier keeps first, then the two battleground lists (owner 2026-11-20): the realm points list moved to the WANTED tab.
+const isFrontierKeep = k => k.location.endsWith(' frontier');
+
 async function renderFrontiers() {
-  const [battlegrounds, keeps, leaders] = await Promise.all([call('/battlegrounds'), call('/frontiers'), call('/leaders')]);
+  const [battlegrounds, keeps] = await Promise.all([call('/battlegrounds'), call('/frontiers')]);
   const total = b => b.inside.albion + b.inside.midgard + b.inside.hibernia;
+  const keepTable = rows => table([
+    { label: 'KEEP', get: k => k.name }, { label: 'LOCATION', get: k => k.location },
+    { label: 'OWNER', get: k => k.realm, cls: k => realmClass(k.realm) + '-t' }, { label: 'LVL', get: k => k.level, sort: k => k.level },
+    { label: 'CLAIMED BY', get: k => k.claimedBy },
+  ], rows, { rowClass: k => realmClass(k.realm) });
   return el('div', null,
+    el('h2', null, 'FRONTIER KEEPS'),
+    keepTable(keeps.filter(isFrontierKeep)),
     el('h2', null, 'BATTLEGROUNDS'),
     battlegrounds.length ? table([
       { label: 'BATTLEGROUND', get: b => b.name }, { label: 'LEVELS', get: b => `${b.minLevel}–${b.maxLevel}`, sort: b => b.minLevel },
@@ -283,25 +299,14 @@ async function renderFrontiers() {
       { label: 'HIBERNIA', get: b => b.inside.hibernia, sort: b => b.inside.hibernia }, { label: 'TOTAL', get: total, sort: total },
       { label: 'ON THEIR WAY (A / M / H)', get: b => `${b.travelling.albion} / ${b.travelling.midgard} / ${b.travelling.hibernia}` },
     ], battlegrounds) : el('p', { class: 'note' }, 'No battleground report in the current picture.'),
-    el('h2', null, 'FRONTIER KEEPS'),
-    table([
-      { label: 'KEEP', get: k => k.name }, { label: 'LOCATION', get: k => k.location },
-      { label: 'OWNER', get: k => k.realm, cls: k => realmClass(k.realm) + '-t' }, { label: 'LVL', get: k => k.level, sort: k => k.level },
-      { label: 'CLAIMED BY', get: k => k.claimedBy },
-    ], keeps, { rowClass: k => realmClass(k.realm) }),
-    el('h2', null, 'REALM POINTS'),
-    leaders.length ? table([
-      { label: '#', get: l => l.position, sort: l => l.position }, { label: 'NAME', get: l => l.name },
-      { label: 'REALM', get: l => l.realm, cls: l => realmClass(l.realm) + '-t' }, { label: 'TYPE', get: l => l.kind },
-      { label: 'CLASS', get: l => l.className }, { label: 'LVL', get: l => l.level, sort: l => l.level },
-      { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
-    ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, 'Nobody has earned any realm points yet.'));
+    el('h2', null, 'BATTLEGROUND KEEPS'),
+    keepTable(keeps.filter(k => !isFrontierKeep(k))));
 }
 
 /* ---------- wanted ---------- */
 
 async function renderWanted() {
-  const [wanted, records] = await Promise.all([call('/wanted'), call('/wanted/records')]);
+  const [wanted, records, leaders] = await Promise.all([call('/wanted'), call('/wanted/records'), call('/leaders')]);
   return el('div', null,
     el('h2', null, 'MOST WANTED'),
     wanted.length ? table([
@@ -317,13 +322,20 @@ async function renderWanted() {
       { label: 'REALM', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'TYPE', get: r => r.kind },
       { label: 'CLASS', get: r => r.className }, { label: 'STREAK', get: r => r.streak, sort: r => r.streak },
       { label: 'FIRST REACHED', get: r => r.when }, { label: 'STATE', get: r => r.state },
-    ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, 'Nobody has reached a streak of 2 deathblows yet.'));
+    ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, 'Nobody has reached a streak of 2 deathblows yet.'),
+    el('h2', null, 'MOST REALM POINTS (BOTS)'),
+    leaders.length ? table([
+      { label: '#', get: l => l.position, sort: l => l.position }, { label: 'NAME', get: l => l.name },
+      { label: 'REALM', get: l => l.realm, cls: l => realmClass(l.realm) + '-t' },
+      { label: 'CLASS', get: l => l.className }, { label: 'LVL', get: l => l.level, sort: l => l.level },
+      { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
+    ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, 'No bot has earned any realm points yet.'));
 }
 
 /* ---------- events ---------- */
 
 async function renderEvents() {
-  const f = filters('events', { activeOnly: false, selected: '' });
+  const f = filters('events', { activeOnly: true, selected: '' });
   const events = await call('/events' + query({ activeOnly: f.activeOnly }));
   const stamp = lastStatus?.updatedUtc ? new Date(lastStatus.updatedUtc).getTime() : Date.now();
   const remaining = ms => ms > 0 ? mmss(Math.max(0, ms - (Date.now() - stamp))) : '—';
@@ -339,15 +351,20 @@ async function renderEvents() {
     } catch (error) { holder.replaceChildren(el('p', { class: 'error' }, error.message)); }
   };
   showBots(f.selected);
+  // The relics and the patrols have a list of their own (owner 2026-11-20); picking a row in any list shows its bots below.
+  const eventTable = rows => table([
+    { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
+    { label: 'OWNER', get: e => e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
+    { label: 'PHASE', get: e => e.phase }, { label: 'LOCATION', get: e => e.location }, { label: 'CARRIER', get: e => e.carrier },
+    { label: 'FORCES', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
+    { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
+  ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected });
+  const isKind = (e, kind) => e.kind.toLowerCase() === kind;
   return el('div', null,
     el('div', { class: 'toolbar' }, el('label', null, el('input', { type: 'checkbox', checked: f.activeOnly, onchange: e => { f.activeOnly = e.target.checked; show(); } }), 'Active events only')),
-    table([
-      { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
-      { label: 'OWNER', get: e => e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
-      { label: 'PHASE', get: e => e.phase }, { label: 'LOCATION', get: e => e.location }, { label: 'CARRIER', get: e => e.carrier },
-      { label: 'FORCES', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
-      { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
-    ], events, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected }),
+    eventTable(events.filter(e => !isKind(e, 'relic') && !isKind(e, 'patrol'))),
+    el('h2', null, 'RELICS'), eventTable(events.filter(e => isKind(e, 'relic'))),
+    el('h2', null, 'PATROLS'), eventTable(events.filter(e => isKind(e, 'patrol'))),
     el('h2', null, 'BOTS ASSIGNED'), holder);
 }
 

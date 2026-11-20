@@ -128,7 +128,7 @@ paths:
   /leaders:
     get:
       tags: [RvR]
-      summary: The realm points ranking (players and gamebots)
+      summary: The 30 gamebots with most realm points (shown on the WANTED tab)
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Leader" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }

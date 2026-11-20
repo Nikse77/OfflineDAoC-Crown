@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
-/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Frontiers" tab (battlegrounds, keeps, realm points).</summary>
+/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Frontiers" tab (frontier keeps, battlegrounds, battleground keeps).</summary>
 public partial class MainWindow
 {
     private List<BotRow> _shownRvr = [];
@@ -37,19 +37,24 @@ public partial class MainWindow
 
     private void ShowKeeps(IReadOnlyList<KeepRow>? keeps)
     {
-        if (KeepGrid == null) return;
-        SetGridItems(KeepGrid, (keeps ?? [])
+        if (KeepGrid == null || BattlegroundKeepGrid == null) return;
+        // The frontier keeps and the battleground keeps are two lists (owner 2026-11-20); a frontier keep's location ends with "frontier".
+        List<KeepRow> ordered = (keeps ?? [])
             .OrderBy(keep => keep.Location, StringComparer.OrdinalIgnoreCase).ThenBy(keep => keep.Name, StringComparer.OrdinalIgnoreCase)
-            .ToList());
+            .ToList();
+        SetGridItems(KeepGrid, ordered.Where(IsFrontierKeep).ToList());
+        SetGridItems(BattlegroundKeepGrid, ordered.Where(keep => !IsFrontierKeep(keep)).ToList());
     }
+
+    private static bool IsFrontierKeep(KeepRow keep) => keep.Location.EndsWith(" frontier", StringComparison.OrdinalIgnoreCase);
 
     private void ShowLeaders(IReadOnlyList<LeaderRow>? leaders)
     {
         if (LeaderGrid == null) return;
         SetGridItems(LeaderGrid, (leaders ?? []).ToList());
         LeaderSummary.Text = leaders == null || leaders.Count == 0
-            ? "REALM POINTS  ·  nobody has earned any yet"
-            : $"REALM POINTS  ·  TOP {leaders.Count}, PLAYERS AND BOTS  ·  as last saved";
+            ? "MOST REALM POINTS  ·  no bot has earned any yet"
+            : $"MOST REALM POINTS  ·  TOP {leaders.Count} BOTS  ·  as last saved";
     }
 
     private void ShowBattlegrounds(IReadOnlyList<BattlegroundStatus>? battlegrounds, bool serverRunning)

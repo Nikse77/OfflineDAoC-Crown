@@ -165,6 +165,7 @@ internal sealed record RvrObjective(string Kind, string Name, string Owner, stri
          State.StartsWith("SIEGE", StringComparison.OrdinalIgnoreCase) ||
          State.StartsWith("RAID —", StringComparison.OrdinalIgnoreCase) ||
          State.StartsWith("ESCORT", StringComparison.OrdinalIgnoreCase) ||
+         State.Equals("PATROL", StringComparison.OrdinalIgnoreCase) ||
          State.StartsWith("DROPPED", StringComparison.OrdinalIgnoreCase) ||
          State.StartsWith("Under attack", StringComparison.OrdinalIgnoreCase));
 

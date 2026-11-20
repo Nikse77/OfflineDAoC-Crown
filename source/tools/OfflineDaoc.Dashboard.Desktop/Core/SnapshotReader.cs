@@ -210,36 +210,26 @@ internal sealed class SnapshotReader
 
     private static string KeepRealm(int realm) => realm is >= 1 and <= 3 ? Text.RealmName(realm) : "Neutral";
 
-    /// <summary>The 20 characters with most realm points, players and gamebots together (retired bots left out).</summary>
+    private const int RealmPointLeaderCount = 30;
+
+    /// <summary>The 30 gamebots with most realm points (owner 2026-11-20; players and retired bots left out), for the WANTED tab.</summary>
     private static List<LeaderRow> ReadRealmPointLeaders(SQLiteConnection connection)
     {
-        var candidates = new List<(string Name, string Realm, string Kind, string ClassName, int Level, long Points)>();
-        if (Sql.TableExists(connection, "DOLCharacters"))
+        var leaders = new List<LeaderRow>();
+        if (!Sql.TableExists(connection, "offline_world_bots")) return leaders;
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT Name, Realm, ClassId, Level, RealmPoints FROM offline_world_bots WHERE IsRetired = 0 AND RealmPoints > 0 " +
+                              "ORDER BY RealmPoints DESC, Name LIMIT @count";
+        command.Parameters.AddWithValue("@count", RealmPointLeaderCount);
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
         {
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT Name, Realm, Class, Level, RealmPoints FROM DOLCharacters WHERE RealmPoints > 0 ORDER BY RealmPoints DESC LIMIT 20";
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Player", Text.ClassInfo(reader.GetInt32(2)).Name,
-                    reader.GetInt32(3), reader.GetInt64(4)));
+            long points = reader.GetInt64(4);
+            leaders.Add(new LeaderRow(leaders.Count + 1, reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot",
+                Text.ClassInfo(reader.GetInt32(2)).Name, reader.GetInt32(3), Text.RealmRankName(Text.RealmLevelFor(points)), points));
         }
 
-        if (Sql.TableExists(connection, "offline_world_bots"))
-        {
-            using var command = connection.CreateCommand();
-            command.CommandText = "SELECT Name, Realm, ClassId, Level, RealmPoints FROM offline_world_bots WHERE IsRetired = 0 AND RealmPoints > 0 ORDER BY RealmPoints DESC LIMIT 20";
-            using var reader = command.ExecuteReader();
-            while (reader.Read())
-                candidates.Add((reader.GetString(0), Text.RealmName(reader.GetInt32(1)), "Bot", Text.ClassInfo(reader.GetInt32(2)).Name,
-                    reader.GetInt32(3), reader.GetInt64(4)));
-        }
-
-        int position = 0;
-        return candidates.OrderByDescending(candidate => candidate.Points).ThenBy(candidate => candidate.Name, StringComparer.OrdinalIgnoreCase)
-            .Take(20)
-            .Select(candidate => new LeaderRow(++position, candidate.Name, candidate.Realm, candidate.Kind, candidate.ClassName,
-                candidate.Level, Text.RealmRankName(Text.RealmLevelFor(candidate.Points)), candidate.Points))
-            .ToList();
+        return leaders;
     }
 
     private const int WantedListSize = 10;

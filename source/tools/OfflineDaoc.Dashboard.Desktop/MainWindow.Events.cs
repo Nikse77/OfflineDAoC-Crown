@@ -69,11 +69,13 @@ public partial class MainWindow
         EventKind.ItemsSource = new[] { "All events", "Keep", "Relic keep", "Relic", "Dragon", "Epic dungeon", "Neutral raid" };
         EventActingRealm.ItemsSource = new[] { "Albion", "Midgard", "Hibernia" };
         EventRealm.SelectedIndex = EventKind.SelectedIndex = EventActingRealm.SelectedIndex = 0;
+        EventActiveOnly.IsChecked = true; // owner 2026-11-20: only the active events at first
         EventRealm.SelectionChanged += (_, _) => RenderRealmEvents();
         EventKind.SelectionChanged += (_, _) => RenderRealmEvents();
         EventSearch.TextChanged += (_, _) => RenderRealmEvents();
         EventActiveOnly.Click += (_, _) => RenderRealmEvents();
-        EventGrid.SelectionChanged += (_, _) => RenderEventParticipants();
+        foreach (DataGrid grid in EventGrids)
+            grid.SelectionChanged += (_, _) => OnEventPicked(grid);
         EventStartButton.Click += async (_, _) => await SendEventCommandAsync("start");
         EventResetButton.Click += async (_, _) => await SendEventCommandAsync("reset-cooldown");
         EventStopButton.Click += async (_, _) => await SendEventCommandAsync("stop");
@@ -112,10 +114,29 @@ public partial class MainWindow
         _rvrServerRunning && _rvrWorld?.Running == true
             ? (long)Math.Max(0, (DateTime.UtcNow - _rvrWorld.UpdatedUtc.ToUniversalTime()).TotalMilliseconds) : 0;
 
+    // Relics and patrols have a list of their own (owner 2026-11-20); the event picked in any of the three lists is the one the commands and the bots list use.
+    private DataGrid[] EventGrids => [EventGrid, RelicGrid, PatrolGrid];
+    private string? _pickedEventId;
+    private bool _redrawingEvents;
+
+    private static bool IsRelicOrPatrol(RvrObjective objective) => objective.Kind is "Relic" or "Patrol";
+
+    private void OnEventPicked(DataGrid grid)
+    {
+        if (_redrawingEvents || grid.SelectedItem is not EventView picked) return;
+        _pickedEventId = picked.Id;
+        _redrawingEvents = true;
+        foreach (DataGrid other in EventGrids.Where(other => other != grid))
+            other.SelectedItem = null;
+        _redrawingEvents = false;
+        RenderEventParticipants();
+    }
+
+    private EventView? PickedEvent => _shownEvents.FirstOrDefault(view => view.Id == _pickedEventId);
+
     private void RenderRealmEvents()
     {
         if (EventGrid == null) return;
-        string? selected = (EventGrid.SelectedItem as EventView)?.Id;
         string realm = EventRealm.SelectedItem?.ToString() ?? "All realms";
         string kind = EventKind.SelectedItem?.ToString() ?? "All events";
         string search = EventSearch.Text.Trim();
@@ -130,12 +151,13 @@ public partial class MainWindow
             .ThenBy(o => o.Owner).ThenBy(o => o.Kind).ThenBy(o => o.Name)
             .Select(o => new EventView(o, EventElapsedMilliseconds))
             .ToList();
-        SetGridItems(EventGrid, _shownEvents);
-        if (!string.IsNullOrEmpty(selected))
-        {
-            EventView? again = _shownEvents.FirstOrDefault(view => view.Id == selected);
-            if (again != null) EventGrid.SelectedItem = again;
-        }
+        _redrawingEvents = true;
+        SetGridItems(EventGrid, _shownEvents.Where(view => !IsRelicOrPatrol(view.Objective)).ToList());
+        SetGridItems(RelicGrid, _shownEvents.Where(view => view.Objective.Kind == "Relic").ToList());
+        SetGridItems(PatrolGrid, _shownEvents.Where(view => view.Objective.Kind == "Patrol").ToList());
+        foreach (DataGrid grid in EventGrids)
+            grid.SelectedItem = grid.Items.OfType<EventView>().FirstOrDefault(view => view.Id == _pickedEventId);
+        _redrawingEvents = false;
 
         RenderEventParticipants();
     }
@@ -143,7 +165,7 @@ public partial class MainWindow
     private void RenderEventParticipants()
     {
         if (EventMembers == null) return;
-        var selected = EventGrid.SelectedItem as EventView;
+        EventView? selected = PickedEvent;
         SetGridItems(EventMembers, _rvrWorld?.Participants?.Where(p => p.EventId == selected?.Id)
             .OrderBy(p => p.Realm).ThenBy(p => p.GroupId).ThenBy(p => p.Name).ToList());
         bool enabled = !_eventRequestPending && _rvrServerRunning && selected?.Objective.IsCatalogOnly == false &&
@@ -157,7 +179,7 @@ public partial class MainWindow
 
     private async Task SendEventCommandAsync(string action)
     {
-        if (_eventRequestPending || !_rvrServerRunning || EventGrid.SelectedItem is not EventView view ||
+        if (_eventRequestPending || !_rvrServerRunning || PickedEvent is not EventView view ||
             view.Objective.IsCatalogOnly || string.IsNullOrEmpty(view.Id))
             return;
         RvrObjective target = view.Objective;

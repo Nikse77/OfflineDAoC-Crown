@@ -114,10 +114,30 @@ namespace DOL.GS
     /// </summary>
     public class MezECSGameEffect : AbstractCrowdControlECSEffect
     {
+        /// <summary>
+        /// Owner 2026-11-20: the client plays the target effect of a mesmerize (the Z's over the head, <c>speffects.csv</c> Duration) for
+        /// 10,000 ms only, whatever the spell lasts (up to 80 s), and the server sends it once. It is sent again a little before it
+        /// ends, without the sound, for as long as the mesmerize lasts. Not seen in the game yet: the interval is a guess.
+        /// </summary>
+        public const int AnimationRepeatMilliseconds = 9_500;
+
         public MezECSGameEffect(in ECSGameEffectInitParams initParams)
             : base(initParams)
         {
             TriggersImmunity = true;
+            PulseFreq = AnimationRepeatMilliseconds;
+            NextTick = StartTick + PulseFreq;
+        }
+
+        public override void OnEffectPulse()
+        {
+            ushort clientEffect = SpellHandler.Spell.ClientEffect;
+
+            if (clientEffect == 0)
+                return;
+
+            foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                player.Out.SendSpellEffectAnimation(SpellHandler.Caster, Owner, clientEffect, 0, true, 1);
         }
 
         public override void OnStartEffect()
