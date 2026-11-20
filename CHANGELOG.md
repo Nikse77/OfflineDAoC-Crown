@@ -12,6 +12,9 @@ The newest version is first. The history of the original project, up to its rele
 - REALM EVENTS tab: the forces column is only the numbers, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0"; a raid: "5/12 · start at 200"). The coalition line, the gathering and attack window texts and the cap are gone from it; the clocks are in the PHASE LEFT column.
 - Web-dashboard on a phone: the menu shows only Maps, Frontiers, Wanted, Realm events and Realm records, in this order.
 
+**Commands**
+- /mobs: every `/whisper` a player sends while a /mobs list is open is logged as `MOBS_LINK_CLICK` (player, text, whether it is a name of the list), to find why a second player's click on a name did nothing (owner 2026-11-20). No behavior change.
+
 **Spells**
 - Mesmerize: the Z's over the head of a mesmerized target now stay for the whole mesmerize. The client plays that effect for 10 seconds only, so the server sends it again every 10.1 seconds (without the sound; owner 2026-11-20: the 9.5 s repeat did not show, so it now waits for the first to end, and each repeat a player receives is logged as `MEZ_ANIMATION_REPEAT`) while the mesmerize lasts, to the players nearby. The interval is a guess, not yet seen in the game. Roots are not changed.
 

@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Reflection;
 using System.Globalization;
 using System.Text;
 using System.Threading;
@@ -11,6 +12,7 @@ using DOL.AI.Brain;
 using DOL.Database;
 using DOL.Events;
 using DOL.GS.Keeps;
+using DOL.Logging;
 using DOL.GS.Movement;
 using DOL.GS.PacketHandler;
 using DOL.GS.PacketHandler.Client.v168;
@@ -884,10 +886,18 @@ public sealed class MobsCommandHandler : AbstractCommandHandler, ICommandHandler
 
     private const string LinksProperty = "MobsLinks";
 
+    private static readonly Logger log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
+
     /// <summary>A click on a name of the last /mobs list: goes to that monster, as /tele mob does. False when the text is not one of them.</summary>
     public static bool TryFollowLink(GameClient client, string text)
     {
         var names = client.Player.TempProperties.GetProperty<HashSet<string>>(LinksProperty);
+
+        // Owner 2026-11-20: a second player's click on a name did nothing; the server logs only slow packets, so this line tells
+        // whether the click arrives (a whisper while a /mobs list is open) and how the server reads it.
+        if (names != null && log.IsInfoEnabled)
+            log.Info($"MOBS_LINK_CLICK player={client.Player.Name} text=\"{text.Trim()}\" found={names.Contains(text.Trim())}");
+
         if (names == null || !names.Contains(text.Trim()))
             return false;
 
