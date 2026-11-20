@@ -27,7 +27,8 @@ internal sealed class EventView : INotifyPropertyChanged
     public string Id => Objective.Id;
     public string Marker => Objective.Marker;
     public string Name => Objective.Name;
-    public string Owner => Objective.Owner;
+    // Owner 2026-11-20: an active event shows its attacker beside the owner ("Midgard (attacked by Albion)").
+    public string Owner => Objective.IsActiveEvent && Objective.Attacker.Length > 0 ? $"{Objective.Owner} (attacked by {Objective.Attacker})" : Objective.Owner;
     public string State => Objective.State;
     public string Location => Objective.Location;
     public string Forces => Objective.Forces;
@@ -115,8 +116,8 @@ public partial class MainWindow
             ? (long)Math.Max(0, (DateTime.UtcNow - _rvrWorld.UpdatedUtc.ToUniversalTime()).TotalMilliseconds) : 0;
 
     // Relics, dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); the event picked in any of the lists is the one the commands and the bots list use.
-    private DataGrid[] EventGrids => [EventGrid, RelicGrid, DragonGrid, EpicDungeonGrid, NeutralRaidGrid, PatrolGrid];
-    private static readonly string[] OwnListKinds = ["Relic", "Dragon", "Epic dungeon", "Neutral raid", "Patrol"];
+    private DataGrid[] EventGrids => [EventGrid, PatrolGrid, RelicGrid, DragonGrid, EpicDungeonGrid, NeutralRaidGrid];
+    private static readonly string[] OwnListKinds = ["Relic", "Relic keep", "Dragon", "Epic dungeon", "Neutral raid", "Patrol"];
     private string? _pickedEventId;
     private bool _redrawingEvents;
 
@@ -154,7 +155,7 @@ public partial class MainWindow
             .ToList();
         _redrawingEvents = true;
         SetGridItems(EventGrid, _shownEvents.Where(view => !HasOwnList(view.Objective)).ToList());
-        SetGridItems(RelicGrid, _shownEvents.Where(view => view.Objective.Kind == "Relic").ToList());
+        SetGridItems(RelicGrid, _shownEvents.Where(view => view.Objective.Kind is "Relic" or "Relic keep").ToList());
         SetGridItems(DragonGrid, _shownEvents.Where(view => view.Objective.Kind == "Dragon").ToList());
         SetGridItems(EpicDungeonGrid, _shownEvents.Where(view => view.Objective.Kind == "Epic dungeon").ToList());
         SetGridItems(NeutralRaidGrid, _shownEvents.Where(view => view.Objective.Kind == "Neutral raid").ToList());

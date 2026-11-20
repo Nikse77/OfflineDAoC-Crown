@@ -169,9 +169,8 @@ public sealed class UT_RvrExpansion
         string text = (string)format.Invoke(null, [battle])!;
         Assert.Multiple(() =>
         {
-            Assert.That(text, Does.Contain("Albion: 64"));
-            Assert.That(text, Does.Contain("Midgard: 48"));
-            Assert.That(text, Does.Contain("Hibernia: 32"));
+            // Present / assigned for each realm, the numbers only (owner 2026-11-20).
+            Assert.That(text, Is.EqualTo("Albion 64/64 · Midgard 48/48 · Hibernia 32/32"));
             Assert.That(text, Does.Not.Contain("third realm").IgnoreCase);
         });
     }

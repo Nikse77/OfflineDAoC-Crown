@@ -310,25 +310,25 @@ async function renderWanted() {
   return el('div', null,
     el('h2', null, 'MOST WANTED'),
     wanted.length ? table([
-      { label: '#', get: w => w.position, sort: w => w.position }, { label: 'NAME', get: w => w.name },
+      { label: '#', get: w => w.position, sort: w => w.position }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak }, { label: 'NAME', get: w => w.name },
       { label: 'REALM', get: w => w.realm, cls: w => realmClass(w.realm) + '-t' }, { label: 'TYPE', get: w => w.kind },
-      { label: 'CLASS', get: w => w.className }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak },
+      { label: 'CLASS', get: w => w.className },
       { label: 'BOUNTY POINTS', get: w => w.bountyPoints.toLocaleString(), sort: w => w.bountyPoints },
       { label: 'STATE', get: w => w.state }, { label: 'ZONE', get: w => w.zone },
     ], wanted, { rowClass: w => realmClass(w.realm) }) : el('p', { class: 'note' }, 'Nobody is on a streak of 2 deathblows or more.'),
     el('h2', null, 'STREAK RECORDS'),
     records.length ? table([
-      { label: '#', get: r => r.position, sort: r => r.position }, { label: 'NAME', get: r => r.name },
+      { label: '#', get: r => r.position, sort: r => r.position }, { label: 'STREAK', get: r => r.streak, sort: r => r.streak }, { label: 'NAME', get: r => r.name },
       { label: 'REALM', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'TYPE', get: r => r.kind },
-      { label: 'CLASS', get: r => r.className }, { label: 'STREAK', get: r => r.streak, sort: r => r.streak },
+      { label: 'CLASS', get: r => r.className },
       { label: 'FIRST REACHED', get: r => r.when }, { label: 'STATE', get: r => r.state },
     ], records, { rowClass: r => realmClass(r.realm) }) : el('p', { class: 'note' }, 'Nobody has reached a streak of 2 deathblows yet.'),
     el('h2', null, 'MOST REALM POINTS (BOTS)'),
     leaders.length ? table([
-      { label: '#', get: l => l.position, sort: l => l.position }, { label: 'NAME', get: l => l.name },
+      { label: '#', get: l => l.position, sort: l => l.position }, { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'NAME', get: l => l.name },
       { label: 'REALM', get: l => l.realm, cls: l => realmClass(l.realm) + '-t' },
       { label: 'CLASS', get: l => l.className }, { label: 'LVL', get: l => l.level, sort: l => l.level },
-      { label: 'RANK', get: l => l.realmRank, sort: l => l.realmPoints }, { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
+      { label: 'REALM POINTS', get: l => l.realmPoints.toLocaleString(), sort: l => l.realmPoints },
     ], leaders, { rowClass: l => realmClass(l.realm) }) : el('p', { class: 'note' }, 'No bot has earned any realm points yet.'));
 }
 
@@ -351,20 +351,20 @@ async function renderEvents() {
     } catch (error) { holder.replaceChildren(el('p', { class: 'error' }, error.message)); }
   };
   showBots(f.selected);
-  // The relics, dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); picking a row in any list shows its bots below.
+  // The patrols, relics (with the relic keeps), dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); picking a row in any list shows its bots below.
   const eventTable = rows => table([
     { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
-    { label: 'OWNER', get: e => e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
+    { label: 'OWNER', get: e => e.attacker ? `${e.owner} (attacked by ${e.attacker})` : e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
     { label: 'PHASE', get: e => e.phase }, { label: 'LOCATION', get: e => e.location }, { label: 'CARRIER', get: e => e.carrier },
-    { label: 'FORCES', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
+    { label: 'PRESENT / ASSIGNED', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
     { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
   ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected });
   const isKind = (e, kind) => e.kind.toLowerCase() === kind;
-  const OWN_LISTS = [['relic', 'RELICS'], ['dragon', 'DRAGONS'], ['epic dungeon', 'EPIC DUNGEONS'], ['neutral raid', 'NEUTRAL RAIDS'], ['patrol', 'PATROLS']];
+  const OWN_LISTS = [[['patrol'], 'PATROLS'], [['relic', 'relic keep'], 'RELICS'], [['dragon'], 'DRAGONS'], [['epic dungeon'], 'EPIC DUNGEONS'], [['neutral raid'], 'NEUTRAL RAIDS']];
   return el('div', null,
     el('div', { class: 'toolbar' }, el('label', null, el('input', { type: 'checkbox', checked: f.activeOnly, onchange: e => { f.activeOnly = e.target.checked; show(); } }), 'Active events only')),
-    eventTable(events.filter(e => !OWN_LISTS.some(([kind]) => isKind(e, kind)))),
-    OWN_LISTS.flatMap(([kind, title]) => [el('h2', null, title), eventTable(events.filter(e => isKind(e, kind)))]),
+    eventTable(events.filter(e => !OWN_LISTS.some(([kinds]) => kinds.some(kind => isKind(e, kind))))),
+    OWN_LISTS.flatMap(([kinds, title]) => [el('h2', null, title), eventTable(events.filter(e => kinds.some(kind => isKind(e, kind))))]),
     el('h2', null, 'BOTS ASSIGNED'), holder);
 }
 

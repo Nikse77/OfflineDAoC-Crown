@@ -39,7 +39,7 @@ internal sealed record GroupDto(string Id, string Realm, string Kind, string Pha
 internal sealed record GroupsDto(DateTime UpdatedUtc, IReadOnlyList<GroupDto> Groups);
 
 internal sealed record ObjectiveDto(string Id, string Kind, string Name, string Owner, string State, string Phase, string Location,
-    string Carrier, string Forces, long CooldownMs, long PhaseRemainingMs, bool IsCatalogOnly, bool IsActiveEvent);
+    string Carrier, string Forces, long CooldownMs, long PhaseRemainingMs, bool IsCatalogOnly, bool IsActiveEvent, string Attacker);
 
 internal sealed record ParticipantDto(string EventId, string GroupId, string Name, string Realm, string Location, string Activity,
     int X, int Y, int Z);

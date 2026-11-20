@@ -12,7 +12,8 @@ namespace DOL.GS;
 public static class AutonomousRvrDashboard
 {
     public sealed record Objective(string Kind, string Name, string Owner, string State, string Location,
-        string Carrier, string Forces, string Id = "", long CooldownMilliseconds = 0, long PhaseRemainingMilliseconds = 0, string Phase = "");
+        string Carrier, string Forces, string Id = "", long CooldownMilliseconds = 0, long PhaseRemainingMilliseconds = 0, string Phase = "",
+        string Attacker = "");
     public sealed record Participant(string EventId, string GroupId, string Name, string Realm, string Location, string Activity, int X, int Y, int Z);
     public sealed record Battleground(string Name, int MinLevel, int MaxLevel, string CentralKeep, string Owner,
         int AlbionInside, int MidgardInside, int HiberniaInside, int AlbionTravelling, int MidgardTravelling,
@@ -163,7 +164,9 @@ public static class AutonomousRvrDashboard
                         battle?.Kind ?? (attacked ? "Under attack — no organized siege" : "Secure"), keep.CurrentRegion.Description,
                         "", forces, $"rvr-keep-{keep.KeepID}",
                         AutonomousRvrEventLayer.CooldownRemaining($"rvr-keep-{keep.KeepID}", GameLoop.GameLoopTime),
-                        battle?.RemainingMilliseconds ?? 0, battle == null ? "" : battle.BattleStarted ? "Battle" : "Muster");
+                        battle?.RemainingMilliseconds ?? 0, battle == null ? "" : battle.BattleStarted ? "Battle" : "Muster",
+                        // Owner 2026-11-20: the realm that attacks, for the OWNER column of an active event.
+                        battle == null ? "" : GlobalConstants.RealmToName(battle.Attacker));
                 });
             var relics = RelicMgr.GetRelics().Select(relic =>
             {
@@ -175,12 +178,11 @@ public static class AutonomousRvrDashboard
                     carrier?.CurrentZone?.Description ?? relic.CurrentZone?.Description ?? "Unknown", carrier?.Name ?? "",
                     $"Original realm: {GlobalConstants.RealmToName(relic.OriginalRealm)} · {relic.RelicType}" +
                     (remaining > 0 ? $" · Battle: {(int)TimeSpan.FromMilliseconds(remaining).TotalMinutes}m left" : ""),
-                    AutonomousRvrEventLayer.RelicCarrierTargetId(relic));
+                    AutonomousRvrEventLayer.RelicCarrierTargetId(relic), Attacker: carrier == null ? "" : GlobalConstants.RealmToName(carrier.Realm));
             });
             var forceTargets = AutonomousRvrEventLayer.ForceTargets();
             var raids = AutonomousRealmRaid.Snapshot().Select(r => new Objective(r.Id.StartsWith("epic-") ? "Epic dungeon" : r.Id.StartsWith("summoners-") || r.Id.StartsWith("darkness-") ? "Neutral raid" : "Dragon", r.Name, r.Realm, r.State,
-                r.Name, "", $"Assigned: {r.Assigned}/{RealmRaidRecruitmentPolicy.MaximumBots} · Present: {r.Present} · Start requires: {r.Suggested}" +
-                    (r.Phase == "Waiting" ? " · Holding for arrivals / dragon landing (not attacking)" : ""),
+                r.Name, "", $"{r.Present}/{r.Assigned} · start at {r.Suggested}",
                 r.Id, r.State is "Respawning" or "Event cooldown" ? r.Remaining : 0,
                 r.Phase.Length > 0 ? r.Remaining : 0, r.Phase));
             var participants = AutonomousBotRegistry.Snapshot().Where(AutonomousRealmRaid.IsEligible).Select(bot =>
@@ -236,41 +238,15 @@ public static class AutonomousRvrDashboard
             .FirstOrDefault(realm => realm != attacker && realm != defender);
     }
 
-    /// <summary>The coalition of an assault in one line: groups, leader, and what a muster still lacks to march.</summary>
-    public static string CoalitionLine(int groups, string leader, int attackers, bool mustering)
-    {
-        string line = groups == 0 ? "Coalition: no group yet" : $"Coalition: {groups} group{(groups == 1 ? "" : "s")} · leader {leader}";
-        if (!mustering) return line;
-        int missingGroups = Math.Max(0, AutonomousRvrCoalition.MinimumGroups - groups);
-        int missingBots = Math.Max(0, AutonomousRvrCoalition.MinimumBots - attackers);
-        if (missingGroups == 0 && missingBots == 0) return line + " · ready to march";
-        return line + " · needs " + string.Join(" and ", new[]
-        {
-            missingGroups > 0 ? $"{missingGroups} more group{(missingGroups == 1 ? "" : "s")}" : null,
-            missingBots > 0 ? $"{missingBots} more bot{(missingBots == 1 ? "" : "s")}" : null,
-        }.Where(part => part != null));
-    }
-
+    /// <summary>Owner 2026-11-20: the numbers only, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0").</summary>
     private static string FormatForces(AutonomousRvrEventLayer.BattleNotice battle)
     {
         if (battle == null)
             return "No organized rally";
         eRealm thirdRealm = ThirdRealm(battle.Attacker, battle.Defender);
-        TimeSpan remaining = TimeSpan.FromMilliseconds(battle.RemainingMilliseconds);
-        if (battle.BattleStarted)
-            return $"{GlobalConstants.RealmToName(battle.Attacker)}: {battle.Attackers} assigned / {battle.PresentAttackers} present · " +
-                $"{GlobalConstants.RealmToName(battle.Defender)}: {battle.Defenders} assigned / {battle.PresentDefenders} present · " +
-                $"{GlobalConstants.RealmToName(thirdRealm)}: {battle.ThirdRealm} assigned / {battle.PresentThirdRealm} present · " +
-                $"Battle: {(int)remaining.TotalHours}h {remaining.Minutes:00}m left";
-        return $"Present / cap (assigned)\n{GlobalConstants.RealmToName(battle.Attacker)}: {battle.PresentAttackers}/{battle.CapPerRealm} ({battle.Attackers})\n" +
-               $"{GlobalConstants.RealmToName(battle.Defender)}: {battle.PresentDefenders}/{battle.CapPerRealm} ({battle.Defenders})\n" +
-               $"{GlobalConstants.RealmToName(thirdRealm)}: {battle.PresentThirdRealm}/{battle.CapPerRealm} ({battle.ThirdRealm})\n" +
-               (battle.MusterRemainingMilliseconds >= 0 ? CoalitionLine(battle.CoalitionGroups, battle.CoalitionLeader, battle.Attackers, battle.MusterRemainingMilliseconds > 0) + "\n" : "") +
-               "Attackers prepare first; opposing realms respond to actual fighting\n" +
-               (battle.MusterRemainingMilliseconds > 0
-                   ? $"Gathering: marching in {Math.Max(1, (int)Math.Ceiling(battle.MusterRemainingMilliseconds / 60_000d))}m\n"
-                   : battle.MusterRemainingMilliseconds == 0 ? "Marching to the keep\n" : "") +
-               $"Attack window: {Math.Max(0, (int)remaining.TotalHours)}h {remaining.Minutes:00}m left (present = at the keep)";
+        return $"{GlobalConstants.RealmToName(battle.Attacker)} {battle.PresentAttackers}/{battle.Attackers} · " +
+               $"{GlobalConstants.RealmToName(battle.Defender)} {battle.PresentDefenders}/{battle.Defenders} · " +
+               $"{GlobalConstants.RealmToName(thirdRealm)} {battle.PresentThirdRealm}/{battle.ThirdRealm}";
     }
 
     private static void OnKeepTaken(DOLEvent e, object sender, EventArgs args)

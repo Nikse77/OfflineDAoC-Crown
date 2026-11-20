@@ -152,7 +152,7 @@ internal sealed record MapPoint(string Kind, string Name, string Realm, string C
 
 internal sealed record RvrObjective(string Kind, string Name, string Owner, string State, string Location, string Carrier,
     string Forces, string Id = "", long CooldownMilliseconds = 0, bool IsCatalogOnly = false,
-    long PhaseRemainingMilliseconds = 0, string Phase = "")
+    long PhaseRemainingMilliseconds = 0, string Phase = "", string Attacker = "")
 {
     // Countdown reaching zero does not end an event: arrivals, landing and
     // interior staging can still be in progress. Older keep/relic snapshots

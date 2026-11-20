@@ -582,6 +582,7 @@ components:
         phaseRemainingMs: { type: integer, format: int64 }
         isCatalogOnly: { type: boolean }
         isActiveEvent: { type: boolean }
+        attacker: { type: string, description: "The realm that attacks, for an active keep siege or a carried relic; empty otherwise" }
     Participant:
       type: object
       properties:

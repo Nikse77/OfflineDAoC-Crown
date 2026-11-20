@@ -43,7 +43,7 @@ internal static class WebMapper
 
     public static ObjectiveDto Objective(RvrObjective item) => new(item.Id, item.Kind, item.Name, item.Owner, item.State, item.Phase,
         item.Location, item.Carrier, item.Forces, item.CooldownMilliseconds, item.PhaseRemainingMilliseconds, item.IsCatalogOnly,
-        item.IsActiveEvent);
+        item.IsActiveEvent, item.IsActiveEvent ? item.Attacker : string.Empty);
 
     public static ParticipantDto Participant(EventParticipant item) => new(item.EventId, item.GroupId, item.Name, item.Realm,
         item.Location, item.Activity, item.X, item.Y, item.Z);
