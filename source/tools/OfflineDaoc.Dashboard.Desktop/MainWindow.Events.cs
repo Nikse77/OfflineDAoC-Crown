@@ -114,12 +114,13 @@ public partial class MainWindow
         _rvrServerRunning && _rvrWorld?.Running == true
             ? (long)Math.Max(0, (DateTime.UtcNow - _rvrWorld.UpdatedUtc.ToUniversalTime()).TotalMilliseconds) : 0;
 
-    // Relics and patrols have a list of their own (owner 2026-11-20); the event picked in any of the three lists is the one the commands and the bots list use.
-    private DataGrid[] EventGrids => [EventGrid, RelicGrid, PatrolGrid];
+    // Relics, dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); the event picked in any of the lists is the one the commands and the bots list use.
+    private DataGrid[] EventGrids => [EventGrid, RelicGrid, DragonGrid, EpicDungeonGrid, NeutralRaidGrid, PatrolGrid];
+    private static readonly string[] OwnListKinds = ["Relic", "Dragon", "Epic dungeon", "Neutral raid", "Patrol"];
     private string? _pickedEventId;
     private bool _redrawingEvents;
 
-    private static bool IsRelicOrPatrol(RvrObjective objective) => objective.Kind is "Relic" or "Patrol";
+    private static bool HasOwnList(RvrObjective objective) => OwnListKinds.Contains(objective.Kind);
 
     private void OnEventPicked(DataGrid grid)
     {
@@ -152,8 +153,11 @@ public partial class MainWindow
             .Select(o => new EventView(o, EventElapsedMilliseconds))
             .ToList();
         _redrawingEvents = true;
-        SetGridItems(EventGrid, _shownEvents.Where(view => !IsRelicOrPatrol(view.Objective)).ToList());
+        SetGridItems(EventGrid, _shownEvents.Where(view => !HasOwnList(view.Objective)).ToList());
         SetGridItems(RelicGrid, _shownEvents.Where(view => view.Objective.Kind == "Relic").ToList());
+        SetGridItems(DragonGrid, _shownEvents.Where(view => view.Objective.Kind == "Dragon").ToList());
+        SetGridItems(EpicDungeonGrid, _shownEvents.Where(view => view.Objective.Kind == "Epic dungeon").ToList());
+        SetGridItems(NeutralRaidGrid, _shownEvents.Where(view => view.Objective.Kind == "Neutral raid").ToList());
         SetGridItems(PatrolGrid, _shownEvents.Where(view => view.Objective.Kind == "Patrol").ToList());
         foreach (DataGrid grid in EventGrids)
             grid.SelectedItem = grid.Items.OfType<EventView>().FirstOrDefault(view => view.Id == _pickedEventId);

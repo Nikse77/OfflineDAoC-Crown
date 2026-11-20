@@ -351,7 +351,7 @@ async function renderEvents() {
     } catch (error) { holder.replaceChildren(el('p', { class: 'error' }, error.message)); }
   };
   showBots(f.selected);
-  // The relics and the patrols have a list of their own (owner 2026-11-20); picking a row in any list shows its bots below.
+  // The relics, dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); picking a row in any list shows its bots below.
   const eventTable = rows => table([
     { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
     { label: 'OWNER', get: e => e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
@@ -360,11 +360,11 @@ async function renderEvents() {
     { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
   ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected });
   const isKind = (e, kind) => e.kind.toLowerCase() === kind;
+  const OWN_LISTS = [['relic', 'RELICS'], ['dragon', 'DRAGONS'], ['epic dungeon', 'EPIC DUNGEONS'], ['neutral raid', 'NEUTRAL RAIDS'], ['patrol', 'PATROLS']];
   return el('div', null,
     el('div', { class: 'toolbar' }, el('label', null, el('input', { type: 'checkbox', checked: f.activeOnly, onchange: e => { f.activeOnly = e.target.checked; show(); } }), 'Active events only')),
-    eventTable(events.filter(e => !isKind(e, 'relic') && !isKind(e, 'patrol'))),
-    el('h2', null, 'RELICS'), eventTable(events.filter(e => isKind(e, 'relic'))),
-    el('h2', null, 'PATROLS'), eventTable(events.filter(e => isKind(e, 'patrol'))),
+    eventTable(events.filter(e => !OWN_LISTS.some(([kind]) => isKind(e, kind)))),
+    OWN_LISTS.flatMap(([kind, title]) => [el('h2', null, title), eventTable(events.filter(e => isKind(e, kind)))]),
     el('h2', null, 'BOTS ASSIGNED'), holder);
 }
 

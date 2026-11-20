@@ -8,7 +8,7 @@ The newest version is first. The history of the original project, up to its rele
 **Dashboard and web-dashboard** (owner 2026-11-20)
 - WANTED tab: a third list, the 30 gamebots with most realm points (players left out), under the most wanted and the streak records. The realm points list left the FRONTIERS tab (it was the 20 players and bots with most points).
 - FRONTIERS tab: the frontier keeps come first; the battleground keeps have a list of their own, and the two battleground lists (the battlegrounds, then their keeps) come last.
-- REALM EVENTS tab: "Active events only" is on at first. The relics and the patrols have a list each, under the other events; picking a row in any list shows its bots. A patrol with a group on it counts as an active event (it never did, so the filter would have hidden every patrol).
+- REALM EVENTS tab: "Active events only" is on at first. The relics, dragons, epic dungeons, neutral raids and patrols have a list each, under the keeps; picking a row in any list shows its bots. A patrol with a group on it counts as an active event (it never did, so the filter would have hidden every patrol).
 - Web-dashboard on a phone: the menu shows only Maps, Frontiers, Wanted, Realm events and Realm records, in this order.
 
 **Spells**
