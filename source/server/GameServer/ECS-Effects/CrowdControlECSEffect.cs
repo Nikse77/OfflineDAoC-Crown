@@ -119,7 +119,8 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-11-20: the client plays the target effect of a mesmerize (the Z's over the head, <c>speffects.csv</c> Duration) for
         /// 10,000 ms only, whatever the spell lasts (up to 80 s), and the server sends it once. It is sent again a little before it
-        /// ends, without the sound, for as long as the mesmerize lasts. Not seen in the game yet: the interval is a guess.
+        /// ends, exactly as the first send (with the sound: the owner saw nothing from the repeat sent without it, 2026-11-20), for as
+        /// long as the mesmerize lasts. Not seen in the game yet: the interval is a guess.
         /// </summary>
         public const int AnimationRepeatMilliseconds = 10_100;
 
@@ -144,7 +145,7 @@ namespace DOL.GS
 
             foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
             {
-                player.Out.SendSpellEffectAnimation(SpellHandler.Caster, Owner, clientEffect, 0, true, 1);
+                player.Out.SendSpellEffectAnimation(SpellHandler.Caster, Owner, clientEffect, 0, false, 1);
                 sent++;
             }
 
