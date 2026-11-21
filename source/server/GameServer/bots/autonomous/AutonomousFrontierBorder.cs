@@ -1,33 +1,39 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Numerics;
 using System.Text.Json;
-using System.Threading;
 
 namespace DOL.GS;
 
 /// <summary>
-/// Owner 2026-11-21: the route of an RvR party in a frontier zone keeps at least <see cref="Margin"/> units from the big borders of the
-/// walkable ground: the outer sides of the zone and the long contours inside it (ridges, cliff lines). It replaces the map-edge margin of
-/// 600 units (2026-11-02), which only knew the sides of a zone rectangle and applied to every zone.
+/// Owner 2026-11-21: the route of an RvR party in a frontier zone stays at least <see cref="Margin"/> units from the big borders of the
+/// walkable ground (the outer sides of the zone and the long contours inside it: ridges, cliff lines) wherever the ground allows it.
+/// The first version moved every waypoint of the Detour path by itself and made the party zigzag (346 turns of more than 100 degrees in 40
+/// test routes, 24% longer); this one moves nothing: the polygons within the margin carry a flag (<see cref="EDtPolyFlags.NearBorder"/>,
+/// set once per zone at load, as the door flags are) and the route is asked of Detour again with that flag left out.
 /// The borders come from navmesh/border-field.json, made from the meshes by tools/navmesh_splice/borderfield.py (regenerate it after
 /// rebuilding meshes): for each frontier zone a grid of 256 x 256 cells with the distance to the nearest big border (the small holes, the
-/// keeps and the stretches where the zone joins another one are not borders), and the ellipses of the walls that are left alone (a wall with
-/// a forced passage in the middle, which the bots already handle). Without the file, or in a zone it does not list, nothing changes.
-/// A waypoint nearer than the margin is moved to the nearest point that keeps it, put back on the mesh, and only kept there when the
-/// ground is clear to the waypoint before it and to the one after it; otherwise it stays where Detour put it (a bottleneck, a corner).
+/// keeps and the stretches where the zone joins another one are not borders), and the ellipses of the walls that are left alone (a wall
+/// with a forced passage in the middle, which the bots already handle; inside them there is no margin). Without the file, or in a zone it
+/// does not list, nothing changes.
+/// The route: the ordinary Detour path is the guide. Its first and last nodes that lie on allowed ground (the margin kept, or inside an
+/// ellipse) are where the route enters and leaves the margin ground; between them Detour is asked for the path with the flagged polygons
+/// left out; the start and the goal join it with ordinary paths. When there is no such path (the guide has fewer than two allowed nodes,
+/// the allowed ground is cut in two, the way is much longer), the ordinary path stays.
 /// </summary>
 public static class AutonomousFrontierBorder
 {
-    /// <summary>Owner 2026-11-21: the distance from a big border a party route is kept at.</summary>
+    /// <summary>Owner 2026-11-21: the distance from a big border (from the band of ground within 300 units of it) a party route keeps.</summary>
     public const float Margin = 1000f;
 
-    /// <summary>The farthest a waypoint is moved to reach the margin.</summary>
-    public const float MaxMove = 1500f;
+    /// <summary>A route of the margin is used only when it is no longer than this many times the ordinary one.</summary>
+    public const float LongestDetour = 1.6f;
 
-    /// <summary>How far the mesh may put the moved point from where it was sent.</summary>
-    private const float ReprojectTolerance = 128f;
+    /// <summary>How far from a guide node the allowed ground is looked for.</summary>
+    private const float SnapRange = 128f;
+    private const float SnapHeight = 512f;
 
     private const int OffMesh = 255;
 
@@ -45,17 +51,18 @@ public static class AutonomousFrontierBorder
     }
 
     private static readonly Lazy<Dictionary<ushort, ZoneField>> Fields = new(Load);
-    private static long _tried;
-    private static long _moved;
 
     // The server's folder; tools running elsewhere use the current directory.
     public static string FilePath => File.Exists(Path.Combine(AppContext.BaseDirectory, "navmesh", "border-field.json"))
         ? Path.Combine(AppContext.BaseDirectory, "navmesh", "border-field.json")
         : Path.Combine(Environment.CurrentDirectory, "navmesh", "border-field.json");
 
-    /// <summary>True when the file lists this zone (its routes then keep the margin from the big borders).</summary>
-    public static bool Covers(ushort region, ushort zone) =>
-        Fields.Value.TryGetValue(zone, out ZoneField field) && field.Region == region;
+    /// <summary>True when the file lists this zone (its party routes then keep the margin from the big borders).</summary>
+    public static bool Covers(Zone zone) => FieldOf(zone) != null;
+
+    public static ZoneField FieldOf(Zone zone) =>
+        zone != null && Fields.Value.TryGetValue(zone.ID, out ZoneField field) && (zone.ZoneRegion == null || field.Region == zone.ZoneRegion.ID)
+            ? field : null;
 
     /// <summary>
     /// The distance from the point to the nearest big border, in units, or null when the point is off the mesh (or off the grid). The
@@ -84,78 +91,136 @@ public static class AutonomousFrontierBorder
     }
 
     /// <summary>
-    /// The nearest point to (x, y), within <see cref="MaxMove"/>, that is at least <see cref="Margin"/> from the big borders: the rings
-    /// of 128 units outward, 16 directions each, the first point that keeps the margin. False when there is none. Pure.
+    /// Whether a route may use the ground at this point: the margin from the big borders is kept, or the point is inside an exempt ellipse.
+    /// A point off the grid or off the mesh is not judged (true). Pure.
     /// </summary>
-    public static bool TryChoose(Func<float, float, float?> distanceAt, float x, float y, out float chosenX, out float chosenY)
+    public static bool IsAllowed(ZoneField field, float x, float y) =>
+        DistanceAt(field, x, y) is not { } distance || distance >= Margin || IsExempt(field, x, y);
+
+    /// <summary>
+    /// The centres of the grid cells whose ground the party routes leave out: on the mesh, nearer to a big border than the margin, and not
+    /// inside an exempt ellipse. Pure.
+    /// </summary>
+    public static List<(float X, float Y)> MarginCells(ZoneField field)
     {
-        for (float radius = 128; radius <= MaxMove; radius += 128)
-        {
-            float best = float.MaxValue;
-            chosenX = chosenY = 0;
-            bool found = false;
-            for (int step = 0; step < 16; step++)
+        var cells = new List<(float, float)>();
+        for (int row = 0; row < field.Grid; row++)
+            for (int column = 0; column < field.Grid; column++)
             {
-                double angle = step * Math.PI / 8;
-                float px = x + radius * (float)Math.Cos(angle), py = y + radius * (float)Math.Sin(angle);
-                if (distanceAt(px, py) is not { } distance || distance < Margin) continue;
-                // The farthest from the border among the points of the ring (a point just past the margin is the next step's start).
-                if (found && distance <= best) continue;
-                best = distance;
-                chosenX = px;
-                chosenY = py;
-                found = true;
+                int value = field.Data[row * field.Grid + column];
+                if (value == OffMesh || value * field.Unit >= Margin) continue;
+                float x = field.X + column * field.Cell + field.Cell / 2f, y = field.Y + row * field.Cell + field.Cell / 2f;
+                if (!IsExempt(field, x, y)) cells.Add((x, y));
             }
 
-            if (found) return true;
+        return cells;
+    }
+
+    /// <summary>Flags the polygons within the margin of the zone's big borders when its mesh is loaded.</summary>
+    public static void MarkMargin(Zone zone)
+    {
+        ZoneField field = FieldOf(zone);
+        if (field == null) return;
+        try
+        {
+            List<(float X, float Y)> cells = MarginCells(field);
+            int flagged = LocalPathfindingMgr.FlagPolysInCells(zone, cells, field.Cell / 2f, EDtPolyFlags.NearBorder);
+            Say($"FRONTIER_BORDER_MARKED zone={zone.ID} cells={cells.Count} polygons={flagged}", null);
+        }
+        catch (Exception exception)
+        {
+            Say($"The margin of zone {zone.ID} could not be marked", exception);
+        }
+    }
+
+    /// <summary>The filters of the ordinary path with the margin ground left out.</summary>
+    public static EDtPolyFlags[] MarginFilters(EDtPolyFlags[] filters) => [filters[0], filters[1] | EDtPolyFlags.NearBorder];
+
+    /// <summary>
+    /// The indexes of the first and the last guide node on allowed ground, or false when there are fewer than two of them. Pure.
+    /// </summary>
+    public static bool TryEnds(Func<int, bool> allowed, int count, out int first, out int last)
+    {
+        first = last = -1;
+        for (int i = 0; i < count; i++)
+        {
+            if (!allowed(i)) continue;
+            if (first < 0) first = i;
+            last = i;
         }
 
-        chosenX = chosenY = 0;
-        return false;
+        return first >= 0 && last > first;
+    }
+
+    /// <summary>The length of the polyline of the first <paramref name="count"/> nodes.</summary>
+    public static float Length(ReadOnlySpan<WrappedPathfindingNode> nodes, int count)
+    {
+        float length = 0;
+        for (int i = 1; i < count; i++)
+            length += Vector3.Distance(nodes[i - 1].Position, nodes[i].Position);
+        return length;
     }
 
     /// <summary>
-    /// Moves a waypoint of an RvR party route that is nearer than <see cref="Margin"/> to a big border. False, with the point untouched,
-    /// when the zone is not listed, the point is in an exempt wall or far enough already, no point within <see cref="MaxMove"/> keeps the
-    /// margin, the mesh has no ground close to it, or the ground is not clear to <paramref name="previous"/> and <paramref name="next"/>.
+    /// Replaces the ordinary route held in <paramref name="nodes"/> (the first <paramref name="count"/> nodes, the guide) by the one that
+    /// leaves the margin ground out, when there is one; <paramref name="routed"/> is its node count. False, with the nodes untouched, when
+    /// the zone is not listed, the guide has fewer than two nodes on allowed ground, Detour finds no complete path of the margin or of the
+    /// legs, the nodes do not fit, or the route is more than <see cref="LongestDetour"/> times as long as the guide.
     /// </summary>
-    public static bool TryKeepAway(Zone zone, IPathfindingMgr nav, Vector3 previous, Vector3 point, Vector3 next, out Vector3 kept)
+    public static bool TryRoute(IPathfindingMgr nav, Zone zone, Vector3 start, Vector3 target, EDtPolyFlags[] filters,
+        WrappedPathfindingNode[] nodes, int count, out int routed)
     {
-        kept = point;
-        if (zone?.ZoneRegion == null || nav == null ||
-            !Fields.Value.TryGetValue(zone.ID, out ZoneField field) || field.Region != zone.ZoneRegion.ID ||
-            IsExempt(field, point.X, point.Y) || DistanceAt(field, point.X, point.Y) is not { } here || here >= Margin)
+        routed = count;
+        ZoneField field = FieldOf(zone);
+        if (field == null || nav == null || count < 3 || !TryEnds(i => IsAllowed(field, nodes[i].Position.X, nodes[i].Position.Y), count,
+                out int first, out int last))
             return false;
 
-        Interlocked.Increment(ref _tried);
-        bool done = Move(field, zone, nav, previous, point, next, out kept);
-        if (done) Interlocked.Increment(ref _moved);
-        long tried = Interlocked.Read(ref _tried);
-        if (tried % 1000 == 0)
-            DOL.Logging.LoggerManager.Create(typeof(AutonomousFrontierBorder)).Info(
-                $"FRONTIER_BORDER_MARGIN waypoints_near_border={tried} moved={Interlocked.Read(ref _moved)}");
-        return done;
-    }
-
-    private static bool Move(ZoneField field, Zone zone, IPathfindingMgr nav, Vector3 previous, Vector3 point, Vector3 next, out Vector3 kept)
-    {
-        kept = point;
-        if (!TryChoose((px, py) => DistanceAt(field, px, py), point.X, point.Y, out float x, out float y))
+        EDtPolyFlags[] marginFilters = MarginFilters(filters);
+        Vector3? enter = nav.GetClosestPoint(zone, nodes[first].Position, SnapRange, SnapRange, SnapHeight, marginFilters);
+        Vector3? leave = nav.GetClosestPoint(zone, nodes[last].Position, SnapRange, SnapRange, SnapHeight, marginFilters);
+        if (enter is not { } from || leave is not { } to)
             return false;
 
-        Vector3? onMesh = nav.GetClosestPoint(zone, new Vector3(x, y, point.Z), 96, 96, 4096, nav.DefaultFilters);
-        if (onMesh is not { } ground ||
-            Vector2.DistanceSquared(new Vector2(ground.X, ground.Y), new Vector2(x, y)) > ReprojectTolerance * ReprojectTolerance ||
-            DistanceAt(field, ground.X, ground.Y) is not { } there || there < Margin)
-            return false;
+        int capacity = nodes.Length;
+        WrappedPathfindingNode[] middle = ArrayPool<WrappedPathfindingNode>.Shared.Rent(capacity);
+        WrappedPathfindingNode[] before = ArrayPool<WrappedPathfindingNode>.Shared.Rent(capacity);
+        WrappedPathfindingNode[] after = ArrayPool<WrappedPathfindingNode>.Shared.Rent(capacity);
+        WrappedPathfindingNode[] joined = ArrayPool<WrappedPathfindingNode>.Shared.Rent(capacity);
+        try
+        {
+            PathfindingResult inside = nav.GetPathStraight(zone, from, to, marginFilters, middle);
+            if (inside.Status != PathfindingStatus.PathFound || inside.NodeCount < 2)
+                return false;
+            PathfindingResult head = nav.GetPathStraight(zone, start, from, filters, before);
+            PathfindingResult tail = nav.GetPathStraight(zone, to, target, filters, after);
+            if (head.Status != PathfindingStatus.PathFound || tail.Status != PathfindingStatus.PathFound || head.NodeCount < 1 || tail.NodeCount < 1)
+                return false;
 
-        // A moved waypoint is only kept when the walker can still go straight to it and from it: a contour that is not convex
-        // must not end up between two waypoints.
-        if (!nav.HasLineOfSight(zone, previous, ground, nav.DefaultFilters) || !nav.HasLineOfSight(zone, ground, next, nav.DefaultFilters))
-            return false;
+            // The start node of the guide, then the way to the margin ground, the path inside it and the way out of it.
+            int total = 0;
+            joined[total++] = nodes[0];
+            for (int i = 1; i < head.NodeCount && total < capacity; i++) joined[total++] = before[i];
+            for (int i = 0; i < inside.NodeCount && total < capacity; i++) joined[total++] = middle[i];
+            for (int i = 1; i < tail.NodeCount && total < capacity; i++) joined[total++] = after[i];
+            if (total >= capacity)
+                return false;
+            total = LocalPathfindingMgr.MergeCoincidentNodes(joined.AsSpan(0, total), total);
 
-        kept = ground;
-        return true;
+            if (Length(joined, total) > LongestDetour * Math.Max(1f, Length(nodes, count)))
+                return false;
+
+            Array.Copy(joined, nodes, total);
+            routed = total;
+            return true;
+        }
+        finally
+        {
+            ArrayPool<WrappedPathfindingNode>.Shared.Return(middle);
+            ArrayPool<WrappedPathfindingNode>.Shared.Return(before);
+            ArrayPool<WrappedPathfindingNode>.Shared.Return(after);
+            ArrayPool<WrappedPathfindingNode>.Shared.Return(joined);
+        }
     }
 
     /// <summary>Reads the file's text (the server's loader and the tests): zone id to its field.</summary>
@@ -196,15 +261,27 @@ public static class AutonomousFrontierBorder
         {
             if (!File.Exists(FilePath)) return new Dictionary<ushort, ZoneField>();
             Dictionary<ushort, ZoneField> fields = Parse(File.ReadAllText(FilePath));
-            DOL.Logging.LoggerManager.Create(typeof(AutonomousFrontierBorder)).Info(
-                $"FRONTIER_BORDER_LOADED zones={fields.Count} margin={Margin}");
+            Say($"FRONTIER_BORDER_LOADED zones={fields.Count} margin={Margin}", null);
             return fields;
         }
         catch (Exception exception)
         {
-            DOL.Logging.LoggerManager.Create(typeof(AutonomousFrontierBorder)).Warn(
-                "navmesh/border-field.json could not be read; the frontier routes keep no margin from the borders", exception);
+            Say("navmesh/border-field.json could not be read; the frontier routes keep no margin from the borders", exception);
             return new Dictionary<ushort, ZoneField>();
+        }
+    }
+
+    // The log needs the server's logger; a tool or a test that loads the meshes without it must still work.
+    private static void Say(string message, Exception exception)
+    {
+        try
+        {
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousFrontierBorder));
+            if (exception == null) log.Info(message);
+            else log.Warn(message, exception);
+        }
+        catch (Exception)
+        {
         }
     }
 }

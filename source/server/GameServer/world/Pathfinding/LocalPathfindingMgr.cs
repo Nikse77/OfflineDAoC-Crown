@@ -322,6 +322,7 @@ namespace DOL.GS
             }
 
             zone.IsPathfindingEnabled = true;
+            AutonomousFrontierBorder.MarkMargin(zone);
             NavigationGeometryRevision.Changed(zone);
         }
 
@@ -738,6 +739,46 @@ namespace DOL.GS
 
             return (status & EDtStatus.DT_SUCCESS) == 0 || outputPolyCount == 0 ? [] : polyRefs[..outputPolyCount].ToArray();
         }
+
+        /// <summary>
+        /// Sets a run-time flag on every polygon that touches one of the square cells (centre, half side, around the middle of the zone's
+        /// heights), like the door flags are set. Returns how many polygons were flagged. Used once per zone at load.
+        /// </summary>
+        public static int FlagPolysInCells(Zone zone, IReadOnlyList<(float X, float Y)> centers, float halfSide, EDtPolyFlags flag)
+        {
+            if (!TryGetMeshPtr(zone, out nint meshPtr) || centers.Count == 0)
+                return 0;
+
+            using QueryLease lease = RentQuery(zone);
+            NavMeshQuery query = lease.Query;
+            if (query == null)
+                return 0;
+
+            const int MAX_CELL_POLYS = 256;
+            var flagged = new HashSet<ulong>();
+            ulong[] cellRefs = new ulong[MAX_CELL_POLYS];
+            Span<float> center = stackalloc float[3];
+            Span<float> extents = stackalloc float[3];
+            FillRecastFloats(new(halfSide, halfSide, 7000f), extents);
+            foreach ((float x, float y) in centers)
+            {
+                FillRecastFloats(new(x, y, 6500f), center);
+                EDtStatus status = GetPolysInBox(query, center, extents, SharedFilters, cellRefs, out int count, MAX_CELL_POLYS);
+                if ((status & EDtStatus.DT_SUCCESS) == 0)
+                    continue;
+                for (int i = 0; i < count; i++)
+                    flagged.Add(cellRefs[i]);
+            }
+
+            if (flagged.Count == 0)
+                return 0;
+
+            ulong[] refs = [.. flagged];
+            EDtStatus updated = UpdateFlags(meshPtr, refs, refs.Length, 0, flag);
+            return (updated & EDtStatus.DT_SUCCESS) != 0 ? refs.Length : 0;
+        }
+
+        private static readonly EDtPolyFlags[] SharedFilters = [EDtPolyFlags.All ^ EDtPolyFlags.Disabled, 0];
 
         public override bool HasNavmesh(Zone zone)
         {

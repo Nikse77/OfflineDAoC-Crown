@@ -101,6 +101,7 @@ namespace DOL.GS
 
         // Run-time flags (not stored in the navmesh, only used for custom pathfinding logic)
         BlockingDoor = 0x20, // Door that blocks movement when closed.
+        NearBorder = 0x40,   // Ground within the margin of a big border of a frontier zone: the route of an RvR party leaves it out (AutonomousFrontierBorder).
         AnyDoor = Door | BlockingDoor
     }
 
