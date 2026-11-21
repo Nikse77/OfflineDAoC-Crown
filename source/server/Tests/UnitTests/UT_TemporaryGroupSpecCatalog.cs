@@ -49,8 +49,8 @@ namespace DOL.GS.Tests
             // The Friar's "staff" family includes variants that train Enhancement highest, and its "rejuvenation" family
             // one that trains Staff and one Enhancement; the options are the lines really trained.
             Assert.That(Labels(eCharacterClass.Friar), Is.EqualTo(new[] { Specs.Enhancement, "Rebirth", Specs.Staff }));
-            // The Healer builds are named by hand (owner 2026-11-20: both train Mending highest now, 41; they differ by their second line).
-            Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation, Specs.Pacification }));
+            // The Healer has a single build now (owner 2026-11-21); it keeps its hand-named option, so /spawn healer augmentation still works.
+            Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation }));
             Assert.That(Labels(eCharacterClass.Shaman), Is.EqualTo(new[] { Specs.Augmentation, Specs.Mending, Specs.Subterranean }));
             Assert.That(Labels(eCharacterClass.Druid), Is.EqualTo(new[] { Specs.Nurture, Specs.Regrowth }));
             Assert.That(Labels(eCharacterClass.Theurgist), Is.EqualTo(new[] { "Abrasion", "Refrigeration", "Vapormancy" }),

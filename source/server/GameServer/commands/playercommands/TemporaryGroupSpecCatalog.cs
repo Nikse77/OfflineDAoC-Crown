@@ -21,15 +21,13 @@ namespace DOL.GS.Commands
         public sealed record Option(string Label, eSpecType[] Families, bool WeaponSetup, string Line = null, bool ByFamily = false);
 
         /// <summary>
-        /// Owner 2026-11-20: the build families that are named by hand. The new Healer builds (Mending 41 / Augmentation 35 / Pacification 3 and
-        /// Mending 41 / Pacification 35 / Augmentation 3) and the Shaman builds both have Mending as their highest line in more than one
+        /// Owner 2026-11-20: the build families that are named by hand. The Healer's build (Mending 45 / Augmentation 28 / Pacification 10, a single one now) and the Shaman builds have Mending as their highest line in more than one
         /// family, so they would collapse into one option (and a class with one option has none: /spawn healer augmentation stopped working).
         /// Each family keeps the name it is named after.
         /// </summary>
         private static readonly Dictionary<(eCharacterClass, eSpecType), string> FamilyLines = new()
         {
             [(eCharacterClass.Healer, eSpecType.AugHealer)] = Specs.Augmentation,
-            [(eCharacterClass.Healer, eSpecType.PacHealer)] = Specs.Pacification,
             [(eCharacterClass.Shaman, eSpecType.SubtShaman)] = Specs.Subterranean,
             [(eCharacterClass.Shaman, eSpecType.AugShaman)] = Specs.Augmentation,
             [(eCharacterClass.Shaman, eSpecType.MendShaman)] = Specs.Mending,

@@ -103,7 +103,7 @@ namespace DOL.GS
             eCharacterClass.Warden => [eSpecType.NurtureWarden, eSpecType.BattleWarden],
             eCharacterClass.Sluaghbinder => [eSpecType.SluaghbinderBulwark, eSpecType.SluaghbinderBane, eSpecType.SluaghbinderCovenant],
             eCharacterClass.Bonedancer => [eSpecType.DarkBone, eSpecType.SuppBone, eSpecType.ArmyBone],
-            eCharacterClass.Healer => [eSpecType.AugHealer, eSpecType.PacHealer],
+            eCharacterClass.Healer => [eSpecType.AugHealer],
             eCharacterClass.Runemaster => [eSpecType.DarkRune, eSpecType.RuneRune],
             eCharacterClass.Savage => [eSpecType.DualWield],
             eCharacterClass.Shadowblade => [eSpecType.LeftAxe, eSpecType.TwoHanded],
@@ -130,9 +130,6 @@ namespace DOL.GS
                 value = (value ^ (value >> 30)) * 0xBF58476D1CE4E5B9UL;
                 value = (value ^ (value >> 27)) * 0x94D049BB133111EBUL;
                 value ^= value >> 31;
-                // Owner 2026-11-21: two thirds of the Healers take the Augmentation family, a third the Pacification one (it was half and half).
-                if (charClass == eCharacterClass.Healer)
-                    return value % 3 == 2 ? eSpecType.PacHealer : eSpecType.AugHealer;
                 return choices[(int)(value % (ulong)choices.Count)];
             }
         }

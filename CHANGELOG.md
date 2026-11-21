@@ -5,6 +5,18 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Bots' spec points** (owner 2026-11-21)
+- A bot that levels one level at a time gets the half levels above 40 too, as a player does: it had 220 points fewer than a player (1,274 against 1,494 for a multiplier of 10) because the half levels were given only to a bot made at once at a high level. It applies to every class; a bot that already has its points keeps them and gets the half levels it earns from now on.
+
+**Healer** (owner 2026-11-21)
+- One build for the Healer: Mending 45, Augmentation 28 and Pacification 10 (1,493 of its 1,494 points; the group speed is 138%, the Power Regen build and the Pacification family are gone). The unused `PacHealer` and `MendHealer` build types are gone. Only new Healers get it: a bot that already has its build keeps it.
+
+**Spiritmaster** (owner 2026-11-21)
+- Two builds for the Spiritmaster: Darkness 46 and Suppression 26 with the rest in Summoning (10), or Suppression 41 and Darkness 35 with the rest in Summoning (3): of its 1,494 points, 10 or none stay unspent (they were five builds). The unused `SummSpirit` build type is gone. Only new Spiritmasters get them: a bot that already has its build keeps it.
+
+**Runemaster** (owner 2026-11-21)
+- Two builds for the Runemaster: Runecarving 47 with everything else in Suppression, or Darkness 50 with everything else in Suppression, plus a few points in the third line (Darkness 5 or Runecarving 4) so that almost no point is left unspent: of the 1,494 points of a Runemaster, 3 or 2 stay unspent (they were three builds, with the points shared among the three lines). The unused `SuppRune` build type is gone. Only new Runemasters get them: a bot that already has its build keeps it.
+
 **Crowd control** (owner 2026-11-21)
 - A bot is equal to a player for the mez: a spell with no damage that is not of the listed kinds (stun, root, nearsight, amnesia, disease, resist debuffs) wakes it only when it resists it. Before, any such spell woke it, as it does a wild monster.
 - A bot is equal to a player for the length of a mez, a root, a stun and a nearsight too: its resist to the spell's damage type shortens them, as it does a player's (it did not for a bot).

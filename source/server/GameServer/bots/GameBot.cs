@@ -71,9 +71,8 @@ namespace DOL.GS
                 if (!HasPendingAutonomousTraining || BotSpec == null || IsTemporaryGroupHelper)
                     return false;
                 int points = m_leftOverSpecPoints;
-                bool catchingUp = Level - _lastAutonomousTrainedLevel > 1;
                 for (int level = _lastAutonomousTrainedLevel + 1; level <= Level; level++)
-                    points += GetSpecPointsForLevel(level, catchingUp);
+                    points += GetSpecPointsForLevel(level);
                 return BotSpec.SpecLines.Any(line => (line.levelRatio > 0 || Level >= 50) &&
                     GetSpecializationByName(line.Spec) is Specialization spec && spec.Trainable &&
                     spec.Level < Math.Min(Level, line.SpecCap) && points >= spec.Level + 1);
@@ -3697,8 +3696,6 @@ namespace DOL.GS
             int leftOverSpecPoints = m_leftOverSpecPoints;
             bool spentPoints = true;
             bool spendLeftOverPoints = false;
-            bool botCreation = level - previousLevel > 1;
-
             byte index = (byte)(previousLevel + 1);
 
             if (level == previousLevel)
@@ -3709,7 +3706,7 @@ namespace DOL.GS
                 spentPoints = true;
                 spendLeftOverPoints = false;
 
-                int totalSpecPointsThisLevel = GetSpecPointsForLevel(i, botCreation) + leftOverSpecPoints;
+                int totalSpecPointsThisLevel = GetSpecPointsForLevel(i) + leftOverSpecPoints;
 
                 while (spentPoints)
                 {
@@ -3754,16 +3751,23 @@ namespace DOL.GS
             }
         }
 
-        private int GetSpecPointsForLevel(int level, bool botCreation)
+        private int GetSpecPointsForLevel(int level) => SpecPointsForLevel(level, CharacterClass.SpecPointsMultiplier);
+
+        /// <summary>
+        /// The spec points a level gives, as a player gets them (GamePlayer.VerifySpecPoints): the level number up to 5, then the multiplier of
+        /// the class times the level over 10, and above 40 the half level too (multiplier times level minus 1, over 20). Owner 2026-11-21:
+        /// a bot gets the half levels whether it levels one level at a time or is made at once (it got them only when made at once, and had
+        /// 220 points fewer than a player: 1,274 against 1,494 for a multiplier of 10).
+        /// </summary>
+        public static int SpecPointsForLevel(int level, int multiplier)
         {
             int specpoints = 0;
 
-            if (botCreation)
-                if (level > 40)
-                    specpoints += CharacterClass.SpecPointsMultiplier * (level - 1) / 20;
+            if (level > 40)
+                specpoints += multiplier * (level - 1) / 20;
 
             if (level > 5)
-                specpoints += CharacterClass.SpecPointsMultiplier * level / 10;
+                specpoints += multiplier * level / 10;
             else if (level >= 2)
                 specpoints = level;
 
@@ -4401,9 +4405,7 @@ namespace DOL.GS
                     break;
 
                 case eSpecType.Mid:
-                case eSpecType.PacHealer:
                 case eSpecType.AugHealer:
-                case eSpecType.MendHealer:
                 case eSpecType.MendShaman:
                 case eSpecType.AugShaman:
                 case eSpecType.SubtShaman:

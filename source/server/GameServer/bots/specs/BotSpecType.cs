@@ -70,19 +70,15 @@ namespace DOL.GS
 
         DarkSpirit,
         SuppSpirit,
-        SummSpirit,
 
         MendShaman,
         AugShaman,
         SubtShaman,
 
         DarkRune,
-        SuppRune,
         RuneRune,
 
-        MendHealer,
         AugHealer,
-        PacHealer,
 
         DarkBone,
         SuppBone,
