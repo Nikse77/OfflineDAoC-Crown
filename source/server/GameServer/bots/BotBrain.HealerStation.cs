@@ -18,6 +18,14 @@ namespace DOL.AI.Brain
         /// <summary>The support healers (Cleric, Druid, Healer) of an autonomous gamebot party play by BotHealerStation; a companion's do not.</summary>
         private bool UsesHealerStation => BotBody?.IsAutonomousWorldBot == true && !BotBody.IsPlayerLedGroup;
 
+        /// <summary>
+        /// Owner 2026-11-21: the healer stands close (<see cref="BotHealerStation.StationDistancePve"/>) in a PvE zone: a gamebot of a PvE group
+        /// objective, a companion outside the 12 frontier zones. Every other bot (RvR, battlegrounds) keeps the ring of 600.
+        /// </summary>
+        private bool StationIsPve => BotBody.IsPlayerLedGroup
+            ? Body.CurrentZone is { } zone && !AutonomousFrontierRelease.IsFrontierZone(Body.CurrentRegionID, zone.ID)
+            : AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.GroupPve);
+
         /// <summary>Owner 2026-11-20: the companions of a player's group play the fight on the station and top up a quiet party too, as the gamebots do.</summary>
         private bool UsesStationInFight => UsesHealerStation || BotBody?.IsPlayerLedGroup == true;
 
@@ -164,13 +172,16 @@ namespace DOL.AI.Brain
                 StopWalkingToStation();
                 return;
             }
-            if (_walkingToStation ? BotHealerStation.Arrived(me, middle, members) : !BotHealerStation.MustMove(me, middle, members))
+            bool pve = StationIsPve;
+            int distance = pve ? BotHealerStation.StationDistancePve : BotHealerStation.StationDistance;
+            int margin = pve ? BotHealerStation.StationMarginPve : BotHealerStation.StationMargin;
+            if (_walkingToStation ? BotHealerStation.Arrived(me, middle, members, distance, margin) : !BotHealerStation.MustMove(me, middle, members, distance, margin))
             {
                 StopWalkingToStation();
                 return;
             }
             _walkingToStation = true;
-            BotBody.WalkTo(OnTheFloor(BotHealerStation.Spot(middle, me, FoePositions(), BehindTheGroup())), BotBody.MaxSpeed);
+            BotBody.WalkTo(OnTheFloor(BotHealerStation.Spot(middle, me, FoePositions(), BehindTheGroup(), distance)), BotBody.MaxSpeed);
         }
 
         /// <summary>

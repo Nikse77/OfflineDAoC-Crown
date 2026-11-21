@@ -191,4 +191,42 @@ public class UT_BotHealerStation
     {
         Assert.That(BotHealerStation.TopUpBelowPercent, Is.EqualTo(99));
     }
+
+    [Test]
+    public void ThePveRingIsOneHundredUnitsPlusOrMinusFifty()
+    {
+        Assert.That(BotHealerStation.StationDistancePve, Is.EqualTo(100));
+        Assert.That(BotHealerStation.StationMarginPve, Is.EqualTo(50));
+        Assert.That(BotHealerStation.StationDistance, Is.EqualTo(600), "the RvR ring is as it was");
+        Assert.That(BotHealerStation.StationMargin, Is.EqualTo(100));
+    }
+
+    [TestCase(40f, true)]
+    [TestCase(60f, false)]
+    [TestCase(150f, false)]
+    [TestCase(160f, true)]
+    [TestCase(600f, true)]
+    public void OnThePveRingAHealerWalksOnlyOutsideFiftyToOneHundredFifty(float distance, bool mustMove)
+    {
+        var members = new List<Vector3> { At(0, 0) };
+        Assert.That(BotHealerStation.MustMove(At(distance, 0), At(0, 0), members, BotHealerStation.StationDistancePve, BotHealerStation.StationMarginPve),
+            Is.EqualTo(mustMove));
+    }
+
+    [Test]
+    public void TheRvrRingStaysFiveToSevenHundredWithNoArgument()
+    {
+        var members = new List<Vector3> { At(0, 0) };
+        Assert.That(BotHealerStation.MustMove(At(600, 0), At(0, 0), members), Is.False);
+        Assert.That(BotHealerStation.MustMove(At(100, 0), At(0, 0), members), Is.True);
+    }
+
+    [Test]
+    public void TheSpotIsOnTheGivenRing()
+    {
+        Vector3 pve = BotHealerStation.Spot(At(0, 0), At(1_000, 0), new List<Vector3> { At(3_000, 0) }, null, BotHealerStation.StationDistancePve);
+        Assert.That(new Vector2(pve.X, pve.Y).Length(), Is.EqualTo(100f).Within(1f));
+        Vector3 rvr = BotHealerStation.Spot(At(0, 0), At(1_000, 0), new List<Vector3> { At(3_000, 0) });
+        Assert.That(new Vector2(rvr.X, rvr.Y).Length(), Is.EqualTo(600f).Within(1f));
+    }
 }

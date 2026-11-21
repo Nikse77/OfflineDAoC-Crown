@@ -28,6 +28,12 @@ namespace DOL.GS
         /// <summary>...and is left where it stands within this of that distance (500 to 700 from the middle).</summary>
         public const int StationMargin = 100;
 
+        /// <summary>Owner 2026-11-21: in a PvE zone (a PvE group's healers, a companion outside the 12 frontier zones) the healer stands this far from the middle...</summary>
+        public const int StationDistancePve = 100;
+
+        /// <summary>...and is left where it stands within this of that distance (50 to 150 from the middle).</summary>
+        public const int StationMarginPve = 50;
+
         public static bool MayCastOffense(int manaPercent) => manaPercent > OffenseManaReserve;
 
         /// <summary>A healer standing with a quiet party (nobody fights, it is not buffing, it does not walk) heals everyone below this.</summary>
@@ -121,17 +127,18 @@ namespace DOL.GS
         /// Whether the healer has to walk: it is outside the ring (nearer than 500 or farther than 700 from the cluster's middle), or a
         /// member is out of its reach. Inside the ring with every member in reach it stays where it is, whatever the exact spot.
         /// </summary>
-        public static bool MustMove(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members)
+        public static bool MustMove(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members, int stationDistance = StationDistance, int stationMargin = StationMargin)
         {
             float distance = Ground(healer, middle);
-            if (distance < StationDistance - StationMargin || distance > StationDistance + StationMargin) return true;
+            if (distance < stationDistance - stationMargin || distance > stationDistance + stationMargin) return true;
             foreach (Vector3 member in members)
                 if (Vector3.Distance(healer, member) > MemberReach) return true;
             return false;
         }
 
         /// <summary>A walk to the station ends as soon as the healer is inside the ring with every member in reach.</summary>
-        public static bool Arrived(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members) => !MustMove(healer, middle, members);
+        public static bool Arrived(Vector3 healer, Vector3 middle, IReadOnlyList<Vector3> members, int stationDistance = StationDistance, int stationMargin = StationMargin) =>
+            !MustMove(healer, middle, members, stationDistance, stationMargin);
 
         /// <summary>How many points of the ring are tried (one every 15 degrees).</summary>
         public const int RingPoints = 24;
@@ -146,14 +153,14 @@ namespace DOL.GS
         /// the healer already stands; at the middle itself (no side), behind the group (<paramref name="behind"/>, a direction on the ground:
         /// opposite to where the group's leader and the healer itself face), and to the west when none is given.
         /// </summary>
-        public static Vector3 Spot(Vector3 middle, Vector3 healer, IReadOnlyList<Vector3> enemies, Vector2? behind = null)
+        public static Vector3 Spot(Vector3 middle, Vector3 healer, IReadOnlyList<Vector3> enemies, Vector2? behind = null, int stationDistance = StationDistance)
         {
             if (enemies == null || enemies.Count == 0)
             {
                 Vector2 side = new(healer.X - middle.X, healer.Y - middle.Y);
                 if (side.Length() < 1f)
                     side = behind is { } back && back.Length() >= 1f ? back : new Vector2(-1f, 0f);
-                side = Vector2.Normalize(side) * StationDistance;
+                side = Vector2.Normalize(side) * stationDistance;
                 return new Vector3(middle.X + side.X, middle.Y + side.Y, middle.Z);
             }
 
@@ -163,8 +170,8 @@ namespace DOL.GS
             for (int index = 0; index < RingPoints; index++)
             {
                 double angle = index * Math.PI * 2 / RingPoints;
-                points[index] = new Vector3(middle.X + (float)(Math.Cos(angle) * StationDistance),
-                    middle.Y + (float)(Math.Sin(angle) * StationDistance), middle.Z);
+                points[index] = new Vector3(middle.X + (float)(Math.Cos(angle) * stationDistance),
+                    middle.Y + (float)(Math.Sin(angle) * stationDistance), middle.Z);
                 float nearest = float.MaxValue;
                 foreach (Vector3 enemy in enemies)
                     nearest = Math.Min(nearest, Ground(points[index], enemy));

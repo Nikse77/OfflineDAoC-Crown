@@ -2785,8 +2785,12 @@ public static partial class AutonomousBotGroupCoordinator
         Vector3.DistanceSquared(nodes[0].Position, start) <= 48 * 48 &&
         Vector3.DistanceSquared(nodes[result.NodeCount - 1].Position, end) <= 48 * 48;
 
-    /// <summary>The longest a party waits at its muster for the buffs to finish before it goes anyway (a caster without power, a target out of reach).</summary>
-    public const long BuffHoldCapMilliseconds = 180_000;
+    /// <summary>
+    /// The longest a party waits at its muster for the buffs to finish before it goes anyway (a caster without power, a target out of reach).
+    /// Owner 2026-11-21: five minutes (it was three): two parties of an army of 36 left the Hibernia Portal Keep after 187 and 253 seconds
+    /// with the Warden, the Druids and the Mentalists still casting on the pets of the party.
+    /// </summary>
+    public const long BuffHoldCapMilliseconds = 300_000;
 
     /// <summary>
     /// Owner 2026-11-12: "il capo tende a partire prima che i vari membri abbiano finito di castare i buff". The wait ends when nobody
@@ -2846,7 +2850,7 @@ public static partial class AutonomousBotGroupCoordinator
     /// <summary>
     /// Owner 2026-11-17: "voglio che si attivi quando il capo si ferma per altre ragioni". A leader on patrol or on the march that has
     /// stopped, for whatever reason (a fight, a straggler), does not go on while a member of its party still has buffs to cast: the
-    /// muster's wait for the buffs (BuffHoldActive, 180 s at most) runs on the road too. True while the leader should stay where it is.
+    /// muster's wait for the buffs (BuffHoldActive, 300 s at most) runs on the road too. True while the leader should stay where it is.
     /// </summary>
     public static bool HoldForBuffsAtStop(GameBot leader, long stoodMilliseconds, string where)
     {
