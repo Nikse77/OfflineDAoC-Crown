@@ -68,17 +68,18 @@ public sealed class UT_BotCharacterGenerator
         // classes (18.9% instead of 12.5%).
         int[] midgard = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
         Dictionary<int, int> roster = Grow(midgard, new Dictionary<int, int>(), 1120, seed: 7);
-        // Owner 2026-11-20: the Spiritmaster and the Runemaster also count as attackers: the control share (140) and, beyond it, a part of the
-        // attackers with the Berserker, the Savage and the Warrior. Simulated outside the repository (30 rosters of 1,120): each of the five
-        // attacking classes ends near 110 (200 rosters: Spiritmaster and Runemaster together 191 to 265, mean 221; Berserker and Savage 85 to 137
-        // each, mean 110, a standard deviation of 10, because the ties are settled at random).
+        // Owner 2026-11-21: the three attacker places of a party are two melee and one caster, so the attackers' share (364 of 1,120) is two
+        // thirds melee (243, in three equal parts of 81: the Berserker, the Savage and the Warrior beyond the tank half) and a third casters
+        // (121, less the Bonedancer's 22, in three parts of 33: the Spiritmaster and the Runemaster together beyond the control, and the Shaman
+        // beyond its third of the healers). So the Spiritmaster and the Runemaster together are the control (140) and two parts (about 206),
+        // the Warrior half the tanks (70) and a part (about 151), the Shaman a third of the healers (93) and a part (about 126).
         int casters = Count(roster, 27) + Count(roster, 29);
-        Assert.That(casters, Is.InRange(180, 270), "control and attackers: Spiritmaster and Runemaster");
-        Assert.That(Count(roster, 31), Is.InRange(75, 145), "attackers: the Berserker");
-        Assert.That(Count(roster, 32), Is.InRange(75, 145), "attackers: the Savage");
+        Assert.That(casters, Is.InRange(185, 230), "control and attackers: Spiritmaster and Runemaster");
+        Assert.That(Count(roster, 31), Is.InRange(62, 100), "attackers: the Berserker");
+        Assert.That(Count(roster, 32), Is.InRange(62, 100), "attackers: the Savage");
         Assert.That(Count(roster, 24), Is.EqualTo(140).Within(8), "speed: Skald");
         Assert.That(Count(roster, 21), Is.EqualTo(70).Within(8), "tank: the Thane's half");
-        Assert.That(Count(roster, 22), Is.GreaterThan(70 + 40), "the Warriors' half of the tanks and Warriors as attackers");
+        Assert.That(Count(roster, 22), Is.InRange(130, 175), "the Warriors' half of the tanks and a part of the attackers");
         // Without the Thane (a partial pool) the Warrior is simply the tank.
         int[] noThane = midgard.Where(id => id != 21).ToArray();
         Dictionary<int, int> alone = Grow(noThane, new Dictionary<int, int>(), 800, seed: 8);
@@ -184,12 +185,45 @@ public sealed class UT_BotCharacterGenerator
     }
 
     [Test]
-    public void ARealmWithNoFriarKeepsThePlainHealerShare()
+    public void MidgardHealersAreTwoThirdsHealerAndAThirdShamanAndTheShamansBeyondAttack()
     {
-        // Midgard: Healer and Shaman are the healers, 2/8 of the roster, no split between them.
+        // Owner 2026-11-21: the healers' share (200 of 800) is two thirds Healer (133) and a third Shaman (67); the Shamans beyond that
+        // are casters among the attackers, with a part of about 24 (a third of 260, less the Bonedancer's 16, in three parts).
         Dictionary<int, int> roster = Grow(Midgard, new Dictionary<int, int>(), 800, seed: 4);
-        int healers = Count(roster, 26) + Count(roster, 28);
-        Assert.That(healers, Is.EqualTo(200).Within(4));
+        Assert.That(Count(roster, 26), Is.EqualTo(133).Within(6));
+        Assert.That(Count(roster, 28), Is.InRange(78, 105), "a third of the healers and a part of the attackers");
+    }
+
+    [Test]
+    public void TheAttackersAreTwoThirdsMeleeAndAThirdCastersAndEachTypeIsCutInEqualParts()
+    {
+        // Midgard (1,120): the melee (Berserker, Savage, the Warrior beyond the tank half) about 81 each; the casters about 33 each (the
+        // Spiritmaster and the Runemaster together, beyond the control, 66; the Shaman beyond a third of the healers, 33).
+        Dictionary<int, int> midgard = Grow(Midgard, new Dictionary<int, int>(), 1120, seed: 21);
+        Assert.That(Count(midgard, 31), Is.EqualTo(81).Within(20));
+        Assert.That(Count(midgard, 32), Is.EqualTo(81).Within(20));
+        Assert.That(Count(midgard, 22) - 70, Is.EqualTo(81).Within(20), "the Warrior beyond the tank half");
+        Assert.That(Count(midgard, 27) + Count(midgard, 29) - 140, Is.EqualTo(66).Within(24), "the Spiritmaster and the Runemaster beyond the control");
+        Assert.That(Count(midgard, 28) - 93, Is.EqualTo(33).Within(14), "the Shaman beyond the third of the healers");
+        // Albion (1,344): the Armsman, the Mercenary and the Reaver about 97 each; the Wizard and the Cabalist about 59 each.
+        Dictionary<int, int> albion = Grow(Albion, new Dictionary<int, int>(), 1344, seed: 22);
+        foreach (int id in new[] { 2, 11, 19 })
+            Assert.That(Count(albion, id), Is.EqualTo(97).Within(22), $"Albion melee class {id}");
+        foreach (int id in new[] { 7, 13 })
+            Assert.That(Count(albion, id), Is.EqualTo(59).Within(18), $"Albion caster class {id}");
+        // Hibernia (1,344): the Blademaster and the Valewalker about 146 each; the Eldritch about 119 (the Animist is capped).
+        Dictionary<int, int> hibernia = Grow(Hibernia, new Dictionary<int, int>(), 1344, seed: 23);
+        foreach (int id in new[] { 43, 56 })
+            Assert.That(Count(hibernia, id), Is.EqualTo(146).Within(26), $"Hibernia melee class {id}");
+        Assert.That(Count(hibernia, 40), Is.EqualTo(119).Within(26), "Hibernia Eldritch");
+    }
+
+    [Test]
+    public void AShamanWithNoHealerInThePoolIsPlainlyAHealer()
+    {
+        int[] noHealer = Midgard.Where(id => id != 26).ToArray();
+        Dictionary<int, int> roster = Grow(noHealer, new Dictionary<int, int>(), 800, seed: 6);
+        Assert.That(Count(roster, 28), Is.EqualTo(200).Within(6), "the whole healer share");
     }
 
     [Test]

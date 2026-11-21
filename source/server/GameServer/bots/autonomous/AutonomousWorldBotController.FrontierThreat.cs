@@ -192,6 +192,18 @@ public sealed partial class AutonomousWorldBotController
     private int _reachFailures;
     private long _nextReachCheck;
 
+    /// <summary>
+    /// Owner 2026-11-21: the drop of an unreachable target is for the keep walls (the reason of 2026-10-07), not for the open field:
+    /// in the frontier zones 70% of the 1,900 drops of a night were on slopes and ridges 18,000 to 24,000 units from any keep.
+    /// A target counts as at a keep inside its area (3,000 units, a tower 1,500), in the plane. Pure.
+    /// </summary>
+    public static bool IsInsideAKeepArea(int x, int y, IEnumerable<(int X, int Y, int Radius)> keepAreas) =>
+        keepAreas.Any(area => (long)(x - area.X) * (x - area.X) + (long)(y - area.Y) * (y - area.Y) <= (long)area.Radius * area.Radius);
+
+    private static bool AtAKeep(GameLiving target) =>
+        IsInsideAKeepArea(target.X, target.Y, GameServer.KeepManager.GetKeepsOfRegion(target.CurrentRegionID)
+            .Where(keep => keep.Area != null).Select(keep => (keep.X, keep.Y, keep.Area.Radius)));
+
     private bool BreakUnreachableTarget(BotBrain brain, GameBot bot)
     {
         long now = GameLoop.GameLoopTime;
@@ -200,7 +212,7 @@ public sealed partial class AutonomousWorldBotController
         if (AutonomousRvrDefense.IsRangedDefender(bot) || bot.TargetObject is not GameLiving target || !target.IsAlive ||
             target.Realm == bot.Realm || target is GameSiegeWeapon or GameKeepDoor || bot.IsWithinRadius(target, 250) ||
             // Only a target up on a wall or cliff (run 20 also dropped level-ground PvP targets 2-72 units apart).
-            Math.Abs(target.Z - bot.Z) < 150)
+            Math.Abs(target.Z - bot.Z) < 150 || !AtAKeep(target))
         {
             _reachWatch = null;
             return false;

@@ -117,8 +117,8 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(paladin.HasFlag(Role.Tank), Is.True);
         Assert.That(paladin.HasFlag(Role.Healer), Is.False);
         Assert.That(RolesOf(eCharacterClass.Cleric).HasFlag(Role.Healer), Is.True);
-        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Healer), "owner 2026-11-16: Midgard control is the Runemaster and the Spiritmaster");
-        Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer));
+        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Healer | Role.Shaman | Role.Attacker | Role.Caster), "owner 2026-11-21: the Shaman heals and attacks; Midgard control is the Runemaster and the Spiritmaster");
+        Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer | Role.Mender));
         Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Control), Is.True);
         // Owner 2026-11-20: they also attack, like the Warrior tanks and attacks.
@@ -153,7 +153,7 @@ public sealed class UT_AutonomousRvrRoster
         // Owner 2026-11-11: the Friar heals (it was an attacker since 2026-10-28). Only a healer: not control, not a tank.
         Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer | Role.Friar));
         Assert.That(RolesOf(eCharacterClass.Friar).HasFlag(Role.Attacker), Is.False);
-        Assert.That(RolesOf(eCharacterClass.Bonedancer), Is.EqualTo(Role.Attacker));
+        Assert.That(RolesOf(eCharacterClass.Bonedancer), Is.EqualTo(Role.Attacker | Role.Caster));
         Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Theurgist).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Wizard).HasFlag(Role.Control), Is.False);
@@ -165,9 +165,9 @@ public sealed class UT_AutonomousRvrRoster
     public void AlbionTanksWithThePaladinAlone()
     {
         Assert.That(RolesOf(eCharacterClass.Paladin), Is.EqualTo(Role.Tank));
-        Assert.That(RolesOf(eCharacterClass.Reaver), Is.EqualTo(Role.Attacker));
-        Assert.That(RolesOf(eCharacterClass.Armsman), Is.EqualTo(Role.Attacker));
-        Assert.That(RolesOf(eCharacterClass.Warrior), Is.EqualTo(Role.Tank | Role.Attacker), "the Warrior tanks and attacks");
+        Assert.That(RolesOf(eCharacterClass.Reaver), Is.EqualTo(Role.Attacker | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Armsman), Is.EqualTo(Role.Attacker | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Warrior), Is.EqualTo(Role.Tank | Role.Attacker | Role.Melee), "the Warrior tanks and attacks");
         Assert.That(RolesOf(eCharacterClass.Hero), Is.EqualTo(Role.Tank));
     }
 
@@ -214,5 +214,94 @@ public sealed class UT_AutonomousRvrRoster
     {
         Assert.That(Select(A, [], 7), Is.Empty);
         Assert.That(Select(A, [A, H], 0), Is.Empty);
+    }
+
+    // Owner 2026-11-21: the healer places of a Midgard party are two Healers, or a Healer and a Shaman, never two Shamans; Healers first.
+    private const Role M = Role.Healer | Role.Mender, SH = Role.Healer | Role.Shaman | Role.Attacker;
+
+    [Test]
+    public void AMidgardPartyTakesASecondHealerOnlyWhenTheFreeHealersOutnumberThePartiesLeft()
+    {
+        Assert.That(MidgardHealerPlan(true, false, 10, 5, 2, 1, 4), Is.EqualTo((1, 0)), "plenty of Healers: a second Healer");
+        Assert.That(MidgardHealerPlan(true, false, 3, 5, 2, 1, 4), Is.EqualTo((0, 1)), "as many Healers as parties: a Shaman");
+        Assert.That(MidgardHealerPlan(false, true, 2, 5, 2, 1, 1), Is.EqualTo((1, 0)), "a Shaman leader is given a Healer, not a second Shaman");
+    }
+
+    [Test]
+    public void AMidgardPartyWithNoHealerLeftSettlesForShamans()
+    {
+        Assert.That(MidgardHealerPlan(false, false, 0, 4, 2, 2, 3), Is.EqualTo((0, 1)));
+        Assert.That(MidgardHealerPlan(false, false, 0, 0, 2, 2, 3), Is.EqualTo((0, 0)));
+        Assert.That(MidgardHealerPlan(false, false, 5, 5, 0, 0, 3), Is.EqualTo((0, 0)), "no healer places");
+    }
+
+    [Test]
+    public void AMidgardPartyWithAHealerLeaderGetsAShamanWhenHealersAreFew()
+    {
+        // The Healers (1) do not outnumber the parties left (1): the second healer is a Shaman, and only one of them.
+        Role[] pool = [SH, SH, A, A, A, A, A, A, A, A, A, S, C, T];
+        int[] chosen = Select(M, pool, 7);
+        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Shaman)), Is.GreaterThanOrEqualTo(1));
+    }
+
+    [Test]
+    public void AMidgardPartyWithAShamanLeaderGetsOneHealerNotTwo()
+    {
+        Role[] pool = [M, M, A, A, A, A, A, A, A, A, A, S, C, T];
+        int[] chosen = Select(SH, pool, 7);
+        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Mender)), Is.EqualTo(1));
+    }
+
+    // Owner 2026-11-21: the three attacker places of a party are two melee and one caster.
+    private const Role Mel = Role.Attacker | Role.Melee, Cas = Role.Attacker | Role.Caster;
+
+    [Test]
+    public void EveryClassKnowsHowItFights()
+    {
+        Assert.That(RolesOf(eCharacterClass.Warrior).HasFlag(Role.Melee), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Berserker), Is.EqualTo(Role.Attacker | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Reaver), Is.EqualTo(Role.Attacker | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Valewalker), Is.EqualTo(Role.Attacker | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Wizard), Is.EqualTo(Role.Attacker | Role.Caster));
+        Assert.That(RolesOf(eCharacterClass.Eldritch), Is.EqualTo(Role.Attacker | Role.Caster));
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control | Role.Attacker | Role.Caster));
+        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Healer | Role.Shaman | Role.Attacker | Role.Caster));
+        Assert.That(RolesOf(eCharacterClass.Hunter).HasFlag(Role.Melee) || RolesOf(eCharacterClass.Hunter).HasFlag(Role.Caster), Is.False,
+            "the stealth classes are neither: they go alone");
+    }
+
+    [Test]
+    public void TheThreeAttackerPlacesAreTwoMeleeAndOneCaster()
+    {
+        Role[] pool = [H, S, C, T, Mel, Mel, Mel, Mel, Cas, Cas, Cas, Cas];
+        int[] picks = Select(H, pool, 7);
+        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks.Count(index => pool[index] == Mel), Is.EqualTo(2));
+        Assert.That(picks.Count(index => pool[index] == Cas), Is.EqualTo(1));
+        // The leader counts: a melee leader leaves one melee and one caster.
+        Role[] withLeader = [H, H, S, C, T, Mel, Mel, Cas, Cas, Cas];
+        int[] leaderPicks = Select(Mel, withLeader, 7);
+        Assert.That(leaderPicks.Count(index => withLeader[index] == Mel), Is.EqualTo(1));
+        Assert.That(leaderPicks.Count(index => withLeader[index] == Cas), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void ASpiritmasterInTheControlPlaceIsNotTheCasterAttacker()
+    {
+        Role spirit = RolesOf(eCharacterClass.Spiritmaster);
+        Role[] pool = [H, S, spirit, T, Mel, Mel, Mel, Mel, Cas, Cas, Cas, Cas];
+        int[] picks = Select(H, pool, 7);
+        Assert.That(picks, Does.Contain(2), "the Spiritmaster takes the control place");
+        Assert.That(picks.Count(index => pool[index] == Cas), Is.EqualTo(1), "and a caster still attacks");
+        Assert.That(picks.Count(index => pool[index] == Mel), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void WithNoCasterLeftThePartyTakesTheMeleeItCan()
+    {
+        Role[] pool = [H, S, C, T, Mel, Mel, Mel, Mel];
+        int[] picks = Select(H, pool, 7);
+        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks.Count(index => pool[index] == Mel), Is.EqualTo(3));
     }
 }

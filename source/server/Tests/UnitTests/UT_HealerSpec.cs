@@ -66,4 +66,15 @@ public class UT_HealerSpec
         int augmentation = Enumerable.Range(0, 3_000).Count(_ => new HealerBotSpec(eSpecType.None).SpecType == eSpecType.AugHealer);
         Assert.That(augmentation, Is.InRange(1_850, 2_150), "2/3 of 3,000 is 2,000");
     }
+
+    // Owner 2026-11-21: the gamebots take their family by bot id (ChoosePersistentSpecialization), so the two thirds must hold there too.
+    [Test]
+    public void TwoThirdsOfThePersistentHealersTakeTheAugmentationFamily()
+    {
+        var families = Enumerable.Range(1, 3_000).Select(id => BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, id)).ToList();
+        int augmentation = families.Count(f => f == eSpecType.AugHealer);
+        Assert.That(families.All(f => f is eSpecType.AugHealer or eSpecType.PacHealer));
+        Assert.That(augmentation, Is.InRange(1_900, 2_100), "about 2,000 of 3,000");
+        Assert.That(BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, 77), Is.EqualTo(BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, 77)));
+    }
 }
