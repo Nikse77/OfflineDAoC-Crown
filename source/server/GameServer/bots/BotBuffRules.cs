@@ -77,8 +77,30 @@ namespace DOL.GS
             _ => false,
         };
 
-        /// <summary>True when this buff is wasted on this target (an acuity buff for someone who does not use acuity).</summary>
+        /// <summary>
+        /// Owner 2026-11-21: the attack speed buff of a realm (the Theurgist's Bolstering, the priests' Purity of Attack, the Druid's Hunter's): a
+        /// buff with a cast time and no pulse, which the bots left uncast until now (no target was found for it).
+        /// </summary>
+        public static bool IsRealmCombatSpeedBuff(Spell spell) =>
+            spell != null && spell.SpellType == eSpellType.CombatSpeedBuff && spell.Target == eSpellTarget.REALM && !spell.IsPulsing;
+
+        /// <summary>The attack speed buff is wasted on a pure caster: it does not swing a weapon (owner 2026-11-21).</summary>
+        public static bool IsPureCaster(ICharacterClass characterClass) =>
+            characterClass != null && PureCasters.Contains((eCharacterClass)characterClass.ID);
+
+        /// <summary>
+        /// True when this buff is wasted on this target: an acuity buff for someone who does not use acuity, an attack speed buff for a pure
+        /// caster.
+        /// </summary>
         public static bool IsWastedOn(GameLiving target, Spell spell) =>
-            spell?.SpellType == eSpellType.AcuityBuff && !UsesAcuity(target);
+            spell?.SpellType == eSpellType.AcuityBuff && !UsesAcuity(target) ||
+            IsRealmCombatSpeedBuff(spell) && IsPureCaster(target);
+
+        private static bool IsPureCaster(GameLiving living) => living switch
+        {
+            GamePlayer player => IsPureCaster(player.CharacterClass),
+            IGamePlayer bot => IsPureCaster(bot.CharacterClass),
+            _ => false,
+        };
     }
 }

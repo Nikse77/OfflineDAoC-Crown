@@ -103,3 +103,18 @@ internal sealed record MapDto(string Id, string Kind, string Realm, string Title
     IReadOnlyList<MapPointDto> Points);
 
 internal sealed record MapsDto(DateTime UpdatedUtc, int BlocksToPixels, IReadOnlyList<MapDto> Maps, int Elsewhere);
+
+// The CLASS SKILLS tab: the classes of each realm, and the spells of a class (ClassSkills).
+internal sealed record ClassRefDto(int Id, string Name);
+
+internal sealed record RealmClassesDto(string Realm, IReadOnlyList<ClassRefDto> Classes);
+
+internal sealed record SkillLevelDto(int Level, string Description);
+
+internal sealed record SkillEffectDto(string Effect, IReadOnlyList<SkillLevelDto> Levels);
+
+internal sealed record SkillLineDto(string Name, bool BaseLine, IReadOnlyList<SkillEffectDto> Effects);
+
+internal sealed record SkillSpecDto(string Name, IReadOnlyList<SkillLineDto> Lines);
+
+internal sealed record ClassSkillsDto(int Id, string Name, string Realm, IReadOnlyList<SkillSpecDto> Specs);

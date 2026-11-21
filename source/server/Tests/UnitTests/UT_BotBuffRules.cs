@@ -63,5 +63,26 @@ namespace DOL.UnitTests
             // any other buff is never "wasted" by this rule
             Assert.That(BotBuffRules.IsWastedOn(null, NewSpell(eSpellType.StrengthBuff, eSpellTarget.GROUP)), Is.False);
         }
+
+        [TestCase(eSpellType.CombatSpeedBuff, eSpellTarget.REALM, 0, true)]
+        [TestCase(eSpellType.CombatSpeedBuff, eSpellTarget.REALM, 1, false)]   // a pulsing one is a song
+        [TestCase(eSpellType.CombatSpeedBuff, eSpellTarget.GROUP, 0, false)]
+        [TestCase(eSpellType.CombatSpeedBuff, eSpellTarget.SELF, 0, false)]
+        [TestCase(eSpellType.StrengthBuff, eSpellTarget.REALM, 0, false)]
+        public void TheRealmAttackSpeedBuffIsTheOneWithNoPulse(eSpellType type, eSpellTarget target, int pulse, bool expected) =>
+            Assert.That(BotBuffRules.IsRealmCombatSpeedBuff(
+                new(new DOL.Database.DbSpell { Type = type.ToString(), Target = target.ToString(), Pulse = pulse }, 1)), Is.EqualTo(expected));
+
+        [Test]
+        public void TheRealmAttackSpeedBuffIsWastedOnAPureCasterOnly()
+        {
+            Spell gust = NewSpell(eSpellType.CombatSpeedBuff, eSpellTarget.REALM);
+            Assert.That(BotBuffRules.IsPureCaster(new ClassTheurgist()), Is.True);
+            Assert.That(BotBuffRules.IsPureCaster(new ClassWizard()), Is.True);
+            Assert.That(BotBuffRules.IsPureCaster(new ClassCleric()), Is.False);
+            Assert.That(BotBuffRules.IsPureCaster(new ClassArmsman()), Is.False);
+            Assert.That(BotBuffRules.IsPureCaster((ICharacterClass)null), Is.False);
+            Assert.That(BotBuffRules.IsWastedOn(null, gust), Is.False, "no target, no class: not judged");
+        }
     }
 }

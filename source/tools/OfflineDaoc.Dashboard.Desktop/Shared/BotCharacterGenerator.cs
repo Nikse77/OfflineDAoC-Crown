@@ -65,6 +65,10 @@ internal static class BotCharacterGenerator
         ],
     };
 
+    /// <summary>The classes the server offers in a realm (1 Albion, 2 Midgard, 3 Hibernia), as (id, name), in the order of the game.</summary>
+    internal static IReadOnlyList<(int Id, string Name)> ClassesOf(int realm) =>
+        Choices.TryGetValue(realm, out Choice[]? choices) ? choices.Select(choice => (choice.ClassId, choice.ClassName)).ToList() : [];
+
     private static readonly IReadOnlyDictionary<(int Realm, int Gender), (string[] Starts, string[] Middles, string[] Ends)> Names =
         new Dictionary<(int, int), (string[], string[], string[])>
         {

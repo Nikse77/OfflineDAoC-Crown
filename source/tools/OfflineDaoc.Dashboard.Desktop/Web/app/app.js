@@ -143,6 +143,7 @@ const TABS = [
   { id: 'events', title: 'REALM EVENTS', render: renderEvents, phone: 4 },
   { id: 'records', title: 'REALM RECORDS', render: renderRecords, phone: 5 },
   { id: 'wanted', title: 'WANTED', render: renderWanted, phone: 3 },
+  { id: 'classes', title: 'CLASS SKILLS', render: renderClasses },
   { id: 'options', title: 'OPTIONS', render: renderOptions },
   { id: 'goals', title: 'BOT GOALS', render: renderGoals },
   { id: 'exchange', title: 'REALM EXCHANGE', render: renderExchange },

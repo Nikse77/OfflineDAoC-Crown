@@ -10,14 +10,13 @@ namespace DOL.GS
             spell.Target is eSpellTarget.REALM or eSpellTarget.GROUP;
 
         /// <summary>
-        /// Owner 2026-11-12: a Bonedancer's pets and its army (a commander with up to a dozen sub-pets) are buffed by the Bonedancer alone. The
-        /// healers of its party spent minutes on them (Purity of Mind on a dread commander, Superior Evasion on a bonerazer) and held the party
-        /// at its muster. Pure.
+        /// Owner 2026-11-21: only the owner buffs the Animist's turrets (the shrooms), the Bonedancer's pets (its commander and sub-pets) and the
+        /// Theurgist's elementals; nobody else in the party does. (Owner 2026-11-12: the healers of a Bonedancer's party spent minutes on its army
+        /// and held the party at its muster.) Pure, on the pet's type and on whether the caster is its owner.
         /// </summary>
-        public static bool IsExcluded(bool ownerIsBonedancer, bool ownerIsCaster) => ownerIsBonedancer && !ownerIsCaster;
-
-        private static bool IsBonedancer(GameLiving member) =>
-            ((member as GamePlayer)?.CharacterClass?.ID ?? (member as GameBot)?.CharacterClass?.ID) == (int)eCharacterClass.Bonedancer;
+        public static bool IsExcludedPet(System.Type petType, bool ownerIsCaster) =>
+            !ownerIsCaster && (typeof(TurretPet).IsAssignableFrom(petType) || typeof(BdPet).IsAssignableFrom(petType) ||
+                               typeof(TheurgistPet).IsAssignableFrom(petType));
 
         public static IEnumerable<GameNPC> Enumerate(GameBot caster, Spell spell)
         {
@@ -33,7 +32,7 @@ namespace DOL.GS
             foreach (GameLiving member in members)
             {
                 // Most members have no pet; skip them before the ownership walk (raid buffs check up to 80 members).
-                if (member?.ControlledBrain == null || IsExcluded(IsBonedancer(member), member == caster))
+                if (member?.ControlledBrain == null)
                     continue;
                 // Event rosters are snapshots. A departed member must not leave
                 // its pet eligible until the next roster rebuild. Cross-party
@@ -51,7 +50,7 @@ namespace DOL.GS
                 foreach (GameNPC pet in AttachedTree(member.ControlledBrain, member, visited,
                              spell.Target == eSpellTarget.GROUP ? 2 : 16))
                 {
-                    if (pet.IsAlive && pet.ObjectState == GameObject.eObjectState.Active &&
+                    if (!IsExcludedPet(pet.GetType(), member == caster) && pet.IsAlive && pet.ObjectState == GameObject.eObjectState.Active &&
                         pet.CurrentRegionID == caster.CurrentRegionID && pet.Realm == caster.Realm &&
                         caster.IsWithinRadius(pet, range))
                         yield return pet;

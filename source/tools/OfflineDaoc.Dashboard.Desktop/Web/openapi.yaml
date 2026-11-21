@@ -146,6 +146,26 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/StreakRecord" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
+  /classes:
+    get:
+      tags: [Classes]
+      summary: The classes the server offers in each realm (the CLASS SKILLS tab)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/RealmClasses" } } } } }
+  /classes/{id}:
+    get:
+      tags: [Classes]
+      summary: The spells of a class, read from the world database (not from the picture)
+      description: |
+        For each specialization of the class its spell lines, and in each line the effects (a spell is shown by what it does, never by its name,
+        with its element and who it reaches) with the levels they are got at. A base line is got without spending points: its levels are
+        character levels (`baseLine`); the levels of the other lines are levels of the specialization.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/ClassSkills" } } } }
+        "404": { description: No class of this server has this id }
+        "503": { description: The world database could not be read }
   /maps:
     get:
       tags: [Maps]
@@ -460,6 +480,37 @@ components:
     ConfirmRequired: { description: The confirm text is missing or wrong, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
     Refused: { description: "The dashboard's own rule refuses it now (server running or stopped, another action running, ...); `code` says which", content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
   schemas:
+    RealmClasses:
+      type: object
+      properties:
+        realm: { type: string }
+        classes: { type: array, items: { type: object, properties: { id: { type: integer }, name: { type: string } } } }
+    ClassSkills:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        realm: { type: string }
+        specs:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              lines:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    name: { type: string }
+                    baseLine: { type: boolean }
+                    effects:
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          effect: { type: string, description: "What the spell does, e.g. Heal (Grp), Direct Damage (Cold)" }
+                          levels: { type: array, items: { type: object, properties: { level: { type: integer }, description: { type: string } } } }
     Problem:
       type: object
       required: [code, message]

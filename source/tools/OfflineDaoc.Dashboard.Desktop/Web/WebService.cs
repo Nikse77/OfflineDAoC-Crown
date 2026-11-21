@@ -111,6 +111,8 @@ internal sealed partial class WebService : IAsyncDisposable
 
     private string ClientPackageFolder() => Path.Combine(_install.Runtime, "dashboard-client");
 
+    private static readonly (int Id, string Name)[] ClassRealms = [(1, "Albion"), (2, "Midgard"), (3, "Hibernia")];
+
     private static IResult Json(object value, int status = StatusCodes.Status200OK) => Results.Json(value, statusCode: status);
 
     private static IResult Problem(int status, string code, string message) => Json(new ProblemDto(code, message), status);
@@ -256,6 +258,30 @@ internal sealed partial class WebService : IAsyncDisposable
             Picture? picture = _picture.Current;
             if (picture == null) return NoPicture;
             return Json((picture.Snapshot.StreakRecords ?? []).Select(WebMapper.StreakRecord).ToList());
+        });
+
+        api.MapGet("/classes", () => Json(ClassRealms.Select(realm => new RealmClassesDto(realm.Name,
+            OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(realm.Id).Select(entry => new ClassRefDto(entry.Id, entry.Name)).ToList())).ToList()));
+
+        api.MapGet("/classes/{id:int}", async (int id) =>
+        {
+            (string Realm, string Name)? found = null;
+            foreach ((int Id, string Name) realm in ClassRealms)
+                foreach ((int Id, string Name) entry in OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(realm.Id))
+                    if (entry.Id == id) found = (realm.Name, entry.Name);
+            if (found == null)
+                return NotFound("No class of this server has this id.");
+            try
+            {
+                var specs = await Task.Run(() => ClassSkillsStore.Read(_install.Database, id));
+                return Json(new ClassSkillsDto(id, found.Value.Name, found.Value.Realm, specs.Select(spec => new SkillSpecDto(spec.Name,
+                    spec.Lines.Select(line => new SkillLineDto(line.Name, line.IsBase, line.Effects.Select(effect => new SkillEffectDto(effect.Effect,
+                        effect.Levels.Select(level => new SkillLevelDto(level.Level, level.Description)).ToList())).ToList())).ToList())).ToList()));
+            }
+            catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException)
+            {
+                return Problem(StatusCodes.Status503ServiceUnavailable, "database-unavailable", "The world database could not be read.");
+            }
         });
 
         api.MapGet("/events", (bool? activeOnly) =>

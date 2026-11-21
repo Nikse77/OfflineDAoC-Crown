@@ -5139,7 +5139,7 @@ namespace DOL.AI.Brain
 
             foreach (Spell spell in spells)
             {
-                if (Body.InCombat && IsMaintainableClassBuff(spell))
+                if (Body.InCombat && (IsMaintainableClassBuff(spell) || BotBuffRules.IsRealmCombatSpeedBuff(spell)))
                     continue;
                 // Cast in the fight by TryShortCombatShield, never as upkeep.
                 if (IsShortCombatShield(spell))
@@ -5214,7 +5214,8 @@ namespace DOL.AI.Brain
             // upkeep by starting caster speed again on the next FOLLOW pulse.
             if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !HoldsGroupSpeed(IsMaintenanceTraveling()))
                 return null;
-            if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing && IsMaintainableClassBuff(spell))
+            // Owner 2026-11-21: the realm attack speed buffs (Theurgist, Shaman, Healer, Druid, Warden, Bard) were never cast: no target was found for them.
+            if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing && (IsMaintainableClassBuff(spell) || BotBuffRules.IsRealmCombatSpeedBuff(spell)))
                 return FindRandomMissingRealmBuffTarget(spell);
             GameLiving target = null;
 

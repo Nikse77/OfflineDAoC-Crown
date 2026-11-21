@@ -5,6 +5,13 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Buffs** (owner 2026-11-21)
+- The attack speed buffs of a realm (the Theurgist's Bolstering Gust and Storm, the Shaman's and Healer's Purity of Attack, the Druid's, Warden's and Bard's Hunter's) are cast now: the bots found no target for them and never cast them. They go to the members who swing a weapon, not to the pure casters, and not during a fight; for every bot, RvR too.
+- Only the owner buffs the Animist's turrets (the shrooms), the Bonedancer's pets (commander and sub-pets) and the Theurgist's elementals: in a party nobody else picks them as the target of a shared buff (owner 2026-11-21; the owner's own buffs on them are as before).
+
+**Web-dashboard** (owner 2026-11-21)
+- New CLASS SKILLS tab (not on a phone): choose a realm, then a class, and see its spell lines with what each spell does (never its name) and the levels it is got at; the levels of a base line (no points needed) have their own background. The data is read from the server's world database (`GET /api/v1/classes`, `/classes/{id}`).
+
 **Healers** (owner 2026-11-21)
 - A Realm buff (the Sorcerer's power regeneration and the like) cast on the caster or on a member of its group reaches the whole group and its pets within range, for every caster, players and bots (RvR too); before, only a cast on the caster did, so a bot cast it once for every member. A Realm Bladeturn (the Theurgist's Skin of Sand and the like) is no longer left out of this: it protects the whole group too.
 - Support healers (Cleric, Druid, Healer) of a PvE group, and companions outside the 12 frontier zones, stand 100 units (50 to 150) from the middle of the party instead of 600 (500 to 700), inside the group's cohesion radius. RvR and battleground groups keep the ring of 600.

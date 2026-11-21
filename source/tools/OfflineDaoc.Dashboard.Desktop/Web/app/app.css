@@ -111,6 +111,22 @@ pre.details:empty { display: none; }
 /* the [class] makes this stronger than the sizes and negative margins of the clusters above, which place a dot by its centre on the map */
 .legend i.dot[class] { position: static; display: inline-flex; align-items: center; justify-content: center; flex: none; margin: 0 4px 0 0; font-style: normal; vertical-align: middle; }
 
+/* ---------- class skills (classes.js) ---------- */
+.skillspec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 14px 0; overflow: hidden; }
+.skillspec > h3 { margin: 0; padding: 10px 14px; font-size: 13px; letter-spacing: .08em; color: var(--gold2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--gold); }
+.skillspec.alb > h3 { border-left-color: var(--alb); } .skillspec.mid > h3 { border-left-color: var(--mid); } .skillspec.hib > h3 { border-left-color: var(--hib); }
+.skillline h4 { margin: 0; padding: 7px 14px; font-size: 12px; letter-spacing: .06em; color: var(--gold); background: var(--panel2); border-bottom: 1px solid var(--line); }
+.skillline h4 small { margin-left: 10px; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
+.skillrow { display: flex; gap: 14px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--line); }
+.skillrow .effect { flex: 0 0 280px; }
+.skillrow .levels { display: flex; flex-wrap: wrap; gap: 4px; }
+.lv { display: inline-block; min-width: 30px; padding: 2px 7px; text-align: center; border-radius: 6px; font-size: 12px; font-weight: 700; border: 1px solid var(--line); cursor: help; font-style: normal; }
+.lv.spec { background: var(--bg); color: var(--text); }
+/* a base line is got without points: its levels have their own background (owner 2026-11-21) */
+.lv.base { background: #3a3017; border-color: var(--gold); color: var(--gold2); }
+.skilllegend span { display: inline-flex; align-items: center; gap: 6px; }
+@media (max-width: 700px) { .skillrow { flex-direction: column; align-items: flex-start; gap: 4px; } .skillrow .effect { flex: none; } }
+
 /* ---------- a phone (owner 2026-11-18) ---------- */
 @media (max-width: 700px) {
   header { padding: 10px 12px; gap: 8px 10px; }

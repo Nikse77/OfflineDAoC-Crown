@@ -1,0 +1,104 @@
+using System.Linq;
+using NUnit.Framework;
+using OfflineDaoc.Dashboard.Desktop.Web;
+using static OfflineDaoc.Dashboard.Desktop.Web.ClassSkills;
+
+namespace DOL.UnitTests
+{
+    /// <summary>
+    /// The CLASS SKILLS tab of the web dashboard (owner 2026-11-21): which spell lines a class gets, how a spell is shown (by its effect, never by
+    /// its name) and how the levels are grouped. The database reading and the page are checked by hand.
+    /// </summary>
+    [TestFixture]
+    public class UT_ClassSkills
+    {
+        private static SpellRow Spell(string line, int level, int id, string type, string target = "Self", int damage = 0, int sub = 0, string text = "") =>
+            new(line, level, id, type, target, damage, sub, text);
+
+        [Test]
+        public void ALineHintedToTheClassReplacesTheLinesWithNoHint()
+        {
+            LineRow[] lines =
+            [
+                new(1, "Path", "Path", "Wind", true, 0),
+                new(2, "Wizard line", "Wizard line", "Wind", false, 7),
+                new(3, "Theurgist line", "Theurgist line", "Wind", false, 5),
+                new(4, "Shared line", "Shared line", "Wind", false, 0),
+            ];
+            Assert.That(LinesOfClass(5, lines).Select(l => l.KeyName), Is.EqualTo(new[] { "Path", "Theurgist line" }));
+            Assert.That(LinesOfClass(7, lines).Select(l => l.KeyName), Is.EqualTo(new[] { "Path", "Wizard line" }));
+        }
+
+        [Test]
+        public void WithNoLineHintedToTheClassTheLinesWithNoHintAreTheClasses()
+        {
+            LineRow[] lines =
+            [
+                new(2, "Other class", "Other class", "Wind", false, 9),
+                new(4, "Shared line", "Shared line", "Wind", false, 0),
+                new(1, "Base", "Base", "Wind", true, 0),
+            ];
+            Assert.That(LinesOfClass(5, lines).Select(l => l.KeyName), Is.EqualTo(new[] { "Base", "Shared line" }), "the base line comes first");
+        }
+
+        [TestCase("StrengthBuff", "Self", 0, "Strength Buff (Self)")]
+        [TestCase("Heal", "Group", 0, "Heal (Grp)")]
+        [TestCase("Heal", "Realm", 0, "Heal (Realm)")]
+        [TestCase("Heal", "Enemy", 0, "Heal")]
+        [TestCase("DirectDamage", "Enemy", 11, "Direct Damage (Cold)")]
+        [TestCase("Bolt", "Enemy", 13, "Bolt (Heat)")]
+        [TestCase("DirectDamage", "Enemy", 99, "Direct Damage")]
+        [TestCase("HealOverTime", "Group", 0, "Heal over Time (Grp)")]
+        [TestCase("StrengthConstitutionBuff", "Realm", 0, "Strength/Constitution Buff (Realm)")]
+        [TestCase("CureNearsightCustom", "Realm", 0, "Cure Nearsight (Realm)")]
+        [TestCase("PowerRegenBuff", "Group", 0, "Power Regen Buff (Grp)")]
+        [TestCase("AFHitsBuff", "Self", 0, "AF Hits Buff (Self)")]
+        public void ASpellIsShownByItsTypeItsElementAndWhoItReaches(string type, string target, int damage, string expected) =>
+            Assert.That(Effect(Spell("line", 1, 1, type, target, damage)), Is.EqualTo(expected));
+
+        [Test]
+        public void AProcIsShownWithTheEffectOfTheSpellItCasts()
+        {
+            SpellRow proc = Spell("line", 8, 1, "OffensiveProc", "Self", sub: 2);
+            SpellRow cast = Spell("", 0, 2, "Heal", "Group");
+            Assert.That(Effect(proc, cast), Is.EqualTo("Offensive Proc (Self): Heal (Grp)"));
+            Assert.That(Effect(proc), Is.EqualTo("Offensive Proc (Self)"), "with no spell found, the proc alone");
+        }
+
+        [Test]
+        public void TheSpellsOfALineAreGroupedByEffectWithTheirLevelsInOrder()
+        {
+            SpellRow[] spells =
+            [
+                Spell("Line", 9, 3, "Heal"), Spell("Line", 4, 1, "Heal"), Spell("Line", 15, 5, "Heal", "Group"),
+                Spell("Line", 6, 2, "CurePoison", "Enemy"), Spell("Line", 25, 6, "Heal", "Group", text: "Heals the group"),
+            ];
+            var effects = Effects(spells, _ => null);
+            Assert.That(effects.Select(e => e.Effect), Is.EqualTo(new[] { "Heal (Self)", "Cure Poison", "Heal (Grp)" }), "the first level orders the effects");
+            Assert.That(effects[0].Levels.Select(l => l.Level), Is.EqualTo(new[] { 4, 9 }));
+            Assert.That(effects[2].Levels.Select(l => l.Level), Is.EqualTo(new[] { 15, 25 }));
+            Assert.That(effects[2].Levels[1].Description, Is.EqualTo("Heals the group"));
+        }
+
+        [Test]
+        public void ASpecAppearsWithItsLinesAndAnEmptyOneIsLeftOut()
+        {
+            SpecRow[] specs = [new("Wind", "Wind Magic"), new("Empty", "Nothing")];
+            LineRow[] lines = [new(1, "Path", "Path of Air", "Wind", true, 0), new(2, "Vap", "Vapormancy", "Wind", false, 0), new(3, "X", "X", "Empty", false, 0)];
+            SpellRow[] spells = [Spell("Path", 5, 1, "CombatSpeedBuff", "Realm"), Spell("Vap", 4, 2, "Mesmerize", "Enemy"), Spell("Other", 1, 3, "Heal")];
+            var build = Build(5, specs, lines, spells, _ => null);
+            Assert.That(build, Has.Count.EqualTo(1));
+            Assert.That(build[0].Name, Is.EqualTo("Wind Magic"));
+            Assert.That(build[0].Lines.Select(l => (l.Name, l.IsBase)), Is.EqualTo(new[] { ("Path of Air", true), ("Vapormancy", false) }));
+        }
+
+        [Test]
+        public void TheRealmsOfTheServerHaveTheirClasses()
+        {
+            Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(1).Select(c => c.Name), Does.Contain("Theurgist"));
+            Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(2).Select(c => c.Name), Does.Contain("Shaman"));
+            Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(3).Select(c => c.Name), Does.Contain("Eldritch"));
+            Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(9), Is.Empty);
+        }
+    }
+}
