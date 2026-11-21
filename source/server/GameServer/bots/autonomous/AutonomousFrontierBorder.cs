@@ -133,6 +133,26 @@ public static class AutonomousFrontierBorder
         }
     }
 
+    /// <summary>Added to the score of a zone crossing that is not on allowed ground on both sides, so that one that is comes first.</summary>
+    public const float OffMarginSeamPenalty = 1e11f;
+
+    /// <summary>
+    /// Whether the zone's route ground allows this point: the margin from the big borders kept, or inside an exempt ellipse. A zone the
+    /// file does not list allows everything.
+    /// </summary>
+    public static bool IsAllowedAt(Zone zone, float x, float y) => FieldOf(zone) is not { } field || IsAllowed(field, x, y);
+
+    /// <summary>
+    /// Owner 2026-11-21: the planner of the zone crossings prefers a crossing whose two sides are on allowed ground (the "green" ground at
+    /// least 1,000 units from the big borders) to one at a corner of the zone, next to an outer side; the first of the listed crossings of
+    /// Breifine and Emain Macha, 96 units from Emain's west side on a ledge 8,140 high, sent two bots back and forth. Pure.
+    /// </summary>
+    public static float SeamPenaltyFor(bool insideAllowed, bool outsideAllowed) => insideAllowed && outsideAllowed ? 0f : OffMarginSeamPenalty;
+
+    /// <summary>The penalty of a crossing from one zone to the next (see <see cref="SeamPenaltyFor"/>).</summary>
+    public static float SeamPenalty(Zone from, Vector3 inside, Zone to, Vector3 outside) =>
+        SeamPenaltyFor(IsAllowedAt(from, inside.X, inside.Y), IsAllowedAt(to, outside.X, outside.Y));
+
     /// <summary>The filters of the ordinary path with the margin ground left out.</summary>
     public static EDtPolyFlags[] MarginFilters(EDtPolyFlags[] filters) => [filters[0], filters[1] | EDtPolyFlags.NearBorder];
 

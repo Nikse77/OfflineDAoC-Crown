@@ -104,6 +104,33 @@ namespace DOL.GS
                 .OrderBy(member => bot.GetDistanceTo(member))
                 .FirstOrDefault();
 
+        /// <summary>A member this close to the one it would help gains nothing by walking: it stays where it is.</summary>
+        public const int WalkToHelpMinimumPve = 300;
+
+        /// <summary>
+        /// Owner 2026-11-21: whether a member should walk toward a comrade that fights. The assist rule joins a fight whose target is within
+        /// <paramref name="assistRadius"/> of the member, and the old walk-over rule (<see cref="MemberToHelp"/>) covers a comrade farther than
+        /// that; a comrade within it whose target lies beyond it (a leader that pulls at range, the Thane and the Healer standing behind it:
+        /// 710 + 1,425 units) fell between the two and the member stood still ("Defending traveling group", 21 group-member stalls in 80
+        /// minutes at Aegir's Landing). Pure.
+        /// </summary>
+        public static bool NeedsHelpWalkPve(float distanceToMember, float? distanceToTarget, float assistRadius, float helpRadius, float minimum) =>
+            distanceToMember <= helpRadius && distanceToMember > minimum &&
+            (distanceToMember > assistRadius || distanceToTarget is { } target && target > assistRadius);
+
+        /// <summary>
+        /// The nearest fighting member this bot should walk to (<see cref="NeedsHelpWalkPve"/>): beyond its assist range, or fighting a target
+        /// that is. For the PvE group handler only; the battlegrounds keep <see cref="MemberToHelp"/>.
+        /// </summary>
+        public static GameBot MemberToWalkToPve(GameBot bot, long now) =>
+            bot?.Group?.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID && IsFighting(member, now) &&
+                                 NeedsHelpWalkPve(bot.GetDistanceTo(member),
+                                     member.TargetObject is GameLiving target ? bot.GetDistanceTo(target) : null,
+                                     BotBrain.GROUP_DEFENSE_ASSIST_RADIUS, HelpRadius, WalkToHelpMinimumPve))
+                .OrderBy(member => bot.GetDistanceTo(member))
+                .FirstOrDefault();
+
         /// <summary>
         /// The nearest fighting member beyond this bot's assist range but within help range,
         /// so a member standing idle in "Defending traveling group" walks over to help.

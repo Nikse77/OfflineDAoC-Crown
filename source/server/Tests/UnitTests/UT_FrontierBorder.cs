@@ -132,5 +132,21 @@ namespace DOL.UnitTests
             Assert.That(AutonomousFrontierBorder.Margin, Is.EqualTo(1_000f));
             Assert.That(AutonomousFrontierBorder.LongestDetour, Is.EqualTo(1.6f));
         }
+
+        [Test]
+        public void ACrossingOnAllowedGroundOnBothSidesComesBeforeOneAtACorner()
+        {
+            Assert.That(AutonomousFrontierBorder.SeamPenaltyFor(true, true), Is.EqualTo(0f));
+            Assert.That(AutonomousFrontierBorder.SeamPenaltyFor(false, true), Is.EqualTo(AutonomousFrontierBorder.OffMarginSeamPenalty));
+            Assert.That(AutonomousFrontierBorder.SeamPenaltyFor(true, false), Is.EqualTo(AutonomousFrontierBorder.OffMarginSeamPenalty));
+            Assert.That(AutonomousFrontierBorder.SeamPenaltyFor(false, false), Is.EqualTo(AutonomousFrontierBorder.OffMarginSeamPenalty));
+            // Far larger than any squared distance on a map of 65,536 units, so that it decides the order, and still a normal float.
+            Assert.That(AutonomousFrontierBorder.OffMarginSeamPenalty, Is.GreaterThan(2f * 65_536f * 65_536f * 2));
+            Assert.That(float.IsFinite(AutonomousFrontierBorder.OffMarginSeamPenalty + 2 * 65_536f * 65_536f), Is.True);
+        }
+
+        [Test]
+        public void AZoneTheFileDoesNotListAllowsEveryCrossing() =>
+            Assert.That(AutonomousFrontierBorder.IsAllowedAt(null, 0, 0), Is.True);
     }
 }

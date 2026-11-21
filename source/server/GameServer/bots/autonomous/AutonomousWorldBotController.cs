@@ -1721,8 +1721,9 @@ namespace DOL.GS
                 // standing here until its fight ended; walk over and help instead.
                 // RvR combat never reaches this method (it is distributed member by member); the support rule for a
                 // frontier party lives in ExecuteRvr. This stays the PvE pull-recovery path it always was.
+                // Owner 2026-11-21: also toward a comrade whose target is beyond the assist range (AutonomousGroupCombat.NeedsHelpWalkPve).
                 GameBot fightingMember = !brain.HasAggro && !bot.IsAttacking
-                    ? AutonomousGroupCombat.MemberToHelp(bot, GameLoop.GameLoopTime)
+                    ? AutonomousGroupCombat.MemberToWalkToPve(bot, GameLoop.GameLoopTime)
                     : null;
                 if (fightingMember == null)
                 {

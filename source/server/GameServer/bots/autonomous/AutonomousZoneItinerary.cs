@@ -417,7 +417,8 @@ namespace DOL.GS
                     {
                         if (!(reaches.TryGetValue(s.OutsideArea, out bool known) ? known
                                 : reaches[s.OutsideArea] = ChainContinues(topology, route, s.OutsideArea))) continue;
-                        float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal);
+                        float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
+                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
                         if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                         else if (score < nextScore) { next = s; nextScore = score; }
                     }
@@ -453,7 +454,8 @@ namespace DOL.GS
                         SeamStep? best = null, next = null; float bestScore = float.MaxValue, nextScore = float.MaxValue;
                         foreach (SeamStep s in group)
                         {
-                            float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal);
+                            float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
+                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
                             if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                             else if (score < nextScore) { next = s; nextScore = score; }
                         }
