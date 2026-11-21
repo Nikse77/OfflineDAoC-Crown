@@ -45,3 +45,19 @@ copy roads.generated.json <runtime\server>\navmesh\roads.json
 Check routes with `UT_ZoneStepProbe` (its result line now ends with the navmesh query profile,
 including `Road=calls/ms`). Without `roads.json` everything behaves as before it existed.
 First built 2026-10-13: 63 zones of regions 1, 100, 200, 51, 151, 181; 99.6% of candidate legs proven.
+
+# Big borders of the frontier zones (navmesh/border-field.json)
+
+`borderfield.py` makes the file `AutonomousFrontierBorder` reads: for each of the 12 frontier zones, a 256 x 256 grid with the
+distance of every cell to the nearest big border of the walkable ground (the outer sides of the zone and the long contours
+inside it), one byte per cell (units / 8, 255 = off the mesh), and the walls that are left alone (an ellipse each; the list is
+`EXEMPT` in the script, drawn by the owner on the maps of the tool). It needs the Detour library of the server (`Detour.dll`),
+the zones table of the database and `seams.json` (the stretches where a zone joins another one are not borders):
+
+```
+python borderfield.py <db> <navdir> <seams.json> <Detour.dll> <out.json>
+```
+
+A border is a chain of at least 400 neighbouring cells with less than 300 units of clearance (12 rays along the ground);
+small chains (trees, rocks, keeps) are not borders. Regenerate the file after rebuilding the meshes. Without it, or for a zone
+it does not list, the routes keep no margin from the borders.

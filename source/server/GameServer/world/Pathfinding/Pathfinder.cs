@@ -126,6 +126,7 @@ namespace DOL.GS
 
                 if (nodeCount > 0)
                 {
+                    Vector3 previousPosition = position;
                     // Keep track of doors on the path.
                     // Skip the first node if it isn't a door.
                     for (int i = 0; i < nodeCount; i++)
@@ -136,14 +137,15 @@ namespace DOL.GS
                         if (i == 0 && !isDoor)
                             continue;
 
-                        // Owner 2026-11-02: only an RvR party keeps its route off the map border; every other
-                        // walker (PvE, companions, NPCs) keeps the plain mesh result. See AutonomousMapEdgeMargin.
-                        // The destination itself is never moved: a target that sits near the border is where the party was
-                        // sent, and stopping 600 units short of it would leave the order unfinished.
+                        // Owner 2026-11-21: only an RvR party keeps its route from the big borders of a frontier zone (AutonomousFrontierBorder);
+                        // every other walker (PvE, companions, NPCs) keeps the plain mesh result. The destination itself is never moved: a
+                        // target that sits near a border is where the party was sent.
                         if (!isDoor && i != nodeCount - 1 && rvrPartyRoute &&
-                            AutonomousMapEdgeMargin.TryKeepInside(zone, PathfindingProvider.Instance, node.Position, out Vector3 keptInside))
-                            node = new WrappedPathfindingNode(keptInside, node.Flags);
+                            AutonomousFrontierBorder.TryKeepAway(zone, PathfindingProvider.Instance, previousPosition, node.Position,
+                                rentedNodeBuffer[i + 1].Position, out Vector3 keptAway))
+                            node = new WrappedPathfindingNode(keptAway, node.Flags);
 
+                        previousPosition = node.Position;
                         pathBuffer.Nodes.Enqueue(node);
 
                         if (!isDoor)
