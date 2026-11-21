@@ -101,9 +101,8 @@ namespace DOL.UnitTests
             Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(9), Is.Empty);
         }
 
-        private static StyleRow Style(int id, string spec, int level, int openingType = 0, int openingValue = 0, int result = 0, int stealth = 0,
-            int toHit = 0, int toDefense = 0, params SpellRow[] procs) =>
-            new(id, spec, level, stealth, openingType, openingValue, result, toHit, toDefense, procs);
+        private static StyleRow Style(int id, string spec, int level, int openingType = 0, int openingValue = 0, int result = 0, int stealth = 0) =>
+            new(id, spec, level, stealth, openingType, openingValue, result);
 
         [TestCase(0, 0, 0, "Anytime")]
         [TestCase(0, 0, 7, "After a style")]
@@ -118,12 +117,8 @@ namespace DOL.UnitTests
             Assert.That(StyleEffect(Style(1, "Slash", 1, openingType, openingValue, result)), Is.EqualTo(expected));
 
         [Test]
-        public void AStyleShowsItsStealthItsBonusesAndWhatItsSpellsDo()
-        {
-            SpellRow stun = Spell("", 0, 9, "StyleStun", "Enemy");
-            Assert.That(StyleEffect(Style(1, "Slash", 4, 1, 0, 5, 1, 10, -5, stun)),
-                Is.EqualTo("After enemy Evade · from stealth · +10 to hit · -5 defense · Style Stun"));
-        }
+        public void AStyleShowsItsStealthButNeitherBonusesNorSpellEffects() =>
+            Assert.That(StyleEffect(Style(1, "Slash", 4, 1, 0, 5, 1)), Is.EqualTo("After enemy Evade · from stealth"));
 
         [Test]
         public void TheStylesOfASpecAreItsWeaponLineWithTheirLevels()

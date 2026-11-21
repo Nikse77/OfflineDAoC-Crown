@@ -1744,6 +1744,14 @@ namespace DOL.GS
 		}
 
 		/// <summary>
+		/// Whether a spell with no damage and not of the listed kinds breaks a mez: a resisted one does, and any one does on a wild NPC. Owner
+		/// 2026-11-21: a bot is a player here, not an NPC (<paramref name="isWildNpc"/> is false for it): it is woken only by a spell it resists. Another
+		/// mesmerize never breaks it.
+		/// </summary>
+		public static bool OtherSpellBreaksMez(bool spellResisted, bool isWildNpc, bool isMesmerize) =>
+			(spellResisted || isWildNpc) && !isMesmerize;
+
+		/// <summary>
 		/// Attempt to break/remove CC spells on this living. Returns true if any CC spells were removed.
 		/// </summary>
 		public virtual bool HandleCrowdControlOnAttacked(AttackData ad)
@@ -1799,7 +1807,7 @@ namespace DOL.GS
 					// Non-damaging spells that always break mez.
 					removeMez = true;
 				}
-				else if ((ad.IsSpellResisted || this is GameNPC) && ad.SpellHandler is not MesmerizeSpellHandler)
+				else if (OtherSpellBreaksMez(ad.IsSpellResisted, this is GameNPC and not GameBot, ad.SpellHandler is MesmerizeSpellHandler))
 					removeMez = true;
 			}
 

@@ -34,7 +34,7 @@ namespace DOL.GS.Spells
 			// work against monsters, only realm enemies (i.e. enemy players and enemy realm guards).
 			double duration = base.CalculateEffectDuration(target);
 
-			if (!(target is GamePlayer) && !(target is Keeps.GameKeepGuard))
+			if (!ResistShortensTheDuration(target is GamePlayer, target is GameBot, target is Keeps.GameKeepGuard))
 				return (int)duration;
 
 			duration -= duration * target.GetResistBase(Spell.DamageType) * 0.01;
@@ -45,6 +45,12 @@ namespace DOL.GS.Spells
 				duration = (Spell.Duration * 4);
 			return (int)duration;
 		}
+
+		/// <summary>
+		/// Whether the target's resist to the spell's damage type shortens a mez, root, stun or nearsight on it: it does for a player and for a
+		/// realm guard; owner 2026-11-21: a bot is equal to a player, so it does for a bot too (a wild monster keeps its full duration).
+		/// </summary>
+		public static bool ResistShortensTheDuration(bool isPlayer, bool isBot, bool isKeepGuard) => isPlayer || isBot || isKeepGuard;
 
 		/// <summary>
 		/// Creates the corresponding spell effect for the spell

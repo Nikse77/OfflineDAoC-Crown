@@ -22,9 +22,8 @@ internal static class ClassSkills
     internal sealed record SpellRow(string Line, int Level, int SpellId, string Type, string Target, int DamageType, int SubSpellId,
         string Description);
 
-    /// <summary>A style of a weapon specialization (<c>Style</c> table) with the spells it casts when it lands (<c>StyleXSpell</c>).</summary>
-    internal sealed record StyleRow(int StyleId, string Spec, int Level, int Stealth, int OpeningType, int OpeningValue, int Result,
-        int BonusToHit, int BonusToDefense, IReadOnlyList<SpellRow> Procs);
+    /// <summary>A style of a weapon specialization (<c>Style</c> table).</summary>
+    internal sealed record StyleRow(int StyleId, string Spec, int Level, int Stealth, int OpeningType, int OpeningValue, int Result);
 
     /// <summary>The lines the game gives a class: of the lines of one spec and one kind (base or not), those hinted to the class, else those without hint.</summary>
     public static IReadOnlyList<LineRow> LinesOfClass(int classId, IEnumerable<LineRow> specLines)
@@ -114,8 +113,8 @@ internal static class ClassSkills
 
     /// <summary>
     /// What a style does, as the tab shows it (never its name): when it can be used (anytime, after one of your own styles, a hit or a miss; after
-    /// the enemy's parry, block, evade, miss or fumble; from the back, the side or the front), from stealth, its bonus to hit and to defense and
-    /// what its spells do (a stun, a bleed, a speed decrease...). "Anytime", "Back", "After enemy Evade · +10 to hit · Style Stun".
+    /// the enemy's parry, block, evade, miss or fumble; from the back, the side or the front), from stealth
+    /// (owner 2026-11-21: no bonuses and no spell effects). "Anytime", "Back", "After enemy Evade", "Back · from stealth".
     /// </summary>
     public static string StyleEffect(StyleRow style)
     {
@@ -129,9 +128,6 @@ internal static class ClassSkills
             opening += ", after " + (style.Result is 7 ? "a style" : "your " + Results.GetValueOrDefault(style.Result, "result"));
         var parts = new List<string> { opening };
         if (style.Stealth > 0) parts.Add("from stealth");
-        if (style.BonusToHit != 0) parts.Add($"{style.BonusToHit:+#;-#} to hit");
-        if (style.BonusToDefense != 0) parts.Add($"{style.BonusToDefense:+#;-#} defense");
-        parts.AddRange(style.Procs.Select(spell => Effect(spell)).Distinct());
         return string.Join(" · ", parts);
     }
 

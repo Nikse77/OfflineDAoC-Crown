@@ -5,12 +5,17 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Crowd control** (owner 2026-11-21)
+- A bot is equal to a player for the mez: a spell with no damage that is not of the listed kinds (stun, root, nearsight, amnesia, disease, resist debuffs) wakes it only when it resists it. Before, any such spell woke it, as it does a wild monster.
+- A bot is equal to a player for the length of a mez, a root, a stun and a nearsight too: its resist to the spell's damage type shortens them, as it does a player's (it did not for a bot).
+- Amnesia on a bot clears the style it has queued, as it does on a player (it did not).
+
 **Buffs** (owner 2026-11-21)
 - The attack speed buffs of a realm (the Theurgist's Bolstering Gust and Storm, the Shaman's and Healer's Purity of Attack, the Druid's, Warden's and Bard's Hunter's) are cast now: the bots found no target for them and never cast them. They go to the members who swing a weapon, not to the pure casters, and not during a fight; for every bot, RvR too.
 - Only the owner buffs the Animist's turrets (the shrooms), the Bonedancer's pets (commander and sub-pets) and the Theurgist's elementals: in a party nobody else picks them as the target of a shared buff (owner 2026-11-21; the owner's own buffs on them are as before).
 
 **Web-dashboard** (owner 2026-11-21)
-- New CLASS SKILLS tab (not on a phone): choose a realm, then a class, and see its spell lines with what each spell does (never its name) and the levels it is got at; the levels of a base line (no points needed) have their own background. The data is read from the server's world database (`GET /api/v1/classes`, `/classes/{id}`). The weapon lines are in too: the styles of each specialization (Slash, Crush, Thrust, Shields and the others), shown by when they can be used (anytime, after a style, after the enemy's evade, parry or block, from the back, the side or the front), their bonuses and what their spells do, never by name.
+- New CLASS SKILLS tab (not on a phone): choose a realm, then a class, and see its spell lines with what each spell does (never its name) and the levels it is got at; the levels of a base line (no points needed) have their own background. The data is read from the server's world database (`GET /api/v1/classes`, `/classes/{id}`). The weapon lines are in too: the styles of each specialization (Slash, Crush, Thrust, Shields and the others), shown by when they can be used (anytime, after a style, after the enemy's evade, parry or block, from the back, the side or the front), never by name (no bonuses and no spell effects).
 
 **Healers** (owner 2026-11-21)
 - A Realm buff (the Sorcerer's power regeneration and the like) cast on the caster or on a member of its group reaches the whole group and its pets within range, for every caster, players and bots (RvR too); before, only a cast on the caster did, so a bot cast it once for every member. A Realm Bladeturn (the Theurgist's Skin of Sand and the like) is no longer left out of this: it protects the whole group too.

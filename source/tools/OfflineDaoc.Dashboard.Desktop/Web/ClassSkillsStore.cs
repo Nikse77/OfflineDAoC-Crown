@@ -64,35 +64,18 @@ internal static class ClassSkillsStore
                 subs[id] = Spell(string.Empty, 0, reader, 2);
         }
 
-        // The styles of the class (owner 2026-11-21: the weapon lines), each with the spells it casts.
-        var procs = new Dictionary<int, List<ClassSkills.SpellRow>>();
-        using (SQLiteCommand command = connection.CreateCommand())
-        {
-            command.CommandText = "SELECT sx.StyleID, '', 0, s.SpellID, s.Type, s.Target, s.DamageType, s.SubSpellID, s.Description " +
-                                  "FROM StyleXSpell sx JOIN Spell s ON s.SpellID = sx.SpellID JOIN Style st ON st.StyleID = sx.StyleID WHERE st.ClassId = @class";
-            command.Parameters.AddWithValue("@class", classId);
-            using SQLiteDataReader reader = command.ExecuteReader();
-            while (reader.Read())
-            {
-                int style = reader.GetInt32(0);
-                if (!procs.TryGetValue(style, out List<ClassSkills.SpellRow>? list))
-                    procs[style] = list = [];
-                list.Add(Spell(string.Empty, 0, reader, 3));
-            }
-        }
-
+        // The styles of the class (owner 2026-11-21: the weapon lines).
         var styles = new List<ClassSkills.StyleRow>();
         using (SQLiteCommand command = connection.CreateCommand())
         {
             command.CommandText = "SELECT StyleID, SpecKeyName, SpecLevelRequirement, StealthRequirement, OpeningRequirementType, OpeningRequirementValue, " +
-                                  "AttackResultRequirement, BonusToHit, BonusToDefense FROM Style WHERE ClassId = @class";
+                                  "AttackResultRequirement FROM Style WHERE ClassId = @class";
             command.Parameters.AddWithValue("@class", classId);
             using SQLiteDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
-                int id = reader.GetInt32(0);
-                styles.Add(new ClassSkills.StyleRow(id, Text(reader, 1), Int(reader, 2), Int(reader, 3), Int(reader, 4), Int(reader, 5),
-                    Int(reader, 6), Int(reader, 7), Int(reader, 8), procs.TryGetValue(id, out List<ClassSkills.SpellRow>? own) ? own : []));
+                styles.Add(new ClassSkills.StyleRow(reader.GetInt32(0), Text(reader, 1), Int(reader, 2), Int(reader, 3), Int(reader, 4), Int(reader, 5),
+                    Int(reader, 6)));
             }
         }
 

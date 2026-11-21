@@ -31,10 +31,11 @@ namespace DOL.GS.Spells
 
             SendEffectAnimation(target, 0, false, 1);
 
-            if (target is GamePlayer player)
+            // Owner 2026-11-21: a bot is equal to a player here: amnesia clears the style it has queued.
+            if (target is GamePlayer or GameBot)
             {
-                player.styleComponent.NextCombatStyle = null;
-                player.styleComponent.NextCombatBackupStyle = null;
+                target.styleComponent.NextCombatStyle = null;
+                target.styleComponent.NextCombatBackupStyle = null;
             }
             else if (target is GameNPC npc && npc.Brain is StandardMobBrain brain)
             {
