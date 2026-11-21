@@ -6,6 +6,7 @@ The newest version is first. The history of the original project, up to its rele
 ## 0.1 (not released yet)
 
 **Healers** (owner 2026-11-21)
+- A Realm buff (the Sorcerer's power regeneration and the like) cast on the caster or on a member of its group reaches the whole group and its pets within range, for every caster, players and bots (RvR too); before, only a cast on the caster did, so a bot cast it once for every member. A Realm Bladeturn (the Theurgist's Skin of Sand and the like) is no longer left out of this: it protects the whole group too.
 - Support healers (Cleric, Druid, Healer) of a PvE group, and companions outside the 12 frontier zones, stand 100 units (50 to 150) from the middle of the party instead of 600 (500 to 700), inside the group's cohesion radius. RvR and battleground groups keep the ring of 600.
 
 **Dashboard and web-dashboard** (owner 2026-11-20)

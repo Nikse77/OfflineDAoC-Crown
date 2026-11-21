@@ -1991,6 +1991,13 @@ namespace DOL.GS.Spells
 			spellHandler.StartSpell(target);
 		}
 
+		/// <summary>
+		/// Owner 2026-11-21: a Realm buff cast on the caster, on its pet's owner or on a member of the caster's group reaches the whole group
+		/// (and its pets) within range, so that a caster does not cast it once for every member.
+		/// </summary>
+		public static bool RealmBuffReachesTheGroup(bool targetIsCaster, bool targetIsPetOwner, bool targetIsInCasterGroup) =>
+			targetIsCaster || targetIsPetOwner || targetIsInCasterGroup;
+
 		public virtual List<GameLiving> GetGroupAndPets(Spell spell)
 		{
 			List<GameLiving> livingsInRange = GameLoop.GetListForTick<GameLiving>();
@@ -2084,11 +2091,10 @@ namespace DOL.GS.Spells
 
 			if (!isBonedancerSupportMinion
 				&& Spell.Target is eSpellTarget.REALM
-				&& (Target == Caster || (Caster is NecromancerPet nPet && Target == nPet.Owner))
+				&& RealmBuffReachesTheGroup(Target == Caster, Caster is NecromancerPet nPet && Target == nPet.Owner, Target != null && Caster.Group?.IsInTheGroup(Target) == true)
 				&& !Spell.IsConcentration
 				&& !Spell.IsHealing
 				&& Spell.IsBuff
-				&& Spell.SpellType is not eSpellType.Bladeturn
 				&& Spell.SpellType is not eSpellType.Bomber)
 				targets = GetGroupAndPets(Spell);
 			else
