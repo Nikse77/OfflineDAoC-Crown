@@ -113,7 +113,7 @@ internal sealed record SkillLevelDto(int Level, string Description);
 
 internal sealed record SkillEffectDto(string Effect, IReadOnlyList<SkillLevelDto> Levels);
 
-internal sealed record SkillLineDto(string Name, bool BaseLine, IReadOnlyList<SkillEffectDto> Effects);
+internal sealed record SkillLineDto(string Name, bool BaseLine, bool Styles, IReadOnlyList<SkillEffectDto> Effects);
 
 internal sealed record SkillSpecDto(string Name, IReadOnlyList<SkillLineDto> Lines);
 

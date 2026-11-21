@@ -41,6 +41,7 @@ the rest they read the world database (read only) and not the picture, so they w
 gives it (`ClassSkills.LinesOfClass`: the base lines and the spec lines of the class hint, or those with no hint); a base line is got without points
 (its levels are character levels, drawn on their own background), the others are levels of the specialization. A spell shows what it does
 (`ClassSkills.Effect`: the type, the element of a damage spell, who it reaches), never its name; the spells with the same effect share a row.
+The weapon lines (owner 2026-11-21) are the styles of a specialization (`ClassSkills.StyleEffect`: anytime, after a style, after the enemy's evade, from the back..., its bonuses and what its spells do), at the levels of the specialization.
 
 ## Actions
 

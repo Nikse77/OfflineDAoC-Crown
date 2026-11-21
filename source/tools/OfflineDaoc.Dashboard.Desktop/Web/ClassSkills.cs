@@ -22,6 +22,10 @@ internal static class ClassSkills
     internal sealed record SpellRow(string Line, int Level, int SpellId, string Type, string Target, int DamageType, int SubSpellId,
         string Description);
 
+    /// <summary>A style of a weapon specialization (<c>Style</c> table) with the spells it casts when it lands (<c>StyleXSpell</c>).</summary>
+    internal sealed record StyleRow(int StyleId, string Spec, int Level, int Stealth, int OpeningType, int OpeningValue, int Result,
+        int BonusToHit, int BonusToDefense, IReadOnlyList<SpellRow> Procs);
+
     /// <summary>The lines the game gives a class: of the lines of one spec and one kind (base or not), those hinted to the class, else those without hint.</summary>
     public static IReadOnlyList<LineRow> LinesOfClass(int classId, IEnumerable<LineRow> specLines)
     {
@@ -103,11 +107,39 @@ internal static class ClassSkills
         return label;
     }
 
+    private static readonly Dictionary<int, string> Results = new()
+    {
+        [1] = "Miss", [2] = "Hit", [3] = "Parry", [4] = "Block", [5] = "Evade", [6] = "Fumble", [7] = "Style",
+    };
+
+    /// <summary>
+    /// What a style does, as the tab shows it (never its name): when it can be used (anytime, after one of your own styles, a hit or a miss; after
+    /// the enemy's parry, block, evade, miss or fumble; from the back, the side or the front), from stealth, its bonus to hit and to defense and
+    /// what its spells do (a stun, a bleed, a speed decrease...). "Anytime", "Back", "After enemy Evade · +10 to hit · Style Stun".
+    /// </summary>
+    public static string StyleEffect(StyleRow style)
+    {
+        string opening = style.OpeningType switch
+        {
+            2 => style.OpeningValue switch { 0 => "Back", 1 => "Side", 2 => "Front", _ => "Positional" },
+            1 => style.Result is 0 ? "After enemy attack" : "After enemy " + Results.GetValueOrDefault(style.Result, "result"),
+            _ => style.Result is 0 ? "Anytime" : style.Result is 7 ? "After a style" : "After your " + Results.GetValueOrDefault(style.Result, "result"),
+        };
+        if (style.OpeningType == 2 && style.Result is not 0)
+            opening += ", after " + (style.Result is 7 ? "a style" : "your " + Results.GetValueOrDefault(style.Result, "result"));
+        var parts = new List<string> { opening };
+        if (style.Stealth > 0) parts.Add("from stealth");
+        if (style.BonusToHit != 0) parts.Add($"{style.BonusToHit:+#;-#} to hit");
+        if (style.BonusToDefense != 0) parts.Add($"{style.BonusToDefense:+#;-#} defense");
+        parts.AddRange(style.Procs.Select(spell => Effect(spell)).Distinct());
+        return string.Join(" · ", parts);
+    }
+
     internal sealed record LevelEntry(int Level, string Description);
 
     internal sealed record EffectEntry(string Effect, IReadOnlyList<LevelEntry> Levels);
 
-    internal sealed record LineEntry(string Name, bool IsBase, IReadOnlyList<EffectEntry> Effects);
+    internal sealed record LineEntry(string Name, bool IsBase, bool IsStyles, IReadOnlyList<EffectEntry> Effects);
 
     internal sealed record SpecEntry(string Name, IReadOnlyList<LineEntry> Lines);
 
@@ -127,8 +159,9 @@ internal static class ClassSkills
 
     /// <summary>The specializations of a class with their spell lines. A spec with no spell line is left out.</summary>
     public static IReadOnlyList<SpecEntry> Build(int classId, IEnumerable<SpecRow> specs, IEnumerable<LineRow> lines, IEnumerable<SpellRow> spells,
-        Func<int, SpellRow?> subSpells)
+        Func<int, SpellRow?> subSpells, IEnumerable<StyleRow>? styles = null)
     {
+        StyleRow[] allStyles = (styles ?? []).ToArray();
         LineRow[] allLines = lines.ToArray();
         SpellRow[] allSpells = spells.ToArray();
         var result = new List<SpecEntry>();
@@ -139,8 +172,17 @@ internal static class ClassSkills
             {
                 IReadOnlyList<EffectEntry> effects = Effects(allSpells.Where(spell => spell.Line == line.KeyName), subSpells);
                 if (effects.Count > 0)
-                    entries.Add(new LineEntry(line.Name, line.IsBase, effects));
+                    entries.Add(new LineEntry(line.Name, line.IsBase, false, effects));
             }
+            // The weapon lines (owner 2026-11-21): the styles of the specialization, got at levels of the specialization.
+            StyleRow[] ofSpec = allStyles.Where(style => style.Spec == spec.KeyName).ToArray();
+            if (ofSpec.Length > 0)
+                entries.Add(new LineEntry("Styles", false, true, ofSpec
+                    .GroupBy(StyleEffect)
+                    .Select(group => new EffectEntry(group.Key, group.OrderBy(style => style.Level).ThenBy(style => style.StyleId)
+                        .Select(style => new LevelEntry(style.Level, string.Empty)).ToList()))
+                    .OrderBy(entry => entry.Levels[0].Level).ThenBy(entry => entry.Effect, StringComparer.OrdinalIgnoreCase)
+                    .ToList()));
             if (entries.Count > 0)
                 result.Add(new SpecEntry(spec.Name, entries));
         }

@@ -504,6 +504,7 @@ components:
                   properties:
                     name: { type: string }
                     baseLine: { type: boolean }
+                    styles: { type: boolean, description: "The weapon line of the specialization: its styles, shown by when they can be used and what they do" }
                     effects:
                       type: array
                       items:

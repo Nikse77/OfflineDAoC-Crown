@@ -100,5 +100,42 @@ namespace DOL.UnitTests
             Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(3).Select(c => c.Name), Does.Contain("Eldritch"));
             Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(9), Is.Empty);
         }
+
+        private static StyleRow Style(int id, string spec, int level, int openingType = 0, int openingValue = 0, int result = 0, int stealth = 0,
+            int toHit = 0, int toDefense = 0, params SpellRow[] procs) =>
+            new(id, spec, level, stealth, openingType, openingValue, result, toHit, toDefense, procs);
+
+        [TestCase(0, 0, 0, "Anytime")]
+        [TestCase(0, 0, 7, "After a style")]
+        [TestCase(0, 0, 2, "After your Hit")]
+        [TestCase(1, 0, 5, "After enemy Evade")]
+        [TestCase(1, 0, 3, "After enemy Parry")]
+        [TestCase(2, 0, 0, "Back")]
+        [TestCase(2, 1, 0, "Side")]
+        [TestCase(2, 2, 0, "Front")]
+        [TestCase(2, 0, 7, "Back, after a style")]
+        public void AStyleIsShownByWhenItCanBeUsed(int openingType, int openingValue, int result, string expected) =>
+            Assert.That(StyleEffect(Style(1, "Slash", 1, openingType, openingValue, result)), Is.EqualTo(expected));
+
+        [Test]
+        public void AStyleShowsItsStealthItsBonusesAndWhatItsSpellsDo()
+        {
+            SpellRow stun = Spell("", 0, 9, "StyleStun", "Enemy");
+            Assert.That(StyleEffect(Style(1, "Slash", 4, 1, 0, 5, 1, 10, -5, stun)),
+                Is.EqualTo("After enemy Evade · from stealth · +10 to hit · -5 defense · Style Stun"));
+        }
+
+        [Test]
+        public void TheStylesOfASpecAreItsWeaponLineWithTheirLevels()
+        {
+            SpecRow[] specs = [new("Slash", "Slash")];
+            StyleRow[] styles = [Style(1, "Slash", 4, 2, 0), Style(2, "Slash", 1, 2, 0), Style(3, "Slash", 6), Style(4, "Thrust", 2)];
+            var build = Build(2, specs, [], [], _ => null, styles);
+            Assert.That(build, Has.Count.EqualTo(1));
+            LineEntry line = build[0].Lines.Single();
+            Assert.That((line.Name, line.IsBase, line.IsStyles), Is.EqualTo(("Styles", false, true)));
+            Assert.That(line.Effects.Select(e => e.Effect), Is.EqualTo(new[] { "Back", "Anytime" }), "the lowest level first");
+            Assert.That(line.Effects[0].Levels.Select(l => l.Level), Is.EqualTo(new[] { 1, 4 }));
+        }
     }
 }

@@ -5,8 +5,10 @@
 
 function skillLine(line) {
   const kind = line.baseLine ? 'base' : 'spec';
+  const note = line.styles ? 'WEAPON STYLES · got at these levels of the specialization'
+    : line.baseLine ? 'BASE LINE · got at these character levels, no points needed' : 'SPEC LINE · got at these levels of the specialization';
   return el('div', { class: 'skillline ' + kind },
-    el('h4', null, line.name, el('small', null, line.baseLine ? 'BASE LINE · got at these character levels, no points needed' : 'SPEC LINE · got at these levels of the specialization')),
+    el('h4', null, line.name, el('small', null, note)),
     el('div', { class: 'skillrows' }, line.effects.map(effect => el('div', { class: 'skillrow' },
       el('span', { class: 'effect' }, effect.effect),
       el('span', { class: 'levels' }, effect.levels.map(level =>
