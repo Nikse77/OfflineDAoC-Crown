@@ -52,4 +52,29 @@ public class UT_HealerSpec
             .Select(id => BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, id)).Distinct().ToArray();
         Assert.That(builds, Is.EquivalentTo(new[] { eSpecType.AugHealer, eSpecType.MendHealer }));
     }
+
+    [Test, NonParallelizable]
+    public void TheNewHealerBuildsOfARosterAreBalanced()
+    {
+        BotSpec.ResetHealerBuildBalanceForTests();
+        int aug = 0, mend = 0;
+        for (int index = 0; index < 70; index++)
+        {
+            if (BotSpec.TakeNextHealerSpecialization() == eSpecType.AugHealer) aug++;
+            else mend++;
+        }
+        Assert.That(aug, Is.EqualTo(35));
+        Assert.That(mend, Is.EqualTo(35));
+    }
+
+    [Test, NonParallelizable]
+    public void ASavedHealerBuildCountsTowardsTheBalance()
+    {
+        BotSpec.ResetHealerBuildBalanceForTests();
+        for (int index = 0; index < 10; index++) BotSpec.ObserveHealerSpecialization(eSpecType.AugHealer);
+        for (int index = 0; index < 5; index++) BotSpec.ObserveHealerSpecialization(eSpecType.MendHealer);
+        for (int index = 0; index < 5; index++)
+            Assert.That(BotSpec.TakeNextHealerSpecialization(), Is.EqualTo(eSpecType.MendHealer));
+        Assert.That(BotSpec.TakeNextHealerSpecialization(), Is.EqualTo(eSpecType.AugHealer), "ten of each: the next starts again");
+    }
 }

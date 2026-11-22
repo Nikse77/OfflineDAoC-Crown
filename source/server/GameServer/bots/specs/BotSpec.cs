@@ -133,5 +133,45 @@ namespace DOL.GS
                 return choices[(int)(value % (ulong)choices.Count)];
             }
         }
+
+        private static readonly object HealerBuildLock = new();
+        private static int _augHealerBuilds, _mendHealerBuilds;
+
+        /// <summary>Owner 2026-11-22: the build of a new Healer, chosen to keep the Mending and Aug Healers of the roster in
+        /// balance (the hash left 44 Aug against 27 Mending in a roster of 71). A saved build is counted with
+        /// <see cref="ObserveHealerSpecialization"/> instead.</summary>
+        public static eSpecType TakeNextHealerSpecialization()
+        {
+            lock (HealerBuildLock)
+            {
+                if (_augHealerBuilds <= _mendHealerBuilds)
+                {
+                    _augHealerBuilds++;
+                    return eSpecType.AugHealer;
+                }
+
+                _mendHealerBuilds++;
+                return eSpecType.MendHealer;
+            }
+        }
+
+        /// <summary>Counts a Healer's saved build so the next new Healer takes the other one.</summary>
+        public static void ObserveHealerSpecialization(eSpecType spec)
+        {
+            lock (HealerBuildLock)
+            {
+                if (spec == eSpecType.AugHealer) _augHealerBuilds++;
+                else if (spec == eSpecType.MendHealer) _mendHealerBuilds++;
+            }
+        }
+
+        public static void ResetHealerBuildBalanceForTests()
+        {
+            lock (HealerBuildLock)
+            {
+                _augHealerBuilds = 0;
+                _mendHealerBuilds = 0;
+            }
+        }
     }
 }

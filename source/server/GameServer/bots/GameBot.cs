@@ -2716,8 +2716,13 @@ namespace DOL.GS
 
             InitializeBotStats();
             eCharacterClass persistentClass = (eCharacterClass)ClassId;
+            // Owner 2026-11-22: a new Healer takes the build the roster lacks (Mending against Aug), not the hash; a saved
+            // build is counted after it is restored.
+            bool healerNeedsBuild = persistentClass == eCharacterClass.Healer &&
+                string.IsNullOrWhiteSpace(record.SerializedBuildPlan) && string.IsNullOrWhiteSpace(record.SerializedSpecs);
             BotSpec = persistentClass switch
             {
+                eCharacterClass.Healer when healerNeedsBuild => new HealerBotSpec(BotSpec.TakeNextHealerSpecialization()),
                 eCharacterClass.Bonedancer => new BonedancerBotSpec(
                     BotSpec.ChoosePersistentSpecialization(persistentClass, record.BotId), record.BotId, true),
                 eCharacterClass.Savage => new SavageBotSpec(
@@ -2733,6 +2738,8 @@ namespace DOL.GS
             bool buildLocked = BotLifetimeBuild.Restore(BotSpec, record.SerializedBuildPlan);
             if (!buildLocked)
                 BotLifetimeBuild.AlignWithInvestedWeapons(BotSpec, GetBaseSpecLevel);
+            if (persistentClass == eCharacterClass.Healer && !healerNeedsBuild)
+                BotSpec.ObserveHealerSpecialization(BotSpec.SpecType);
             // A saved build can predate the Savage's trained weapon line. Its
             // old weapon field must not override the specialization restored
             // from the character record.
