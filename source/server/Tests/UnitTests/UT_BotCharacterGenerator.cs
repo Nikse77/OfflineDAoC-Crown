@@ -61,37 +61,33 @@ public sealed class UT_BotCharacterGenerator
     private static readonly int[] Hibernia = [40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 55, 56];
 
     [Test]
-    public void TheWarriorIsHalfTheTanksAndTheRestAttackersAndMidgardKeepsItsShares()
+    public void TheMidgardRosterKeepsTheNewPartyShares()
     {
-        // Owner 2026-11-16: the Warrior tanks or attacks. Tank share (1/8) is half Thane, half Warrior; the Warriors beyond that count
-        // as attackers. One bot counts in one role only: counted in two it left a slack that the random tail gave to the control
-        // classes (18.9% instead of 12.5%).
+        // Owner 2026-11-22: two healers, two controllers (Spiritmaster and Shaman), one tank, one speed and two attackers
+        // (one caster and one melee) in a party of eight.
         int[] midgard = [21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32];
         Dictionary<int, int> roster = Grow(midgard, new Dictionary<int, int>(), 1120, seed: 7);
-        // Owner 2026-11-21: the three attacker places of a party are two melee and one caster, so the attackers' share (364 of 1,120) is two
-        // thirds melee (243, in three equal parts of 81: the Berserker, the Savage and the Warrior beyond the tank half) and a third casters
-        // (121, less the Bonedancer's 22, in three parts of 33: the Spiritmaster and the Runemaster together beyond the control, and the Shaman
-        // beyond its third of the healers). So the Spiritmaster and the Runemaster together are the control (140) and two parts (about 206),
-        // the Warrior half the tanks (70) and a part (about 151), the Shaman a third of the healers (93) and a part (about 126).
-        int casters = Count(roster, 27) + Count(roster, 29);
-        Assert.That(casters, Is.InRange(185, 230), "control and attackers: Spiritmaster and Runemaster");
-        Assert.That(Count(roster, 31), Is.InRange(62, 100), "attackers: the Berserker");
-        Assert.That(Count(roster, 32), Is.InRange(62, 100), "attackers: the Savage");
-        Assert.That(Count(roster, 24), Is.EqualTo(140).Within(8), "speed: Skald");
-        Assert.That(Count(roster, 21), Is.EqualTo(70).Within(8), "tank: the Thane's half");
-        Assert.That(Count(roster, 22), Is.InRange(130, 175), "the Warriors' half of the tanks and a part of the attackers");
+        Assert.That(Count(roster, 26), Is.EqualTo(280).Within(10), "2/8 Healer");
+        Assert.That(Count(roster, 27), Is.EqualTo(140).Within(10), "1/8 Spiritmaster");
+        Assert.That(Count(roster, 28), Is.EqualTo(140).Within(10), "1/8 Shaman");
+        Assert.That(Count(roster, 24), Is.EqualTo(140).Within(10), "1/8 Skald");
+        Assert.That(Count(roster, 21) + Count(roster, 22), Is.EqualTo(140).Within(12), "1/8 tank");
+        Assert.That(Count(roster, 31) + Count(roster, 32), Is.EqualTo(140).Within(12), "1/8 melee");
+        Assert.That(Count(roster, 29) + Count(roster, 30), Is.EqualTo(140).Within(12), "1/8 caster");
+        Assert.That(Count(roster, 30), Is.LessThanOrEqualTo((int)(0.02 * 1120) + 1), "the Bonedancer is capped at 2%");
         // Without the Thane (a partial pool) the Warrior is simply the tank.
         int[] noThane = midgard.Where(id => id != 21).ToArray();
         Dictionary<int, int> alone = Grow(noThane, new Dictionary<int, int>(), 800, seed: 8);
-        Assert.That(Count(alone, 22), Is.EqualTo(100).Within(6));
+        Assert.That(Count(alone, 22), Is.EqualTo(100).Within(8));
     }
 
     [Test]
-    public void TheSpiritmasterAndTheRunemasterAreControlAndAttackersAndOtherRealmsAreUnchanged()
+    public void TheSpiritmasterAndTheShamanAreTheControlAndTheRunemasterAttacks()
     {
         Assert.That(BotCharacterGenerator.RolesOf(27), Is.EqualTo(BotCharacterGenerator.Role.Control));
-        Assert.That(BotCharacterGenerator.RolesOf(29), Is.EqualTo(BotCharacterGenerator.Role.Control));
-        // Without both of them in the pool nothing changes: Albion's control is the Sorcerer and the Theurgist at 1/8.
+        Assert.That(BotCharacterGenerator.RolesOf(28), Is.EqualTo(BotCharacterGenerator.Role.Control));
+        Assert.That(BotCharacterGenerator.RolesOf(29), Is.EqualTo(BotCharacterGenerator.Role.Attacker));
+        // Albion's control is the Sorcerer and the Theurgist at 1/8.
         Dictionary<int, int> albion = Grow(Albion, new Dictionary<int, int>(), 1344, seed: 11);
         Assert.That(Count(albion, 5) + Count(albion, 8), Is.EqualTo(168).Within(10), "Albion control stays at 1/8");
     }
@@ -180,31 +176,36 @@ public sealed class UT_BotCharacterGenerator
             Assert.That(stealth.Sum(s => Count(roster, s)), Is.LessThanOrEqualTo(BotCharacterGenerator.StealthMaxShare * bots + 1e-9),
                 $"after {bots} bots");
         }
-        Assert.That(stealth.Sum(s => Count(roster, s)), Is.GreaterThan(1000 * 0.05 - 1), "they are still made, up to their part");
+        if (realm == 2)
+        {
+            Assert.That(stealth.Sum(s => Count(roster, s)), Is.EqualTo(0), "Midgard has no stealth class in its RvR roster");
+        }
+        else
+        {
+            Assert.That(stealth.Sum(s => Count(roster, s)), Is.GreaterThan(1000 * 0.05 - 1), "they are still made, up to their part");
+        }
         Assert.That(BotCharacterGenerator.RolesOf(stealth[0]), Is.EqualTo(BotCharacterGenerator.Role.Stealth));
     }
 
     [Test]
-    public void MidgardHealersAreTwoThirdsHealerAndAThirdShamanAndTheShamansBeyondAttack()
+    public void MidgardHasTwoHealerPartsAndOneControllerShaman()
     {
-        // Owner 2026-11-21: the healers' share (200 of 800) is two thirds Healer (133) and a third Shaman (67); the Shamans beyond that
-        // are casters among the attackers, with a part of about 24 (a third of 260, less the Bonedancer's 16, in three parts).
+        // Owner 2026-11-22: the healers are 2/8 (200 of 800, the Healer alone); the Shaman is 1/8 of the control (100).
         Dictionary<int, int> roster = Grow(Midgard, new Dictionary<int, int>(), 800, seed: 4);
-        Assert.That(Count(roster, 26), Is.EqualTo(133).Within(6));
-        Assert.That(Count(roster, 28), Is.InRange(78, 105), "a third of the healers and a part of the attackers");
+        Assert.That(Count(roster, 26), Is.EqualTo(200).Within(8), "2/8 Healer");
+        Assert.That(Count(roster, 28), Is.EqualTo(100).Within(8), "1/8 Shaman controller");
     }
 
     [Test]
-    public void TheAttackersAreTwoThirdsMeleeAndAThirdCastersAndEachTypeIsCutInEqualParts()
+    public void MidgardAttackersAreHalfMeleeAndHalfCastersAndTheOtherRealmsAreUnchanged()
     {
-        // Midgard (1,120): the melee (Berserker, Savage, the Warrior beyond the tank half) about 81 each; the casters about 33 each (the
-        // Spiritmaster and the Runemaster together, beyond the control, 66; the Shaman beyond a third of the healers, 33).
+        // Midgard (1,120): one melee and one caster in a party of eight (1/8 each); the classes of each part are equal, the Bonedancer
+        // capped at 2%.
         Dictionary<int, int> midgard = Grow(Midgard, new Dictionary<int, int>(), 1120, seed: 21);
-        Assert.That(Count(midgard, 31), Is.EqualTo(81).Within(20));
-        Assert.That(Count(midgard, 32), Is.EqualTo(81).Within(20));
-        Assert.That(Count(midgard, 22) - 70, Is.EqualTo(81).Within(20), "the Warrior beyond the tank half");
-        Assert.That(Count(midgard, 27) + Count(midgard, 29) - 140, Is.EqualTo(66).Within(24), "the Spiritmaster and the Runemaster beyond the control");
-        Assert.That(Count(midgard, 28) - 93, Is.EqualTo(33).Within(14), "the Shaman beyond the third of the healers");
+        Assert.That(Count(midgard, 31) + Count(midgard, 32), Is.EqualTo(140).Within(12), "1/8 melee");
+        Assert.That(Count(midgard, 29) + Count(midgard, 30), Is.EqualTo(140).Within(12), "1/8 casters");
+        Assert.That(Count(midgard, 31), Is.EqualTo(70).Within(12), "the Berserker");
+        Assert.That(Count(midgard, 32), Is.EqualTo(70).Within(12), "the Savage");
         // Albion (1,344): the Armsman, the Mercenary and the Reaver about 97 each; the Wizard and the Cabalist about 59 each.
         Dictionary<int, int> albion = Grow(Albion, new Dictionary<int, int>(), 1344, seed: 22);
         foreach (int id in new[] { 2, 11, 19 })
@@ -219,11 +220,11 @@ public sealed class UT_BotCharacterGenerator
     }
 
     [Test]
-    public void AShamanWithNoHealerInThePoolIsPlainlyAHealer()
+    public void AShamanWithNoHealerInThePoolIsStillAController()
     {
         int[] noHealer = Midgard.Where(id => id != 26).ToArray();
         Dictionary<int, int> roster = Grow(noHealer, new Dictionary<int, int>(), 800, seed: 6);
-        Assert.That(Count(roster, 28), Is.EqualTo(200).Within(6), "the whole healer share");
+        Assert.That(Count(roster, 28), Is.EqualTo(100).Within(8), "1/8 Shaman controller");
     }
 
     [Test]

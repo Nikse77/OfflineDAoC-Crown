@@ -109,5 +109,10 @@ namespace DOL.GS
         DeathServantNecro,
         SoulrendingReaver,
         SpearHunter,
+
+        // Added builds (owner 2026-11-22): appended so saved plans keep their numeric meaning.
+        MendHealer,
+        HybridSpirit,
+        ControllerShaman,
     }
 }

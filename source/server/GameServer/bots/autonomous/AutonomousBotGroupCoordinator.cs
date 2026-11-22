@@ -2082,7 +2082,7 @@ public static partial class AutonomousBotGroupCoordinator
                     // Owner 2026-10-28: one speed song, two who heal, one who mezzes or roots and one tank when they can be had;
                     // a party with a place uncovered is still formed (AutonomousRvrRoster).
                     var poolRoles = fighters.Select(AutonomousRvrRoster.RolesOf).ToArray();
-                    var picked = AutonomousRvrRoster.Select(AutonomousRvrRoster.RolesOf(leader), poolRoles, fromFighters)
+                    var picked = AutonomousRvrRoster.Select(AutonomousRvrRoster.RolesOf(leader), poolRoles, fromFighters, leader.Realm)
                         .Select(index => fighters[index]).ToList();
                     picked.AddRange(stealthers.Take(target - 1 - picked.Count));
                     compatible = picked.ToArray();

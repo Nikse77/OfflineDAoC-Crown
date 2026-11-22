@@ -108,6 +108,10 @@ public static class AutonomousBattlegroundSquads
     {
         var squads = new List<int[]>();
         var free = new List<int>(Enumerable.Range(0, positions.Count));
+        // Owner 2026-11-22: the Shaman and the Healer flags are Midgard's; the other realms keep the party of Albion's shape.
+        eRealm realm = roles != null && roles.Any(role => role.HasFlag(AutonomousRvrRoster.Role.Shaman) ||
+            role.HasFlag(AutonomousRvrRoster.Role.Mender))
+            ? eRealm.Midgard : eRealm.Albion;
         while (free.Count >= minimum)
         {
             int leader = free[0];
@@ -119,7 +123,7 @@ public static class AutonomousBattlegroundSquads
             // Owner 2026-10-28: with more bots near than the party takes, the roles decide who (AutonomousRvrRoster).
             int[] mates = roles == null || near.Length <= maximum - 1
                 ? near.Take(maximum - 1).ToArray()
-                : AutonomousRvrRoster.Select(roles[leader], near.Select(index => roles[index]).ToArray(), maximum - 1)
+                : AutonomousRvrRoster.Select(roles[leader], near.Select(index => roles[index]).ToArray(), maximum - 1, realm)
                     .Select(pick => near[pick]).ToArray();
             if (mates.Length + 1 < minimum) continue;
             foreach (int mate in mates) free.Remove(mate);

@@ -3,16 +3,12 @@ namespace DOL.GS
     public class ShamanBotSpec : BotSpec
     {
         /// <summary>
-        /// Owner 2026-11-20: three builds, a third each, all with Augmentation at 22 or more (the group endurance regeneration: Earth
-        /// Invigoration, value 3, from 22; Greater, value 4, from 32) and Mending at 33 or more (Major Reconstruction, 307, from 33; Major
-        /// Emendation, 387, from 42). The budget is the whole 1,494 points (a line at level n costs n (n + 1) / 2 - 1).
-        /// 1 (Subterranean family): Mending 33, Augmentation 22, Subterranean 36 (1,477 points: Fungal Barb 201, Fungal Scum 128, Spore Storm).
-        /// 2 (Augmentation family): Mending 33, Augmentation 32, Subterranean 28 (1,492: the build the Augmentation family already had).
-        /// 3 (Mending family): Mending 42, Augmentation 22, Subterranean 25 (1,478: the heal of 387).
-        /// Before: Mending 33 or 43, Augmentation 28 to 42 and Subterranean 6 to 32, four builds.
+        /// Owner 2026-11-22: one RvR build, Augmentation 39, Subterranean 37 and Mending 4 (1,490 points, 4 unspent). Augmentation
+        /// 39 gives the 16% Cold, Heat and Matter resistances (35, 30 and 38) and the group endurance regeneration; Subterranean 37
+        /// gives the root and the damage over time; Mending 4 leaves the base heals of the Mending line. The controller and buffer of
+        /// a Midgard party. The older Mending/Augmentation/Subterranean families below stay for the bots already saved with them.
         /// </summary>
-        public const uint MinimumMending = 33;
-        public const uint MinimumAugmentation = 22;
+        public const uint ControllerAugmentation = 39, ControllerSubterranean = 37, ControllerMending = 4;
 
         public ShamanBotSpec(eSpecType spec)
         {
@@ -20,6 +16,15 @@ namespace DOL.GS
 
             WeaponOneType = eObjectType.Hammer;
             Is2H = Util.Random(1) == 0;
+
+            if (spec == eSpecType.ControllerShaman)
+            {
+                SpecType = eSpecType.ControllerShaman;
+                Add(Specs.Augmentation, ControllerAugmentation, 1.0f);
+                Add(Specs.Subterranean, ControllerSubterranean, 1.0f);
+                Add(Specs.Mending, ControllerMending, 0.0f);
+                return;
+            }
 
             var randVariance = spec switch
             {

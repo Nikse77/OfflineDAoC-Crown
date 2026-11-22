@@ -96,29 +96,27 @@ internal static class BotCharacterGenerator
     private static readonly IReadOnlySet<int> SpeedClasses = new HashSet<int> { 4, 24, 48 };
     // The healers are the Cleric, Friar, Druid, Warden, Healer and Shaman. Owner 2026-11-11: the Friar heals (it was an attacker
     // since 2026-10-28); the server's AutonomousRvrRoster.IsHealerClass says the same.
-    private static readonly IReadOnlySet<int> HealerClasses = new HashSet<int> { 6, 10, 47, 46, 26, 28 };
+    private static readonly IReadOnlySet<int> HealerClasses = new HashSet<int> { 6, 10, 47, 46, 26 };
 
     // Owner 2026-11-11: the healers of Albion are two thirds Cleric and one third Friar. Inside the healer share each of the two
     // has its own part (Cleric 2/3 of 2/8, Friar 1/3 of 2/8) instead of the share being filled by either. Owner 2026-11-16: Hibernia
     // the same, the Druid as the Cleric and the Warden as the Friar. Midgard (owner 2026-11-21): the Healer two thirds and the Shaman a third. The rule applies only to a pool that
     // holds both classes of a pair.
     private static readonly IReadOnlyDictionary<int, double> HealerSplit = new Dictionary<int, double>
-        { [6] = 2 / 3d, [10] = 1 / 3d, [47] = 2 / 3d, [46] = 1 / 3d, [26] = 2 / 3d, [28] = 1 / 3d };
-    private static readonly (int Main, int Second)[] HealerPairs = [(6, 10), (47, 46), (26, 28)];
+        { [6] = 2 / 3d, [10] = 1 / 3d, [47] = 2 / 3d, [46] = 1 / 3d, [26] = 1.0d };
+    private static readonly (int Main, int Second)[] HealerPairs = [(6, 10), (47, 46)];
     // Albion tanks with the Paladin alone (owner 2026-10-28).
     private static readonly IReadOnlySet<int> TankClasses = new HashSet<int> { 1, 22, 21, 44, 45, 63 };
     // Who mezzes or roots in a party. Albion: the Sorcerer and the Theurgist only (owner 2026-10-28); the others from the game's
     // spell lines (Midgard Spiritmaster and Runemaster only; Hibernia Enchanter and Mentalist). Owner 2026-11-16:
     // the Druid, the Bard, the Skald, the Healer and the Shaman do not control (Hibernia is treated like Albion, the Skald like the Minstrel). The Bonedancer is an attacker only (owner 2026-10-28).
-    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 27, 29, 41, 42 };
+    private static readonly IReadOnlySet<int> ControlClasses = new HashSet<int> { 5, 8, 27, 28, 41, 42 };
 
     /// <summary>
-    /// Owner 2026-11-20: the Spiritmaster (27) and the Runemaster (29), the control of Midgard, count as control and as attackers, as the
-    /// Warrior counts as tank and as attacker: they fill the control share (1/8), and the ones beyond it are attackers, a part of the
-    /// attackers' share like the Berserker, the Savage and the Warrior. Midgard's attackers were all melee (5% casters against 43% in Albion
-    /// and 27% in Hibernia) and Midgard had the worst kills to deaths of the three realms.
+    /// Owner 2026-11-22: Midgard's control share (2/8) is the Spiritmaster (27) and the Shaman (28); the Runemaster (29) is an
+    /// attacker, as the Berserker and the Savage. No class is both a control and an attacker in Midgard.
     /// </summary>
-    private static readonly IReadOnlySet<int> ControlAttackerClasses = new HashSet<int> { 27, 29 };
+    private static readonly IReadOnlySet<int> ControlAttackerClasses = new HashSet<int>();
 
     /// <summary>
     /// Owner 2026-11-21: how the classes that attack fight, for the attackers' share: two thirds go to the melee (Armsman 2, Mercenary 11,
@@ -148,8 +146,8 @@ internal static class BotCharacterGenerator
 
     internal const double StealthMaxShare = 0.05;
 
-    /// <summary>The Thane (21) and the Warrior (22), the two tanks of Midgard; the Warrior may also attack.</summary>
-    private const int ThaneId = 21, WarriorId = 22, HealerId = 26, ShamanId = 28;
+    /// <summary>The Thane (21) and the Warrior (22), the two tanks of Midgard.</summary>
+    private const int ThaneId = 21, WarriorId = 22;
 
     internal static Role RolesOf(int classId)
     {
@@ -172,6 +170,13 @@ internal static class BotCharacterGenerator
         (Role.Attacker, 3 / 8d - StealthMaxShare), (Role.Stealth, StealthMaxShare)
     ];
 
+    /// <summary>Owner 2026-11-22: Midgard's party of eight has two healers, two controllers, one tank, one speed and two attackers
+    /// (one caster and one melee); the stealth classes are out of its RvR roster.</summary>
+    private static readonly (Role Role, double Share)[] MidgardTargets =
+    [
+        (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 2 / 8d), (Role.Tank, 1 / 8d), (Role.Attacker, 2 / 8d)
+    ];
+
     /// <summary>
     /// The class that fills the largest gap between the realm's roster (class id to number of bots) and the proportions of
     /// the perfect party of eight; a tie, or a roster with no gap, is settled at random. The counts are not changed.
@@ -184,56 +189,60 @@ internal static class BotCharacterGenerator
     internal static int ChooseBalancedClass(IReadOnlyCollection<int> classIds, IReadOnlyDictionary<int, int> counts, Random random)
     {
         int total = counts.Values.Sum() + 1;
+        bool midgard = classIds.Any(id => id is 26 or 28 or 31 or 32);
+        (Role Role, double Share)[] targets = midgard ? MidgardTargets : Targets;
+        // Owner 2026-11-22: the Midgard roster has no stealth class; the other realms keep their 5%.
+        double stealthMax = midgard ? 0 : StealthMaxShare;
         // Owner 2026-11-16: the Necromancer, the Bonedancer and the Animist are at most 2% of a realm's roster each; a class
         // already at its share is not rolled, so a small roster has none of them yet.
         // The stealth classes together are at most 5% (owner 2026-11-16); none is rolled once they are there.
         int stealthCount = counts.Where(pair => StealthClasses.Contains(pair.Key)).Sum(pair => pair.Value);
         int[] ids = classIds.Where(id => (!CappedClasses.Contains(id) ||
             (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total) &&
-            (!StealthClasses.Contains(id) || stealthCount + 1 <= StealthMaxShare * total)).ToArray();
+            (!StealthClasses.Contains(id) || stealthCount + 1 <= stealthMax * total)).ToArray();
         int Count(int id) => counts.TryGetValue(id, out int have) ? have : 0;
-        double ShareOf(Role role) => Targets.First(target => target.Role == role).Share * total;
+        double ShareOf(Role role) => targets.First(target => target.Role == role).Share * total;
 
         // The classes with a place of their own that can also attack, and the part of that place each holds (owner 2026-11-16: the
-        // Warrior tanks half of the tank share with the Thane; 2026-11-20: the Spiritmaster and the Runemaster share the control;
-        // 2026-11-21: the Shaman takes a third of the healers, the Healer two thirds).
-        bool warriorFlexes = ids.Contains(WarriorId) && ids.Contains(ThaneId);
-        bool controlFlexes = ControlAttackerClasses.All(ids.Contains);
-        bool shamanFlexes = ids.Contains(HealerId) && ids.Contains(ShamanId);
-        bool Flexes(int id) => id == WarriorId && warriorFlexes || ControlAttackerClasses.Contains(id) && controlFlexes ||
-                               id == ShamanId && shamanFlexes;
+        // Warrior tanks half of the tank share with the Thane; 2026-11-22: Midgard's Warrior is the tank alone and the control share
+        // is the Spiritmaster's and the Shaman's).
+        bool warriorFlexes = !midgard && ids.Contains(WarriorId) && ids.Contains(ThaneId);
+        bool controlFlexes = !midgard && ControlAttackerClasses.All(ids.Contains);
+        bool Flexes(int id) => id == WarriorId && warriorFlexes || ControlAttackerClasses.Contains(id) && controlFlexes;
         double Part(int id) =>
             id == WarriorId ? ShareOf(Role.Tank) / 2 :
-            id == ShamanId ? ShareOf(Role.Healer) * HealerSplit[ShamanId] :
-            ShareOf(Role.Control) / ControlAttackerClasses.Count;
+            ShareOf(Role.Control) / Math.Max(1, ControlAttackerClasses.Count);
 
         // The attackers' share, less what the capped classes will hold, in equal parts for every class that can attack.
         // Counted on the pool's capped classes, not on the ones still rolled: a capped class that reached its 2% keeps its place in the
         // share, and one over it (an old roster) holds what it has.
         double capped = classIds.Where(CappedClasses.Contains).Sum(id => Math.Max(CappedClassMaxShare * total, Count(id)));
         int[] attackers = ids.Where(id => !CappedClasses.Contains(id) && (Flexes(id) || RolesOf(id).HasFlag(Role.Attacker))).ToArray();
-        // Owner 2026-11-21: of the three attacker places of a party two are melee and one is a caster, so the attackers' share is two
-        // thirds melee and a third casters (the capped classes are casters), each part cut in equal parts between its classes.
+        // Owner 2026-11-22: Midgard has two attacker places, one melee and one caster; Albion and Hibernia keep two melee and one caster.
         int[] melee = attackers.Where(MeleeAttackers.Contains).ToArray();
         int[] casters = attackers.Where(CasterAttackers.Contains).ToArray();
         bool byType = melee.Length > 0 && casters.Length > 0 && melee.Length + casters.Length == attackers.Length;
         double attackShare = ShareOf(Role.Attacker);
+        double meleeShare = midgard ? 0.5 : MeleeShare;
         double Quota(int id) =>
             attackers.Length == 0 ? 0 :
             !byType ? Math.Max(0, attackShare - capped) / attackers.Length :
-            MeleeAttackers.Contains(id) ? attackShare * MeleeShare / melee.Length :
-            Math.Max(0, attackShare * (1 - MeleeShare) - capped) / casters.Length;
+            MeleeAttackers.Contains(id) ? attackShare * meleeShare / melee.Length :
+            Math.Max(0, attackShare * (1 - meleeShare) - capped) / casters.Length;
 
         double Have(Role role) =>
             counts.Where(pair => !Flexes(pair.Key) && RolesOf(pair.Key).HasFlag(role)).Sum(pair => pair.Value);
         double Gap(Role role) => Math.Max(0, ShareOf(role) - Have(role));
-        // A realm whose pool holds the Cleric and the Friar (or the Druid and the Warden, or the Healer and the Shaman) cuts the healer
-        // share into one part per class: what each of them lacks of its own part (a class over its part has no gap, even if the other
-        // one is far under).
+        // A realm whose pool holds the Cleric and the Friar (or the Druid and the Warden) cuts the healer share into one part per
+        // class: what each of them lacks of its own part (a class over its part has no gap, even if the other one is far under).
         bool SplitsHealers(int id) => HealerPairs.Any(pair => (pair.Main == id || pair.Second == id) &&
                                                               ids.Contains(pair.Main) && ids.Contains(pair.Second));
-        double HealerShare = Targets.First(target => target.Role == Role.Healer).Share;
+        double HealerShare = targets.First(target => target.Role == Role.Healer).Share;
         double ClassGap(int id) => Math.Max(0, HealerShare * HealerSplit[id] * total - Count(id));
+        // Owner 2026-11-22: Midgard's two control classes have half the control share each.
+        bool SplitsControls(int id) => midgard && (id is 27 or 28);
+        double ControlShare = targets.First(target => target.Role == Role.Control).Share;
+        double ControlGap(int id) => Math.Max(0, ControlShare * 0.5 * total - Count(id));
         double Score(int id)
         {
             if (Flexes(id))
@@ -245,8 +254,9 @@ internal static class BotCharacterGenerator
             if (attackers.Contains(id))
                 return Math.Max(0, Quota(id) - Count(id));
             Role roles = RolesOf(id);
-            return Targets.Where(target => roles.HasFlag(target.Role) && target.Role != Role.Attacker).Sum(target =>
-                target.Role == Role.Healer && SplitsHealers(id) ? ClassGap(id) : Gap(target.Role));
+            return targets.Where(target => roles.HasFlag(target.Role) && target.Role != Role.Attacker).Sum(target =>
+                target.Role == Role.Healer && SplitsHealers(id) ? ClassGap(id) :
+                target.Role == Role.Control && SplitsControls(id) ? ControlGap(id) : Gap(target.Role));
         }
         double best = ids.Max(Score);
         if (best <= 0) return ids[random.Next(ids.Length)];

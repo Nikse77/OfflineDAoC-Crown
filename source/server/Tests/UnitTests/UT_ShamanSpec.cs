@@ -7,6 +7,7 @@ namespace DOL.UnitTests;
 /// <summary>
 /// Owner 2026-11-20: three Shaman builds, a third each, all with Augmentation 22 or more and Mending 33 or more, spending the whole
 /// 1,494 points at most (a line at level n costs n (n + 1) / 2 - 1).
+/// Owner 2026-11-22: the RvR build is the Controller Shaman, Augmentation 39 / Subterranean 37 / Mending 4.
 /// </summary>
 [TestFixture]
 public class UT_ShamanSpec
@@ -47,7 +48,24 @@ public class UT_ShamanSpec
     }
 
     [Test]
-    public void WithNoFamilyEachBuildIsAboutAThird()
+    public void TheControllerShamanHasOneBuild()
+    {
+        var spec = new ShamanBotSpec(eSpecType.ControllerShaman);
+        Assert.That(spec.SpecType, Is.EqualTo(eSpecType.ControllerShaman));
+        Assert.That((Cap(spec, Specs.Augmentation), Cap(spec, Specs.Subterranean), Cap(spec, Specs.Mending)), Is.EqualTo((39u, 37u, 4u)));
+        Assert.That(Points(spec), Is.InRange(Budget - 5, Budget));
+    }
+
+    [Test]
+    public void EveryNewShamanTakesTheControllerBuild()
+    {
+        Assert.That(BotSpec.GetSpecializationChoices(eCharacterClass.Shaman), Is.EqualTo(new[] { eSpecType.ControllerShaman }));
+        Assert.That(Enumerable.Range(1, 200).All(id =>
+            BotSpec.ChoosePersistentSpecialization(eCharacterClass.Shaman, id) == eSpecType.ControllerShaman), Is.True);
+    }
+
+    [Test]
+    public void WithNoFamilyEachOldBuildIsAboutAThird()
     {
         var counts = Enumerable.Range(0, 3_000).Select(_ => new ShamanBotSpec(eSpecType.None).SpecType).GroupBy(type => type)
             .ToDictionary(group => group.Key, group => group.Count());

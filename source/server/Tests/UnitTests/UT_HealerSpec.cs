@@ -5,8 +5,8 @@ using NUnit.Framework;
 namespace DOL.UnitTests;
 
 /// <summary>
-/// Owner 2026-11-21: the Healer has one build, Mending 45, Augmentation 28 and Pacification 10. A line at level n costs n (n + 1) / 2 - 1 of the
-/// 1,494 points of a Healer.
+/// Owner 2026-11-22: the Healer has two builds, Mending 45 / Augmentation 28 / Pacification 10 and Mending 33 / Augmentation 42 /
+/// Pacification 7. A line at level n costs n (n + 1) / 2 - 1 of the 1,494 points of a Healer.
 /// </summary>
 [TestFixture]
 public class UT_HealerSpec
@@ -19,26 +19,37 @@ public class UT_HealerSpec
         spec.SpecLines.Select(line => (line.Spec, line.SpecCap, line.levelRatio)).ToArray();
 
     [TestCase(eSpecType.AugHealer)]
-    [TestCase(eSpecType.None)]
-    public void TheHealerHasOneBuild(eSpecType type)
+    public void TheAugHealerTakesTheAugBuild(eSpecType type)
     {
         var spec = new HealerBotSpec(type);
         Assert.That(spec.SpecType, Is.EqualTo(eSpecType.AugHealer));
-        Assert.That(Lines(spec), Is.EqualTo(new[] { (Specs.Mending, 45u, 1.0f), (Specs.Augmentation, 28u, 1.0f), (Specs.Pacification, 10u, 0.0f) }));
-        Assert.That(HealerBotSpec.MinimumMending, Is.EqualTo(45u));
+        Assert.That(Lines(spec), Is.EqualTo(new[] { (Specs.Mending, 33u, 1.0f), (Specs.Augmentation, 42u, 1.0f), (Specs.Pacification, 7u, 0.0f) }));
     }
 
-    [Test]
-    public void TheBuildSpendsTheBudgetAllButAPoint()
+    [TestCase(eSpecType.MendHealer)]
+    [TestCase(eSpecType.None)]
+    public void TheMendingHealerTakesTheMendingBuild(eSpecType type)
     {
-        int points = new HealerBotSpec(eSpecType.None).SpecLines.Sum(line => Cost(line.SpecCap));
+        var spec = new HealerBotSpec(type);
+        Assert.That(spec.SpecType, Is.EqualTo(eSpecType.MendHealer));
+        Assert.That(Lines(spec), Is.EqualTo(new[] { (Specs.Mending, 45u, 1.0f), (Specs.Augmentation, 28u, 1.0f), (Specs.Pacification, 10u, 0.0f) }));
+    }
+
+    [TestCase(eSpecType.AugHealer)]
+    [TestCase(eSpecType.MendHealer)]
+    [TestCase(eSpecType.None)]
+    public void TheBuildSpendsTheBudgetAllButAFewPoints(eSpecType type)
+    {
+        int points = new HealerBotSpec(type).SpecLines.Sum(line => Cost(line.SpecCap));
         Assert.That(points, Is.InRange(Budget - 5, Budget));
     }
 
     [Test]
-    public void EveryHealerTakesTheOnlyBuild()
+    public void EveryHealerTakesOneOfTheTwoBuilds()
     {
-        Assert.That(BotSpec.GetSpecializationChoices(eCharacterClass.Healer), Is.EqualTo(new[] { eSpecType.AugHealer }));
-        Assert.That(Enumerable.Range(1, 200).All(id => BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, id) == eSpecType.AugHealer));
+        Assert.That(BotSpec.GetSpecializationChoices(eCharacterClass.Healer), Is.EqualTo(new[] { eSpecType.AugHealer, eSpecType.MendHealer }));
+        var builds = Enumerable.Range(1, 200)
+            .Select(id => BotSpec.ChoosePersistentSpecialization(eCharacterClass.Healer, id)).Distinct().ToArray();
+        Assert.That(builds, Is.EquivalentTo(new[] { eSpecType.AugHealer, eSpecType.MendHealer }));
     }
 }

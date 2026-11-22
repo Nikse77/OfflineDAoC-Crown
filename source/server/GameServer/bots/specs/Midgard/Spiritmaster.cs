@@ -3,19 +3,27 @@ namespace DOL.GS
     public class SpiritmasterBotSpec : BotSpec
     {
         /// <summary>
-        /// Owner 2026-11-21: two builds. Darkness 46 and Suppression 26, the rest in Summoning; or Suppression 41 and Darkness 35, the rest in
-        /// Summoning (each has a mez of level 40 or more: Darkness 42 or more for the Umbral Wave, Suppression 40 or more for Paralyze Spirit,
-        /// owner 2026-11-16). The two main lines have the ratio 1.0, so that both are raised together up to their caps, and Summoning, with the
-        /// ratio 0.0, takes what is left over. A Spiritmaster has 1,494 points at level 50 (GameBot.SpecPointsForLevel) and a level costs its
-        /// number in points. By a simulation of GameBot.SpendSpecPoints, made at once or levelled: Darkness 46, Suppression 26, Summoning 10
-        /// (the cap of Summoning is its 10: with a higher one Summoning takes points the two main lines still need while the bot is made), 10
-        /// points unspent; Suppression 41, Darkness 35, Summoning 3, none unspent.
+        /// Owner 2026-11-22: one RvR build, Darkness 40, Suppression 26 and Summoning 25 (1,493 points, 1 unspent). Darkness 40 is
+        /// the direct damage; Suppression 26 is the root at level 26 (the higher roots stay for the bots saved with the old builds);
+        /// Summoning 25 is the pet. The controller of a Midgard party. The two older builds below stay for the bots already saved
+        /// with them.
         /// </summary>
+        public const uint HybridDarkness = 40, HybridSuppression = 26, HybridSummoning = 25;
+
         public SpiritmasterBotSpec(eSpecType spec)
         {
             SpecName = "SpiritmasterBotSpec";
 
             WeaponOneType = eObjectType.Staff;
+
+            if (spec == eSpecType.HybridSpirit)
+            {
+                SpecType = eSpecType.HybridSpirit;
+                Add(Specs.Darkness, HybridDarkness, 1.0f);
+                Add(Specs.Suppression, HybridSuppression, 1.0f);
+                Add(Specs.Summoning, HybridSummoning, 0.0f);
+                return;
+            }
 
             var randVariance = spec switch
             {
