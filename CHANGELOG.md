@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Zone crossings** (owner 2026-11-22)
+- A party crossing from one zone to the next now prefers the middle half of the shared border, at every seam of a multi-zone trip; the outer quarters remain a fallback when no central crossing is walkable.
+
 **PvE camps** (owner 2026-11-22)
 - The camp crowding count counts a PvE group's members at their leader's camp. Only the leader plans a group's camp and had it in its record, so a group of eight counted as one bot and five groups (about 37 bots) stood at one camp of 36 monsters that the count held to be quiet (a camp is crowded above half its monsters). Solo bots and the RvR groups are counted as before.
 

@@ -12,14 +12,31 @@ namespace DOL.GS
     /// whole region: a straight chord toward a distant goal can leave the map.
     /// Choose adjacent zones, then let the existing Detour path follow each leg.
     /// Shared seam samples are bounded and cached, never sampled each AI tick.
+    /// Owner 2026-11-22: a crossing prefers the middle half of the shared border
+    /// (the central two quarters); the outer quarters remain the fallback.
     /// </summary>
     public static class AutonomousZoneItinerary
     {
         public readonly record struct Edge(Zone From, Zone To, bool Vertical, float Border, float Low, float High, int Direction)
         {
-            public AutonomousZoneBoundaryRouting.Step At(float coordinate, float z)
+            /// <summary>The middle half of the shared border, with the 96-unit corner guard.</summary>
+            public float CentralLow => Low + MathF.Max(96f, (High - Low) * 0.25f);
+            public float CentralHigh => High - MathF.Max(96f, (High - Low) * 0.25f);
+
+            public bool IsCentral(Vector3 point)
             {
-                coordinate = Math.Clamp(coordinate, Low + 96, High - 96);
+                float along = Vertical ? point.Y : point.X;
+                return along >= CentralLow && along <= CentralHigh;
+            }
+
+            public AutonomousZoneBoundaryRouting.Step At(float coordinate, float z) => At(coordinate, z, false);
+            public AutonomousZoneBoundaryRouting.Step AtCentral(float coordinate, float z) => At(coordinate, z, true);
+
+            private AutonomousZoneBoundaryRouting.Step At(float coordinate, float z, bool central)
+            {
+                float low = central ? CentralLow : Low + 96;
+                float high = central ? CentralHigh : High - 96;
+                coordinate = Math.Clamp(coordinate, low, high);
                 return Vertical
                     ? new(new(Border - Direction * 64, coordinate, z), new(Border + Direction * 64, coordinate, z))
                     : new(new(coordinate, Border - Direction * 64, z), new(coordinate, Border + Direction * 64, z));
@@ -386,7 +403,7 @@ namespace DOL.GS
             float delta = edge.Vertical ? goal.X - start.X : goal.Y - start.Y;
             float t = Math.Abs(delta) > 0.001f ? Math.Clamp((edge.Border - (edge.Vertical ? start.X : start.Y)) / delta, 0, 1) : 0;
             float coordinate = edge.Vertical ? start.Y + (goal.Y - start.Y) * t : start.X + (goal.X - start.X) * t;
-            var candidates = new List<AutonomousZoneBoundaryRouting.Step>();
+            var candidates = new List<(AutonomousZoneBoundaryRouting.Step Step, bool Listed)>();
             bool Resolve(AutonomousZoneBoundaryRouting.Step raw, out AutonomousZoneBoundaryRouting.Step resolved)
             {
                 return AutonomousZoneBoundaryRouting.TryResolveHeights(raw.Inside, raw.Outside,
@@ -418,7 +435,8 @@ namespace DOL.GS
                         if (!(reaches.TryGetValue(s.OutsideArea, out bool known) ? known
                                 : reaches[s.OutsideArea] = ChainContinues(topology, route, s.OutsideArea))) continue;
                         float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
+                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
+                            (edge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
                         if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                         else if (score < nextScore) { next = s; nextScore = score; }
                     }
@@ -436,8 +454,8 @@ namespace DOL.GS
                 foreach (var pick in picks)
                 {
                     if (candidates.Count >= SeamCandidates) break;
-                    candidates.Add(pick.First.Step);
-                    if (pick.Second.HasValue && candidates.Count < SeamCandidates) candidates.Add(pick.Second.Value.Step);
+                    candidates.Add((pick.First.Step, true));
+                    if (pick.Second.HasValue && candidates.Count < SeamCandidates) candidates.Add((pick.Second.Value.Step, true));
                 }
                 // Last of all, after every crossing tried before (so no route that worked changes), the two best of each
                 // near/far ground pair not picked above.
@@ -455,33 +473,47 @@ namespace DOL.GS
                         foreach (SeamStep s in group)
                         {
                             float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
+                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
+                            (edge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
                             if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                             else if (score < nextScore) { next = s; nextScore = score; }
                         }
-                        if (best.HasValue && !candidates.Contains(best.Value.Step)) extra.Add((bestScore, best.Value));
-                        if (next.HasValue && !candidates.Contains(next.Value.Step)) extra.Add((nextScore, next.Value));
+                        if (best.HasValue && !candidates.Exists(c => c.Step.Equals(best.Value.Step))) extra.Add((bestScore, best.Value));
+                        if (next.HasValue && !candidates.Exists(c => c.Step.Equals(next.Value.Step))) extra.Add((nextScore, next.Value));
                     }
                     extra.Sort((a, b) => a.Score.CompareTo(b.Score));
                     fallbackSeams = extra.Take(SeamCandidates).Select(pick => pick.Step.Step).ToList();
                 }
             }
-            int preferred = candidates.Count;
             AutonomousZoneBoundaryRouting.Step? lastResort = null;
-            if (Resolve(edge.At(coordinate, start.Z), out var direct)) candidates.Add(direct);
-            candidates.AddRange(Samples(topology, edge, start.Z, nav));
-            _probeTrace?.Add($" edge {edge.From.ID}>{edge.To.ID} start={start} seams={preferred} candidates={candidates.Count}");
+            if (Resolve(edge.AtCentral(coordinate, start.Z), out var centralDirect))
+                candidates.Add((centralDirect, false));
+            if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) && !edge.IsCentral(outerDirect.Inside))
+                candidates.Add((outerDirect, false));
+            foreach (var sample in Samples(topology, edge, start.Z, nav))
+                candidates.Add((sample, false));
+            _probeTrace?.Add($" edge {edge.From.ID}>{edge.To.ID} start={start} seams={candidates.Count(c => c.Listed)} candidates={candidates.Count}");
             // Test a bounded but broad sample set.  The old four-candidate
             // limit routinely discarded the only walkable seam on large zone
             // borders, producing a false "no connected seam" and a new goal
             // even though the mesh had a valid crossing farther along the
             // border.  This is only reached when a boundary step is first
             // planned; the selected step is then retained by the mover.
-            foreach (var (candidate, listed) in candidates.Take(preferred).Select(c => (c, true)).Concat(candidates.Skip(preferred)
-                         .OrderBy(p => Vector3.DistanceSquared(start, p.Inside) + Vector3.DistanceSquared(p.Outside, goal))
-                         .Select(c => (c, false)))
-                         .Concat((fallbackSeams ?? []).Select(c => (c, true))))
+            var ordered = new List<EdgeCandidate>(candidates.Count + (fallbackSeams?.Count ?? 0));
+            foreach (var (candidate, listed) in candidates)
+                ordered.Add(new EdgeCandidate(candidate, listed, false, edge.IsCentral(candidate.Inside),
+                    AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
+                    Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
+            if (fallbackSeams != null)
+                foreach (var candidate in fallbackSeams)
+                    ordered.Add(new EdgeCandidate(candidate, true, true, edge.IsCentral(candidate.Inside),
+                        AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
+                        Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
+            ordered.Sort(CompareCandidates);
+            foreach (EdgeCandidate entry in ordered)
             {
+                AutonomousZoneBoundaryRouting.Step candidate = entry.Step;
+                bool listed = entry.Listed;
                 // With seam data an unlisted crossing takes the area of the listed point at the same
                 // spot: none means it is not on real ground, and passing through, its ground must
                 // continue along the zone chain. Checked first: data lookups, no corridor proofs.
@@ -541,6 +573,24 @@ namespace DOL.GS
                 return true;
             }
             return false;
+        }
+
+        // Keeps an outer-quarter crossing behind every central one without losing the outer fallback.
+        private const float OuterCrossingPenalty = 1e10f;
+
+        private readonly record struct EdgeCandidate(AutonomousZoneBoundaryRouting.Step Step, bool Listed, bool Fallback,
+            bool Central, bool OnMargin, float Score);
+
+        private static int CompareCandidates(EdgeCandidate a, EdgeCandidate b)
+        {
+            int compare = (a.OnMargin ? 0 : 1).CompareTo(b.OnMargin ? 0 : 1);
+            if (compare != 0) return compare;
+            compare = (a.Central ? 0 : 2).CompareTo(b.Central ? 0 : 2);
+            if (compare != 0) return compare;
+            compare = (a.Fallback ? 1 : 0).CompareTo(b.Fallback ? 1 : 0);
+            if (compare != 0) return compare;
+            compare = (a.Listed ? 0 : 1).CompareTo(b.Listed ? 0 : 1);
+            return compare != 0 ? compare : a.Score.CompareTo(b.Score);
         }
 
         private static bool Resolve(Edge edge, IPathfindingMgr nav, AutonomousZoneBoundaryRouting.Step raw,
