@@ -59,6 +59,7 @@
         <EmbeddedResource Include=".\bots\autonomous\data\capnbry_classic_si_goals.json" />
         <EmbeddedResource Include=".\bots\autonomous\data\classic165_restored_spawn_ids.txt" />
         <EmbeddedResource Include=".\bots\autonomous\data\classic165_period_restored_spawn_ids.txt" />
+        <EmbeddedResource Include=".\bots\autonomous\data\true165_pve_spawn_ids.txt" />
         <EmbeddedResource Include=".\bots\autonomous\data\dungeon_navigation_points.json" />
         <EmbeddedResource Include=".\bots\autonomous\data\darkness_falls_raid_event_mobs.json" />
         <EmbeddedResource Include=".\bots\autonomous\data\darkness_falls_navigation_proofs.json" />

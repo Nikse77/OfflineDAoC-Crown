@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**World** (owner 2026-11-22)
+- New script `tools/claude-version/true165_mob_import.py` (dry run by default, `--apply`, `--restore`) that adds from the True 1.65 database the fightable PvE monsters our world lacks (582 by the dry run, 38 of them in dungeons: no frontier zone or battleground; reachable on foot), and the ids of the 544 outside dungeons are in a third list of the camp planner (`true165_pve_spawn_ids.txt`), so that the bots use them as camps once the script is applied (the planner makes no camp in a dungeon). Nothing changes in the world until then.
+
 **Bots' spec points** (owner 2026-11-21)
 - A bot that levels one level at a time gets the half levels above 40 too, as a player does: it had 220 points fewer than a player (1,274 against 1,494 for a multiplier of 10) because the half levels were given only to a bot made at once at a high level. It applies to every class; a bot that already has its points keeps them and gets the half levels it earns from now on.
 

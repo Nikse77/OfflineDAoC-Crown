@@ -11,6 +11,9 @@ namespace DOL.GS;
 /// Immutable IDs of source-corroborated archive rows restored by the Classic
 /// 1.65 setup migration.  The IDs never create NPCs; they only let the normal
 /// live-world camp planner recognize the corresponding real database spawns.
+/// Owner 2026-11-22: a third list, <c>true165_pve_spawn_ids.txt</c>, names the fightable PvE monsters that
+/// <c>tools/claude-version/true165_mob_import.py</c> adds from the True 1.65 database (made by its <c>--ids-out</c>; no dungeon, no
+/// frontier zone, no battleground). Until that import is applied the IDs match no spawn and change nothing.
 /// </summary>
 public static class AutonomousClassic165RestoredSpawnCatalog
 {
@@ -18,6 +21,7 @@ public static class AutonomousClassic165RestoredSpawnCatalog
     {
         "classic165_restored_spawn_ids.txt",
         "classic165_period_restored_spawn_ids.txt",
+        "true165_pve_spawn_ids.txt",
     };
     private static readonly Logger Log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
     private static readonly Lazy<HashSet<string>> LoadedIds = new(Load, true);
