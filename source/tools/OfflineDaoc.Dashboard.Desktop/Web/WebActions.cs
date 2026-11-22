@@ -237,9 +237,11 @@ internal sealed class WebActions
             Task.FromResult<ActionOutcome?>(WebAdmin.ValidateCreate(realm, count, level) is { } why ? ActionOutcome.Invalid(why) : null),
             async _ =>
             {
-                await Task.Run(() => _roster.Generate(WebAdmin.RealmId(realm), count, level));
+                IReadOnlyList<BotCharacterGenerator.Identity> created =
+                    await Task.Run(() => _roster.Generate(WebAdmin.RealmId(realm), count, level));
                 await _window.RefreshAsync();
-                return $"Created {count} level {level} {realm} characters. They are queued for staggered login.";
+                int stealth = created.Count(identity => BotCharacterGenerator.IsStealthClass(identity.ClassId));
+                return $"Created {created.Count} level {level} {realm} characters ({count} requested, {stealth} stealth). They are queued for staggered login.";
             });
 
     public Task<(ActionOutcome? Refusal, Job? Job)> DeleteBotAsync(string address, long id) =>

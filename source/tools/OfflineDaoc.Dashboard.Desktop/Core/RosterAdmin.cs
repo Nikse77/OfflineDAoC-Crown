@@ -64,13 +64,11 @@ internal sealed class RosterAdmin
         }
 
         var identities = new List<BotCharacterGenerator.Identity>(count);
-        for (int index = 0; index < count; index++)
+        void Add(BotCharacterGenerator.Identity identity)
         {
-            BotCharacterGenerator.Identity identity = BotCharacterGenerator.GenerateBalanced(realm, reserved, allowSluaghbinder, classCounts);
             StartingLocation start = level == 50
                 ? CapitalStartingLocation(identity.Realm)
                 : ChooseStartingLocation(connection, transaction, identity.Realm, identity.RaceId, identity.ClassId);
-            identities.Add(identity);
             string now = DateTime.UtcNow.ToString("O");
             using var insert = connection.CreateCommand();
             insert.Transaction = transaction;
@@ -123,7 +121,18 @@ internal sealed class RosterAdmin
                 gear.Parameters.AddWithValue("@class", identity.ClassId);
                 if (gear.ExecuteNonQuery() < 15) throw new InvalidOperationException("The level-50 class template is missing or incomplete. No bots were added.");
             }
+            identities.Add(identity);
         }
+
+        for (int index = 0; index < count; index++)
+            Add(BotCharacterGenerator.GenerateBalanced(realm, reserved, allowSluaghbinder, classCounts));
+
+        // Owner 2026-11-22: the stealth classes are 3% of the requested normal bots, created in addition to them; 100 requested
+        // bots make 100 normal bots and 3 stealth. A batch that already holds some stealth counts them.
+        int stealthInBatch = identities.Count(identity => BotCharacterGenerator.IsStealthClass(identity.ClassId));
+        int stealthToAdd = BotCharacterGenerator.StealthToAdd(count, stealthInBatch);
+        for (int index = 0; index < stealthToAdd; index++)
+            Add(BotCharacterGenerator.GenerateStealth(realm, reserved, allowSluaghbinder, classCounts));
 
         UpdatePopulationTarget(connection, transaction);
         transaction.Commit();

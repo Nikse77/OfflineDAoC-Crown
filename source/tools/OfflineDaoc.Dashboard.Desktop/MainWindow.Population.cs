@@ -118,7 +118,7 @@ public partial class MainWindow
         SetRealmGenerationEnabled(false);
         SetFooter(batchSize == 1
             ? $"Rolling a new level {level} {realmName} character…"
-            : $"Creating {batchSize} level {level} {realmName} characters as one protected batch…");
+            : $"Creating {batchSize} level {level} {realmName} characters plus the 3% stealth quota as one protected batch…");
         try
         {
             IReadOnlyList<BotCharacterGenerator.Identity> identities =
@@ -126,10 +126,11 @@ public partial class MainWindow
             RealmFilter.SelectedItem = realmName;
             await RefreshDashboardAsync();
             BotCharacterGenerator.Identity last = identities[^1];
+            int stealthAdded = identities.Count(identity => BotCharacterGenerator.IsStealthClass(identity.ClassId));
             SelectBot(last.Name);
             SetFooter(batchSize == 1
                 ? $"Created {last.Name}, a level {level} {last.RaceName} {last.ClassName}. Queued for staggered login."
-                : $"Created all {batchSize} level {level} {realmName} characters. All are queued for staggered login.");
+                : $"Created {identities.Count} level {level} {realmName} characters ({batchSize} requested, {stealthAdded} stealth). All are queued for staggered login.");
         }
         catch (Exception exception)
         {

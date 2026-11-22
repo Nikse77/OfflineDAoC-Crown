@@ -183,6 +183,36 @@ public sealed class UT_BotCharacterGenerator
             "the class is still recognized for an existing bot or a manual spawn");
     }
 
+    // Owner 2026-11-22: 3% of the requested normal bots, created on top; a request of 100 makes 103. The stealth already
+    // created in the batch count; a batch already at or above the share gets none.
+    [TestCase(100, 0, 3)]
+    [TestCase(100, 3, 0)]
+    [TestCase(100, 1, 2)]
+    [TestCase(80, 0, 3)]
+    [TestCase(8, 0, 1)]
+    [TestCase(320, 0, 10)]
+    [TestCase(320, 10, 0)]
+    [TestCase(320, 16, 0)]
+    [TestCase(0, 0, 0)]
+    public void TheStealthQuotaIsThreePercentAddedOnTop(int normalBots, int stealthBots, int expected) =>
+        Assert.That(BotCharacterGenerator.StealthToAdd(normalBots, stealthBots), Is.EqualTo(expected));
+
+    [TestCase(1, 3, 9)]
+    [TestCase(2, 23, 25)]
+    [TestCase(3, 49, 50)]
+    public void AStealthBotTakesOneOfTheRealmStealthClassesAndKeepsThemBalanced(int realm, int first, int second)
+    {
+        var counts = new Dictionary<int, int>();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < 10; index++)
+        {
+            BotCharacterGenerator.Identity identity = BotCharacterGenerator.GenerateStealth(realm, reserved, true, counts);
+            Assert.That(identity.ClassId, Is.EqualTo(first).Or.EqualTo(second));
+        }
+        Assert.That(counts[first], Is.EqualTo(5));
+        Assert.That(counts[second], Is.EqualTo(5));
+    }
+
     [Test]
     public void MidgardHasTwoHealerPartsAndOneControllerShaman()
     {

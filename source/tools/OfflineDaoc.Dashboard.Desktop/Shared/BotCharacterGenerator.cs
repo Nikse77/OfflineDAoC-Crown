@@ -138,11 +138,20 @@ internal static class BotCharacterGenerator
     internal const double CappedClassMaxShare = 0.02;
 
     /// <summary>
-    /// The stealth classes (Scout 3, Infiltrator 9, Shadowblade 23, Hunter 25, Nightshade 49, Ranger 50). Owner 2026-11-22: they take
-    /// no share of a realm's roster; they will be introduced later with dedicated functions. The class still recognizes them (for an
-    /// existing bot or a manual spawn), but the roster generator never rolls one. The Minstrel, the speed class of Albion, is not one.
+    /// Owner 2026-11-22: the stealth classes (Scout 3, Infiltrator 9, Shadowblade 23, Hunter 25, Nightshade 49, Ranger 50) are 3%
+    /// of the requested normal bots, created in addition to them: a request of 100 bots makes 100 normal bots and 3 stealth bots.
+    /// The Minstrel, the speed class of Albion, is not one of them.
     /// </summary>
     private static readonly IReadOnlySet<int> StealthClasses = new HashSet<int> { 3, 9, 23, 25, 49, 50 };
+
+    internal const double StealthShare = 0.03;
+
+    internal static bool IsStealthClass(int classId) => StealthClasses.Contains(classId);
+
+    /// <summary>The stealth bots still to add to a requested batch of this many normal bots to reach the 3% share. The stealth
+    /// already created in the batch count; a batch already at or above the share gets none.</summary>
+    internal static int StealthToAdd(int normalBots, int stealthBots) =>
+        Math.Max(0, (int)Math.Ceiling(normalBots * StealthShare) - stealthBots);
 
     /// <summary>The Thane (21) and the Warrior (22), the two tanks of Midgard.</summary>
     private const int ThaneId = 21, WarriorId = 22;
@@ -266,15 +275,33 @@ internal static class BotCharacterGenerator
     public static Identity GenerateBalanced(int realm, ISet<string> reservedNames, bool allowSluaghbinder,
         IDictionary<int, int> classCounts) => Create(realm, reservedNames, allowSluaghbinder, classCounts);
 
+    /// <summary>Owner 2026-11-22: a stealth bot added on top of the requested normal roster; the two stealth classes of the realm
+    /// take turns by count.</summary>
+    public static Identity GenerateStealth(int realm, ISet<string> reservedNames, bool allowSluaghbinder,
+        IDictionary<int, int> classCounts) => Create(realm, reservedNames, allowSluaghbinder, classCounts, stealth: true);
+
     private static Identity Create(int realm, ISet<string> reservedNames, bool allowSluaghbinder,
-        IDictionary<int, int>? classCounts)
+        IDictionary<int, int>? classCounts, bool stealth = false)
     {
         int gender = Random.Shared.Next(1, 3);
         // The "no custom class" edition (0.33, 0.34, 0.35; classes/enable_sluaghbinder = False) never rolls class 63.
         Choice[] pool = allowSluaghbinder ? Choices[realm] : Choices[realm].Where(entry => entry.ClassId != 63).ToArray();
+        if (stealth)
+        {
+            pool = pool.Where(entry => StealthClasses.Contains(entry.ClassId)).ToArray();
+            if (pool.Length == 0) throw new InvalidOperationException($"No stealth class exists for realm {realm}.");
+        }
         Choice choice;
         if (classCounts == null)
             choice = pool[Random.Shared.Next(pool.Length)];
+        else if (stealth)
+        {
+            // The stealth classes are not in the party's proportions: take the one the realm has made least so far.
+            int Have(Choice entry) => classCounts.TryGetValue(entry.ClassId, out int have) ? have : 0;
+            int fewest = pool.Min(Have);
+            Choice[] least = pool.Where(entry => Have(entry) == fewest).ToArray();
+            choice = least[Random.Shared.Next(least.Length)];
+        }
         else
         {
             // Rolled once: the choice is random among equal gaps, so asking again for each class would not agree with itself.
