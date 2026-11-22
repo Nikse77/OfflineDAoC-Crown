@@ -5,6 +5,18 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Midgard RvR** (owner 2026-11-22)
+- A Midgard party of eight is two Healers (one Mending, one Augmentation), two controllers (Spiritmaster and Shaman), one tank (Thane, or Warrior), one Skald for speed and two attackers (one caster, one melee). Albion and Hibernia keep their compositions.
+- Builds: the Mending Healer has Mending 45 / Augmentation 28 / Pacification 10, the Aug Healer Mending 33 / Augmentation 42 / Pacification 7; the Spiritmaster Darkness 40 / Suppression 26 / Summoning 25; the Shaman Augmentation 39 / Subterranean 37 / Mending 4. The older Spiritmaster and Shaman builds stay for the bots already saved with them; new bots take the new builds.
+- The roster generator (`BotCharacterGenerator`) rolls a Midgard roster of 280 as 70 Healers (35 Mending, 35 Augmentation), 35 Spiritmasters, 35 Shamans, 35 tanks (about 18 Thane and 17 Warrior), 35 Skalds, 35 caster attackers (about 28 Runemaster and 7 Bonedancer, the Bonedancer capped at 2%) and 35 melee attackers (about 20 Berserker and 15 Savage); no Midgard stealth class. Albion and Hibernia are unchanged. Existing bots keep their class: it takes a new roster to see it.
+- `/spawn shaman` has a single build now, so it offers no build options; the Shaman takes the Controller build.
+
+**Roles and parties** (owner 2026-11-22)
+- The Spiritmaster and the Shaman fill the control place only: `Control | Caster`, never `Attacker`, and the Shaman is no longer a healer. The Runemaster is an attacker only.
+- A tank class (Paladin, Thane, Hero, Champion, Sluaghbinder) never fills a control or speed place; the Warrior remains the one tank that can also attack.
+- A stealth class (Minstrel excluded) can fill at most one attacker place in a group, last, and only when no other attacker is available; a solo stealth bot is unchanged.
+- `Caster` and `Melee` are damage and weapon types, not places: Theurgist, Sorcerer, Enchanter and Mentalist gained `Caster`; Thane, Hero, Champion and Paladin gained `Melee`; none of them gained `Attacker`. The old Albion healer markers `Cleric` and `Friar` are now the realm-neutral `MainHealer` and `SecondHealer` (Cleric and Druid main, Friar and Warden second).
+
 **Zone crossings** (owner 2026-11-22)
 - A party crossing from one zone to the next now prefers the middle half of the shared border, at every seam of a multi-zone trip; the outer quarters remain a fallback when no central crossing is walkable.
 
