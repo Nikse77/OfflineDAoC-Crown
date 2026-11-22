@@ -1913,6 +1913,10 @@ namespace DOL.GS
             if (AutonomousBotGroupCoordinator.CanInitiateNewPull(bot)) return false;
             _groupDirective = AutonomousBotGroupCoordinator.Pulse(bot);
             if (_groupDirective?.IsDynamic != true) return true;
+            // Owner 2026-11-22: a group whose time is up leaves for the border keep even while an open
+            // regroup vetoes every pull; this hold would otherwise keep its leader standing forever.
+            if (AutonomousBotGroupCoordinator.DisbandLeaderMustLeave(_groupDirective.Disbanding, IsLivingLeader(bot)))
+                return LeadToTheBorderKeep(bot, _groupDirective);
             if (TrySupportFightingMember(bot, _groupDirective)) return true;
             if (_groupDirective.Phase == "Regrouping")
                 return HandleRecoveryRegroup(brain, bot);

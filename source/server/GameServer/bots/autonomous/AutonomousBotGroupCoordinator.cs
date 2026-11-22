@@ -3294,6 +3294,10 @@ public static partial class AutonomousBotGroupCoordinator
         leaderAtKeep && members.All(member => !member.Alive || member.WaitingAtKeep ||
                                               member.InLeaderRegion && member.DistanceToLeader <= DisbandGatherRadius);
 
+    /// <summary>Owner 2026-11-22: the leader of a disbanding group leaves for the border keep even while a regroup
+    /// still vetoes every pull; the hold before a new pull must not keep it standing.</summary>
+    public static bool DisbandLeaderMustLeave(bool disbanding, bool isLeader) => disbanding && isLeader;
+
     /// <summary>
     /// Owner 2026-11-14: the task time is up. The group's new destination is the nearest border keep (the leader's decision, as for any
     /// other destination: the party follows it, fights and supports as on any march) and it dissolves when it has arrived.

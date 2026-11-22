@@ -165,6 +165,7 @@ public static partial class AutonomousRvrEventLayer
             if (log.IsInfoEnabled) log.Info($"RVR_KEEP_UNREACHABLE force={forceId} target={targetId} avoidMinutes={UnreachableAvoidMilliseconds / 60_000}");
             if (!Events.TryGetValue(targetId, out ActiveEvent active)) return;
             bool attacker = active.Attackers.ContainsKey(forceId);
+            bool participant = attacker || active.Defenders.ContainsKey(forceId) || active.ThirdRealm.ContainsKey(forceId);
             active.Attackers.Remove(forceId);
             active.Defenders.Remove(forceId);
             active.ThirdRealm.Remove(forceId);
@@ -177,6 +178,11 @@ public static partial class AutonomousRvrEventLayer
                 active.Mustered.Remove(id);
             foreach (long id in active.DefenseMustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
                 active.DefenseMustered.Remove(id);
+            // Owner 2026-11-22: a force removed here is no longer in the event, so EndEvent will not
+            // release it when the keep falls. Queue its release now; otherwise the group keeps the
+            // "Siege in progress" phase with an open regroup and holds forever.
+            if (participant)
+                ReleasedForces[forceId] = "Keep unreachable: the force leaves the siege";
             if (attacker && !active.BattleStarted && !active.Forced && active.Attackers.Count == 0)
                 EndEvent(active, nowTick, "Rally failed: no attacker can reach the keep");
         }

@@ -26,6 +26,19 @@ public sealed class UT_GroupDisbanding
         });
     }
 
+    // Owner 2026-11-22: a group whose time is up leaves for the border keep even while an open regroup vetoes every
+    // pull; the hold before a new pull used to keep its leader standing forever.
+    [Test]
+    public void TheLeaderOfADisbandingGroupLeavesEvenWhileRegrouping()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotGroupCoordinator.DisbandLeaderMustLeave(true, true), Is.True, "the leader goes to the keep");
+            Assert.That(AutonomousBotGroupCoordinator.DisbandLeaderMustLeave(true, false), Is.False, "a member follows its leader");
+            Assert.That(AutonomousBotGroupCoordinator.DisbandLeaderMustLeave(false, true), Is.False, "the ordinary hold is unchanged");
+        });
+    }
+
     [Test]
     public void AMemberWaitingAtTheKeepAfterAReleaseIsThereAndTheDeadDoNotHoldTheGroup()
     {
