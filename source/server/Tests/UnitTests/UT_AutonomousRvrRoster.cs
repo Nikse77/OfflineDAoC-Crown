@@ -374,4 +374,15 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(Summary(new[] { scout, RolesOf(eCharacterClass.Healer), RolesOf(eCharacterClass.Healer) }), Does.Contain("stealth=1"));
         Assert.That(Summary(new[] { RolesOf(eCharacterClass.Minstrel) }), Does.Contain("stealth=0"));
     }
+
+    [Test]
+    public void ATankClassNeverFillsAControlOrSpeedPlace()
+    {
+        Role paladin = RolesOf(eCharacterClass.Paladin);
+        Role[] pool = [H, H, C, T, paladin, A, A, A, A, A];
+        int[] picks = Select(M, pool, 7, eRealm.Albion);
+        Assert.That(picks.Count(index => pool[index] == paladin), Is.EqualTo(0), "the tank class does not cover the free speed place");
+        Assert.That(picks.Count(index => pool[index] == T), Is.EqualTo(1), "the tank place takes the tank");
+        Assert.That(picks.Count(index => pool[index] == A), Is.GreaterThanOrEqualTo(1));
+    }
 }
