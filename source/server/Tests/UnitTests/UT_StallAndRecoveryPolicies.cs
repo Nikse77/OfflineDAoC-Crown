@@ -56,6 +56,13 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ATemporaryCompanionsPetFallsBackToItsWorldObjectIdInTheLogKey()
+        {
+            Assert.That(BotPetStuckRecovery.LogKey(0, 1234, "lynx"), Is.EqualTo("pet-stuck:1234:lynx"));
+            Assert.That(BotPetStuckRecovery.LogKey(456, 1234, "lynx"), Is.EqualTo("pet-stuck:456:lynx"));
+        }
+
+        [Test]
         public void RallyMemberEscapesAfterThreeFailedRoutes()
         {
             Assert.That(RealmRaidHubEscape.ShouldEscape(2), Is.False);

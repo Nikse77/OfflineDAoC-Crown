@@ -10,9 +10,14 @@ namespace DOL.GS
         // Owner 2026-11-22: a handled pet recovery logs at most once per pet and window.
         private const long DiagnosticWindowMilliseconds = 10 * 60_000;
 
+        /// <summary>The rate-limit key: the stable database id, or the world object id for a temporary companion.</summary>
+        public static string LogKey(long databaseId, int objectId, string petName) =>
+            $"pet-stuck:{(databaseId > 0 ? databaseId : objectId)}:{petName}";
+
         /// <summary>True when this pet recovery may be logged now; <paramref name="suppressed"/> counts skipped lines.</summary>
         public static bool ShouldLog(GameBot owner, string petName, long nowTick, out int suppressed) =>
-            RateLimiter.Allow($"pet-stuck:{owner.DatabaseID}:{petName}", nowTick, DiagnosticWindowMilliseconds, out suppressed);
+            RateLimiter.Allow(LogKey(owner.DatabaseID, owner.ObjectID, petName), nowTick,
+                DiagnosticWindowMilliseconds, out suppressed);
 
         // Only when the pet has fallen well behind; close pets settle normally.
         public const float MinimumDistance = 250f;
