@@ -138,13 +138,11 @@ internal static class BotCharacterGenerator
     internal const double CappedClassMaxShare = 0.02;
 
     /// <summary>
-    /// The stealth classes (Scout 3, Infiltrator 9, Shadowblade 23, Hunter 25, Nightshade 49, Ranger 50) roam alone, so they are not
-    /// counted as attackers of the party of eight, and together they are at most 5% of a realm's roster (owner 2026-11-16).
-    /// The Minstrel, the speed class of Albion, is not one of them.
+    /// The stealth classes (Scout 3, Infiltrator 9, Shadowblade 23, Hunter 25, Nightshade 49, Ranger 50). Owner 2026-11-22: they take
+    /// no share of a realm's roster; they will be introduced later with dedicated functions. The class still recognizes them (for an
+    /// existing bot or a manual spawn), but the roster generator never rolls one. The Minstrel, the speed class of Albion, is not one.
     /// </summary>
     private static readonly IReadOnlySet<int> StealthClasses = new HashSet<int> { 3, 9, 23, 25, 49, 50 };
-
-    internal const double StealthMaxShare = 0.05;
 
     /// <summary>The Thane (21) and the Warrior (22), the two tanks of Midgard.</summary>
     private const int ThaneId = 21, WarriorId = 22;
@@ -163,15 +161,15 @@ internal static class BotCharacterGenerator
     }
 
     // What the roster of one realm should hold, as a share of its bots: speed 1/8, healers 2/8, control 1/8, tanks 1/8 and
-    // attackers (classes with no role) 3/8 less the 5% of the stealth classes, which have a part of their own.
+    // attackers (classes with no role) 3/8. Owner 2026-11-22: the stealth classes take no share of any realm; they will be
+    // introduced later with dedicated functions.
     private static readonly (Role Role, double Share)[] Targets =
     [
-        (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 1 / 8d), (Role.Tank, 1 / 8d),
-        (Role.Attacker, 3 / 8d - StealthMaxShare), (Role.Stealth, StealthMaxShare)
+        (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 1 / 8d), (Role.Tank, 1 / 8d), (Role.Attacker, 3 / 8d)
     ];
 
     /// <summary>Owner 2026-11-22: Midgard's party of eight has two healers, two controllers, one tank, one speed and two attackers
-    /// (one caster and one melee); the stealth classes are out of its RvR roster.</summary>
+    /// (one caster and one melee).</summary>
     private static readonly (Role Role, double Share)[] MidgardTargets =
     [
         (Role.Speed, 1 / 8d), (Role.Healer, 2 / 8d), (Role.Control, 2 / 8d), (Role.Tank, 1 / 8d), (Role.Attacker, 2 / 8d)
@@ -191,15 +189,11 @@ internal static class BotCharacterGenerator
         int total = counts.Values.Sum() + 1;
         bool midgard = classIds.Any(id => id is 26 or 28 or 31 or 32);
         (Role Role, double Share)[] targets = midgard ? MidgardTargets : Targets;
-        // Owner 2026-11-22: the Midgard roster has no stealth class; the other realms keep their 5%.
-        double stealthMax = midgard ? 0 : StealthMaxShare;
         // Owner 2026-11-16: the Necromancer, the Bonedancer and the Animist are at most 2% of a realm's roster each; a class
         // already at its share is not rolled, so a small roster has none of them yet.
-        // The stealth classes together are at most 5% (owner 2026-11-16); none is rolled once they are there.
-        int stealthCount = counts.Where(pair => StealthClasses.Contains(pair.Key)).Sum(pair => pair.Value);
-        int[] ids = classIds.Where(id => (!CappedClasses.Contains(id) ||
-            (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total) &&
-            (!StealthClasses.Contains(id) || stealthCount + 1 <= stealthMax * total)).ToArray();
+        // Owner 2026-11-22: the stealth classes take no share in any realm; the roster never rolls one.
+        int[] ids = classIds.Where(id => !StealthClasses.Contains(id) && (!CappedClasses.Contains(id) ||
+            (counts.TryGetValue(id, out int existing) ? existing : 0) + 1 <= CappedClassMaxShare * total)).ToArray();
         int Count(int id) => counts.TryGetValue(id, out int have) ? have : 0;
         double ShareOf(Role role) => targets.First(target => target.Role == role).Share * total;
 

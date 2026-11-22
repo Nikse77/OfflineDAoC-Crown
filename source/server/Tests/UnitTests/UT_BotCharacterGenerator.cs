@@ -113,15 +113,17 @@ public sealed class UT_BotCharacterGenerator
         Dictionary<int, int> before = new(roster);
         Grow(Albion, roster, 100, seed: 2);
         Assert.That(Count(roster, Cleric) - Count(before, Cleric), Is.EqualTo(0));
-        // The 78 Scouts and Infiltrators of that roster are no longer counted as attackers (owner 2026-11-16: stealth classes have a
-        // part of their own), so the attackers lack more and take a larger share of the 100 new bots.
+        // The 78 Scouts and Infiltrators of that roster are not counted as attackers (owner 2026-11-22: the stealth classes take no
+        // share of the roster; the existing ones are still Role.Stealth), so the attackers lack more and take a larger share of the
+        // 100 new bots.
         Assert.That(Count(roster, Friar) - Count(before, Friar), Is.InRange(10, 25));
     }
 
     [Test]
     public void TheFirstNewClericComesWhenTheRosterReachesTheSplit()
     {
-        // The Cleric part is 1/6 of the roster: 224 Clerics are exactly that at 1344 bots, so none is added before.
+        // The Cleric part is 1/6 of the roster: 224 Clerics are exactly that at 1344 bots, so none is added before. The other
+        // gaps can still be larger for a while: the first new Cleric comes a few dozen bots after the split.
         Dictionary<int, int> roster = AlbionToday();
         int added = 0;
         var random = new Random(3);
@@ -133,8 +135,8 @@ public sealed class UT_BotCharacterGenerator
             if (id == Cleric) break;
         }
         int total = roster.Values.Sum();
-        Assert.That(added, Is.InRange(440, 470));
-        Assert.That(total, Is.InRange(1335, 1365));
+        Assert.That(added, Is.InRange(440, 520));
+        Assert.That(total, Is.InRange(1335, 1415));
     }
 
     [TestCase(12, 4242)]
@@ -158,7 +160,7 @@ public sealed class UT_BotCharacterGenerator
     [TestCase(1, 5151)]
     [TestCase(2, 5152)]
     [TestCase(3, 5153)]
-    public void TheStealthClassesTogetherAreAtMostFivePercentAndAreNotAttackers(int realm, int seed)
+    public void TheStealthClassesTakeNoShareOfTheRosterInAnyRealm(int realm, int seed)
     {
         int[] stealth = realm switch { 1 => [3, 9], 2 => [23, 25], _ => [49, 50] };
         int[] pool = realm switch
@@ -173,18 +175,12 @@ public sealed class UT_BotCharacterGenerator
         {
             int id = BotCharacterGenerator.ChooseBalancedClass(pool, roster, random);
             roster[id] = Count(roster, id) + 1;
-            Assert.That(stealth.Sum(s => Count(roster, s)), Is.LessThanOrEqualTo(BotCharacterGenerator.StealthMaxShare * bots + 1e-9),
-                $"after {bots} bots");
+            Assert.That(stealth, Does.Not.Contain(id), $"after {bots} bots");
         }
-        if (realm == 2)
-        {
-            Assert.That(stealth.Sum(s => Count(roster, s)), Is.EqualTo(0), "Midgard has no stealth class in its RvR roster");
-        }
-        else
-        {
-            Assert.That(stealth.Sum(s => Count(roster, s)), Is.GreaterThan(1000 * 0.05 - 1), "they are still made, up to their part");
-        }
-        Assert.That(BotCharacterGenerator.RolesOf(stealth[0]), Is.EqualTo(BotCharacterGenerator.Role.Stealth));
+        Assert.That(stealth.Sum(s => Count(roster, s)), Is.EqualTo(0),
+            "owner 2026-11-22: no stealth class is rolled in any realm");
+        Assert.That(BotCharacterGenerator.RolesOf(stealth[0]), Is.EqualTo(BotCharacterGenerator.Role.Stealth),
+            "the class is still recognized for an existing bot or a manual spawn");
     }
 
     [Test]
@@ -197,7 +193,7 @@ public sealed class UT_BotCharacterGenerator
     }
 
     [Test]
-    public void MidgardAttackersAreHalfMeleeAndHalfCastersAndTheOtherRealmsAreUnchanged()
+    public void MidgardAttackersAreHalfMeleeAndHalfCastersAndTheOtherRealmsKeepTheirShares()
     {
         // Midgard (1,120): one melee and one caster in a party of eight (1/8 each); the classes of each part are equal, the Bonedancer
         // capped at 2%.
@@ -206,17 +202,19 @@ public sealed class UT_BotCharacterGenerator
         Assert.That(Count(midgard, 29) + Count(midgard, 30), Is.EqualTo(140).Within(12), "1/8 casters");
         Assert.That(Count(midgard, 31), Is.EqualTo(70).Within(12), "the Berserker");
         Assert.That(Count(midgard, 32), Is.EqualTo(70).Within(12), "the Savage");
-        // Albion (1,344): the Armsman, the Mercenary and the Reaver about 97 each; the Wizard and the Cabalist about 59 each.
+        // Albion (1,344): the attackers are 3/8 = 504; two thirds melee (the Armsman, the Mercenary and the Reaver about 112 each)
+        // and one third casters (the Wizard and the Cabalist about 71 each; the Necromancer is capped at 2%).
         Dictionary<int, int> albion = Grow(Albion, new Dictionary<int, int>(), 1344, seed: 22);
         foreach (int id in new[] { 2, 11, 19 })
-            Assert.That(Count(albion, id), Is.EqualTo(97).Within(22), $"Albion melee class {id}");
+            Assert.That(Count(albion, id), Is.EqualTo(112).Within(12), $"Albion melee class {id}");
         foreach (int id in new[] { 7, 13 })
-            Assert.That(Count(albion, id), Is.EqualTo(59).Within(18), $"Albion caster class {id}");
-        // Hibernia (1,344): the Blademaster and the Valewalker about 146 each; the Eldritch about 119 (the Animist is capped).
+            Assert.That(Count(albion, id), Is.EqualTo(71).Within(10), $"Albion caster class {id}");
+        // Hibernia (1,344): the Blademaster and the Valewalker about 168 each; the Eldritch takes the rest of the caster third
+        // (about 141; the Animist is capped at 2%).
         Dictionary<int, int> hibernia = Grow(Hibernia, new Dictionary<int, int>(), 1344, seed: 23);
         foreach (int id in new[] { 43, 56 })
-            Assert.That(Count(hibernia, id), Is.EqualTo(146).Within(26), $"Hibernia melee class {id}");
-        Assert.That(Count(hibernia, 40), Is.EqualTo(119).Within(26), "Hibernia Eldritch");
+            Assert.That(Count(hibernia, id), Is.EqualTo(168).Within(15), $"Hibernia melee class {id}");
+        Assert.That(Count(hibernia, 40), Is.EqualTo(141).Within(12), "Hibernia Eldritch");
     }
 
     [Test]
