@@ -8,11 +8,11 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-11-10: sells a level 50 set made for the class of the player, one gold a piece: armour of the best kind the class
-    /// wears, jewelry, a shield and the weapons the class uses, each at quality 100 with the largest bonuses the game counts at level
-    /// 50 spread over the whole set (<see cref="QuartermasterPlan"/>). A weapon is chosen by kind (slash, thrust...): two of the kind
-    /// at different speeds. The pieces cannot be traded or put on the Realm Exchange; they can be sold to a merchant. Only a player
-    /// buys here: gamebots and companions never talk to it. Owner 2026-11-10: a player of any level may buy; the items are level 50
-    /// and the server does not hold a lower level back from wearing them.
+    /// wears and jewelry, each at quality 100 with the largest bonuses the game counts at level 50 spread over the whole set
+    /// (<see cref="QuartermasterPlan"/>). Owner 2026-11-22: weapons and shields are no longer sold here; the Bounty Armsmaster
+    /// supplies arms. The pieces cannot be traded or put on the Realm Exchange; they can be sold to a merchant. Only a player
+    /// buys here: gamebots and companions never talk to it. A player of any level may buy; the items are level 50 and the server
+    /// does not hold a lower level back from wearing them.
     /// </summary>
     public class RealmQuartermaster : GameNPC
     {
@@ -39,11 +39,6 @@ namespace DOL.GS
             (int)eObjectType.Studded, (int)eObjectType.Leather, (int)eObjectType.Cloth,
         ];
 
-        // Where weapons stand: one hand, both hands (also staffs and instruments), distance; the shield has the left hand.
-        private const int OneHandItemType = 10;
-        private static readonly int[] WeaponItemTypes = [OneHandItemType, 12, 13];
-        private const int LeftHandItemType = 11;
-
         /// <summary>One piece of a set, ready to be given.</summary>
         private sealed record Entry(string Group, string Label, DbItemUnique Item);
 
@@ -53,12 +48,9 @@ namespace DOL.GS
                 return false;
 
             TurnTo(player, 500);
-            string kinds = string.Join(", ", BuildSet(player).Where(entry => entry.Group != "armor" && entry.Group != "jewelry" &&
-                entry.Group != "shield").Select(entry => entry.Group).Distinct().Select(kind => $"[{kind}]"));
             Say(player, $"A full set for a {player.CharacterClass.Name}, made to the best this world allows, one gold a piece.\n\n" +
-                        "[armor] - six pieces\n[jewelry] - eight pieces\n[shield]\n" +
-                        (kinds.Length > 0 ? $"Weapons, at different speeds (one-hand weapons at three): {kinds}\n" : string.Empty) +
-                        "[everything] - armor, jewelry, shield and every weapon above\n\n" +
+                        "[armor] - six pieces\n[jewelry] - eight pieces\n" +
+                        "[everything] - armor and jewelry\n\n" +
                         "Or one piece: head, hands, feet, torso, legs, arms, jewel, neck, cloak, belt, left bracer, right bracer, left ring, right ring.\n" +
                         "They cannot be traded; a merchant will buy them back.");
             return true;
@@ -118,8 +110,8 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// The whole set of a player. The bonuses are spread over the pieces of armour and jewelry; the shield, weapons and
-        /// instruments carry only their own skill. Pieces for which no model exists are left out and the bonuses go to the others.
+        /// The whole set of a player: the 14 pieces of armour and jewelry share all the bonuses; no shield or weapon is sold here.
+        /// Pieces for which no model exists are left out and the bonuses go to the others.
         /// </summary>
         private static List<Entry> BuildSet(GamePlayer player)
         {
@@ -131,79 +123,11 @@ namespace DOL.GS
                     models.Add((piece.Armor ? "armor" : "jewelry", piece.Label, model));
             }
 
-            DbItemTemplate shield = Best(Candidates(player, LeftHandItemType, (int)eObjectType.Shield));
-            if (shield != null)
-                models.Add(("shield", "shield", shield));
-
-            // Weapons by kind: two of the kind at the fastest and the slowest speed there is, each the best of its speed.
-            var weapons = new List<(string Group, string Label, DbItemTemplate Model, int Place)>();
-            foreach (int itemType in WeaponItemTypes)
-            {
-                foreach (IGrouping<int, DbItemTemplate> kind in Candidates(player, itemType, null)
-                             .Where(template => template.Object_Type is >= (int)eObjectType._FirstWeapon and <= (int)eObjectType._LastWeapon ||
-                                                template.Object_Type == (int)eObjectType.Instrument)
-                             .GroupBy(template => template.Object_Type))
-                {
-                    string name = KindName((eObjectType)kind.Key);
-                    List<DbItemTemplate> bySpeed = kind.GroupBy(template => template.SPD_ABS)
-                        .OrderBy(group => group.Key)
-                        .Select(group => group.OrderByDescending(template => template.DPS_AF).First())
-                        .ToList();
-                    DbItemTemplate fast = bySpeed.First();
-                    DbItemTemplate slow = bySpeed.Last();
-                    if (kind.Key == (int)eObjectType.Instrument)
-                    {
-                        // The kind of instrument is in DPS_AF (1 drum, 2 lute, 3 flute, 4 harp); every class that plays may use any.
-                        foreach (IGrouping<int, DbItemTemplate> instrument in kind.GroupBy(template => template.DPS_AF).OrderBy(group => group.Key))
-                        {
-                            string instrumentName = instrument.Key switch { 1 => "drum", 2 => "lute", 3 => "flute", _ => "harp" };
-                            weapons.Add((instrumentName, instrumentName, instrument.OrderBy(template => template.Name).First(), 2));
-                            }
-                    }
-                    else
-                    {
-                        weapons.Add((name, name + " fast", fast, 0));
-                        // Owner 2026-11-15: a one-hand weapon also comes at a middle speed.
-                        if (itemType == OneHandItemType && MiddleSpeed(bySpeed) is { } middle)
-                            weapons.Add((name, name + " medium", middle, 1));
-                        if (slow != fast)
-                            weapons.Add((name, name + " slow", slow, 1));
-                    }
-                }
-            }
-
-            // Owner 2026-11-10: a class that fights with two weapons also gets, for each kind, two left-hand weapons (fast and slow).
-            if (player.CharacterClass.CanUseLefthandedWeapon)
-            {
-                foreach (IGrouping<int, DbItemTemplate> kind in Candidates(player, LeftHandItemType, null)
-                             .Where(template => template.Object_Type is >= (int)eObjectType._FirstWeapon and <= (int)eObjectType._LastWeapon)
-                             .GroupBy(template => template.Object_Type))
-                {
-                    string name = KindName((eObjectType)kind.Key);
-                    List<DbItemTemplate> bySpeed = kind.GroupBy(template => template.SPD_ABS)
-                        .OrderBy(group => group.Key)
-                        .Select(group => group.OrderByDescending(template => template.DPS_AF).First())
-                        .ToList();
-                    weapons.Add((name, name + " left fast", bySpeed.First(), 0));
-                    if (MiddleSpeed(bySpeed) is { } middle)
-                        weapons.Add((name, name + " left medium", middle, 1));
-                    if (bySpeed.Last() != bySpeed.First())
-                        weapons.Add((name, name + " left slow", bySpeed.Last(), 1));
-                }
-            }
-
-            // Owner 2026-11-10: a player wears either the weapons and shield or an instrument, so none of them can hold a bonus the
-            // set depends on: the 14 pieces of armour and jewelry hold all of it. The weapons carry only the skill of their kind.
             ICharacterClass cls = player.CharacterClass;
-            var fixedModels = models.Where(entry => entry.Group is "armor" or "jewelry").ToList();
-            QuartermasterPlan.Line[][] plan = PlanFor(cls, fixedModels.Count);
+            QuartermasterPlan.Line[][] plan = PlanFor(cls, models.Count);
             var set = new List<Entry>();
-            for (int i = 0; i < fixedModels.Count; i++)
-                set.Add(new Entry(fixedModels[i].Group, fixedModels[i].Label, Make(fixedModels[i].Model, plan[i])));
-            foreach (var entry in models.Where(entry => entry.Group == "shield"))
-                set.Add(new Entry(entry.Group, entry.Label, Make(entry.Model, [])));
-            foreach ((string group, string label, DbItemTemplate model, int place) in weapons)
-                set.Add(new Entry(group, label, Make(model, WeaponLines(cls, model))));
+            for (int i = 0; i < models.Count; i++)
+                set.Add(new Entry(models[i].Group, models[i].Label, Make(models[i].Model, plan[i])));
             return set;
         }
 
@@ -238,19 +162,6 @@ namespace DOL.GS
             }
             return lines;
         }
-
-        private static string KindName(eObjectType kind) => kind switch
-        {
-            eObjectType.SlashingWeapon => "slash",
-            eObjectType.ThrustWeapon => "thrust",
-            eObjectType.CrushingWeapon => "crush",
-            eObjectType.TwoHandedWeapon => "two-handed",
-            eObjectType.PolearmWeapon => "polearm",
-            eObjectType.Flexible => "flexible",
-            eObjectType.Longbow => "longbow",
-            eObjectType.Fired => "shortbow",
-            _ => kind.ToString().ToLowerInvariant(),
-        };
 
         /// <summary>Whether the class has a power pool: it has a stat of power, or it is a caster whose power has none (the Vampiir).</summary>
         public static bool UsesPower(ICharacterClass cls) => cls.ManaStat != eStat.UNDEFINED || cls.ClassType != eClassType.PureTank;

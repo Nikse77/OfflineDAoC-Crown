@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-11-15: a one-hand weapon of the Realm Quartermaster also comes at a middle speed.</summary>
+    /// <summary>Owner 2026-11-15: the middle-speed selector kept from the Quartermaster's former one-hand weapon stock.</summary>
     [TestFixture]
     public class UT_QuartermasterMiddleSpeed
     {
