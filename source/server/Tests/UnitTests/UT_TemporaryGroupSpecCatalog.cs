@@ -51,7 +51,8 @@ namespace DOL.GS.Tests
             Assert.That(Labels(eCharacterClass.Friar), Is.EqualTo(new[] { Specs.Enhancement, "Rebirth", Specs.Staff }));
             // The Healer has a single build now (owner 2026-11-21); it keeps its hand-named option, so /spawn healer augmentation still works.
             Assert.That(Labels(eCharacterClass.Healer), Is.EqualTo(new[] { Specs.Augmentation }));
-            Assert.That(Labels(eCharacterClass.Shaman), Is.EqualTo(new[] { Specs.Augmentation, Specs.Mending, Specs.Subterranean }));
+            // The Shaman has a single build now (owner 2026-11-22: the Controller build), so it offers no options.
+            Assert.That(Labels(eCharacterClass.Shaman), Is.Empty);
             Assert.That(Labels(eCharacterClass.Druid), Is.EqualTo(new[] { Specs.Nurture, Specs.Regrowth }));
             Assert.That(Labels(eCharacterClass.Theurgist), Is.EqualTo(new[] { "Abrasion", "Refrigeration", "Vapormancy" }),
                 "the class's own advanced lines, not the trainer's Earth, Cold and Wind Magic");

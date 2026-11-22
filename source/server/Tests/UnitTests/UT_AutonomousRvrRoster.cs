@@ -121,9 +121,10 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer | Role.Mender));
         Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Control), Is.False, "owner 2026-11-22: the Runemaster is an attacker only");
         Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Control), Is.True);
-        // Owner 2026-11-20: they also attack, like the Warrior tanks and attacks.
+        // Owner 2026-11-22: the Runemaster is the caster attacker; the Spiritmaster is a controller only.
         Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Attacker), Is.True);
-        Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Attacker), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control | Role.Caster),
+            "the Spiritmaster fills only the control slot; Caster is its damage type");
         Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Attacker), Is.False, "Albion and Hibernia control stay control only");
         Assert.That(RolesOf(eCharacterClass.Enchanter).HasFlag(Role.Attacker), Is.False);
         Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(Role.Speed), "the Bard is Hibernia's Minstrel: speed only");
@@ -241,8 +242,10 @@ public sealed class UT_AutonomousRvrRoster
     {
         Role[] pool = [SH, SH, A, A, A, A, A, A, A, A, A, S, C, T];
         int[] chosen = Select(M, pool, 7, eRealm.Midgard);
-        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Shaman)), Is.GreaterThanOrEqualTo(1));
-        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Healer) && !pool[index].HasFlag(Role.Shaman)), Is.EqualTo(0));
+        Assert.That(SH.HasFlag(Role.Healer), Is.False, "the Shaman is not a healer");
+        Assert.That(chosen.Count(index => pool[index] == SH), Is.GreaterThanOrEqualTo(1), "a Shaman takes a control place");
+        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Control)), Is.EqualTo(2), "two controllers");
+        Assert.That(chosen.Count(index => pool[index].HasFlag(Role.Healer)), Is.EqualTo(0), "nobody fills the empty healer place");
     }
 
     [Test]

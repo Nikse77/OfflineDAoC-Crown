@@ -14,6 +14,10 @@ public class UT_ShamanSpec
 {
     private const int Budget = 1_494;
 
+    // Owner 2026-11-22: the minimums belonged to the three older builds, kept for the bots already saved with them. New Shamans
+    // take the Controller build and are checked by TheControllerShamanHasOneBuild.
+    private const uint LegacyMinimumAugmentation = 22, LegacyMinimumMending = 33;
+
     private static int Cost(uint level) => (int)(level * (level + 1) / 2) - 1;
 
     private static int Points(BotSpec spec) => spec.SpecLines.Sum(line => Cost(line.SpecCap));
@@ -29,8 +33,8 @@ public class UT_ShamanSpec
         for (int roll = 0; roll < 400; roll++)
         {
             var spec = new ShamanBotSpec(type);
-            Assert.That(Cap(spec, Specs.Augmentation), Is.GreaterThanOrEqualTo(ShamanBotSpec.MinimumAugmentation), $"{spec.SpecType}: Augmentation");
-            Assert.That(Cap(spec, Specs.Mending), Is.GreaterThanOrEqualTo(ShamanBotSpec.MinimumMending), $"{spec.SpecType}: Mending");
+            Assert.That(Cap(spec, Specs.Augmentation), Is.GreaterThanOrEqualTo(LegacyMinimumAugmentation), $"{spec.SpecType}: Augmentation");
+            Assert.That(Cap(spec, Specs.Mending), Is.GreaterThanOrEqualTo(LegacyMinimumMending), $"{spec.SpecType}: Mending");
             Assert.That(Points(spec), Is.LessThanOrEqualTo(Budget), $"{spec.SpecType}: the points spent");
             Assert.That(Points(spec), Is.GreaterThanOrEqualTo(Budget - 20), $"{spec.SpecType}: the budget is used");
         }

@@ -292,12 +292,13 @@ namespace DOL.GS
                 if (Flexible(pool[index])) flexibleAttackers++;
                 if (IsStealth(index)) stealthPicked++;
             }
-            // Owner 2026-11-22: a member fills a place only with a role it has. A tank class (Paladin, Thane, Hero, Champion,
-            // Sluaghbinder) never takes a free control or speed place; the Warrior is the one that can still attack.
+            // Owner 2026-11-22: a tank class (Paladin, Thane, Hero, Champion, Sluaghbinder) never takes a free control or speed
+            // place: while one of those places is missing it is skipped. The other members fill the remaining seats, as before.
             foreach (int index in rest.Where(index => !chosen.Contains(index) && !pool[index].HasFlag(Role.Attacker)))
             {
                 if (chosen.Count >= count) break;
-                if (Missing().Any(role => pool[index].HasFlag(role))) chosen.Add(index);
+                if (pool[index].HasFlag(Role.Tank) && Missing().Any(role => role is Role.Control or Role.Speed)) continue;
+                chosen.Add(index);
             }
             foreach (int index in rest.Where(index => !chosen.Contains(index) && pool[index].HasFlag(Role.Attacker)))
             {
