@@ -28,6 +28,11 @@ public enum eAutonomousPveCompletionMode
 
 public static class AutonomousObjectiveAssignments
 {
+    private static readonly DOL.Logging.Logger Log = DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments));
+    private static readonly LogRateLimiter FallbackLog = new();
+    // Owner 2026-11-22: a per-bot fallback is a handled diagnostic, not a warning, and repeats at most once per window.
+    private const long MatchmakingDiagnosticWindowMilliseconds = 60 * 60_000;
+    private const long BetweenTaskDiagnosticWindowMilliseconds = 10 * 60_000;
     private const long RebalanceIntervalMilliseconds = 60_000;
     // Owner 2026-10-31: a level-50 bot that does RvR stays in its group for 120 to 180 minutes at random (it was 45 to 120),
     // then it may do other things (the between-task services, up to MaximumBetweenTaskDuration) and must find another group.
@@ -330,9 +335,11 @@ public static class AutonomousObjectiveAssignments
                         groupInQueue--;
                         if (isCore) coreInQueue--;
                     }
-                    DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments)).Warn(
-                        $"AUTONOMOUS_GROUP_MATCHMAKING_TIMEOUT bot=\"{bot.Name}\" id={bot.DatabaseID} " +
-                        $"realm={GlobalConstants.RealmToName(bot.Realm)} level={bot.Level} waitedMinutes=20 fallback={fallback}");
+                    if (FallbackLog.Allow($"matchmaking:{bot.DatabaseID}", GameLoop.GameLoopTime,
+                            MatchmakingDiagnosticWindowMilliseconds, out int suppressed))
+                        Log.Info($"AUTONOMOUS_GROUP_MATCHMAKING_TIMEOUT bot=\"{bot.Name}\" id={bot.DatabaseID} " +
+                                 $"realm={GlobalConstants.RealmToName(bot.Realm)} level={bot.Level} waitedMinutes=20 fallback={fallback}" +
+                                 LogRateLimiter.SuppressedSuffix(suppressed));
                     Assign(bot, fallback, bucket.Key, ++_epoch);
                     bot.PersistentRecord.CurrentCampId = string.Empty;
                     bot.PersistentRecord.TargetName = string.Empty;
@@ -775,11 +782,14 @@ public static class AutonomousObjectiveAssignments
     {
         if (!IsBetweenPveTasks(bot)) return;
         if (BetweenTaskServiceExpired(bot))
-            DOL.Logging.LoggerManager.Create(typeof(AutonomousObjectiveAssignments)).Warn(
-                $"AUTONOMOUS_BETWEEN_TASK_TIMEOUT bot=\"{bot.Name}\" id={bot.DatabaseID} level={bot.Level} " +
-                $"region={bot.CurrentRegionID} x={bot.X} y={bot.Y} z={bot.Z} " +
-                $"goal=\"{bot.PersistentRecord.CurrentGoal}\" activity=\"{bot.PersistentRecord.Activity}\" " +
-                $"assignment=\"{bot.PersistentRecord.ObjectiveAssignmentId}\"");
+        {
+            if (FallbackLog.Allow($"between-task:{bot.DatabaseID}", GameLoop.GameLoopTime,
+                    BetweenTaskDiagnosticWindowMilliseconds, out int suppressed))
+                Log.Info($"AUTONOMOUS_BETWEEN_TASK_TIMEOUT bot=\"{bot.Name}\" id={bot.DatabaseID} level={bot.Level} " +
+                         $"region={bot.CurrentRegionID} x={bot.X} y={bot.Y} z={bot.Z} " +
+                         $"goal=\"{bot.PersistentRecord.CurrentGoal}\" activity=\"{bot.PersistentRecord.Activity}\" " +
+                         $"assignment=\"{bot.PersistentRecord.ObjectiveAssignmentId}\"" + LogRateLimiter.SuppressedSuffix(suppressed));
+        }
         bool pveRequired = bot.PersistentRecord.ObjectiveRvrEligibleUtc == PveCompletionRequired;
         Assign(bot, AutonomousBotGoalPolicy.IsConfigured ? AutonomousBotGoalPolicy.Choose(bot.Level) :
             bot.Level >= 50 && !pveRequired ? RollLevelFiftyObjective() : eAutonomousObjectiveKind.SoloPve,

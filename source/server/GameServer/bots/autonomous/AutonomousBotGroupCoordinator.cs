@@ -20,6 +20,9 @@ namespace DOL.GS;
 public static partial class AutonomousBotGroupCoordinator
 {
     private static readonly Logger Log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
+    private static readonly LogRateLimiter DiagnosticLog = new();
+    // Owner 2026-11-22: handled fallbacks log once per group and window, not once per occurrence.
+    private const long GroupDiagnosticWindowMilliseconds = 10 * 60_000;
     public const string MetadataPrefix = "offline-group-v1:";
     // Members must actually reach their own slot. The former 135-unit test
     // declared a pile at the rendezvous center "assembled" even though every
@@ -648,19 +651,21 @@ public static partial class AutonomousBotGroupCoordinator
             if (bot?.Group == null || !TryGetSession(bot.Group, out Session session) || session.Camp?.Id != campId)
                 return;
             SharedCamp rejected = session.Camp;
-            Log.Warn("AUTONOMOUS_GROUP_CAMP_REJECTED " + JsonSerializer.Serialize(new
-            {
-                group = session.Id,
-                bot = bot.Name,
-                camp = rejected.Id,
-                target = rejected.MonsterName,
-                zone = rejected.ZoneName,
-                reason = string.IsNullOrWhiteSpace(reason) ? "Camp route was rejected" : reason,
-                region = bot.CurrentRegionID,
-                x = bot.X,
-                y = bot.Y,
-                z = bot.Z
-            }));
+            if (DiagnosticLog.Allow($"camp-rejected:{session.Id}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
+                Log.Info("AUTONOMOUS_GROUP_CAMP_REJECTED " + JsonSerializer.Serialize(new
+                {
+                    group = session.Id,
+                    bot = bot.Name,
+                    camp = rejected.Id,
+                    target = rejected.MonsterName,
+                    zone = rejected.ZoneName,
+                    reason = string.IsNullOrWhiteSpace(reason) ? "Camp route was rejected" : reason,
+                    region = bot.CurrentRegionID,
+                    x = bot.X,
+                    y = bot.Y,
+                    z = bot.Z,
+                    suppressed = suppressed
+                }));
             session.RejectedDungeonCamps[campId] = GameLoop.GameLoopTime + 30 * 60_000;
             // Feed the shared route quarantine too: one group's rejection only lasted for that
             // group, so other groups kept drawing the same unroutable camp (2,574 rejections
@@ -1725,14 +1730,15 @@ public static partial class AutonomousBotGroupCoordinator
                     }
                 }
             }
-            Log.Warn($"AUTONOMOUS_GROUP_UNREACHABLE_RENDEZVOUS group={session.Id} bot=\"{bot.Name}\" " +
-                     $"id={bot.DatabaseID} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
-                     $"rendezvous={session.RendezvousRegion}:{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} " +
-                     // 2026-11-19: the slot the member is sent to (none: the formation point around the rendezvous), to tell a slot of an earlier
-                     // meeting from one of this regroup.
-                     $"slot={(session.RendezvousSlots.TryGetValue(key, out Vector3 reportedSlot) ? $"{(int)reportedSlot.X},{(int)reportedSlot.Y},{(int)reportedSlot.Z} slotFromRendezvous={(int)Vector3.Distance(reportedSlot, session.Rendezvous)}" : "none")} " +
-                     $"phase=\"{session.Phase}\" disbanding={session.Disbanding} " +
-                     $"reason=\"{reason}\"");
+            if (DiagnosticLog.Allow($"unreachable-rendezvous:{session.Id}:{bot.DatabaseID}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
+                Log.Info($"AUTONOMOUS_GROUP_UNREACHABLE_RENDEZVOUS group={session.Id} bot=\"{bot.Name}\" " +
+                         $"id={bot.DatabaseID} region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
+                         $"rendezvous={session.RendezvousRegion}:{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} " +
+                         // 2026-11-19: the slot the member is sent to (none: the formation point around the rendezvous), to tell a slot of an earlier
+                         // meeting from one of this regroup.
+                         $"slot={(session.RendezvousSlots.TryGetValue(key, out Vector3 reportedSlot) ? $"{(int)reportedSlot.X},{(int)reportedSlot.Y},{(int)reportedSlot.Z} slotFromRendezvous={(int)Vector3.Distance(reportedSlot, session.Rendezvous)}" : "none")} " +
+                         $"phase=\"{session.Phase}\" disbanding={session.Disbanding} " +
+                         $"reason=\"{reason}\"" + LogRateLimiter.SuppressedSuffix(suppressed));
             return true;
         }
     }
@@ -3671,9 +3677,11 @@ public static partial class AutonomousBotGroupCoordinator
                 {
                     session.RendezvousSlots.Clear();
                     // 2026-11-19: 51 failures in 3 hours, a different member each time: the reason says which check refused the slot.
-                    Log.Warn($"AUTONOMOUS_GROUP_RENDEZVOUS_SLOTS_FAILED group={session.Id} region={session.RendezvousRegion} " +
-                             $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
-                             $"reason=\"{failureReason}\" members={roster.Length}; the old slots are dropped");
+                    if (DiagnosticLog.Allow($"rendezvous-slots:{session.Id}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
+                        Log.Info($"AUTONOMOUS_GROUP_RENDEZVOUS_SLOTS_FAILED group={session.Id} region={session.RendezvousRegion} " +
+                                 $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
+                                 $"reason=\"{failureReason}\" members={roster.Length}; the old slots are dropped" +
+                                 LogRateLimiter.SuppressedSuffix(suppressed));
                 }
                 return;
             }

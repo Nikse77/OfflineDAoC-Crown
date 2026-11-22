@@ -1130,13 +1130,15 @@ namespace DOL.GS
             // The state the pet stood in for ten seconds, to tell a pet that cannot walk from one that does not try
             // (2026-11-07: the six hot spots checked on the installed meshes all had a path and a clear line of sight).
             IControlledBrain petBrain = Owner.Brain as IControlledBrain;
-            BotPetStuckRecovery.Log.Warn($"BOT_PET_STUCK_RECOVERY pet=\"{Owner.Name}\" owner=\"{bot.Name}\" region={Owner.CurrentRegionID} " +
+            if (BotPetStuckRecovery.ShouldLog(bot, Owner.Name, now, out int suppressed))
+                BotPetStuckRecovery.Log.Info($"BOT_PET_STUCK_RECOVERY pet=\"{Owner.Name}\" owner=\"{bot.Name}\" region={Owner.CurrentRegionID} " +
                 $"from={(int) from.X},{(int) from.Y},{(int) from.Z} to={(int) landing.X},{(int) landing.Y},{(int) landing.Z} " +
                 $"apart={(int) distance} petSpeed={CurrentSpeed}/{MaxSpeed} ownerMoving={bot.IsMoving} ownerSpeed={bot.CurrentSpeed} " +
                 $"flags={(IsFlagSet(MovementState.Pathfinding) ? "path," : "")}{(IsFlagSet(MovementState.OnPath) ? "onpath," : "")}" +
                 $"{(IsFlagSet(MovementState.Follow) ? "follow," : "")}{(IsFlagSet(MovementState.WalkTo) ? "walkto," : "")} " +
                 $"stunned={Owner.IsStunned} mezzed={Owner.IsMezzed} speedBase={Owner.MaxSpeedBase} ownerCombat={bot.InCombat} combat={Owner.InCombat} attacking={Owner.IsAttacking} target={Owner.TargetObject?.Name ?? "none"} " +
-                $"aggression={petBrain?.AggressionState} walk={petBrain?.WalkState} group={bot.Group != null}");
+                $"aggression={petBrain?.AggressionState} walk={petBrain?.WalkState} group={bot.Group != null}" +
+                LogRateLimiter.SuppressedSuffix(suppressed));
             return true;
         }
 

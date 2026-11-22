@@ -6,6 +6,13 @@ namespace DOL.GS
     public static class BotPetStuckRecovery
     {
         internal static readonly Logger Log = LoggerManager.Create(typeof(BotPetStuckRecovery));
+        private static readonly LogRateLimiter RateLimiter = new();
+        // Owner 2026-11-22: a handled pet recovery logs at most once per pet and window.
+        private const long DiagnosticWindowMilliseconds = 10 * 60_000;
+
+        /// <summary>True when this pet recovery may be logged now; <paramref name="suppressed"/> counts skipped lines.</summary>
+        public static bool ShouldLog(GameBot owner, string petName, long nowTick, out int suppressed) =>
+            RateLimiter.Allow($"pet-stuck:{owner.DatabaseID}:{petName}", nowTick, DiagnosticWindowMilliseconds, out suppressed);
 
         // Only when the pet has fallen well behind; close pets settle normally.
         public const float MinimumDistance = 250f;

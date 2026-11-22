@@ -63,7 +63,9 @@ namespace DOL.GS
                     _defensivePostRetry = now + 30_000 + Math.Abs(bot.DatabaseID % 3000);
                     SetRvrStatus(bot, "Defense interior route retry", keep.Name,
                         "No verified interior post yet; still scanning for attackers outside");
-                    Log.Warn($"RVR_DEFENSE_POST_RETRY bot=\"{bot.Name}\" keep={keep.KeepID} from={current} queries={work.Queries}");
+                    if (DiagnosticLog.Allow($"defense-post:{bot.DatabaseID}:{keep.KeepID}", now, DiagnosticWindowMilliseconds, out int suppressed))
+                        Log.Info($"RVR_DEFENSE_POST_RETRY bot=\"{bot.Name}\" keep={keep.KeepID} from={current} queries={work.Queries}" +
+                                 LogRateLimiter.SuppressedSuffix(suppressed));
                     return true;
                 }
             }

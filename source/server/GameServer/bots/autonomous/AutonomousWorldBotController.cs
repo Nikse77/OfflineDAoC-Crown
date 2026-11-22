@@ -41,6 +41,9 @@ namespace DOL.GS
         private const int RouteStallReplotMilliseconds = 12_000;
         private const int RouteRecoveryAttemptsBeforeNewGoal = AutonomousRouteRecoveryPolicy.MaximumLocalAttempts;
         private static readonly Logger Log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
+        private static readonly LogRateLimiter DiagnosticLog = new();
+        // Owner 2026-11-22: handled pull/defense retries log once per group or bot and window.
+        private const long DiagnosticWindowMilliseconds = 10 * 60_000;
         private static readonly object ZonePointLock = new();
         private static DbZonePoint[] _zonePoints;
         // Keep one bot from repeatedly selecting a transition endpoint that
@@ -3436,8 +3439,12 @@ namespace DOL.GS
                         target.Name, _camp?.ZoneName ?? string.Empty);
                     if (SavageBotCombatPolicy.MustMeleePull(pullClass))
                         Log.Warn($"SAVAGE_MELEE_PULL_TIMEOUT bot={bot.Name} target={target.Name} region={bot.CurrentRegionID} x={bot.X} y={bot.Y} z={bot.Z}");
-                    else
-                        Log.Warn($"AUTONOMOUS_PULL_TIMEOUT bot={bot.Name} class={pullClass} level={bot.Level} target=\"{target.Name}\" " +
+                    else if (DiagnosticLog.Allow(
+                                 _groupDirective?.IsDynamic == true
+                                     ? $"pull-timeout:{_groupDirective.GroupId}"
+                                     : $"pull-timeout:bot:{bot.DatabaseID}",
+                                 nowTick, DiagnosticWindowMilliseconds, out int suppressed))
+                        Log.Info($"AUTONOMOUS_PULL_TIMEOUT bot={bot.Name} class={pullClass} level={bot.Level} target=\"{target.Name}\" " +
                             $"targetLevel={target.Level} distance={distance} casting={bot.IsCasting} " +
                             $"pendingCast={bot.castingComponent?.HasPendingSkillRequests == true} resting={bot.IsRecoveryResting} " +
                             $"manaPercent={bot.ManaPercent} moving={bot.IsMoving} pet={bot.ControlledBrain?.Body?.Name ?? "none"} " +
@@ -3458,7 +3465,7 @@ namespace DOL.GS
                             $"path={(bot.movementComponent as NpcMovementComponent)?.LastPathfindingStatus.ToString() ?? "-"} " +
                             $"mover=\"{(bot.movementComponent is NpcMovementComponent mover ? mover.DescribeRouteState() : "-")}\" " +
                             $"startedAgoMs={nowTick - _savageMeleePullStartedTick} progressAgoMs={nowTick - _savageMeleePullProgressTick} " +
-                            $"retried={_savageMeleePullRetried}");
+                            $"retried={_savageMeleePullRetried}" + LogRateLimiter.SuppressedSuffix(suppressed));
                     if (AbandonCampAfterUnreachablePulls(bot))
                         return true;
                     return noOtherAggro;
