@@ -117,7 +117,7 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(paladin.HasFlag(Role.Tank), Is.True);
         Assert.That(paladin.HasFlag(Role.Healer), Is.False);
         Assert.That(RolesOf(eCharacterClass.Cleric).HasFlag(Role.Healer), Is.True);
-        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Control | Role.Shaman | Role.Caster), "owner 2026-11-22: the Shaman is a controller and a caster only, not a healer and not an attacker");
+        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Control), "owner 2026-11-22: the Shaman is a controller only");
         Assert.That(RolesOf(eCharacterClass.Healer), Is.EqualTo(Role.Healer | Role.Mender));
         Assert.That(RolesOf(eCharacterClass.Runemaster).HasFlag(Role.Control), Is.False, "owner 2026-11-22: the Runemaster is an attacker only");
         Assert.That(RolesOf(eCharacterClass.Spiritmaster).HasFlag(Role.Control), Is.True);
@@ -217,7 +217,7 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     // Owner 2026-11-22: the two healer places of a Midgard party are one Mending Healer and one Aug Healer; the Shaman is a controller only.
-    private const Role M = Role.Healer | Role.Mender, AM = Role.Healer | Role.Mender | Role.AugMender, SH = Role.Control | Role.Shaman | Role.Caster;
+    private const Role M = Role.Healer | Role.Mender, AM = Role.Healer | Role.Mender | Role.AugMender, SH = Role.Control;
 
     [Test]
     public void TheTwoHealerPlacesTakeOneMendingAndOneAugHealer()
@@ -281,8 +281,8 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(RolesOf(eCharacterClass.Valewalker), Is.EqualTo(Role.Attacker | Role.Melee));
         Assert.That(RolesOf(eCharacterClass.Wizard), Is.EqualTo(Role.Attacker | Role.Caster));
         Assert.That(RolesOf(eCharacterClass.Eldritch), Is.EqualTo(Role.Attacker | Role.Caster));
-        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control | Role.Attacker | Role.Caster));
-        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Control | Role.Shaman | Role.Caster));
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control), "owner 2026-11-22: the Spiritmaster is a controller only");
+        Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Control), "owner 2026-11-22: the Shaman is a controller only");
         Assert.That(RolesOf(eCharacterClass.Hunter).HasFlag(Role.Melee) || RolesOf(eCharacterClass.Hunter).HasFlag(Role.Caster), Is.False,
             "the stealth classes are neither: they go alone");
     }

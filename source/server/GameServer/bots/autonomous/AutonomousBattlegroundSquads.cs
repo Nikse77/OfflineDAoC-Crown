@@ -108,9 +108,8 @@ public static class AutonomousBattlegroundSquads
     {
         var squads = new List<int[]>();
         var free = new List<int>(Enumerable.Range(0, positions.Count));
-        // Owner 2026-11-22: the Shaman and the Healer flags are Midgard's; the other realms keep the party of Albion's shape.
-        eRealm realm = roles != null && roles.Any(role => role.HasFlag(AutonomousRvrRoster.Role.Shaman) ||
-            role.HasFlag(AutonomousRvrRoster.Role.Mender))
+        // Owner 2026-11-22: the Mender (Healer) flag is Midgard's; the other realms keep the party of Albion's shape.
+        eRealm realm = roles != null && roles.Any(role => role.HasFlag(AutonomousRvrRoster.Role.Mender))
             ? eRealm.Midgard : eRealm.Albion;
         while (free.Count >= minimum)
         {

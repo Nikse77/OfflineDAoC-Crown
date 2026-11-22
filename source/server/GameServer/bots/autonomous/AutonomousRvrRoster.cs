@@ -14,7 +14,7 @@ namespace DOL.GS
     public static class AutonomousRvrRoster
     {
         [Flags]
-        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64, Mender = 128, Shaman = 256, Melee = 512, Caster = 1024, AugMender = 2048, Stealth = 4096 }
+        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64, Mender = 128, Melee = 512, Caster = 1024, AugMender = 2048, Stealth = 4096 }
 
         public static bool IsSpeedClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Bard or eCharacterClass.Minstrel or eCharacterClass.Skald;
@@ -61,11 +61,9 @@ namespace DOL.GS
             if (IsTankClass(characterClass)) roles |= Role.Tank;
             // Owner 2026-11-16: the Warrior tanks and attacks, so it counts as both.
             if (characterClass == eCharacterClass.Warrior) roles |= Role.Attacker;
-            // Owner 2026-11-22: the Spiritmaster controls and attacks; the Runemaster is an attacker only (it takes the caster attacker
-            // place of a Midgard party). The Shaman is a controller and a caster only: it is not a healer and not an attacker.
-            if (characterClass == eCharacterClass.Spiritmaster) roles |= Role.Attacker;
+            // Owner 2026-11-22: the Spiritmaster and the Shaman are controllers only, never attackers or healers; the Runemaster
+            // is an attacker only.
             if (characterClass == eCharacterClass.Healer) roles |= Role.Mender;
-            if (characterClass == eCharacterClass.Shaman) roles |= Role.Shaman;
             // Whoever has no other role attacks.
             if (roles == Role.None) roles |= Role.Attacker;
             // Owner 2026-11-22: a stealth class (the Minstrel excluded) attacks and can fill one attacker place in a group, last and
@@ -77,7 +75,7 @@ namespace DOL.GS
                 eCharacterClass.Warrior or eCharacterClass.Berserker or eCharacterClass.Savage or eCharacterClass.Blademaster or
                 eCharacterClass.Valewalker) roles |= Role.Melee;
             if (characterClass is eCharacterClass.Wizard or eCharacterClass.Cabalist or eCharacterClass.Necromancer or
-                eCharacterClass.Spiritmaster or eCharacterClass.Runemaster or eCharacterClass.Bonedancer or eCharacterClass.Shaman or
+                eCharacterClass.Runemaster or eCharacterClass.Bonedancer or
                 eCharacterClass.Eldritch or eCharacterClass.Animist) roles |= Role.Caster;
             return roles;
         }
@@ -232,19 +230,9 @@ namespace DOL.GS
             // Owner 2026-11-16: at most one Warrior (a tank that can attack) attacks in a party, besides the one that tanks.
             int flexibleAttackers = 0;
             bool Flexible(Role role) => role.HasFlag(Role.Tank) && role.HasFlag(Role.Attacker);
-            // Owner 2026-11-21: a Shaman attacks only when enough Shamans are left for the healer places of the parties still to form.
-            bool ShamanNeeded(int index)
-            {
-                if (!pool[index].HasFlag(Role.Shaman)) return false;
-                int mendersHere = (leader.HasFlag(Role.Mender) ? 1 : 0) + pool.Count(role => role.HasFlag(Role.Mender));
-                int mendersTaken = (leader.HasFlag(Role.Mender) ? 1 : 0) + chosen.Count(i => pool[i].HasFlag(Role.Mender));
-                int need = Math.Max(0, healerPlaces * (PartiesLeft(pool.Count, count) - 1) - (mendersHere - mendersTaken));
-                int shamansLeft = Enumerable.Range(0, pool.Count).Count(i => pool[i].HasFlag(Role.Shaman) && !chosen.Contains(i));
-                return shamansLeft - 1 < need;
-            }
             bool IsStealth(int index) => pool[index].HasFlag(Role.Stealth);
             int stealthPicked = leader.HasFlag(Role.Stealth) ? 1 : 0;
-            bool MayAttack(int index) => (!Flexible(pool[index]) || flexibleAttackers < MaxFlexibleAttackers) && !ShamanNeeded(index) &&
+            bool MayAttack(int index) => (!Flexible(pool[index]) || flexibleAttackers < MaxFlexibleAttackers) &&
                 !(IsStealth(index) && stealthPicked >= AutonomousRvrFormation.MaxStealthPerGroup);
             // Owner 2026-11-21: the three attacker places of a party are two melee and one caster. The attackers beyond the fixed places
             // (a Spiritmaster that takes the control place is not one) are counted by type; a missing caster, then the missing melee, are
