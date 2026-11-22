@@ -127,10 +127,9 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TheMarginAndTheLongestDetourAreTheOwnersNumbers()
+        public void TheMarginIsTheOwnersNumber()
         {
             Assert.That(AutonomousFrontierBorder.Margin, Is.EqualTo(1_000f));
-            Assert.That(AutonomousFrontierBorder.LongestDetour, Is.EqualTo(1.6f));
         }
 
         [Test]

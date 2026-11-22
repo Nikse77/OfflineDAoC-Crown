@@ -21,15 +21,13 @@ namespace DOL.GS;
 /// The route: the ordinary Detour path is the guide. Its first and last nodes that lie on allowed ground (the margin kept, or inside an
 /// ellipse) are where the route enters and leaves the margin ground; between them Detour is asked for the path with the flagged polygons
 /// left out; the start and the goal join it with ordinary paths. When there is no such path (the guide has fewer than two allowed nodes,
-/// the allowed ground is cut in two, the way is much longer), the ordinary path stays.
+/// the allowed ground is cut in two), the ordinary path stays. Owner 2026-11-22: there is no length cap; a complete margin route is used
+/// even when it is longer than the ordinary one.
 /// </summary>
 public static class AutonomousFrontierBorder
 {
     /// <summary>Owner 2026-11-21: the distance from a big border (from the band of ground within 300 units of it) a party route keeps.</summary>
     public const float Margin = 1000f;
-
-    /// <summary>A route of the margin is used only when it is no longer than this many times the ordinary one.</summary>
-    public const float LongestDetour = 1.6f;
 
     /// <summary>How far from a guide node the allowed ground is looked for.</summary>
     private const float SnapRange = 128f;
@@ -185,7 +183,7 @@ public static class AutonomousFrontierBorder
     /// Replaces the ordinary route held in <paramref name="nodes"/> (the first <paramref name="count"/> nodes, the guide) by the one that
     /// leaves the margin ground out, when there is one; <paramref name="routed"/> is its node count. False, with the nodes untouched, when
     /// the zone is not listed, the guide has fewer than two nodes on allowed ground, Detour finds no complete path of the margin or of the
-    /// legs, the nodes do not fit, or the route is more than <see cref="LongestDetour"/> times as long as the guide.
+    /// legs, or the nodes do not fit.
     /// </summary>
     public static bool TryRoute(IPathfindingMgr nav, Zone zone, Vector3 start, Vector3 target, EDtPolyFlags[] filters,
         WrappedPathfindingNode[] nodes, int count, out int routed)
@@ -226,9 +224,6 @@ public static class AutonomousFrontierBorder
             if (total >= capacity)
                 return false;
             total = LocalPathfindingMgr.MergeCoincidentNodes(joined.AsSpan(0, total), total);
-
-            if (Length(joined, total) > LongestDetour * Math.Max(1f, Length(nodes, count)))
-                return false;
 
             Array.Copy(joined, nodes, total);
             routed = total;
