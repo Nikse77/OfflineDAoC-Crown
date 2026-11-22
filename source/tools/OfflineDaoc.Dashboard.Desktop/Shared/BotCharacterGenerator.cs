@@ -148,8 +148,8 @@ internal static class BotCharacterGenerator
 
     internal static bool IsStealthClass(int classId) => StealthClasses.Contains(classId);
 
-    /// <summary>The stealth bots still to add to a requested batch of this many normal bots to reach the 3% share. The stealth
-    /// already created in the batch count; a batch already at or above the share gets none.</summary>
+    /// <summary>The stealth bots still to add so that a realm with this many normal bots reaches the 3% share. The stealth bots
+    /// already in the realm count; a realm already at or above the share gets none.</summary>
     internal static int StealthToAdd(int normalBots, int stealthBots) =>
         Math.Max(0, (int)Math.Ceiling(normalBots * StealthShare) - stealthBots);
 

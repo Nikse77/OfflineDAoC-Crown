@@ -183,8 +183,8 @@ public sealed class UT_BotCharacterGenerator
             "the class is still recognized for an existing bot or a manual spawn");
     }
 
-    // Owner 2026-11-22: 3% of the requested normal bots, created on top; a request of 100 makes 103. The stealth already
-    // created in the batch count; a batch already at or above the share gets none.
+    // Owner 2026-11-22: 3% of the realm's normal bots, created on top; 100 normal bots make 103 with 3 stealth. The stealth
+    // already in the realm count; a realm already at or above the share gets none.
     [TestCase(100, 0, 3)]
     [TestCase(100, 3, 0)]
     [TestCase(100, 1, 2)]
@@ -196,6 +196,19 @@ public sealed class UT_BotCharacterGenerator
     [TestCase(0, 0, 0)]
     public void TheStealthQuotaIsThreePercentAddedOnTop(int normalBots, int stealthBots, int expected) =>
         Assert.That(BotCharacterGenerator.StealthToAdd(normalBots, stealthBots), Is.EqualTo(expected));
+
+    [Test]
+    public void TenBatchesOfEightDoNotMultiplyTheStealthQuota()
+    {
+        int normalBots = 0, stealthBots = 0;
+        for (int batch = 0; batch < 10; batch++)
+        {
+            normalBots += 8;
+            stealthBots += BotCharacterGenerator.StealthToAdd(normalBots, stealthBots);
+        }
+        Assert.That(normalBots, Is.EqualTo(80));
+        Assert.That(stealthBots, Is.EqualTo(3), "3% of 80 normal bots is 2.4, so 3 stealth, not one per batch");
+    }
 
     [TestCase(1, 3, 9)]
     [TestCase(2, 23, 25)]

@@ -127,10 +127,12 @@ internal sealed class RosterAdmin
         for (int index = 0; index < count; index++)
             Add(BotCharacterGenerator.GenerateBalanced(realm, reserved, allowSluaghbinder, classCounts));
 
-        // Owner 2026-11-22: the stealth classes are 3% of the requested normal bots, created in addition to them; 100 requested
-        // bots make 100 normal bots and 3 stealth. A batch that already holds some stealth counts them.
-        int stealthInBatch = identities.Count(identity => BotCharacterGenerator.IsStealthClass(identity.ClassId));
-        int stealthToAdd = BotCharacterGenerator.StealthToAdd(count, stealthInBatch);
+        // Owner 2026-11-22: the stealth classes are 3% of the realm's normal bots, created in addition to the requested batch;
+        // 100 requested bots on an empty realm make 100 normal bots and 3 stealth. The stealth already in the realm count:
+        // pressing +8 ten times does not multiply the quota.
+        int normalBots = classCounts.Where(pair => !BotCharacterGenerator.IsStealthClass(pair.Key)).Sum(pair => pair.Value);
+        int stealthBots = classCounts.Where(pair => BotCharacterGenerator.IsStealthClass(pair.Key)).Sum(pair => pair.Value);
+        int stealthToAdd = BotCharacterGenerator.StealthToAdd(normalBots, stealthBots);
         for (int index = 0; index < stealthToAdd; index++)
             Add(BotCharacterGenerator.GenerateStealth(realm, reserved, allowSluaghbinder, classCounts));
 
