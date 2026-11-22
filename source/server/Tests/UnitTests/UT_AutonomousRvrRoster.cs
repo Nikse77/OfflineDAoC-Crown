@@ -134,8 +134,8 @@ public sealed class UT_AutonomousRvrRoster
     public void HiberniaIsTreatedLikeAlbion()
     {
         // Owner 2026-11-16: the Druid is the Cleric, the Warden the Friar, the Bard the Minstrel.
-        Assert.That(RolesOf(eCharacterClass.Druid), Is.EqualTo(Role.Healer | Role.Cleric));
-        Assert.That(RolesOf(eCharacterClass.Warden), Is.EqualTo(Role.Healer | Role.Friar));
+        Assert.That(RolesOf(eCharacterClass.Druid), Is.EqualTo(Role.Healer | Role.MainHealer));
+        Assert.That(RolesOf(eCharacterClass.Warden), Is.EqualTo(Role.Healer | Role.SecondHealer));
         Assert.That(RolesOf(eCharacterClass.Bard), Is.EqualTo(RolesOf(eCharacterClass.Minstrel)));
         Assert.That(RolesOf(eCharacterClass.Enchanter).HasFlag(Role.Control), Is.True);
         Assert.That(RolesOf(eCharacterClass.Mentalist).HasFlag(Role.Control), Is.True);
@@ -151,7 +151,7 @@ public sealed class UT_AutonomousRvrRoster
     public void AFriarIsAHealerAndAlbionControlIsTheSorcererAndTheTheurgist()
     {
         // Owner 2026-11-11: the Friar heals (it was an attacker since 2026-10-28). Only a healer: not control, not a tank.
-        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer | Role.Friar));
+        Assert.That(RolesOf(eCharacterClass.Friar), Is.EqualTo(Role.Healer | Role.SecondHealer));
         Assert.That(RolesOf(eCharacterClass.Friar).HasFlag(Role.Attacker), Is.False);
         Assert.That(RolesOf(eCharacterClass.Bonedancer), Is.EqualTo(Role.Attacker | Role.Caster));
         Assert.That(RolesOf(eCharacterClass.Sorcerer).HasFlag(Role.Control), Is.True);
@@ -164,11 +164,13 @@ public sealed class UT_AutonomousRvrRoster
     [Test]
     public void AlbionTanksWithThePaladinAlone()
     {
-        Assert.That(RolesOf(eCharacterClass.Paladin), Is.EqualTo(Role.Tank));
+        Assert.That(RolesOf(eCharacterClass.Paladin), Is.EqualTo(Role.Tank | Role.Melee));
         Assert.That(RolesOf(eCharacterClass.Reaver), Is.EqualTo(Role.Attacker | Role.Melee));
         Assert.That(RolesOf(eCharacterClass.Armsman), Is.EqualTo(Role.Attacker | Role.Melee));
         Assert.That(RolesOf(eCharacterClass.Warrior), Is.EqualTo(Role.Tank | Role.Attacker | Role.Melee), "the Warrior tanks and attacks");
-        Assert.That(RolesOf(eCharacterClass.Hero), Is.EqualTo(Role.Tank));
+        Assert.That(RolesOf(eCharacterClass.Hero), Is.EqualTo(Role.Tank | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Champion), Is.EqualTo(Role.Tank | Role.Melee));
+        Assert.That(RolesOf(eCharacterClass.Thane), Is.EqualTo(Role.Tank | Role.Melee));
     }
 
     [Test]

@@ -12,7 +12,7 @@ public class UT_AlbionHealerPlaces
     private static readonly Role Cleric = RolesOf(eCharacterClass.Cleric);
     private static readonly Role Friar = RolesOf(eCharacterClass.Friar);
 
-    // leaderIsCleric, leaderIsFriar, availableClerics, availableFriars, healerPlaces, slots -> clerics, friars to take
+    // leaderIsMain, leaderIsSecond, availableMain, availableSecond, healerPlaces, slots -> main, second to take
     [TestCase(false, false, 1, 1, 2, 2, 1, 1, TestName = "1. no healer leader: a Cleric and a Friar")]
     [TestCase(false, false, 3, 1, 2, 2, 1, 1, TestName = "1. a Cleric and a Friar even with more Clerics about")]
     [TestCase(false, false, 2, 0, 2, 2, 2, 0, TestName = "2. no Friar: two Clerics")]
@@ -31,15 +31,15 @@ public class UT_AlbionHealerPlaces
     [TestCase(false, false, 1, 1, 1, 1, 1, 0, TestName = "a single healer place: a Cleric first")]
     [TestCase(false, false, 0, 1, 1, 1, 0, 1, TestName = "a single healer place: a Friar when there is no Cleric")]
     [TestCase(false, false, 2, 2, 2, 0, 0, 0, TestName = "no slot left: none")]
-    public void TheHealerPlacesFollowTheOwnersOrder(bool leaderCleric, bool leaderFriar, int clerics, int friars, int places, int slots,
-        int expectedClerics, int expectedFriars) =>
-        Assert.That(AlbionHealerPlan(leaderCleric, leaderFriar, clerics, friars, places, slots), Is.EqualTo((expectedClerics, expectedFriars)));
+    public void TheHealerPlacesFollowTheOwnersOrder(bool leaderMain, bool leaderSecond, int mains, int seconds, int places, int slots,
+        int expectedMain, int expectedSecond) =>
+        Assert.That(RealmHealerPlan(leaderMain, leaderSecond, mains, seconds, places, slots), Is.EqualTo((expectedMain, expectedSecond)));
 
     [Test]
     public void TheClericAndFriarKeepTheHealerRole()
     {
-        Assert.That(Cleric, Is.EqualTo(Role.Healer | Role.Cleric));
-        Assert.That(Friar, Is.EqualTo(Role.Healer | Role.Friar));
+        Assert.That(Cleric, Is.EqualTo(Role.Healer | Role.MainHealer));
+        Assert.That(Friar, Is.EqualTo(Role.Healer | Role.SecondHealer));
     }
 
     [Test]
@@ -48,7 +48,7 @@ public class UT_AlbionHealerPlaces
         Role[] pool = [A, A, Friar, Friar, Cleric, A, A, A];
         int[] picks = Select(A, pool, 7);
         Assert.That(picks, Does.Contain(4), "the Cleric");
-        Assert.That(picks.Count(index => pool[index].HasFlag(Role.Friar)), Is.EqualTo(1), "one Friar, not two");
+        Assert.That(picks.Count(index => pool[index].HasFlag(Role.SecondHealer)), Is.EqualTo(1), "one Friar, not two");
         Assert.That(picks, Has.Length.EqualTo(7));
     }
 
@@ -72,7 +72,7 @@ public class UT_AlbionHealerPlaces
     [Test]
     public void AnotherRealmsPoolIsNotChanged()
     {
-        // Healer classes of the other realms carry no Cleric/Friar marker: the old selection runs.
+        // Healer classes of the other realms carry no Main/Second marker: the old selection runs.
         Role[] pool = [A, Role.Healer, Role.Healer, Role.Speed];
         Assert.That(Select(A, pool, 2), Is.EqualTo(new[] { 1, 2 }));
     }

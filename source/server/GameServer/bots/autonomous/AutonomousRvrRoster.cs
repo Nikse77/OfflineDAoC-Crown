@@ -14,7 +14,7 @@ namespace DOL.GS
     public static class AutonomousRvrRoster
     {
         [Flags]
-        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64, Mender = 128, Melee = 512, Caster = 1024, AugMender = 2048, Stealth = 4096 }
+        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, MainHealer = 32, SecondHealer = 64, Mender = 128, Melee = 512, Caster = 1024, AugMender = 2048, Stealth = 4096 }
 
         public static bool IsSpeedClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Bard or eCharacterClass.Minstrel or eCharacterClass.Skald;
@@ -53,10 +53,10 @@ namespace DOL.GS
             Role roles = Role.None;
             if (IsSpeedClass(characterClass)) roles |= Role.Speed;
             if (IsHealerClass(characterClass)) roles |= Role.Healer;
-            // The two healer classes of Albion and of Hibernia, told apart for the healer places (AlbionHealerPlan). Owner 2026-11-16:
-            // the Druid is the Cleric of Hibernia (the main healer) and the Warden its Friar; the Bard is its Minstrel (speed only).
-            if (characterClass is eCharacterClass.Cleric or eCharacterClass.Druid) roles |= Role.Cleric;
-            if (characterClass is eCharacterClass.Friar or eCharacterClass.Warden) roles |= Role.Friar;
+            // Owner 2026-11-22: the two healer places are a main healer and a second healer (RealmHealerPlan). The Cleric and the
+            // Druid are the main healer; the Friar and the Warden are the second healer. The names are realm-neutral.
+            if (characterClass is eCharacterClass.Cleric or eCharacterClass.Druid) roles |= Role.MainHealer;
+            if (characterClass is eCharacterClass.Friar or eCharacterClass.Warden) roles |= Role.SecondHealer;
             if (IsControlClass(characterClass)) roles |= Role.Control;
             if (IsTankClass(characterClass)) roles |= Role.Tank;
             // Owner 2026-11-16: the Warrior tanks and attacks, so it counts as both.
@@ -73,10 +73,13 @@ namespace DOL.GS
             // classes have neither: they go alone and are not in the pool of a party (AutonomousRvrFormation.IsSoloStealth).
             if (characterClass is eCharacterClass.Armsman or eCharacterClass.Mercenary or eCharacterClass.Reaver or
                 eCharacterClass.Warrior or eCharacterClass.Berserker or eCharacterClass.Savage or eCharacterClass.Blademaster or
-                eCharacterClass.Valewalker) roles |= Role.Melee;
+                eCharacterClass.Valewalker or eCharacterClass.Thane or eCharacterClass.Hero or eCharacterClass.Champion or
+                eCharacterClass.Paladin) roles |= Role.Melee;
             if (characterClass is eCharacterClass.Wizard or eCharacterClass.Cabalist or eCharacterClass.Necromancer or
                 eCharacterClass.Runemaster or eCharacterClass.Bonedancer or eCharacterClass.Spiritmaster or
-                eCharacterClass.Shaman or eCharacterClass.Eldritch or eCharacterClass.Animist) roles |= Role.Caster;
+                eCharacterClass.Shaman or eCharacterClass.Theurgist or eCharacterClass.Sorcerer or
+                eCharacterClass.Enchanter or eCharacterClass.Mentalist or eCharacterClass.Eldritch or
+                eCharacterClass.Animist) roles |= Role.Caster;
             return roles;
         }
 
@@ -107,24 +110,25 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Owner 2026-11-12: how the two healer places of an Albion party are filled. The leader counts. In this order of preference:
-        /// Cleric + Friar, Cleric + Cleric, Friar + Friar, then a single Cleric, then a single Friar (the last two only when no second
-        /// healer can be found). Returns how many Clerics and Friars to take from the pool, in the pool's own order. Pure.
+        /// Owner 2026-11-22: how the two healer places of an Albion or Hibernia party are filled. The leader counts. In this order
+        /// of preference: Main + Second, Main + Main, Second + Second, then a single Main, then a single Second (the last two only
+        /// when no second healer can be found). Returns how many main and second healers to take from the pool, in the pool's own
+        /// order. Pure.
         /// </summary>
-        public static (int Clerics, int Friars) AlbionHealerPlan(bool leaderIsCleric, bool leaderIsFriar,
-            int availableClerics, int availableFriars, int healerPlaces, int slots)
+        public static (int Main, int Second) RealmHealerPlan(bool leaderIsMain, bool leaderIsSecond,
+            int availableMain, int availableSecond, int healerPlaces, int slots)
         {
             if (slots <= 0 || healerPlaces <= 0) return (0, 0);
-            int haveClerics = leaderIsCleric ? 1 : 0, haveFriars = leaderIsFriar ? 1 : 0;
-            (int Clerics, int Friars)[] wanted = healerPlaces >= 2
+            int haveMain = leaderIsMain ? 1 : 0, haveSecond = leaderIsSecond ? 1 : 0;
+            (int Main, int Second)[] wanted = healerPlaces >= 2
                 ? [(1, 1), (2, 0), (0, 2), (1, 0), (0, 1)]
                 : [(1, 0), (0, 1)];
-            foreach ((int clerics, int friars) in wanted)
+            foreach ((int main, int second) in wanted)
             {
-                int takeClerics = clerics - haveClerics, takeFriars = friars - haveFriars;
-                if (takeClerics < 0 || takeFriars < 0 || takeClerics > availableClerics || takeFriars > availableFriars ||
-                    takeClerics + takeFriars > slots) continue;
-                return (takeClerics, takeFriars);
+                int takeMain = main - haveMain, takeSecond = second - haveSecond;
+                if (takeMain < 0 || takeSecond < 0 || takeMain > availableMain || takeSecond > availableSecond ||
+                    takeMain + takeSecond > slots) continue;
+                return (takeMain, takeSecond);
             }
 
             return (0, 0);
@@ -179,12 +183,12 @@ namespace DOL.GS
             int healerSlots = Math.Min(healerPlaces - (leader.HasFlag(Role.Healer) ? 1 : 0), count);
             if (healerSlots > 0)
             {
-                int[] clerics = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.Cleric)).ToArray();
-                int[] friars = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.Friar)).ToArray();
-                (int takeClerics, int takeFriars) = AlbionHealerPlan(leader.HasFlag(Role.Cleric), leader.HasFlag(Role.Friar),
-                    clerics.Length, friars.Length, healerPlaces, healerSlots);
-                chosen.AddRange(clerics.Take(takeClerics));
-                chosen.AddRange(friars.Take(takeFriars));
+                int[] mains = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.MainHealer)).ToArray();
+                int[] seconds = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.SecondHealer)).ToArray();
+                (int takeMain, int takeSecond) = RealmHealerPlan(leader.HasFlag(Role.MainHealer), leader.HasFlag(Role.SecondHealer),
+                    mains.Length, seconds.Length, healerPlaces, healerSlots);
+                chosen.AddRange(mains.Take(takeMain));
+                chosen.AddRange(seconds.Take(takeSecond));
                 int[] augMenders = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.AugMender)).ToArray();
                 int[] menders = Enumerable.Range(0, pool.Count).Where(index => pool[index].HasFlag(Role.Mender)).ToArray();
                 int[] mendingMenders = menders.Where(index => !augMenders.Contains(index)).ToArray();
@@ -317,7 +321,7 @@ namespace DOL.GS
             return $"speed={all.Count(role => role.HasFlag(Role.Speed))} healers={all.Count(role => role.HasFlag(Role.Healer))} " +
                    $"control={all.Count(role => role.HasFlag(Role.Control))} tanks={all.Count(role => role.HasFlag(Role.Tank))} " +
                    $"attackers={all.Count(role => role.HasFlag(Role.Attacker))} stealth={all.Count(role => role.HasFlag(Role.Stealth))} " +
-                   $"clerics={all.Count(role => role.HasFlag(Role.Cleric))} friars={all.Count(role => role.HasFlag(Role.Friar))}";
+                   $"mainHealers={all.Count(role => role.HasFlag(Role.MainHealer))} secondHealers={all.Count(role => role.HasFlag(Role.SecondHealer))}";
         }
     }
 }
