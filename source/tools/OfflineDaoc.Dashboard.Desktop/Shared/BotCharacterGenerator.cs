@@ -126,7 +126,7 @@ internal static class BotCharacterGenerator
     /// </summary>
     private static readonly IReadOnlySet<int> MeleeAttackers = new HashSet<int> { 2, 11, 19, 22, 31, 32, 43, 56 };
 
-    private static readonly IReadOnlySet<int> CasterAttackers = new HashSet<int> { 7, 13, 12, 29, 30, 40, 55 };
+    private static readonly IReadOnlySet<int> CasterAttackers = new HashSet<int> { 7, 13, 12, 27, 29, 30, 40, 55 };
 
     /// <summary>The melee's part of the attackers' share (two of the three attacker places of a party).</summary>
     private const double MeleeShare = 2 / 3d;

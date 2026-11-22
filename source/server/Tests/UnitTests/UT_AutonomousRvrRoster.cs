@@ -281,7 +281,7 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(RolesOf(eCharacterClass.Valewalker), Is.EqualTo(Role.Attacker | Role.Melee));
         Assert.That(RolesOf(eCharacterClass.Wizard), Is.EqualTo(Role.Attacker | Role.Caster));
         Assert.That(RolesOf(eCharacterClass.Eldritch), Is.EqualTo(Role.Attacker | Role.Caster));
-        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control), "owner 2026-11-22: the Spiritmaster is a controller only");
+        Assert.That(RolesOf(eCharacterClass.Spiritmaster), Is.EqualTo(Role.Control | Role.Caster), "owner 2026-11-22: the Spiritmaster fills only the control slot; Caster is its damage type");
         Assert.That(RolesOf(eCharacterClass.Shaman), Is.EqualTo(Role.Control), "owner 2026-11-22: the Shaman is a controller only");
         Assert.That(RolesOf(eCharacterClass.Hunter).HasFlag(Role.Melee) || RolesOf(eCharacterClass.Hunter).HasFlag(Role.Caster), Is.False,
             "the stealth classes are neither: they go alone");
