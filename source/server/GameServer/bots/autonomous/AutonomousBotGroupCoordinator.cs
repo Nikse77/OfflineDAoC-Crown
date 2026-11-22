@@ -2075,16 +2075,14 @@ public static partial class AutonomousBotGroupCoordinator
                     if (target == 0)
                         continue;
                     rolledSize = target;
-                    GameBot[] fighters = compatiblePool.Where(candidate => !AutonomousRvrFormation.IsSoloStealth(
-                        (eCharacterClass)candidate.CharacterClass.ID)).ToArray();
-                    GameBot[] stealthers = compatiblePool.Except(fighters).ToArray();
-                    int fromFighters = Math.Min(target - 1, fighters.Length);
+                    int fromPool = Math.Min(target - 1, compatiblePool.Length);
                     // Owner 2026-10-28: one speed song, two who heal, one who mezzes or roots and one tank when they can be had;
-                    // a party with a place uncovered is still formed (AutonomousRvrRoster).
-                    var poolRoles = fighters.Select(AutonomousRvrRoster.RolesOf).ToArray();
-                    var picked = AutonomousRvrRoster.Select(AutonomousRvrRoster.RolesOf(leader), poolRoles, fromFighters, leader.Realm)
-                        .Select(index => fighters[index]).ToList();
-                    picked.AddRange(stealthers.Take(target - 1 - picked.Count));
+                    // a party with a place uncovered is still formed (AutonomousRvrRoster). Owner 2026-11-22: a stealth class
+                    // (the Minstrel excluded) can fill one attacker place, last and only when no other member can fill it; the
+                    // Select takes at most one.
+                    var poolRoles = compatiblePool.Select(AutonomousRvrRoster.RolesOf).ToArray();
+                    var picked = AutonomousRvrRoster.Select(AutonomousRvrRoster.RolesOf(leader), poolRoles, fromPool, leader.Realm)
+                        .Select(index => compatiblePool[index]).ToList();
                     compatible = picked.ToArray();
                     if (Log.IsInfoEnabled && compatible.Length >= 3)
                         Log.Info($"AUTONOMOUS_RVR_ROSTER realm={GlobalConstants.RealmToName(leader.Realm)} size={compatible.Length + 1} " +

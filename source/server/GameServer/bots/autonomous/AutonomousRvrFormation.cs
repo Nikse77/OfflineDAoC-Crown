@@ -3,8 +3,8 @@ namespace DOL.GS;
 /// <summary>
 /// Owner 2026-10-31, step 2 of the RvR plan for the level-50 bots: they form groups of eight (with the role rules of
 /// AutonomousRvrRoster) whatever they are going to do. A group that cannot be completed starts anyway with six or seven once
-/// somebody has waited for it long enough. The classes that can turn invisible go alone (to ambush) or fill a group last, as
-/// attackers; the Minstrel has the group speed song, so it is a normal group member.
+/// somebody has waited for it long enough. The classes that can turn invisible go alone (to ambush) or fill one attacker place
+/// in a group, last and only when no other member can fill it; the Minstrel has the group speed song, so it is a normal group member.
 /// The wait that lowers the size (owner 2026-10-31): five minutes for a group of seven, ten for six. Owner 2026-11-09: never fewer
 /// than six (it was "any size from two after twenty minutes"); a group that falls below six is dissolved.
 /// </summary>
@@ -14,6 +14,9 @@ public static class AutonomousRvrFormation
     public const int SevenSize = 7;
     public const int SixSize = 6;
     public const int SmallestGroup = 6;
+
+    /// <summary>Owner 2026-11-22: at most one stealth class per group, and only in an attacker place.</summary>
+    public const int MaxStealthPerGroup = 1;
 
     /// <summary>Owner 2026-10-31: the wait after which a group of seven is accepted.</summary>
     public const long SevenWaitMilliseconds = 5 * 60_000;

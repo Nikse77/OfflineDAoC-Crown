@@ -14,7 +14,7 @@ namespace DOL.GS
     public static class AutonomousRvrRoster
     {
         [Flags]
-        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64, Mender = 128, Shaman = 256, Melee = 512, Caster = 1024, AugMender = 2048 }
+        public enum Role { None = 0, Speed = 1, Healer = 2, Control = 4, Tank = 8, Attacker = 16, Cleric = 32, Friar = 64, Mender = 128, Shaman = 256, Melee = 512, Caster = 1024, AugMender = 2048, Stealth = 4096 }
 
         public static bool IsSpeedClass(eCharacterClass characterClass) =>
             characterClass is eCharacterClass.Bard or eCharacterClass.Minstrel or eCharacterClass.Skald;
@@ -68,6 +68,9 @@ namespace DOL.GS
             if (characterClass == eCharacterClass.Shaman) roles |= Role.Shaman;
             // Whoever has no other role attacks.
             if (roles == Role.None) roles |= Role.Attacker;
+            // Owner 2026-11-22: a stealth class (the Minstrel excluded) attacks and can fill one attacker place in a group, last and
+            // only when no other member can fill it (AutonomousRvrFormation.MaxStealthPerGroup, AutonomousRvrRoster.Select).
+            if (AutonomousRvrFormation.IsSoloStealth(characterClass)) roles |= Role.Stealth | Role.Attacker;
             // Owner 2026-11-21: how an attacker fights, for the three attacker places of a party (two melee, one caster). The stealth
             // classes have neither: they go alone and are not in the pool of a party (AutonomousRvrFormation.IsSoloStealth).
             if (characterClass is eCharacterClass.Armsman or eCharacterClass.Mercenary or eCharacterClass.Reaver or
@@ -239,7 +242,10 @@ namespace DOL.GS
                 int shamansLeft = Enumerable.Range(0, pool.Count).Count(i => pool[i].HasFlag(Role.Shaman) && !chosen.Contains(i));
                 return shamansLeft - 1 < need;
             }
-            bool MayAttack(int index) => (!Flexible(pool[index]) || flexibleAttackers < MaxFlexibleAttackers) && !ShamanNeeded(index);
+            bool IsStealth(int index) => pool[index].HasFlag(Role.Stealth);
+            int stealthPicked = leader.HasFlag(Role.Stealth) ? 1 : 0;
+            bool MayAttack(int index) => (!Flexible(pool[index]) || flexibleAttackers < MaxFlexibleAttackers) && !ShamanNeeded(index) &&
+                !(IsStealth(index) && stealthPicked >= AutonomousRvrFormation.MaxStealthPerGroup);
             // Owner 2026-11-21: the three attacker places of a party are two melee and one caster. The attackers beyond the fixed places
             // (a Spiritmaster that takes the control place is not one) are counted by type; a missing caster, then the missing melee, are
             // taken first. The attackers that follow are not of a type already full, and those the parties still to form need (a caster
@@ -279,6 +285,9 @@ namespace DOL.GS
                                         OfType(index, Role.Melee) && Left(Role.Melee) - 1 < partiesLeft - 1;
             int[] attackerOrder = rest.Where(index => pool[index].HasFlag(Role.Attacker)).ToArray();
             attackerOrder = attackerOrder.Where(index => !Reserved(index)).Concat(attackerOrder.Where(Reserved)).ToArray();
+            // Owner 2026-11-22: the stealth classes go after every other attacker, the reserved ones included: only when none is
+            // left can one of them fill the last attacker place.
+            attackerOrder = attackerOrder.Where(index => !IsStealth(index)).Concat(attackerOrder.Where(IsStealth)).ToArray();
             foreach (int index in attackerOrder)
             {
                 if (chosen.Count >= count || attackers >= attackerShare) break;
@@ -289,6 +298,7 @@ namespace DOL.GS
                 if (OfType(index, Role.Caster)) haveCasters++;
                 if (OfType(index, Role.Melee)) haveMelee++;
                 if (Flexible(pool[index])) flexibleAttackers++;
+                if (IsStealth(index)) stealthPicked++;
             }
             foreach (int index in rest.Where(index => !chosen.Contains(index) && !pool[index].HasFlag(Role.Attacker)))
             {
@@ -301,6 +311,7 @@ namespace DOL.GS
                 if (!MayAttack(index)) continue;
                 chosen.Add(index);
                 if (Flexible(pool[index])) flexibleAttackers++;
+                if (IsStealth(index)) stealthPicked++;
             }
             return chosen.ToArray();
         }
@@ -314,7 +325,7 @@ namespace DOL.GS
             Role[] all = members.ToArray();
             return $"speed={all.Count(role => role.HasFlag(Role.Speed))} healers={all.Count(role => role.HasFlag(Role.Healer))} " +
                    $"control={all.Count(role => role.HasFlag(Role.Control))} tanks={all.Count(role => role.HasFlag(Role.Tank))} " +
-                   $"attackers={all.Count(role => role.HasFlag(Role.Attacker))} " +
+                   $"attackers={all.Count(role => role.HasFlag(Role.Attacker))} stealth={all.Count(role => role.HasFlag(Role.Stealth))} " +
                    $"clerics={all.Count(role => role.HasFlag(Role.Cleric))} friars={all.Count(role => role.HasFlag(Role.Friar))}";
         }
     }

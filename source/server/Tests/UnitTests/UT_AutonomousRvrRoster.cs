@@ -321,4 +321,57 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(picks, Has.Length.EqualTo(7));
         Assert.That(picks.Count(index => pool[index] == Mel), Is.EqualTo(3));
     }
+
+    // Owner 2026-11-22: a stealth class (the Minstrel excluded) can fill one attacker place, last and only when no other member
+    // can fill it. The Minstrel is a normal speed member.
+    [Test]
+    public void AStealthClassIsAnAttackerWithTheStealthFlagAndTheMinstrelIsSpeedOnly()
+    {
+        Assert.That(RolesOf(eCharacterClass.Scout), Is.EqualTo(Role.Attacker | Role.Stealth));
+        Assert.That(RolesOf(eCharacterClass.Infiltrator).HasFlag(Role.Stealth), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Shadowblade).HasFlag(Role.Stealth), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Hunter).HasFlag(Role.Stealth), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Nightshade).HasFlag(Role.Stealth), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Ranger).HasFlag(Role.Stealth), Is.True);
+        Assert.That(RolesOf(eCharacterClass.Minstrel), Is.EqualTo(Role.Speed));
+    }
+
+    [Test]
+    public void AtMostOneStealthFillsTheLastAttackerPlace()
+    {
+        Role scout = RolesOf(eCharacterClass.Scout);
+        Role[] pool = [H, H, S, C, C, T, A, scout, scout];
+        int[] picks = Select(M, pool, 7, eRealm.Midgard);
+        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks.Count(index => pool[index].HasFlag(Role.Stealth)), Is.EqualTo(1));
+        Assert.That(picks.Count(index => pool[index] == A), Is.EqualTo(1), "the other attacker comes first");
+    }
+
+    [Test]
+    public void AStealthDoesNotTakeThePlaceOfAnotherAttacker()
+    {
+        Role scout = RolesOf(eCharacterClass.Scout);
+        Role[] pool = [H, H, S, C, C, T, A, A, scout, scout];
+        int[] picks = Select(M, pool, 7, eRealm.Midgard);
+        Assert.That(picks.Count(index => pool[index].HasFlag(Role.Stealth)), Is.EqualTo(0));
+        Assert.That(picks.Count(index => pool[index] == A), Is.EqualTo(2));
+    }
+
+    [Test]
+    public void AStealthLeaderIsTheOnlyStealth()
+    {
+        Role scout = RolesOf(eCharacterClass.Scout);
+        Role[] pool = [H, H, S, C, C, T, A, A, scout];
+        int[] picks = Select(scout, pool, 7, eRealm.Midgard);
+        Assert.That(picks.Count(index => pool[index].HasFlag(Role.Stealth)), Is.EqualTo(0), "the leader is the one stealth");
+        Assert.That(picks.Count(index => pool[index] == A), Is.EqualTo(1));
+    }
+
+    [Test]
+    public void TheSummaryCountsTheStealth()
+    {
+        Role scout = RolesOf(eCharacterClass.Scout);
+        Assert.That(Summary(new[] { scout, RolesOf(eCharacterClass.Healer), RolesOf(eCharacterClass.Healer) }), Does.Contain("stealth=1"));
+        Assert.That(Summary(new[] { RolesOf(eCharacterClass.Minstrel) }), Does.Contain("stealth=0"));
+    }
 }
