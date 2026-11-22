@@ -18,6 +18,13 @@ public static class AutonomousCampCompetition
     private static Dictionary<string, int> _occupancy = new(StringComparer.OrdinalIgnoreCase);
     private static long _nextRefresh;
 
+    /// <summary>
+    /// The camp a bot counts at: its own, or, as a member of a PvE group whose leader has a camp (<paramref name="leaderCamp"/>, null
+    /// for any other bot), the leader's. Pure.
+    /// </summary>
+    public static string CampForCountPve(string ownCamp, string leaderCamp) =>
+        string.IsNullOrEmpty(leaderCamp) ? ownCamp : leaderCamp;
+
     /// <summary>Pure rule: more bots than half the camp's live monsters (two always fit).</summary>
     public static bool Crowded(int bots, int liveMobs) => bots > Math.Max(2, liveMobs / 2);
 
@@ -45,8 +52,15 @@ public static class AutonomousCampCompetition
         var counts = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (GameBot bot in AutonomousBotRegistry.Snapshot())
         {
-            string camp = bot?.PersistentRecord?.CurrentCampId;
-            if (bot is { IsAlive: true } && !string.IsNullOrEmpty(camp))
+            if (bot is not { IsAlive: true })
+                continue;
+            // Owner 2026-11-22: only a PvE group's leader plans the camp (and writes it in its record), so the members of a group
+            // counted for nothing and five groups of eight stood at one camp that was "quiet" by this count: a member of a PvE
+            // group counts at its leader's camp.
+            bool inPveGroup = bot.Group != null && AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.GroupPve);
+            string camp = CampForCountPve(bot.PersistentRecord?.CurrentCampId,
+                inPveGroup ? (bot.Group.LivingLeader as GameBot)?.PersistentRecord?.CurrentCampId : null);
+            if (!string.IsNullOrEmpty(camp))
                 counts[camp] = counts.GetValueOrDefault(camp) + 1;
         }
         lock (Sync)

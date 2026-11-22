@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**PvE camps** (owner 2026-11-22)
+- The camp crowding count counts a PvE group's members at their leader's camp. Only the leader plans a group's camp and had it in its record, so a group of eight counted as one bot and five groups (about 37 bots) stood at one camp of 36 monsters that the count held to be quiet (a camp is crowded above half its monsters). Solo bots and the RvR groups are counted as before.
+
 **World** (owner 2026-11-22)
 - New script `tools/claude-version/true165_mob_import.py` (dry run by default, `--apply`, `--restore`) that adds from the True 1.65 database the fightable PvE monsters our world lacks (582 by the dry run, 38 of them in dungeons: no frontier zone or battleground; reachable on foot), and the ids of the 544 outside dungeons are in a third list of the camp planner (`true165_pve_spawn_ids.txt`), so that the bots use them as camps once the script is applied (the planner makes no camp in a dungeon). Nothing changes in the world until then.
 
