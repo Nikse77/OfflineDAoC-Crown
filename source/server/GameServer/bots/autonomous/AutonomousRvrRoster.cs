@@ -76,7 +76,7 @@ namespace DOL.GS
                 eCharacterClass.Valewalker) roles |= Role.Melee;
             if (characterClass is eCharacterClass.Wizard or eCharacterClass.Cabalist or eCharacterClass.Necromancer or
                 eCharacterClass.Runemaster or eCharacterClass.Bonedancer or eCharacterClass.Spiritmaster or
-                eCharacterClass.Eldritch or eCharacterClass.Animist) roles |= Role.Caster;
+                eCharacterClass.Shaman or eCharacterClass.Eldritch or eCharacterClass.Animist) roles |= Role.Caster;
             return roles;
         }
 
