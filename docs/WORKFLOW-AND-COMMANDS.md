@@ -414,7 +414,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `RVR_BOT_KILLED` | a bot died in RvR: victim, killer and `killerType` (GameBot, GuardFighter, ...), region, zone |
 | `RVR_SIEGE_MARCH` / `RVR_SIEGE_STARTED` / `RVR_KEEP_TAKEN` / `RVR_EVENT_ENDED` | the life of a siege (`mustered=N` = attackers at the border keep when the army marched) |
 | `AUTONOMOUS_RVR_ROSTER` | an RvR group was formed, with its roles |
-| `AUTONOMOUS_GROUP_TASK_ENDED` | a group ended: read its `reason` (an RvR group should end only with "Shared group task expired") |
+| `AUTONOMOUS_GROUP_TASK_ENDED` | a group ended: read its `reason`. An RvR group whose task time is up ends with "Task ended at the border keep": after `AUTONOMOUS_GROUP_DISBAND_STARTED` the leader takes the party to the nearest border keep and it dissolves there (a committed siege delays the end). "Shared group task expired" is the PvE ending |
 | `AUTONOMOUS_GROUP_RVR_EVENT_OVER` | an RvR group left a finished siege and went back to patrol |
 | `RVR_KEEP_ROUTE_FAILED`, `RVR_KEEP_UNREACHABLE` | no route to a keep; the force gives it up for 20 minutes |
 | `RVR_KEEP_TRAVEL_STALL`, `RVR_RALLY_DELAY` | a bot stuck on its way, a rally member with no progress for 8 minutes |
