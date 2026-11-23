@@ -12,6 +12,9 @@ The newest version is first. The history of the original project, up to its rele
 **Player-led support** (owner 2026-11-23)
 - In a player-led group every human player is top priority for a companion or an invited persistent bot: heals, cures, resurrection and tank protection no longer put the creator/inviter first. Between players the one with less health (or the closer corpse or attacker) is chosen. Autonomous RvR groups are unchanged.
 
+**Parthanan farm controller compatibility** (owner 2026-11-23)
+- The three Hibernia database rows that reference `DOL.GS.ParthananFarmController` now load an inert compatibility controller and brain. The startup error is gone, but the Parthanan farm event stays disabled and the parthanan remain normal PvE mobs.
+
 **Orphan unique items** (owner 2026-11-23)
 - At every start, before the world and the bots load, `ItemUnique` rows that no `Inventory` row references are deleted. A full database backup is kept from before the first cleanup; there is no archive table. The deletion and the resulting counts are logged.
 
