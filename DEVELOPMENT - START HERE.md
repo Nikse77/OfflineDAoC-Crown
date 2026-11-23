@@ -1,13 +1,11 @@
 # Developer start
 
-Offline DAoC **0.36**. One source tree builds all three editions.
-The custom Sluaghbinder class is controlled by the server setting
-`classes / enable_sluaghbinder`: on in 0.36b (and by default), off in 0.36.
+Offline DAoC Crown, **0.1** development. Read these first:
 
-Read these first:
 - [AGENTS.md](AGENTS.md): project rules and layout.
-- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how to build, test, deploy and package.
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how to build, test and install into a playable folder.
+- [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md): the day-to-day commands. Section 6 is the installation procedure
+  (`tools/dev-workflow/install.ps1`); section 5.1 the version counters and tags.
 - [docs/LLM-QUICKSTART.md](docs/LLM-QUICKSTART.md): how to customize with your own AI assistant.
 
-Work in a copy of your playable folder, keep saves out of commits, and report
-automated tests separately from in-game checks.
+Work in a copy of your playable folder, keep saves out of commits, and report automated tests separately from in-game checks.

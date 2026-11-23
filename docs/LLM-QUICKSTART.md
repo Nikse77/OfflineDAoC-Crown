@@ -17,8 +17,9 @@ don't need the author's permission to fork it.
 > This is my fork of Offline DAoC, a single-player DAoC server with autonomous gamebots and
 > companion bots. Read AGENTS.md and docs/DEVELOPMENT.md first. My source checkout is this folder;
 > my playable game is at [path to playable folder]. Look at the current code before changing it.
-> Don't start the server or replace files in the playable folder without asking me, and back up
-> anything you replace. Protect my account, characters, bots, items, coins and saves. Build and run
+> Don't start the server or replace files in the playable folder without asking me. Follow the
+> project's install procedure (AGENTS.md and docs/WORKFLOW-AND-COMMANDS.md, section 6) instead of
+> copying files by hand. Protect my account, characters, bots, items, coins and saves. Build and run
 > the tests separately, make only the change I ask for, and tell me exactly what changed and how it
 > was verified. The change I want is: [describe it].
 
@@ -38,6 +39,10 @@ don't need the author's permission to fork it.
 
 - **Test on a copy.** Use a copy of your playable folder, or at least back up
   `runtime/data/opendaoc.sqlite3.db` first.
+- **Install with the project's script.** If the checkout has `tools/dev-workflow/install.ps1`, use it as
+  [docs/WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md) section 6 explains: it bumps the build counters, builds and tests, copies
+  with SHA-256 checks, reopens the dashboard, starts the server and pushes. It never copies over a running server. This project keeps
+  no backup copies of `GameServer.dll`/`.pdb` (owner decision); the hash check is the safety net.
 - **Commit only source.** Commit source changes to your fork, not files from your playable folder.
 - **Verify in game.** Say what was tested in game and what was only covered by automated tests.
 - **Keep the licenses and credits** ([THIRD_PARTY.md](../THIRD_PARTY.md)). A pull request to this

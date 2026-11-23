@@ -26,15 +26,17 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   2. **A check or an investigation is read-only.** When asked "controlla i log" / "come sta andando" / "controlla che..." you report
      what you found, the cause and a proposal, and you change nothing until the owner says "fix it". (Changes the owner explicitly
      asked for are made at once.)
-  3. **No backup copies when installing** `GameServer.dll` / `.pdb` ("non servono a niente"). Verify the hash after copying. A change in `source/server/CoreDatabase` (a table column) also needs `CoreDatabase.dll` copied to the same three folders: compare every `*.dll` of `source/server/build/Tests/Release/lib` with the installed one before copying (2026-11-19).
-     Install only in the dedicated folder `playable\` of this project (2026-11-05), never in the old `playable-v0.37c-classic`.
+  3. **No backup copies when installing** `GameServer.dll` / `.pdb` ("non servono a niente"). Verify the hash after copying: `install.ps1`
+     does both. It also copies `CoreBase`/`CoreDatabase`/`CoreServer` when their source changed (the 2026-11-19 rule for a `CoreDatabase`
+     table-column change). Install only in the dedicated folder `playable\` of this project (2026-11-05), never in the old `playable-v0.37c-classic`.
   4. **This project takes nothing more from the original project** (see section 4.4): no merges, no cherry-picks, no world updates.
   5. **Be honest in reports:** say which results are automated tests and which were seen in the game. Say what you did not check.
   6. **Never invent a rule and attribute it to the owner.** If you are unsure whether the owner said something, say so.
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
      running server, deleting, changing the world database).
   8. **"installa"** (2026-11-11; automated 2026-11-23) means: the assistant decides which components changed (`install.ps1 -Detect`),
-     then runs `tools/dev-workflow/install.ps1 -Components server|dashboard|both`. The script bumps the counters and commits the version,
+     then runs `tools/dev-workflow/install.ps1` with `-Components server`, `-Components dashboard` or `-Components both`. The script bumps
+     the counters and commits the version,
      stops the server (closing the dashboard when it is installed), builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
      `runtime/server/lib` and `runtime/server/win-x64` (no backup, hashes checked) plus `CoreBase`/`CoreDatabase`/`CoreServer` when their
      source changed, installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client-only program
@@ -149,11 +151,16 @@ Get-Process OfflineDaoc.Dashboard.Desktop -ErrorAction SilentlyContinue | Select
 Get-NetTCPConnection -State Listen -LocalPort 10300 -ErrorAction SilentlyContinue       # the game port
 ```
 
-```bash
-# Which build is installed? Compare with the last build you made (section 5/6).
-sha256sum "$PLAY/runtime/server/GameServer.dll"
-git log -1 --format="%h %ad %s" --date=format:"%d/%m %H:%M"
+```powershell
+# from the repository root (the folder with AGENTS.md); a full path to the script works too
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Detect
+# The same information without the script (the playable folder defaults to ..\playable):
+(Get-Item "..\playable\runtime\server\GameServer.dll").VersionInfo.ProductVersion
+(Get-Item "..\playable\runtime\dashboard\OfflineDaoc.Dashboard.Desktop.dll").VersionInfo.ProductVersion
 ```
+
+`-Detect` is read-only. It compares the commit inside each installed DLL with `HEAD` and prints `INSTALL` or `up to date` for the server and
+the dashboard (section 6.2 explains how to choose).
 
 A session's first message from the owner usually continues earlier work. If an AI agent has a memory directory, read its index; this
 document is written so that nothing in it is required, but it records rules the owner gave.
@@ -288,36 +295,112 @@ The close creates the annotated tag `v<current base>` at HEAD (the last commit o
 
 ## 6. Install a server build into the game
 
-Preconditions: the change is committed and the working tree is clean. When the owner says "installa", the assistant decides the
-components (`install.ps1 -Detect`) and runs one command from any folder:
+### 6.1 The rule
+
+"installa" is the owner's standing permission for the whole sequence: stop the server, build and test, copy the build, reopen the
+dashboard, start the server and push. It allows nothing else. Without that word (or an explicit request to install), do not start,
+stop or copy a build. The change must be committed and the working tree clean; `install.ps1` refuses to run otherwise.
+
+The owner does **not** choose the components. The assistant decides them from what changed, says which ones, then runs one command.
+
+### 6.2 Decide what to install
+
+Run the read-only detection first, from the repository root:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components server
-powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components dashboard
-powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components both
-# -NoStart leaves the server stopped; -NoPush leaves the branch unpushed
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Detect
 ```
 
-The script implements rule 8 of section 0:
+It prints, for the server and the dashboard: installed version, installed commit, source version, and `INSTALL` or `up to date`.
+Choose with this table:
 
-1. it bumps the counters of the requested components and commits the version (section 5.1);
-2. it stops the server with `stop_server.ps1` (and closes the dashboard when the dashboard is installed);
-3. it builds and tests the server (`Tests/Tests.csproj`), or builds the dashboard and the client-only program;
-4. it copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`, and installs the dashboard
-   (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client (robocopy /MIR);
-5. it checks the product version before copying and the SHA-256 of every copy;
-6. it reopens the dashboard and starts the server with `start_server.ps1` (unless `-NoStart`), then pushes (unless `-NoPush`).
+| What changed since the installed build | Install |
+|---|---|
+| anything under `source/server/` | server |
+| anything under `source/tools/OfflineDaoc.Dashboard.Desktop/` or `.../OfflineDaoc.Dashboard.Client/` (including `Web/app`) | dashboard |
+| `Version.props`, `VERSION`, `VERSION.SERVER`, `VERSION.DASHBOARD` | both |
+| only `docs/`, `CHANGELOG.md`, `tools/dev-workflow/` | nothing: tell the owner, do not install |
+| anything else not copied into `playable\` (for example `source/tools/OfflineDaoc.ProgressImport/`) | nothing |
+| installed commit unknown or not in the history | install that component (conservative) |
 
-It stops at the first failure and says which step failed. A failed build or test keeps the bumped number (owner 2026-11-23: skipped
-numbers are accepted). The target is always the dedicated folder `playable\`. Only `GameServer.dll`/`.pdb` change for a bot/AI change;
-when the change also touches `source/server/CoreBase`, `CoreDatabase` or `CoreServer`, the script copies those DLLs (and their PDBs)
-to the same folders too.
+A server-only install does not touch the dashboard and does not need it closed; the dashboard stays open (or is started if it was
+closed) to start the server. A dashboard install also installs the web files and the client-only program (they share the dashboard
+version).
 
-- The dashboard/web/client share the dashboard counter (section 5.1); the web `app` folder is copied with the dashboard and needs no restart
-  beyond the dashboard's own.
-- If the script cannot do something (a dialog needs a person, the dashboard will not close, a copy is denied), it says so and stops; it never
-  kills a process or copies over a running install.
-- The report to the owner includes the commit, the versions, the hashes and the PIDs, and what to look for in the log (section 11).
+### 6.3 Run it
+
+From the repository root (or give the full path to the script):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components server
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components both
+```
+
+- `-NoStart` — install and push but leave the server stopped (the owner said "non avviare").
+- `-NoPush` — do not push (the owner said "non pushare").
+- `-Playable <path>` — only when the playable folder is not the default `..\playable` beside the repository; normally omit it.
+
+**Do not run `version.ps1 bump` before `install.ps1`**: the script bumps the counters itself, and a manual bump would count twice.
+
+### 6.4 What the script does, in this exact order
+
+1. Refuses a dirty working tree (exit 10).
+2. Bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1`, and commits the version change.
+3. Stops the server with `stop_server.ps1` if it is running. For a dashboard install, closes the dashboard (it refuses to close while
+   the server runs, so the server is stopped first).
+4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build`. Dashboard: builds the dashboard and
+   `OfflineDaoc.Dashboard.Client`.
+5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.
+6. Copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. It also copies `CoreBase.dll`,
+   `CoreDatabase.dll` or `CoreServer.dll` (and PDBs) when the source under the matching folder changed since the installed build.
+   Dashboard: exe, dll, pdb, deps and runtimeconfig, `System.Data.SQLite.dll`, `runtimes/win-x64` and `win-x86`, `Web/app` to `web`,
+   `START DASHBOARD.cmd`. Client: mirror of `bin/Release/net10.0-windows/win-x64`.
+7. Verifies SHA-256 of every copy and stops on a mismatch (exit 15).
+8. Starts the dashboard if it is closed and waits for its window; starts the server with `start_server.ps1` unless `-NoStart`.
+9. When the server is installed, waits for `server-build.json` to report the new server version; then pushes `main` unless `-NoPush`.
+
+No backups are made (owner decision). The hash check is the safety net. The script never kills a process and never copies over a
+running server.
+
+### 6.5 If something fails
+
+The script stops at the first failure and exits with one of these codes. Read the last lines before doing anything.
+
+| Code | Meaning | What to do |
+|---|---|---|
+| 10 | dirty working tree | do not reset or clean; commit the change (or ask the owner), then run "installa" again |
+| 11 | a process state or git step failed | read the message; the server may be stopped; do not kill anything |
+| 12 | build failed | fix the code, commit, run "installa" again |
+| 13 | tests failed | same; do not install an untested build |
+| 14 | the built DLL has the wrong product version | do not copy by hand; check `Version.props` and the counters, then rebuild |
+| 15 | copy or hash mismatch | do not start the server; find the locked file or the wrong folder, then ask |
+| 16 | the dashboard did not close or open | close it manually; never kill it |
+| 17 | the server did not start | the build is installed; read `server/logs` and `runtime/logs/server-console.log` (section 11) |
+| 18 | push failed | the installation is valid; report the exact git error; never force-push |
+
+A failed build or test **keeps the bumped number** (owner 2026-11-23: skipped numbers are accepted). Do not revert the version commit
+automatically.
+
+### 6.6 Verify and report
+
+After a successful run:
+
+- `server-build.json` in `runtime/server` reports the new `Version` and `Commit`; the desktop dashboard shows `VERSION ...` and
+  `SERVER ...`; the web `/api/v1/capabilities` has `serverVersion`, `serverCommit`, `serverBuildTime`.
+- `CoreServer` is running once, port 10300 listens, and the dashboard has one process.
+- The log's new errors and warnings are checked against the known ones (section 11): door/navmesh messages and
+  `ParthananFarmController` are known start-up noise, not new.
+- The report to the owner includes: the commit, the versions installed, the SHA-256 of `GameServer.dll`, the PIDs, the test result, the
+  push result, and what was not checked. Automated tests are not an in-game check.
+
+### 6.7 Manual fallback (only when the script cannot do it)
+
+The normal path is always `install.ps1`. If a manual copy is unavoidable, the server and the dashboard are stopped, no backup is made,
+`GameServer.dll`/`.pdb` come from `source/server/build/Tests/Release/lib` (not `bin/`), the three folders are
+`runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`, the SHA-256 of all four copies must be identical, and the
+dashboard files come from `bin/Release/net10.0-windows` with the dashboard closed. Never leave a half-copied install or a running
+process with a replaced DLL.
 
 ---------------------------------------------------------------------------------------------------
 
@@ -537,10 +620,12 @@ saves and `source/tools/release-world-defaults.json` the default keeps, doors an
 ```bash
 # state
 cd "$REPO" && git status --short && git log --oneline -5
-# build + test
+# build + test (only with the server stopped)
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
-# install (on "installa": stop the server first; build and test only with it stopped)
-R="$PLAY/runtime/server"; for d in $R $R/lib $R/win-x64; do cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb $d/; done
+# install (on "installa"; -Detect is read-only and says what changed)
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Detect
+# then one of: -Components server, -Components dashboard, -Components both
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components server
 # commit (push only on "push" or inside "installa")
 git add <files> && git commit -F - <<'E' ... E
 # logs of the current run

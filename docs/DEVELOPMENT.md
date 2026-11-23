@@ -31,29 +31,52 @@ A playable folder has:
 
 ## Build and test
 
-You need the **.NET 10 SDK** on Windows. The playable download bundles only the runtime.
+You need the **.NET 10 SDK** on Windows. The playable download bundles only the runtime. **Compile and run the tests only with the
+server stopped** (it holds about 6.5 GB; a build started beside it was killed for lack of memory on the 15 GB server PC).
 
 ```bash
+# one-time on a fresh checkout: the build only needs this file to exist
 cp source/server/CoreServer/config/serverconfig.example.xml source/server/CoreServer/config/serverconfig.xml
-dotnet build "source/server/Dawn of Light.sln" -c Release
-dotnet test source/server/Tests/Tests.csproj -c Release
+
+cd source/server
+dotnet build Tests/Tests.csproj -c Release --nologo -v q     # want "Errori: 0"
+dotnet test  Tests/Tests.csproj -c Release --no-build --nologo   # want "Non superati: 0"
 ```
 
-- `serverconfig.xml` is local and ignored by git. The build only needs it to exist.
+- The Tests project builds `GameServer` and the other server projects. The product that gets installed is
+  `source/server/build/Tests/Release/lib/GameServer.dll` (and its `.pdb`). The solution `Dawn of Light.sln` also builds, but the
+  workflow always uses `Tests.csproj` so the installed file and the tested file are the same.
+- At 0.1 development (2026-11-23): **4,632 server tests passed, 0 failed**.
 - The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
-- At 0.1 development (2026-11-16): 4,387 server tests passed, 0 failed. (The original project's 0.37 shipped with 2,790.)
 
-## Deploy a build into a playable folder
+## Install into a playable folder
 
-1. **Stop everything:** the dashboard, the game and the server.
-2. **Back up the files you'll replace.**
-3. **Copy the server build:** `source/server/Release/lib/GameServer.dll` (and its `.pdb`) goes to
-   `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
-4. **Copy the dashboard build** if you changed it: the files from
-   `source/tools/OfflineDaoc.Dashboard.Desktop/bin/Release/net10.0-windows` go to `runtime/dashboard`.
-   The web pages (`Web/app`) are copied to `runtime/dashboard/web`; they need no stop, a page reload shows them. The client-only program
-   (`source/tools/OfflineDaoc.Dashboard.Client`, built with `dotnet build -c Release`) is mirrored from `bin/Release/net10.0-windows/win-x64` to `runtime/dashboard-client`.
-5. **Test in game.** Automated tests are not a substitute for an in-game check.
+The only supported path is `tools/dev-workflow/install.ps1` (owner 2026-11-23). When the owner says **"installa"**, the assistant
+first runs the read-only detection, decides which components changed, then runs the installer from the repository root:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Detect
+# then one of:
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components server
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components both
+```
+
+The script:
+
+1. bumps and commits the version (`VERSION` plus `VERSION.SERVER`/`VERSION.DASHBOARD`; see
+   [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1);
+2. stops the server and closes the dashboard only when the dashboard is installed;
+3. builds and tests the server, or builds the dashboard and the client-only program;
+4. copies with SHA-256 checks (no backup copies: owner decision), including `CoreBase`/`CoreDatabase`/`CoreServer` when their source
+   changed;
+5. reopens the dashboard, starts the server (unless the owner said "non avviare") and pushes (unless "non pushare").
+
+Do **not** run `version.ps1 bump` before `install.ps1`: the script bumps the counters itself. Do not copy `GameServer.dll` over a
+running server. The full procedure, the decision table, the exit codes and the manual fallback are in
+[WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 6.
+
+**Test in game.** Automated tests are not a substitute for an in-game check.
 
 ## Editions and the custom class
 
@@ -69,7 +92,8 @@ dotnet test source/server/Tests/Tests.csproj -c Release
   `patch_bounty_map_client.py`, `patch_quest_marker_range_client.py`, `patch_classic_warmap_client.py`
   and `patch_quest_journal_button_client.py` applied, in that order.
 - **0.36b** uses the Sluaghbinder client `game.dll` (`e1d471bb…`), which relabels the Mauler slot.
-- **The dashboard** reads the same switch and shows VERSION 0.36b or VERSION 0.36.
+- **The dashboard** reads the same switch and shows VERSION 0.36b or VERSION 0.36. (Those were the 0.36 editions; the current version
+  scheme is `0.1.<build counter>`, see [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1.)
 
 ## Releases
 

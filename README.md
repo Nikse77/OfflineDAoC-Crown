@@ -42,8 +42,10 @@ not maintained here.
 
 - **Where to start:** [AGENTS.md](AGENTS.md) (also read by Claude as [CLAUDE.md](CLAUDE.md)) has
   the project rules.
-- **Guides:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers building and testing, and
-  [docs/LLM-QUICKSTART.md](docs/LLM-QUICKSTART.md) covers customizing with your own AI.
+- **Guides:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) covers building, testing and installing, and
+  [docs/LLM-QUICKSTART.md](docs/LLM-QUICKSTART.md) covers customizing with your own AI. The exact installation procedure
+  (`tools/dev-workflow/install.ps1`), the versions and the failure codes are in
+  [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), sections 5.1 and 6.
 - **Where the code is:**
   - `source/server`: the game server and all bot AI.
   - `source/tools`: the dashboard, the progress importer and the release tools.

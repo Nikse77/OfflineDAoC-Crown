@@ -58,11 +58,16 @@ In a playable folder:
   Say in the report which paths a change reaches. If it cannot avoid reaching the RvR, ask first.
 - **Don't start, stop or deploy without permission.**
   - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
-    its first step is stopping the server, and it ends with the start (unless "non avviare") and the push.
+    it covers stopping the server, building and testing, installing, starting (unless "non avviare") and pushing.
+  - The only supported install path is `tools/dev-workflow/install.ps1`: on "installa" run `install.ps1 -Detect` (read-only), decide
+    the components from what changed, then run it with `-Components server`, `-Components dashboard` or `-Components both`. It bumps
+    the counters itself; never run `version.ps1 bump` before it. The exact procedure, decision table and failure codes are in
+    [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), section 6.
   - Compile and run the tests only with the server stopped.
   - Only one server can use port 10300 at a time.
 - **Build and test separately.** Deploy only tested outputs, with no backup copy of `GameServer.dll`/`.pdb` (owner decision):
-  `GameServer.dll` goes to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`.
+  `GameServer.dll` goes to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. `install.ps1` does the copies and the
+  hash check; it also copies `CoreBase`/`CoreDatabase`/`CoreServer` when their source changed.
 - **Client files:**
   - Keep hash guards on any binary patch; never patch an unverified `game.dll`.
   - Private art is added under new IDs; stock models, skins and effects are never edited in place.
@@ -80,6 +85,11 @@ In a playable folder:
 
 ## Useful facts
 
+- **Versions (owner 2026-11-23):** the product version is the base in `VERSION` plus the component's counter in `VERSION.SERVER` or
+  `VERSION.DASHBOARD` (`0.1.<n>`); each installation bumps its component. The assembly version stays `1.0.0.0` because
+  `CoreServer.deps.json` binds it. Closing a version with `version.ps1 increase` or `set -Next X.Y` tags `v<base>` at the last commit of
+  the closed version and resets both counters. The desktop and web dashboards show the dashboard build and the server build (the server
+  writes `server-build.json` at start-up). Full procedure: `docs/WORKFLOW-AND-COMMANDS.md`, sections 5.1 and 6.
 - **Sluaghbinder discontinued (owner 2026-10-30):** no generator, `/spawn` menu, dashboard batch or character
   creation offers it any more, whatever `ENABLE_SLUAGHBINDER` says, and its quest line does not start
   (`SluaghbinderEpicQuestRuntime.Discontinued`). Its trainer and wisp leave the world with
