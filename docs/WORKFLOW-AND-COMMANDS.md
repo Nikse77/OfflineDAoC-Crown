@@ -489,10 +489,16 @@ The owner's own test of it was still to come on 2026-11-05.
 `runtime/data/opendaoc.sqlite3.db` holds the world (spawns, items, spells, keeps, NPCs) **and** the owner's saves (character, bots,
 inventories, economy). It is not in Git and a played copy never leaves the machine.
 
+- **Backups go in `playable/runtime/backups/`.** For a consistent copy use the SQLite backup API, `.backup` or `VACUUM INTO`; if you copy
+  files by hand, stop the server and keep `.db` + `-wal`/`-shm` together. Never put backups in the repository or `runtime/server`.
 - **Changes to the world are made only through scripts** in `tools/claude-version/`, each with a *restore*: look at an existing one
   (`set_top_speed_songs.py`, `add_weapon_reskin_master.py`, `remove_sluaghbinder_npcs.py`) and copy its pattern: refuse to run while
   `CoreServer` is running, write the old values to a small json beside the database (or take a copy), print what it changed, accept `restore`
   and `--db PATH`. Run: `python -I tools/claude-version/<script>.py [restore] [--db <path>]`, with the server **stopped**.
+- **Orphan unique items** are cleaned by the server itself at every start, before the world and the bots load: every `ItemUnique` row
+  that no `Inventory.UTemplate_Id` references is deleted. The only code path to an `ItemUnique` is that inventory relation. Before the
+  first cleanup the owner keeps a full database backup in `runtime/backups/`; there is no archive table. Large cleanups also run
+  `VACUUM` to compact the file.
 - Settings the owner can change live in the dashboard and are stored in `offline_population_settings`, `offline_local_options` and
   `runtime/server/bot-goals.json` (the bot goals per level band; an old value there can override a code default).
 - **Reading** the database while the server runs is fine if you open it read-only:

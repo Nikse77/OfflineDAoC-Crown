@@ -337,6 +337,10 @@ namespace DOL.GS
 					return false;
 
 				//---------------------------------------------------------------
+				// Owner 2026-11-23: remove orphan unique items before the world, the players and the bots load.
+				OrphanItemCleanup.Run();
+
+				//---------------------------------------------------------------
 				//Try to init the RSA key
 				/* No Cryptlib currently
 					if (log.IsInfoEnabled)

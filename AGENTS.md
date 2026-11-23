@@ -40,6 +40,8 @@ In a playable folder:
   - Public packages are built only by the project's release system (not written yet), which must empty every
     saved-progress table (`progress-policy.json`), restore the default world (keeps, doors, relics) and verify it.
     No account ships; automatic account creation is on.
+  - **Database backups go in `playable/runtime/backups/`**, never in the repository or `runtime/server`. For a consistent copy use the
+    SQLite backup API, `.backup` or `VACUUM INTO`; if you copy files by hand, stop the server and keep `.db` + `-wal`/`-shm` together.
   - Never ship DXVK (`d3d9.dll`, `dxvk.conf`) or diagnostics switches.
 - **Keep the owner's gameplay rules.** Preserve these unless the owner asks otherwise:
   - real loot, inventories, coins and equipment upgrades

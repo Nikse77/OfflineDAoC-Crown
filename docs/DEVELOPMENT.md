@@ -127,6 +127,8 @@ The gamebots found guilds on their own (owner 2026-11-04). The code is in `sourc
 
 - **Never commit a played database.** It contains accounts, characters, bot rosters, inventories
   and economy history. Also keep `account.txt`, logs, dumps and backups out of commits.
+- **Database backups** go in `runtime/backups/`, never in the repository. A raw file copy needs the server stopped and its
+  `.db` + `-wal`/`-shm` kept together; the SQLite backup API, `.backup` or `VACUUM INTO` produce a single consistent file.
 - **Review before pushing.** Run `git diff --cached` before every push; `.gitignore` is a safety
   net only.
 - **Local only:** the default setup is for one PC. Don't expose it to the internet as-is.
