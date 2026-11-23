@@ -23,7 +23,8 @@ internal static class ClassSkills
         string Description);
 
     /// <summary>A style of a weapon specialization (<c>Style</c> table).</summary>
-    internal sealed record StyleRow(int StyleId, string Spec, int Level, int Stealth, int OpeningType, int OpeningValue, int Result);
+    internal sealed record StyleRow(int StyleId, string Spec, int Level, int Stealth, int OpeningType, int OpeningValue, int Result,
+        string Name, int Endurance, double Growth, int ToHit, int ToDefense);
 
     /// <summary>The lines the game gives a class: of the lines of one spec and one kind (base or not), those hinted to the class, else those without hint.</summary>
     public static IReadOnlyList<LineRow> LinesOfClass(int classId, IEnumerable<LineRow> specLines)
@@ -131,6 +132,28 @@ internal static class ClassSkills
         return string.Join(" · ", parts);
     }
 
+    /// <summary>
+    /// The data of a weapon style, for the hint of its level: its name and line, endurance, growth, and its bonuses to
+    /// hit and to defense. The tab still shows the styles by when they can be used; the hint carries what the style is.
+    /// </summary>
+    public static string StyleHint(StyleRow style)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(style.Name))
+            parts.Add(style.Name);
+        if (!string.IsNullOrWhiteSpace(style.Spec))
+            parts.Add("(" + style.Spec + ")");
+        if (style.Endurance > 0)
+            parts.Add($"endurance {style.Endurance}");
+        if (style.Growth > 0)
+            parts.Add($"growth {style.Growth.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture)}");
+        if (style.ToHit != 0)
+            parts.Add($"to hit {style.ToHit:+#;-#;0}");
+        if (style.ToDefense != 0)
+            parts.Add($"defense {style.ToDefense:+#;-#;0}");
+        return string.Join(" · ", parts);
+    }
+
     internal sealed record LevelEntry(int Level, string Description);
 
     internal sealed record EffectEntry(string Effect, IReadOnlyList<LevelEntry> Levels);
@@ -138,6 +161,46 @@ internal static class ClassSkills
     internal sealed record LineEntry(string Name, bool IsBase, bool IsStyles, IReadOnlyList<EffectEntry> Effects);
 
     internal sealed record SpecEntry(string Name, IReadOnlyList<LineEntry> Lines);
+
+    /// <summary>A saved bot build, as the bots of a class share it, and how many bots have it.</summary>
+    internal sealed record BuildEntry(string Build, int Bots);
+
+    /// <summary>
+    /// The saved specs handed by the store (the class's level-50 bots), grouped: the same lines at the same levels
+    /// are one build row, with the number of bots that have it. Lines at level 1 are untrained and left out. The list
+    /// is the roster's actual builds, not a template catalogue: a build with no bot of that class is not shown.
+    /// </summary>
+    public static IReadOnlyList<BuildEntry> BuildEntries(IEnumerable<string> serializedSpecs)
+    {
+        var counts = new Dictionary<string, int>(StringComparer.Ordinal);
+        foreach (string serialized in serializedSpecs)
+        {
+            string build = FormatBuild(serialized);
+            if (build.Length == 0) continue;
+            counts[build] = counts.GetValueOrDefault(build) + 1;
+        }
+        return counts
+            .OrderByDescending(pair => pair.Value)
+            .ThenBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
+            .Select(pair => new BuildEntry(pair.Key, pair.Value))
+            .ToList();
+    }
+
+    private static string FormatBuild(string serialized)
+    {
+        var lines = new List<(string Line, int Level)>();
+        foreach (string part in (serialized ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            string[] pair = part.Split('|');
+            if (pair.Length != 2 || !int.TryParse(pair[1], out int level) || level <= 1) continue;
+            string line = pair[0].Trim();
+            if (line.Length > 0) lines.Add((line, level));
+        }
+        return string.Join(" · ", lines
+            .OrderByDescending(item => item.Level)
+            .ThenBy(item => item.Line, StringComparer.OrdinalIgnoreCase)
+            .Select(item => $"{item.Line} {item.Level}"));
+    }
 
     /// <summary>
     /// A line's spells grouped by effect, the effect that comes first at the lowest level first (ties by name), each with its levels in order.
@@ -176,7 +239,7 @@ internal static class ClassSkills
                 entries.Add(new LineEntry("Styles", false, true, ofSpec
                     .GroupBy(StyleEffect)
                     .Select(group => new EffectEntry(group.Key, group.OrderBy(style => style.Level).ThenBy(style => style.StyleId)
-                        .Select(style => new LevelEntry(style.Level, string.Empty)).ToList()))
+                        .Select(style => new LevelEntry(style.Level, StyleHint(style))).ToList()))
                     .OrderBy(entry => entry.Levels[0].Level).ThenBy(entry => entry.Effect, StringComparer.OrdinalIgnoreCase)
                     .ToList()));
             if (entries.Count > 0)

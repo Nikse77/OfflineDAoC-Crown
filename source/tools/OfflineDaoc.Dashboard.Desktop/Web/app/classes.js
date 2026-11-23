@@ -15,6 +15,19 @@ function skillLine(line) {
         el('span', { class: 'lv ' + kind, title: level.description || null }, level.level)))))));
 }
 
+// The builds of the class's bots, from their saved specs: the same lines at the same levels are one row.
+function buildsTable(builds, realm) {
+  if (!builds || builds.length === 0)
+    return el('p', { class: 'note' }, 'No level-50 bot of this class in the roster.');
+  return el('section', { class: 'classbuilds ' + realmClass(realm) },
+    el('h3', null, 'BOT BUILDS · LEVEL 50'),
+    el('table', { class: 'buildtable' },
+      el('thead', null, el('tr', null, el('th', null, 'Build'), el('th', null, 'Bots'))),
+      el('tbody', null, builds.map(build => el('tr', null,
+        el('td', null, build.build),
+        el('td', null, build.bots.toLocaleString()))))));
+}
+
 async function renderClasses() {
   const f = filters('classes', { realm: '', classId: 0 });
   const realms = await call('/classes');
@@ -33,6 +46,7 @@ async function renderClasses() {
     el('span', null, 'Pass the mouse over a level to read the spell.'));
   return el('div', null, head, picker,
     el('h2', null, `${data.name.toUpperCase()} (${data.realm})`),
+    buildsTable(data.builds, data.realm),
     data.specs.length ? [legend, ...data.specs.map(spec => el('section', { class: 'skillspec ' + realmClass(data.realm) },
       el('h3', null, spec.name), spec.lines.map(skillLine)))]
       : el('p', { class: 'note' }, 'This class has no spells.'));

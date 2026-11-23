@@ -117,4 +117,7 @@ internal sealed record SkillLineDto(string Name, bool BaseLine, bool Styles, IRe
 
 internal sealed record SkillSpecDto(string Name, IReadOnlyList<SkillLineDto> Lines);
 
-internal sealed record ClassSkillsDto(int Id, string Name, string Realm, IReadOnlyList<SkillSpecDto> Specs);
+internal sealed record ClassBuildDto(string Build, int Bots);
+
+internal sealed record ClassSkillsDto(int Id, string Name, string Realm, IReadOnlyList<ClassBuildDto> Builds,
+    IReadOnlyList<SkillSpecDto> Specs);

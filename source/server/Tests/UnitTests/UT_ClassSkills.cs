@@ -101,8 +101,9 @@ namespace DOL.UnitTests
             Assert.That(OfflineDaoc.Launcher.BotCharacterGenerator.ClassesOf(9), Is.Empty);
         }
 
-        private static StyleRow Style(int id, string spec, int level, int openingType = 0, int openingValue = 0, int result = 0, int stealth = 0) =>
-            new(id, spec, level, stealth, openingType, openingValue, result);
+        private static StyleRow Style(int id, string spec, int level, int openingType = 0, int openingValue = 0, int result = 0, int stealth = 0,
+            string name = "", int endurance = 0, double growth = 0, int toHit = 0, int toDefense = 0) =>
+            new(id, spec, level, stealth, openingType, openingValue, result, name, endurance, growth, toHit, toDefense);
 
         [TestCase(0, 0, 0, "Anytime")]
         [TestCase(0, 0, 7, "After a style")]
@@ -119,6 +120,26 @@ namespace DOL.UnitTests
         [Test]
         public void AStyleShowsItsStealthButNeitherBonusesNorSpellEffects() =>
             Assert.That(StyleEffect(Style(1, "Slash", 4, 1, 0, 5, 1)), Is.EqualTo("After enemy Evade · from stealth"));
+
+        [Test]
+        public void AStyleHintCarriesItsNameAndSkillData() =>
+            Assert.That(StyleHint(Style(1, "Crush", 6, name: "Maul", endurance: 15, growth: 0.361, toHit: 15, toDefense: -5)),
+                Is.EqualTo("Maul (Crush) · endurance 15 · growth 0.361 · to hit +15 · defense -5"));
+
+        [Test]
+        public void BotsWithTheSameSavedSpecsShareABuildRow()
+        {
+            var entries = BuildEntries([
+                "Crush|44;Slash|1;Thrust|1;Shields|1;Chants|48;Two Handed|36;Parry|16",
+                "Crush|44;Slash|1;Thrust|1;Shields|1;Chants|48;Two Handed|36;Parry|16",
+                "Thrust|39;Shields|42;Chants|50;Parry|6"]);
+
+            Assert.That(entries, Has.Count.EqualTo(2));
+            Assert.That(entries[0].Build, Is.EqualTo("Chants 48 · Crush 44 · Two Handed 36 · Parry 16"));
+            Assert.That(entries[0].Bots, Is.EqualTo(2));
+            Assert.That(entries[1].Build, Is.EqualTo("Chants 50 · Shields 42 · Thrust 39 · Parry 6"));
+            Assert.That(entries[1].Bots, Is.EqualTo(1));
+        }
 
         [Test]
         public void TheStylesOfASpecAreItsWeaponLineWithTheirLevels()

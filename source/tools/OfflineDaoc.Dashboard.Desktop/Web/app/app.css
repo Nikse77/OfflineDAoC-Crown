@@ -115,6 +115,13 @@ pre.details:empty { display: none; }
 .skillspec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 14px 0; overflow: hidden; }
 .skillspec > h3 { margin: 0; padding: 10px 14px; font-size: 13px; letter-spacing: .08em; color: var(--gold2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--gold); }
 .skillspec.alb > h3 { border-left-color: var(--alb); } .skillspec.mid > h3 { border-left-color: var(--mid); } .skillspec.hib > h3 { border-left-color: var(--hib); }
+.classbuilds { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin: 14px 0; overflow: hidden; }
+.classbuilds > h3 { margin: 0; padding: 10px 14px; font-size: 13px; letter-spacing: .08em; color: var(--gold2); border-bottom: 1px solid var(--line); border-left: 4px solid var(--gold); }
+.classbuilds.alb > h3 { border-left-color: var(--alb); } .classbuilds.mid > h3 { border-left-color: var(--mid); } .classbuilds.hib > h3 { border-left-color: var(--hib); }
+.classbuilds .buildtable { width: 100%; border-collapse: collapse; }
+.classbuilds .buildtable th, .classbuilds .buildtable td { padding: 6px 14px; text-align: left; border-bottom: 1px solid var(--line); }
+.classbuilds .buildtable th { color: var(--muted); font-size: 11px; letter-spacing: .06em; font-weight: 600; }
+.classbuilds .buildtable th:last-child, .classbuilds .buildtable td:last-child { text-align: right; width: 80px; }
 .skillline h4 { margin: 0; padding: 7px 14px; font-size: 12px; letter-spacing: .06em; color: var(--gold); background: var(--panel2); border-bottom: 1px solid var(--line); }
 .skillline h4 small { margin-left: 10px; font-size: 11px; font-weight: 400; letter-spacing: 0; color: var(--muted); }
 .skillrow { display: flex; gap: 14px; align-items: center; padding: 6px 14px; border-bottom: 1px solid var(--line); }

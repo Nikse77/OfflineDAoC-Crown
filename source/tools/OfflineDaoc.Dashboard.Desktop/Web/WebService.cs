@@ -276,7 +276,10 @@ internal sealed partial class WebService : IAsyncDisposable
             try
             {
                 var specs = await Task.Run(() => ClassSkillsStore.Read(_install.Database, id));
-                return Json(new ClassSkillsDto(id, found.Value.Name, found.Value.Realm, specs.Select(spec => new SkillSpecDto(spec.Name,
+                var builds = await Task.Run(() => ClassSkillsStore.ReadBuilds(_install.Database, id));
+                return Json(new ClassSkillsDto(id, found.Value.Name, found.Value.Realm,
+                    builds.Select(build => new ClassBuildDto(build.Build, build.Bots)).ToList(),
+                    specs.Select(spec => new SkillSpecDto(spec.Name,
                     spec.Lines.Select(line => new SkillLineDto(line.Name, line.IsBase, line.IsStyles, line.Effects.Select(effect => new SkillEffectDto(effect.Effect,
                         effect.Levels.Select(level => new SkillLevelDto(level.Level, level.Description)).ToList())).ToList())).ToList())).ToList()));
             }

@@ -491,6 +491,14 @@ components:
         id: { type: integer }
         name: { type: string }
         realm: { type: string }
+        builds:
+          type: array
+          description: The level-50 bots' saved specs, grouped; a build with no level-50 bot of the class is not shown
+          items:
+            type: object
+            properties:
+              build: { type: string, example: "Chants 50 · Shields 42 · Thrust 39 · Parry 6" }
+              bots: { type: integer }
         specs:
           type: array
           items:

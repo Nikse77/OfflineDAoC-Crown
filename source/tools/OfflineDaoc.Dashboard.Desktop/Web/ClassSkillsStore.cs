@@ -69,17 +69,41 @@ internal static class ClassSkillsStore
         using (SQLiteCommand command = connection.CreateCommand())
         {
             command.CommandText = "SELECT StyleID, SpecKeyName, SpecLevelRequirement, StealthRequirement, OpeningRequirementType, OpeningRequirementValue, " +
-                                  "AttackResultRequirement FROM Style WHERE ClassId = @class";
+                                  "AttackResultRequirement, Name, EnduranceCost, GrowthRate, BonusToHit, BonusToDefense FROM Style WHERE ClassId = @class";
             command.Parameters.AddWithValue("@class", classId);
             using SQLiteDataReader reader = command.ExecuteReader();
             while (reader.Read())
             {
                 styles.Add(new ClassSkills.StyleRow(reader.GetInt32(0), Text(reader, 1), Int(reader, 2), Int(reader, 3), Int(reader, 4), Int(reader, 5),
-                    Int(reader, 6)));
+                    Int(reader, 6), Text(reader, 7), Int(reader, 8), reader.IsDBNull(9) ? 0 : reader.GetDouble(9), Int(reader, 10), Int(reader, 11)));
             }
         }
 
         return ClassSkills.Build(classId, specs, lines, spells, id => subs.GetValueOrDefault(id), styles);
+    }
+
+    /// <summary>
+    /// The builds of this class's level-50 bots, from their saved specs (<c>SerializedSpecs</c>): the same lines at the
+    /// same levels are one row, with the number of bots that have it. A missing bot table (a clean world) is an empty
+    /// list; a bot below level 50 is still levelling and is not a planned build.
+    /// </summary>
+    public static IReadOnlyList<ClassSkills.BuildEntry> ReadBuilds(string database, int classId)
+    {
+        using SQLiteConnection connection = Sql.OpenReadOnly(database);
+        if (!Sql.TableExists(connection, "offline_world_bots"))
+            return [];
+
+        var serialized = new List<string>();
+        using (SQLiteCommand command = connection.CreateCommand())
+        {
+            command.CommandText = "SELECT SerializedSpecs FROM offline_world_bots " +
+                                  "WHERE ClassId = @class AND IsRetired = 0 AND Level = 50 AND SerializedSpecs <> ''";
+            command.Parameters.AddWithValue("@class", classId);
+            using SQLiteDataReader reader = command.ExecuteReader();
+            while (reader.Read())
+                serialized.Add(Text(reader, 0));
+        }
+        return ClassSkills.BuildEntries(serialized);
     }
 
     private static ClassSkills.SpellRow Spell(string line, int level, SQLiteDataReader reader, int first) =>
