@@ -1,8 +1,10 @@
 ﻿<Project>
     <PropertyGroup>
+        <BuildComponent>server</BuildComponent>
         <BaseIntermediateOutputPath>..\build\GameServer\$(Configuration)\</BaseIntermediateOutputPath>
     </PropertyGroup>
     <Import Project="Sdk.props" Sdk="Microsoft.NET.Sdk" />
+    <Import Project="..\..\..\Version.props" />
     <PropertyGroup>
         <TargetFramework>net10.0</TargetFramework>
         <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
@@ -18,7 +20,6 @@
         <EnableLibraryImportGenerator>true</EnableLibraryImportGenerator>
         <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
         <RegisterForComInterop>false</RegisterForComInterop>
-        <BuildTime>$([System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"))</BuildTime>
         <AssemblyName>GameServer</AssemblyName>
         <AssemblyTitle>OpenDAoC - GameServer</AssemblyTitle>
         <AssemblyDescription>Library containing server side emulating framework</AssemblyDescription>
@@ -40,7 +41,6 @@
         <DebugSymbols>true</DebugSymbols>
     </PropertyGroup>
     <ItemGroup>
-        <AssemblyMetadata Include="BuildTime" Value="$(BuildTime)" />
         <PackageReference Include="discord-webhook-client" Version="4.0.5" />
         <PackageReference Include="Microsoft.AspNetCore.SpaServices.Extensions" Version="10.0.3" />
         <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.0.0" />

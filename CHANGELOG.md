@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Versions and build information** (owner 2026-11-23)
+- The server and dashboard versions are the `0.1` base plus independent build counters (`VERSION.SERVER`, `VERSION.DASHBOARD`); each installation bumps the installed component's counter. The desktop and web dashboards show the dashboard build and the server build (version, commit and build time); the server writes `server-build.json` at start-up. Closing a version creates the `v<base>` tag and resets both counters.
+
 **RvR groups** (owner 2026-11-23)
 - A group forms at once with eight members; with only seven it waits forty-five minutes for an eighth and then forms with seven. Six or fewer never form, and a group that falls below seven is dissolved. The five-minute delay after the server start remains. PvE formation is unchanged.
 - Roles: one speed (maximum one), one or two healers, one controller in Albion and Hibernia (minimum one, maximum one) or one or two in Midgard (minimum one), and two to four attackers and tanks together in Albion and Hibernia (two to three in Midgard). A party that cannot meet the minima is not formed; the selection enforces the maxima. A Warrior counts once as a fighter.

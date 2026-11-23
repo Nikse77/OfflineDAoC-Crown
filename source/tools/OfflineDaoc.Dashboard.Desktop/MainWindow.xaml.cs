@@ -52,7 +52,7 @@ public partial class MainWindow : Window
 
         InitializeComponent();
         Title = "OFFLINE DAoC - CROWN";
-        VersionText.Text = VersionLabel();
+        VersionText.Text = VersionLabel(_install);
 
         SetUpPopulation();
         SetUpGroups();
@@ -151,7 +151,8 @@ public partial class MainWindow : Window
 
     private void SetFooter(string text) => FooterText.Text = text;
 
-    internal static string VersionLabel() => AppVersion.Label;
+    internal static string VersionLabel(Install install) =>
+        $"{AppVersion.Label}\n{ServerBuildInfo.Label(install.ServerDirectory)}";
 
     // Mirrors the server's classes/enable_sluaghbinder property; a missing row means enabled (the "b" edition default).
     /* ---------------- refresh ---------------- */
@@ -183,6 +184,7 @@ public partial class MainWindow : Window
         try
         {
             DashboardSnapshot snapshot = await Task.Run(_reader.ReadDashboard);
+            VersionText.Text = VersionLabel(_install);
             _bots.Clear();
             _bots.AddRange(snapshot.Bots);
             _groups.Clear();

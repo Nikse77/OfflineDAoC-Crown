@@ -533,6 +533,9 @@ components:
         version: { type: string, example: "0.1", description: The dashboard build's product version }
         commit: { type: string, example: "9fe1f73", description: The dashboard build's short source revision }
         buildTime: { type: string, example: "23/11/2026 12:34", description: The dashboard build's local date and time, in the machine's local format }
+        serverVersion: { type: string, example: "0.1", description: The running server build's product version }
+        serverCommit: { type: string, example: "8f495fc", description: The running server build's short source revision }
+        serverBuildTime: { type: string, example: "23/11/2026 14:14", description: The running server build's local date and time }
         readEnabled: { type: boolean }
         actionsEnabled: { type: boolean }
         hasClientPackage: { type: boolean, description: The client-only program can be downloaded }

@@ -5,8 +5,13 @@
     is written in the code.
   -->
   <PropertyGroup>
-    <AppVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</AppVersionText>
-    <Version>$(AppVersionText)</Version>
+    <VersionBase>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</VersionBase>
+    <ServerBuildCounter>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION.SERVER').Trim())</ServerBuildCounter>
+    <DashboardBuildCounter>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION.DASHBOARD').Trim())</DashboardBuildCounter>
+    <BuildCounter Condition="'$(BuildComponent)' == 'server'">$(ServerBuildCounter)</BuildCounter>
+    <BuildCounter Condition="'$(BuildComponent)' == 'dashboard'">$(DashboardBuildCounter)</BuildCounter>
+    <BuildCounter Condition="'$(BuildCounter)' == ''">0</BuildCounter>
+    <Version>$(VersionBase).$(BuildCounter)</Version>
     <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
     <BuildTimeUtc>$([System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"))</BuildTimeUtc>
   </PropertyGroup>

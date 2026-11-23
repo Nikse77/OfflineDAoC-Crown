@@ -470,7 +470,8 @@ function drawStatus(status) {
   document.getElementById('updated').textContent = status.updatedUtc ? 'Picture of ' + new Date(status.updatedUtc).toLocaleTimeString() : 'No picture yet';
   if (typeof drawActionsBar === 'function') drawActionsBar();
   const build = capabilities
-    ? ` · version ${capabilities.version ?? '?'} · commit ${capabilities.commit ?? '?'} · build ${capabilities.buildTime ?? '?'}`
+    ? ` · version ${capabilities.version ?? '?'} · commit ${capabilities.commit ?? '?'} · build ${capabilities.buildTime ?? '?'}` +
+      ` · server ${capabilities.serverVersion ?? '?'} · server commit ${capabilities.serverCommit ?? '?'} · server build ${capabilities.serverBuildTime ?? '?'}`
     : '';
   document.getElementById('footer').textContent = `Offline DAoC web dashboard${build} · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
 }

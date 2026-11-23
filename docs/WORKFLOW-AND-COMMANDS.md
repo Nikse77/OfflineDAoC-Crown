@@ -170,7 +170,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
 | The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
 | The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |
-| The product version | the `VERSION` file at the root (read by `Version.props`; never write a version number in the code) |
+| The product version | the `VERSION` base plus the component build counters in `VERSION.SERVER` and `VERSION.DASHBOARD` (read by `Version.props`); never write a version number in the code |
 | Database helper scripts (world changes) | `tools/claude-version/` |
 | Settings stored in the database | tables `offline_population_settings`, `offline_local_options`; file `runtime/server/bot-goals.json` |
 
@@ -188,7 +188,7 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
 - `origin` = `https://github.com/Nikse77/OfflineDAoC-Crown.git` (this project; private for now).
 - `base` = `https://github.com/shadowofze/OfflineDAoC.git` (the original project this one came from; **read only**: its push address
   is disabled on purpose). Nothing is fetched from it unless the owner asks to look at something.
-- `main` is the working branch. There are no tags. The full history of the original project is part of `main`.
+- `main` is the working branch. A version is closed with `tools/dev-workflow/version.ps1` (it creates `v<base>`); the tag is pushed with the branch. The full history of the original project is part of `main`.
 
 ### 4.2 Commit (one commit per change; push only on "push" or inside "installa")
 
@@ -253,12 +253,41 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
   tests would otherwise share it.
 - The first build after a clean checkout downloads NuGet packages and is slow; later builds take about 40 s, the tests about 25 s.
 
+### 5.1 Version and build counters
+
+The version is the base in `VERSION` plus the component's build counter:
+
+- **server**: `VERSION.SERVER` → `0.1.<server counter>`
+- **dashboard**: `VERSION.DASHBOARD` → `0.1.<dashboard counter>`; the web dashboard and the client-only program share it.
+
+Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component server
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component both
+```
+
+`GameServer.dll` writes `server-build.json` at start-up; the desktop dashboard and the web dashboard read it and show the server's version, commit and build time beside their own.
+
+When the owner says to increase or set the version to a different number, close the current base:
+
+```powershell
+# next minor, e.g. 0.1 -> 0.2
+... version.ps1 increase
+# or an explicit new base
+... version.ps1 set -Next 0.3
+```
+
+The close creates the annotated tag `v<current base>` at HEAD (the last commit of the closed version), resets both counters to 0 and writes the new base. Commit the version change, then push the branch and the tag (`git push origin main --tags`).
+
 ---------------------------------------------------------------------------------------------------
 
 ## 6. Install a server build into the game
 
 Preconditions: the change is committed, the build has 0 errors, the tests pass, and **the server is stopped**. When the owner says
-"installa", stopping it (`stop_server.ps1`, section 7) is the first step; the full order is rule 8 of section 0.
+"installa", stopping it (`stop_server.ps1`, section 7) is the first step; the full order is rule 8 of section 0. Before building, bump the
+counter(s) of the component(s) being installed (section 5.1) and commit the version change.
 The target is always the dedicated folder `playable\`.
 
 ```bash
@@ -472,7 +501,7 @@ a proposal, and what you could *not* verify. Do not fix until the owner says to.
 
 ## 13. Releases (not written yet)
 
-There is no release and no release system yet. The first release will be **0.1**. The plan decided on 2026-11-05: the world database is a
+There is no release and no release system yet. The first release will be **0.1**. Versioning and tags are in section 5.1: each installation bumps the component's build counter, and closing a base creates the `v<base>` tag. The plan decided on 2026-11-05: the world database is a
 fixed base (the owner's own game database with his progress removed) kept in the project's Releases, never in Git, plus numbered world SQL
 scripts kept in Git; a ledger table in the database records which scripts were applied; a check proves that the base plus all the scripts
 equals the clean world of a version; the convention for the scripts is in `world/README.md`. `source/tools/OfflineDaoc.ProgressImport/progress-policy.json` lists the tables that hold a player's

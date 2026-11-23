@@ -144,9 +144,13 @@ internal sealed partial class WebService : IAsyncDisposable
 
         RouteGroupBuilder api = app.MapGroup("/api/v1");
 
-        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, AppVersion.Current,
-            AppVersion.Commit, AppVersion.BuildTime, true, ActionsOn(), _picture.Current != null,
-            WebPaging.MaximumPageSize, Directory.Exists(ClientPackageFolder()))));
+        api.MapGet("/capabilities", () =>
+        {
+            ServerBuild server = ServerBuildInfo.Read(_install.ServerDirectory);
+            return Json(new CapabilitiesDto(ContractVersion, AppVersion.Current, AppVersion.Commit, AppVersion.BuildTime,
+                server.Version, server.Commit, server.BuildTime, true, ActionsOn(), _picture.Current != null,
+                WebPaging.MaximumPageSize, Directory.Exists(ClientPackageFolder())));
+        });
 
         // The client-only program as a zip (owner 2026-11-18): read only, nothing secret in it, and as private as the rest of the service.
         api.MapGet("/client-package.zip", async (HttpContext http) =>
