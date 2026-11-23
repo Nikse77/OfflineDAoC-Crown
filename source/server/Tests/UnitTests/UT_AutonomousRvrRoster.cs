@@ -40,14 +40,14 @@ public sealed class UT_AutonomousRvrRoster
     [Test]
     public void AnEightLeavesTheAttackersBeyondItsShareToTheNextParty()
     {
-        // Owner 2026-11-16: attackers are 4 of the 14 free bots, so a party of eight takes its share (the leader and two more) and fills
-        // the rest with support; the fourth stays for the next party.
+        // Owner 2026-11-16: attackers are 4 of the 14 free bots, so a party takes its share (the leader and two more) and fills
+        // the rest with support; the fourth stays for the next party. Owner 2026-11-23: the caps can leave the party at seven.
         Role[] pool = [A, A, A, S | C, H | C, H | C, H, T, C, C, H, H, T];
         int[] picks = Select(A, pool, 7);
-        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks, Has.Length.EqualTo(6));
         Assert.That(picks.Count(index => pool[index] == A) + 1, Is.EqualTo(3), "the leader and two attackers");
-        // Without enough support the party still fills its places with attackers.
-        Assert.That(Select(A, [A, A, A, A, A, A, A, A], 7), Has.Length.EqualTo(7));
+        // With the fighter cap, an all-attacker pool takes at most four fighters, the leader included.
+        Assert.That(Select(A, [A, A, A, A, A, A, A, A], 7), Has.Length.EqualTo(3));
     }
 
     [Test]
@@ -103,11 +103,14 @@ public sealed class UT_AutonomousRvrRoster
     [Test]
     public void OneBotCoversTwoPlaces()
     {
-        // A bot that is speed and control and one that heals and controls: the party needs fewer specialists.
+        // A bot that is speed and control covers two places. In Albion the controller maximum is one, so a second
+        // healer+control bot is not taken: the control place is already covered.
         Role[] pool = [A, A, A, S | C, H | C, H, T, A];
         int[] picks = Select(A, pool, 7);
-        Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { S | C, H | C, H, T }));
-        Assert.That(picks, Has.Length.EqualTo(7));
+        Assert.That(picks.Select(index => pool[index]), Is.SupersetOf(new[] { S | C, H, T }));
+        Assert.That(picks.Select(index => pool[index]), Does.Not.Contain(H | C),
+            "the control place is already covered by the speed+control bot");
+        Assert.That(HasRequiredRoles(picks.Select(index => pool[index]).Append(A), eRealm.Albion), Is.True);
     }
 
     [Test]
@@ -175,13 +178,15 @@ public sealed class UT_AutonomousRvrRoster
     }
 
     [Test]
-    public void AMissingRoleStillFormsTheParty()
+    public void AFighterOnlyPoolCannotFormAParty()
     {
         Role[] pool = [A, A, A, A, A, A, T];
         int[] picks = Select(A, pool, 7);
-        Assert.That(picks, Has.Length.EqualTo(6).Or.Length.EqualTo(7));
+        Assert.That(picks, Has.Length.EqualTo(3), "the fighter cap leaves the leader and three fighters");
         Assert.That(picks, Is.Unique);
         Assert.That(picks.Select(index => pool[index]), Does.Contain(T));
+        Assert.That(HasRequiredRoles(picks.Select(index => pool[index]).Append(A), eRealm.Albion), Is.False,
+            "no speed, healer or controller");
     }
 
     [Test]
@@ -389,5 +394,75 @@ public sealed class UT_AutonomousRvrRoster
         Assert.That(picks.Count(index => pool[index] == paladin), Is.EqualTo(0), "the tank class does not cover the free speed place");
         Assert.That(picks.Count(index => pool[index] == T), Is.EqualTo(1), "the tank place takes the tank");
         Assert.That(picks.Count(index => pool[index] == A), Is.GreaterThanOrEqualTo(1));
+    }
+
+    // Owner 2026-11-23: one speed (max), 1-2 healers, 1 controller in Albion and Hibernia (2 in Midgard), and 2-4 attackers
+    // and tanks together in Albion and Hibernia (2-3 in Midgard).
+    [TestCase(eRealm.Albion, 1, 1, 1, 2, true)]
+    [TestCase(eRealm.Albion, 0, 1, 1, 2, false)]
+    [TestCase(eRealm.Albion, 1, 0, 1, 2, false)]
+    [TestCase(eRealm.Albion, 1, 1, 0, 2, false)]
+    [TestCase(eRealm.Albion, 1, 1, 1, 1, false)]
+    [TestCase(eRealm.Albion, 1, 2, 1, 4, true)]
+    [TestCase(eRealm.Albion, 1, 3, 1, 2, false)]
+    [TestCase(eRealm.Albion, 1, 1, 2, 2, false)]
+    [TestCase(eRealm.Albion, 1, 1, 1, 5, false)]
+    [TestCase(eRealm.Midgard, 1, 1, 1, 2, true)]
+    [TestCase(eRealm.Midgard, 1, 1, 2, 3, true)]
+    [TestCase(eRealm.Midgard, 1, 1, 3, 2, false)]
+    [TestCase(eRealm.Midgard, 1, 1, 1, 4, false)]
+    public void TheRequiredRolesCheckTheMinimaAndMaxima(eRealm realm, int speed, int healers, int control, int fighters, bool expected)
+    {
+        Role[] members = Enumerable.Repeat(Role.Speed, speed)
+            .Concat(Enumerable.Repeat(Role.Healer, healers))
+            .Concat(Enumerable.Repeat(Role.Control, control))
+            .Concat(Enumerable.Repeat(Role.Attacker, fighters))
+            .ToArray();
+        Assert.That(HasRequiredRoles(members, realm), Is.EqualTo(expected));
+    }
+
+    [Test]
+    public void AWarriorCountsOnceAsAFighter()
+    {
+        Role warrior = RolesOf(eCharacterClass.Warrior);
+        Role[] one = [Role.Speed, Role.Healer, Role.Control, warrior, Role.Healer];
+        Role[] two = [Role.Speed, Role.Healer, Role.Control, warrior, Role.Attacker];
+        Assert.That(HasRequiredRoles(one, eRealm.Albion), Is.False, "one Warrior is one fighter, not two");
+        Assert.That(HasRequiredRoles(two, eRealm.Albion), Is.True);
+    }
+
+    [Test]
+    public void TheRequiredRolesCatchALostSpeedHealerControllerOrFighter()
+    {
+        Role[] group = [Role.Speed, Role.Healer, Role.Healer, Role.Control, Role.Tank,
+            Role.Attacker, Role.Attacker, Role.Attacker];
+        Assert.That(HasRequiredRoles(group, eRealm.Albion), Is.True);
+        Assert.That(HasRequiredRoles(group.Where(role => role != Role.Speed), eRealm.Albion), Is.False,
+            "the group lost its speed");
+        Assert.That(HasRequiredRoles(group.Where(role => role != Role.Control), eRealm.Albion), Is.False,
+            "the group lost its controller");
+        Assert.That(HasRequiredRoles(group.Where(role => role != Role.Healer), eRealm.Albion), Is.False,
+            "the group lost both healers");
+        var oneHealer = group.ToList();
+        oneHealer.Remove(Role.Healer);
+        Assert.That(HasRequiredRoles(oneHealer, eRealm.Albion), Is.True, "one healer is enough");
+        Assert.That(HasRequiredRoles(group.Where(role => role != Role.Attacker), eRealm.Albion), Is.False,
+            "only the tank is left as a fighter");
+    }
+
+    [Test]
+    public void ASelectionNeverExceedsTheRoleMaxima()
+    {
+        Role[] pool = [S, S, S, H, H, H, C, C, C, T, T, A, A, A, A, A];
+        int[] albion = Select(A, pool, 7, eRealm.Albion);
+        Assert.That(albion.Count(index => pool[index].HasFlag(Role.Speed)), Is.LessThanOrEqualTo(1));
+        Assert.That(albion.Count(index => pool[index].HasFlag(Role.Healer)), Is.LessThanOrEqualTo(2));
+        Assert.That(albion.Count(index => pool[index].HasFlag(Role.Control)), Is.LessThanOrEqualTo(1));
+        Assert.That(1 + albion.Count(index => pool[index].HasFlag(Role.Attacker) || pool[index].HasFlag(Role.Tank)),
+            Is.LessThanOrEqualTo(4));
+        int[] midgard = Select(A, pool, 7, eRealm.Midgard);
+        Assert.That(midgard.Count(index => pool[index].HasFlag(Role.Control)), Is.LessThanOrEqualTo(2));
+        Assert.That(1 + midgard.Count(index => pool[index].HasFlag(Role.Attacker) || pool[index].HasFlag(Role.Tank)),
+            Is.LessThanOrEqualTo(3));
     }
 }

@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**RvR groups** (owner 2026-11-23)
+- A group forms at once with eight members; with only seven it waits forty-five minutes for an eighth and then forms with seven. Six or fewer never form, and a group that falls below seven is dissolved. The five-minute delay after the server start remains. PvE formation is unchanged.
+- Roles: one speed (maximum one), one or two healers, one controller in Albion and Hibernia (minimum one, maximum one) or one or two in Midgard (minimum one), and two to four attackers and tanks together in Albion and Hibernia (two to three in Midgard). A party that cannot meet the minima is not formed; the selection enforces the maxima. A Warrior counts once as a fighter.
+- A released RvR member waiting at the frontier keep is no longer removed at the meetup deadline: it is teleported to the rendezvous, stays in the party and gets a fresh attendance window; a failed teleport is retried after thirty seconds. The state is logged (`AUTONOMOUS_GROUP_NO_SHOW_TELEPORTED`, `RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS` or `RVR_MEMBER_TELEPORT_FAILED`).
+- A party does not change frontier while a released comrade waits elsewhere: it may cross only to that comrade's region to fetch it, and the other crossings wait (`RVR_FRONTIER_TRANSPORT_REFUSED reason=released-member-waiting`).
+
 **Midgard RvR** (owner 2026-11-22)
 - A Midgard party of eight is two Healers (one Mending, one Augmentation), two controllers (Spiritmaster and Shaman), one tank (Thane, or Warrior), one Skald for speed and two attackers (one caster, one melee). Albion and Hibernia keep their compositions.
 - Builds: the Mending Healer has Mending 45 / Augmentation 28 / Pacification 10, the Aug Healer Mending 33 / Augmentation 42 / Pacification 7; the Spiritmaster Darkness 40 / Suppression 26 / Summoning 25; the Shaman Augmentation 39 / Subterranean 37 / Mending 4. The older Spiritmaster and Shaman builds stay for the bots already saved with them; new bots take the new builds.

@@ -22,6 +22,20 @@ namespace DOL.GS.Tests
         }
 
         [Test]
+        public void ATeleportedMemberGetsAFreshAttendanceWindow()
+        {
+            var attendance = new AutonomousRendezvousAttendance(1_000);
+            attendance.Add(7, 0);
+            Assert.That(attendance.Observe(7, 1_000, false), Is.True, "without a hold it would time out");
+            attendance.Add(8, 0);
+            attendance.Hold(8, 500);
+            Assert.That(attendance.Observe(8, 1_000, false), Is.False, "a held member is not a no-show");
+            attendance.Hold(8, 1_400);
+            Assert.That(attendance.Observe(8, 1_900, false), Is.False);
+            Assert.That(attendance.Observe(8, 2_400, false), Is.True, "after the last hold it gets the travel window");
+        }
+
+        [Test]
         public void DyingThreeTimesOnTheWayToAMeetupIsANoShow()
         {
             // In-game check 2026-10-17: five level 1-3 bots died about 70 times near their meetup point

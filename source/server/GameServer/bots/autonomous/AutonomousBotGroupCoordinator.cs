@@ -66,7 +66,7 @@ public static partial class AutonomousBotGroupCoordinator
     }
     private static long _nextGroupPveFormationTick;
     private static long _nextRvrFormationTick;
-    // When each RvR bot started to wait for a group (bot id -> tick); a group of six or seven may start after five minutes of it.
+    // When each RvR bot started to wait for a group (bot id -> tick); a group of seven may start after forty-five minutes of it.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<long, long> RvrWaitingSince = new();
     private static long _lastMaintenanceTick = long.MinValue;
     private static long _maintenanceRetryTick;
@@ -367,7 +367,7 @@ public static partial class AutonomousBotGroupCoordinator
                 Sessions[group] = session;
             }
 
-            // Owner 2026-11-09: an RvR group never has fewer than six members; below that it is dissolved and its members go back to
+            // Owner 2026-11-09: an RvR group never has fewer than seven members; below that it is dissolved and its members go back to
             // wait for a new group. (A siege party formed in the field keeps its own, smaller minimum.)
             if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(members.Length) &&
                 session.Camp?.Id.StartsWith("siege-party:", StringComparison.Ordinal) != true)
@@ -2065,7 +2065,7 @@ public static partial class AutonomousBotGroupCoordinator
             {
                 if (objectiveKind == eAutonomousObjectiveKind.RvR)
                 {
-                    // Owner 2026-10-31: groups of eight (six or seven after five minutes of waiting), the classes that go alone only
+                    // Owner 2026-10-31: groups of eight (seven after forty-five minutes of waiting), the classes that go alone only
                     // as attackers, to fill what the others leave (AutonomousRvrFormation).
                     long waitedNow = GameLoop.GameLoopTime;
                     long longestWait = Math.Max(waitedNow - RvrWaitingSince.GetValueOrDefault(leader.DatabaseID, waitedNow),
@@ -2084,10 +2084,6 @@ public static partial class AutonomousBotGroupCoordinator
                     var picked = AutonomousRvrRoster.Select(AutonomousRvrRoster.RolesOf(leader), poolRoles, fromPool, leader.Realm)
                         .Select(index => compatiblePool[index]).ToList();
                     compatible = picked.ToArray();
-                    if (Log.IsInfoEnabled && compatible.Length >= 3)
-                        Log.Info($"AUTONOMOUS_RVR_ROSTER realm={GlobalConstants.RealmToName(leader.Realm)} size={compatible.Length + 1} " +
-                                 AutonomousRvrRoster.Summary(compatible.Select(AutonomousRvrRoster.RolesOf)
-                                     .Append(AutonomousRvrRoster.RolesOf(leader))));
                 }
                 else
                     compatible = compatiblePool.Take(rolledSize - 1).ToArray();
@@ -2099,11 +2095,21 @@ public static partial class AutonomousBotGroupCoordinator
             if (leader.Realm == eRealm.Midgard)
                 compatible = AtMostOneBonedancer(leader, compatible, compatiblePool, rolledSize - 1);
 
-            // Owner 2026-11-09: an RvR group has at least six members. The one-Bonedancer rule can leave a Midgard group with two or
-            // three (a pool of waiting bots that is mostly Bonedancers): such a group is not formed - it was formed and dissolved at
-            // once, the same bots again and again (392 groups in 6 hours) - and its bots keep waiting.
-            if (objectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(compatible.Length + 1))
-                continue;
+            // Owner 2026-11-09: an RvR group has a minimum size. Owner 2026-11-23: it is at least seven members and is formed only with the roles the
+            // owner requires: one speed, 1-2 healers, 1 controller (2 in Midgard) and 2-4 attackers and tanks together (2-3 in
+            // Midgard). The one-Bonedancer rule can leave a Midgard group with two or three, and such a group is not formed.
+            if (objectiveKind == eAutonomousObjectiveKind.RvR)
+            {
+                if (AutonomousRvrFormation.BelowMinimum(compatible.Length + 1))
+                    continue;
+                AutonomousRvrRoster.Role[] finalRoles = compatible.Select(AutonomousRvrRoster.RolesOf)
+                    .Append(AutonomousRvrRoster.RolesOf(leader)).ToArray();
+                if (!AutonomousRvrRoster.HasRequiredRoles(finalRoles, leader.Realm))
+                    continue;
+                if (Log.IsInfoEnabled && compatible.Length >= 3)
+                    Log.Info($"AUTONOMOUS_RVR_ROSTER realm={GlobalConstants.RealmToName(leader.Realm)} size={compatible.Length + 1} " +
+                             AutonomousRvrRoster.Summary(finalRoles));
+            }
 
             static GameBot[] AtMostOneBonedancer(GameBot leader, GameBot[] candidates, GameBot[] pool, int wanted)
             {
@@ -2970,6 +2976,34 @@ public static partial class AutonomousBotGroupCoordinator
         rvr && leaderReady && memberFree && !alreadyMoved && sameRegion &&
         distance > StragglerFarDistance && waitedMilliseconds >= StragglerWaitMilliseconds;
 
+    private static bool TeleportMemberToRendezvous(Session session, GameBot member, string reason)
+    {
+        Vector3 rally = session.Rendezvous;
+        ushort region = session.RendezvousRegion;
+        string taskBefore = DescribeMemberTask(member);
+        member.StopMovingOnPath();
+        member.StopMoving();
+        member.TempProperties.SetProperty(StragglerRouteResetKey, true);
+        session.TeleportedToRendezvous.Add(MemberKey(member));
+        if (member.MoveTo(new GameLocation($"{session.RendezvousName} rally", region,
+                (int)rally.X, (int)rally.Y, (int)rally.Z)))
+        {
+            member.CompleteFrontierPickup("teleport");
+            session.HeldUnreachableMembers.Remove(MemberKey(member));
+            session.UnreachableSince.Remove(MemberKey(member));
+            session.UnreachableRetried.Remove(MemberKey(member));
+            Log.Info($"RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS group={session.Id} bot=\"{member.Name}\" " +
+                     $"to={(int)rally.X},{(int)rally.Y},{(int)rally.Z} region={region} town=\"{session.RendezvousName}\" " +
+                     $"reason=\"{reason}\" taskBefore={taskBefore}");
+            return true;
+        }
+        session.TeleportedToRendezvous.Remove(MemberKey(member));
+        Log.Warn($"RVR_MEMBER_TELEPORT_FAILED group={session.Id} bot=\"{member.Name}\" id={member.DatabaseID} " +
+                 $"from={member.CurrentRegionID}:{(int)member.X},{(int)member.Y},{(int)member.Z} " +
+                 $"to={region}:{(int)rally.X},{(int)rally.Y},{(int)rally.Z} reason=\"{reason}\"");
+        return false;
+    }
+
     private static void MoveFarStragglers(Session session, GameBot[] members, long now)
     {
         if (session.ObjectiveKind != eAutonomousObjectiveKind.RvR || !session.LeaderReadyForAssembly) return;
@@ -3078,88 +3112,25 @@ public static partial class AutonomousBotGroupCoordinator
             ReducePvePartyAfterNoShows(session, members, missing, now);
             return;
         }
-        GameBot leader = ChooseLeader(session, members);
-        bool everyInvitedMemberMissed = leader != null &&
-            members.Any(member => member != leader) &&
-            members.Where(member => member != leader).All(member => missing.Contains(member));
-        session.ProcessingAttendanceRemovals = true;
-        try
-        {
-            foreach (GameBot member in missing)
-            {
-                LogNoShow(session, member, now);
-                session.Group.RemoveMember(member, retainSingleRemainingMember: true);
-                AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, "Choosing independent work after rendezvous timeout");
-            }
-        }
-        finally
-        {
-            session.ProcessingAttendanceRemovals = false;
-        }
-        GameBot[] remaining = BotMembers(session.Group);
-        if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(remaining.Length))
-        {
-            DissolveSmallRvrGroup(session, remaining);
-            return;
-        }
-        session.LockedSize = remaining.Length; // Do not backfill and restart the same wait.
-        session.Camp = null;
-        session.PreferredLevelBonus = RollPreferredLevelBonus(remaining.Length) - session.WipePenalty;
+        // Owner 2026-11-23: instead of removing an RvR no-show, teleport it to the rendezvous and keep it in the party.
+        // Log the full state first (coordinates, activity, distance, deaths, waited time), then the teleport result; the
+        // attendance gets a fresh window and a failed teleport is retried on the next pass.
         foreach (GameBot member in missing)
         {
-            session.HeldUnreachableMembers.Remove(MemberKey(member));
-            session.UnreachableSince.Remove(MemberKey(member));
-            session.UnreachableRetried.Remove(MemberKey(member));
+            LogNoShow(session, member, now, "AUTONOMOUS_GROUP_NO_SHOW_TELEPORTED");
+            bool moved = false;
+            if (member.IsAlive)
+                moved = TeleportMemberToRendezvous(session, member, "no-show deadline: teleported to the rendezvous");
+            else
+                Log.Warn($"AUTONOMOUS_GROUP_NO_SHOW_TELEPORT_SKIPPED group={session.Id} bot=\"{member.Name}\" " +
+                         $"id={member.DatabaseID} reason=\"dead; waiting for its release\"");
+            // A successful teleport gets the normal travel window; a failed one is retried after thirty seconds, so the
+            // party is not held for another full meetup timeout.
+            if (moved)
+                session.Attendance.Hold(member.DatabaseID, now);
+            else
+                session.Attendance.LimitDeadline(member.DatabaseID, now, 30_000);
         }
-        if (leader != null && missing.Contains(leader) && remaining.Length >= 2)
-        {
-            GameBot replacement = ChooseLeader(session, remaining);
-            if (replacement == null || !TryChooseRendezvous(replacement, session.ObjectiveKind, out Vector3 point,
-                    out string name, out ushort region))
-            {
-                FinishGroupTask(session, "The meetup leader left and no replacement rendezvous is reachable");
-                return;
-            }
-
-            session.Rendezvous = point;
-            session.RendezvousName = name;
-            session.RendezvousRegion = region;
-            session.Phase = "Leader staging";
-            session.LeaderReadyForAssembly = false;
-            session.Attendance.Reset();
-            session.LeaderStagingDeadlineTick = now + LeaderStagingTimeoutMilliseconds;
-            session.LeaderStagingDeadlineUtc = DateTime.UtcNow.AddMilliseconds(LeaderStagingTimeoutMilliseconds);
-            if (!TryBuildRendezvousSlots(session, remaining))
-            {
-                FinishGroupTask(session, "The replacement meetup leader has no valid formation staging point");
-                return;
-            }
-            Log.Info($"AUTONOMOUS_GROUP_LEADER_REPLACED group={session.Id} old=\"{leader.Name}\" " +
-                     $"leader=\"{replacement.Name}\" town=\"{session.RendezvousName}\" members={remaining.Length}");
-            WriteSessionMetadata(session, remaining);
-            return;
-        }
-        if (everyInvitedMemberMissed)
-        {
-            Log.Warn($"AUTONOMOUS_GROUP_MEETUP_FAILED group={session.Id} leader=\"{leader.Name}\" " +
-                     $"town=\"{session.RendezvousName}\" invited={members.Length - 1} " +
-                     $"reason=\"Every invited member missed the meetup deadline\"");
-            FinishGroupTask(session,
-                $"Every invited member missed the meetup deadline with leader {leader.Name} in {session.RendezvousName}");
-            return;
-        }
-        if (remaining.Length < 2)
-        {
-            session.Group.DisbandGroup();
-            foreach (GameBot member in remaining)
-                AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, "Choosing independent work after rendezvous timeout");
-            return;
-        }
-        // Remaining members finish settling into their new slots, then the
-        // existing leader selector chooses a fresh camp for this actual size.
-        if (TryBuildRendezvousSlots(session, remaining))
-            RebaseAttendance(session, remaining, preserveDeadlines: true);
-        WriteSessionMetadata(session, remaining);
     }
 
     private static void RebaseAttendance(Session session, GameBot[] members, bool preserveDeadlines = false)
@@ -3330,7 +3301,7 @@ public static partial class AutonomousBotGroupCoordinator
     {
         FinishGroupTask(session, $"The group fell to {members.Length} members, below the minimum of {AutonomousRvrFormation.SmallestGroup}");
         foreach (GameBot member in members)
-            AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, "The group was dissolved: fewer than six members");
+            AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, "The group was dissolved: fewer than seven members");
     }
 
     private static void FinishGroupTask(Session session, string reason)
@@ -3983,12 +3954,13 @@ public static partial class AutonomousBotGroupCoordinator
                     group.MemberCount, BotMembers(group).All(member => member.Level == 50));
     }
 
-    private static void LogNoShow(Session session, GameBot member, long now)
+    private static void LogNoShow(Session session, GameBot member, long now,
+        string marker = "AUTONOMOUS_GROUP_NO_SHOW")
     {
         OfflineWorldBotRecord record = member.PersistentRecord;
-        Log.Info("AUTONOMOUS_GROUP_NO_SHOW " + JsonSerializer.Serialize(new
+        Log.Info(marker + " " + JsonSerializer.Serialize(new
         {
-            group = session.Id, bot = member.Name, id = member.DatabaseID, level = member.Level,
+            group = session.Id, bot = member.Name, id = member.DatabaseID, level = member.Level, isAlive = member.IsAlive,
             className = member.ClassName, realm = GlobalConstants.RealmToName(member.Realm),
             assignedRole = session.PveRoles.TryGetValue(MemberKey(member), out BotPveGroupRole role)
                 ? BotPartyRoles.GroupRoleLabel(role) : string.Empty,

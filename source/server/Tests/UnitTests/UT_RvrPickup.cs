@@ -63,5 +63,18 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrPickup.PartyMayLeaveKeep(20_000, 60_000), Is.False);
             Assert.That(AutonomousRvrPickup.PartyMayLeaveKeep(20_000, AutonomousRvrPickup.KeepGatherMilliseconds), Is.True);
         }
+
+        [Test]
+        public void ANewFrontierWaitsForAReleasedMember()
+        {
+            Assert.That(AutonomousRvrPickup.FrontierChangeBlocked(new ushort[] { }, 1), Is.False, "no released member");
+            Assert.That(AutonomousRvrPickup.FrontierChangeBlocked(new ushort[] { 1 }, 1), Is.False,
+                "crossing to the waiting member's region is how the leader fetches it");
+            Assert.That(AutonomousRvrPickup.FrontierChangeBlocked(new ushort[] { 1 }, 100), Is.True,
+                "a different frontier waits for the released member");
+            Assert.That(AutonomousRvrPickup.FrontierChangeBlocked(new ushort[] { 1, 100 }, 1), Is.False,
+                "the first waiting member's region can still be reached");
+            Assert.That(AutonomousRvrPickup.FrontierChangeBlocked(new ushort[] { 1, 100 }, 200), Is.True);
+        }
     }
 }

@@ -201,6 +201,19 @@ namespace DOL.GS
 
             int Have(Role role) => (leader.HasFlag(role) ? 1 : 0) + chosen.Count(index => pool[index].HasFlag(role));
             List<Role> Missing() => needs.Where(need => Have(need.Role) < need.Count).Select(need => need.Role).ToList();
+            // Owner 2026-11-23: one speed at most, two healers at most, and the realm's controller maximum (one in Albion and
+            // Hibernia, two in Midgard). The minima (one of each) are checked before a group is formed (HasRequiredRoles).
+            int maxControl = realm == eRealm.Midgard ? 2 : 1;
+            // Owner 2026-11-23: attackers and tanks together are at most four in Albion and Hibernia, three in Midgard (and at
+            // least two: HasRequiredRoles). A Warrior, tank and attacker, counts once.
+            int maxFighters = realm == eRealm.Midgard ? 3 : 4;
+            bool Fights(Role role) => role.HasFlag(Role.Attacker) || role.HasFlag(Role.Tank);
+            int Fighters() => (Fights(leader) ? 1 : 0) + chosen.Count(index => Fights(pool[index]));
+            bool WithinCaps(Role role) =>
+                (!role.HasFlag(Role.Speed) || Have(Role.Speed) < 1) &&
+                (!role.HasFlag(Role.Healer) || Have(Role.Healer) < 2) &&
+                (!role.HasFlag(Role.Control) || Have(Role.Control) < maxControl) &&
+                (!Fights(role) || Fighters() < maxFighters);
 
             while (chosen.Count < count)
             {
@@ -209,7 +222,7 @@ namespace DOL.GS
                 int best = -1, bestScore = 0;
                 for (int index = 0; index < pool.Count; index++)
                 {
-                    if (chosen.Contains(index)) continue;
+                    if (chosen.Contains(index) || !WithinCaps(pool[index])) continue;
                     // Owner 2026-11-16: at equal score the one that does only what the place asks goes first, so the tank place takes a
                     // Thane when there is one and a Warrior only when there is not (the Warrior can attack, and is left for that).
                     int score = missing.Count(role => pool[index].HasFlag(role)) * 2 +
@@ -258,6 +271,7 @@ namespace DOL.GS
             haveMelee = beyondPlaces.Count(role => role.HasFlag(Role.Attacker) && role.HasFlag(Role.Melee));
             foreach (Role type in new[] { Role.Caster, Role.Melee, Role.Melee })
             {
+                if (Fighters() >= maxFighters) break;
                 if ((type == Role.Caster ? haveCasters : haveMelee) >= (type == Role.Caster ? wantedCasters : wantedMelee)) continue;
                 foreach (int index in rest)
                 {
@@ -282,7 +296,7 @@ namespace DOL.GS
             attackerOrder = attackerOrder.Where(index => !IsStealth(index)).Concat(attackerOrder.Where(IsStealth)).ToArray();
             foreach (int index in attackerOrder)
             {
-                if (chosen.Count >= count || attackers >= attackerShare) break;
+                if (chosen.Count >= count || attackers >= attackerShare || Fighters() >= maxFighters) break;
                 if (chosen.Contains(index) || !MayAttack(index)) continue;
                 if (OfType(index, Role.Caster) && haveCasters >= wantedCasters || OfType(index, Role.Melee) && haveMelee >= wantedMelee) continue;
                 chosen.Add(index);
@@ -297,12 +311,13 @@ namespace DOL.GS
             foreach (int index in rest.Where(index => !chosen.Contains(index) && !pool[index].HasFlag(Role.Attacker)))
             {
                 if (chosen.Count >= count) break;
+                if (!WithinCaps(pool[index])) continue;
                 if (pool[index].HasFlag(Role.Tank) && Missing().Any(role => role is Role.Control or Role.Speed)) continue;
                 chosen.Add(index);
             }
             foreach (int index in rest.Where(index => !chosen.Contains(index) && pool[index].HasFlag(Role.Attacker)))
             {
-                if (chosen.Count >= count || attackers >= attackerShare) break;
+                if (chosen.Count >= count || attackers >= attackerShare || Fighters() >= maxFighters) break;
                 if (!MayAttack(index)) continue;
                 chosen.Add(index);
                 attackers++;
@@ -310,6 +325,22 @@ namespace DOL.GS
                 if (IsStealth(index)) stealthPicked++;
             }
             return chosen.ToArray();
+        }
+
+        /// <summary>Owner 2026-11-23: a party is formed only with one speed, at least one healer (at most two), at least one
+        /// controller (at most one in Albion and Hibernia, two in Midgard) and at least two attackers and tanks together (at most
+        /// four in Albion and Hibernia, three in Midgard). A Warrior counts once.</summary>
+        public static bool HasRequiredRoles(IEnumerable<Role> members, eRealm realm)
+        {
+            Role[] all = members.ToArray();
+            int speed = all.Count(role => role.HasFlag(Role.Speed));
+            int healers = all.Count(role => role.HasFlag(Role.Healer));
+            int control = all.Count(role => role.HasFlag(Role.Control));
+            int maxControl = realm == eRealm.Midgard ? 2 : 1;
+            int maxFighters = realm == eRealm.Midgard ? 3 : 4;
+            int fighters = all.Count(role => role.HasFlag(Role.Attacker) || role.HasFlag(Role.Tank));
+            return speed >= 1 && speed <= 1 && healers >= 1 && healers <= 2 &&
+                   control >= 1 && control <= maxControl && fighters >= 2 && fighters <= maxFighters;
         }
 
         /// <summary>How many parties of this size the free bots (the pool and the leader) still make.</summary>

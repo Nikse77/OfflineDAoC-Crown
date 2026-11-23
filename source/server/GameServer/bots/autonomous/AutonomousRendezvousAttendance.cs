@@ -70,6 +70,17 @@ namespace DOL.GS
             Revision++;
         }
 
+        /// <summary>Owner 2026-11-23: a released member waiting at the frontier keep is not a no-show: it is the one
+        /// waiting for the leader. Its deadline is pushed forward until it is picked up; once picked up it gets the normal
+        /// travel window from the last hold.</summary>
+        public void Hold(long memberId, long now, DateTime? utcNow = null)
+        {
+            Add(memberId, now, utcNow);
+            _due[memberId] = now + _timeout;
+            _dueUtc[memberId] = (utcNow ?? DateTime.UtcNow).AddMilliseconds(_timeout);
+            Revision++;
+        }
+
         public bool Observe(long memberId, long now, bool atRendezvous)
         {
             Add(memberId, now);

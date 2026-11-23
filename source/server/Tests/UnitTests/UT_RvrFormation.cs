@@ -3,7 +3,8 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-10-31, step 2 of the RvR plan: groups of eight, six or seven after five minutes, stealth classes alone.</summary>
+    /// <summary>Owner 2026-10-31, step 2 of the RvR plan: groups of eight, seven after forty-five minutes, stealth classes alone.
+    /// Owner 2026-11-23: the minimum is seven; the PvE groups keep their own formation.</summary>
     [TestFixture]
     public class UT_RvrFormation
     {
@@ -11,12 +12,12 @@ namespace DOL.UnitTests
 
         [TestCase(8, 0L, 8)]
         [TestCase(12, 0L, 8)]
-        [TestCase(7, 4 * Minute, 0)]            // seven, not yet five minutes: keep waiting
-        [TestCase(7, 5 * Minute, 7)]
-        [TestCase(6, 5 * Minute, 0)]            // six waits ten minutes
-        [TestCase(6, 9 * Minute + 59_999, 0)]
-        [TestCase(6, 10 * Minute, 6)]
-        [TestCase(5, 10 * Minute, 0)]           // never fewer than six (owner 2026-11-09)
+        [TestCase(7, 44 * Minute, 0)]           // seven, not yet forty-five minutes: keep waiting
+        [TestCase(7, 45 * Minute, 7)]
+        [TestCase(6, 5 * Minute, 0)]            // six is below the minimum
+        [TestCase(6, 45 * Minute, 0)]
+        [TestCase(6, 60 * Minute, 0)]
+        [TestCase(5, 10 * Minute, 0)]
         [TestCase(5, 20 * Minute, 0)]
         [TestCase(5, 120 * Minute, 0)]
         [TestCase(3, 20 * Minute, 0)]
@@ -29,9 +30,10 @@ namespace DOL.UnitTests
 
         [TestCase(5, true)]
         [TestCase(2, true)]
-        [TestCase(6, false)]
+        [TestCase(6, true)]
+        [TestCase(7, false)]
         [TestCase(8, false)]
-        public void AGroupBelowSixIsDissolved(int members, bool expected) =>
+        public void AGroupBelowSevenIsDissolved(int members, bool expected) =>
             Assert.That(AutonomousRvrFormation.BelowMinimum(members), Is.EqualTo(expected));
 
         [TestCase(false, eCharacterClass.Nightshade, true)]

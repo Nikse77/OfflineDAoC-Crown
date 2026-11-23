@@ -90,6 +90,17 @@ public sealed partial class AutonomousWorldBotController
             _nextWaitingPointSearch = 0;
         }
         if (_frontierPorter == null) return RefuseFrontierTransport(bot, destination, "no-porter-in-region");
+        // Owner 2026-11-23: the leader does not change frontier while a released comrade waits at a keep. A crossing
+        // towards that comrade's region is allowed (it is how the leader goes to fetch it); any other crossing waits
+        // until the released members have been recovered.
+        if (bot.Group != null && bot.Group.LivingLeader == bot)
+        {
+            ushort[] waitingRegions = bot.Group.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(member => member != bot && member.WaitingAtFrontierKeep)
+                .Select(member => member.CurrentRegionID).ToArray();
+            if (waitingRegions.Length > 0 && AutonomousRvrPickup.FrontierChangeBlocked(waitingRegions, destination.RegionId))
+                return RefuseFrontierTransport(bot, destination, "released-member-waiting");
+        }
         if (bot.Group != null && bot.Group.LivingLeader == bot && AutonomousFrontierTransport.LeaderMayAnchorFarSide(bot.GetDistanceTo(_frontierPorter)))
         {
             // Owner 2026-11-02: "dopo il salto a volte vedo che i gruppi si radunano dentro al mure del keep". A home

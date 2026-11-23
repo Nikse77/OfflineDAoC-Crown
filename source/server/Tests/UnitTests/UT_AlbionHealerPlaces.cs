@@ -45,7 +45,7 @@ public class UT_AlbionHealerPlaces
     [Test]
     public void ASelectionOfAParty_TakesAClericAndOneFriarWhenBothAreAround()
     {
-        Role[] pool = [A, A, Friar, Friar, Cleric, A, A, A];
+        Role[] pool = [A, A, Friar, Friar, Cleric, Role.Speed, Role.Control, Role.Tank, A, A];
         int[] picks = Select(A, pool, 7);
         Assert.That(picks, Does.Contain(4), "the Cleric");
         Assert.That(picks.Count(index => pool[index].HasFlag(Role.SecondHealer)), Is.EqualTo(1), "one Friar, not two");
