@@ -1,0 +1,496 @@
+# One installation step for the server and the dashboard (owner 2026-11-23).
+#
+# The owner says "installa"; the assistant decides which components changed (see -Detect) and runs:
+#   .\install.ps1 -Components server
+#   .\install.ps1 -Components dashboard
+#   .\install.ps1 -Components both
+#
+# What it does, in order:
+#   1. requires a clean working tree (the change being installed is committed);
+#   2. bumps the counters of the components being installed and commits the version;
+#   3. stops the server (and closes the dashboard when the dashboard is being installed);
+#   4. builds the server and runs the tests, or builds the dashboard and the client;
+#   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
+#      changed; dashboard and client), never over a running process;
+#   6. checks the product version and the hashes of every copy;
+#   7. reopens the dashboard and starts the server (unless -NoStart);
+#   8. pushes main (unless -NoPush).
+#
+# -Detect is read-only: it compares the installed builds with HEAD and prints a recommendation, then exits.
+#
+# The build number is never typed by hand: version.ps1 adds one to VERSION.SERVER / VERSION.DASHBOARD and
+# Version.props turns it into 0.1.<counter>. A failed build keeps the number (owner 2026-11-23): skipped
+# numbers are accepted, simpler than reverting a commit.
+#
+# Exit codes: 0 ok, 2 usage, 10 dirty tree, 11 process state, 12 build, 13 tests, 14 version,
+#             15 copy/hash, 16 dashboard, 17 server start, 18 push.
+
+[CmdletBinding()]
+param(
+    [ValidateSet('server', 'dashboard', 'both')]
+    [string]$Components,
+
+    [switch]$Detect,
+    [switch]$NoStart,
+    [switch]$NoPush,
+
+    [string]$Playable
+)
+
+$ErrorActionPreference = 'Stop'
+$Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+if ($Playable) { $Play = $Playable } else { $Play = Join-Path (Split-Path $Repo -Parent) 'playable' }
+
+$ServerDir = Join-Path $Play 'runtime/server'
+$DashboardDir = Join-Path $Play 'runtime/dashboard'
+$ClientDir = Join-Path $Play 'runtime/dashboard-client'
+$VersionScript = Join-Path $PSScriptRoot 'version.ps1'
+
+function Log([string]$Message) {
+    Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $Message)
+}
+
+function Die([int]$Code, [string]$Message) {
+    Write-Host ("[{0:HH:mm:ss}] ERROR: {1}" -f (Get-Date), $Message)
+    exit $Code
+}
+
+function Read-Text([string]$Path) {
+    return [System.IO.File]::ReadAllText($Path).Trim()
+}
+
+function Get-ProductVersion([string]$Path) {
+    if (-not (Test-Path $Path)) { return $null }
+    return [System.Diagnostics.FileVersionInfo]::GetVersionInfo($Path).ProductVersion
+}
+
+function Get-ProductCommit([string]$Path) {
+    $product = Get-ProductVersion $Path
+    if (-not $product) { return $null }
+    $plus = $product.IndexOf('+')
+    if ($plus -lt 0 -or $plus -ge $product.Length - 1) { return $null }
+    $commit = $product.Substring($plus + 1)
+    $dot = $commit.IndexOf('.')
+    if ($dot -ge 0) { $commit = $commit.Substring(0, $dot) }
+    if ($commit.Length -gt 8) { $commit = $commit.Substring(0, 8) }
+    return $commit
+}
+
+function Assert-ProductVersion([string]$Path, [string]$Expected, [string]$What) {
+    $product = Get-ProductVersion $Path
+    if (-not $product -or -not $product.StartsWith($Expected + '+', [System.StringComparison]::Ordinal)) {
+        Die 14 ("{0} reports '{1}', expected {2}+<commit>" -f $What, $product, $Expected)
+    }
+    Log ("{0}: {1}" -f $What, $product)
+}
+
+function Get-ChangedFiles([string]$Commit) {
+    if (-not $Commit) { return $null }
+    $output = & git -C $Repo diff --name-only "$Commit..HEAD" 2>$null
+    if ($LASTEXITCODE -ne 0) { return $null }
+    if (-not $output) { return @() }
+    return @($output)
+}
+
+function Test-RelevantPath([string]$Component, [string]$Path) {
+    $p = $Path -replace '\\', '/'
+    if ($p -eq 'Version.props' -or $p -eq 'VERSION' -or $p -eq 'VERSION.SERVER' -or $p -eq 'VERSION.DASHBOARD') {
+        return $true
+    }
+    if ($Component -eq 'server') { return $p.StartsWith('source/server/', [System.StringComparison]::Ordinal) }
+    return ($p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
+            $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Client/', [System.StringComparison]::Ordinal))
+}
+
+function Test-ComponentNeedsInstall([string]$Component, [string]$InstalledVersion, [string]$SourceVersion) {
+    if ($Component -eq 'server') {
+        $dll = Join-Path $ServerDir 'GameServer.dll'
+    }
+    else {
+        $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
+    }
+
+    $commit = Get-ProductCommit $dll
+    if (-not $commit) {
+        return @{ Needed = $true; Reason = 'installed build unknown' }
+    }
+
+    $files = Get-ChangedFiles $commit
+    if ($null -eq $files) {
+        return @{ Needed = $true; Reason = "commit $commit not in this history" }
+    }
+
+    $relevant = @($files | Where-Object { Test-RelevantPath $Component $_ })
+    if ($relevant.Count -gt 0) {
+        return @{ Needed = $true; Reason = "$($relevant.Count) changed file(s) since $commit" }
+    }
+    if ($InstalledVersion -ne $SourceVersion) {
+        return @{ Needed = $true; Reason = "installed $InstalledVersion, source $SourceVersion" }
+    }
+    return @{ Needed = $false; Reason = "up to date at $commit" }
+}
+
+function Copy-ChangedServerLibraries([string]$PreviousCommit) {
+    if (-not $PreviousCommit) {
+        Log 'WARNING: the previous server commit is unknown; only GameServer.dll/pdb were copied'
+        return
+    }
+    $files = Get-ChangedFiles $PreviousCommit
+    if ($null -eq $files) {
+        Log 'WARNING: the previous server commit is not in this history; only GameServer.dll/pdb were copied'
+        return
+    }
+
+    $libraries = @(
+        @{ Source = 'CoreBase'; File = 'CoreBase.dll' },
+        @{ Source = 'CoreDatabase'; File = 'CoreDatabase.dll' },
+        @{ Source = 'CoreServer'; File = 'CoreServer.dll' }
+    )
+    $built = Join-Path $Repo 'source/server/build/Tests/Release/lib'
+    $any = $false
+    foreach ($library in $libraries) {
+        $changed = @($files | Where-Object {
+            (($_ -replace '\\', '/') -like "source/server/$($library.Source)/*")
+        })
+        if ($changed.Count -eq 0) { continue }
+
+        $any = $true
+        $name = $library.File
+        $sourceDll = Join-Path $built $name
+        $sourcePdb = Join-Path $built ([System.IO.Path]::GetFileNameWithoutExtension($name) + '.pdb')
+        if (-not (Test-Path $sourceDll)) { Die 15 "missing $sourceDll (needed by a $($library.Source) change)" }
+
+        $targets = @($ServerDir)
+        foreach ($sub in @('lib', 'win-x64')) {
+            $folder = Join-Path $ServerDir $sub
+            if (Test-Path (Join-Path $folder $name)) { $targets += $folder }
+        }
+        foreach ($target in $targets) {
+            Copy-Item -Force $sourceDll (Join-Path $target $name)
+            if (Test-Path $sourcePdb) {
+                $targetPdb = Join-Path $target ([System.IO.Path]::GetFileNameWithoutExtension($name) + '.pdb')
+                if (Test-Path $targetPdb) { Copy-Item -Force $sourcePdb $targetPdb }
+            }
+        }
+
+        $hashes = @()
+        $hashes += (Get-FileHash $sourceDll -Algorithm SHA256).Hash
+        foreach ($target in $targets) { $hashes += (Get-FileHash (Join-Path $target $name) -Algorithm SHA256).Hash }
+        if (@($hashes | Sort-Object -Unique).Count -ne 1) { Die 15 "the $name copies differ" }
+        Log ("{0}: {1} ({2} folder(s), source changed)" -f $name, $hashes[0], $targets.Count)
+    }
+    if (-not $any) { Log 'no other server library changed' }
+}
+
+function Mirror([string]$Source, [string]$Destination) {
+    Log ("mirror {0} -> {1}" -f $Source, $Destination)
+    & robocopy $Source $Destination /MIR /NFL /NDL /NJH /NJS /NP | Out-Null
+    if ($LASTEXITCODE -ge 8) { Die 15 ("robocopy failed with exit code {0}" -f $LASTEXITCODE) }
+}
+
+function Stop-ServerIfRunning {
+    $server = @(Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue)
+    if ($server.Count -eq 0) { Log 'the server is not running'; return }
+    if (@(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue).Count -ne 1) {
+        Die 11 'CoreServer is running without exactly one dashboard; stop it manually first'
+    }
+
+    Log 'stopping the server...'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'stop_server.ps1')
+    if ($LASTEXITCODE -ne 0) { Die 11 ("stop_server.ps1 failed with exit code {0}" -f $LASTEXITCODE) }
+}
+
+function Close-Dashboard {
+    $dashboard = @(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue)
+    if ($dashboard.Count -eq 0) { Log 'the dashboard is not running'; return }
+    if ($dashboard.Count -ne 1) { Die 16 'more than one dashboard is running; close them manually first' }
+
+    Log 'closing the dashboard...'
+    if (-not $dashboard[0].CloseMainWindow()) { Die 16 'the dashboard has no main window to close; close it manually' }
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Process -Id $dashboard[0].Id -ErrorAction SilentlyContinue) -and (Get-Date) -lt $deadline) {
+        Start-Sleep -Milliseconds 500
+    }
+    if (Get-Process -Id $dashboard[0].Id -ErrorAction SilentlyContinue) {
+        Die 16 'the dashboard did not close within 60 s; close it manually and run again'
+    }
+}
+
+function Start-DashboardIfClosed {
+    $dashboard = @(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue)
+    if ($dashboard.Count -gt 1) { Die 16 'more than one dashboard is running' }
+    if ($dashboard.Count -eq 1) {
+        $deadline = (Get-Date).AddSeconds(60)
+        while ((Get-Date) -lt $deadline) {
+            $dashboard = @(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue)
+            if ($dashboard.Count -eq 0) { break }
+            if ($dashboard.Count -gt 1) { Die 16 'more than one dashboard is running' }
+            if ($dashboard[0].MainWindowHandle -ne 0) {
+                Log ("the dashboard is running, pid {0}" -f $dashboard[0].Id)
+                return
+            }
+            Start-Sleep -Milliseconds 500
+        }
+        if ($dashboard.Count -gt 0) { Die 16 'the dashboard is running but has no window' }
+    }
+
+    Log 'starting the dashboard...'
+    Start-Process -FilePath (Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.exe') -WorkingDirectory $DashboardDir
+    $deadline = (Get-Date).AddSeconds(60)
+    while ((Get-Date) -lt $deadline) {
+        $dashboard = @(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue)
+        if ($dashboard.Count -eq 1 -and $dashboard[0].MainWindowHandle -ne 0) {
+            Log ("dashboard started, pid {0}" -f $dashboard[0].Id)
+            return
+        }
+        Start-Sleep -Milliseconds 500
+    }
+    Die 16 'the dashboard did not show its window within 60 s'
+}
+
+function Copy-Server {
+    $built = Join-Path $Repo 'source/server/build/Tests/Release/lib'
+    $sourceDll = Join-Path $built 'GameServer.dll'
+    $sourcePdb = Join-Path $built 'GameServer.pdb'
+    if (-not (Test-Path $sourceDll)) { Die 15 "missing $sourceDll" }
+    if (-not (Test-Path $sourcePdb)) { Die 15 "missing $sourcePdb" }
+
+    $targets = @($ServerDir, (Join-Path $ServerDir 'lib'), (Join-Path $ServerDir 'win-x64'))
+    foreach ($target in $targets) {
+        Copy-Item -Force $sourceDll (Join-Path $target 'GameServer.dll')
+        Copy-Item -Force $sourcePdb (Join-Path $target 'GameServer.pdb')
+    }
+
+    foreach ($name in @('GameServer.dll', 'GameServer.pdb')) {
+        $hashes = @()
+        $hashes += (Get-FileHash (Join-Path $built $name) -Algorithm SHA256).Hash
+        foreach ($target in $targets) { $hashes += (Get-FileHash (Join-Path $target $name) -Algorithm SHA256).Hash }
+        if (@($hashes | Sort-Object -Unique).Count -ne 1) { Die 15 "the $name copies differ" }
+        Log ("{0}: {1} (all four copies)" -f $name, $hashes[0])
+    }
+}
+
+function Copy-Dashboard {
+    $source = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Desktop'
+    $built = Join-Path $source 'bin/Release/net10.0-windows'
+    if (-not (Test-Path $built)) { Die 15 "missing $built" }
+
+    foreach ($file in @('OfflineDaoc.Dashboard.Desktop.exe', 'OfflineDaoc.Dashboard.Desktop.dll',
+            'OfflineDaoc.Dashboard.Desktop.pdb', 'OfflineDaoc.Dashboard.Desktop.deps.json',
+            'OfflineDaoc.Dashboard.Desktop.runtimeconfig.json', 'System.Data.SQLite.dll')) {
+        Copy-Item -Force (Join-Path $built $file) (Join-Path $DashboardDir $file)
+    }
+    foreach ($arch in @('win-x64', 'win-x86')) {
+        $native = Join-Path $built "runtimes/$arch"
+        if (Test-Path $native) { Mirror $native (Join-Path $DashboardDir "runtimes/$arch") }
+    }
+    Mirror (Join-Path $source 'Web/app') (Join-Path $DashboardDir 'web')
+
+    $start = Join-Path $source 'START DASHBOARD.cmd'
+    if (Test-Path $start) { Copy-Item -Force $start (Join-Path $DashboardDir 'START DASHBOARD.cmd') }
+
+    foreach ($file in @('OfflineDaoc.Dashboard.Desktop.exe', 'OfflineDaoc.Dashboard.Desktop.dll',
+            'OfflineDaoc.Dashboard.Desktop.pdb')) {
+        $a = (Get-FileHash (Join-Path $built $file) -Algorithm SHA256).Hash
+        $b = (Get-FileHash (Join-Path $DashboardDir $file) -Algorithm SHA256).Hash
+        if ($a -ne $b) { Die 15 "$file copy differs" }
+        Log ("{0}: {1}" -f $file, $a)
+    }
+}
+
+function Copy-Client {
+    $built = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Client/bin/Release/net10.0-windows/win-x64'
+    if (-not (Test-Path $built)) { Die 15 "missing $built" }
+    Mirror $built $ClientDir
+
+    $file = 'OfflineDaoc.Dashboard.Desktop.Client.dll'
+    $a = (Get-FileHash (Join-Path $built $file) -Algorithm SHA256).Hash
+    $b = (Get-FileHash (Join-Path $ClientDir $file) -Algorithm SHA256).Hash
+    if ($a -ne $b) { Die 15 "$file copy differs" }
+    Log ("{0}: {1}" -f $file, $a)
+}
+
+if ($Detect) {
+    $base = Read-Text (Join-Path $Repo 'VERSION')
+    $serverCounter = [int](Read-Text (Join-Path $Repo 'VERSION.SERVER'))
+    $dashboardCounter = [int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD'))
+    $sourceServer = "$base.$serverCounter"
+    $sourceDashboard = "$base.$dashboardCounter"
+
+    $recommendation = @()
+    foreach ($component in @('server', 'dashboard')) {
+        if ($component -eq 'server') {
+            $dll = Join-Path $ServerDir 'GameServer.dll'
+            $sourceVersion = $sourceServer
+        }
+        else {
+            $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
+            $sourceVersion = $sourceDashboard
+        }
+        $installedVersion = Get-ProductVersion $dll
+        $installedDisplay = if ($installedVersion) {
+            $plus = $installedVersion.IndexOf('+')
+            if ($plus -gt 0) { $installedVersion.Substring(0, $plus) } else { $installedVersion }
+        }
+        else { '?' }
+        $commit = Get-ProductCommit $dll
+        $result = Test-ComponentNeedsInstall $component $installedDisplay $sourceVersion
+        $state = if ($result.Needed) { 'INSTALL' } else { 'up to date' }
+        Log ("{0,-10} installed {1,-8} commit {2,-8} source {3}: {4} ({5})" -f $component,
+            $installedDisplay,
+            $(if ($commit) { $commit } else { '?' }), $sourceVersion, $state, $result.Reason)
+        if ($result.Needed) { $recommendation += $component }
+    }
+
+    if ($recommendation.Count -eq 0) { Log 'recommendation: nothing to install' }
+    elseif ($recommendation.Count -eq 2) { Log 'recommendation: both' }
+    else { Log ("recommendation: {0}" -f $recommendation[0]) }
+    exit 0
+}
+
+if (-not $Components) {
+    Log 'usage: install.ps1 -Components server|dashboard|both [-NoStart] [-NoPush]'
+    Log '       install.ps1 -Detect'
+    exit 2
+}
+
+$doServer = $Components -eq 'server' -or $Components -eq 'both'
+$doDashboard = $Components -eq 'dashboard' -or $Components -eq 'both'
+
+foreach ($folder in @($ServerDir, (Join-Path $ServerDir 'lib'), (Join-Path $ServerDir 'win-x64'),
+        $DashboardDir, $ClientDir)) {
+    if (-not (Test-Path $folder)) { Die 11 "missing $folder" }
+}
+
+$dirty = & git -C $Repo status --porcelain
+if ($LASTEXITCODE -ne 0) { Die 11 'git status failed' }
+if ($dirty) {
+    Log 'the working tree is not clean:'
+    $dirty | ForEach-Object { Write-Host "  $_" }
+    Die 10 'commit the change before installing'
+}
+
+Log ("installing: {0}" -f $Components)
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File $VersionScript bump -Component $Components
+if ($LASTEXITCODE -ne 0) { Die 11 'version bump failed' }
+
+$base = Read-Text (Join-Path $Repo 'VERSION')
+$serverVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.SERVER')))"
+$dashboardVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD')))"
+
+$parts = @()
+if ($doServer) { $parts += "server $serverVersion" }
+if ($doDashboard) { $parts += "dashboard $dashboardVersion" }
+$message = if ($parts.Count -eq 2 -and $serverVersion -eq $dashboardVersion) {
+    "Version $serverVersion`: server and dashboard"
+}
+elseif ($parts.Count -eq 1) {
+    "Version $($parts[0])"
+}
+else {
+    "Versions: $($parts -join ', ')"
+}
+& git -C $Repo add -- VERSION.SERVER VERSION.DASHBOARD
+if ($LASTEXITCODE -ne 0) { Die 11 'git add failed' }
+& git -C $Repo commit -m $message
+if ($LASTEXITCODE -ne 0) { Die 11 'git commit failed' }
+Log ("version committed: {0}" -f $message)
+
+Stop-ServerIfRunning
+if ($doDashboard) { Close-Dashboard }
+
+if ($doServer) {
+    $source = Join-Path $Repo 'source/server'
+    Log 'building the server and the tests...'
+    Push-Location $source
+    & dotnet build 'Tests\Tests.csproj' -c Release --nologo -v q -nodeReuse:false
+    $buildCode = $LASTEXITCODE
+    Pop-Location
+    if ($buildCode -ne 0) { Die 12 ("server build failed with exit code {0}" -f $buildCode) }
+
+    Log 'running the tests...'
+    Push-Location $source
+    & dotnet test 'Tests\Tests.csproj' -c Release --no-build --nologo --logger 'console;verbosity=minimal'
+    $testCode = $LASTEXITCODE
+    Pop-Location
+    if ($testCode -ne 0) { Die 13 ("tests failed with exit code {0}" -f $testCode) }
+
+    Assert-ProductVersion (Join-Path $Repo 'source/server/build/Tests/Release/lib/GameServer.dll') $serverVersion 'GameServer.dll'
+    $previousServerCommit = Get-ProductCommit (Join-Path $ServerDir 'GameServer.dll')
+    Copy-Server
+    Copy-ChangedServerLibraries $previousServerCommit
+}
+
+if ($doDashboard) {
+    $source = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Desktop'
+    Log 'building the dashboard...'
+    Push-Location $source
+    & dotnet build -c Release --nologo -v q -nodeReuse:false
+    $buildCode = $LASTEXITCODE
+    Pop-Location
+    if ($buildCode -ne 0) { Die 12 ("dashboard build failed with exit code {0}" -f $buildCode) }
+
+    $client = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Client'
+    Log 'building the client-only program...'
+    Push-Location $client
+    & dotnet build -c Release --nologo -v q -nodeReuse:false
+    $buildCode = $LASTEXITCODE
+    Pop-Location
+    if ($buildCode -ne 0) { Die 12 ("client build failed with exit code {0}" -f $buildCode) }
+
+    Assert-ProductVersion (Join-Path $source 'bin/Release/net10.0-windows/OfflineDaoc.Dashboard.Desktop.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.dll'
+    Assert-ProductVersion (Join-Path $client 'bin/Release/net10.0-windows/win-x64/OfflineDaoc.Dashboard.Desktop.Client.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.Client.dll'
+    Copy-Dashboard
+    Copy-Client
+}
+
+Start-DashboardIfClosed
+
+if ($NoStart) {
+    Log 'the server was not started (-NoStart)'
+}
+else {
+    Log 'starting the server...'
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start_server.ps1')
+    if ($LASTEXITCODE -ne 0) { Die 17 ("start_server.ps1 failed with exit code {0}" -f $LASTEXITCODE) }
+
+    if ($doServer) {
+        $deadline = (Get-Date).AddSeconds(60)
+        $seen = $false
+        while ((Get-Date) -lt $deadline) {
+            $buildFile = Join-Path $ServerDir 'server-build.json'
+            if (Test-Path $buildFile) {
+                try {
+                    $build = Get-Content $buildFile -Raw | ConvertFrom-Json
+                    if ($build.Version -eq $serverVersion) { $seen = $true; break }
+                }
+                catch { }
+            }
+            Start-Sleep -Seconds 2
+        }
+        if ($seen) { Log ("server-build.json reports {0}" -f $serverVersion) }
+        else { Log ("WARNING: server-build.json does not report {0} yet" -f $serverVersion) }
+    }
+}
+
+$head = (& git -C $Repo rev-parse --short HEAD).Trim()
+$serverProcess = @(Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue)
+$dashboardProcess = @(Get-Process -Name 'OfflineDaoc.Dashboard.Desktop' -ErrorAction SilentlyContinue)
+Log '=== installed ==='
+Log ("commit     {0}" -f $head)
+if ($doServer) { Log ("server     {0}" -f $serverVersion) }
+if ($doDashboard) { Log ("dashboard  {0}" -f $dashboardVersion) }
+if ($serverProcess.Count -eq 1) { Log ("CoreServer pid {0}" -f $serverProcess[0].Id) } else { Log 'CoreServer not running' }
+if ($dashboardProcess.Count -eq 1) { Log ("dashboard pid {0}" -f $dashboardProcess[0].Id) }
+
+if ($NoPush) {
+    Log 'push skipped (-NoPush)'
+}
+else {
+    Log 'pushing main...'
+    $env:GIT_TERMINAL_PROMPT = '0'
+    & git -C $Repo push origin main
+    if ($LASTEXITCODE -ne 0) { Die 18 ("git push failed with exit code {0}" -f $LASTEXITCODE) }
+}
+
+exit 0

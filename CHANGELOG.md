@@ -7,6 +7,7 @@ The newest version is first. The history of the original project, up to its rele
 
 **Versions and build information** (owner 2026-11-23)
 - The server and dashboard versions are the `0.1` base plus independent build counters (`VERSION.SERVER`, `VERSION.DASHBOARD`); each installation bumps the installed component's counter. The desktop and web dashboards show the dashboard build and the server build (version, commit and build time); the server writes `server-build.json` at start-up. Closing a version creates the `v<base>` tag and resets both counters.
+- `tools/dev-workflow/install.ps1` performs a whole installation in one command: bump and commit the version, stop, build and test, copy with hash checks, reopen/start and push. `-Detect` reports which components changed since the installed builds; a failed build keeps the bumped number.
 
 **RvR groups** (owner 2026-11-23)
 - A group forms at once with eight members; with only seven it waits forty-five minutes for an eighth and then forms with seven. Six or fewer never form, and a group that falls below seven is dissolved. The five-minute delay after the server start remains. PvE formation is unchanged.

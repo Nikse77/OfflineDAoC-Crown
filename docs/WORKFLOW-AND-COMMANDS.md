@@ -33,12 +33,13 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   6. **Never invent a rule and attribute it to the owner.** If you are unsure whether the owner said something, say so.
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
      running server, deleting, changing the world database).
-  8. **"installa"** (2026-11-11) means, in this order: stop the server (`tools/dev-workflow/stop_server.ps1`); close the dashboard only if it
-     changed; install `GameServer.dll` and `.pdb` in `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64` (no backup), and the
-     dashboard if it changed; copy `Web/app` to `runtime/dashboard/web` when its files differ (it needs no restart: a page reload shows it); build the client-only program
-     (`dotnet build -c Release` in `source/tools/OfflineDaoc.Dashboard.Client`) and mirror its `bin/Release/net10.0-windows/win-x64` folder to `runtime/dashboard-client`
-     (robocopy /MIR) when it changed; reopen the dashboard if it was closed; start the server (`start_server.ps1`) unless the owner said "non avviare";
-     push; check the hashes of the three copies. Only in the `playable` folder of the PC where the server runs.
+  8. **"installa"** (2026-11-11; automated 2026-11-23) means: the assistant decides which components changed (`install.ps1 -Detect`),
+     then runs `tools/dev-workflow/install.ps1 -Components server|dashboard|both`. The script bumps the counters and commits the version,
+     stops the server (closing the dashboard when it is installed), builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
+     `runtime/server/lib` and `runtime/server/win-x64` (no backup, hashes checked) plus `CoreBase`/`CoreDatabase`/`CoreServer` when their
+     source changed, installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client-only program
+     (robocopy /MIR), reopens the dashboard, starts the server (`start_server.ps1`) unless the owner said "non avviare", and pushes.
+     Only in the `playable` folder of the PC where the server runs.
   9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
      start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
      markers, telling known noise from new problems. Report only: no fix, commit or revert until the owner says so. Any check or question
@@ -260,7 +261,7 @@ The version is the base in `VERSION` plus the component's build counter:
 - **server**: `VERSION.SERVER` → `0.1.<server counter>`
 - **dashboard**: `VERSION.DASHBOARD` → `0.1.<dashboard counter>`; the web dashboard and the client-only program share it.
 
-Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation:
+Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation. The normal path is `install.ps1` (section 6), which runs the bump itself: do not bump by hand before it, or the number counts twice. Use `version.ps1 bump` alone only when preparing a build without installing it:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component server
@@ -287,32 +288,36 @@ The close creates the annotated tag `v<current base>` at HEAD (the last commit o
 
 ## 6. Install a server build into the game
 
-Preconditions: the change is committed, the build has 0 errors, the tests pass, and **the server is stopped**. When the owner says
-"installa", stopping it (`stop_server.ps1`, section 7) is the first step; the full order is rule 8 of section 0. Before building, bump the
-counter(s) of the component(s) being installed (section 5.1) and commit the version change.
-The target is always the dedicated folder `playable\`.
+Preconditions: the change is committed and the working tree is clean. When the owner says "installa", the assistant decides the
+components (`install.ps1 -Detect`) and runs one command from any folder:
 
-```bash
-cd "$REPO/source/server"
-git status --short                                  # clean
-git log -1 --format=%h                              # the commit you are installing
-dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "Errori"     # 0
-
-R="$PLAY/runtime/server"
-for d in "$R" "$R/lib" "$R/win-x64"; do
-  cp build/Tests/Release/lib/GameServer.dll build/Tests/Release/lib/GameServer.pdb "$d/"
-done
-
-# verify: every copy must have the build's hash (expect two lines of "4 <hash>": 4 dll files, 4 pdb files)
-sha256sum build/Tests/Release/lib/GameServer.dll "$R/GameServer.dll" "$R/lib/GameServer.dll" "$R/win-x64/GameServer.dll" \
-          build/Tests/Release/lib/GameServer.pdb "$R/GameServer.pdb" "$R/lib/GameServer.pdb" "$R/win-x64/GameServer.pdb" | cut -c1-12 | sort | uniq -c
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components server
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components both
+# -NoStart leaves the server stopped; -NoPush leaves the branch unpushed
 ```
 
-- Three folders, two files each. No backups (owner decision). Only `GameServer.dll/.pdb` change for a bot/AI change; the other
-  libraries are replaced only if the change touched `CoreBase`, `CoreDatabase` or `CoreServer`.
-- If a copy fails with "Text file busy"/"access denied", the server (or its dashboard) is still running: stop and ask again.
-- After "installa", start the server (`start_server.ps1`) unless the owner said "non avviare", and push. Tell the owner the commit and the
-  hashes, and what to look for in the log (section 11). The dashboard is installed too (and reopened) only if it changed (section 9).
+The script implements rule 8 of section 0:
+
+1. it bumps the counters of the requested components and commits the version (section 5.1);
+2. it stops the server with `stop_server.ps1` (and closes the dashboard when the dashboard is installed);
+3. it builds and tests the server (`Tests/Tests.csproj`), or builds the dashboard and the client-only program;
+4. it copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`, and installs the dashboard
+   (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client (robocopy /MIR);
+5. it checks the product version before copying and the SHA-256 of every copy;
+6. it reopens the dashboard and starts the server with `start_server.ps1` (unless `-NoStart`), then pushes (unless `-NoPush`).
+
+It stops at the first failure and says which step failed. A failed build or test keeps the bumped number (owner 2026-11-23: skipped
+numbers are accepted). The target is always the dedicated folder `playable\`. Only `GameServer.dll`/`.pdb` change for a bot/AI change;
+when the change also touches `source/server/CoreBase`, `CoreDatabase` or `CoreServer`, the script copies those DLLs (and their PDBs)
+to the same folders too.
+
+- The dashboard/web/client share the dashboard counter (section 5.1); the web `app` folder is copied with the dashboard and needs no restart
+  beyond the dashboard's own.
+- If the script cannot do something (a dialog needs a person, the dashboard will not close, a copy is denied), it says so and stops; it never
+  kills a process or copies over a running install.
+- The report to the owner includes the commit, the versions, the hashes and the PIDs, and what to look for in the log (section 11).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -374,7 +379,8 @@ E
 `source/tools/OfflineDaoc.Dashboard.Desktop` is the dashboard, a WPF window (see its README); it replaced the old launcher on 2026-11-11:
 the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
 the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
-(`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from the `VERSION` file.
+(`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from `Version.props`
+(the `VERSION` base plus the `VERSION.DASHBOARD` counter).
 It never refreshes by itself (only its clocks tick): REFRESH reads everything again. The small window of a computer that only
 plays is a program of its own, `source/tools/OfflineDaoc.Dashboard.Client` (server address in `runtime/server-address.txt`, account in `runtime/account.txt`,
 CHECK, ENTER REALM): self-contained, nothing to install, offered by the web dashboard as a zip (DOWNLOAD CLIENT, from `runtime/dashboard-client`). The window has no automated tests; the pure
@@ -388,8 +394,8 @@ dotnet build -c Release --nologo -v q -nodeReuse:false 2>&1 | grep -E "error|Err
 # output: bin/Release/net10.0-windows
 ```
 
-Install it in `playable\runtime\dashboard` (the exe, the dll, the `.deps.json`, the `.runtimeconfig.json`, `System.Data.SQLite.dll`,
-the `runtimes\win-x64` and `win-x86` native files and `START DASHBOARD.cmd`), with the dashboard closed. It decides that the server is
+Install it with `install.ps1 -Components dashboard` (or `both`), which copies the exe, the dll, the `.deps.json`, the `.runtimeconfig.json`,
+`System.Data.SQLite.dll`, the `runtimes\win-x64` and `win-x86` native files, `START DASHBOARD.cmd` and `Web/app`, with the dashboard closed. It decides that the server is
 running by the game port (10300), so run it on a copy of the install if the real server must not be seen.
 The owner's own test of it was still to come on 2026-11-05.
 
