@@ -61,6 +61,8 @@ In a playable folder:
 - **Don't start, stop or deploy without permission.**
   - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
     it covers stopping the server, building and testing, installing, starting (unless "non avviare") and pushing.
+  - Selecting an option in a question, saying "prova", "fai", "sistemalo" or approving a plan is **not** permission. Only an explicit
+    "installa" (or a direct "ferma il server" / "avvia il server") authorizes those actions.
   - The only supported install path is `tools/dev-workflow/install.ps1`: on "installa" run `install.ps1 -Detect` (read-only), decide
     the components from what changed, then run it with `-Components server`, `-Components dashboard` or `-Components both`. It bumps
     the counters itself; never run `version.ps1 bump` before it. The exact procedure, decision table and failure codes are in
