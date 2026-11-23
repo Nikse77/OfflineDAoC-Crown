@@ -1,8 +1,9 @@
 <Project>
   <!--
-    The one place the product version is defined is the VERSION file next to this one. Every program that imports
-    this file gets that number as its assembly version and reads it back at run time (AppVersion), so no number
-    is written in the code.
+    The product version is the base in VERSION plus the component's build counter (VERSION.SERVER,
+    VERSION.DASHBOARD). Programs read it back at run time (AppVersion), so no number is written in the code.
+    The assembly version stays 1.0.0.0: CoreServer.deps.json binds "GameServer, Version=1.0.0.0" and the host
+    refuses to load a library with a different one (FileNotFoundException at start-up, 2026-11-23).
   -->
   <PropertyGroup>
     <VersionBase>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</VersionBase>
@@ -12,6 +13,7 @@
     <BuildCounter Condition="'$(BuildComponent)' == 'dashboard'">$(DashboardBuildCounter)</BuildCounter>
     <BuildCounter Condition="'$(BuildCounter)' == ''">0</BuildCounter>
     <Version>$(VersionBase).$(BuildCounter)</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
     <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
     <BuildTimeUtc>$([System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"))</BuildTimeUtc>
   </PropertyGroup>

@@ -270,6 +270,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/ve
 
 `GameServer.dll` writes `server-build.json` at start-up; the desktop dashboard and the web dashboard read it and show the server's version, commit and build time beside their own.
 
+**The assembly version stays `1.0.0.0`** (`AssemblyVersion` in `Version.props`); only the product version changes. `CoreServer.deps.json` binds `GameServer, Version=1.0.0.0`, and a `GameServer.dll` with a different assembly version makes `CoreServer.exe` fail at start-up with `System.IO.FileNotFoundException` (2026-11-23). Never remove that pin when changing the version.
+
 When the owner says to increase or set the version to a different number, close the current base:
 
 ```powershell
