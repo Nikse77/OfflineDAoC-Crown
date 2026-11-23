@@ -61,6 +61,27 @@ public sealed partial class AutonomousWorldBotController
         !inCombat && distanceToPost > 160 && stalledMilliseconds >= MusterSnapAfterMilliseconds;
 
     /// <summary>
+    /// The snap is a local recovery, not a travel shortcut: a leader 100,000 units away is simply travelling, and
+    /// moving it alone would split the group (owner 2026-11-23, the Tadelron muster: the leader at the post, seven
+    /// members left 100,000 units away in Mount Collory). The leader must be within this distance of the post and
+    /// the living members within <see cref="MusterSnapGroupRadius"/> of it, all out of combat.
+    /// </summary>
+    public const float MusterSnapMaxDistance = 2_500f;
+    public const float MusterSnapGroupRadius = 1_500f;
+
+    /// <summary>
+    /// The complete snap decision: the base stall, a short distance to the post, and a group that is together and
+    /// free to be moved. When this is false the leader keeps walking; the route recovery, the member stall and the
+    /// muster extension own the problem.
+    /// </summary>
+    public static bool ShouldSnapGroupToMusterPost(float distanceToPost, float groupSpread, bool groupFree,
+        long stalledMilliseconds, bool inCombat) =>
+        ShouldSnapToMusterPost(distanceToPost, stalledMilliseconds, inCombat) &&
+        distanceToPost <= MusterSnapMaxDistance &&
+        groupSpread <= MusterSnapGroupRadius &&
+        groupFree;
+
+    /// <summary>
     /// The distance a bot reports toward its muster post, so the straggler sweep sees it arrive or approach: infinity while it is in
     /// another region (coordinates of different maps cannot be compared).
     /// </summary>
@@ -85,8 +106,44 @@ public sealed partial class AutonomousWorldBotController
         AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
         bot.MarkAutonomousStateDirty();
         AutonomousBotStatusPersistence.Queue(bot);
-        Log.Info($"AUTONOMOUS_MUSTER_SNAP bot=\"{bot.Name}\" id={bot.DatabaseID} keep=\"{keepName}\" region={bot.CurrentRegionID} " +
-                 $"from={oldX},{oldY},{oldZ} to={bot.X},{bot.Y},{bot.Z} distance={(int)distance} activity=\"{bot.PersistentRecord?.CurrentGoal}\"");
+
+        // Owner 2026-11-23: the snap moves the whole group. Moving only the leader split Tadelron's party: the
+        // leader stood on the post and seven members stayed 100,000 units away in Mount Collory (1/8 at the muster).
+        int moved = 1;
+        int failed = 0;
+        if (bot.Group != null)
+        {
+            foreach (GameBot member in bot.Group.GetMembersInTheGroup().OfType<GameBot>()
+                         .Where(member => member != bot && member.IsAutonomousWorldBot && member.IsAlive).ToArray())
+            {
+                if (member.CurrentRegionID != bot.CurrentRegionID ||
+                    member.InCombat || member.IsAttacking || member.IsCasting ||
+                    (member.Brain as BotBrain)?.HasAggro == true)
+                {
+                    failed++;
+                    continue;
+                }
+
+                member.StopMovingOnPath();
+                member.StopMoving();
+                if (!member.MoveTo(member.CurrentRegionID, (int)Math.Round(post.X), (int)Math.Round(post.Y),
+                        (int)Math.Round(post.Z), member.Heading))
+                {
+                    failed++;
+                    continue;
+                }
+
+                member.TryConsumeAutonomousPathFailure(out _, out _);
+                AutonomousStuckWatchdog.MarkProgress(member, eAutonomousProgressKind.Recovery);
+                member.MarkAutonomousStateDirty();
+                AutonomousBotStatusPersistence.Queue(member);
+                moved++;
+            }
+        }
+
+        Log.Info($"AUTONOMOUS_MUSTER_SNAP bot=\"{bot.Name}\" id={bot.DatabaseID} keep=\"{keepName}\" group=\"{bot.Group?.LivingLeader?.Name ?? bot.Name}\" " +
+                 $"region={bot.CurrentRegionID} from={oldX},{oldY},{oldZ} to={bot.X},{bot.Y},{bot.Z} distance={(int)distance} " +
+                 $"membersMoved={moved} membersFailed={failed} activity=\"{bot.PersistentRecord?.CurrentGoal}\"");
         return true;
     }
 
@@ -185,10 +242,28 @@ public sealed partial class AutonomousWorldBotController
                 _musterBestDistance = distanceToPost;
                 _musterProgressTick = now;
             }
-            if (!atPost && ShouldSnapToMusterPost(distanceToPost, now - _musterProgressTick,
-                    bot.InCombat || (bot.Brain as BotBrain)?.HasAggro == true) &&
-                TrySnapToMusterPost(bot, post, distanceToPost, home.Name))
-                return true;
+            bool leaderInCombat = bot.InCombat || (bot.Brain as BotBrain)?.HasAggro == true;
+            if (!atPost && ShouldSnapToMusterPost(distanceToPost, now - _musterProgressTick, leaderInCombat))
+            {
+                // Owner 2026-11-23: the snap is a local recovery of the whole group, never a lone leader pulled
+                // from 100,000 units away. A far or separated group keeps travelling; the member stall, the route
+                // recovery and the muster extension own it.
+                bool playerLed = bot.IsPlayerLedGroup || bot.Group?.GetPlayersInTheGroup().Count > 0;
+                var groupMembers = bot.Group?.GetMembersInTheGroup().OfType<GameBot>()
+                    .Where(member => member.IsAutonomousWorldBot && member.IsAlive).ToList() ?? new List<GameBot>();
+                if (!groupMembers.Contains(bot))
+                    groupMembers.Add(bot);
+                bool sameRegion = groupMembers.All(member => member.CurrentRegionID == bot.CurrentRegionID);
+                float groupSpread = groupMembers.Where(member => member != bot)
+                    .Select(member => Vector3.Distance(new(member.X, member.Y, member.Z),
+                        new(bot.X, bot.Y, bot.Z))).DefaultIfEmpty(0f).Max();
+                bool groupFree = groupMembers.All(member => !member.InCombat && !member.IsAttacking &&
+                    !member.IsCasting && (member.Brain as BotBrain)?.HasAggro != true);
+                if (!playerLed && ShouldSnapGroupToMusterPost(distanceToPost, groupSpread,
+                        groupFree && sameRegion, now - _musterProgressTick, leaderInCombat) &&
+                    TrySnapToMusterPost(bot, post, distanceToPost, home.Name))
+                    return true;
+            }
         }
         if (atPost)
         {

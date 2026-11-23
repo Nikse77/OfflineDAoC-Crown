@@ -14,6 +14,9 @@ The newest version is first. The history of the original project, up to its rele
 **Route recovery** (owner 2026-11-23)
 - A bot whose route is `PathFound` but whose first leg is blocked by a wall or a ledge now gets a bounded along-the-path nudge before the terminal relocation: 200, 400, 600, 800 and 1024 units ahead, one per minute, each followed by a fresh path from the new point. Combat, aggro, casting, a stable route and the existing intentional holds wait; the short hops and the relocation are unchanged when the nudge does not apply. `AUTONOMOUS_ROUTE_NODE_NUDGE`.
 
+**Muster snap** (owner 2026-11-23)
+- A leader is no longer put on the muster post from far away. The snap is a local recovery: it requires the leader within 2,500 units of the post, the living group within 1,500 units of the leader and everyone out of combat, and it moves the whole group, not just the leader. A far or separated group keeps travelling. This fixes the Tadelron muster: the leader was snapped from 100,809 units and seven members stayed in Mount Collory, 1/8 at the muster.
+
 **Midgard RvR** (owner 2026-11-22)
 - A Midgard party of eight is two Healers (one Mending, one Augmentation), two controllers (Spiritmaster and Shaman), one tank (Thane, or Warrior), one Skald for speed and two attackers (one caster, one melee). Albion and Hibernia keep their compositions.
 - Builds: the Mending Healer has Mending 45 / Augmentation 28 / Pacification 10, the Aug Healer Mending 33 / Augmentation 42 / Pacification 7; the Spiritmaster Darkness 40 / Suppression 26 / Summoning 25; the Shaman Augmentation 39 / Subterranean 37 / Mending 4. The older Spiritmaster and Shaman builds stay for the bots already saved with them; new bots take the new builds.
