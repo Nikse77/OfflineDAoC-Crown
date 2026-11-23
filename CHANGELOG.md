@@ -17,6 +17,9 @@ The newest version is first. The history of the original project, up to its rele
 **Muster snap** (owner 2026-11-23)
 - A leader is no longer put on the muster post from far away. The snap is a local recovery: it requires the leader within 2,500 units of the post, the living group within 1,500 units of the leader and everyone out of combat, and it moves the whole group, not just the leader. A far or separated group keeps travelling. This fixes the Tadelron muster: the leader was snapped from 100,809 units and seven members stayed in Mount Collory, 1/8 at the muster.
 
+**Dashboard build label** (owner 2026-11-23)
+- The desktop and web dashboards show the product version together with the short source revision and the local build date and time (`VERSION 0.1 · commit 9fe1f73 · build 23/11/2026 12:34`). The web `/capabilities` answer carries `version`, `commit` and `buildTime`.
+
 **Midgard RvR** (owner 2026-11-22)
 - A Midgard party of eight is two Healers (one Mending, one Augmentation), two controllers (Spiritmaster and Shaman), one tank (Thane, or Warrior), one Skald for speed and two attackers (one caster, one melee). Albion and Hibernia keep their compositions.
 - Builds: the Mending Healer has Mending 45 / Augmentation 28 / Pacification 10, the Aug Healer Mending 33 / Augmentation 42 / Pacification 7; the Spiritmaster Darkness 40 / Suppression 26 / Summoning 25; the Shaman Augmentation 39 / Subterranean 37 / Mending 4. The older Spiritmaster and Shaman builds stay for the bots already saved with them; new bots take the new builds.

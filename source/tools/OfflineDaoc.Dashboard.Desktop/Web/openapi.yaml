@@ -522,6 +522,9 @@ components:
       type: object
       properties:
         contract: { type: string, example: 1.0.0 }
+        version: { type: string, example: "0.1", description: The dashboard build's product version }
+        commit: { type: string, example: "9fe1f73", description: The dashboard build's short source revision }
+        buildTime: { type: string, example: "23/11/2026 12:34", description: The dashboard build's local date and time, in the machine's local format }
         readEnabled: { type: boolean }
         actionsEnabled: { type: boolean }
         hasClientPackage: { type: boolean, description: The client-only program can be downloaded }

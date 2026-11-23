@@ -16,7 +16,6 @@ namespace OfflineDaoc.Dashboard.Desktop;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static string DisplayVersion => OfflineDaoc.Launcher.AppVersion.Current;
     private const int ServerReadinessPollMilliseconds = 500;
 
     private const int TabPopulation = 0, TabGroups = 1, TabRvr = 2, TabBattlegrounds = 3, TabEvents = 4,
@@ -152,7 +151,7 @@ public partial class MainWindow : Window
 
     private void SetFooter(string text) => FooterText.Text = text;
 
-    internal static string VersionLabel() => $"VERSION {DisplayVersion}";
+    internal static string VersionLabel() => AppVersion.Label;
 
     // Mirrors the server's classes/enable_sluaghbinder property; a missing row means enabled (the "b" edition default).
     /* ---------------- refresh ---------------- */

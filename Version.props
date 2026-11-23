@@ -7,6 +7,10 @@
   <PropertyGroup>
     <AppVersionText>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</AppVersionText>
     <Version>$(AppVersionText)</Version>
-    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>true</IncludeSourceRevisionInInformationalVersion>
+    <BuildTimeUtc>$([System.DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ss.fffZ"))</BuildTimeUtc>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildTime" Value="$(BuildTimeUtc)" />
+  </ItemGroup>
 </Project>

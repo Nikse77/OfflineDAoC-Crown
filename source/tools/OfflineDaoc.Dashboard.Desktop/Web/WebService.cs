@@ -13,6 +13,7 @@ using Microsoft.Extensions.FileProviders;
 using Microsoft.Extensions.Logging;
 using DOL.GS;
 using OfflineDaoc.Configuration;
+using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop.Web;
 
@@ -143,7 +144,8 @@ internal sealed partial class WebService : IAsyncDisposable
 
         RouteGroupBuilder api = app.MapGroup("/api/v1");
 
-        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, true, ActionsOn(), _picture.Current != null,
+        api.MapGet("/capabilities", () => Json(new CapabilitiesDto(ContractVersion, AppVersion.Current,
+            AppVersion.Commit, AppVersion.BuildTime, true, ActionsOn(), _picture.Current != null,
             WebPaging.MaximumPageSize, Directory.Exists(ClientPackageFolder()))));
 
         // The client-only program as a zip (owner 2026-11-18): read only, nothing secret in it, and as private as the rest of the service.

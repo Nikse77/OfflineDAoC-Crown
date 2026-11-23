@@ -8,8 +8,8 @@ namespace OfflineDaoc.Dashboard.Desktop.Web;
 
 internal sealed record ProblemDto(string Code, string Message);
 
-internal sealed record CapabilitiesDto(string Contract, bool ReadEnabled, bool ActionsEnabled, bool HasPicture, int MaxPageSize,
-    bool HasClientPackage);
+internal sealed record CapabilitiesDto(string Contract, string Version, string Commit, string BuildTime,
+    bool ReadEnabled, bool ActionsEnabled, bool HasPicture, int MaxPageSize, bool HasClientPackage);
 
 internal sealed record RealmCountDto(int Online, int Total);
 

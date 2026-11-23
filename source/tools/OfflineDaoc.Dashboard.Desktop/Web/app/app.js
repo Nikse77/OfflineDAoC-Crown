@@ -469,7 +469,10 @@ function drawStatus(status) {
     card('', 'BOT AI DELAY', delay));
   document.getElementById('updated').textContent = status.updatedUtc ? 'Picture of ' + new Date(status.updatedUtc).toLocaleTimeString() : 'No picture yet';
   if (typeof drawActionsBar === 'function') drawActionsBar();
-  document.getElementById('footer').textContent = `Offline DAoC web dashboard · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
+  const build = capabilities
+    ? ` · version ${capabilities.version ?? '?'} · commit ${capabilities.commit ?? '?'} · build ${capabilities.buildTime ?? '?'}`
+    : '';
+  document.getElementById('footer').textContent = `Offline DAoC web dashboard${build} · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
 }
 
 let capabilities = null;
