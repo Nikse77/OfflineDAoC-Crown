@@ -139,10 +139,12 @@ internal static class ClassSkills
     public static string StyleHint(StyleRow style)
     {
         var parts = new List<string>();
-        if (!string.IsNullOrWhiteSpace(style.Name))
+        if (!string.IsNullOrWhiteSpace(style.Name) && !string.IsNullOrWhiteSpace(style.Spec))
+            parts.Add($"{style.Name} ({style.Spec})");
+        else if (!string.IsNullOrWhiteSpace(style.Name))
             parts.Add(style.Name);
-        if (!string.IsNullOrWhiteSpace(style.Spec))
-            parts.Add("(" + style.Spec + ")");
+        else if (!string.IsNullOrWhiteSpace(style.Spec))
+            parts.Add(style.Spec);
         if (style.Endurance > 0)
             parts.Add($"endurance {style.Endurance}");
         if (style.Growth > 0)
