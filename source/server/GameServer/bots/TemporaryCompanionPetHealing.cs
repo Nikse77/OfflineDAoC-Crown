@@ -83,9 +83,11 @@ namespace DOL.GS
         /// <summary>Lower values are healed first; health percentage breaks ties.</summary>
         public static int HealingPriority(GameBot healer, GameLiving target)
         {
-            if (!TryGetSupportedPlayer(healer, out GamePlayer player) || target == null)
+            if (!TryGetSupportedPlayer(healer, out _) || target == null)
                 return int.MaxValue;
-            if (ReferenceEquals(target, player))
+            // Owner 2026-11-23: every player of the exact group is top priority, not only the
+            // companion's creator. PreferHealingTarget then heals the player with less health.
+            if (target is GamePlayer groupPlayer && healer.Group != null && healer.Group.IsInTheGroup(groupPlayer))
                 return 0;
             if (IsPartyControlledPet(healer, target, out bool playerOwned))
                 return playerOwned ? 1 : 3;

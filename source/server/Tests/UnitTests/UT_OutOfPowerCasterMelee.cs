@@ -36,11 +36,11 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TankPeelsForPlayerThenHealersThenCastersThenOthers()
+        public void TankPeelsForAnyPlayerThenHealersThenCastersThenOthers()
         {
             Assert.Multiple(() =>
             {
-                Assert.That(BotBrain.ProtectionPriority(true, false, false), Is.EqualTo(0), "the player first");
+                Assert.That(BotBrain.ProtectionPriority(true, false, false), Is.EqualTo(0), "any player first");
                 Assert.That(BotBrain.ProtectionPriority(false, true, false), Is.EqualTo(1), "then healers");
                 Assert.That(BotBrain.ProtectionPriority(false, false, true), Is.EqualTo(2), "then pure casters");
                 Assert.That(BotBrain.ProtectionPriority(false, false, false), Is.EqualTo(3), "then everyone else");

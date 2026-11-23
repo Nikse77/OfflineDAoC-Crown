@@ -4223,10 +4223,9 @@ namespace DOL.AI.Brain
             if (!IsTankClass || protectGroup == null)
                 return null;
 
-            GamePlayer leader = AssistedPlayer;
-            // Owner 2026-10-26: the tank is not on its own protection list. The
-            // monster hitting it was always the nearest candidate and so beat a
-            // monster on a caster or any other non-healer member every time.
+            // Owner 2026-11-23: the tank is not on its own protection list, and every
+            // player outranks the other protected members. The monster hitting the tank
+            // was always the nearest candidate and beat a caster or another member.
             HashSet<GameLiving> protectedMembers = protectGroup.GetMembersInTheGroup()
                 .Where(member => member != Body && member?.IsAlive == true && member.CurrentRegionID == Body.CurrentRegionID &&
                                  Body.IsWithinRadius(member, GROUP_DEFENSE_ASSIST_RADIUS))
@@ -4244,16 +4243,17 @@ namespace DOL.AI.Brain
                                     protectedMembers.Contains(victim) &&
                                     CanAggroTarget(candidate))
                 .OrderBy(candidate => ProtectionPriority(
-                    candidate.TargetObject == leader,
+                    candidate.TargetObject is GamePlayer,
                     candidate.TargetObject is GameBot { Brain: BotBrain { IsHealer: true } },
                     candidate.TargetObject is GameBot caster && PrefersSpellRange(caster.CharacterClass, grouped: true)))
+                .ThenBy(candidate => BotBody.IsPlayerLedGroup ? (candidate.TargetObject?.HealthPercent ?? 100) : 0)
                 .ThenBy(candidate => Body.GetDistanceTo(candidate))
                 .FirstOrDefault();
         }
 
-        /// <summary>Who a tank peels for first: the player, then healers, then pure casters, then everyone else.</summary>
-        public static int ProtectionPriority(bool victimIsLeader, bool victimIsHealer, bool victimIsCaster) =>
-            victimIsLeader ? 0 : victimIsHealer ? 1 : victimIsCaster ? 2 : 3;
+        /// <summary>Who a tank peels for first: any player, then healers, then pure casters, then everyone else.</summary>
+        public static int ProtectionPriority(bool victimIsPlayer, bool victimIsHealer, bool victimIsCaster) =>
+            victimIsPlayer ? 0 : victimIsHealer ? 1 : victimIsCaster ? 2 : 3;
 
         private bool TryPriorityTaunt(GameLiving target)
         {
@@ -5408,6 +5408,26 @@ namespace DOL.AI.Brain
         /// </summary>
         public static bool HasHealOrMezzCure(bool canCastHealSpells, bool hasMezzCure) => canCastHealSpells || hasMezzCure;
 
+        /// <summary>Owner 2026-11-23: a player-led healer (companion or invited persistent bot) ranks every
+        /// human player before non-players and heals the worst-off player first. Autonomous RvR groups keep
+        /// the plain lowest-health rule.</summary>
+        private bool PrefersHealTarget(GameLiving candidate, GameLiving current)
+        {
+            if (BotBody.IsTemporaryGroupHelper)
+                return TemporaryCompanionPetHealing.PreferHealingTarget(BotBody, candidate, current);
+            if (BotBody.IsPlayerLedGroup)
+                return BotGroupSupport.PreferPlayerFirst(candidate, current);
+            return current == null || candidate.HealthPercent < current.HealthPercent;
+        }
+
+        /// <summary>Owner 2026-11-23: player-led groups cure every player before non-players, worst
+        /// health first. Other groups put players first but leave the rest in their old order, so
+        /// autonomous RvR (no players) is untouched.</summary>
+        private IEnumerable<GameLiving> CureOrder(IEnumerable<GameLiving> members) =>
+            BotBody.IsPlayerLedGroup
+                ? BotGroupSupport.PlayerFirstByHealth(members)
+                : members.OrderBy(member => member is GamePlayer ? 0 : 1);
+
         /// <param name="topUp">Owner 2026-11-17: a support healer standing with a quiet party heals everyone below 99% (not 65%).</param>
         public bool CheckHeals(bool topUp = false)
         {
@@ -5484,18 +5504,14 @@ namespace DOL.AI.Brain
                             if (member.HealthPercent < 40)
                                 numEmergency++;
 
-                            if (!BotBody.IsTemporaryGroupHelper
-                                    ? spellTarget == null || member.HealthPercent < spellTarget.HealthPercent
-                                    : TemporaryCompanionPetHealing.PreferHealingTarget(BotBody, member, spellTarget))
+                            if (PrefersHealTarget(member, spellTarget))
                                 spellTarget = member;
                         }
                         else if (IsHealer && member.HealthPercent < 80)
                         {
                             numNeedHealing++;
 
-                            if (!BotBody.IsTemporaryGroupHelper
-                                    ? spellTarget == null || member.HealthPercent < spellTarget.HealthPercent
-                                    : TemporaryCompanionPetHealing.PreferHealingTarget(BotBody, member, spellTarget))
+                            if (PrefersHealTarget(member, spellTarget))
                                 spellTarget = member;
                         }
                     }
@@ -5541,17 +5557,9 @@ namespace DOL.AI.Brain
                     }
                 }
 
-                // A player-led bot party exists to support its player leader.  When the
-                // leader needs a heal, prefer that player over autonomous bot members;
-                // healthy leaders do not prevent the healer from tending the rest.
-                GamePlayer assistedPlayer = AssistedPlayer;
-                if (BotBody.IsPlayerLedGroup && assistedPlayer?.IsAlive == true && Body.Group?.IsInTheGroup(assistedPlayer) == true &&
-                    InSupportReach(assistedPlayer))
-                {
-                    bool playerNeedsHealing = assistedPlayer.HealthPercent < 65 || (IsHealer && assistedPlayer.HealthPercent < 80);
-                    if (playerNeedsHealing)
-                        spellTarget = assistedPlayer;
-                }
+                // Owner 2026-11-23: the old "always heal the player leader" override is gone.
+                // PrefersHealTarget already ranks every player before non-players and heals
+                // the worst-off player first, for companions and invited persistent bots alike.
 
                 // A real relic carrier remains fully governed by native relic
                 // rules.  For an allied group member in a legal heal range,
@@ -5656,7 +5664,7 @@ namespace DOL.AI.Brain
                 Group cureGroup = Body.Group; // read once: the group can disband between two reads
                 if (cureGroup != null)
                 {
-                    foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                    foreach (GameLiving member in CureOrder(cureGroup.GetMembersInTheGroup()))
                     {
                         if (member.IsMezzed && member != Body && InSupportReach(member) && CheckHealSpell(BotBody.CureMezz))
                         {
@@ -5668,7 +5676,7 @@ namespace DOL.AI.Brain
 
                     if (spellToCast == null && nextCureTime < GameLoop.GameLoopTime)
                     {
-                        foreach (GameLiving member in cureGroup.GetMembersInTheGroup().OrderBy(member => member == AssistedPlayer ? 0 : 1))
+                        foreach (GameLiving member in CureOrder(cureGroup.GetMembersInTheGroup()))
                         {
                             if (!InSupportReach(member))
                                 continue;
@@ -5983,7 +5991,7 @@ namespace DOL.AI.Brain
                 // Raise nearby casualties, but do not abandon recovery to chase
                 // a distant corpse back into the failed pull/dungeon room.
                 .Where(member => !regrouping || BotBody.IsWithinRadius(member, range))
-                .OrderBy(member => member == AssistedPlayer ? 0 : 1)
+                .OrderBy(member => member is GamePlayer ? 0 : 1)
                 .ThenBy(Body.GetDistanceTo)
                 .FirstOrDefault();
             if (deadMember == null)

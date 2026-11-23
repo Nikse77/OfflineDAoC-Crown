@@ -33,6 +33,23 @@ namespace DOL.GS
         public static double ProjectedHealthPercent(int health, int maxHealth, double incoming) =>
             100.0 * (health + Math.Max(0, incoming)) / Math.Max(1, maxHealth);
 
+        /// <summary>Owner 2026-11-23: the player-first rule for a persistent bot invited into a player's
+        /// group: every human player before non-players, and between players the one with less health.
+        /// Temporary companions apply the equivalent rule in TemporaryCompanionPetHealing.</summary>
+        public static bool PreferPlayerFirst(GameLiving candidate, GameLiving current)
+        {
+            if (candidate == null) return false;
+            if (current == null) return true;
+            bool candidateIsPlayer = candidate is GamePlayer;
+            bool currentIsPlayer = current is GamePlayer;
+            if (candidateIsPlayer != currentIsPlayer) return candidateIsPlayer;
+            return candidate.HealthPercent < current.HealthPercent;
+        }
+
+        /// <summary>Owner 2026-11-23: players before non-players, then the one with less health.</summary>
+        public static IEnumerable<GameLiving> PlayerFirstByHealth(IEnumerable<GameLiving> members) =>
+            members.OrderBy(member => member is GamePlayer ? 0 : 1).ThenBy(member => member.HealthPercent);
+
         private static bool UnderAttack(GameBot bot) => bot.IsBeingInterruptedByOther ||
             GameLoop.GameLoopTime - bot.LastAttackedByEnemyTick < 3000 ||
             bot.attackComponent.AttackerTracker.Attackers.Any(a => a.IsAlive && a.TargetObject == bot);

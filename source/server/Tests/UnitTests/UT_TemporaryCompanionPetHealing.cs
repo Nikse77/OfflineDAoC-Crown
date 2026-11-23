@@ -26,6 +26,13 @@ namespace DOL.UnitTests
             protected override IServerRules ServerRulesImpl => new Rules();
         }
 
+        private sealed class TestPlayer : GamePlayer
+        {
+            private TestPlayer() : base(null, null) { }
+            public byte TestHealth { get; set; } = 100;
+            public override byte HealthPercent => TestHealth;
+        }
+
         [SetUp]
         public void SetUp()
         {
@@ -186,12 +193,13 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void DirectHealPriorityIsPlayerThenPlayerPetsThenCompanionsThenCompanionPets()
+        public void DirectHealPriorityIsAnyGroupPlayerThenPlayerPetsThenCompanionsThenCompanionPets()
         {
-            GamePlayer player = Actor<GamePlayer>();
+            TestPlayer player = Actor<TestPlayer>();
+            TestPlayer otherPlayer = Actor<TestPlayer>();
             GameBot healer = Actor<GameBot>();
             GameBot companion = Actor<GameBot>();
-            PutInGroup(player, healer, companion);
+            PutInGroup(player, otherPlayer, healer, companion);
             ConfigureCompanion(healer, player, temporary: true);
             ConfigureCompanion(companion, player, temporary: true);
             GameNPC playerPet = Pet(player);
@@ -200,9 +208,34 @@ namespace DOL.UnitTests
             Assert.Multiple(() =>
             {
                 Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, player), Is.EqualTo(0));
+                Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, otherPlayer), Is.EqualTo(0),
+                    "every player of the exact group is top priority");
                 Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, playerPet), Is.EqualTo(1));
                 Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, companion), Is.EqualTo(2));
                 Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, companionPet), Is.EqualTo(3));
+            });
+        }
+
+        [Test]
+        public void BetweenTwoPlayersTheWorseOneWins()
+        {
+            TestPlayer owner = Actor<TestPlayer>();
+            TestPlayer other = Actor<TestPlayer>();
+            GameBot healer = Actor<GameBot>();
+            PutInGroup(owner, other, healer);
+            ConfigureCompanion(healer, owner, temporary: true);
+
+            owner.TestHealth = 80;
+            other.TestHealth = 20;
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, owner), Is.EqualTo(0));
+                Assert.That(TemporaryCompanionPetHealing.HealingPriority(healer, other), Is.EqualTo(0));
+                Assert.That(TemporaryCompanionPetHealing.PreferHealingTarget(healer, other, owner), Is.True,
+                    "the other player at 20% outranks the owner at 80%");
+                Assert.That(TemporaryCompanionPetHealing.PreferHealingTarget(healer, owner, other), Is.False,
+                    "the owner at 80% does not outrank the other player at 20%");
             });
         }
 
@@ -280,16 +313,16 @@ namespace DOL.UnitTests
             Set(bot, "<IsTemporaryGroupHelper>k__BackingField", temporary);
         }
 
-        private static Group PutInGroup(GamePlayer player, params GameBot[] bots)
+        private static Group PutInGroup(GamePlayer player, params GameLiving[] members)
         {
             var group = new Group(player);
-            var members = (List<GameLiving>)group.GetType().GetField("_groupMembers", Hidden).GetValue(group);
-            members.Add(player);
+            var groupMembers = (List<GameLiving>)group.GetType().GetField("_groupMembers", Hidden).GetValue(group);
+            groupMembers.Add(player);
             player.Group = group;
-            foreach (GameBot bot in bots)
+            foreach (GameLiving member in members)
             {
-                members.Add(bot);
-                bot.Group = group;
+                groupMembers.Add(member);
+                member.Group = group;
             }
             return group;
         }

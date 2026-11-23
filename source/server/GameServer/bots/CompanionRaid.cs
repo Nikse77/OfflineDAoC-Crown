@@ -195,7 +195,7 @@ namespace DOL.GS
             int range = caster.castingComponent.CalculateSpellRange(spell);
             foreach (GameLiving corpse in members.Where(member => !member.IsAlive && member.ObjectState == GameObject.eObjectState.Active &&
                 member.CurrentRegionID == caster.CurrentRegionID && caster.IsWithinRadius(member, range))
-                .OrderBy(member => member == caster.Owner ? 0 : 1).ThenBy(caster.GetDistanceTo))
+                .OrderBy(member => member is GamePlayer ? 0 : 1).ThenBy(caster.GetDistanceTo))
             {
                 if (corpse.TempProperties.GetProperty<GameLiving>("RESURRECT_CASTER") != null) continue;
                 // This matches the native resurrection handler's corpse-dependent
