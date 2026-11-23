@@ -94,6 +94,8 @@ public static partial class AutonomousRvrEventLayer
         public long BattleStartedTick;
         /// <summary>Attackers gathered when the army marched (sizes the defense, DefenderCapFor).</summary>
         public int MarchedAttackers;
+        /// <summary>Defenders gathered when the defense marched.</summary>
+        public int MarchedDefenders;
         /// <summary>Last time any attacker was present at the target after the battle began (RepelMilliseconds).</summary>
         public long AttackersLastSeenTick;
         public bool DefenseReaction;
@@ -811,7 +813,9 @@ public static partial class AutonomousRvrEventLayer
 
     public sealed record BattleNotice(string TargetId, string Kind, eRealm Attacker, eRealm Defender,
         int Attackers, int Defenders, int ThirdRealm, int CapPerRealm, long RemainingMilliseconds,
-        bool BattleStarted = false, int PresentAttackers = 0, int PresentDefenders = 0, int PresentThirdRealm = 0);
+        bool BattleStarted = false, int PresentAttackers = 0, int PresentDefenders = 0, int PresentThirdRealm = 0,
+        bool Marching = false, int MusteredAttackers = 0, int MarchedAttackers = 0,
+        bool DefenseMarching = false, int MusteredDefenders = 0, int MarchedDefenders = 0);
 
     public static BattleNotice[] Snapshot()
     {
@@ -823,9 +827,15 @@ public static partial class AutonomousRvrEventLayer
                     entry.AttackerRealm, entry.DefenderRealm, entry.Attackers.Values.Sum(), entry.Defenders.Values.Sum(),
                     entry.ThirdRealm.Values.Sum(), Capacity(entry),
                     Math.Max(0, entry.ExpiresTick - GameLoop.GameLoopTime), entry.BattleStarted,
-                    Attendance(entry, entry.AttackerRealm, GameLoop.GameLoopTime),
-                    Attendance(entry, entry.DefenderRealm, GameLoop.GameLoopTime),
-                    Attendance(entry, OtherRealm(entry), GameLoop.GameLoopTime))).ToArray();
+                    PresentAttackers: Attendance(entry, entry.AttackerRealm, GameLoop.GameLoopTime),
+                    PresentDefenders: Attendance(entry, entry.DefenderRealm, GameLoop.GameLoopTime),
+                    PresentThirdRealm: Attendance(entry, OtherRealm(entry), GameLoop.GameLoopTime),
+                    Marching: entry.Marching,
+                    MusteredAttackers: MusterAttendance(entry, GameLoop.GameLoopTime),
+                    MarchedAttackers: entry.MarchedAttackers,
+                    DefenseMarching: entry.DefenseMarching,
+                    MusteredDefenders: DefenseMusterAttendance(entry, GameLoop.GameLoopTime),
+                    MarchedDefenders: entry.MarchedDefenders)).ToArray();
         }
     }
 
@@ -977,9 +987,10 @@ public static partial class AutonomousRvrEventLayer
     {
         if (active.DefenseMarching) return;
         active.DefenseMarching = true;
+        active.MarchedDefenders = DefenseMusterAttendance(active, nowTick);
         RealmEventNotices.Queue(active.TargetId, active.DefenderRealm, $"The defense rally marches to relieve {Place(active.Target.Name)}!");
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-        if (log.IsInfoEnabled) log.Info($"RVR_DEFENSE_MARCH target={active.TargetId} mustered={DefenseMusterAttendance(active, nowTick)} reason=\"{reason}\"");
+        if (log.IsInfoEnabled) log.Info($"RVR_DEFENSE_MARCH target={active.TargetId} mustered={active.MarchedDefenders} reason=\"{reason}\"");
     }
 
     private static int MusterAttendance(ActiveEvent active, long nowTick) => active.Mustered.Values

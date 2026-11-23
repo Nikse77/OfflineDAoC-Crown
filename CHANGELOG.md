@@ -23,6 +23,9 @@ The newest version is first. The history of the original project, up to its rele
 **Class skills** (owner 2026-11-23)
 - The CLASS SKILLS tab shows, under the class name, the builds of the class's level-50 bots (their saved specs, grouped, with the bot count); bots below 50 are still levelling and are not shown. The hint of a weapon style carries its name and line, endurance, growth, and bonuses to hit and defense. `GET /classes/{id}` carries `builds`.
 
+**RvR dashboard forces** (owner 2026-11-23)
+- Before a siege battle, the dashboard's PRESENT / ASSIGNED column shows the mustered count at the realm's border keep (or the count that marched while the army is on the road); after `BattleStarted` it shows the attendance at the target. The phase reads `Marching` while a muster or defense march is on the road. The same snapshot feeds the desktop and web dashboards.
+
 **Midgard RvR** (owner 2026-11-22)
 - A Midgard party of eight is two Healers (one Mending, one Augmentation), two controllers (Spiritmaster and Shaman), one tank (Thane, or Warrior), one Skald for speed and two attackers (one caster, one melee). Albion and Hibernia keep their compositions.
 - Builds: the Mending Healer has Mending 45 / Augmentation 28 / Pacification 10, the Aug Healer Mending 33 / Augmentation 42 / Pacification 7; the Spiritmaster Darkness 40 / Suppression 26 / Summoning 25; the Shaman Augmentation 39 / Subterranean 37 / Mending 4. The older Spiritmaster and Shaman builds stay for the bots already saved with them; new bots take the new builds.

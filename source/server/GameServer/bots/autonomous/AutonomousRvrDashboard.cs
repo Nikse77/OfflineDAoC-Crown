@@ -164,7 +164,8 @@ public static class AutonomousRvrDashboard
                         battle?.Kind ?? (attacked ? "Under attack — no organized siege" : "Secure"), keep.CurrentRegion.Description,
                         "", forces, $"rvr-keep-{keep.KeepID}",
                         AutonomousRvrEventLayer.CooldownRemaining($"rvr-keep-{keep.KeepID}", GameLoop.GameLoopTime),
-                        battle?.RemainingMilliseconds ?? 0, battle == null ? "" : battle.BattleStarted ? "Battle" : "Muster",
+                        battle?.RemainingMilliseconds ?? 0,
+                        battle == null ? "" : battle.BattleStarted ? "Battle" : battle.Marching || battle.DefenseMarching ? "Marching" : "Muster",
                         // Owner 2026-11-20: the realm that attacks, for the OWNER column of an active event.
                         battle == null ? "" : GlobalConstants.RealmToName(battle.Attacker));
                 });
@@ -238,14 +239,22 @@ public static class AutonomousRvrDashboard
             .FirstOrDefault(realm => realm != attacker && realm != defender);
     }
 
-    /// <summary>Owner 2026-11-20: the numbers only, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0").</summary>
+    /// <summary>Owner 2026-11-20: the numbers only, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0").
+    /// Before the battle, present is the mustered count at the realm's muster (or the count that marched, while the army
+    /// is on the road); once the battle has started it is the attendance at the target.</summary>
     private static string FormatForces(AutonomousRvrEventLayer.BattleNotice battle)
     {
         if (battle == null)
             return "No organized rally";
         eRealm thirdRealm = ThirdRealm(battle.Attacker, battle.Defender);
-        return $"{GlobalConstants.RealmToName(battle.Attacker)} {battle.PresentAttackers}/{battle.Attackers} · " +
-               $"{GlobalConstants.RealmToName(battle.Defender)} {battle.PresentDefenders}/{battle.Defenders} · " +
+        int attackerPresent = battle.BattleStarted ? battle.PresentAttackers
+            : battle.Marching ? (battle.MarchedAttackers > 0 ? battle.MarchedAttackers : battle.PresentAttackers)
+            : (battle.MusteredAttackers > 0 ? battle.MusteredAttackers : battle.PresentAttackers);
+        int defenderPresent = battle.BattleStarted ? battle.PresentDefenders
+            : battle.DefenseMarching ? (battle.MarchedDefenders > 0 ? battle.MarchedDefenders : battle.PresentDefenders)
+            : (battle.MusteredDefenders > 0 ? battle.MusteredDefenders : battle.PresentDefenders);
+        return $"{GlobalConstants.RealmToName(battle.Attacker)} {attackerPresent}/{battle.Attackers} · " +
+               $"{GlobalConstants.RealmToName(battle.Defender)} {defenderPresent}/{battle.Defenders} · " +
                $"{GlobalConstants.RealmToName(thirdRealm)} {battle.PresentThirdRealm}/{battle.ThirdRealm}";
     }
 

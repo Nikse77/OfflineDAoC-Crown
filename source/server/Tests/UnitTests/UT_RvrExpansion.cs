@@ -176,6 +176,39 @@ public sealed class UT_RvrExpansion
     }
 
     [Test]
+    public void DashboardForceTextUsesTheMusterBeforeTheBattle()
+    {
+        MethodInfo format = typeof(AutonomousRvrDashboard).GetMethod("FormatForces",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
+        var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
+            eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
+            PresentAttackers: 0, MusteredAttackers: 34);
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0/0 · Hibernia 0/0"));
+    }
+
+    [Test]
+    public void DashboardForceTextUsesTheMarchedCountOnTheRoad()
+    {
+        MethodInfo format = typeof(AutonomousRvrDashboard).GetMethod("FormatForces",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
+        var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
+            eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
+            Marching: true, PresentAttackers: 0, MarchedAttackers: 34);
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0/0 · Hibernia 0/0"));
+    }
+
+    [Test]
+    public void DashboardForceTextUsesTheTargetAfterTheBattleStarts()
+    {
+        MethodInfo format = typeof(AutonomousRvrDashboard).GetMethod("FormatForces",
+            BindingFlags.Static | BindingFlags.NonPublic)!;
+        var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
+            eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
+            BattleStarted: true, PresentAttackers: 16, MusteredAttackers: 34);
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 16/40 · Midgard 0/0 · Hibernia 0/0"));
+    }
+
+    [Test]
     public void DashboardPublisherRegistersAndUnregistersFromCleanEventState()
     {
         FieldInfo instance = typeof(GameEventMgr).GetField("_soleInstance",
