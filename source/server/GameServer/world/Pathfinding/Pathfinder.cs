@@ -542,6 +542,25 @@ namespace DOL.GS
             return text.ToString();
         }
 
+        /// <summary>
+        /// The first node at least <paramref name="distance"/> along the active path from the owner's current position.
+        /// Used by the route-recovery nudge (AutonomousRouteNudgePolicy): it measures the path, not a node index, so a
+        /// rebuilt path and an uneven node spacing cannot select a point underfoot.
+        /// </summary>
+        public bool TryGetPathNodeAtDistance(float distance, bool allowLast, out Vector3 node)
+        {
+            node = default;
+            if (Owner == null || distance <= 0f || _activePath.Nodes.Count == 0)
+                return false;
+
+            var nodes = new List<Vector3>(_activePath.Nodes.Count);
+            for (int i = 0; i < _activePath.Nodes.Count; i++)
+                nodes.Add(_activePath.Nodes.Peek(i).Position);
+
+            return AutonomousRouteNudgePolicy.TrySelectNode(nodes, new(Owner.X, Owner.Y, Owner.Z),
+                distance, allowLast, out node);
+        }
+
         public override string ToString()
         {
             return $"{nameof(Pathfinder)}[Target={_lastTarget}, " +

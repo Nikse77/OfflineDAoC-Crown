@@ -445,6 +445,7 @@ gather at a friendly keep and march together, each group behind its own leader; 
 through the portal.
 | `BG_KEEP_STATUS` | every 5 minutes per battleground, the central keep's state |
 | `AUTONOMOUS_DEATH_ROUTE_REPLAN`, `AUTONOMOUS_ROUTE_THREAT` | PvE bots re-planning after deaths / choosing to pull or avoid |
+| `AUTONOMOUS_ROUTE_NODE_NUDGE` | a bot whose `PathFound` route was blocked by a wall/ledge was moved along its own path, after every short hop and before the relocation: `attempt=1..5` means 200/400/600/800/1024 units, one per minute; the path is rebuilt from the new point |
 
 Normal noise at every start (not a problem): `No npctemplate with ID ... found`, `Failed to register door in pathfinding provider`,
 `LineXSpell Spell Adding Error`, `Tried to load a null spell`. A real problem: an `ERR` with a stack trace in `AutonomousXxx`, repeated

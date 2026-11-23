@@ -345,6 +345,10 @@ namespace DOL.GS
         /// </summary>
         public void ForgetRouteAfterTeleport() => _pathfinder.Clear();
 
+        /// <summary>The first node at least <paramref name="distance"/> along the active path (route-recovery nudge).</summary>
+        public bool TryGetPathNodeAtDistance(float distance, bool allowLast, out Vector3 node) =>
+            _pathfinder.TryGetPathNodeAtDistance(distance, allowLast, out node);
+
         /// <summary>Mover and path state for a route stall trace (diagnostics).</summary>
         public string DescribeRouteState() =>
             $"state={_movementState} speed={CurrentSpeed} dest={_destination.X:0},{_destination.Y:0},{_destination.Z:0} " +

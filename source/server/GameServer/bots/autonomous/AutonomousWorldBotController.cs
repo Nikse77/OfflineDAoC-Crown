@@ -170,6 +170,16 @@ namespace DOL.GS
         private Vector3 _lastTerminalRouteFailurePosition;
         private long _lastTerminalRouteFailureTick;
         private int _terminalRouteFailuresInPocket;
+        private bool _nudgeActive;
+        private int _nudgeAttempt;
+        private long _nudgeNextTick;
+        private long _nudgeStartedTick;
+        private Vector3 _nudgeAnchor;
+        private ushort _nudgeAnchorRegion;
+        private Vector3 _nudgeDestination;
+        private float _nudgeBaselineDistance = -1f;
+        private Vector3 _nudgeExhaustedDestination;
+        private long _nudgeExhaustedUntil;
         private bool _routeInterruptedByCombat;
         private bool _recoverBeforeNextCampTarget;
         private ConColor? _lastEngagedCon;
@@ -5275,7 +5285,13 @@ namespace DOL.GS
                 _lastRouteProgressTick = now;
                 _routeStallReplans = 0;
                 _routeRecoveryBaselineDistance = -1f;
+                ResetNudgeSequence();
             }
+
+            // The nudge sequence is self-contained: it starts only in the terminal gap and is advanced by this timer,
+            // so a micro-moving bot cannot keep the stall clock fresh and postpone the next attempt for ever.
+            if (_nudgeActive && now >= _nudgeNextTick && TryEscalateNudge(bot, current, destination))
+                return true;
 
             if (_routeInterruptedByCombat)
             {
@@ -5819,6 +5835,206 @@ namespace DOL.GS
             return bestScore > float.MinValue;
         }
 
+        /// <summary>
+        /// Owner 2026-11-23: the bot holds a PathFound route but cannot walk its first leg (a keep wall or a ledge
+        /// between it and the next node). The nudge is the small along-the-path attempt used only in the terminal gap
+        /// where the existing escape would otherwise return false; it never replaces a recovery that works.
+        /// </summary>
+        private bool TryNudgeAlongPath(GameBot bot, Vector3 current, Vector3 destination, bool startIfNeeded)
+        {
+            if (bot == null)
+                return false;
+            if (!startIfNeeded && !_nudgeActive)
+                return false;
+            if (!bot.IsAlive)
+            {
+                ResetNudgeSequence();
+                return false;
+            }
+
+            long now = GameLoop.GameLoopTime;
+            if (_nudgeActive && AutonomousRouteNudgePolicy.ShouldStop(
+                    DestinationChanged(destination), LeftNudgePocket(bot, current), NudgeProgressed(current, destination)))
+                ResetNudgeSequence();
+
+            if (!_nudgeActive)
+            {
+                if (!startIfNeeded || !NudgeAllowed(bot))
+                    return false;
+                _nudgeActive = true;
+                _nudgeStartedTick = now;
+                _nudgeAnchor = current;
+                _nudgeAnchorRegion = bot.CurrentRegionID;
+                _nudgeDestination = destination;
+                _nudgeAttempt = 0;
+                _nudgeNextTick = now;
+                _nudgeBaselineDistance = Vector2.Distance(new(current.X, current.Y), new(destination.X, destination.Y));
+            }
+            else if (!NudgeAllowed(bot))
+            {
+                // Combat/aggro/casting and every other protected state: wait, never move the bot now. The sequence
+                // stays for the next tick (or is reset by a destination change), exactly like the existing escape hold.
+                return false;
+            }
+
+            if (now < _nudgeNextTick)
+                return true;
+
+            int next = _nudgeAttempt + 1;
+            float distance = AutonomousRouteNudgePolicy.DistanceForAttempt(next);
+            if (distance <= 0f)
+            {
+                MarkNudgeExhausted(destination, now);
+                ResetNudgeSequence();
+                return false;
+            }
+
+            if (!TryGetNudgeNode(bot, current, distance, out Vector3 node))
+            {
+                MarkNudgeExhausted(destination, now);
+                ResetNudgeSequence();
+                return false;
+            }
+
+            int fromX = (int)bot.X, fromY = (int)bot.Y, fromZ = (int)bot.Z;
+            if (!bot.MoveTo(bot.CurrentRegionID, (int)Math.Round(node.X), (int)Math.Round(node.Y),
+                    (int)Math.Round(node.Z), bot.Heading))
+            {
+                MarkNudgeExhausted(destination, now);
+                ResetNudgeSequence();
+                return false;
+            }
+
+            _nudgeAttempt = next;
+            _nudgeNextTick = now + AutonomousRouteNudgePolicy.IntervalMilliseconds;
+            _nudgeBaselineDistance = Vector2.Distance(new(bot.X, bot.Y), new(destination.X, destination.Y));
+            _lastRoutePosition = new(bot.X, bot.Y, bot.Z);
+            _lastRouteProgressTick = now;
+            _routeStallReplans = 0;
+            _routeRecoveryWaypoint = null;
+            _nextMoveOrderTick = 0;
+            bot.ForcePathReplot();
+            Log.Info($"AUTONOMOUS_ROUTE_NODE_NUDGE bot={bot.Name} id={bot.DatabaseID} " +
+                     $"realm={GlobalConstants.RealmToName(bot.Realm)} region={bot.CurrentRegionID} " +
+                     $"attempt={_nudgeAttempt}/{AutonomousRouteNudgePolicy.MaxAttempts} distance={distance:0} " +
+                     $"elapsedSeconds={(now - _nudgeStartedTick) / 1000} " +
+                     $"from={fromX},{fromY},{fromZ} to={(int)node.X},{(int)node.Y},{(int)node.Z} " +
+                     $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
+                     $"caller={_lastIssuePathCaller} pocketFailures={_terminalRouteFailuresInPocket} " +
+                     $"activity=\"{bot.PersistentRecord?.Activity}\"");
+            return true;
+        }
+
+        private bool TryEscalateNudge(GameBot bot, Vector3 current, Vector3 destination)
+        {
+            if (!_nudgeActive)
+                return false;
+            long now = GameLoop.GameLoopTime;
+            if (AutonomousRouteNudgePolicy.ShouldStop(
+                    DestinationChanged(destination), LeftNudgePocket(bot, current), NudgeProgressed(current, destination)))
+            {
+                ResetNudgeSequence();
+                return false;
+            }
+            if (now < _nudgeNextTick)
+                return false;
+            // A bot that is moving again and made progress since the last nudge must not be moved a second time.
+            if (!AutonomousRouteRecoveryPolicy.ShouldRecoverActiveRouteStall(
+                    _lastRouteProgressTick, now, RouteStallReplotMilliseconds))
+                return false;
+            return TryNudgeAlongPath(bot, current, destination, startIfNeeded: false);
+        }
+
+        private bool NudgeAllowed(GameBot bot)
+        {
+            if (bot == null || !bot.IsAutonomousWorldBot || bot.IsTemporaryGroupHelper || bot.IsPlayerLedGroup)
+                return false;
+            if (bot.IsOnStableMasterRoute || _pendingStableChoice != null)
+                return false;
+            if (bot.CurrentZone?.IsDungeon == true)
+                return false;
+            if (AutonomousStuckWatchdog.IsHoldingActivity(bot.PersistentRecord?.Activity))
+                return false;
+            if (AutonomousRealmRaid.Protects(bot) ||
+                AutonomousRvrEventLayer.ProtectsParticipantFromInactivity(bot, GameLoop.GameLoopTime))
+                return false;
+            if (BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID))
+                return false;
+            if (_groupDirective != null &&
+                (AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase) ||
+                 _groupDirective.Phase == "Regrouping"))
+                return false;
+            if (_lastIssuePathCaller == nameof(FollowDynamicGroupLeader))
+                return false;
+            BotBrain brain = bot.Brain as BotBrain;
+            return AutonomousRouteRecoveryPolicy.MayRelocate(bot.IsAlive, bot.InCombat, bot.IsAttacking,
+                bot.IsCasting, brain?.HasAggro == true);
+        }
+
+        private bool TryGetNudgeNode(GameBot bot, Vector3 current, float distance, out Vector3 node)
+        {
+            node = default;
+            if (bot.movementComponent is not NpcMovementComponent mover)
+                return false;
+            if (!mover.TryGetPathNodeAtDistance(distance, true, out node))
+                return false;
+            if (Vector3.Distance(current, node) < AutonomousRouteNudgePolicy.MinimumNudgeDistance)
+                return false;
+            Zone zone = bot.CurrentRegion?.GetZone((int)node.X, (int)node.Y);
+            if (zone == null || zone.IsDungeon)
+                return false;
+            return !IsInsideEnemyKeep(bot, node);
+        }
+
+        private static bool IsInsideEnemyKeep(GameBot bot, Vector3 point)
+        {
+            foreach (AbstractGameKeep keep in GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID))
+            {
+                if (keep.Realm == eRealm.None || keep.Realm == bot.Realm)
+                    continue;
+                float radius = keep.Area?.Radius ?? 3000;
+                if (Vector2.Distance(new(point.X, point.Y), new(keep.X, keep.Y)) <= radius)
+                    return true;
+            }
+            return false;
+        }
+
+        private bool DestinationChanged(Vector3 destination) =>
+            Vector3.DistanceSquared(_nudgeDestination, destination) > 96f * 96f;
+
+        private bool LeftNudgePocket(GameBot bot, Vector3 current) =>
+            AutonomousRouteRecoveryPolicy.HasLeftFailurePocket(_nudgeAnchorRegion, bot.CurrentRegionID,
+                _nudgeAnchor, current);
+
+        private bool NudgeProgressed(Vector3 current, Vector3 destination) =>
+            _nudgeBaselineDistance >= 0f &&
+            Vector2.Distance(new(current.X, current.Y), new(destination.X, destination.Y)) <=
+            _nudgeBaselineDistance - AutonomousRouteNudgePolicy.ProgressDistance;
+
+        /// <summary>The five attempts are a bounded recovery, never a teleport loop: after them the existing
+        /// relocation/abandon path owns this destination for ten minutes or until the destination changes.</summary>
+        private void MarkNudgeExhausted(Vector3 destination, long now)
+        {
+            _nudgeExhaustedDestination = destination;
+            _nudgeExhaustedUntil = now + 10 * 60_000;
+        }
+
+        private bool NudgeExhausted(Vector3 destination) =>
+            _nudgeExhaustedUntil > GameLoop.GameLoopTime &&
+            Vector3.DistanceSquared(_nudgeExhaustedDestination, destination) <= 96f * 96f;
+
+        private void ResetNudgeSequence()
+        {
+            _nudgeActive = false;
+            _nudgeAttempt = 0;
+            _nudgeNextTick = 0;
+            _nudgeStartedTick = 0;
+            _nudgeAnchor = default;
+            _nudgeAnchorRegion = 0;
+            _nudgeDestination = default;
+            _nudgeBaselineDistance = -1f;
+        }
+
         // Owner 2026-11-14: site and destination say which of the five callers failed and where it was going. The issued
         // destination alone is the last order, not always the one that failed (35 of 53 lines at a teleporter showed the bot's own spot).
         private bool TryEscapeTerminalRoutePocket(GameBot bot, Vector3 current, string site, Vector3 destination)
@@ -5936,8 +6152,19 @@ namespace DOL.GS
             {
                 // A walled-off pocket (navmesh/pockets.json) has no way out: relocate at the first
                 // failure instead of after several.
-                if (_terminalRouteFailuresInPocket < AutonomousRouteRecoveryPolicy.FailuresBeforeSafeRelocation &&
-                    !(bot.CurrentZone is Zone pocketZone && AutonomousZonePockets.Contains(pocketZone.ID, current.X, current.Y, current.Z)))
+                bool knownPocket = bot.CurrentZone is Zone pocketZone &&
+                    AutonomousZonePockets.Contains(pocketZone.ID, current.X, current.Y, current.Z);
+                bool terminalGap = _terminalRouteFailuresInPocket < AutonomousRouteRecoveryPolicy.FailuresBeforeSafeRelocation &&
+                    !knownPocket;
+                // Owner 2026-11-23: the small along-the-path attempt comes after every short hop and before the
+                // relocation. It is a smaller recovery than a relocation; if it does not apply or fails, the
+                // existing gap/relocation behavior below runs exactly as before. A walled-off known pocket keeps
+                // its existing immediate relocation.
+                if (!knownPocket && !NudgeExhausted(destination) &&
+                    TryNudgeAlongPath(bot, current, destination, startIfNeeded: true))
+                    return true;
+                ResetNudgeSequence();
+                if (terminalGap)
                     return false;
                 // Owner 2026-11-02: an RvR bot is never relocated to its capital. The capital is where its group
                 // is not, so a failed hundred units at the muster cost it the whole siege: it walked back instead
@@ -6056,6 +6283,7 @@ namespace DOL.GS
             _verifiedApproachPoint = null;
             _verifiedApproachZone = null;
             _verifiedApproachRadius = 0;
+            ResetNudgeSequence();
         }
 
         private void SetStatus(
