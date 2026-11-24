@@ -23,7 +23,6 @@ public partial class MainWindow : Window
 
     private readonly Install _install;
     private readonly ServerControl _server;
-    private bool _sessionEnding;
     private readonly SnapshotReader _reader;
     private readonly ServerSettings _settings;
     private readonly RosterAdmin _roster;
@@ -117,17 +116,10 @@ public partial class MainWindow : Window
             if (_server.IsRunningOrPresent() && !_server.IsListening())
                 _serverReadinessPoll.Start();
         };
-        Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
         Closing += (_, _) =>
         {
-            // Owner 2026-11-24: the server no longer depends on this window, so closing it is allowed; the person is only told
-            // (not when Windows is shutting down: a box then would hold the shutdown).
-            if (!_sessionEnding && _server.IsRunningOrPresent())
-            {
-                MessageBox.Show(this, "The server keeps running. Open the dashboard again to control it, or stop it first with STOP SERVER.",
-                    "Server still running", MessageBoxButton.OK, MessageBoxImage.Information);
-            }
-
+            // Owner 2026-11-24: the server no longer depends on this window, so closing it is always allowed and asks nothing: an
+            // installation closes the dashboard to replace it while the server keeps running.
             _serverReadinessPoll.Stop();
             _displayClock.Stop();
             _server.Dispose();

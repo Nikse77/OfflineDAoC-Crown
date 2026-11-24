@@ -8,13 +8,14 @@
 # What it does, in order:
 #   1. requires a clean working tree (the change being installed is committed);
 #   2. bumps the counters of the components being installed and commits the version;
-#   3. stops the server (and closes the dashboard when the dashboard is being installed);
+#   3. stops the server when the server is being installed, and closes the dashboard when the dashboard is being installed (a dashboard
+#      install leaves a running server alone: the dashboard is not tied to it);
 #   4. builds the server and runs the tests that the changed files can affect (all of them with -AllTests, or when the mapping from
 #      files to tests cannot be trusted; -Detect prints the choice), or builds the dashboard and the client;
 #   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
 #      changed; dashboard and client), never over a running process;
 #   6. checks the product version and the hashes of every copy;
-#   7. reopens the dashboard and starts the server (unless -NoStart);
+#   7. reopens the dashboard and starts the server unless it is already running or -NoStart is given;
 #   8. pushes main (unless -NoPush).
 #
 # -Detect is read-only: it compares the installed builds with HEAD and prints a recommendation, then exits.
@@ -475,7 +476,9 @@ if ($LASTEXITCODE -ne 0) { Die 11 'git add failed' }
 if ($LASTEXITCODE -ne 0) { Die 11 'git commit failed' }
 Log ("version committed: {0}" -f $message)
 
-Stop-ServerIfRunning
+# The server is stopped only when the server itself is installed (owner 2026-11-24): the dashboard is no longer tied to it, so a dashboard
+# install closes and replaces the dashboard and leaves a running server alone.
+if ($doServer) { Stop-ServerIfRunning }
 if ($doDashboard) { Close-Dashboard }
 
 if ($doServer) {
@@ -536,7 +539,10 @@ if ($doDashboard) {
 
 Start-DashboardIfClosed
 
-if ($NoStart) {
+if (@(Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue).Count -gt 0) {
+    Log 'the server is running and was left alone'
+}
+elseif ($NoStart) {
     Log 'the server was not started (-NoStart)'
 }
 else {

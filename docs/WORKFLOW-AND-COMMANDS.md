@@ -324,7 +324,7 @@ Choose with this table:
 | installed commit unknown or not in the history | install that component (conservative) |
 
 A server-only install does not touch the dashboard and does not need it closed; the dashboard stays open (or is started if it was
-closed) to start the server. A dashboard install also installs the web files and the client-only program (they share the dashboard
+closed) to start the server. A dashboard-only install does not touch the server: it keeps running while the dashboard is replaced. A dashboard install also installs the web files and the client-only program (they share the dashboard
 version).
 
 ### 6.3 Run it
@@ -348,9 +348,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 
 1. Refuses a dirty working tree (exit 10).
 2. Bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1`, and commits the version change.
-3. Stops the server with `stop_server.ps1` if it is running. For a dashboard install, closes the dashboard. Since 2026-11-24 the dashboard no
-   longer refuses to close while the server runs (the server is detached from it, see below), but it then shows a box saying so, and that
-   box would hold the script's close; so the server is still stopped first.
+3. Server install (`server` or `both`): stops the server with `stop_server.ps1` if it is running. Dashboard install (`dashboard` or `both`):
+   closes the dashboard. Since 2026-11-24 the server is detached from the dashboard (it is stopped through its own control pipe), so a
+   **dashboard-only install leaves a running server alone**: the dashboard closes without asking anything, is replaced and reopened, and
+   finds the server running. (A dashboard older than that change still refuses to close while the server runs: stop the server once.)
 4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build` **for the tests the changed files can
    affect** (owner 2026-11-24, see 6.4.1). Dashboard: builds the dashboard and `OfflineDaoc.Dashboard.Client`.
 5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.
@@ -359,7 +360,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
    Dashboard: exe, dll, pdb, deps and runtimeconfig, `System.Data.SQLite.dll`, `runtimes/win-x64` and `win-x86`, `Web/app` to `web`,
    `START DASHBOARD.cmd`. Client: mirror of `bin/Release/net10.0-windows/win-x64`.
 7. Verifies SHA-256 of every copy and stops on a mismatch (exit 15).
-8. Starts the dashboard if it is closed and waits for its window; starts the server with `start_server.ps1` unless `-NoStart`.
+8. Starts the dashboard if it is closed and waits for its window; starts the server with `start_server.ps1` unless it is already running
+   (a dashboard-only install) or `-NoStart` is given.
 9. When the server is installed, waits for `server-build.json` to report the new server version; then pushes `main` unless `-NoPush`.
 
 #### 6.4.1 Which tests run
