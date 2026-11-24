@@ -6229,6 +6229,7 @@ namespace DOL.GS
                 case Slot.TORSO:
                     SendReply(t, "This looks like it has protected you nicely.\n" +
                         "I can apply the following skins:\n\n" +
+                        "[Extra Torso Models]\n\n" +
                         "***** Catacombs Models Only *****\n" +
                           "[Dragonslayer Breastplate]\n" +
                           "[Dragonsworn Breastplate]\n" +
@@ -6250,7 +6251,6 @@ namespace DOL.GS
                         "[Stygia Breastplate]\n" +
                         "[Volcanus Breastplate]\n" +
                         "[Aerus Breastplate]\n" +
-                        "[Extra Torso Models]\n" +
 
                         "");
                     SendReply(t, "I can also offer you some [armor pad] options."
