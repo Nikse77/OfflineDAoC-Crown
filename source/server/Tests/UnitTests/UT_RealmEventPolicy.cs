@@ -30,8 +30,9 @@ namespace DOL.Tests
         public void OnlyRaidDungeonBotClimbsDisableFloorOnlyCornerSkipping(bool bot, int zone,
             EDtPolyFlags current, EDtPolyFlags next, bool expected) =>
             Assert.That(Pathfinder.RequiresExactClimbNode(bot, (ushort)zone, current, next), Is.EqualTo(expected));
-        [TestCase(2000, 100, 600, 0)]
-        [TestCase(500, 200, 500, 100)]
+        [TestCase(2000, 100, 1200, 0)]
+        [TestCase(1000, 500, 1000, 200)]
+        [TestCase(500, 200, 500, 200)]
         [TestCase(100, 0, 100, 0)]
         [TestCase(0, 0, 0, 0)]
         public void DragonCapIncludesCriticalsWithoutRaisingWeakHits(int damage, int critical, int expected, int expectedCritical)

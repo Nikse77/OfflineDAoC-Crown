@@ -5,7 +5,9 @@ namespace DOL.GS
     /// <summary>Population-independent event timing. Actual world combat decides outcomes.</summary>
     public static class RealmEventPolicy
     {
-        public const int DragonAttackDamageLimit = 600;
+        // Original dragon spells are 1500/2000/2400. The cap keeps them dangerous
+        // without one-shotting a level 25-30 bot raid.
+        public const int DragonAttackDamageLimit = 1200;
 
         // Include criticals and resistance debuffs; never raise weaker hits.
         public static void CapDragonDamage(AttackData attack)

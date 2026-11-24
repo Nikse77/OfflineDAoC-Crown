@@ -331,7 +331,6 @@ namespace DOL.AI.Brain
 		public override void Think()
 		{
             bool encounterAggro = CheckProximityAggro();
-            EncounterAdds.Tick(Body, AggroList.Select(static entry => entry.Key), encounterAggro, IsRestless);
             if (encounterAggro) DragonDiagnostics.Fighting(Body, AggroList.Count);
 			if (!encounterAggro)
 			{
@@ -471,7 +470,12 @@ namespace DOL.AI.Brain
 			{
 				checkForMessangers = false;
 				DragonBreath();//Method that handle dragon kabooom breaths
-				// Combat teleports and throws are disabled for offline companion raids.
+				if (CanThrow == false && !IsRestless)
+				{
+					ECSGameTimer throwPlayer = new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowPlayer), Util.Random(60000, 80000));//Teleport 2-5 players and bots every 60-80s
+					Body.TempProperties.SetProperty("golestandt_throw", throwPlayer);
+					CanThrow = true;
+				}
 				if (CanGlare == false && !Body.IsCasting && !IsRestless)
 				{
 					ECSGameTimer prepareGlare = new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(PrepareGlare), Util.Random(40000, 60000));//Glare at target every 40-60s
@@ -484,7 +488,12 @@ namespace DOL.AI.Brain
 					Body.TempProperties.SetProperty("golestandt_stun", prepareStun);
 					CanStun = true;
 				}
-				// Add summons are budgeted and staggered by EncounterAdds; no messenger waves.
+				if (Body.HealthPercent <= 50 && CanSpawnMessengers == false && !IsRestless)
+				{
+					ECSGameTimer spawnMessengers = new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(SpawnMssengers), Util.Random(80000, 90000));//spawn messengers at 50% hp every 80/90s
+					Body.TempProperties.SetProperty("golestandt_messengers", spawnMessengers);
+					CanSpawnMessengers = true;
+				}
 			}
 
 			if (!IsRestless)
@@ -531,8 +540,8 @@ namespace DOL.AI.Brain
 		#endregion
 
 		#region Throw Players
-		List<GamePlayer> Port_Enemys = new List<GamePlayer>();
-		List<GamePlayer> randomlyPickedPlayers = new List<GamePlayer>();
+		List<GameLiving> Port_Enemys = new List<GameLiving>();
+		List<GameLiving> randomlyPickedPlayers = new List<GameLiving>();
 		public void BroadcastMessage(String message)
 		{
 			foreach (GamePlayer player in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
@@ -543,6 +552,56 @@ namespace DOL.AI.Brain
 		public static List<t> GetRandomElements<t>(IEnumerable<t> list, int elementsCount)//pick X elements from list
 		{
 			return list.OrderBy(x => Guid.NewGuid()).Take(elementsCount).ToList();
+		}
+		private int ThrowPlayer(ECSGameTimer timer)
+		{
+			if (Body.IsAlive && HasAggro)
+			{
+				CollectThrowTargets();
+				if (Port_Enemys.Count > 0)
+				{
+					randomlyPickedPlayers = GetRandomElements(Port_Enemys, Util.Random(2, 5));
+
+					if (randomlyPickedPlayers.Count > 0)
+					{
+						foreach (GameLiving target in randomlyPickedPlayers)
+						{
+							if (target == null || !target.IsAlive || !HasAggro || !target.IsWithinRadius(Body, 2000))
+								continue;
+							if (target is IGamePlayer actor)
+								actor.Out.SendMessage(Body.Name + " begins flapping his wings violently. You struggle to hold your footing on the ground!", eChatType.CT_Broadcast, eChatLoc.CL_ChatWindow);
+							switch (Util.Random(1, 5))
+							{
+								case 1: target.MoveTo(Body.CurrentRegionID, 391348, 755751, 1815, 2069); break;//lair spawn point
+								case 2: target.MoveTo(Body.CurrentRegionID, 398605, 754458, 1404, 1042); break;
+								case 3: target.MoveTo(Body.CurrentRegionID, 392450, 743176, 1404, 4063); break;
+								case 4: target.MoveTo(Body.CurrentRegionID, 383669, 758112, 1847, 3003); break;
+								case 5: target.MoveTo(Body.CurrentRegionID, 401432, 755310, 1728, 1065); break;
+							}
+						}
+						randomlyPickedPlayers.Clear();
+					}
+				}
+				CanThrow = false;
+			}
+			return 0;
+		}
+		private void CollectThrowTargets()
+		{
+			foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+			{
+				if (player == null || !player.IsAlive || player == Body.TargetObject || player.Client?.Account?.PrivLevel != 1)
+					continue;
+				if (!Port_Enemys.Contains(player))
+					Port_Enemys.Add(player);
+			}
+			foreach (GameNPC npc in Body.GetNPCsInRadius(2500))
+			{
+				if (npc is not GameBot bot || !bot.IsAlive || bot == Body.TargetObject)
+					continue;
+				if (!Port_Enemys.Contains(bot))
+					Port_Enemys.Add(bot);
+			}
 		}
 		#endregion
 
@@ -806,10 +865,20 @@ namespace DOL.AI.Brain
 
 		#region Messengers
 		private int SpawnMssengers(ECSGameTimer timer)
-        {
-            // Retired callback: even a stale timer cannot create another wave.
-            return 0;
-        }
+		{
+			for (int i = 0; i <= Util.Random(3, 5); i++)
+			{
+				GolestandtMessenger messenger = new GolestandtMessenger();
+				messenger.X = 391345 + Util.Random(-100, 100);
+				messenger.Y = 755661 + Util.Random(-100, 100);
+				messenger.Z = 410;
+				messenger.Heading = Body.Heading;
+				messenger.CurrentRegion = Body.CurrentRegion;
+				messenger.AddToWorld();
+			}
+			CanSpawnMessengers = false;
+			return 0;
+		}
 		#endregion
 
 		#region Spells
@@ -827,7 +896,7 @@ namespace DOL.AI.Brain
 					spell.ClientEffect = 5700;
 					spell.Icon = 5700;
 					spell.TooltipId = 5700;
-					spell.Damage = RealmEventPolicy.DragonAttackDamageLimit;
+					spell.Damage = 2000;
 					spell.Name = "Golestandt's Glare";
 					spell.Range = 5000;//very long range cause dragon is flying and got big aggro
 					spell.Radius = 1000;
@@ -855,7 +924,7 @@ namespace DOL.AI.Brain
 					spell.ClientEffect = 5700;
 					spell.Icon = 5700;
 					spell.TooltipId = 5700;
-					spell.Damage = RealmEventPolicy.DragonAttackDamageLimit;
+					spell.Damage = 1500;
 					spell.Name = "Golestandt's Glare";
 					spell.Range = 1500;
 					spell.Radius = 1000;
@@ -883,7 +952,7 @@ namespace DOL.AI.Brain
 					spell.ClientEffect = 5700;
 					spell.Icon = 5700;
 					spell.TooltipId = 5700;
-					spell.Damage = RealmEventPolicy.DragonAttackDamageLimit;
+					spell.Damage = 2400;
 					spell.Name = "Golestandt's Breath";
 					spell.Range = 0;
 					spell.Radius = 2000;
@@ -1256,9 +1325,26 @@ namespace DOL.AI.Brain
 			return 0;
 		}
 		private protected void SpawnGraniteGiants()
-        {
-            // Retired reinforcement chain. DragonEncounterAdds is the only summon owner.
-        }
+		{
+			for (int i = 0; i <= Util.Random(3, 5); i++)
+			{
+				GolestandtSpawnedAdd add = new GolestandtSpawnedAdd();
+				add.X = Body.X + Util.Random(-200, 200);
+				add.Y = Body.Y + Util.Random(-200, 200);
+				add.Z = Body.Z;
+				add.Heading = Body.Heading;
+				add.CurrentRegion = Body.CurrentRegion;
+				if (ChoosePath1)
+					add.PackageID = "ChoosePath1";
+				if (ChoosePath2)
+					add.PackageID = "ChoosePath2";
+				if (ChoosePath3)
+					add.PackageID = "ChoosePath3";
+				if (ChoosePath4)
+					add.PackageID = "ChoosePath4";
+				add.AddToWorld();
+			}
+		}
 	}
 }
 
@@ -1324,7 +1410,8 @@ namespace DOL.GS
 
 			MaxSpeedBase = 225;
 			GolestandtSpawnedAdBrain sbrain = new GolestandtSpawnedAdBrain();
-            // Lifetime belongs to this fight, not the legacy messenger list.
+			if (!AlbGolestandtBrain.DragonAdds.Contains(this))
+				AlbGolestandtBrain.DragonAdds.Add(this);
 
 			SetOwnBrain(sbrain);
 			sbrain.Start();

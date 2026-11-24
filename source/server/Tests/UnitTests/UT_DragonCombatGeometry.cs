@@ -45,12 +45,12 @@ namespace DOL.UnitTests
         [TestCase(typeof(DOL.AI.Brain.AlbGolestandtBrain))]
         [TestCase(typeof(DOL.AI.Brain.MidGjalpinulvaBrain))]
         [TestCase(typeof(DOL.AI.Brain.HibCuuldurachBrain))]
-        public void BreathIsReducedAndDisplacementCallbackRemainsRemoved(Type type)
+        public void BreathKeepsOriginalDamageAndDisplacementCallbackIsRestored(Type type)
         {
             var brain = RuntimeHelpers.GetUninitializedObject(type);
             var breath = (Spell)type.GetProperty("Dragon_PBAOE", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(brain);
-            Assert.That(breath.Damage, Is.EqualTo(600));
-            Assert.That(type.GetMethod("ThrowPlayer", BindingFlags.NonPublic | BindingFlags.Instance), Is.Null);
+            Assert.That(breath.Damage, Is.EqualTo(2400));
+            Assert.That(type.GetMethod("ThrowPlayer", BindingFlags.NonPublic | BindingFlags.Instance), Is.Not.Null);
         }
 
         [TestCase(typeof(AlbGolestandt))]
