@@ -134,11 +134,15 @@ namespace DOL.GS
                 return false;
             }
 
-            if (TryApplyExtraTorsoModel(player, item, str))
-                return true;
-
+            int extraTorsoModel = 0;
             switch (str.ToLower())
             {
+                case string s when s.StartsWith("torso ") &&
+                                   int.TryParse(s.Substring(6), out extraTorsoModel) &&
+                                   ExtraTorsoModels.ContainsKey(extraTorsoModel):
+                    modelIDToAssign = extraTorsoModel;
+                    price = extraTorsoPrice;
+                    break;
                 case "confirm model":
                     if (cachedModelID > 0 && cachedModelPrice > 0)
                     {
@@ -6812,25 +6816,6 @@ namespace DOL.GS
         public void SendReply(GamePlayer player, string msg)
         {
             player.Out.SendMessage(msg, eChatType.CT_System, eChatLoc.CL_PopupWindow);
-        }
-
-        private bool TryApplyExtraTorsoModel(GamePlayer player, DbInventoryItem item, string request)
-        {
-            if (!request.StartsWith("torso ", StringComparison.OrdinalIgnoreCase) ||
-                !int.TryParse(request.Substring(6), out int model) ||
-                !ExtraTorsoModels.ContainsKey(model))
-                return false;
-
-            if (item.Item_Type != Slot.TORSO)
-            {
-                SendNotValidMessage(player);
-                return true;
-            }
-
-            player.TempProperties.SetProperty(TempModelID, model);
-            player.TempProperties.SetProperty(TempModelPrice, extraTorsoPrice);
-            SendReply(player, $"The model costs {extraTorsoPrice} gold. Say 'confirm model' to apply it.");
-            return true;
         }
 
         public bool SetModel(GamePlayer player, int number, int price)
