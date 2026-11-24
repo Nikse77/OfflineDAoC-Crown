@@ -451,7 +451,9 @@ internal sealed class SnapshotReader
         {
             string path = Path.Combine(_install.ServerDirectory, "rvr-world.json");
             if (!File.Exists(path) || new FileInfo(path).Length > 4_000_000) return null;
-            var snapshot = JsonSerializer.Deserialize<RvrWorldSnapshot>(File.ReadAllText(path));
+            // Open so that the server can replace the file while it is read (a plain ReadAllText does not allow it).
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            var snapshot = JsonSerializer.Deserialize<RvrWorldSnapshot>(stream);
             _keepRelicResetUtc ??= KeepRelicReset.ReadResetUtc(_install.Database);
             return snapshot?.UpdatedUtc.ToUniversalTime() < _keepRelicResetUtc.Value ? null : snapshot;
         }

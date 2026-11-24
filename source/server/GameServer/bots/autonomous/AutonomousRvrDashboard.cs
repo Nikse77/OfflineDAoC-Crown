@@ -224,7 +224,7 @@ public static class AutonomousRvrDashboard
             string json = JsonSerializer.Serialize(new Snapshot(DateTime.UtcNow, true,
                 keeps.Concat(relics).Concat(raids).Concat(patrolRows).ToArray(), participants.Concat(onPatrol).ToArray(), BattlegroundStatus()));
             File.WriteAllText(FilePath + ".tmp", json);
-            File.Move(FilePath + ".tmp", FilePath, true);
+            OfflineDaoc.ServerChannel.SnapshotFile.Replace(FilePath + ".tmp", FilePath);
         }
         catch (Exception exception)
         {

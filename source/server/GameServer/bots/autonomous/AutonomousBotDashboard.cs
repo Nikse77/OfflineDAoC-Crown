@@ -130,7 +130,7 @@ public static class AutonomousBotDashboard
             {
                 JsonSerializer.Serialize(stream, snapshot);
             }
-            File.Move(temporaryPath, FilePath, true);
+            OfflineDaoc.ServerChannel.SnapshotFile.Replace(temporaryPath, FilePath);
             return true;
         }
         catch (Exception exception)
