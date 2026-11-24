@@ -10,7 +10,8 @@ namespace DOL.GS
     /// deathblow, and the victim is worth the base value, or, from a streak of 2, the base plus the base for each kill of the streak.
     /// The streak grows with each valid deathblow, is cleared by the death of its owner and is saved with the character or the
     /// bot. A victim killed again within the realm point window is worth nothing and does not grow the streak. Players and
-    /// gamebots earn alike; the pet or the companion of a player counts for its owner.
+    /// gamebots earn alike from their own deathblows; a pet or a companion gives its owner the realm points, not the
+    /// bounty points or the streak.
     /// </summary>
     public static partial class BountyHunt
     {
@@ -89,7 +90,11 @@ namespace DOL.GS
             NoteRecord(victim, streak);
             SetStreak(victim, 0);
 
-            GameLiving credited = AutonomousBotRealmPointRewards.ResolveRootRewardOwner(killer as GameLiving);
+            GameLiving killerLiving = killer as GameLiving;
+            GameLiving credited = AutonomousBotRealmPointRewards.ResolveRootRewardOwner(killerLiving);
+            // Owner 2026-11-24: a pet or a companion gives its owner the realm points, not the bounty points or the streak.
+            if (killerLiving == null || !ReferenceEquals(credited, killerLiving))
+                return;
             if (credited is not (GamePlayer or GameBot { IsAutonomousWorldBot: true, IsTemporaryGroupHelper: false }) ||
                 !Qualifies(credited.Level, victim.Level, credited.Realm, victim.Realm, victim.CurrentZone?.IsBG == true) ||
                 !IsWorthKilling(previousDeath, now, Math.Max(0, Properties.RP_WORTH_SECONDS) * 1000L))
