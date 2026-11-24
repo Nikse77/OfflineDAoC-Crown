@@ -5,6 +5,7 @@ using System.Reflection;
 using System.Threading;
 using DOL.GameServerConsole;
 using DOL.GS;
+using OfflineDaoc.Control;
 
 namespace DOL.DOLServer.Actions
 {
@@ -82,6 +83,14 @@ namespace DOL.DOLServer.Actions
             }
 
             GameServer.CreateInstance(config);
+
+            // Owner 2026-11-24: the server is stopped through a local pipe, so the dashboard that started it can be closed and another one
+            // opened. It listens before the world loads: an exit received while loading is acted on as soon as the load is over, as the
+            // exit typed on the console always was. Standard input still works for a server run by hand.
+            var exitRequested = new ManualResetEventSlim(false);
+            string serverDirectory = Path.GetDirectoryName(Environment.ProcessPath) ?? AppContext.BaseDirectory;
+            using var control = new ServerControlChannel.Listener(serverDirectory, () => exitRequested.Set());
+
             StartServer();
 
             if (crashOnFail && GameServer.Instance.ServerStatus == EGameServerStatus.GSS_Closed)
@@ -89,9 +98,17 @@ namespace DOL.DOLServer.Actions
                 throw new ApplicationException("Server did not start properly.");
             }
 
-            bool run = true;
+            // The console is read on its own thread so that this one can wait for an exit from either source.
+            var input = new Thread(() => ReadConsole(exitRequested)) { IsBackground = true, Name = "ConsoleInput" };
+            input.Start();
+            exitRequested.Wait();
 
-            while (run)
+            GameServer.Instance?.Stop();
+        }
+
+        private static void ReadConsole(ManualResetEventSlim exitRequested)
+        {
+            while (!exitRequested.IsSet)
             {
                 string line = Console.ReadLine();
 
@@ -106,7 +123,7 @@ namespace DOL.DOLServer.Actions
                 switch (line.ToLower())
                 {
                     case "exit":
-                        run = false;
+                        exitRequested.Set();
                         break;
                     case "clear":
                         Console.Clear();
@@ -136,8 +153,6 @@ namespace DOL.DOLServer.Actions
                     }
                 }
             }
-
-            GameServer.Instance?.Stop();
         }
     }
 }

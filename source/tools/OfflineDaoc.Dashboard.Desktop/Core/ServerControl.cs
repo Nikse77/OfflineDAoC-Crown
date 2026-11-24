@@ -2,6 +2,7 @@ using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
+using OfflineDaoc.Control;
 using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
@@ -20,18 +21,22 @@ internal enum StopOutcome
 }
 
 /// <summary>
-/// Starts, stops and recognises the game server exactly as the launcher does: the server is the
-/// <c>CoreServer.exe</c> of this installation (found by its full path, never by name alone), it is ready
-/// when it listens on the game port, its console is kept in a bounded rolling log, and a server this
-/// program started is stopped by sending it <c>exit</c> on its console.
+/// Starts, stops and recognises the game server: the server is the <c>CoreServer.exe</c> of this
+/// installation (found by its full path, never by name alone), it is ready when it listens on the game
+/// port, it keeps its own console in a bounded rolling log, and it is stopped by sending <c>exit</c> on
+/// its control pipe, from this program or from another dashboard (owner 2026-11-24).
 /// </summary>
 internal sealed class ServerControl
 {
     public const int GamePort = 10300;
 
+    /// <summary>The variable that tells the server which file its console is written to (read by <c>CoreServer</c>).</summary>
+    public const string ConsoleLogVariable = "OFFLINEDAOC_CONSOLE_LOG";
+
+    private const int ControlTimeoutMilliseconds = 3000;
+
     private readonly Install _install;
     private Process? _owned;
-    private RollingServerLog? _log;
 
     public ServerControl(Install install)
     {
@@ -95,23 +100,22 @@ internal sealed class ServerControl
     /// <summary>True while a server started by this program is alive (the only case where "exit" can reach it).</summary>
     public bool OwnsRunningServer => _owned is { HasExited: false };
 
+    /// <summary>
+    /// Starts the server detached from this program (owner 2026-11-24): no pipe of ours is connected to it, so this window can be closed and
+    /// another opened while it runs. The server writes its own console to <see cref="Install.ConsoleLog"/> (it is told where by the
+    /// <c>OFFLINEDAOC_CONSOLE_LOG</c> variable) and is stopped through its control pipe, see <see cref="ServerControlChannel"/>.
+    /// </summary>
     public void Start()
     {
         Directory.CreateDirectory(_install.LogsDirectory);
-        _log?.Dispose();
-        _log = new RollingServerLog(_install.ConsoleLog);
         var startInfo = new ProcessStartInfo(_install.ServerExecutable)
         {
             WorkingDirectory = _install.ServerDirectory,
             UseShellExecute = false,
             CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
         };
+        startInfo.Environment[ConsoleLogVariable] = _install.ConsoleLog;
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
-        process.OutputDataReceived += (_, args) => { if (args.Data is not null) _log?.WriteLine(args.Data); };
-        process.ErrorDataReceived += (_, args) => { if (args.Data is not null) _log?.WriteLine("ERROR: " + args.Data); };
         process.Exited += (_, _) =>
         {
             Stopping = false;
@@ -121,8 +125,6 @@ internal sealed class ServerControl
         try
         {
             process.Start();
-            process.BeginOutputReadLine();
-            process.BeginErrorReadLine();
         }
         catch (Exception)
         {
@@ -137,43 +139,44 @@ internal sealed class ServerControl
         TryUpdateRuntimeState("Starting", process.Id);
     }
 
+    /// <summary>True when the running server answers on its control pipe, so that it can be asked to exit cleanly (whoever started it).</summary>
+    public async Task<bool> CanStopCleanlyAsync() =>
+        await ServerControlChannel.TrySendAsync(_install.ServerDirectory, ServerControlChannel.PingCommand, ControlTimeoutMilliseconds) == ServerControlChannel.Alive;
+
     /// <summary>
-    /// Stops the server. A server this program started is asked to <c>exit</c> and given ten seconds; any other
-    /// server of this installation is force-closed, but only after <paramref name="confirmForce"/> agrees.
+    /// Stops the server. A server that answers on its control pipe is asked to exit and given ten seconds. One that does not (a build from
+    /// before the pipe, or one still loading the world) is force-closed, but only after <paramref name="confirmForce"/> agrees.
     /// </summary>
     public async Task<StopOutcome> StopAsync(Func<bool> confirmForce)
     {
-        Process? external = null;
+        Process? found = null;
         try
         {
-            bool owns = _owned is { HasExited: false };
-            if (!owns)
-                external = FindExactProcess();
-
-            if (!owns && external is not null && !confirmForce())
-                return StopOutcome.Nothing;
-
-            if (!owns && external is null)
+            bool owned = _owned is { HasExited: false };
+            Process? target = owned ? _owned : (found = FindExactProcess());
+            if (target is null)
             {
                 Stopping = false;
                 TryUpdateRuntimeState("Stopped", null);
                 return StopOutcome.Nothing;
             }
 
-            Stopping = true;
-            TryUpdateRuntimeState("Stopping", owns ? _owned!.Id : external!.Id);
-
-            if (owns)
+            string? reply = await ServerControlChannel.TrySendAsync(_install.ServerDirectory, ServerControlChannel.ExitCommand, ControlTimeoutMilliseconds);
+            if (reply == ServerControlChannel.Accepted)
             {
-                _owned!.StandardInput.WriteLine("exit");
-                _owned.StandardInput.Flush();
-                if (!await WaitForExitWithinAsync(_owned, 10_000))
+                Stopping = true;
+                TryUpdateRuntimeState("Stopping", target.Id);
+                if (!await WaitForExitWithinAsync(target, 10_000))
                     return StopOutcome.StillShuttingDown;
             }
             else
             {
-                external!.Kill(true);
-                if (!await WaitForExitWithinAsync(external, 5_000))
+                if (!confirmForce())
+                    return StopOutcome.Nothing;
+                Stopping = true;
+                TryUpdateRuntimeState("Stopping", target.Id);
+                target.Kill(true);
+                if (!await WaitForExitWithinAsync(target, 5_000))
                     return StopOutcome.StillRunning;
             }
 
@@ -188,13 +191,13 @@ internal sealed class ServerControl
         }
         finally
         {
-            external?.Dispose();
+            found?.Dispose();
         }
     }
 
     public void Dispose()
     {
-        _log?.Dispose();
+        // Nothing is held any more: the server writes its own console and is reached through its pipe.
     }
 
     private static async Task<bool> WaitForExitWithinAsync(Process process, int timeoutMilliseconds)

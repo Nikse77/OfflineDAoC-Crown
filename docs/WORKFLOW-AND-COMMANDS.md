@@ -348,8 +348,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 
 1. Refuses a dirty working tree (exit 10).
 2. Bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1`, and commits the version change.
-3. Stops the server with `stop_server.ps1` if it is running. For a dashboard install, closes the dashboard (it refuses to close while
-   the server runs, so the server is stopped first).
+3. Stops the server with `stop_server.ps1` if it is running. For a dashboard install, closes the dashboard. Since 2026-11-24 the dashboard no
+   longer refuses to close while the server runs (the server is detached from it, see below), but it then shows a box saying so, and that
+   box would hold the script's close; so the server is still stopped first.
 4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build` **for the tests the changed files can
    affect** (owner 2026-11-24, see 6.4.1). Dashboard: builds the dashboard and `OfflineDaoc.Dashboard.Client`.
 5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.

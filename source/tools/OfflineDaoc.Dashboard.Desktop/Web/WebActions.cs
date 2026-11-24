@@ -206,18 +206,21 @@ internal sealed class WebActions
         });
 
     public Task<(ActionOutcome? Refusal, Job? Job)> StopServerAsync(string address, bool force) =>
-        StartJobAsync("server.stop", address, 0, () =>
+        StartJobAsync("server.stop", address, 0, async () =>
         {
             if (!_server.IsRunningOrPresent())
-                return Task.FromResult<ActionOutcome?>(ActionOutcome.Refused("server-stopped", "The server is not running."));
-            if (!_server.OwnsRunningServer && !force)
-                return Task.FromResult<ActionOutcome?>(ActionOutcome.Refused("not-started-here",
-                    "This server was not started by this dashboard, so it cannot be asked to exit cleanly; closing it can lose the last minutes of progress. " +
-                    "Repeat with forceIfNotStartedHere and confirmForce to close that exact process."));
-            return Task.FromResult<ActionOutcome?>(null);
+                return ActionOutcome.Refused("server-stopped", "The server is not running.");
+            // The code and the field keep their old names: the web app and its clients use them. "Not started here" now means
+            // "does not answer on its control pipe" (a build from before the pipe, another program, or still loading).
+            if (!force && !await _server.CanStopCleanlyAsync())
+                return ActionOutcome.Refused("not-started-here",
+                    "This server does not answer on its control pipe (a build from before the pipe, another program, or it is still loading the world), " +
+                    "so it cannot be asked to exit cleanly; closing it can lose the last minutes of progress. " +
+                    "Repeat with forceIfNotStartedHere and confirmForce to close that exact process.");
+            return null;
         }, async _ =>
         {
-            if (_server.OwnsRunningServer || force)
+            if (force || await _server.CanStopCleanlyAsync())
                 await _window.ServerStoppingAsync();
             StopOutcome outcome = await _server.StopAsync(() => force);
             await _window.RefreshAsync();

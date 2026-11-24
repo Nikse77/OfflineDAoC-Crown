@@ -23,6 +23,7 @@ public partial class MainWindow : Window
 
     private readonly Install _install;
     private readonly ServerControl _server;
+    private bool _sessionEnding;
     private readonly SnapshotReader _reader;
     private readonly ServerSettings _settings;
     private readonly RosterAdmin _roster;
@@ -112,16 +113,19 @@ public partial class MainWindow : Window
             await RefreshRealmExchangeAsync();
             _displayClock.Start();
             OnTabChanged();
+            // A server that was already running when this window opened (the previous dashboard was closed): follow it until it is ready.
+            if (_server.IsRunningOrPresent() && !_server.IsListening())
+                _serverReadinessPoll.Start();
         };
-        Closing += (_, closing) =>
+        Application.Current.SessionEnding += (_, _) => _sessionEnding = true;
+        Closing += (_, _) =>
         {
-            // The server writes into this window's pipes and only this window can stop it cleanly: it is stopped first (owner 2026-11-18).
-            if (_server.IsRunningOrPresent())
+            // Owner 2026-11-24: the server no longer depends on this window, so closing it is allowed; the person is only told
+            // (not when Windows is shutting down: a box then would hold the shutdown).
+            if (!_sessionEnding && _server.IsRunningOrPresent())
             {
-                closing.Cancel = true;
-                MessageBox.Show(this, "The server is running. Stop it with STOP SERVER first, then close the dashboard.",
-                    "Server running", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
+                MessageBox.Show(this, "The server keeps running. Open the dashboard again to control it, or stop it first with STOP SERVER.",
+                    "Server still running", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
             _serverReadinessPoll.Stop();
@@ -360,14 +364,15 @@ public partial class MainWindow : Window
         {
             // A server this program started needs no question: show the stop at once. For any other server the
             // stopping state appears only after the person has agreed to force-close it.
-            if (_server.OwnsRunningServer)
+            if (await _server.CanStopCleanlyAsync())
                 ShowStoppingState();
             StopOutcome outcome = await _server.StopAsync(() =>
             {
                 bool agreed = MessageBox.Show(this,
-                    "This server was started by another program (probably the launcher), so the dashboard cannot ask it to exit cleanly.\n\n" +
+                    "This server does not answer on its control pipe (it was started by a build from before the pipe, by another program, or it is still loading the world), " +
+                    "so the dashboard cannot ask it to exit cleanly.\n\n" +
                     "Force-closing it can lose whatever the world has not saved yet (up to the last few minutes of progress). " +
-                    "To stop it safely, press STOP SERVER in the program that started it.\n\n" +
+                    "If it is still loading, wait and press STOP SERVER again.\n\n" +
                     "Force-close this exact local CoreServer process anyway?",
                     "Stop server", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
                 if (agreed) ShowStoppingState();
@@ -408,8 +413,8 @@ public partial class MainWindow : Window
     private async Task RefreshWhenServerReadyAsync()
     {
         bool serverReady = _server.IsListening();
-        if (!serverReady && _server.OwnsRunningServer)
-            return;
+        if (!serverReady && _server.IsRunningOrPresent())
+            return; // still loading the world (started here or by a dashboard that has since been closed)
 
         // Do not stop the probe while another refresh owns the snapshot gate.
         // Its next lightweight tick will perform the one readiness refresh.
@@ -419,7 +424,7 @@ public partial class MainWindow : Window
         await RefreshDashboardAsync();
         // A short SQLite startup lock may make the first snapshot fail. Keep probing until the successful
         // refresh actually enables Enter Realm.
-        if (!_server.OwnsRunningServer || PlayButton.IsEnabled)
+        if (!_server.IsRunningOrPresent() || PlayButton.IsEnabled)
             _serverReadinessPoll.Stop();
     }
 
