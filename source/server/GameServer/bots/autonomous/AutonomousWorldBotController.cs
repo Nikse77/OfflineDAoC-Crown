@@ -2876,25 +2876,44 @@ namespace DOL.GS
                 if (!AutonomousFrontierRelease.TryPoint(member.Realm, member.CurrentRegionID,
                         out ushort region, out Point3D keep))
                     continue;
+                // Owner 2026-11-24: a living comrade waiting at the keep is fetched where it really
+                // stands, not at the keep point. A release can leave it away from the gate (an old
+                // path resumed after the teleport), and then the leader kept walking to the gate while
+                // the comrade waited 5,400 units away, forever outside the pickup radius. A dead
+                // comrade, or one in another region, still uses the keep: that is where it will release.
+                bool atMember = member.IsAlive && member.WaitingAtFrontierKeep &&
+                                member.ObjectState == GameObject.eObjectState.Active &&
+                                member.CurrentRegionID == bot.CurrentRegionID;
+                Point3D target = atMember
+                    ? new Point3D(member.X, member.Y, member.Z)
+                    : keep;
                 double distance = region == bot.CurrentRegionID
-                    ? Vector3.Distance(new Vector3(bot.X, bot.Y, bot.Z), new Vector3(keep.X, keep.Y, keep.Z))
+                    ? Vector3.Distance(new Vector3(bot.X, bot.Y, bot.Z), new Vector3(target.X, target.Y, target.Z))
                     : double.MaxValue;
                 if (!AutonomousRvrPickup.LeaderKeepsFetching(distance))
                     continue;
-                return SetFetch(member, region, keep, out fetch);
+                return SetFetch(bot, member, region, target, keep, atMember, out fetch);
             }
             return false;
         }
 
-        private bool SetFetch(GameBot member, ushort region, Point3D keep, out CampDestination fetch)
+        private bool SetFetch(GameBot bot, GameBot member, ushort region, Point3D target, Point3D keep,
+            bool atMember, out CampDestination fetch)
         {
-            fetch = new CampDestination($"rvr-fetch-{member.DatabaseID}", member.Name, "its frontier keep",
-                region, keep.X, keep.Y, keep.Z, 1, false, true);
+            fetch = new CampDestination($"rvr-fetch-{member.DatabaseID}", member.Name,
+                atMember ? "its waiting comrade" : "its frontier keep",
+                region, target.X, target.Y, target.Z, 1, false, true);
             // Owner 2026-11-04: one line when a fetch begins, not one per AI turn (365 lines for 8 fetches in 50 minutes).
             long now = GameLoop.GameLoopTime;
             if (FetchLogPolicy.ShouldLog(_lastFetchTick, _lastFetchMemberId, now, member.DatabaseID))
+            {
+                string memberDistance = bot.CurrentRegionID == member.CurrentRegionID
+                    ? ((int)bot.GetDistanceTo(member)).ToString()
+                    : "other-region";
                 Log.Info($"RVR_LEADER_FETCHES_RELEASED_MEMBER member=\"{member.Name}\" region={region} " +
-                         $"keep={keep.X},{keep.Y},{keep.Z}");
+                         $"target={target.X},{target.Y},{target.Z} keep={keep.X},{keep.Y},{keep.Z} " +
+                         $"memberDistance={memberDistance} atMember={atMember}");
+            }
             _lastFetchTick = now;
             _lastFetchMemberId = member.DatabaseID;
             return true;

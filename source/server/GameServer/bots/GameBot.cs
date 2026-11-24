@@ -1249,6 +1249,19 @@ namespace DOL.GS
                 release = new Point3D(capital.X, capital.Y, capital.Z);
             }
             release ??= _deathLocation;
+            // Owner 2026-11-24: a frontier casualty must not carry the path or the follow order it had
+            // when it died through the release teleport. MoveTo removes and re-adds the actor but does not
+            // stop the movement component; without this stop the old order resumed at the keep and walked
+            // Harenred 5,400 units back toward the fight he had died in, where he then waited out of reach.
+            bool rvrCasualty = IsRvrPartyCasualty(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
+            string followTarget = rvrCasualty
+                ? (movementComponent as NpcMovementComponent)?.FollowTarget?.Name ?? "none"
+                : "none";
+            if (rvrCasualty)
+            {
+                StopMoving();
+                AutonomousGroupFormationFollow.Release(this);
+            }
             if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
                     Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
                 return;
@@ -1261,7 +1274,6 @@ namespace DOL.GS
             // once the party is on its way): it goes on to the rendezvous as it did when the party formed. Run of 16:00-16:30: 17 bots
             // of 7 parties waited twenty minutes at their keep for a leader that never came, holding the parties at the meetup.
             bool groupAssembling = AutonomousBotGroupCoordinator.IsAssembling(this);
-            bool rvrCasualty = IsRvrPartyCasualty(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
             bool waitsAtKeep = rvrCasualty && !groupAssembling;
             bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, rvrCasualty);
             IsReturningAfterRelease = walksBack;
@@ -1281,8 +1293,8 @@ namespace DOL.GS
             // says, for each release of a world bot, which of the conditions that keep a frontier casualty at the keep held.
             if (IsAutonomousWorldBot && log.IsInfoEnabled)
                 log.Info($"BOT_RELEASE bot={Name} id={DatabaseID} deathRegion={_deathRegionId} releaseRegion={releaseRegion} " +
-                         $"frontierRelease={frontierRelease} rvrDuty={rvrDuty} inGroup={Group != null} " +
-                         $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} returnToParty={returnToParty} " +
+                         $"releasePos={release.X},{release.Y},{release.Z} frontierRelease={frontierRelease} rvrDuty={rvrDuty} inGroup={Group != null} " +
+                         $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} followTarget={followTarget} returnToParty={returnToParty} " +
                          $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
