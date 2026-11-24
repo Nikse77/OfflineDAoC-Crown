@@ -39,11 +39,14 @@ namespace DOL.UnitTests
             Assert.That(File.Exists(temporary), Is.False);
         }
 
-        [Test] public async Task AReaderThatLetsGoWithinAFewTriesDoesNotMakeTheReplacementFail()
+        // Windows does not let a file that is open be replaced even when the reader allows deletion (found by the first run of this test),
+        // so the dashboard's way of opening cannot prevent the failure: the server has to try again.
+        [TestCase(FileShare.Read)]
+        [TestCase(FileShare.ReadWrite | FileShare.Delete)]
+        public async Task AReaderThatLetsGoWithinAFewTriesDoesNotMakeTheReplacementFail(FileShare share)
         {
             (string temporary, string target) = Files("old", "new");
-            // opened the way the old dashboard read it: nobody may delete or replace the file while this is open
-            var reader = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.Read);
+            var reader = new FileStream(target, FileMode.Open, FileAccess.Read, share);
             Task release = Task.Run(async () => { await Task.Delay(120); reader.Dispose(); });
 
             SnapshotFile.Replace(temporary, target, attempts: 6, waitMilliseconds: 40);
@@ -60,16 +63,6 @@ namespace DOL.UnitTests
             Assert.That(() => SnapshotFile.Replace(temporary, target, attempts: 2, waitMilliseconds: 10),
                 Throws.InstanceOf<IOException>().Or.InstanceOf<UnauthorizedAccessException>());
             Assert.That(File.ReadAllText(target), Is.EqualTo("old"), "the old snapshot is untouched");
-        }
-
-        [Test] public void AReaderThatSharesDeletionNeverBlocksTheReplacement()
-        {
-            (string temporary, string target) = Files("old", "new");
-            using var reader = new FileStream(target, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-
-            SnapshotFile.Replace(temporary, target, attempts: 1, waitMilliseconds: 0);
-
-            Assert.That(File.ReadAllText(target), Is.EqualTo("new"));
         }
     }
 }
