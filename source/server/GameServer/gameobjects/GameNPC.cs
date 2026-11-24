@@ -3596,8 +3596,8 @@ namespace DOL.GS
 				default:
 				{
 					// Once per spell ID: every spawn of the same template repeats it.
-					if (log.IsWarnEnabled && s_reportedUnscaledSpells.TryAdd(spell.ID, 0))
-						log.Warn($"Unhandled spell in {nameof(GetScaledSpell)} (reported once per spell): {spell}");
+					if (log.IsDebugEnabled && s_reportedUnscaledSpells.TryAdd(spell.ID, 0))
+						log.Debug($"Unhandled spell in {nameof(GetScaledSpell)} (reported once per spell): {spell}");
 
 					return spell;
 				}
