@@ -16,7 +16,9 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
 - They run the server through the dashboard. **Never start or stop the server, and never copy a build over a running server, unless
   asked**; the one standing exception is the word **"installa"** (rule 8). **Compile and run the tests only with the server stopped**
   (2026-11-11): the running server holds about 6.5 GB, and a build started beside it was killed for lack of memory on the 15 GB server PC.
-  If the server is running and a build is needed, ask the owner to stop it. Only one server can use port 10300.
+  If the server is running and a build is needed, ask the owner to stop it. **Exception (2026-11-24):** the dashboard, the client-only
+  program and the dashboard's own tests (`source/tools/OfflineDaoc.Dashboard.Tests`) are small and build nothing of the server: a
+  dashboard-only install builds and tests them beside a running server. Only one server can use port 10300.
 - Standing rules of the owner (each one was a correction at some point):
   1. **One commit per change**, with its test, an English message and the attribution lines, in a new commit rather than an amend,
      never skipping the hooks. **Push only when the owner says "push", or as the last step of "installa"** (2026-11-11; it replaces the
