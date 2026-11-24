@@ -3964,7 +3964,7 @@ namespace DOL.AI.Brain
         private GameLiving PreferPlayerOverPet(GameLiving chosen)
         {
             GameBot bot = BotBody;
-            if (chosen == null || bot?.IsAutonomousWorldBot != true || !BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) ||
+            if (chosen == null || !AutonomousPetTargeting.AppliesTo(bot) ||
                 !AutonomousPetTargeting.IsPlayerPet(chosen))
                 return chosen;
 

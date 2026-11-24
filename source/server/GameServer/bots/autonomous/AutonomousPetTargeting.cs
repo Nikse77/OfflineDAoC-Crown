@@ -8,9 +8,20 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-10-28: in the battlegrounds the opposing bots changed target to hit the pets. A player (a real one or a
     /// bot) is always preferred over its pet; a pet is a target only when no player is there to take.
+    /// Owner 2026-11-24: the same rule now covers every RvR bot, the frontiers included; PvE keeps its old targeting.
     /// </summary>
     public static class AutonomousPetTargeting
     {
+        /// <summary>
+        /// True for a bot that must prefer a player over its pet: an autonomous RvR bot in a frontier, or any autonomous
+        /// bot in a battleground (the old rule, unchanged). A PvE bot in a frontier is not covered.
+        /// </summary>
+        public static bool AppliesTo(GameBot bot) =>
+            bot?.IsAutonomousWorldBot == true &&
+            (BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) ||
+             (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) &&
+              AutonomousWorldBotController.IsBattleground(bot)));
+
         /// <summary>A pet controlled by a player or a bot (what the battleground scans call a pet).</summary>
         public static bool IsPlayerPet(GameLiving living) =>
             living is GameNPC { Brain: IControlledBrain brain } && IsTargetedAsPet(living is NecromancerPet, brain.GetLivingOwner() is IGamePlayer);
