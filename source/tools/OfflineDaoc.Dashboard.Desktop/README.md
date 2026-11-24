@@ -81,6 +81,8 @@ for five minutes, one action runs at a time, and each is written to `dashboard-w
 Every computer that starts the dashboard needs the ASP.NET Core Runtime (Kestrel is part of it); the client-only program needs nothing.
 The client-only program is offered at `GET /api/v1/client-package.zip` (`Web\ClientPackage.cs`): the folder `dashboard` and a `server-address.txt`
 with the address the browser used, read only, no key.
+The client program updates itself from `GET /api/v1/client-manifest` (every file with size and SHA-256, plus the product version of the main library) and
+`GET /api/v1/client-file?path=<relative path>` (one file of the client folder, never outside it); see `Shared\ClientUpdate.cs`, `docs/LAN-PLAY.md` and `UT_ClientUpdate`.
 The pure parts (policy, saved switch, single reading, paging) are compiled into the server's test project (`UT_DashboardWeb`).
 
 ## Layout

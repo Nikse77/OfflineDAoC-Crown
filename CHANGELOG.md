@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Client-only self-update** (owner 2026-11-24)
+- The client-only program on a computer that only plays updates itself from the server: at start it reads `GET /api/v1/client-manifest` (files, sizes, SHA-256 and the product version), downloads only the files that differ with `GET /api/v1/client-file?path=…`, checks every hash, backs up what it replaces and hands over to a script (`cmd`, `robocopy`, PowerShell) that copies the files after the program exits, puts the backup back if the copy fails, and restarts the program. A server that does not answer never blocks the start; failures go to `dashboard-update\update.log`. `--no-update` skips the check. Code in `Shared\ClientUpdate.cs`, `ClientUpdater.cs`, tests in `UT_ClientUpdate`; not yet tried on a second PC.
+- `install.ps1` runs only the server tests the changed files can affect (types declared by the changed `.cs` files, matched by name against `Tests/UnitTests`), and all of them with `-AllTests` or when the mapping cannot be trusted (project/props/resource change, foundation project, deleted file, many files, unknown installed build); `-Detect` prints the choice.
+- `install.ps1 -Detect` counts `VERSION.SERVER` only for the server and `VERSION.DASHBOARD` only for the dashboard, and no longer reports "commit not in this history" when the installed build is `HEAD`.
+
 **Versions and build information** (owner 2026-11-23)
 - The server and dashboard versions are the `0.1` base plus independent build counters (`VERSION.SERVER`, `VERSION.DASHBOARD`); each installation bumps the installed component's counter. The desktop and web dashboards show the dashboard build and the server build (version, commit and build time); the server writes `server-build.json` at start-up. Closing a version creates the `v<base>` tag and resets both counters.
 - `tools/dev-workflow/install.ps1` performs a whole installation in one command: bump and commit the version, stop, build and test, copy with hash checks, reopen/start and push. `-Detect` reports which components changed since the installed builds; a failed build keeps the bumped number.

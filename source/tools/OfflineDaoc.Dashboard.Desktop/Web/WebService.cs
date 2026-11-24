@@ -72,12 +72,28 @@ internal sealed partial class WebService : IAsyncDisposable
             await app.StartAsync();
             _app = app;
             BrowserAddress = WebPolicy.BrowserAddress(addresses);
+            WarmClientManifest();
             return (true, BrowserAddress);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
         {
             return (false, "The web service could not start: " + ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Hashes the client program's files in the background, so that the first client to ask for the manifest does not wait for 140 MB to be
+    /// read (the client gives the server a few seconds before it plays with what it has).
+    /// </summary>
+    private void WarmClientManifest()
+    {
+        string folder = ClientPackageFolder();
+        _ = Task.Run(() =>
+        {
+            try { if (Directory.Exists(folder)) ClientManifest.Build(folder); }
+            catch (IOException) { /* it is built again when a client asks */ }
+            catch (UnauthorizedAccessException) { }
+        });
     }
 
     public async Task StopAsync()
@@ -166,6 +182,30 @@ internal sealed partial class WebService : IAsyncDisposable
             http.Features.Get<IHttpBodyControlFeature>()!.AllowSynchronousIO = true;
             await Task.Run(() => ClientPackage.Write(http.Response.Body, folder, address));
             return Results.Empty;
+        });
+
+        // The self-update of the client-only program (owner 2026-11-24): the list of its files with their hashes, and one file at a time.
+        // Read only, like the zip. A file is served only from inside the client folder.
+        api.MapGet("/client-manifest", async () =>
+        {
+            string folder = ClientPackageFolder();
+            if (!Directory.Exists(folder))
+                return Problem(StatusCodes.Status404NotFound, "no-client-package", "The client-only program is not installed (the 'dashboard-client' folder of the runtime).");
+            return Json(await Task.Run(() => ClientManifest.Build(folder)));
+        });
+
+        api.MapGet("/client-file", (string? path) =>
+        {
+            string folder = ClientPackageFolder();
+            if (!Directory.Exists(folder))
+                return Problem(StatusCodes.Status404NotFound, "no-client-package", "The client-only program is not installed (the 'dashboard-client' folder of the runtime).");
+            if (!ClientUpdate.IsSafeRelativePath(path))
+                return Problem(StatusCodes.Status400BadRequest, "bad-path", "The path must be relative, with '/', and stay inside the client folder.");
+            string root = Path.GetFullPath(folder);
+            string full = Path.GetFullPath(Path.Combine(root, path!.Replace('/', Path.DirectorySeparatorChar)));
+            if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+                return NotFound("The client program has no such file.");
+            return Results.Stream(new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), "application/octet-stream");
         });
 
         api.MapGet("/status", () => Json(WebMapper.Status(_picture.Current, _picture.Refreshing)));

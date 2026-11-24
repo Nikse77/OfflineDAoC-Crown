@@ -62,6 +62,7 @@
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebModels.cs" Link="Dashboard\WebModels.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebSorting.cs" Link="Dashboard\WebSorting.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\ClientPackage.cs" Link="Dashboard\ClientPackage.cs" />
+      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\MapImage.cs" Link="Dashboard\MapImage.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WorldMaps.cs" Link="Dashboard\WorldMaps.cs" />
       <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\ClassSkills.cs" Link="Dashboard\ClassSkills.cs" />

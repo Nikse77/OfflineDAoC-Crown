@@ -35,6 +35,19 @@ A client PC needs only the game client and the client-only program (no database,
    **ENTER REALM** starts the game.
 5. The client's own settings live in the user folder of the Windows account (copy them from another PC to keep the same look and keys).
 
+### The client updates itself
+
+From the build that carries the updater, the client-only program keeps itself equal to the one the server offers. At start it asks the server's web
+service (`http://<server-address>:10350`, so the dashboard must be running there) for the list of files with their hashes. When its version differs it
+downloads only the files that changed (the .NET files almost never do: about 2 MB instead of 140), checks every hash, keeps a backup of what it replaces,
+and a small script copies the new files once the program has exited and starts it again.
+
+- Nothing to do: it happens at start, with a small progress window. If the server or its web service is off, the program starts as it is.
+- A failed download or a hash that does not match changes nothing; the reason is written to `dashboard-update\update.log` (next to `dashboard`).
+- The server PC's own client (server address `127.0.0.1`) does not update itself: the installation does it.
+- `--no-update` starts the program without looking for an update. `account.txt`, `server-address.txt` and the user's settings are never touched.
+- A client downloaded before this feature has no updater: download the zip once more, then it updates itself.
+
 ## A second account (a second player)
 
 - Accounts are created at the first login (`AutoAccountCreation` = True, and `allow_auto_account_creation`). A new `Account:` name in
