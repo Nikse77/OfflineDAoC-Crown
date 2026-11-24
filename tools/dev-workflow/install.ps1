@@ -88,8 +88,9 @@ function Get-ChangedFiles([string]$Commit) {
     if (-not $Commit) { return $null }
     $output = & git -C $Repo diff --name-only "$Commit..HEAD" 2>$null
     if ($LASTEXITCODE -ne 0) { return $null }
-    if (-not $output) { return @() }
-    return @($output)
+    # The comma keeps an empty list from collapsing to $null, which the caller reads as "commit not in this history".
+    if (-not $output) { return ,@() }
+    return ,@($output)
 }
 
 function Test-RelevantPath([string]$Component, [string]$Path) {
