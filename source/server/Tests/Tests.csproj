@@ -1,4 +1,4 @@
-﻿﻿<Project>
+﻿<Project>
     <PropertyGroup>
         <BaseIntermediateOutputPath>..\build\Tests\$(Configuration)\</BaseIntermediateOutputPath>
     </PropertyGroup>
