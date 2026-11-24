@@ -105,7 +105,13 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
     }
     if ($p -eq 'VERSION.SERVER') { return ($Component -eq 'server') }
     if ($p -eq 'VERSION.DASHBOARD') { return ($Component -eq 'dashboard') }
-    if ($Component -eq 'server') { return $p.StartsWith('source/server/', [System.StringComparison]::Ordinal) }
+    # Text files for people and the tests are not part of what is installed (owner 2026-11-24): changing them is no reason to install.
+    # (A test change is still run when the server is installed for another reason.)
+    if ($p -like '*.md') { return $false }
+    if ($Component -eq 'server') {
+        return $p.StartsWith('source/server/', [System.StringComparison]::Ordinal) -and
+               -not $p.StartsWith('source/server/Tests/', [System.StringComparison]::Ordinal)
+    }
     return ($p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
             $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Client/', [System.StringComparison]::Ordinal))
 }

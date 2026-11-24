@@ -316,7 +316,7 @@ Choose with this table:
 
 | What changed since the installed build | Install |
 |---|---|
-| anything under `source/server/` | server |
+| anything under `source/server/` except `source/server/Tests/` and `*.md` (tests and text files are not installed; `-Detect` ignores them) | server |
 | anything under `source/tools/OfflineDaoc.Dashboard.Desktop/` or `.../OfflineDaoc.Dashboard.Client/` (including `Web/app`) | dashboard |
 | `Version.props`, `VERSION`, `VERSION.SERVER`, `VERSION.DASHBOARD` | both |
 | only `docs/`, `CHANGELOG.md`, `tools/dev-workflow/` | nothing: tell the owner, do not install |
