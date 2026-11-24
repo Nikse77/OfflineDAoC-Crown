@@ -8,12 +8,25 @@ namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
 /// The "Bot Goals Setting" tab. Validation, defaults and the file format belong to the server's
-/// <see cref="BotGoalSettings"/>, which the launcher uses as well; this tab only edits the twelve percentages.
+/// <see cref="BotGoalSettings"/>, which the launcher uses as well; this tab only edits the twenty-eight percentages.
+/// Every row is one level band, so each battleground has its own independent percentage.
 /// </summary>
 public partial class MainWindow
 {
-    private readonly TextBox[,] _goalValues = new TextBox[3, 4];
-    private readonly TextBlock[] _goalTotals = new TextBlock[3];
+    private const int GoalRows = 7;
+    private static readonly string[] GoalBrackets =
+    [
+        "Levels 1–14",
+        "15–19 — Abermenai",
+        "20–24 — Thidranki",
+        "25–29 — Murdaigean",
+        "30–35 — Caledonia",
+        "Levels 36–49",
+        "Level 50",
+    ];
+
+    private readonly TextBox[,] _goalValues = new TextBox[GoalRows, 4];
+    private readonly TextBlock[] _goalTotals = new TextBlock[GoalRows];
     private BotGoalSettings _goalsSaved = BotGoalSettings.Defaults;
     private bool _goalsLoading, _goalsLoadFailed, _goalsSavedFile;
     private string _goalsNotice = string.Empty;
@@ -32,8 +45,8 @@ public partial class MainWindow
             GoalsGrid.Children.Add(heading);
         }
 
-        string[] brackets = ["Levels 1–19", "Levels 20–49", "Level 50"];
-        for (int row = 0; row < 3; row++)
+        string[] brackets = GoalBrackets;
+        for (int row = 0; row < GoalRows; row++)
         {
             var label = new TextBlock { Text = brackets[row], VerticalAlignment = VerticalAlignment.Center };
             Grid.SetRow(label, row + 1);
@@ -84,13 +97,21 @@ public partial class MainWindow
 
     private BotGoalWeights GoalRow(int row) => new(GoalNumber(row, 0), GoalNumber(row, 1), GoalNumber(row, 2), GoalNumber(row, 3));
 
-    private BotGoalSettings ReadGoalValues() => new() { Levels1To19 = GoalRow(0), Levels20To49 = GoalRow(1), Level50 = GoalRow(2) };
+    private BotGoalSettings ReadGoalValues() => new()
+    {
+        Levels1To14 = GoalRow(0), Levels15To19 = GoalRow(1), Levels20To24 = GoalRow(2),
+        Levels25To29 = GoalRow(3), Levels30To35 = GoalRow(4), Levels36To49 = GoalRow(5), Level50 = GoalRow(6),
+    };
 
     private void SetGoalValues(BotGoalSettings settings)
     {
         _goalsLoading = true;
-        BotGoalWeights[] rows = [settings.Levels1To19, settings.Levels20To49, settings.Level50];
-        for (int row = 0; row < 3; row++)
+        BotGoalWeights[] rows =
+        [
+            settings.Levels1To14, settings.Levels15To19, settings.Levels20To24, settings.Levels25To29,
+            settings.Levels30To35, settings.Levels36To49, settings.Level50,
+        ];
+        for (int row = 0; row < GoalRows; row++)
         {
             _goalValues[row, 0].Text = rows[row].SoloPve.ToString();
             _goalValues[row, 1].Text = rows[row].GroupPve.ToString();
@@ -140,20 +161,23 @@ public partial class MainWindow
         UpdateGoalsState();
     }
 
+    // 1–14 cannot do RvR or battlegrounds; 15–19 cannot do RvR; 36–49 and 50 have no battleground bracket.
+    private static bool GoalColumnAllowed(int row, int column) =>
+        !((row == 0 && column >= 2) || (row == 1 && column == 2) || (row >= 5 && column == 3));
+
     private void UpdateGoalsState()
     {
         if (GoalsSave == null) return;
         bool stopped = _server.IsFullyStopped();
         bool valid = true;
-        for (int row = 0; row < 3; row++)
+        for (int row = 0; row < GoalRows; row++)
         {
             int total = GoalRow(row).Total;
             valid &= total == 100;
             _goalTotals[row].Text = total == 100 ? "100% — ready" : $"{total}% — needs 100%";
             _goalTotals[row].Foreground = total == 100 ? Res("Ok") : Res("Bad");
-            // Levels 1–19 have no RvR and level 50 has no battleground bracket.
             for (int column = 0; column < 4; column++)
-                _goalValues[row, column].IsEnabled = stopped && !(row == 0 && column == 2) && !(row == 2 && column == 3);
+                _goalValues[row, column].IsEnabled = stopped && GoalColumnAllowed(row, column);
         }
 
         GoalsSave.IsEnabled = stopped && valid;

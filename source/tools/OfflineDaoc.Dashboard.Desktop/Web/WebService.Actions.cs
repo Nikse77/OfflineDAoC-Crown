@@ -129,8 +129,9 @@ internal sealed partial class WebService
         admin.MapPut("/goals", async (HttpContext http) =>
         {
             var body = await Body<GoalsDto>(http.Request);
-            if (body?.Levels1To19 == null || body.Levels20To49 == null || body.Level50 == null)
-                return Problem(StatusCodes.Status400BadRequest, "invalid", "Send the three rows of goals.");
+            if (body?.Levels1To14 == null || body.Levels15To19 == null || body.Levels20To24 == null ||
+                body.Levels25To29 == null || body.Levels30To35 == null || body.Levels36To49 == null || body.Level50 == null)
+                return Problem(StatusCodes.Status400BadRequest, "invalid", "Send the seven rows of goals.");
             ActionOutcome outcome = await _actions.SaveGoalsAsync(Address(http), body);
             return outcome.Kind == OutcomeKind.Done ? Json(body) : Reply(outcome);
         });

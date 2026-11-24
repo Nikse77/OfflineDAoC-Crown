@@ -24,7 +24,11 @@ namespace DOL.UnitTests
         public void DefaultsKeepBattlegroundsOff()
         {
             BotGoalSettings defaults = BotGoalSettings.Defaults;
-            Assert.That(new[] { defaults.Levels1To19, defaults.Levels20To49, defaults.Level50 }.Select(row => row.Battlegrounds), Has.All.EqualTo(0));
+            Assert.That(new[]
+            {
+                defaults.Levels1To14, defaults.Levels15To19, defaults.Levels20To24, defaults.Levels25To29,
+                defaults.Levels30To35, defaults.Levels36To49, defaults.Level50,
+            }.Select(row => row.Battlegrounds), Has.All.EqualTo(0));
         }
 
         [Test]
@@ -38,9 +42,71 @@ namespace DOL.UnitTests
                 File.WriteAllText(path, "{\"Version\":1,\"Levels1To19\":{\"SoloPve\":90,\"GroupPve\":10,\"RvR\":0}," +
                     "\"Levels20To49\":{\"SoloPve\":60,\"GroupPve\":40,\"RvR\":0},\"Level50\":{\"SoloPve\":20,\"GroupPve\":60,\"RvR\":20}}");
                 BotGoalSettings loaded = BotGoalSettings.Load(path);
-                Assert.That(loaded.Levels20To49, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                Assert.Multiple(() =>
+                {
+                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                    Assert.That(loaded.Levels25To29, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                    Assert.That(loaded.Levels30To35, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                    Assert.That(loaded.Levels36To49, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                });
             }
             finally { Directory.Delete(directory, true); }
+        }
+
+        [Test]
+        public void VersionOneBattlegroundShareWithoutABracketKeepsItsPveOdds()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "bg-goal-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string path = Path.Combine(directory, BotGoalSettings.FileName);
+                File.WriteAllText(path, "{\"Version\":1,\"Levels1To19\":{\"SoloPve\":60,\"GroupPve\":30,\"RvR\":0,\"Battlegrounds\":10}," +
+                    "\"Levels20To49\":{\"SoloPve\":10,\"GroupPve\":60,\"RvR\":0,\"Battlegrounds\":30},\"Level50\":{\"SoloPve\":0,\"GroupPve\":0,\"RvR\":100}}");
+                BotGoalSettings loaded = BotGoalSettings.Load(path);
+                Assert.Multiple(() =>
+                {
+                    // 15-19 keeps the battleground share; the old 1-19 row renormalized 1-14 to 67/33.
+                    Assert.That(loaded.Levels15To19, Is.EqualTo(new BotGoalWeights(60, 30, 0, 10)));
+                    Assert.That(loaded.Levels1To14, Is.EqualTo(new BotGoalWeights(67, 33, 0, 0)));
+                    // Levels 36-49 had no bracket: the old 10/70 and 60/70 become 14/86.
+                    Assert.That(loaded.Levels36To49, Is.EqualTo(new BotGoalWeights(14, 86, 0, 0)));
+                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(10, 60, 0, 30)));
+                });
+            }
+            finally { Directory.Delete(directory, true); }
+        }
+
+        [Test]
+        public void EveryBattlegroundHasItsOwnPercentage()
+        {
+            string directory = Path.Combine(Path.GetTempPath(), "bg-goal-tests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                string path = Path.Combine(directory, BotGoalSettings.FileName);
+                (BotGoalSettings.Defaults with
+                {
+                    Levels20To24 = new(0, 0, 0, 100),
+                    Levels25To29 = new(100, 0, 0, 0),
+                    Levels30To35 = new(0, 100, 0, 0),
+                }).Save(path, () => true);
+                AutonomousBotGoalPolicy.Initialize(directory);
+                Assert.Multiple(() =>
+                {
+                    for (int seed = 0; seed < 100; seed++)
+                    {
+                        Assert.That(AutonomousBotGoalPolicy.Choose(22, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.Battleground));
+                        Assert.That(AutonomousBotGoalPolicy.Choose(27, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.SoloPve));
+                        Assert.That(AutonomousBotGoalPolicy.Choose(32, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.GroupPve));
+                    }
+                });
+            }
+            finally
+            {
+                Directory.Delete(directory, true);
+                AutonomousBotGoalPolicy.Initialize(directory);
+            }
         }
 
         [Test]

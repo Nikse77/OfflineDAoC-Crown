@@ -364,11 +364,16 @@ internal sealed class WebActions
             return null;
         }, async () =>
         {
+            static BotGoalWeights Weights(GoalWeightsDto w) => new(w.SoloPve, w.GroupPve, w.Rvr, w.Battlegrounds);
             var settings = new BotGoalSettings
             {
-                Levels1To19 = new(g.Levels1To19.SoloPve, g.Levels1To19.GroupPve, g.Levels1To19.Rvr, g.Levels1To19.Battlegrounds),
-                Levels20To49 = new(g.Levels20To49.SoloPve, g.Levels20To49.GroupPve, g.Levels20To49.Rvr, g.Levels20To49.Battlegrounds),
-                Level50 = new(g.Level50.SoloPve, g.Level50.GroupPve, g.Level50.Rvr, g.Level50.Battlegrounds),
+                Levels1To14 = Weights(g.Levels1To14),
+                Levels15To19 = Weights(g.Levels15To19),
+                Levels20To24 = Weights(g.Levels20To24),
+                Levels25To29 = Weights(g.Levels25To29),
+                Levels30To35 = Weights(g.Levels30To35),
+                Levels36To49 = Weights(g.Levels36To49),
+                Level50 = Weights(g.Level50),
             };
             await Task.Run(() => settings.Save(Path.Combine(_install.ServerDirectory, BotGoalSettings.FileName), _server.IsFullyStopped));
             await _window.RefreshAsync();

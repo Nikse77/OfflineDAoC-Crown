@@ -302,16 +302,34 @@ wrapTab('options', async content => {
 wrapTab('goals', async content => {
   const g = await call('/goals');
   const locked = await serverRuns();
-  const rows = [['levels1To19', 'Levels 1–19'], ['levels20To49', 'Levels 20–49'], ['level50', 'Level 50']];
+  // Every row is one level band: the four battleground bands have an independent percentage.
+  const rows = [
+    ['levels1To14', 'Levels 1–14', { rvr: false, battlegrounds: false }],
+    ['levels15To19', 'Levels 15–19 (Abermenai)', { rvr: false }],
+    ['levels20To24', 'Levels 20–24 (Thidranki)', {}],
+    ['levels25To29', 'Levels 25–29 (Murdaigean)', {}],
+    ['levels30To35', 'Levels 30–35 (Caledonia)', {}],
+    ['levels36To49', 'Levels 36–49', { battlegrounds: false }],
+    ['level50', 'Level 50', { battlegrounds: false }],
+  ];
+  const fields = ['soloPve', 'groupPve', 'rvr', 'battlegrounds'];
   const inputs = {};
-  const body = rows.map(([key, label]) => {
-    inputs[key] = ['soloPve', 'groupPve', 'rvr', 'battlegrounds'].map(field =>
-      el('input', { type: 'number', min: 0, max: 100, value: g[key][field], class: 'num' }));
+  const body = rows.map(([key, label, blocked]) => {
+    inputs[key] = fields.map(field => {
+      const input = el('input', { type: 'number', min: 0, max: 100, value: g[key][field], class: 'num' });
+      // A goal the band cannot use stays at 0 and cannot be typed into.
+      if (blocked[field] === false) { input.value = 0; input.readOnly = true; }
+      return input;
+    });
     return el('tr', null, el('td', null, label), inputs[key].map(input => el('td', null, input)));
   });
   const save = el('button', { type: 'button', class: 'primary', onclick: async () => {
     const row = key => { const [soloPve, groupPve, rvr, battlegrounds] = inputs[key].map(i => Number(i.value)); return { soloPve, groupPve, rvr, battlegrounds }; };
-    await runNow('Save bot goals', 'PUT', '/goals', { levels1To19: row('levels1To19'), levels20To49: row('levels20To49'), level50: row('level50') });
+    await runNow('Save bot goals', 'PUT', '/goals', {
+      levels1To14: row('levels1To14'), levels15To19: row('levels15To19'), levels20To24: row('levels20To24'),
+      levels25To29: row('levels25To29'), levels30To35: row('levels30To35'), levels36To49: row('levels36To49'),
+      level50: row('level50'),
+    });
   } }, 'SAVE GOALS');
   lockFields(locked, ...Object.values(inputs).flat());
   save.disabled = locked;
@@ -319,7 +337,7 @@ wrapTab('goals', async content => {
     el('div', { class: 'scroll' }, el('table', null, el('thead', null, el('tr', null,
       ['LEVELS', 'SOLO PVE %', 'GROUP PVE %', 'RVR %', 'BATTLEGROUNDS %'].map(h => el('th', null, h)))), el('tbody', null, body))),
     el('div', { class: 'toolbar', style: 'margin-top:10px' }, save),
-    el('p', { class: 'note' }, 'Each row adds up to exactly 100; levels 1–19 have no RvR and level 50 no battlegrounds. Saved only with the server fully stopped.' + (locked ? ' Locked now: the server is running.' : '')));
+    el('p', { class: 'note' }, 'Each row adds up to exactly 100. Levels 1–14 cannot do RvR or battlegrounds; levels 15–19 cannot do RvR; levels 36–49 and 50 cannot do battlegrounds. Saved only with the server fully stopped.' + (locked ? ' Locked now: the server is running.' : '')));
 });
 
 drawActionsBar();

@@ -80,5 +80,7 @@ internal static class WebMapper
         new(weights.SoloPve, weights.GroupPve, weights.RvR, weights.Battlegrounds);
 
     public static GoalsDto Goals(BotGoalSettings settings) =>
-        new(Weights(settings.Levels1To19), Weights(settings.Levels20To49), Weights(settings.Level50));
+        new(Weights(settings.Levels1To14), Weights(settings.Levels15To19), Weights(settings.Levels20To24),
+            Weights(settings.Levels25To29), Weights(settings.Levels30To35), Weights(settings.Levels36To49),
+            Weights(settings.Level50));
 }

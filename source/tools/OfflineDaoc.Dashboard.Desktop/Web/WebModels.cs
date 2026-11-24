@@ -80,7 +80,8 @@ internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool Ma
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 
-internal sealed record GoalsDto(GoalWeightsDto Levels1To19, GoalWeightsDto Levels20To49, GoalWeightsDto Level50);
+internal sealed record GoalsDto(GoalWeightsDto Levels1To14, GoalWeightsDto Levels15To19, GoalWeightsDto Levels20To24,
+    GoalWeightsDto Levels25To29, GoalWeightsDto Levels30To35, GoalWeightsDto Levels36To49, GoalWeightsDto Level50);
 
 // The requests of the actions (phase 2) and the answer for a queued one.
 

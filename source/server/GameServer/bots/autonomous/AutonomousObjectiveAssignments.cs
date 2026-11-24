@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
+using OfflineDaoc.Configuration;
 
 namespace DOL.GS;
 
@@ -169,18 +170,11 @@ public static class AutonomousObjectiveAssignments
         return random.Next(soloNeeded + groupNeeded) < soloNeeded ? eAutonomousObjectiveKind.SoloPve : eAutonomousObjectiveKind.GroupPve;
     }
 
-    /// <summary>Returns exact integer targets from the startup goal policy.</summary>
-    public static Allocation TargetForPopulation(int count, bool levelFifty)
+    /// <summary>Returns exact integer targets for one goal band (0 for levels 1–14, then 15, 20, 25, 30, 36, 50).</summary>
+    public static Allocation TargetForPopulation(int count, int band)
     {
-        var weights = AutonomousBotGoalPolicy.Settings.ForLevel(levelFifty ? 50 : 20);
+        var weights = AutonomousBotGoalPolicy.Settings.ForBand(band);
         return Allocate(count, weights.SoloPve / 100d, weights.GroupPve / 100d, weights.RvR / 100d, weights.Battlegrounds / 100d);
-    }
-
-    /// <summary>Below level 20 only the configured solo/group weights are used.</summary>
-    public static Allocation TargetForLowLevelPopulation(int count)
-    {
-        var weights = AutonomousBotGoalPolicy.Settings.Levels1To19;
-        return Allocate(count, weights.SoloPve / 100d, weights.GroupPve / 100d, 0, weights.Battlegrounds / 100d);
     }
 
     /// <summary>
@@ -289,7 +283,7 @@ public static class AutonomousObjectiveAssignments
             _epoch++;
             Interlocked.Exchange(ref _nextRebalanceTick, nowTick + RebalanceIntervalMilliseconds);
             foreach (IGrouping<(eRealm Realm, int Band), GameBot> bucket in roster.GroupBy(bot =>
-                         (bot.Realm, bot.Level >= 50 ? 50 : bot.Level >= 20 ? 20 : 0)))
+                         (bot.Realm, BotGoalSettings.BandForLevel(bot.Level))))
             {
                 GameBot[] members = bucket.Where(bot => !IsBetweenPveTasks(bot)).ToArray();
                 // Fisher-Yates, rather than a scored ordering: among the legal
@@ -300,9 +294,7 @@ public static class AutonomousObjectiveAssignments
                     (members[index], members[other]) = (members[other], members[index]);
                 }
 
-                Allocation target = bucket.Key.Band == 0
-                    ? TargetForLowLevelPopulation(members.Length)
-                    : TargetForPopulation(members.Length, bucket.Key.Band == 50);
+                Allocation target = TargetForPopulation(members.Length, bucket.Key.Band);
                 target = LimitBattlegrounds(target, members.Count(CanTakeBattleground));
                 int currentRvr = members.Count(bot => Is(bot, eAutonomousObjectiveKind.RvR));
                 int groupInQueue = members.Count(bot => Is(bot, eAutonomousObjectiveKind.GroupPve));
@@ -503,7 +495,7 @@ public static class AutonomousObjectiveAssignments
             return;
         Assign(bot, AutonomousBotGoalPolicy.IsConfigured ? AutonomousBotGoalPolicy.Choose(bot.Level) :
             bot.Level >= 50 && !leavingRvr ? RollLevelFiftyObjective() : eAutonomousObjectiveKind.SoloPve,
-            (bot.Realm, bot.Level >= 50 ? 50 : bot.Level >= 20 ? 20 : 0), GameLoop.GameLoopTime);
+            (bot.Realm, BotGoalSettings.BandForLevel(bot.Level)), GameLoop.GameLoopTime);
         bot.PersistentRecord.CurrentCampId = string.Empty;
         bot.PersistentRecord.TargetName = string.Empty;
         bot.PersistentRecord.TravelDestination = string.Empty;
@@ -519,7 +511,7 @@ public static class AutonomousObjectiveAssignments
         eAutonomousObjectiveKind next = AutonomousBotGoalPolicy.IsConfigured
             ? AutonomousBotGoalPolicy.Choose(bot.Level, excludeBattlegrounds: true)
             : eAutonomousObjectiveKind.SoloPve;
-        Assign(bot, next, (bot.Realm, bot.Level >= 50 ? 50 : bot.Level >= 20 ? 20 : 0), GameLoop.GameLoopTime);
+        Assign(bot, next, (bot.Realm, BotGoalSettings.BandForLevel(bot.Level)), GameLoop.GameLoopTime);
         bot.PersistentRecord.CurrentCampId = bot.PersistentRecord.TargetName = bot.PersistentRecord.TravelDestination = string.Empty;
         bot.PersistentRecord.ObjectivePhase = reason;
         bot.MarkAutonomousStateDirty();
@@ -568,7 +560,7 @@ public static class AutonomousObjectiveAssignments
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.PersistentRecord == null)
             return;
         Assign(bot, eAutonomousObjectiveKind.SoloPve,
-            (bot.Realm, bot.Level >= 50 ? 50 : bot.Level >= 20 ? 20 : 0),
+            (bot.Realm, BotGoalSettings.BandForLevel(bot.Level)),
             GameLoop.GameLoopTime + Math.Max(1, bot.PersistentRecord.RecoveryCount));
         bot.PersistentRecord.CurrentCampId = string.Empty;
         bot.PersistentRecord.TargetName = string.Empty;
@@ -793,6 +785,6 @@ public static class AutonomousObjectiveAssignments
         bool pveRequired = bot.PersistentRecord.ObjectiveRvrEligibleUtc == PveCompletionRequired;
         Assign(bot, AutonomousBotGoalPolicy.IsConfigured ? AutonomousBotGoalPolicy.Choose(bot.Level) :
             bot.Level >= 50 && !pveRequired ? RollLevelFiftyObjective() : eAutonomousObjectiveKind.SoloPve,
-            (bot.Realm, bot.Level >= 50 ? 50 : bot.Level >= 20 ? 20 : 0), GameLoop.GameLoopTime);
+            (bot.Realm, BotGoalSettings.BandForLevel(bot.Level)), GameLoop.GameLoopTime);
     }
 }

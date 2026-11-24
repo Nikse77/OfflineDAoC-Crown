@@ -19,7 +19,11 @@ public class UT_BotGoalSettings
     }
     private void Apply(BotGoalWeights weights)
     {
-        (BotGoalSettings.Defaults with { Levels20To49 = weights, Level50 = weights }).Save(PathName, () => true);
+        (BotGoalSettings.Defaults with
+        {
+            Levels20To24 = weights, Levels25To29 = weights, Levels30To35 = weights, Levels36To49 = weights,
+            Level50 = weights,
+        }).Save(PathName, () => true);
         AutonomousBotGoalPolicy.Initialize(_directory);
     }
 
@@ -41,9 +45,9 @@ public class UT_BotGoalSettings
             var record = new OfflineWorldBotRecord { Level = level, ObjectiveRvrEligibleUtc = AutonomousObjectiveAssignments.PveCompletionRequired };
             Assert.That(AutonomousObjectiveAssignments.IsRvrEligible(record, DateTime.UtcNow), Is.EqualTo(rvr > 0));
         }
-        foreach (bool fifty in new[] { false, true })
+        foreach (int band in new[] { 20, 50 })
         {
-            var allocation = AutonomousObjectiveAssignments.TargetForPopulation(101, fifty);
+            var allocation = AutonomousObjectiveAssignments.TargetForPopulation(101, band);
             Assert.That(allocation, Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(solo > 0 ? 101 : 0, group > 0 ? 101 : 0, rvr > 0 ? 101 : 0)));
         }
     }
@@ -103,11 +107,11 @@ public class UT_BotGoalSettings
     {
         foreach (var weights in new[] { new BotGoalWeights(100, 0, 0), new BotGoalWeights(0, 100, 0), new BotGoalWeights(1, 99, 0) })
         {
-            (BotGoalSettings.Defaults with { Levels1To19 = weights }).Save(PathName, () => true);
+            (BotGoalSettings.Defaults with { Levels1To14 = weights }).Save(PathName, () => true);
             AutonomousBotGoalPolicy.Initialize(_directory);
             for (int count = 1; count < 100; count++)
             {
-                var target = AutonomousObjectiveAssignments.TargetForLowLevelPopulation(count);
+                var target = AutonomousObjectiveAssignments.TargetForPopulation(count, 0);
                 Assert.That(target.RvR, Is.Zero);
                 Assert.That(target.SoloPve + target.GroupPve, Is.EqualTo(count));
                 Assert.That(AutonomousBotGoalPolicy.Choose(19), Is.Not.EqualTo(eAutonomousObjectiveKind.RvR));
@@ -118,7 +122,7 @@ public class UT_BotGoalSettings
     [Test]
     public void LevelsOneToSixMayGroupAgainAsTheSettingSays()
     {
-        (BotGoalSettings.Defaults with { Levels1To19 = new(0, 100, 0) }).Save(PathName, () => true);
+        (BotGoalSettings.Defaults with { Levels1To14 = new(0, 100, 0) }).Save(PathName, () => true);
         AutonomousBotGoalPolicy.Initialize(_directory);
         Assert.Multiple(() =>
         {
@@ -142,7 +146,7 @@ public class UT_BotGoalSettings
         BotGoalSettings.Defaults.Save(PathName, () => true);
         string original = File.ReadAllText(PathName);
         foreach (var bad in new[] { new BotGoalWeights(-1, 101, 0), new(1, 1, 1), new(0, 0, 0), new(0, 0, 100) })
-            Assert.Throws<InvalidDataException>(() => (BotGoalSettings.Defaults with { Levels1To19 = bad }).Save(PathName, () => true));
+            Assert.Throws<InvalidDataException>(() => (BotGoalSettings.Defaults with { Levels1To14 = bad }).Save(PathName, () => true));
         Assert.Throws<InvalidOperationException>(() => BotGoalSettings.Defaults.Save(PathName, () => false));
         int calls = 0;
         Assert.Throws<InvalidOperationException>(() => BotGoalSettings.Defaults.Save(PathName, () => ++calls == 1));

@@ -283,17 +283,17 @@ public class UT_AutonomousBotDecisionEngine
     [Test]
     public void ObjectiveAllocation_UsesRequestedLevelBandTargets()
     {
-        AutonomousObjectiveAssignments.Allocation level20To49 = AutonomousObjectiveAssignments.TargetForPopulation(10, false);
-        AutonomousObjectiveAssignments.Allocation level50 = AutonomousObjectiveAssignments.TargetForPopulation(10, true);
+        AutonomousObjectiveAssignments.Allocation level20To24 = AutonomousObjectiveAssignments.TargetForPopulation(10, 20);
+        AutonomousObjectiveAssignments.Allocation level50 = AutonomousObjectiveAssignments.TargetForPopulation(10, 50);
 
         Assert.Multiple(() =>
         {
-            Assert.That(level20To49, Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(4, 4, 2)));
+            Assert.That(level20To24, Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(4, 4, 2)));
             Assert.That(level50, Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(2, 4, 4)));
-            Assert.That(AutonomousObjectiveAssignments.TargetForLowLevelPopulation(10), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(6, 4, 0)));
-            Assert.That(AutonomousObjectiveAssignments.TargetForLowLevelPopulation(3), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(2, 1, 0)));
-            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(2, false), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(1, 1, 0)));
-            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(2, true), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(0, 1, 1)));
+            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(10, 0), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(6, 4, 0)));
+            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(3, 0), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(2, 1, 0)));
+            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(2, 20), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(1, 1, 0)));
+            Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(2, 50), Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(0, 1, 1)));
             Assert.That(AutonomousObjectiveAssignments.Parse("RvR"), Is.EqualTo(eAutonomousObjectiveKind.RvR));
             Assert.That(AutonomousObjectiveAssignments.Parse("unknown"), Is.EqualTo(eAutonomousObjectiveKind.SoloPve));
         });
@@ -325,7 +325,7 @@ public class UT_AutonomousBotDecisionEngine
     [Test]
     public void RvrTenure_PveIntermissionAllocationNeverSelectsRvr()
     {
-        AutonomousObjectiveAssignments.Allocation target = AutonomousObjectiveAssignments.TargetForPopulation(10, true);
+        AutonomousObjectiveAssignments.Allocation target = AutonomousObjectiveAssignments.TargetForPopulation(10, 50);
         Assert.That(Enumerable.Range(0, 100)
             .Select(seed => AutonomousObjectiveAssignments.ChoosePveObjective(target, 0, 0, new Random(seed))),
             Has.None.EqualTo(eAutonomousObjectiveKind.RvR));

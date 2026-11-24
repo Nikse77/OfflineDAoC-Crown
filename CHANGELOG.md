@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**A percentage for each battleground** (owner 2026-11-24)
+- Bot Goals Setting now has one row per level band: 1–14, 15–19 (Abermenai), 20–24 (Thidranki), 25–29 (Murdaigean), 30–35 (Caledonia), 36–49, level 50. Every row keeps its own Solo PvE / Group PvE / RvR / Battlegrounds percentages and must total 100, so each battleground's share is independent (before, one "Battlegrounds %" covered all four). Levels 1–14 cannot do RvR or battlegrounds, levels 15–19 cannot do RvR, and levels 36–49 and 50 cannot do battlegrounds.
+- `bot-goals.json` becomes version 2. A version 1 file still loads: 1–19 becomes 1–14 and 15–19, 20–49 becomes the four rows 20–24, 25–29, 30–35 and 36–49 with the same values, and a battleground share in a band with no bracket is spread over its PvE goals as before. An old server build cannot read a version 2 file.
+- The population allocator works per goal band (one bucket per row instead of 1–19 / 20–49 / 50), so a battleground percentage set for one bracket cannot send a bot of another bracket there.
+- Desktop and web dashboards show and save the seven rows. The dashboard tests pass; the server code is not compiled or tested yet (it needs the server stopped).
+
 **Dashboard tests moved out of the server's** (owner 2026-11-24)
 - The tests of the dashboard's own code (`UT_DashboardWeb`, `UT_DashboardWebActions`, `UT_DashboardSorting`, `UT_DashboardMaps`, `UT_ClassSkills`, `UT_BotCharacterGenerator`, `UT_ClientPackage`, `UT_ClientUpdate`) are now the project `source/tools/OfflineDaoc.Dashboard.Tests`, which builds nothing of the server. A dashboard install runs them first (before closing anything) and needs no stopped server; a server install no longer builds or runs them. `-Detect` ignores that project and the server's `Tests` folder. Not compiled or run yet in the new place.
 

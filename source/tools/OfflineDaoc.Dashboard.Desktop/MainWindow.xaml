@@ -385,7 +385,7 @@
             <TextBlock Grid.Row="2" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,14,0,8">
               <TextBlock.ToolTip>
                 <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="520"
-                           Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this with Battlegrounds % on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
+                           Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this in the battleground's own row on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
               </TextBlock.ToolTip>
             </TextBlock>
             <DataGrid Grid.Row="3" x:Name="BattlegroundGrid" RowHeight="28" MaxHeight="190" RowStyle="{StaticResource HolderRowStyle}">
@@ -781,10 +781,14 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
               </Grid.RowDefinitions>
             </Grid>
             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                       Text="Levels 1–19 cannot do RvR. Saved settings replace forced PvE after RvR, allowing back-to-back RvR.&#x0a;Battlegrounds % sends bots to the battleground of their level: Abermenai 15–19, Thidranki 20–24, Murdaigean 25–29,&#x0a;Caledonia 30–35. Bots outside those levels (1–14 and 36–49) do solo or group PvE with that share instead. Level 50 cannot.&#x0a;Percentages are population targets, not exact head counts at every moment. Existing allowed tasks finish normally.&#x0a;Group-only bots wait for a complete eight-member role roster; they never fall back to a 0% goal.&#x0a;Normal training, selling, recovery and town breaks remain. Player characters and /spawn companions are unchanged." />
+                       Text="Each row is one level band and must total 100%. Levels 1–14 cannot do RvR or battlegrounds; levels 15–19 cannot do RvR.&#x0a;Every battleground has its own row, so its percentage is independent: Abermenai 15–19, Thidranki 20–24, Murdaigean 25–29, Caledonia 30–35.&#x0a;Levels 36–49 and level 50 have no battleground bracket. Saved settings replace forced PvE after RvR, allowing back-to-back RvR.&#x0a;Percentages are population targets, not exact head counts at every moment. Existing allowed tasks finish normally.&#x0a;Group-only bots wait for a complete eight-member role roster; they never fall back to a 0% goal.&#x0a;Normal training, selling, recovery and town breaks remain. Player characters and /spawn companions are unchanged." />
             <StackPanel Orientation="Horizontal" Margin="0,16,0,10">
               <Button x:Name="GoalsSave" Content="Save settings" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
               <Button x:Name="GoalsUndo" Content="Undo edits" Style="{StaticResource FlatButton}" Margin="0,0,8,0" />

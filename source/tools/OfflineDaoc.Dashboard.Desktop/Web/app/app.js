@@ -422,7 +422,11 @@ async function renderOptions() {
 
 async function renderGoals() {
   const g = await call('/goals');
-  const rows = [['Levels 1–19', g.levels1To19], ['Levels 20–49', g.levels20To49], ['Level 50', g.level50]];
+  const rows = [
+    ['Levels 1–14', g.levels1To14], ['Levels 15–19 (Abermenai)', g.levels15To19],
+    ['Levels 20–24 (Thidranki)', g.levels20To24], ['Levels 25–29 (Murdaigean)', g.levels25To29],
+    ['Levels 30–35 (Caledonia)', g.levels30To35], ['Levels 36–49', g.levels36To49], ['Level 50', g.level50],
+  ];
   return el('div', null, table([
     { label: 'LEVELS', get: r => r[0] }, { label: 'SOLO PVE %', get: r => r[1].soloPve, sort: r => r[1].soloPve },
     { label: 'GROUP PVE %', get: r => r[1].groupPve, sort: r => r[1].groupPve }, { label: 'RVR %', get: r => r[1].rvr, sort: r => r[1].rvr },
