@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using DOL.Database;
@@ -30,6 +31,33 @@ namespace DOL.GS
         private int cloakcheap = 10000;
         private int cloakmedium = 18000;
         private int cloakexpensive = 35000;
+        private const int extraTorsoPrice = 2;
+
+        // Owner 2026-11-24: additional torso models offered by the Reskin NPC.
+        private static readonly Dictionary<int, string> ExtraTorsoModels = new()
+        {
+            [46] = "Alb Plate 1 Breast",
+            [86] = "Alb Plate 2 Breast",
+            [1272] = "Alb Plate 3 (Scale) Breast",
+            [688] = "Albion Armsman 50 Breast",
+            [1246] = "Albion Chain 3 Hauberk",
+            [3380] = "Albion Minstrel Vest",
+            [3638] = "Alb Mauler Epic Vest",
+            [713] = "Albion Cleric Vest",
+            [662] = "Briton Guard Breastplate",
+            [698] = "Midgard Healer Vest",
+            [423] = "Celtic Reinforced 3 Vest",
+            [348] = "Celtic Scaled Special Vest",
+            [41] = "Chain Hauberk",
+            [3595] = "Corrupt Scale Vest",
+            [3000] = "Good Shar Scale Chest",
+            [156] = "Heavy Studded Vest",
+            [4094] = "Hib Dragonslayer Studded Vest",
+            [983] = "Norse Isles Cloth Vest",
+            [2928] = "Valkyrie Epic Vest",
+            [2923] = "Vampiir Epic Vest",
+            [2933] = "Warlock Epic Cloth Vest",
+        };
 
         public override bool AddToWorld()
         {
@@ -105,6 +133,9 @@ namespace DOL.GS
                 SendReply(player, "I need an item to work on!");
                 return false;
             }
+
+            if (TryApplyExtraTorsoModel(player, item, str))
+                return true;
 
             switch (str.ToLower())
             {
@@ -789,6 +820,10 @@ namespace DOL.GS
                 #endregion
 
                 #region torsos
+                case "extra torso models":
+                    SendReply(player, "Extra torso models:\n" +
+                        string.Join("\n", ExtraTorsoModels.Select(pair => $"[Torso {pair.Key}] {pair.Value}")));
+                    break;
                 case "dragonslayer breastplate":
                     if (item.Item_Type != Slot.TORSO)
                     {
@@ -6215,6 +6250,7 @@ namespace DOL.GS
                         "[Stygia Breastplate]\n" +
                         "[Volcanus Breastplate]\n" +
                         "[Aerus Breastplate]\n" +
+                        "[Extra Torso Models]\n" +
 
                         "");
                     SendReply(t, "I can also offer you some [armor pad] options."
@@ -6776,6 +6812,25 @@ namespace DOL.GS
         public void SendReply(GamePlayer player, string msg)
         {
             player.Out.SendMessage(msg, eChatType.CT_System, eChatLoc.CL_PopupWindow);
+        }
+
+        private bool TryApplyExtraTorsoModel(GamePlayer player, DbInventoryItem item, string request)
+        {
+            if (!request.StartsWith("torso ", StringComparison.OrdinalIgnoreCase) ||
+                !int.TryParse(request.Substring(6), out int model) ||
+                !ExtraTorsoModels.ContainsKey(model))
+                return false;
+
+            if (item.Item_Type != Slot.TORSO)
+            {
+                SendNotValidMessage(player);
+                return true;
+            }
+
+            player.TempProperties.SetProperty(TempModelID, model);
+            player.TempProperties.SetProperty(TempModelPrice, extraTorsoPrice);
+            SendReply(player, $"The model costs {extraTorsoPrice} gold. Say 'confirm model' to apply it.");
+            return true;
         }
 
         public bool SetModel(GamePlayer player, int number, int price)

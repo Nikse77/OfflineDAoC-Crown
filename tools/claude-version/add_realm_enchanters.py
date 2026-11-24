@@ -21,6 +21,8 @@ CLASS = 'DOL.GS.RealmEnchanter'
 STEP = 120
 # regions of the three capitals
 CAPITALS = [10, 101, 201]
+# Owner 2026-11-24: one model per realm.
+MODELS = {10: 2136, 101: 2138, 201: 2144}
 
 
 def main():
@@ -43,8 +45,8 @@ def main():
         if base is None:
             sys.exit(f'No Realm Quartermaster in region {region}; add it first.')
         row = dict(zip(cols, base))
-        row.update(ClassType=CLASS, Name='Realm Enchanter', Guild='Weapon and Armor Effects', X=row['X'] + STEP,
-                   Mob_ID=str(uuid.uuid4()), LastTimeRowUpdated='2026-11-10 00:00:00')
+        row.update(ClassType=CLASS, Name='Realm Enchanter', Guild='Weapon and Armor Effects', Model=MODELS[region],
+                   X=row['X'] + STEP, Mob_ID=str(uuid.uuid4()), LastTimeRowUpdated='2026-11-10 00:00:00')
         rows.append(row)
     with con:
         for row in rows:

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using DOL.GS;
@@ -147,6 +148,22 @@ public class UT_ArmoryReskinCatalog
         foreach (string category in new[] { ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm, ArmoryReskinCatalog.Cloak })
             Assert.That(choices.Count(c => c.Category == category), Is.GreaterThan(0), category);
         Assert.That(choices.Select(c => c.Model).Distinct().Count(), Is.EqualTo(choices.Count), "one row per model");
+    }
+
+    [Test]
+    public void OwnerRequestedArmoryLooksArePresentAndRemovedOnesAreAbsent()
+    {
+        var choices = RealLooks();
+
+        foreach (int model in new[] { 4293, 4294, 4295, 1089, 1125, 1146, 1116, 1118, 1113, 1049 })
+            Assert.That(choices.Any(c => c.Model == model && c.Category == ArmoryReskinCatalog.Shield), Is.True, $"shield {model}");
+        foreach (int model in new[] { 1288, 1228, 2951, 1245, 3461, 1212, 1200, 2800, 4071, 4070, 4068, 1286, 1839, 1842 })
+            Assert.That(choices.Any(c => c.Model == model && c.Category == ArmoryReskinCatalog.Helm), Is.True, $"helm {model}");
+        Assert.That(choices.Any(c => c.Category == ArmoryReskinCatalog.Helm &&
+            (c.Name.Contains("tentacled", StringComparison.OrdinalIgnoreCase) || c.Name.StartsWith("relic", StringComparison.OrdinalIgnoreCase))), Is.False);
+        Assert.That(choices.Any(c => c.Model == 3310 && c.Category == ArmoryReskinCatalog.Weapon), Is.True, "Spirit Master Epic Staff");
+        Assert.That(choices.Any(c => c.Name.StartsWith("Duplicate of", StringComparison.OrdinalIgnoreCase)), Is.False,
+            "client duplicate rows are not looks");
     }
 
     [Test]

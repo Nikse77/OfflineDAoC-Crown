@@ -8,7 +8,7 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-11-19: the looks the Bounty Reskin Master offers. They are not read from the item table (the Weapon Reskin Master
-    /// does that): they are a fixed list of models that no item uses yet, chosen by name (<c>armory_reskin_looks.csv</c>, written
+    /// does that): they are a fixed list of models, chosen by name (<c>armory_reskin_looks.csv</c>, written
     /// by <c>tools/pet-art/export_armory_reskins.py</c>). A weapon takes the looks of its own kind, whichever hand it is for;
     /// a shield, a helm and a cloak take every look of their category. Pure logic, so it can be tested without a database.
     /// </summary>
@@ -101,7 +101,7 @@ namespace DOL.GS
         }
 
         // What a look's name says after "<class> Epic ", in the words of the weapon kinds. "DF" only marks the Darkness Falls copy.
-        private static readonly Regex EpicName = new(@"^\S+ Epic (?<what>.+?)(?:\s*-?\s*DF)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        private static readonly Regex EpicName = new(@"^.+? Epic (?<what>.+?)(?:\s*-?\s*DF)?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
         private static readonly Dictionary<string, string> KindsOfLooks = new(StringComparer.OrdinalIgnoreCase)
         {

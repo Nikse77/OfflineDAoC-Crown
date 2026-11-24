@@ -37,7 +37,7 @@ BACKUP = os.path.join(os.path.dirname(DB), 'add_bounty_arms.backup.json')
 PACKAGE = 'bounty_arms'
 NPC_CLASS = 'DOL.GS.BountyArmsMaster'
 NPC_NAME = 'Bounty Armsmaster'
-NPC_MODEL = 583
+NPC_MODEL = 1741
 REALM_OF = {}  # filled from the identity generator
 NOW = '2026-11-19 00:00:00'
 ITEM_BONUS = 35  # the item bonus ("Bonus: 35%"): owner 2026-11-19; 2,282 of the real level 50 items of quality 100 have it
@@ -91,7 +91,7 @@ ABILITY_KIND = {
     'Weaponry: Scythe': 'scythe', 'Weaponry: Recurved Bows': 'recurve', 'Weaponry: Flexible': 'flex',
 }
 SPOTS = {  # region -> (x, y, z, heading) of the Bounty Reskin Master (add_bounty_reskin_master.py)
-    10: (36210, 29565, 7999, 4091),
+    10: (36310, 29565, 7999, 4091),  # Owner 2026-11-24: moved 100 east
     101: (33174, 29429, 8763, 939),
     201: (32004, 33631, 7971, 1212),
 }

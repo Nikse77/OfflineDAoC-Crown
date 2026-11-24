@@ -5,7 +5,7 @@ using DOL.Database;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-11-19: changes the look of a weapon, a shield, a helm or a cloak to one of a fixed list of looks that no item uses
+    /// Owner 2026-11-19: changes the look of a weapon, a shield, a helm or a cloak to one of a fixed list of looks
     /// yet (<see cref="ArmoryReskinCatalog"/>). It works like the <see cref="WeaponReskinMaster"/>: the player hands over the item
     /// from the backpack, previews a look on a reflection and confirms. A weapon takes the looks of its own kind, a shield, a helm
     /// and a cloak every look of their category.

@@ -47,13 +47,19 @@ id;name;category
 4604;cloak_wizard_Epic01;cloak
 4058;Albion Dragonslayer Mid Chain Full Helm;helm
 4059;Albion Dragonslayer Scale Full Helm;helm
+1245;Albion Guard Plate Helm 5;helm
+3461;Bonedancer Commander ONLY Helm;helm
+1212;Celtic Guard Scale/Plate Helm 4;helm
+1200;Celtic Scale Helm 4;helm
 4653;eye Mask (Alb);helm
 4655;eye Mask (Hib);helm
 4656;eye Mask Minotaur;helm
 4654;eye Mask(Mid);helm
+2800;Good Albion leather helm;helm
 4064;Hib Dragonslayer Albion Chain Full Helm;helm
 4065;Hib Dragonslayer Midgard Chain Full Helm;helm
 4060;Hib Dragonslayer Plate Full Helm;helm
+1288;Hib Stag Helm;helm
 4673;mask beast01 (Alb);helm
 4783;mask beast01 (Alb) -leopard;helm
 4675;mask beast01 (Hib);helm
@@ -102,24 +108,37 @@ id;name;category
 4662;mask slitted01 (Mid);helm
 4664;mask slitted01 Minotaur;helm
 4071;Mid Dragonslayer Alb Chain Full Helm;helm
+4070;Mid DragonSlayer Cloth Full Helm;helm
+4068;Mid DragonSlayer Leather Full Helm;helm
 4067;Mid Dragonslayer Plate Full Helm;helm
 4073;Mid Dragonslayer Scale Full Helm;helm
-3491;Relic Death Mask;helm
-4818;Tentacled Mask -Alb;helm
-4819;Tentacled Mask -Mid;helm
-4820;Tentacled Mask-Hib;helm
+1286;Mid Wing Hat;helm
+1228;Norse Guard Chain/Plate Helm 4;helm
+1842;toa A Coral Crown;helm
+1839;toa A Crownofzahur;helm
+2951;Winged Valk Helm;helm
 4813;Yule Hat -Alb;helm
 4815;Yule Hat -Hib;helm
 4814;Yule Hat -Mid;helm
+1049;Alb  Leather Heater;shield
 3967;Alb DragonSlayer Large Shield;shield
 3966;Alb DragonSlayer Medium Shield;shield
+1113;Alb Horned Shield Wood;shield
+1118;Alb Kite Buckler Leather;shield
+1116;Alb Kite Shield Wood;shield
 1121;Alb Tower Shield Leather;shield
 4821;Egg shield;shield
+1146;Hib Celtic Shield Wood;shield
 1151;Hib Celtic Tower Shield Leather;shield
 3890;Hib DragonSlayer Large Shield;shield
 3889;Hib DragonSlayer Medium Shield;shield
+1089;Mid  Metal MBlock;shield
+1125;Mid Crescent Shield Wood;shield
 3929;Mid DragonSlayer Small Shield;shield
 1142;Mid Norse Tower Shield Leather;shield
+4295;Pict Large Shield;shield
+4294;Pict Medium Shield;shield
+4293;Pict Small Shield;shield
 4825;Sluagh Guardian Tower Shield;shield
 2212;TOA_A_Shield_LargeAerusShield01;shield
 2211;TOA_A_Shield_MediumAerusShield01;shield
@@ -127,143 +146,270 @@ id;name;category
 2202;TOA_S_Shield_LargeSymbolShield01;shield
 2201;TOA_S_Shield_MediumSymbolShield01;shield
 2200;TOA_S_Shield_SmallSymbolShield01;shield
+3229;Animist Epic Staff;weapon
 4340;Animist Epic Staff DF;weapon
+3294;Armsmen Epic Crush;weapon
 4320;Armsmen Epic Crush -DF;weapon
+3298;Armsmen Epic Polearm Crush;weapon
 4324;Armsmen Epic Polearm Crush -DF;weapon
+3297;Armsmen Epic Polearm Slash;weapon
 4323;Armsmen Epic Polearm Slash -DF;weapon
+3295;Armsmen Epic Slash;weapon
 4321;Armsmen Epic Slash -DF;weapon
+3296;Armsmen Epic Thrust;weapon
 4322;Armsmen Epic Thrust -DF;weapon
+3302;Armsmen Epic Two Handed Crush;weapon
 4328;Armsmen Epic Two Handed Crush -DF;weapon
+3300;Armsmen Epic Two Handed Slash;weapon
 4326;Armsmen Epic Two Handed Slash -DF;weapon
+3301;Armsmen Epic Two Handed Thrust;weapon
 4327;Armsmen Epic Two Handed Thrust -DF;weapon
+3230;Bainshee Epic Staff;weapon
 4341;Bainshee Epic Staff DF;weapon
+3235;Bard Epic Blade;weapon
 4346;Bard Epic Blade DF;weapon
+3236;Bard Epic Blunt;weapon
 4347;Bard Epic Blunt DF;weapon
 3237;Bard Epic Drum;weapon
 4348;Bard Epic Drum DF;weapon
 3238;Bard Epic Flute;weapon
 4349;Bard Epic Flute DF;weapon
+3239;Bard Epic Harp;weapon
 4350;Bard Epic Harp DF;weapon
 3240;Bard Epic Lute;weapon
 4351;Bard Epic Lute DF;weapon
+3321;Berzerker Epic Axe;weapon
 4417;Berzerker Epic Axe DF;weapon
+3323;Berzerker Epic Hammer;weapon
 4419;Berzerker Epic Hammer DF;weapon
+3325;Berzerker Epic Sword;weapon
 4421;Berzerker Epic Sword DF;weapon
+3322;Berzerker Epic Two Handed Axe;weapon
 4418;Berzerker Epic Two Handed Axe DF;weapon
+3324;Berzerker Epic Two Handed Hammer;weapon
 4420;Berzerker Epic Two Handed Hammer DF;weapon
+3326;Berzerker Epic Two Handed Sword;weapon
 4422;Berzerker Epic Two Handed Sword DF;weapon
+3244;Blademaster Epic Blade;weapon
 4355;Blademaster Epic Blade DF;weapon
+3246;Blademaster Epic Blunt;weapon
 4357;Blademaster Epic Blunt DF;weapon
+3245;Blademaster Epic Pierce;weapon
 4356;Blademaster Epic Pierce DF;weapon
+3311;Bonedancer Epic Staff;weapon
 4407;Bonedancer Epic Staff DF;weapon
+3264;Cabalist Epic Staff;weapon
 4375;Cabalist Epic Staff DF;weapon
+3251;Champion Epic Blade;weapon
 4362;Champion Epic Blade DF;weapon
+3253;Champion Epic Blunt;weapon
 4364;Champion Epic Blunt DF;weapon
+3254;Champion Epic Large Blade;weapon
 4365;Champion Epic Large Blade DF;weapon
+3255;Champion Epic Large Blunt;weapon
 4366;Champion Epic Large Blunt DF;weapon
+3252;Champion Epic Pierce;weapon
 4363;Champion Epic Pierce DF;weapon
+3282;Cleric Epic Crush;weapon
 4393;Cleric Epic Crush DF;weapon
+3247;Druid Epic Blade;weapon
 4358;Druid Epic Blade DF;weapon
+3248;Druid Epic Blunt;weapon
 4359;Druid Epic Blunt DF;weapon
+3226;Eldritch Epic Staff;weapon
 4337;Eldritch Epic Staff DF;weapon
+3227;Enchanter Epic Staff;weapon
 4338;Enchanter Epic Staff DF;weapon
+3272;Friar Epic Crush;weapon
 4383;Friar Epic Crush DF;weapon
+3271;Friar Epic Staff;weapon
 4382;Friar Epic Staff DF;weapon
+3335;Healer Epic Hammer;weapon
 4431;Healer Epic Hammer DF;weapon
+3336;Healer Epic Two Handed Hammer;weapon
 4432;Healer Epic Two Handed Hammer DF;weapon
+3286;Heretic Epic Crush;weapon
 4397;Heretic Epic Crush DF;weapon
+3287;Heretic Epic Flex Crush;weapon
 4398;Heretic Epic Flex Crush DF;weapon
+3288;Heretic Epic Flex Slash;weapon
 4399;Heretic Epic Flex Slash DF;weapon
+3256;Hero Epic Blade;weapon
 4367;Hero Epic Blade DF;weapon
+3258;Hero Epic Blunt;weapon
 4369;Hero Epic Blunt DF;weapon
+3263;Hero Epic Celtic 2H Spear;weapon
 4374;Hero Epic Celtic 2H Spear DF;weapon
 3262;Hero Epic Celtic Spear;weapon
 4373;Hero Epic Celtic Spear DF;weapon
+3259;Hero Epic Large Blade;weapon
 4370;Hero Epic Large Blade DF;weapon
+3260;Hero Epic Large Blunt;weapon
 4371;Hero Epic Large Blunt DF;weapon
 3261;Hero Epic Large Pierce;weapon
 4372;Hero Epic Large Pierce DF;weapon
+3257;Hero Epic Pierce;weapon
 4368;Hero Epic Pierce DF;weapon
+3365;Hunter Epic Longbow;weapon
 4457;Hunter Epic Longbow DF;weapon
+3320;Hunter Epic Spear Slash;weapon
 4416;Hunter Epic Spear Slash DF;weapon
+3319;Hunter Epic Spear Thrust;weapon
 4415;Hunter Epic Spear Thrust DF;weapon
+3317;Hunter Epic Sword;weapon
 4413;Hunter Epic Sword DF;weapon
+3318;Hunter Epic Two Handed Sword;weapon
 4414;Hunter Epic Two Handed Sword DF;weapon
+3269;Infiltrator Epic Slash;weapon
 4380;Infiltrator Epic Slash DF;weapon
+3270;Infiltrator Epic Thrust;weapon
 4381;Infiltrator Epic Thrust DF;weapon
+3228;Mentalist Epic Staff;weapon
 4339;Mentalist Epic Staff DF;weapon
+3283;Mercenary Epic Crush;weapon
 4394;Mercenary Epic Crush DF;weapon
+3284;Mercenary Epic Slash;weapon
 4395;Mercenary Epic Slash DF;weapon
+3285;Mercenary Epic Thrust;weapon
 4396;Mercenary Epic Thrust DF;weapon
 3278;Minstrel Epic Drum;weapon
 4389;Minstrel Epic Drum DF;weapon
 3279;Minstrel Epic Flute;weapon
 4390;Minstrel Epic Flute DF;weapon
+3280;Minstrel Epic Harp;weapon
 4391;Minstrel Epic Harp DF;weapon
 3281;Minstrel Epic Lute;weapon
 4392;Minstrel Epic Lute DF;weapon
+3276;Minstrel Epic Slash;weapon
 4387;Minstrel Epic Slash DF;weapon
+3277;Minstrel Epic Thrust;weapon
 4388;Minstrel Epic Thrust DF;weapon
+3268;Necromancer Epic Staff;weapon
 4379;Necromancer Epic Staff DF;weapon
+3233;Nightshade Epic Blade;weapon
 4344;Nightshade Epic Blade DF;weapon
+3234;Nightshade Epic Pierce;weapon
 4345;Nightshade Epic Pierce DF;weapon
+3303;Paladin Epic Crush;weapon
 4331;Paladin Epic Crush -DF;weapon
+3304;Paladin Epic Slash;weapon
 4332;Paladin Epic Slash -DF;weapon
+3305;Paladin Epic Thrust;weapon
 4333;Paladin Epic Thrust -DF;weapon
+3308;Paladin Epic Two Handed Crush;weapon
 4336;Paladin Epic Two Handed Crush -DF;weapon
+3306;Paladin Epic Two Handed Slash;weapon
 4334;Paladin Epic Two Handed Slash -DF;weapon
+3307;Paladin Epic Two Handed Thrust;weapon
 4335;Paladin Epic Two Handed Thrust -DF;weapon
+3242;Ranger Epic Blade;weapon
 4353;Ranger Epic Blade DF;weapon
+3241;Ranger Epic Pierce;weapon
 4352;Ranger Epic Pierce DF;weapon
 4354;Ranger Epic Recurve Bow DF;weapon
+3289;Reaver Epic Crush;weapon
 4400;Reaver Epic Crush DF;weapon
+3292;Reaver Epic Flex Crush;weapon
+3293;Reaver Epic Flex Crush;weapon
 4403;Reaver Epic Flex Crush DF;weapon
 4404;Reaver Epic Flex Slash DF;weapon
+3290;Reaver Epic Slash;weapon
 4401;Reaver Epic Slash DF;weapon
+3291;Reaver Epic Thrust;weapon
 4402;Reaver Epic Thrust DF;weapon
+3309;Runemaster Epic Staff;weapon
 4405;Runemaster Epic Staff DF;weapon
+3327;Savage Epic Axe;weapon
 4423;Savage Epic Axe DF;weapon
+3329;Savage Epic Hammer;weapon
 4425;Savage Epic Hammer DF;weapon
+3334;Savage Epic Hand to Hand Crush;weapon
 4430;Savage Epic Hand to Hand Crush DF;weapon
+3333;Savage Epic Hand to Hand Slash;weapon
 4429;Savage Epic Hand to Hand Slash DF;weapon
+3331;Savage Epic Sword;weapon
 4427;Savage Epic Sword DF;weapon
+3328;Savage Epic Two Handed Axe;weapon
 4424;Savage Epic Two Handed Axe DF;weapon
+3330;Savage Epic Two Handed Hammer;weapon
 4426;Savage Epic Two Handed Hammer DF;weapon
+3332;Savage Epic Two Handed Sword;weapon
 4428;Savage Epic Two Handed Sword DF;weapon
+3275;Scout Epic Longbow;weapon
 4386;Scout Epic Longbow DF;weapon
+3273;Scout Epic Slash;weapon
 4384;Scout Epic Slash DF;weapon
+3274;Scout Epic Thrust;weapon
 4385;Scout Epic Thrust DF;weapon
+3315;Shadowblade Epic Axe;weapon
 4411;Shadowblade Epic Axe DF;weapon
+3313;Shadowblade Epic Sword;weapon
 4409;Shadowblade Epic Sword DF;weapon
+3316;Shadowblade Epic Two Handed Axe;weapon
 4412;Shadowblade Epic Two Handed Axe DF;weapon
+3314;Shadowblade Epic Two Handed Sword;weapon
 4410;Shadowblade Epic Two Handed Sword DF;weapon
+3337;Shaman Epic Hammer;weapon
 4433;Shaman Epic Hammer DF;weapon
+3338;Shaman Epic Two Handed Hammer;weapon
 4434;Shaman Epic Two Handed Hammer DF;weapon
+3339;Skald Epic Axe;weapon
 4435;Skald Epic Axe DF;weapon
+3341;Skald Epic Hammer;weapon
 4437;Skald Epic Hammer DF;weapon
+3343;Skald Epic Sword;weapon
 4439;Skald Epic Sword DF;weapon
+3340;Skald Epic Two Handed Axe;weapon
 4436;Skald Epic Two Handed Axe DF;weapon
+3342;Skald Epic Two Handed Hammer;weapon
 4438;Skald Epic Two Handed Hammer DF;weapon
+3344;Skald Epic Two Handed Sword;weapon
 4440;Skald Epic Two Handed Sword DF;weapon
+3265;Sorcerer Epic Staff;weapon
 4376;Sorcerer Epic Staff DF;weapon
+3310;Spirit Master Epic Staff;weapon
+4406;Spirit Master Epic Staff DF;weapon
+3345;Thane Epic Axe;weapon
 4441;Thane Epic Axe DF;weapon
+3347;Thane Epic Hammer;weapon
 4443;Thane Epic Hammer DF;weapon
+3349;Thane Epic Sword;weapon
+3346;Thane Epic Two Handed Axe;weapon
 4442;Thane Epic Two Handed Axe DF;weapon
+3348;Thane Epic Two Handed Hammer;weapon
 4444;Thane Epic Two Handed Hammer DF;weapon
+3350;Thane Epic Two Handed Sword;weapon
 4446;Thane Epic Two Handed Sword DF;weapon
+3266;Theurgist Epic Staff;weapon
 4377;Theurgist Epic Staff DF;weapon
+3231;Valewalker Epic Scythe;weapon
 4342;Valewalker Epic Scythe DF;weapon
+3363;Valkyrie Epic Spear Slash;weapon
 4456;Valkyrie Epic Spear Slash DF;weapon
+3362;Valkyrie Epic Spear Thrust;weapon
 4455;Valkyrie Epic Spear Thrust DF;weapon
+3357;Valkyrie Epic Sword;weapon
 4453;Valkyrie Epic Sword DF;weapon
+3358;Valkyrie Epic Two Handed Sword;weapon
 4454;Valkyrie Epic Two Handed Sword DF;weapon
+3232;Vampiir Epic Pierce;weapon
 4343;Vampiir Epic Pierce DF;weapon
+3249;Warden Epic Blade;weapon
 4360;Warden Epic Blade DF;weapon
+3250;Warden Epic Blunt;weapon
 4361;Warden Epic Blunt DF;weapon
+3312;Warlock Epic Staff;weapon
 4408;Warlock Epic Staff DF;weapon
+3351;Warrior Epic Axe;weapon
 4447;Warrior Epic Axe DF;weapon
+3353;Warrior Epic Hammer;weapon
 4449;Warrior Epic Hammer DF;weapon
+3355;Warrior Epic Sword;weapon
 4451;Warrior Epic Sword DF;weapon
+3352;Warrior Epic Two Handed Axe;weapon
 4448;Warrior Epic Two Handed Axe DF;weapon
+3354;Warrior Epic Two Handed Hammer;weapon
 4450;Warrior Epic Two Handed Hammer DF;weapon
+3356;Warrior Epic Two Handed Sword;weapon
+3267;Wizard Epic Staff;weapon
 4378;Wizard Epic Staff DF;weapon

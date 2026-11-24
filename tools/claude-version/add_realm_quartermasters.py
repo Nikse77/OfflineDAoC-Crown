@@ -24,6 +24,8 @@ STEP = 120
 # (region, trainer whose row is copied, NPC to stand beside, units east of it)
 CAPITALS = [(10, 'Albion Trainer', 'Lord Fusin', 150), (101, 'Midgard Trainer', 'Midgard Trainer', STEP),
             (201, 'Hibernia Trainer', 'Hibernia Trainer', STEP)]
+# Owner 2026-11-24: one model per realm.
+MODELS = {10: 2137, 101: 2139, 201: 2145}
 
 
 def main():
@@ -48,8 +50,9 @@ def main():
             sys.exit(f'{trainer_name} or {anchor_name} of region {region} not found.')
         row = dict(zip(cols, trainer))
         spot = dict(zip(cols, anchor))
-        row.update(ClassType=CLASS, Name='Realm Quartermaster', Guild='Level 50 Equipment', X=spot['X'] + step, Y=spot['Y'],
-                   Z=spot['Z'], Heading=spot['Heading'], Mob_ID=str(uuid.uuid4()), LastTimeRowUpdated='2026-11-10 00:00:00')
+        row.update(ClassType=CLASS, Name='Realm Quartermaster', Guild='Level 50 Equipment', Model=MODELS[region],
+                   X=spot['X'] + step, Y=spot['Y'], Z=spot['Z'], Heading=spot['Heading'], Mob_ID=str(uuid.uuid4()),
+                   LastTimeRowUpdated='2026-11-10 00:00:00')
         rows.append(row)
     with con:
         for row in rows:

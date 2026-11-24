@@ -22,7 +22,7 @@ NAME = 'Bounty Reskin Master'
 MODEL = 583
 # region: (x, y, z, heading), as read with /gloc
 SPOTS = {
-    10: (36210, 29565, 7999, 4091),     # Camelot (zone 26)
+    10: (36310, 29565, 7999, 4091),     # Camelot (zone 26), moved 100 east 2026-11-24
     101: (33174, 29429, 8763, 939),     # Jordheim (zone 120)
     201: (32004, 33631, 7971, 1212),    # Tir na nOg (zone 209)
 }
