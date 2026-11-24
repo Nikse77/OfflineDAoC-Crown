@@ -11,7 +11,8 @@
 #   3. stops the server when the server is being installed, and closes the dashboard when the dashboard is being installed (a dashboard
 #      install leaves a running server alone: the dashboard is not tied to it);
 #   4. builds the server and runs the tests that the changed files can affect (all of them with -AllTests, or when the mapping from
-#      files to tests cannot be trusted; -Detect prints the choice), or builds the dashboard and the client;
+#      files to tests cannot be trusted; -Detect prints the choice), or runs the dashboard's own tests (source/tools/OfflineDaoc.Dashboard.Tests, before
+#      anything is closed) and builds the dashboard and the client;
 #   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
 #      changed; dashboard and client), never over a running process;
 #   6. checks the product version and the hashes of every copy;
@@ -481,6 +482,17 @@ if ($LASTEXITCODE -ne 0) { Die 11 'git add failed' }
 & git -C $Repo commit -m $message
 if ($LASTEXITCODE -ne 0) { Die 11 'git commit failed' }
 Log ("version committed: {0}" -f $message)
+
+# The dashboard's own tests (owner 2026-11-24) are a small project that builds nothing of the server, so they run first, with everything
+# still open and the server left as it is: a failure then leaves nothing closed.
+if ($doDashboard) {
+    Log 'running the dashboard tests...'
+    Push-Location (Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Tests')
+    & dotnet test -c Release --nologo -v q --logger 'console;verbosity=minimal'
+    $dashboardTestCode = $LASTEXITCODE
+    Pop-Location
+    if ($dashboardTestCode -ne 0) { Die 13 ("dashboard tests failed with exit code {0}" -f $dashboardTestCode) }
+}
 
 # The server is stopped only when the server itself is installed (owner 2026-11-24): the dashboard is no longer tied to it, so a dashboard
 # install closes and replaces the dashboard and leaves a running server alone.

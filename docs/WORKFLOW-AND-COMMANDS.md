@@ -176,6 +176,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Companion bots, class combat AI, bot casting | `source/server/GameServer/bots/` (`BotBrain.cs`, `GameBot.cs`, ...) |
 | Keeps, doors, claims | `source/server/GameServer/keeps/` and `.../gameobjects/GameKeep*.cs` |
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
+| Dashboard tests | `source/tools/OfflineDaoc.Dashboard.Tests/` (NUnit; the web service's pure parts, the client package and self-update, bot class choice, maps). Run: `dotnet test -c Release` in that folder |
 | The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
 | The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |
 | The product version | the `VERSION` base plus the component build counters in `VERSION.SERVER` and `VERSION.DASHBOARD` (read by `Version.props`); never write a version number in the code |
@@ -378,8 +379,9 @@ by more than 80 test files. It runs **none** when no C# file under `source/` cha
 still has to pass).
 
 The mapping is by name, so a behaviour that reaches a test only through a name the changed file does not declare is missed. After a change to
-something that many systems share, or before closing a version, run `-AllTests`. Dashboard code (`Web/`, `Shared/`) is tested in the server's
-test project, so its tests run in a server install (`-Components server` or `both`), not in a dashboard-only install.
+something that many systems share, or before closing a version, run `-AllTests`. The dashboard's code (`Web/`, `Shared/`) has its own test
+project, `source/tools/OfflineDaoc.Dashboard.Tests` (since 2026-11-24): a dashboard install (`dashboard` or `both`) runs all of it, first,
+before anything is closed, and it needs no stopped server. It is not narrowed by the changed files: it takes seconds.
 
 No backups are made (owner decision). The hash check is the safety net. The script never kills a process and never copies over a
 running server.

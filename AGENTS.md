@@ -67,7 +67,9 @@ In a playable folder:
     the components from what changed, then run it with `-Components server`, `-Components dashboard` or `-Components both`. It bumps
     the counters itself; never run `version.ps1 bump` before it. The exact procedure, decision table and failure codes are in
     [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), section 6.
-  - Compile and run the tests only with the server stopped.
+  - Compile and run the tests only with the server stopped. Exception (owner 2026-11-24): the dashboard, the client-only program and the
+    dashboard's own tests (`source/tools/OfflineDaoc.Dashboard.Tests`) are small and build nothing of the server, so a dashboard-only
+    install builds and tests them beside a running server.
   - Only one server can use port 10300 at a time.
 - **Build and test separately.** Deploy only tested outputs, with no backup copy of `GameServer.dll`/`.pdb` (owner decision):
   `GameServer.dll` goes to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. `install.ps1` does the copies and the

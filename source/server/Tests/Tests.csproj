@@ -1,4 +1,4 @@
-﻿<Project>
+﻿﻿<Project>
     <PropertyGroup>
         <BaseIntermediateOutputPath>..\build\Tests\$(Configuration)\</BaseIntermediateOutputPath>
     </PropertyGroup>
@@ -49,23 +49,6 @@
     </ItemGroup>
     <ItemGroup>
       <Folder Include="IntegrationTests\" />
-    </ItemGroup>
-    <ItemGroup>
-      <!-- The dashboard's class choice for new bots (Shared\BotCharacterGenerator.cs), tested in UnitTests\UT_BotCharacterGenerator.cs -->
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
-      <!-- The pure parts of the dashboard web service (Web folder), tested in UnitTests\UT_DashboardWeb.cs -->
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebPaging.cs" Link="Dashboard\WebPaging.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebAdmin.cs" Link="Dashboard\WebAdmin.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebModels.cs" Link="Dashboard\WebModels.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WebSorting.cs" Link="Dashboard\WebSorting.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\ClientPackage.cs" Link="Dashboard\ClientPackage.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\MapImage.cs" Link="Dashboard\MapImage.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\WorldMaps.cs" Link="Dashboard\WorldMaps.cs" />
-      <Compile Include="..\..\tools\OfflineDaoc.Dashboard.Desktop\Web\ClassSkills.cs" Link="Dashboard\ClassSkills.cs" />
     </ItemGroup>
     <Target Name="CopyFiles" AfterTargets="AfterBuild">
         <Copy SourceFiles="@(ScriptFiles)" DestinationFiles="@(ScriptFiles->'$(MSBuildProjectDirectory)\$(OutputPath)\..\scripts\%(RecursiveDir)%(Filename)%(Extension)')" />

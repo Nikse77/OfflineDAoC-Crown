@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    The tests of the dashboard's own code (owner 2026-11-24): the pure parts of the web service, the client package and its self-update, the
+    class choice for new bots, the maps. They used to live in the server's test project, so a dashboard install could not run them without
+    building the whole server. This project builds nothing of the server (it links only the dashboard's pure source files, as that one did), so
+    it takes seconds, and the dashboard install runs it with the server left running.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Library</OutputType>
+    <AssemblyName>Dashboard.Tests</AssemblyName>
+    <RootNamespace>DOL.UnitTests</RootNamespace>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <Deterministic>false</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
+    <PackageReference Include="NUnit" Version="4.5.0" />
+    <PackageReference Include="NUnit3TestAdapter" Version="6.1.0" />
+  </ItemGroup>
+
+  <!-- The dashboard's pure files, compiled into this assembly (their types are internal) -->
+  <ItemGroup>
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPaging.cs" Link="Dashboard\WebPaging.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebAdmin.cs" Link="Dashboard\WebAdmin.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebModels.cs" Link="Dashboard\WebModels.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebSorting.cs" Link="Dashboard\WebSorting.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\ClientPackage.cs" Link="Dashboard\ClientPackage.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\MapImage.cs" Link="Dashboard\MapImage.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WorldMaps.cs" Link="Dashboard\WorldMaps.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\ClassSkills.cs" Link="Dashboard\ClassSkills.cs" />
+  </ItemGroup>
+
+</Project>
