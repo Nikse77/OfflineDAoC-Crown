@@ -94,9 +94,13 @@ function Get-ChangedFiles([string]$Commit) {
 
 function Test-RelevantPath([string]$Component, [string]$Path) {
     $p = $Path -replace '\\', '/'
-    if ($p -eq 'Version.props' -or $p -eq 'VERSION' -or $p -eq 'VERSION.SERVER' -or $p -eq 'VERSION.DASHBOARD') {
+    # The version base and the shared props affect every component; each build counter only its own component
+    # (a server install bumps VERSION.SERVER and must not make the dashboard look out of date).
+    if ($p -eq 'Version.props' -or $p -eq 'VERSION') {
         return $true
     }
+    if ($p -eq 'VERSION.SERVER') { return ($Component -eq 'server') }
+    if ($p -eq 'VERSION.DASHBOARD') { return ($Component -eq 'dashboard') }
     if ($Component -eq 'server') { return $p.StartsWith('source/server/', [System.StringComparison]::Ordinal) }
     return ($p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
             $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Client/', [System.StringComparison]::Ordinal))
