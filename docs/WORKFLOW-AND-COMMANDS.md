@@ -339,6 +339,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 
 - `-NoStart` — install and push but leave the server stopped (the owner said "non avviare").
 - `-NoPush` — do not push (the owner said "non pushare").
+- `-AllTests` — run every server test instead of the ones the changed files can affect (see 6.4.1).
 - `-Playable <path>` — only when the playable folder is not the default `..\playable` beside the repository; normally omit it.
 
 **Do not run `version.ps1 bump` before `install.ps1`**: the script bumps the counters itself, and a manual bump would count twice.
@@ -349,8 +350,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 2. Bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1`, and commits the version change.
 3. Stops the server with `stop_server.ps1` if it is running. For a dashboard install, closes the dashboard (it refuses to close while
    the server runs, so the server is stopped first).
-4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build`. Dashboard: builds the dashboard and
-   `OfflineDaoc.Dashboard.Client`.
+4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build` **for the tests the changed files can
+   affect** (owner 2026-11-24, see 6.4.1). Dashboard: builds the dashboard and `OfflineDaoc.Dashboard.Client`.
 5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.
 6. Copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. It also copies `CoreBase.dll`,
    `CoreDatabase.dll` or `CoreServer.dll` (and PDBs) when the source under the matching folder changed since the installed build.
@@ -359,6 +360,23 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 7. Verifies SHA-256 of every copy and stops on a mismatch (exit 15).
 8. Starts the dashboard if it is closed and waits for its window; starts the server with `start_server.ps1` unless `-NoStart`.
 9. When the server is installed, waits for `server-build.json` to report the new server version; then pushes `main` unless `-NoPush`.
+
+#### 6.4.1 Which tests run
+
+The server build is always complete; only the test run is narrowed. `Get-TestSelection` looks at the files changed between the installed
+server build and `HEAD`: it takes the type names every changed `.cs` file declares (and its file name), finds the test files under
+`Tests/UnitTests` that mention one of them, and runs their `UT_*` classes with `--filter`. `-Detect` prints the choice (`tests: …`) when the
+server is to be installed; the install prints it again before running.
+
+It runs **all** the tests (and prints why) when: `-AllTests` is given; the installed build is unknown or not in the history; a project, props,
+resource or other non-`.cs` file under `source/server/` changed, or a foundation project (`CoreBase`, `CoreDatabase`, `Pathing`); a `Tests`
+file other than a `UnitTests/*.cs` changed; a source file was deleted or renamed; more than 60 C# files changed; or the changed names are used
+by more than 80 test files. It runs **none** when no C# file under `source/` changed, or when no test mentions the changed files (the build
+still has to pass).
+
+The mapping is by name, so a behaviour that reaches a test only through a name the changed file does not declare is missed. After a change to
+something that many systems share, or before closing a version, run `-AllTests`. Dashboard code (`Web/`, `Shared/`) is tested in the server's
+test project, so its tests run in a server install (`-Components server` or `both`), not in a dashboard-only install.
 
 No backups are made (owner decision). The hash check is the safety net. The script never kills a process and never copies over a
 running server.

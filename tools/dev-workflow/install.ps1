@@ -9,7 +9,8 @@
 #   1. requires a clean working tree (the change being installed is committed);
 #   2. bumps the counters of the components being installed and commits the version;
 #   3. stops the server (and closes the dashboard when the dashboard is being installed);
-#   4. builds the server and runs the tests, or builds the dashboard and the client;
+#   4. builds the server and runs the tests that the changed files can affect (all of them with -AllTests, or when the mapping from
+#      files to tests cannot be trusted; -Detect prints the choice), or builds the dashboard and the client;
 #   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
 #      changed; dashboard and client), never over a running process;
 #   6. checks the product version and the hashes of every copy;
@@ -33,6 +34,7 @@ param(
     [switch]$Detect,
     [switch]$NoStart,
     [switch]$NoPush,
+    [switch]$AllTests,
 
     [string]$Playable
 )
@@ -133,6 +135,74 @@ function Test-ComponentNeedsInstall([string]$Component, [string]$InstalledVersio
         return @{ Needed = $true; Reason = "installed $InstalledVersion, source $SourceVersion" }
     }
     return @{ Needed = $false; Reason = "up to date at $commit" }
+}
+
+# Which server tests a change needs (owner 2026-11-24). The tests run for the files changed since the installed build, not all of them:
+#   - every changed .cs file gives the names of the types it declares (and its file name);
+#   - every test file under Tests\UnitTests that mentions one of those names is selected, and so are the classes it declares.
+# A full run is chosen, and the reason is printed, when the mapping cannot be trusted: -AllTests, an installed build that is unknown or not in
+# this history, a project/props/resource file or a foundation project (CoreBase, CoreDatabase, Pathing) changed, a Tests file other than a
+# UnitTests .cs changed, a source file was deleted, many files changed, or a name is used by more than $MaxSelectedTestFiles test files.
+$MaxChangedFilesForSelection = 60
+$MaxSelectedTestFiles = 80
+
+function New-TestSelection([bool]$Full, [string]$Reason, [string[]]$Classes = @(), [int]$Files = 0) {
+    $filter = (@($Classes | Sort-Object) | ForEach-Object { "FullyQualifiedName~$_" }) -join '|'
+    return @{ Full = $Full; Reason = $Reason; Classes = @($Classes); Files = $Files; Filter = $filter }
+}
+
+function Get-TestSelection([string]$Commit, [bool]$All) {
+    if ($All) { return New-TestSelection $true '-AllTests' }
+    $files = Get-ChangedFiles $Commit
+    if ($null -eq $files) { return New-TestSelection $true 'the installed build is unknown or not in this history' }
+
+    $changed = @($files | ForEach-Object { $_ -replace '\\', '/' } | Where-Object { $_.StartsWith('source/', [System.StringComparison]::Ordinal) })
+    foreach ($path in $changed) {
+        if ($path -match '^source/server/(CoreBase|CoreDatabase|Pathing)/') { return New-TestSelection $true "a foundation project changed ($path)" }
+        if ($path.StartsWith('source/server/', [System.StringComparison]::Ordinal) -and $path -notmatch '\.(cs|md)$') {
+            return New-TestSelection $true "$path is not a plain source file"
+        }
+        if ($path.StartsWith('source/server/Tests/', [System.StringComparison]::Ordinal) -and $path -notmatch '^source/server/Tests/UnitTests/.*\.cs$') {
+            return New-TestSelection $true "$path is a test helper or setting"
+        }
+    }
+
+    $sources = @($changed | Where-Object { $_ -like '*.cs' })
+    if ($sources.Count -eq 0) { return New-TestSelection $false 'no C# file changed since the installed build' }
+    if ($sources.Count -gt $MaxChangedFilesForSelection) { return New-TestSelection $true "$($sources.Count) C# files changed" }
+
+    $names = New-Object 'System.Collections.Generic.HashSet[string]'
+    foreach ($path in $sources) {
+        $full = Join-Path $Repo $path
+        if (-not (Test-Path $full)) { return New-TestSelection $true "$path was deleted or renamed" }
+        $text = [System.IO.File]::ReadAllText($full)
+        foreach ($m in [regex]::Matches($text, '\b(?:class|record|struct|enum|interface)\s+([A-Z]\w*)')) { [void]$names.Add($m.Groups[1].Value) }
+        $stem = [System.IO.Path]::GetFileNameWithoutExtension($path)
+        if ($stem -match '^[A-Za-z_]\w*$') { [void]$names.Add($stem) }
+    }
+    if ($names.Count -eq 0) { return New-TestSelection $true 'the changed files declare no type name to look for' }
+
+    $usage = [regex]::new('\b(?:' + (($names | ForEach-Object { [regex]::Escape($_) }) -join '|') + ')\b', 'Compiled')
+    $classes = New-Object 'System.Collections.Generic.HashSet[string]'
+    $matched = 0
+    foreach ($testFile in Get-ChildItem (Join-Path $Repo 'source/server/Tests/UnitTests') -Filter '*.cs' -Recurse) {
+        $text = [System.IO.File]::ReadAllText($testFile.FullName)
+        if (-not $usage.IsMatch($text)) { continue }
+        $matched++
+        # Test classes are named UT_*; a file with none of that name (helpers only, or another convention) contributes all of its classes.
+        $declared = @([regex]::Matches($text, '\bclass\s+([A-Z]\w*)') | ForEach-Object { $_.Groups[1].Value })
+        $tests = @($declared | Where-Object { $_ -like 'UT_*' })
+        foreach ($name in $(if ($tests.Count -gt 0) { $tests } else { $declared })) { [void]$classes.Add($name) }
+    }
+    if ($matched -gt $MaxSelectedTestFiles) { return New-TestSelection $true "the changed names are used by $matched test files" }
+    if ($matched -eq 0) { return New-TestSelection $false "$($sources.Count) C# file(s) changed and no test mentions them" -Files 0 }
+    return New-TestSelection $false "$($sources.Count) C# file(s) changed" ([string[]]@($classes)) $matched
+}
+
+function Write-TestSelection($Selection) {
+    if ($Selection.Full) { Log ("tests: all of them ({0})" -f $Selection.Reason) }
+    elseif ($Selection.Classes.Count -eq 0) { Log ("tests: none needed ({0})" -f $Selection.Reason) }
+    else { Log ("tests: {0} class(es) from {1} test file(s) ({2}); -AllTests runs everything" -f $Selection.Classes.Count, $Selection.Files, $Selection.Reason) }
 }
 
 function Copy-ChangedServerLibraries([string]$PreviousCommit) {
@@ -347,6 +417,10 @@ if ($Detect) {
         if ($result.Needed) { $recommendation += $component }
     }
 
+    if ($recommendation -contains 'server') {
+        Write-TestSelection (Get-TestSelection (Get-ProductCommit (Join-Path $ServerDir 'GameServer.dll')) $AllTests.IsPresent)
+    }
+
     if ($recommendation.Count -eq 0) { Log 'recommendation: nothing to install' }
     elseif ($recommendation.Count -eq 2) { Log 'recommendation: both' }
     else { Log ("recommendation: {0}" -f $recommendation[0]) }
@@ -413,15 +487,26 @@ if ($doServer) {
     Pop-Location
     if ($buildCode -ne 0) { Die 12 ("server build failed with exit code {0}" -f $buildCode) }
 
-    Log 'running the tests...'
-    Push-Location $source
-    & dotnet test 'Tests\Tests.csproj' -c Release --no-build --nologo --logger 'console;verbosity=minimal'
-    $testCode = $LASTEXITCODE
-    Pop-Location
-    if ($testCode -ne 0) { Die 13 ("tests failed with exit code {0}" -f $testCode) }
+    # Only the tests that the changed files can affect, unless -AllTests or the mapping cannot be trusted (see Get-TestSelection).
+    $previousServerCommit = Get-ProductCommit (Join-Path $ServerDir 'GameServer.dll')
+    $selection = Get-TestSelection $previousServerCommit $AllTests.IsPresent
+    Write-TestSelection $selection
+    if ($selection.Full -or $selection.Classes.Count -gt 0) {
+        Log 'running the tests...'
+        Push-Location $source
+        if ($selection.Full) {
+            & dotnet test 'Tests\Tests.csproj' -c Release --no-build --nologo --logger 'console;verbosity=minimal'
+        }
+        else {
+            Log ("test classes: {0}" -f ($selection.Classes -join ', '))
+            & dotnet test 'Tests\Tests.csproj' -c Release --no-build --nologo --logger 'console;verbosity=minimal' --filter $selection.Filter
+        }
+        $testCode = $LASTEXITCODE
+        Pop-Location
+        if ($testCode -ne 0) { Die 13 ("tests failed with exit code {0}" -f $testCode) }
+    }
 
     Assert-ProductVersion (Join-Path $Repo 'source/server/build/Tests/Release/lib/GameServer.dll') $serverVersion 'GameServer.dll'
-    $previousServerCommit = Get-ProductCommit (Join-Path $ServerDir 'GameServer.dll')
     Copy-Server
     Copy-ChangedServerLibraries $previousServerCommit
 }
