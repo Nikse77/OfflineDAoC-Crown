@@ -5,7 +5,7 @@ using System.Reflection;
 using System.Threading;
 using DOL.GameServerConsole;
 using DOL.GS;
-using OfflineDaoc.Control;
+using OfflineDaoc.ServerChannel;
 
 namespace DOL.DOLServer.Actions
 {

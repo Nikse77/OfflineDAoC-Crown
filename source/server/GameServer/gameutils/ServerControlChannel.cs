@@ -7,7 +7,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 
-namespace OfflineDaoc.Control
+namespace OfflineDaoc.ServerChannel
 {
     /// <summary>
     /// How a dashboard (any dashboard, also one opened after the server started) asks a running server to stop (owner 2026-11-24).
@@ -104,19 +104,15 @@ namespace OfflineDaoc.Control
                     line = reader.ReadLineAsync(timeout.Token).AsTask().GetAwaiter().GetResult();
                 }
 
-                switch (line?.Trim().ToLowerInvariant())
-                {
-                    case PingCommand:
-                        writer.WriteLine(Alive);
-                        break;
-                    case ExitCommand:
-                        writer.WriteLine(Accepted);
-                        _onExit();
-                        break;
-                    default:
-                        writer.WriteLine("unknown");
-                        break;
-                }
+                string command = line?.Trim().ToLowerInvariant() ?? string.Empty;
+                writer.WriteLine(command switch { PingCommand => Alive, ExitCommand => Accepted, _ => "unknown" });
+
+                // Closing the pipe at once could drop the answer before the client has read it.
+                try { pipe.WaitForPipeDrain(); }
+                catch (IOException) { /* the client is gone already */ }
+
+                if (command == ExitCommand)
+                    _onExit();
             }
 
             public void Dispose() => _stop.Cancel();

@@ -4,7 +4,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
-using OfflineDaoc.Control;
+using OfflineDaoc.ServerChannel;
 
 namespace DOL.UnitTests
 {

@@ -2,7 +2,7 @@ using System.Data.SQLite;
 using System.Diagnostics;
 using System.IO;
 using System.Net.NetworkInformation;
-using OfflineDaoc.Control;
+using OfflineDaoc.ServerChannel;
 using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
@@ -97,7 +97,7 @@ internal sealed class ServerControl
         return (listening ? "Running" : process is not null ? "Starting" : "Stopped", listening, memory);
     }
 
-    /// <summary>True while a server started by this program is alive (the only case where "exit" can reach it).</summary>
+    /// <summary>True while a server started by this program (in this run) is alive. Stopping does not need it: any dashboard can use the control pipe.</summary>
     public bool OwnsRunningServer => _owned is { HasExited: false };
 
     /// <summary>
@@ -135,7 +135,7 @@ internal sealed class ServerControl
 
         // Runtime status is dashboard metadata, not a prerequisite for the server. During startup the
         // server may briefly own SQLite schema and world-load write locks, so a failed status update
-        // must never close the server's redirected stdin.
+        // must never get in the way of the start.
         TryUpdateRuntimeState("Starting", process.Id);
     }
 

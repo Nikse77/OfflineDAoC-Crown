@@ -2,7 +2,7 @@ using System;
 using System.Collections;
 using System.Threading;
 using DOL.DOLServer.Actions;
-using OfflineDaoc.Control;
+using OfflineDaoc.ServerChannel;
 
 namespace DOL.DOLServer
 {

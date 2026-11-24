@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace OfflineDaoc.Control
+namespace OfflineDaoc.ServerChannel
 {
     /// <summary>
     /// The server's console, written to a bounded file by the server itself (owner 2026-11-24). The dashboard used to read the server's
