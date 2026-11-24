@@ -583,9 +583,11 @@ namespace DOL.GS
 
         private static int CompareCandidates(EdgeCandidate a, EdgeCandidate b)
         {
-            int compare = (a.OnMargin ? 0 : 1).CompareTo(b.OnMargin ? 0 : 1);
+            // Owner 2026-11-24: central first, then the allowed margin, then the outer fallback,
+            // then a listed seam, then distance/score.
+            int compare = (a.Central ? 0 : 2).CompareTo(b.Central ? 0 : 2);
             if (compare != 0) return compare;
-            compare = (a.Central ? 0 : 2).CompareTo(b.Central ? 0 : 2);
+            compare = (a.OnMargin ? 0 : 1).CompareTo(b.OnMargin ? 0 : 1);
             if (compare != 0) return compare;
             compare = (a.Fallback ? 1 : 0).CompareTo(b.Fallback ? 1 : 0);
             if (compare != 0) return compare;
