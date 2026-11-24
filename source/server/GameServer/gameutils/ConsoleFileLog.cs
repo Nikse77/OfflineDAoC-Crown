@@ -148,6 +148,8 @@ namespace OfflineDaoc.ServerChannel
             {
                 OpenWriter(); // always reopened: a failed rename must not leave the writer closed for good
             }
+
+            PruneOldestArchives();
         }
 
         private void PruneOldestArchives()
