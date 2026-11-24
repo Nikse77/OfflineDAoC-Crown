@@ -30,7 +30,11 @@
         <TextBlock x:Name="ServerText" Text="SERVER NOT CHECKED" Foreground="{StaticResource Muted}" FontWeight="SemiBold" FontSize="12" />
         <TextBlock x:Name="GameText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
       </StackPanel>
-      <Button Grid.Column="1" x:Name="CheckButton" Content="CHECK" Style="{StaticResource FlatButton}" VerticalAlignment="Center" />
+      <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+        <Button x:Name="UpdateButton" Content="UPDATE" Style="{StaticResource FlatButton}"
+                ToolTip="Check every file of this program against the server's, and bring back any that is missing or different." />
+        <Button x:Name="CheckButton" Content="CHECK" Style="{StaticResource FlatButton}" Margin="8,0,0,0" />
+      </StackPanel>
     </Grid>
 
     <Button x:Name="EnterButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" Margin="0,18,0,0" Padding="12,10" FontSize="14" />

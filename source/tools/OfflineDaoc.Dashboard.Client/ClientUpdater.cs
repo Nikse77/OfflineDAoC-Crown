@@ -8,25 +8,47 @@ using OfflineDaoc.Dashboard.Desktop.Web;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
+/// <summary>How an update check ended.</summary>
+internal enum UpdateOutcome
+{
+    /// <summary>Every file matches the server's (or the version is the same, in the quick check at start).</summary>
+    UpToDate,
+    /// <summary>Files were staged and the script was started: the program must exit at once.</summary>
+    Restarting,
+    /// <summary>There is no server to update from (this is the server's own computer, or it does not answer).</summary>
+    NoServer,
+    /// <summary>Something went wrong; the program keeps what it has.</summary>
+    Failed,
+}
+
+internal sealed record UpdateResult(UpdateOutcome Outcome, string Message);
+
 /// <summary>
 /// Owner 2026-11-24: the client-only program keeps itself equal to the program the server offers. At start it asks the server's web service
 /// for the manifest; when its own version differs it downloads the files that changed, checks them, and hands over to a script that replaces
-/// them once the program has exited (<see cref="ClientUpdate"/>). A server that does not answer, or any failure, never stops the program
-/// from starting: the reason is written to <c>dashboard-update\update.log</c> and the old program runs.
+/// them once the program has exited (<see cref="ClientUpdate"/>). The UPDATE button does the same on demand and checks the hash of every
+/// file whatever the version, which also brings back a file that was deleted or damaged. A server that does not answer, or any failure,
+/// never stops the program from starting: the reason is written to <c>dashboard-update\update.log</c> and the old program runs.
 /// </summary>
 internal static class ClientUpdater
 {
     private const int ManifestTimeoutSeconds = 4;
 
-    /// <summary>Returns true when an update was staged and the script was started: the program must exit at once.</summary>
-    public static async Task<bool> TryUpdateAsync(Install install)
+    /// <summary>The check at start: returns true when an update was staged and the script was started, so the program must exit at once.</summary>
+    public static async Task<bool> TryUpdateAsync(Install install) =>
+        (await RunAsync(install, verifyAll: false)).Outcome == UpdateOutcome.Restarting;
+
+    /// <param name="verifyAll">Check the hash of every file, not only when the version differs (the UPDATE button).</param>
+    public static async Task<UpdateResult> RunAsync(Install install, bool verifyAll)
     {
         string address = ServerAddress.Read(install.Runtime);
-        if (address == ServerAddress.Local) return false; // the server's own computer is updated by the installation
+        if (address == ServerAddress.Local)
+            return new UpdateResult(UpdateOutcome.NoServer, "This is the server's own computer: the installation updates it.");
 
         string program = AppContext.BaseDirectory.TrimEnd('\\');
         string? parent = Path.GetDirectoryName(program);
-        if (parent == null) return false;
+        if (parent == null)
+            return new UpdateResult(UpdateOutcome.Failed, "The program folder has no parent folder to keep the update in.");
         string updateFolder = Path.Combine(parent, ClientUpdate.UpdateFolderName);
         string staging = Path.Combine(updateFolder, "staging");
         string backup = Path.Combine(updateFolder, "backup");
@@ -42,10 +64,16 @@ internal static class ClientUpdater
                 manifest = await http.GetFromJsonAsync<ClientManifestDto>(ClientUpdate.ManifestRoute, new JsonSerializerOptions(JsonSerializerDefaults.Web), cancel.Token);
             }
 
-            if (manifest?.Files == null) return false; // not the answer of this program's server
+            if (manifest?.Files == null)
+                return new UpdateResult(UpdateOutcome.NoServer, "That is not the web service of a server: is the dashboard running on the server computer?");
             string? localVersion = ClientUpdate.ProductVersionOf(Path.Combine(program, ClientManifest.ProgramLibrary));
-            List<ClientManifestFile> plan = await Task.Run(() => ClientUpdate.Plan(program, manifest, localVersion));
-            if (plan.Count == 0) return false;
+            List<ClientManifestFile> plan = await Task.Run(() => ClientUpdate.Plan(program, manifest, localVersion, verifyAll));
+            if (plan.Count == 0)
+            {
+                return new UpdateResult(UpdateOutcome.UpToDate, verifyAll
+                    ? $"All {manifest.Files.Count} files match the server's."
+                    : "The program is up to date.");
+            }
 
             window = new UpdateWindow();
             window.Show();
@@ -57,9 +85,9 @@ internal static class ClientUpdater
                 progress, CancellationToken.None);
             await Task.Run(() => ClientUpdate.Backup(program, plan, backup));
 
-            ClientUpdate.Log(updateFolder, $"staged {plan.Count} files for {manifest.Version}; restarting");
+            ClientUpdate.Log(updateFolder, $"staged {plan.Count} files for {manifest.Version}{(verifyAll ? " (UPDATE button)" : "")}; restarting");
             ClientUpdate.LaunchApply(staging, backup, program, Path.Combine(program, "OfflineDaoc.Dashboard.Desktop.Client.exe"));
-            return true;
+            return new UpdateResult(UpdateOutcome.Restarting, $"{plan.Count} file(s) updated; the program restarts.");
         }
         catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or IOException
                                        or UnauthorizedAccessException or InvalidDataException or JsonException or UriFormatException
@@ -69,7 +97,7 @@ internal static class ClientUpdater
             ClientUpdate.Log(updateFolder, $"no update: {ex.GetType().Name}: {ex.Message}");
             TryDelete(staging);
             TryDelete(backup);
-            return false;
+            return new UpdateResult(UpdateOutcome.Failed, $"No update: {ex.Message}");
         }
         finally
         {

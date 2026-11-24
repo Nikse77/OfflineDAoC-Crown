@@ -32,6 +32,7 @@ public partial class ClientWindow : Window
         PasswordBox.Password = password;
 
         CheckButton.Click += async (_, _) => await CheckServerAsync();
+        UpdateButton.Click += async (_, _) => await UpdateAsync();
         EnterButton.Click += async (_, _) => await EnterRealmAsync();
         Activated += (_, _) => ShowGameState();
         ShowGameState();
@@ -67,11 +68,44 @@ public partial class ClientWindow : Window
         ServerText.Foreground = (System.Windows.Media.Brush)FindResource(brush);
     }
 
+    /// <summary>
+    /// UPDATE (owner 2026-11-24): checks the hash of every file of this program against the server's and fetches what is missing or different,
+    /// whatever the version. When something was fetched the program restarts by itself; otherwise the answer is shown here.
+    /// </summary>
+    private async Task UpdateAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
+        NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+        NoticeText.Text = "Checking every file against the server…";
+        bool restarting = false;
+        try
+        {
+            UpdateResult result = await ClientUpdater.RunAsync(_install, verifyAll: true);
+            if (result.Outcome == UpdateOutcome.Restarting)
+            {
+                restarting = true;
+                Application.Current.Shutdown();
+                return;
+            }
+
+            NoticeText.Foreground = (System.Windows.Media.Brush)FindResource(result.Outcome == UpdateOutcome.UpToDate ? "Ok" : "Bad");
+            NoticeText.Text = result.Message;
+        }
+        finally
+        {
+            _busy = false;
+            if (!restarting) EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+        }
+    }
+
     private async Task EnterRealmAsync()
     {
         if (_busy) return;
         _busy = true;
-        EnterButton.IsEnabled = CheckButton.IsEnabled = false;
+        EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
+        NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
         NoticeText.Text = string.Empty;
         try
         {
@@ -110,7 +144,7 @@ public partial class ClientWindow : Window
         finally
         {
             _busy = false;
-            EnterButton.IsEnabled = CheckButton.IsEnabled = true;
+            EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
         }
     }
 

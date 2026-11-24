@@ -103,13 +103,14 @@ internal static class ClientUpdate
         System.IO.Path.Combine(folder, relative.Replace('/', System.IO.Path.DirectorySeparatorChar));
 
     /// <summary>
-    /// The files to fetch: none when the program's version is the server's, otherwise every file that is missing, of another size or of
-    /// another hash. Files that only the client has are left alone.
+    /// The files to fetch: none when the program's version is the server's (unless <paramref name="verifyAll"/>, the UPDATE button of the
+    /// client window, which checks every file whatever the version), otherwise every file that is missing, of another size or of another
+    /// hash. Files that only the client has are left alone.
     /// </summary>
-    public static List<ClientManifestFile> Plan(string programFolder, ClientManifestDto manifest, string? localVersion)
+    public static List<ClientManifestFile> Plan(string programFolder, ClientManifestDto manifest, string? localVersion, bool verifyAll = false)
     {
         var changes = new List<ClientManifestFile>();
-        if (localVersion != null && string.Equals(manifest.Version, localVersion, StringComparison.Ordinal))
+        if (!verifyAll && localVersion != null && string.Equals(manifest.Version, localVersion, StringComparison.Ordinal))
             return changes;
 
         foreach (ClientManifestFile file in manifest.Files)

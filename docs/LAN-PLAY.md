@@ -45,6 +45,9 @@ and a small script copies the new files once the program has exited and starts i
 - Nothing to do: it happens at start, with a small progress window. If the server or its web service is off, the program starts as it is.
   The web service lives in the dashboard on the server PC: with that dashboard closed (the server can keep running) the clients do not update.
 - A failed download or a hash that does not match changes nothing; the reason is written to `dashboard-update\update.log` (next to `dashboard`).
+- **UPDATE** (next to CHECK) does it on demand and checks the hash of every file, whatever the version: use it when a file was deleted or you
+  suspect a damaged one. It says "All N files match the server's", or fetches what differs and restarts the program. A file the program needs
+  to start cannot be restored this way if it is missing (the program does not start): download the zip again.
 - The server PC's own client (server address `127.0.0.1`) does not update itself: the installation does it.
 - `--no-update` starts the program without looking for an update. `account.txt`, `server-address.txt` and the user's settings are never touched.
 - A client downloaded before this feature has no updater: download the zip once more, then it updates itself.

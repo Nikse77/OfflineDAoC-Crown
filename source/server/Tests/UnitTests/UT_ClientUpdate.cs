@@ -69,6 +69,25 @@ namespace DOL.UnitTests
             Assert.That(ClientUpdate.Plan(_client, manifest, "0.1.3+abc"), Is.Empty);
         }
 
+        [Test] public void TheUpdateButtonChecksEveryFileEvenWhenTheVersionIsTheSame()
+        {
+            File.Delete(Path.Combine(_client, "sub", "library.dll"));
+            Write(_client, "sub/deeper/data.json", "{ damaged }");
+            var manifest = new ClientManifestDto("0.1.3+abc", ClientManifest.Build(_server).Files);
+
+            Assert.That(ClientUpdate.Plan(_client, manifest, "0.1.3+abc"), Is.Empty, "the quick check at start trusts the version");
+            Assert.That(Paths(ClientUpdate.Plan(_client, manifest, "0.1.3+abc", verifyAll: true)),
+                Is.EqualTo(new[] { "program.exe", "sub/deeper/data.json", "sub/library.dll" }));
+        }
+
+        [Test] public void TheUpdateButtonFindsNothingWhenEveryFileMatches()
+        {
+            File.Copy(Path.Combine(_server, "program.exe"), Path.Combine(_client, "program.exe"), true);
+            var manifest = new ClientManifestDto("0.1.3+abc", ClientManifest.Build(_server).Files);
+
+            Assert.That(ClientUpdate.Plan(_client, manifest, "0.1.3+abc", verifyAll: true), Is.Empty);
+        }
+
         [Test] public void OnlyTheFilesThatDifferAreFetchedWhenTheVersionIsNot()
         {
             var manifest = new ClientManifestDto("0.1.4+def", ClientManifest.Build(_server).Files);
