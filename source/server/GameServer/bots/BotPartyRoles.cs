@@ -21,8 +21,7 @@ namespace DOL.GS
 
         public static bool IsHealingClass(eCharacterClass characterClass) => characterClass is
             eCharacterClass.Cleric or eCharacterClass.Friar or eCharacterClass.Druid or
-            eCharacterClass.Warden or eCharacterClass.Healer or eCharacterClass.Shaman or
-            eCharacterClass.Paladin;
+            eCharacterClass.Warden or eCharacterClass.Healer or eCharacterClass.Shaman;
 
         public static bool CanFill(eCharacterClass characterClass, BotPveGroupRole role) => role switch
         {
@@ -87,7 +86,8 @@ namespace DOL.GS
             For((eCharacterClass)bot.CharacterClass.ID) == BotPartyRole.Tank;
 
         public static string Label(eCharacterClass characterClass) => IsHybridSupport(characterClass)
-            ? (For(characterClass) == BotPartyRole.Tank ? "Tank/Healer/Buffer"
+            ? (For(characterClass) == BotPartyRole.Tank
+                ? (IsHealingClass(characterClass) ? "Tank/Healer/Buffer" : "Tank/Buffer")
                 : IsHealingClass(characterClass) ? "Attacker/Healer/Buffer" : "Attacker/Buffer")
             : For(characterClass) switch
         {

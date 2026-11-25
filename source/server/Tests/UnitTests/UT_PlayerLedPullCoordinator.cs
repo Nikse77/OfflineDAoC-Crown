@@ -362,12 +362,14 @@ namespace DOL.UnitTests
             Assert.That(shroom.HasAggro, Is.False, "The wrapper must not copy the owner's target.");
         }
 
-        [TestCase(eCharacterClass.Paladin)]
-        public void HybridTanksRetainHealingAndAreNotExclusiveSupport(eCharacterClass cls)
+        [Test]
+        public void PaladinIsATankAndBufferNotAHealer()
         {
-            Assert.That(BotPartyRoles.For(cls), Is.EqualTo(BotPartyRole.Tank));
-            Assert.That(BotPartyRoles.IsHealingClass(cls), Is.True);
-            Assert.That(BotPartyRoles.Label(cls), Is.EqualTo("Tank/Healer/Buffer"));
+            // Owner 2026-11-25: a Paladin is not a healer, in PvE too; it never fills the healer slot of a group.
+            Assert.That(BotPartyRoles.For(eCharacterClass.Paladin), Is.EqualTo(BotPartyRole.Tank));
+            Assert.That(BotPartyRoles.IsHealingClass(eCharacterClass.Paladin), Is.False);
+            Assert.That(BotPartyRoles.CanFill(eCharacterClass.Paladin, BotPveGroupRole.Healer), Is.False);
+            Assert.That(BotPartyRoles.Label(eCharacterClass.Paladin), Is.EqualTo("Tank/Buffer"));
         }
 
 
