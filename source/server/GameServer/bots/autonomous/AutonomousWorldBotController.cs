@@ -2637,6 +2637,17 @@ namespace DOL.GS
                 return TravelRvrObjective(bot,_rvrDestination);
             }
 
+            // Owner 2026-11-25: a follower never plans the keep/roam route; it follows its group leader. The keep
+            // final post and the initial rendezvous still fall through to their own callers.
+            if (dynamicWarband && _groupDirective.Leader != bot && _groupDirective.Leader != null)
+            {
+                if (IsKeepDestination(_rvrDestination.Id))
+                {
+                    if (TryRvrKeepGroupTravel(bot, _rvrDestination, 3_500)) return true;
+                }
+                else if (TryRvrGroupTravel(bot, _rvrDestination)) return true;
+            }
+
             Vector3 destination = new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
             Zone keepZone = bot.CurrentRegion?.GetZone(_rvrDestination.X, _rvrDestination.Y);
             AbstractGameKeep defendedKeep = _rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent
@@ -2913,6 +2924,8 @@ namespace DOL.GS
             }
             if (IsKeepOrKeepPatrolDestination(destination))
             {
+                // Owner 2026-11-25: a follower reaches this only at the initial rendezvous or the final post; the
+                // leader owns the route. Normal follower travel is handled by the group-travel helper above.
                 FollowKeepTravel(bot, destination);
                 return true;
             }

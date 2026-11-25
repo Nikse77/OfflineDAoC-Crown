@@ -326,6 +326,9 @@ public sealed partial class AutonomousWorldBotController
         if (bot.CurrentRegionID == keep.Region &&
             Vector2.DistanceSquared(new(bot.X,bot.Y),new(keep.X,keep.Y)) > 11_500 * 11_500)
         {
+            // Owner 2026-11-25: an attacker's follower follows its group leader; the leader owns the keep road.
+            if (bot.Realm == order.Attacker && _groupDirective?.IsDynamic == true && _groupDirective.Leader != bot &&
+                TryRvrGroupTravel(bot, _rvrDestination)) return true;
             FollowKeepTravel(bot, _rvrDestination);
             return true;
         }
@@ -372,6 +375,9 @@ public sealed partial class AutonomousWorldBotController
             // Run 19: 27 of 64 Hibernian attackers stood still at Odin's Gate, beside the marching column on the same
             // navmesh, because the full corridor check to a post 10-11k away failed. Keep closing in on the keep's
             // retained route (as distant responders do) and retry the post every 15 s; never stand idle.
+            // Owner 2026-11-25: an attacker's follower follows its group leader here; only the leader walks the keep road.
+            if (bot.Realm == order.Attacker && _groupDirective?.IsDynamic == true && _groupDirective.Leader != bot &&
+                TryRvrGroupTravel(bot, _rvrDestination)) return true;
             FollowKeepTravel(bot, _rvrDestination);
             SetRvrStatus(bot, "Closing on the rally", keep.Name,
                 "No validated rally post yet; walking the keep route and retrying (not counted as present)");
@@ -987,7 +993,15 @@ public sealed partial class AutonomousWorldBotController
             // bots). A bot already walking keeps its route for a few seconds; one that stands replans at once.
             if (AutonomousMarchSlotMemory.IsUnreachable(bot.CurrentRegionID, formation.X, formation.Y, now))
             {
-                // A member that could not reach its slot marked it; the others walk to the keep (2026-11-08).
+                // Owner 2026-11-25: a plain member never plans the keep route; it follows its own group leader.
+                // Only a group leader (or a solo marcher) keeps the direct keep road.
+                if (_groupDirective?.IsDynamic == true && _groupDirective.Leader != bot)
+                {
+                    FollowDynamicGroupLeader(bot, _groupDirective);
+                    SetRvrStatus(bot, "Marching with the army", keep.Name,
+                        "The place beside the leader is out of reach; following its group leader");
+                    return true;
+                }
                 FollowKeepTravel(bot, _rvrDestination);
                 SetRvrStatus(bot, "Marching with the army", keep.Name, "The place beside the leader is out of reach; walking to the keep");
                 return true;
