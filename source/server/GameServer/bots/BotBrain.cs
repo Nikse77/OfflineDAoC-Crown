@@ -3984,12 +3984,16 @@ namespace DOL.AI.Brain
         private GameLiving PreferPlayerOverPet(GameLiving chosen)
         {
             GameBot bot = BotBody;
-            if (chosen == null || !AutonomousPetTargeting.AppliesTo(bot) ||
-                !AutonomousPetTargeting.IsPlayerPet(chosen))
+            // Owner 2026-11-25: every owned pet is a player's or a bot's pet, so it is only met in PvP; the rule no longer depends on the
+            // zone or on the bot's objective (a bot on a PvE task in a frontier was leaving the owner alone and hitting the pet). The
+            // necromancer's servant and a monster's pet are still not "player pets" (AutonomousPetTargeting.IsPlayerPet).
+            if (chosen == null || !AutonomousPetTargeting.IsPlayerPet(chosen))
                 return chosen;
 
-            // A mesmerized or rooted player is left alone while something else is fighting (BotBrain.CrowdControlRespect).
-            bool Usable(GameLiving candidate) => candidate != null && candidate != bot && !candidate.IsStealthed &&
+            // A mesmerized or rooted player is left alone while something else is fighting (BotBrain.CrowdControlRespect). A hidden owner is
+            // usable when the bot's own sight (the player rule) detects it.
+            bool Usable(GameLiving candidate) => candidate != null && candidate != bot &&
+                                                 BotRvrAmbush.SeesHidden(bot, candidate, Body.GetDistanceTo(candidate), Body.GetAngle(candidate)) &&
                                                  !IsBreakablyControlled(candidate) &&
                                                  Body.IsWithinRadius(candidate, 1500) && CanDefendAgainst(candidate);
             GameLiving owner = (chosen as GameNPC)?.Brain is IControlledBrain petBrain ? petBrain.GetLivingOwner() : null;
