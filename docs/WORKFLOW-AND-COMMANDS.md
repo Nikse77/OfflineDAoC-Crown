@@ -41,7 +41,8 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
      the counters and commits the version,
      stops the server (closing the dashboard when it is installed), builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
      `runtime/server/lib` and `runtime/server/win-x64` (no backup, hashes checked) plus `CoreBase`/`CoreDatabase`/`CoreServer` when their
-     source changed, installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client-only program
+     source changed (and the four text files of the repository root: quick and full command lists, third-party notices, licence),
+     installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client-only program
      (robocopy /MIR), reopens the dashboard, starts the server (`start_server.ps1`) unless the owner said "non avviare", and pushes.
      Only in the `playable` folder of the PC where the server runs.
   9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
@@ -360,6 +361,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.
 6. Copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. It also copies `CoreBase.dll`,
    `CoreDatabase.dll` or `CoreServer.dll` (and PDBs) when the source under the matching folder changed since the installed build.
+   A server install also copies `QUICK COMMANDS.txt`, `ALL SERVER COMMANDS.txt`, `THIRD_PARTY.md` and `LICENSE` from the repository root to
+   the root of `playable` (owner 2026-11-25; the repository copy is the current one). A change to these files alone does not call for an
+   install, they travel with the next server install.
    Dashboard: exe, dll, pdb, deps and runtimeconfig, `System.Data.SQLite.dll`, `runtimes/win-x64` and `win-x86`, `Web/app` to `web`,
    `START DASHBOARD.cmd`. Client: mirror of `bin/Release/net10.0-windows/win-x64`.
 7. Verifies SHA-256 of every copy and stops on a mismatch (exit 15).

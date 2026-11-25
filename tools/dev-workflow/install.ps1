@@ -14,7 +14,8 @@
 #      files to tests cannot be trusted; -Detect prints the choice), or runs the dashboard's own tests (source/tools/OfflineDaoc.Dashboard.Tests, before
 #      anything is closed) and builds the dashboard and the client;
 #   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
-#      changed; dashboard and client), never over a running process;
+#      changed; dashboard and client), never over a running process; a server install also copies the four text files of the
+#      repository root that the playable folder carries (QUICK COMMANDS.txt, ALL SERVER COMMANDS.txt, THIRD_PARTY.md, LICENSE);
 #   6. checks the product version and the hashes of every copy;
 #   7. reopens the dashboard and starts the server unless it is already running or -NoStart is given;
 #   8. pushes main (unless -NoPush).
@@ -49,6 +50,11 @@ $ServerDir = Join-Path $Play 'runtime/server'
 $DashboardDir = Join-Path $Play 'runtime/dashboard'
 $ClientDir = Join-Path $Play 'runtime/dashboard-client'
 $VersionScript = Join-Path $PSScriptRoot 'version.ps1'
+
+# The text files at the root of the playable folder (owner 2026-11-25): the repository copy is the current one, the playable copy is
+# only a delivery of it, so a server install overwrites them. Account, ruleset and server-address files are not here: they are the
+# player's own settings.
+$PlayableDocuments = @('QUICK COMMANDS.txt', 'ALL SERVER COMMANDS.txt', 'THIRD_PARTY.md', 'LICENSE')
 
 function Log([string]$Message) {
     Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $Message)
@@ -353,6 +359,19 @@ function Copy-Server {
     }
 }
 
+function Copy-PlayableDocuments {
+    foreach ($name in $PlayableDocuments) {
+        $source = Join-Path $Repo $name
+        if (-not (Test-Path $source)) { Die 15 "missing $source" }
+        $target = Join-Path $Play $name
+        Copy-Item -Force $source $target
+        if ((Get-FileHash $source -Algorithm SHA256).Hash -ne (Get-FileHash $target -Algorithm SHA256).Hash) {
+            Die 15 "the $name copy differs"
+        }
+    }
+    Log ("{0} text file(s) copied to {1}" -f $PlayableDocuments.Count, $Play)
+}
+
 function Copy-Dashboard {
     $source = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Desktop'
     $built = Join-Path $source 'bin/Release/net10.0-windows'
@@ -530,6 +549,7 @@ if ($doServer) {
     Assert-ProductVersion (Join-Path $Repo 'source/server/build/Tests/Release/lib/GameServer.dll') $serverVersion 'GameServer.dll'
     Copy-Server
     Copy-ChangedServerLibraries $previousServerCommit
+    Copy-PlayableDocuments
 }
 
 if ($doDashboard) {

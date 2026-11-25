@@ -41,7 +41,9 @@ What it does, in order:
 4. builds `source/server/Tests/Tests.csproj` and runs the tests, or builds the dashboard and the client;
 5. checks that the built DLLs report the expected product version;
 6. copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`; copies
-   `CoreBase`/`CoreDatabase`/`CoreServer` too when their source changed; installs the dashboard files, `Web/app` and the client mirror;
+   `CoreBase`/`CoreDatabase`/`CoreServer` too when their source changed, and the four text files of the repository root
+   (`QUICK COMMANDS.txt`, `ALL SERVER COMMANDS.txt`, `THIRD_PARTY.md`, `LICENSE`) to the root of `playable`; installs the dashboard
+   files, `Web/app` and the client mirror;
 7. verifies the SHA-256 of every copy;
 8. reopens the dashboard, starts the server with `start_server.ps1` unless `-NoStart`, and pushes `main` unless `-NoPush`.
 
