@@ -2641,7 +2641,7 @@ namespace DOL.GS
             // final post and the initial rendezvous still fall through to their own callers.
             if (dynamicWarband && _groupDirective.Leader != bot && _groupDirective.Leader != null)
             {
-                if (IsKeepDestination(_rvrDestination.Id))
+                if (AutonomousGroupTravelPolicy.IsKeepDestination(_rvrDestination.Id))
                 {
                     if (TryRvrKeepGroupTravel(bot, _rvrDestination, 3_500)) return true;
                 }
