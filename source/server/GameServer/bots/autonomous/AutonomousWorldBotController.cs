@@ -27,8 +27,8 @@ namespace DOL.GS
         // catalog cell so two nearby spawns cannot be averaged into a wall,
         // river, or empty ground between them.
         private const int SourceEmptyCampCellSize = 1500;
-        // PvE camp and non-roam arrival; an rvr-roam- objective uses
-        // AutonomousRvrEventLayer.RvrRoamReachRadius (500) instead.
+        // PvE camp and non-roam arrival; an rvr-roam- objective uses the
+        // own/enemy reach radius (250/500) from AutonomousRvrEventLayer instead.
         private const int CampArrivalRadius = 1250;
         private const int ImmediateTargetSearchRadius = 2600;
         // Search the local camp rather than one database spawn point. Dungeon
@@ -2454,12 +2454,18 @@ namespace DOL.GS
                 TryFetchReleasedMember(bot, out CampDestination pickup))
                 return TravelRvrObjective(bot, pickup);
 
-            // A keep roam anchor is a holding post: the leader walks 500 units
-            // closer before considering it reached. Every other roam keeps the
-            // 1,250-unit arrival radius.
-            int arrivalRadius = _rvrDestination?.Id.StartsWith("rvr-roam-", StringComparison.Ordinal) == true
-                ? AutonomousRvrEventLayer.RvrRoamReachRadius
-                : CampArrivalRadius;
+            // A keep roam anchor turns the leader around before the anchor:
+            // 250 units from an own post (400 outside the gate), 500 from an
+            // enemy post (1,500 outside). Every other roam keeps 1,250.
+            int arrivalRadius = CampArrivalRadius;
+            if (_rvrDestination?.Id.StartsWith("rvr-roam-", StringComparison.Ordinal) == true)
+            {
+                AbstractGameKeep roamKeep = GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
+                    .FirstOrDefault(keep => $"rvr-roam-{keep.KeepID}" == _rvrDestination.Id);
+                arrivalRadius = roamKeep != null && roamKeep.Realm == bot.Realm
+                    ? AutonomousRvrEventLayer.RvrRoamOwnReachRadius
+                    : AutonomousRvrEventLayer.RvrRoamEnemyReachRadius;
+            }
             if (_rvrDestination == null || _rvrDestination.RegionId == 0 ||
                 (!_rvrSharedEvent && GameLoop.GameLoopTime >= _nextRvrPlanReview && !BotSiegeRuntime.Assigned(bot)) ||
                 (_rvrIntent == AutonomousRvrEventLayer.Intent.Roam && bot.CurrentRegionID == _rvrDestination.RegionId &&
@@ -3071,8 +3077,11 @@ namespace DOL.GS
                 if (!ownZone.HasValue || bot.CurrentRegionID != keep.Region || bot.CurrentZone == null ||
                     ownZone.Value.Region != keep.Region || keep.CurrentRegion?.GetZone(keep.X, keep.Y)?.ID != ownZone.Value.Zone)
                     return true; // not an anchor of this force's patrol zone, or in another region: nothing to check
+                // The route cache key does not contain the goal: separate the
+                // own post (400 outside) from the enemy post (1,500 outside).
+                int anchorKey = keep.KeepID * 4 + kind * 2 + (keep.Realm == bot.Realm ? 1 : 0);
                 return AutonomousRvrPatrolPoints.AnchorReachable(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID,
-                    new(bot.X, bot.Y, bot.Z), ownZone.Value.Zone, keep.KeepID * 2 + kind, goal, GameLoop.GameLoopTime);
+                    new(bot.X, bot.Y, bot.Z), ownZone.Value.Zone, anchorKey, goal, GameLoop.GameLoopTime);
             }
             // Keep/relic locations are live server objectives, not synthesized
             // camps. All legal reachable frontier keeps get equal selection weight.
@@ -3219,22 +3228,6 @@ namespace DOL.GS
         {
             if (_rvrDestination == null)
                 return;
-            // A roam toward a keep is a holding post, not a patrol: the group
-            // waits on the proved anchor (400 outside an own gate, 1,500
-            // outside an enemy one) and only combat or a new order moves it.
-            if (_rvrDestination.Id.StartsWith("rvr-roam-", StringComparison.Ordinal))
-            {
-                Vector3 hold = _rvrApproachDestination ??
-                    new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
-                if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), hold) > 120 * 120)
-                    IssuePath(bot, hold);
-                else
-                {
-                    bot.StopMovingOnPath();
-                    bot.StopMoving();
-                }
-                return;
-            }
             Vector3 current = new(bot.X, bot.Y, bot.Z);
             if (!_patrolDestination.HasValue || Vector3.DistanceSquared(current, _patrolDestination.Value) < 120 * 120)
             {

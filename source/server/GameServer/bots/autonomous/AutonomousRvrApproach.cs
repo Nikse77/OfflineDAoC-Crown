@@ -158,18 +158,11 @@ public static class AutonomousRvrApproach
         return true;
     }
 
+    /// <summary>Distance of the outermost attackable gate from the keep's database centre (0 when none).</summary>
     public static float FrontGateDistance(AbstractGameKeep keep) =>
         TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center)
             ? Vector2.Distance(new(gate.X, gate.Y), new(center.X, center.Y))
             : 0f;
-
-    /// <summary>True when the point is not yet clearly outside the front gate.</summary>
-    public static bool IsInsideKeepStandoff(AbstractGameKeep keep, Vector3 point)
-    {
-        float front = FrontGateDistance(keep);
-        return front > 0f &&
-               Vector2.Distance(new(point.X, point.Y), new(keep.X, keep.Y)) < front + 200f;
-    }
 
     public static bool TryResolveAcrossZones(IPathfindingMgr nav, Region region, eRealm realm,
         Vector3 actor, Vector3 keep, out Vector3 approach)

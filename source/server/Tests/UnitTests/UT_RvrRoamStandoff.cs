@@ -82,20 +82,9 @@ public class UT_RvrRoamStandoff
     }
 
     [Test]
-    public void CourtyardPocketIsInsideTheStandoffAndTheAnchorIsNot()
-    {
-        GameKeep keep = DunDaBehnn();
-        Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(431914, 403727, 4954)), Is.True,
-            "Sivildgerd's pocket, 694 units from the centre, is inside the keep");
-        Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(429682, 404186, 4952)), Is.False,
-            "1,500 units beyond the west gate, 2,972 from the centre, is outside");
-    }
-
-    [Test]
-    public void KeepWithoutDoorsHasNoStandoff()
+    public void KeepWithoutAttackableGateHasNoFrontGate()
     {
         var keep = new GameKeep { DBKeep = new DbKeep { KeepID = 999, Region = 200 } };
         Assert.That(AutonomousRvrApproach.FrontGateDistance(keep), Is.Zero);
-        Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(0, 0, 0)), Is.False);
     }
 }
