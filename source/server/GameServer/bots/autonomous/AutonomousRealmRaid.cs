@@ -535,16 +535,17 @@ namespace DOL.GS
                     batch.Add((raid.Definition.Id, members));
                 }
             }
-            // A party that lost a member (released after failing to reach the hub) takes one
-            // replacement per raid every 10 seconds, so the raid gets back to its full size
-            // instead of staying short (Galladoria, 2026-10-06: 296/300 after four members were
-            // trapped in Dun Lamfhota). The newcomer joins as a late member and travels on its own.
+            // A party that lost a member before the raid left the hub takes one replacement per raid every
+            // 10 seconds, so the raid gets back to its full size instead of staying short (Galladoria, 2026-10-06:
+            // 296/300 after four members were trapped in Dun Lamfhota). Once the raid has departed or started, no
+            // late replacement is taken: the raid goes on with the members it has.
             var refills = new List<(string Id, Group Group, RealmRaidMuster.Hub Hub, bool Forced, long[] Released)>();
             lock (Sync)
             {
                 foreach (var raid in Raids.Values)
                 {
-                    if (now < raid.NextRefill) continue;
+                    if (now < raid.NextRefill ||
+                        !RealmRaidRecruitmentPolicy.MayReplace(raid.HubDeparted, raid.Started)) continue;
                     var shortParty = raid.Parties.FirstOrDefault(p => RealmRaidRecruitmentPolicy.NeedsReplacement(p.Value.Target, p.Value.Members.Length));
                     if (shortParty.Key == null) continue;
                     raid.NextRefill = now + 10_000;
@@ -588,8 +589,8 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Adds a replacement to a party that lost a member. It skips the muster attendance once
-        /// the raid has left the hub and walks to the party's destination like a late member.
+        /// Adds a replacement to a party that lost a member before the raid left the hub. Once the raid has departed
+        /// or started, replacements are refused and the raid continues with the members it has.
         /// </summary>
         public static bool AddReplacement(Group group, GameBot bot)
         {
@@ -597,10 +598,10 @@ namespace DOL.GS
             lock (Sync)
             {
                 if (!Membership.TryGetValue(group, out Raid raid) || !raid.Parties.TryGetValue(group, out Party party) ||
+                    !RealmRaidRecruitmentPolicy.MayReplace(raid.HubDeparted, raid.Started) ||
                     !RealmRaidRecruitmentPolicy.NeedsReplacement(party.Target, party.Members.Length) ||
                     raid.Support.Length >= RealmRaidRecruitmentPolicy.MaximumBots) return false;
                 party.Members = party.Members.Append(bot).ToArray();
-                if (raid.HubDeparted || raid.Started) party.CatchingUp.Add(bot.DatabaseID);
                 raid.Support = raid.Parties.Values.SelectMany(p => p.Members).Cast<GameLiving>().ToArray();
                 UpdateView(raid, party);
                 return true;

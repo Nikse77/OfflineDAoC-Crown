@@ -80,4 +80,7 @@ public static class RealmRaidRecruitmentPolicy
 
     /// <summary>A raid party that lost members (but still exists) takes replacements up to its size when it joined.</summary>
     public static bool NeedsReplacement(int target, int members) => members > 0 && members < target;
+
+    /// <summary>Owner 2026-11-25: replacements are taken only before the raid leaves the hub or starts.</summary>
+    public static bool MayReplace(bool hubDeparted, bool started) => !hubDeparted && !started;
 }

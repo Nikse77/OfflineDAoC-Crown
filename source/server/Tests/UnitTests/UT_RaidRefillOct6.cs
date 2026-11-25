@@ -16,5 +16,12 @@ namespace DOL.UnitTests
         [TestCase(0, 5, ExpectedResult = false, TestName = "A party with no recorded size is left alone")]
         public bool OnlyShortPartiesAreRefilled(int target, int members) =>
             RealmRaidRecruitmentPolicy.NeedsReplacement(target, members);
+
+        [TestCase(false, false, ExpectedResult = true, TestName = "A raid still at its hub may refill")]
+        [TestCase(true, false, ExpectedResult = false, TestName = "A raid that left the hub takes no replacement")]
+        [TestCase(false, true, ExpectedResult = false, TestName = "A started raid takes no replacement")]
+        [TestCase(true, true, ExpectedResult = false, TestName = "A departed and started raid takes no replacement")]
+        public bool NoReplacementAfterDeparture(bool hubDeparted, bool started) =>
+            RealmRaidRecruitmentPolicy.MayReplace(hubDeparted, started);
     }
 }

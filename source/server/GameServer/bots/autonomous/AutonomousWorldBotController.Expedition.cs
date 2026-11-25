@@ -25,6 +25,12 @@ public sealed partial class AutonomousWorldBotController
         var c = order.Camp;
         if (_camp == null || _camp.RegionId != c.RegionId || _camp.X != c.X || _camp.Y != c.Y || _camp.Z != c.Z)
             _camp = FromSharedCamp(c);
+        // Owner 2026-11-25: the raid party leader waits for its own group at 600/300, like every other group
+        // travel. The rest of the raid is not held: each party keeps its own route.
+        if (bot.Group?.LivingLeader == bot &&
+            HoldForOwnGroup(bot, c.MonsterName, order.EventId, eAutonomousObjectiveKind.GroupPve,
+                $"Raid: {c.MonsterName}"))
+            return true;
         if (AutonomousRealmRaid.TryPendingDragonRally(bot,out var home) && bot.CurrentRegionID == c.RegionId &&
             Vector2.DistanceSquared(new(bot.X,bot.Y),new(home.X,home.Y)) <= DragonRallyRoute.ApproachRadius*DragonRallyRoute.ApproachRadius &&
             Vector2.DistanceSquared(new(c.X,c.Y),new(home.X,home.Y)) <= DragonRallyRoute.ApproachRadius*DragonRallyRoute.ApproachRadius)

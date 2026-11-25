@@ -150,8 +150,8 @@ public static partial class AutonomousBotGroupCoordinator
     /// Fills a gap in a raid party with one free level-50 bot of the realm, closest to the rally
     /// hub first, preferring a class that can take the released member's role. Forced raids
     /// may take any free bot that is not in a group; automatic raids only take waiting group
-    /// applicants, as when they recruit. A released bot is never taken back. No teleport: the
-    /// newcomer walks to the party like a late member.
+    /// applicants, as when they recruit. A released bot is never taken back, and no replacement
+    /// is taken once the raid has left the hub. No teleport: the newcomer walks to the party.
     /// </summary>
     public static bool TryRefillRaidParty(string eventId, Group group, ushort hubRegion, Vector3 hubCenter,
         bool forced, long[] released)
