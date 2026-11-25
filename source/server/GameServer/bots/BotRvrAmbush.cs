@@ -9,6 +9,57 @@ namespace DOL.GS
             target is GamePlayer or GameBot && target.IsAlive && target.Realm != eRealm.None &&
             target.Realm != bot.Realm && target.CurrentRegionID == bot.CurrentRegionID;
 
+        /// <summary>Owner 2026-11-25: full range inside this arc (centred on the way the bot faces), half of it in the rest of the circle.</summary>
+        public const float HiddenSightArcDegrees = 120f;
+
+        /// <summary>Owner 2026-11-25: a bot never sees a hidden enemy farther than this, whatever its level and abilities.</summary>
+        public const int HiddenSightMaximumRange = 1_900;
+
+        /// <summary>Whether <paramref name="angleDegrees"/> (0 = straight ahead, as <see cref="GameObject.GetAngle"/>) is inside the arc ahead.</summary>
+        public static bool InHiddenSightArc(float angleDegrees)
+        {
+            float half = HiddenSightArcDegrees / 2;
+            return angleDegrees < half || angleDegrees >= 360 - half;
+        }
+
+        /// <summary>
+        /// The range at which a bot sees a hidden enemy, by the same rule a player has (GamePlayer.CanDetect, owner 2026-11-25): the level of
+        /// the one looking minus the stealth specialization of the hidden one, times 20 plus 125; Detect Hidden against an enemy that has it
+        /// not, is not camouflaged and is not vanished: 50 per level plus 250 (the level difference cannot go below zero). The stealth buff of
+        /// the one looking is added. Capped at
+        /// <see cref="HiddenSightMaximumRange"/>.
+        /// </summary>
+        public static int HiddenSightRange(int viewerLevel, int targetStealthSpec, bool viewerDetectHidden, bool targetDetectHidden,
+            bool targetCamouflage, bool targetVanished, int stealthBuffBonus = 0)
+        {
+            if (targetVanished)
+                return 0;
+            int stealth = System.Math.Clamp(targetStealthSpec, 0, 50);
+            int levelDifference = System.Math.Max(0, viewerLevel - stealth);
+            int range = viewerDetectHidden && !targetDetectHidden && !targetCamouflage
+                ? levelDifference * 50 + 250
+                : levelDifference * 20 + 125;
+            range += stealthBuffBonus;
+            return System.Math.Min(range, HiddenSightMaximumRange);
+        }
+
+        /// <summary>
+        /// Whether this bot sees that one, hidden: <see cref="HiddenSightRange"/> inside the arc ahead, half of it in the rest of the circle
+        /// (owner 2026-11-25). Only the line of sight is left to the caller, which knows the map. A target that is not hidden is not this
+        /// rule's business: true.
+        /// </summary>
+        public static bool SeesHidden(GameBot viewer, GameLiving target, float distance, float angleDegrees)
+        {
+            if (viewer == null || target == null || !target.IsStealthed)
+                return true;
+            int range = HiddenSightRange(viewer.Level, target.GetModifiedSpecLevel(Specs.Stealth),
+                viewer.HasAbility(Abilities.DetectHidden), target.HasAbility(Abilities.DetectHidden),
+                target.effectListComponent.ContainsEffectForEffectType(eEffect.Camouflage),
+                target.effectListComponent.ContainsEffectForEffectType(eEffect.Vanish),
+                viewer is IGamePlayer player ? player.BaseBuffBonusCategory[eProperty.Skill_Stealth] : 0);
+            return distance <= (InHiddenSightArc(angleDegrees) ? range : range / 2f);
+        }
+
         /// <summary>
         /// Owner 2026-11-20: a stealth class in a group plays as an attacker without stealth; it may use its stealth only when every member of
         /// the group can stealth too. Pure: one flag per member (a group of one, or none, is not a group).

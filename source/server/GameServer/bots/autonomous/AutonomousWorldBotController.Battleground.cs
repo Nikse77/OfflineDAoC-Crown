@@ -467,7 +467,10 @@ namespace DOL.GS
             bool foreignKeep = central != null && central.Realm != bot.Realm;
             bool Huntable(GameLiving enemy) =>
                 enemy != null && enemy.IsAlive && enemy.CurrentRegionID == bracket.RegionId && enemy.Realm != bot.Realm &&
-                !enemy.IsStealthed && BattlegroundSees(bot.GetDistanceTo(enemy), bot.GetAngle(enemy)) &&
+                // a hidden enemy by the sight of BotRvrAmbush.SeesHidden, a visible one by the arc above (owner 2026-11-25)
+                (enemy.IsStealthed
+                    ? BotRvrAmbush.SeesHidden(bot, enemy, bot.GetDistanceTo(enemy), bot.GetAngle(enemy))
+                    : BattlegroundSees(bot.GetDistanceTo(enemy), bot.GetAngle(enemy))) &&
                 enemy.Realm is eRealm.Albion or eRealm.Midgard or eRealm.Hibernia &&
                 !(foreignKeep && CompanionKeepChase.IsInside(central, enemy)) &&
                 enemyPortals.All(portal => Vector2.DistanceSquared(new(enemy.X, enemy.Y), portal) >

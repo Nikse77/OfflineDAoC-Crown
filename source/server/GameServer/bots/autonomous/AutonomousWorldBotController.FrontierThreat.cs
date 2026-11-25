@@ -271,6 +271,15 @@ public sealed partial class AutonomousWorldBotController
     public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm) =>
         firingOnRealm || BattlegroundSees(distance, angleDegrees);
 
+    /// <summary>
+    /// Owner 2026-11-25: the same sight, except for a hidden enemy, whose sight is <see cref="BotRvrAmbush.SeesHidden"/> and not the 800 units
+    /// of the rest of the circle (a hidden enemy with Detect Hidden is seen at 1,900: the 800 cap would throw that away).
+    /// </summary>
+    internal static bool SeesEnemy(GameBot bot, GameLiving target) =>
+        target.IsStealthed
+            ? BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target))
+            : SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target));
+
     // Called before optional upkeep and the world controller's rendezvous,
     // recovery and follow returns. Assignment/level do not restrict defense.
     // It starts real combat without replacing the bot's durable task or event.
@@ -299,7 +308,10 @@ public sealed partial class AutonomousWorldBotController
         bool assaultFocus = !defending && AssaultFocus(bot);
         // Cheap rejections first (most nearby livings are friendly bots); the area lookup last
         // (IsSafeArea/GetAreasOfZone were ~64 MB per 40 s of allocations in run 11).
-        bool Eligible(GameLiving target) => target != bot && !target.IsStealthed && !IsIgnoredPvpTarget(target) &&
+        // Owner 2026-11-25: a hidden enemy is not invisible: the player rule of sight applies to it (BotRvrAmbush.SeesHidden, full range
+        // in the 120 degree arc ahead, half in the rest of the circle), so a stealth class on its own is seen and fought like any other.
+        bool SeesHidden(GameLiving target) => BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target));
+        bool Eligible(GameLiving target) => target != bot && SeesHidden(target) && !IsIgnoredPvpTarget(target) &&
             target.ObjectState == GameObject.eObjectState.Active && target.IsAlive &&
             target.Realm != bot.Realm && target.Realm != eRealm.None && target.CurrentRegionID == bot.CurrentRegionID &&
             AutonomousRvrTargetPolicy.IsEligible(bot.Realm, target.Realm, target.IsAlive,
@@ -313,7 +325,7 @@ public sealed partial class AutonomousWorldBotController
                     (siegeFighter ? AutonomousRvrDefense.IsCombatant(npc) :
                         npc.Brain is IControlledBrain pet && pet.GetLivingOwner() is IGamePlayer)) && Eligible(npc)))
             .Where(target => bot.GetDistanceTo(target) <= TargetSearchRadius)
-            .Where(target => SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target)))
+            .Where(target => SeesEnemy(bot, target))
             .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450) && target is not GameSiegeWeapon)
             .Where(target => !assaultFocus || FiringOnRealm(bot, target) || bot.IsWithinRadius(target, AssaultFocusRadius))
             .OrderBy(target => target.TargetObject is GameBot friendly && friendly.Realm == bot.Realm &&
