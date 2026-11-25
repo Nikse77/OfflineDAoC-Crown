@@ -83,4 +83,7 @@ public static class RealmRaidRecruitmentPolicy
 
     /// <summary>Owner 2026-11-25: replacements are taken only before the raid leaves the hub or starts.</summary>
     public static bool MayReplace(bool hubDeparted, bool started) => !hubDeparted && !started;
+
+    /// <summary>Owner 2026-11-25: one real ticket leg serves a party of two to eight autonomous bots.</summary>
+    public static bool CanShareTicket(int members, int roster) => members >= 2 && members <= 8 && roster == members;
 }

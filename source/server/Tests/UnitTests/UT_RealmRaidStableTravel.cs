@@ -48,9 +48,9 @@ namespace DOL.UnitTests
             private readonly IDictionary _membership;
             public readonly Vector3 End = new(10000, 10000, 300);
             public readonly Vector3[] Posts;
-            public Journey(GameStableMaster master = null)
+            public Journey(GameStableMaster master = null, int size = 8, bool raid = true)
             {
-                Riders = Enumerable.Range(0, 8).Select(i =>
+                Riders = Enumerable.Range(0, size).Select(i =>
                 {
                     var rider = (Rider)RuntimeHelpers.GetUninitializedObject(typeof(Rider));
                     rider.Alive = true;
@@ -62,8 +62,8 @@ namespace DOL.UnitTests
                 Group = new Group(Riders[0]);
                 typeof(Group).GetField("_groupMembers", Hidden).SetValue(Group, Riders.Cast<GameLiving>().ToList());
                 foreach (var rider in Riders) rider.Group = Group;
-                Posts = Enumerable.Range(0, 8).Select(i => new Vector3(100 + i * 70, 100, 300)).ToArray();
-                for (int i = 0; i < 8; i++) Riders[i].Position = Posts[i];
+                Posts = Enumerable.Range(0, size).Select(i => new Vector3(100 + i * 70, 100, 300)).ToArray();
+                for (int i = 0; i < size; i++) Riders[i].Position = Posts[i];
                 Type tripType = Travel.GetNestedType("Trip", BindingFlags.NonPublic);
                 Trip = Activator.CreateInstance(tripType, true);
                 Set("Members", Riders.Cast<GameBot>().ToArray());
@@ -76,13 +76,14 @@ namespace DOL.UnitTests
                     null, "Test destination", 60, 60, 120, 1, 0, Posts[0], Posts[0]));
                 _trips = Travel.GetField("Trips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 _trips.GetType().GetMethod("Add").Invoke(_trips, new[] { Group, Trip });
+                if (!raid) return;
                 Type manager = typeof(AutonomousRealmRaid);
-                object raid = Activator.CreateInstance(manager.GetNestedType("Raid", BindingFlags.NonPublic), true);
+                object raidState = Activator.CreateInstance(manager.GetNestedType("Raid", BindingFlags.NonPublic), true);
                 object party = Activator.CreateInstance(manager.GetNestedType("Party", BindingFlags.NonPublic), true);
                 party.GetType().GetField("View").SetValue(party, new AutonomousRealmRaid.View("test-trip", "Travel", null, false));
-                ((IDictionary)raid.GetType().GetField("Parties").GetValue(raid)).Add(Group, party);
+                ((IDictionary)raidState.GetType().GetField("Parties").GetValue(raidState)).Add(Group, party);
                 _membership = (IDictionary)manager.GetField("Membership", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
-                _membership.Add(Group, raid);
+                _membership.Add(Group, raidState);
             }
             public void Set(string field, object value) => Trip.GetType().GetField(field).SetValue(Trip, value);
             public T Get<T>(string field) => (T)Trip.GetType().GetField(field).GetValue(Trip);
@@ -95,12 +96,19 @@ namespace DOL.UnitTests
                 failure = (string)args[3];
                 return active ? args[2].GetType().GetProperty("Action").GetValue(args[2]).ToString() : null;
             }
-            public void RemoveEvent() => _membership.Remove(Group);
+            public void RemoveEvent() => _membership?.Remove(Group);
             public void Dispose()
             {
-                _membership.Remove(Group);
+                _membership?.Remove(Group);
                 _trips.GetType().GetMethod("Remove", new[] { typeof(Group) }).Invoke(_trips, new object[] { Group });
             }
+        }
+
+        [Test]
+        public void AGroupWithoutAnExpeditionUsesTheSharedTicket()
+        {
+            using var journey = new Journey(raid: false);
+            Assert.That(journey.Order(0, 1000, out _), Is.EqualTo("Board"));
         }
 
         [Test]
@@ -151,6 +159,19 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AShortPartyFinishesAfterItsOwnMembersBoard()
+        {
+            using var journey = new Journey(size: 3);
+            for (int i = 0; i < 3; i++)
+            {
+                journey.Board(i, 1000 + i * 1000);
+                journey.Riders[i].Position = journey.End;
+            }
+            Assert.That(journey.Order(0, 70000, out _), Is.Null);
+            Assert.That(journey.Get<bool>("Finished"), Is.True);
+        }
+
+        [Test]
         public void SevenArrivalsCannotReleaseThePartyBeforeTheLastNativeRideEnds()
         {
             using var journey = new Journey();
@@ -172,7 +193,6 @@ namespace DOL.UnitTests
         [TestCase("death")]
         [TestCase("roster")]
         [TestCase("region")]
-        [TestCase("event")]
         [TestCase("deadline")]
         public void CancelledJourneyNeverDismountsExistingRiders(string cause)
         {

@@ -8,7 +8,7 @@ using DOL.GS.Movement;
 
 namespace DOL.GS
 {
-    /// <summary>One real ticket leg shared by an expedition's ordinary eight-person party.</summary>
+    /// <summary>One real ticket leg shared by an autonomous group's party.</summary>
     internal static class RealmRaidStableTravel
     {
         internal enum Action { Walk, Wait, Board }
@@ -31,7 +31,7 @@ namespace DOL.GS
         public static bool TryStart(GameBot leader, AutonomousStableRoutePlanner.Choice choice, long now)
         {
             Group group = leader?.Group;
-            if (group == null || choice?.Ticket == null || AutonomousRealmRaid.GetView(group) == null ||
+            if (group == null || choice?.Ticket == null ||
                 choice.Master?.CurrentRegion != leader.CurrentRegion || choice.Route?.Next == null) return false;
             if (Trips.TryGetValue(group, out var previous))
                 lock (previous.Sync)
@@ -41,8 +41,9 @@ namespace DOL.GS
                 }
             var roster = group.GetMembersInTheGroup();
             GameBot[] members = roster.OfType<GameBot>().ToArray();
-            if (members.Length != 8 || roster.Count != 8 ||
-                members.Any(b => !b.IsAutonomousWorldBot || b.IsTemporaryGroupHelper || b.Level != 50 ||
+            if (!RealmRaidRecruitmentPolicy.CanShareTicket(members.Length, roster.Count) ||
+                members.Any(b => !b.IsAutonomousWorldBot || b.IsTemporaryGroupHelper || b.IsPlayerLedGroup ||
+                    GameRelic.IsPlayerCarryingRelic(b) || b.InCombat || b.IsAttacking ||
                     !b.IsAlive || b.CurrentRegion != leader.CurrentRegion || b.IsOnStableMasterRoute ||
                     AutonomousBotEconomy.GetMoney(b.DatabaseID) < Math.Max(0, choice.Ticket.Price))) return false;
             PathPoint last = choice.Route;
@@ -126,20 +127,19 @@ namespace DOL.GS
             order = null; failure = null;
             Group group = bot.Group;
             if (group == null || !Trips.TryGetValue(group, out var trip)) return false;
-            bool activeEvent = AutonomousRealmRaid.GetView(group) != null;
             lock (trip.Sync)
             {
                 if (trip.Finished) return false;
                 int index = Array.IndexOf(trip.Members, bot);
-                if (index < 0 || !activeEvent || now >= trip.Deadline || trip.Members.Any(b =>
+                if (index < 0 || now >= trip.Deadline || trip.Members.Any(b =>
                     b.Group != group || !b.IsAlive || b.ObjectState != GameObject.eObjectState.Active || b.CurrentRegionID != trip.Region))
                 {
                     trip.Finished = true; trip.RetryAfter = now + 120_000;
-                    failure = "Expedition ticket leg cancelled: roster, event or bounded travel deadline changed; existing riders finish their real ticket.";
+                    failure = "Group ticket leg cancelled: roster, group or bounded travel deadline changed; existing riders finish their real ticket.";
                     return false;
                 }
                 bool Near(GameBot member, Vector3 point, int radius) => Vector3.DistanceSquared(new(member.X, member.Y, member.Z), point) <= radius * radius;
-                if (trip.Boarded.All(b => b) && trip.Members.Select((b, i) => !b.IsOnStableMasterRoute &&
+                if (trip.Boarded.Take(trip.Members.Length).All(b => b) && trip.Members.Select((b, i) => !b.IsOnStableMasterRoute &&
                     (Near(b, trip.End, 250) || Near(b, trip.Arrival[i], 65))).All(arrived => arrived))
                 { trip.Finished = true; trip.RetryAfter = now + 20_000; return false; }
                 if (trip.Boarded[index])
@@ -148,7 +148,7 @@ namespace DOL.GS
                     // controller has confirmed arrival. No artificial dismount.
                     int arrivalRadius = Math.Max(500, (int)Vector3.Distance(trip.End, trip.Arrival[index]) + 100);
                     if (!Near(bot, trip.End, arrivalRadius))
-                    { trip.Finished = true; trip.RetryAfter = now + 120_000; failure = "Expedition rider did not arrive at its ticket endpoint; normal regroup/recovery retained."; return false; }
+                    { trip.Finished = true; trip.RetryAfter = now + 120_000; failure = "Group rider did not arrive at its ticket endpoint; normal regroup/recovery retained."; return false; }
                     order = new(Near(bot, trip.Arrival[index], 45) ? Action.Wait : Action.Walk, trip.Arrival[index], trip.Choice);
                     return true;
                 }
@@ -159,7 +159,7 @@ namespace DOL.GS
                     trip.BoardingStarted = true;
                     trip.Deadline = now + (long)(trip.Choice.RideSeconds * 1000) + 4 * 60_000;
                 }
-                int next = Array.FindIndex(trip.Boarded, b => !b);
+                int next = Array.FindIndex(trip.Boarded, 0, trip.Members.Length, b => !b);
                 bool turn = trip.BoardingStarted && next == index && now >= trip.NextBoard &&
                     trip.Members.All(b => !b.InCombat && !b.IsAttacking && (b.Brain is not BotBrain brain || !brain.HasAggro));
                 // Serializing only within each party still let thirty parties

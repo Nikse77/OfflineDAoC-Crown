@@ -5186,7 +5186,7 @@ namespace DOL.GS
                 {
                     _nextStableCheckTick = GameLoop.GameLoopTime + 120_000;
                     ResetRouteOrderState();
-                    Log.Warn($"REALM_RAID_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"{failure}\"");
+                    Log.Warn($"GROUP_STABLE_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"{failure}\"");
                 }
                 return false;
             }
@@ -5196,7 +5196,7 @@ namespace DOL.GS
                 {
                     RealmRaidStableTravel.Cancel(bot.Group);
                     _nextStableCheckTick = GameLoop.GameLoopTime + 120_000;
-                    Log.Warn($"REALM_RAID_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"No connected ticket formation approach\"");
+                    Log.Warn($"GROUP_STABLE_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"No connected ticket formation approach\"");
                     return false;
                 }
             }
@@ -5228,14 +5228,14 @@ namespace DOL.GS
                 if (!boarded)
                 {
                     _nextStableCheckTick = GameLoop.GameLoopTime + 120_000;
-                    Log.Warn($"REALM_RAID_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"Ticket could not be purchased or boarded\"");
+                    Log.Warn($"GROUP_STABLE_TRAVEL_CANCEL bot=\"{bot.Name}\" reason=\"Ticket could not be purchased or boarded\"");
                     return false;
                 }
             }
-            SetStatus(bot, "Expedition group transport", GoalText(),
+            SetStatus(bot, "Group stable transport", GoalText(),
                 order.Action == RealmRaidStableTravel.Action.Board ? "Boarding the party's real ticket route" :
                 order.Action == RealmRaidStableTravel.Action.Walk ? "Taking a spaced party transport position" :
-                "Waiting for all eight party members before continuing", _camp?.MonsterName ?? string.Empty, order.Choice.DestinationName);
+                "Waiting for all party members before continuing", _camp?.MonsterName ?? string.Empty, order.Choice.DestinationName);
             return true;
         }
 
@@ -5266,28 +5266,24 @@ namespace DOL.GS
                 _pendingStableChoice = null;
                 return false;
             }
-            // Town matchmaking may still use horses. Once formed, PvE parties
-            // walk the shared route instead of splitting onto individual rides.
-            if (_groupDirective?.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
-                !AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase) && !independentExpeditionTravel)
+            // Owner 2026-11-25: a formed group travels on one ticket. Only the leader chooses the route; the whole
+            // party gathers at the stablemaster, boards the same ticket and waits for everyone on arrival. The
+            // initial rendezvous may still use individual rides (the meetup code above).
+            if (_groupDirective?.IsDynamic == true &&
+                !AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase) &&
+                bot.CurrentZone?.IsDungeon != true && !independentExpeditionTravel)
             {
-                // Only an enrolled epic expedition may opt into coordinated
-                // party tickets. Ordinary PvE and RvR formations are unchanged.
-                if (_groupDirective.Leader == bot && AutonomousRealmRaid.GetView(bot.Group) is { Muster: false } &&
-                    bot.CurrentZone?.IsDungeon == false && GameLoop.GameLoopTime >= _nextStableCheckTick &&
-                    !IsStableSourceQuarantined(bot))
-                {
-                    _nextStableCheckTick = GameLoop.GameLoopTime + 30_000;
-                    var choice = AutonomousStableRoutePlanner.FindBest(bot, waypoint);
-                    if (RealmRaidStableTravel.TryStart(bot, choice, GameLoop.GameLoopTime))
-                        return HandleRealmRaidStableTravel(bot);
-                }
+                // A member never boards alone: the leader owns the shared ticket.
+                if (_groupDirective.Leader != bot)
+                    return false;
+                if (GameLoop.GameLoopTime < _nextStableCheckTick || IsStableSourceQuarantined(bot))
+                    return false;
+                _nextStableCheckTick = GameLoop.GameLoopTime + 30_000;
+                var choice = AutonomousStableRoutePlanner.FindBest(bot, waypoint);
+                if (RealmRaidStableTravel.TryStart(bot, choice, GameLoop.GameLoopTime))
+                    return HandleRealmRaidStableTravel(bot);
                 return false;
             }
-            // An assembled warband walks together, preserving mutual defense
-            // and speed-song range; rendezvous travelers may still ride alone.
-            if (_groupDirective?.IsDynamic == true && _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
-                !AutonomousBotGroupCoordinator.IsAssemblyPhase(_groupDirective.Phase)) return false;
             if (GameRelic.IsPlayerCarryingRelic(bot))
                 return false;
             if (bot.CurrentRegion == null)

@@ -23,5 +23,13 @@ namespace DOL.UnitTests
         [TestCase(true, true, ExpectedResult = false, TestName = "A departed and started raid takes no replacement")]
         public bool NoReplacementAfterDeparture(bool hubDeparted, bool started) =>
             RealmRaidRecruitmentPolicy.MayReplace(hubDeparted, started);
+
+        [TestCase(2, 2, ExpectedResult = true, TestName = "A pair shares one ticket")]
+        [TestCase(8, 8, ExpectedResult = true, TestName = "A full party shares one ticket")]
+        [TestCase(1, 1, ExpectedResult = false, TestName = "A solo bot does not take a group ticket")]
+        [TestCase(9, 9, ExpectedResult = false, TestName = "A party larger than eight does not take one ticket")]
+        [TestCase(3, 4, ExpectedResult = false, TestName = "A non-bot member keeps the group off the ticket")]
+        public bool OnlyWholePartiesOfTwoToEightShareATicket(int members, int roster) =>
+            RealmRaidRecruitmentPolicy.CanShareTicket(members, roster);
     }
 }
