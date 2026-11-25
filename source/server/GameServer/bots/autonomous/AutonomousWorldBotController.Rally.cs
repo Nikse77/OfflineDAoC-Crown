@@ -317,13 +317,10 @@ public sealed partial class AutonomousWorldBotController
             .FirstOrDefault(candidate => $"rvr-keep-{candidate.KeepID}" == order.TargetId);
         if (keep == null) return true;
         if (bot.Realm == order.Attacker && TryMarchWithArmy(bot, keep, order.TargetId)) return true;
-        // Owner 2026-11-25: defense and the third realm have no march leader; their group leader is the head. The members follow
-        // it like a patrol and the leader holds for them, instead of every member planning its own keep route.
-        if (bot.Realm != order.Attacker && _rvrDestination != null)
-        {
-            if (FollowGroupLeaderInBattle(bot, _rvrDestination, AutonomousRvrRally.CampRadius + 2500)) return true;
-            if (HoldGroupLeaderInBattle(bot, _rvrDestination)) return true;
-        }
+        // Owner 2026-11-25: defense and the third realm have no march leader; their group leader is the head. The keep approach
+        // passes through the single group-travel helper, which holds the leader and makes the members follow.
+        if (bot.Realm != order.Attacker && _rvrDestination != null &&
+            TryKeepGroupTravel(bot, _rvrDestination, AutonomousRvrRally.CampRadius + 2500)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
         if (bot.CurrentRegionID == keep.Region &&

@@ -32,5 +32,9 @@ namespace DOL.GS
                 return Decision.NotHandled;
             return isLeader ? Decision.LeaderMove : Decision.FollowLeader;
         }
+
+        /// <summary>The keep approach: an assault or defense keep. Patrol, roam and relic destinations keep their own point.</summary>
+        public static bool IsKeepDestination(string id) =>
+            id?.StartsWith("rvr-keep-", StringComparison.Ordinal) == true;
     }
 }

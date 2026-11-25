@@ -2826,10 +2826,14 @@ namespace DOL.GS
 
         private bool TravelRvrObjective(GameBot bot, CampDestination destination)
         {
-            // Owner 2026-11-25: a defending or third-realm group travels as one body even in battle; only the leader plans, the
-            // members follow. Attackers keep their own assault march above this.
-            if (FollowGroupLeaderInBattle(bot, destination, 3_500)) return true;
-            if (HoldGroupLeaderInBattle(bot, destination)) return true;
+            // Owner 2026-11-25: the keep approach uses the single group-travel helper. The other destinations keep the
+            // existing battle group logic until their own point of the plan.
+            if (AutonomousGroupTravelPolicy.IsKeepDestination(destination.Id))
+            {
+                if (TryKeepGroupTravel(bot, destination, 3_500)) return true;
+            }
+            else if (FollowGroupLeaderInBattle(bot, destination, 3_500)) return true;
+            else if (HoldGroupLeaderInBattle(bot, destination)) return true;
             if (TryFrontierTransport(bot, destination)) return true;
             if (bot.CurrentRegionID != destination.RegionId)
             {

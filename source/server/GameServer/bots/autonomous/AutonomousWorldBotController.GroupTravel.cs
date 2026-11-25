@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace DOL.GS
 {
     public sealed partial class AutonomousWorldBotController
@@ -26,6 +28,26 @@ namespace DOL.GS
                 default:
                     return false;
             }
+        }
+
+        /// <summary>
+        /// Owner 2026-11-25: the keep approach uses the single helper. A follower follows the leader until the leader is at the
+        /// keep and the follower is back within 600, then the caller gives it its post; the leader holds with the same 600/300 rule
+        /// and then walks its own keep road. The current arrival radius and final-post condition are kept.
+        /// </summary>
+        private bool TryKeepGroupTravel(GameBot bot, CampDestination destination, int arrivalRadius)
+        {
+            if (_groupDirective?.IsDynamic != true || destination == null ||
+                !AutonomousGroupTravelPolicy.IsKeepDestination(destination.Id) ||
+                GameRelic.IsPlayerCarryingRelic(bot) || AutonomousBotGroupCoordinator.IsAssembling(bot))
+                return false;
+            GameBot leader = _groupDirective.Leader;
+            bool finalPost = leader != null && leader != bot && leader.IsAlive &&
+                leader.CurrentRegionID == destination.RegionId &&
+                Vector2.Distance(new(leader.X, leader.Y), new(destination.X, destination.Y)) <= arrivalRadius &&
+                bot.GetDistanceTo(leader) <= AutonomousGroupPace.CompactTrailRadius;
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                destination.MonsterName, destination.Id, finalPost, null));
         }
     }
 }

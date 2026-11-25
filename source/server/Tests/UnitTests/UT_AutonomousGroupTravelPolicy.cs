@@ -26,5 +26,13 @@ namespace DOL.UnitTests
             bool atFinalPost, AutonomousGroupTravelPolicy.Decision expected) =>
             Assert.That(AutonomousGroupTravelPolicy.Decide(dynamicGroup, leaderAlive, isLeader, assembling, atFinalPost),
                 Is.EqualTo(expected));
+
+        [TestCase("rvr-keep-75", true, TestName = "a keep is the keep path")]
+        [TestCase("rvr-roam-75", false, TestName = "a keep roam is not the keep path")]
+        [TestCase("rvr-camp-patrol-200-214-6", false, TestName = "a patrol camp is not the keep path")]
+        [TestCase("relic-home", false, TestName = "a relic destination is not the keep path")]
+        [TestCase(null, false, TestName = "a missing destination is not the keep path")]
+        public void OnlyKeepDestinationsUseTheKeepPath(string id, bool expected) =>
+            Assert.That(AutonomousGroupTravelPolicy.IsKeepDestination(id), Is.EqualTo(expected));
     }
 }
