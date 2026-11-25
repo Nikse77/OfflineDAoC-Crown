@@ -5,17 +5,19 @@ namespace DOL.GS;
 /// rectangles (<see cref="AutonomousRvrAmbushAreas"/>), also in one it only crosses on its way to the rectangle it was given. Outside the
 /// rectangles it plays as before: stealth only on the approach to an enemy (BotRvrAmbush). A fight takes it out of stealth, as always;
 /// once the fight is over and it is still inside a rectangle it hides again as soon as the rules of Stealth allow it (nothing in its way,
-/// no enemy inside the circle where hiding is impossible, <see cref="CompanionStealth.MayHide"/>).
+/// no enemy inside the circle where hiding is impossible, <see cref="CompanionStealth.MayHide"/>). The pet rule covers a solo stealth class
+/// on an RvR or battleground task.
 /// Owner 2026-11-25: while it is hidden it keeps no pet (the Hunter's pet does not stealth and would give the ambush away); the pet is
 /// summoned again as soon as the attack breaks the stealth.
 /// </summary>
 public static class AutonomousAmbushStealth
 {
-    /// <summary>True for an autonomous RvR bot with no group, of a stealth class that goes alone, whatever its position.</summary>
+    /// <summary>True for an autonomous bot with no group, of a stealth class that goes alone, on an RvR or battleground task.</summary>
     public static bool IsAmbusher(GameBot bot) =>
         bot is { IsAutonomousWorldBot: true, IsAlive: true } && bot.Group == null && bot.CharacterClass != null &&
         AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID) &&
-        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR);
+        (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) ||
+         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground));
 
     /// <summary>
     /// True for an ambusher alive, on foot, standing in a rectangle. Not while it rides a stable-master horse (going into stealth gets a

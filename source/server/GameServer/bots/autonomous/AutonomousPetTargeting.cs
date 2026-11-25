@@ -35,24 +35,28 @@ namespace DOL.GS
         public static bool HarassesHealer(bool petIsIgnorable, bool victimIsHealer, bool victimIsGroupMember, bool withinRadius) =>
             petIsIgnorable && victimIsHealer && victimIsGroupMember && withinRadius;
 
-        /// <summary>A pet that is attacking a healer of the group within two thousand units of that healer.</summary>
+        /// <summary>A pet that is attacking a healer of the group within two thousand units of that healer. A controlled pet still counts:
+        /// it must not be attacked (rule 1/2), only left alone until the control ends.</summary>
         public static bool HarassesGroupHealer(GameLiving pet, Group group)
         {
-            if (group == null || !IsPlayerPet(pet) || pet.IsCrowdControlled)
+            if (group == null || !IsPlayerPet(pet))
                 return false;
-            if (pet.TargetObject is not GameLiving victim || !group.GetMembersInTheGroup().Contains(victim))
+            if (pet.TargetObject is not GameLiving victim || victim.CurrentRegionID != pet.CurrentRegionID ||
+                !group.GetMembersInTheGroup().Contains(victim))
                 return false;
             return HarassesHealer(true, IsHealer(victim), true, pet.GetDistanceTo(victim) <= 2_000);
         }
 
-        /// <summary>The nearest pet of the bot's group that is attacking one of its healers within two thousand units, or null.</summary>
+        /// <summary>The nearest pet of the bot's group that is attacking one of its healers within two thousand units, or null. A pet already
+        /// held by a control spell is not offered again.</summary>
         public static GameLiving PetHarassingHealer(GameBot bot)
         {
             Group group = bot?.Group;
             if (group == null)
                 return null;
             foreach (GameNPC candidate in bot.GetNPCsInRadius(2_000))
-                if (candidate.CurrentRegionID == bot.CurrentRegionID && HarassesGroupHealer(candidate, group))
+                if (candidate.CurrentRegionID == bot.CurrentRegionID && !candidate.IsCrowdControlled &&
+                    HarassesGroupHealer(candidate, group))
                     return candidate;
             return null;
         }
