@@ -70,8 +70,7 @@ level-50 stealth bot ran on its base specialization alone (34 to 38; one of the 
 With the bonuses counted its stealth is 36 to 42, which sets the radius at which a bot (or a player) sees it hidden: (level of the one looking
 minus its stealth) × 20 + 125, or × 50 + 250 with Detect Hidden (285 to 405, and 650 to 950, for a level 50 looking). A bot sees a hidden enemy
 at full range inside the 120 degrees ahead, at half the range in the rest of the circle, and at no range at all in the 25 degree blind arc
-behind it, whoever is looking: the bots through `BotRvrAmbush`, a player's own client through `GamePlayer.CanDetect`. Allies of the hidden one
-(its group, its realm's bots) still see it.
+behind it, whoever of the bots is looking (`BotRvrAmbush`; what a player's own client shows is left alone).
 
 ## How it was found
 
