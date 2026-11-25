@@ -4,5 +4,6 @@
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
 - [ ] Revisione scelta keep da assaltare
 - [ ] Revisione classi stealth
+- [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
 - [ ] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (anche in base ai bonus delle abilità, ora contati dal calcolatore)
 - [ ] /duel
