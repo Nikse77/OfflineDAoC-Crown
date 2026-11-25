@@ -1,3 +1,4 @@
+using System.Linq;
 using DOL.Database;
 using DOL.GS.Styles;
 
@@ -23,6 +24,48 @@ namespace DOL.GS
             StyleProcessor.CheckEnduranceCost(bot, Weapon(bot, style), style) &&
             bot.CheckStyleStun(style) &&
             StyleProcessor.CanUseStyle(lastAttack, bot, style, Weapon(bot, style));
+
+        /// <summary>A style whose proc is a stun (owner 2026-11-25: a melee stun on a pet that attacks a healer is allowed).</summary>
+        public static bool IsStunStyle(Style style) =>
+            style?.Procs.Any(proc => IsStunSpell(proc.Spell)) == true;
+
+        private static bool IsStunSpell(Spell spell) =>
+            spell?.SpellType is eSpellType.StyleStun or eSpellType.Stun;
+
+        /// <summary>A stun that already landed grants an immunity (StyleStun returns five times its duration); retrying is pointless.</summary>
+        public static bool StunImmune(GameLiving target) =>
+            target?.effectListComponent?.ContainsEffectForEffectType(eEffect.StunImmunity) == true ||
+            target?.effectListComponent?.ContainsEffectForEffectType(eEffect.NPCStunImmunity) == true;
+
+        /// <summary>
+        /// The best stun style this bot can use now on this target, or null. Positional and stealth openings are left to the normal
+        /// selector; a target already stunned or under stun immunity is not worth another hit.
+        /// </summary>
+        public static Style SelectStun(GameBot bot, AttackData lastAttack, GameLiving target)
+        {
+            if (bot?.Styles == null || target == null || AutonomousPetTargeting.IsControlled(target) || StunImmune(target))
+                return null;
+            Style best = null;
+            foreach (Style style in bot.Styles)
+            {
+                if (!IsStunStyle(style) || !UsableFor(bot, style, lastAttack, target)) continue;
+                if (Better(style, best)) best = style;
+            }
+            return best;
+        }
+
+        public static bool HasUsableStunStyle(GameBot bot, GameLiving target) =>
+            SelectStun(bot, bot?.attackComponent?.attackAction?.LastAttackData, target) != null;
+
+        public static bool UsableFor(GameBot bot, Style style, AttackData lastAttack, GameLiving target) =>
+            target != null && IsEligible(style) && style.Level <= bot.Level &&
+            MatchesWeapon(style, bot.ActiveWeapon, bot.Inventory.GetItem(eInventorySlot.LeftHandWeapon), bot.ActiveWeaponSlot) &&
+            StyleProcessor.CheckEnduranceCost(bot, Weapon(bot, style), style) &&
+            !HasStunEffect(style, target) &&
+            StyleProcessor.CanUseStyle(lastAttack, bot, style, Weapon(bot, style));
+
+        private static bool HasStunEffect(Style style, GameLiving target) =>
+            style.Procs.Any(proc => IsStunSpell(proc.Spell) && target.HasEffect(proc.Spell));
 
         public static bool MatchesWeapon(Style style, DbInventoryItem primary, DbInventoryItem left, eActiveWeaponSlot slot)
         {

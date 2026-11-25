@@ -3511,12 +3511,16 @@ namespace DOL.AI.Brain
             // protecting a group member. Generic aggro may still contain the
             // previous pull and used to make archers/casters repeatedly switch
             // away from the fight their pet had already started.
-            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget();
-            // Owner 2026-11-25: every pet is ignored in favour of any player or bot (rule 1); the explicit order of a player is the only
-            // exception, so a forced target is never swapped.
-            if (forcedTarget == null)
+            // Owner 2026-11-25: a pet on a healer of the group is the one pet a member may take, and only to stun it (MeleePetToControl
+            // returns it for a few seconds); every other pet is ignored in favour of any player or bot (rule 1).
+            GameLiving meleePet = MeleePetToControl();
+            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateNextAttackTarget();
+            // The explicit order of a player is the only exception to the pet rule, so a forced target is never swapped; the pet being
+            // stunned is kept even when a player is near, or the stun would never land.
+            if (forcedTarget == null && picked != meleePet)
                 picked = PreferPlayerOverPet(picked);
-            Body.TargetObject = HoldTargetBriefly(previousAttackTarget, picked, forcedTarget == null && protectionTarget != null);
+            Body.TargetObject = HoldTargetBriefly(previousAttackTarget, picked,
+                forcedTarget == null && (protectionTarget != null || picked == meleePet));
             RedirectPetFromControlledTarget(Body.TargetObject as GameLiving);
             MaintainTankPeel();
             // A tethered boss outside its tether is immune: stop hitting it and lead it home (AutonomousTetherReset).
@@ -4053,6 +4057,13 @@ namespace DOL.AI.Brain
                 _retargetReadyAt = 0;
                 return chosen;
             }
+            // Owner 2026-11-25: the pet on a healer is not held as a stale target; the bot leaves it at once, stun or not.
+            if (AutonomousPetTargeting.HarassesGroupHealer(old, BotBody?.Group))
+            {
+                _retargetCandidate = null;
+                _retargetReadyAt = 0;
+                return chosen;
+            }
 
             long now = GameLoop.GameLoopTime;
             if (_retargetCandidate != chosen)
@@ -4085,8 +4096,34 @@ namespace DOL.AI.Brain
 
         private void QueueUsableMeleeStyle()
         {
+            // Owner 2026-11-25: a pet on a healer is never hit with an ordinary melee style; only the stun style below, while
+            // MeleePetToControl holds it (an explicit player order still wins).
+            if (Body.TargetObject is GameLiving petTarget && _meleePetControlTarget != petTarget &&
+                AutonomousPetTargeting.HarassesGroupHealer(petTarget, BotBody?.Group) &&
+                CompanionEngagementMode.ForcedAssistTarget(Body) != petTarget && CurrentForcedTarget() != petTarget)
+            {
+                Body.StopAttack();
+                Body.styleComponent.NextCombatStyle = null;
+                Body.TargetObject = null;
+                return;
+            }
             if (Body.styleComponent.NextCombatStyle != null || Body.ActiveWeapon == null)
                 return;
+            // Owner 2026-11-25: on the pet that attacks a healer only the stun style is worth a swing; after the stun (or after two
+            // swings) the bot leaves the pet, it does not fall back to a damage style.
+            if (_meleePetControlTarget != null && Body.TargetObject == _meleePetControlTarget)
+            {
+                Style stun = BotMeleeStylePolicy.SelectStun(BotBody,
+                    Body.attackComponent.attackAction.LastAttackData, _meleePetControlTarget);
+                if (stun == null || _meleePetControlSwings >= 2)
+                {
+                    FinishMeleePetControl();
+                    return;
+                }
+                _meleePetControlSwings++;
+                Body.styleComponent.NextCombatStyle = stun;
+                return;
+            }
             Body.styleComponent.NextCombatStyle = BotMeleeStylePolicy.Select(BotBody,
                 Body.attackComponent.attackAction.LastAttackData, false);
         }
@@ -4448,6 +4485,12 @@ namespace DOL.AI.Brain
             else if (!casted && type == eCheckSpellType.Offensive)
             {
                 if (TryPvpCrowdControl()) return true;
+                // The pet on a healer is controlled (spell above, melee stun in the attack branch), never damaged: no offensive
+                // spell is cast on it, whichever member the bot is. An explicit player order to a companion still wins.
+                if (Body.TargetObject is GameLiving petTarget &&
+                    AutonomousPetTargeting.HarassesGroupHealer(petTarget, Body.Group) &&
+                    CompanionEngagementMode.ForcedAssistTarget(Body) != petTarget && CurrentForcedTarget() != petTarget)
+                    return false;
                 if (TryBardPveAddMez()) return true;
                 if (TryPveAddControl()) return true;
                 if (TryGroupCelerity()) return true;

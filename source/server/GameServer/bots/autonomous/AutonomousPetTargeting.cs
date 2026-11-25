@@ -12,7 +12,8 @@ namespace DOL.GS
     /// Owner 2026-11-25: every pet with an owner is a player's or a bot's pet, so it is only met in PvP (a monster has no pet); the rule
     /// applies in every zone. All pets are ignored - a player or a bot is always chosen first, and a pet is attacked only when none is left -
     /// except the necromancer's servant, which is its owner's body and is targeted like a bot of another realm. A pet that attacks a healer of
-    /// the group is controlled (mez, root, stun) by a member that can, never attacked (rule 2, owner 2026-11-25).
+    /// the group is controlled (mez, root, stun, or a melee stun style that leaves the pet at once) by a member that can, never attacked
+    /// (rule 2, owner 2026-11-25).
     /// </summary>
     public static class AutonomousPetTargeting
     {
@@ -30,6 +31,17 @@ namespace DOL.GS
             GameBot bot => bot.CharacterClass != null && BotPartyRoles.IsHealingClass((eCharacterClass)bot.CharacterClass.ID),
             _ => false,
         };
+
+        /// <summary>Stunned, mesmerized or rooted: a control already holds the pet, so no second one is needed (or allowed to hit it).</summary>
+        public static bool IsControlled(GameLiving pet)
+        {
+            if (pet == null)
+                return false;
+            if (pet.IsCrowdControlled)
+                return true;
+            return EffectListService.GetEffectOnTarget(pet, eEffect.MovementSpeedDebuff) is ECSGameSpellEffect root &&
+                root.SpellHandler?.Spell is { Value: >= 99 };
+        }
 
         /// <summary>Pure rule of rule 2: an ignorable pet, its victim a healer of the group, near enough to be controlled. </summary>
         public static bool HarassesHealer(bool petIsIgnorable, bool victimIsHealer, bool victimIsGroupMember, bool withinRadius) =>
@@ -55,10 +67,29 @@ namespace DOL.GS
             if (group == null)
                 return null;
             foreach (GameNPC candidate in bot.GetNPCsInRadius(2_000))
-                if (candidate.CurrentRegionID == bot.CurrentRegionID && !candidate.IsCrowdControlled &&
+                if (candidate.CurrentRegionID == bot.CurrentRegionID && !IsControlled(candidate) &&
                     HarassesGroupHealer(candidate, group))
                     return candidate;
             return null;
+        }
+
+        /// <summary>Rule 2: another living member of the group near enough to hold this pet, with a control spell or a melee stun style.</summary>
+        public static bool AnotherMemberCanControl(GameBot bot, GameLiving pet)
+        {
+            Group group = bot?.Group;
+            if (group == null || pet == null)
+                return false;
+            foreach (GameLiving member in group.GetMembersInTheGroup())
+            {
+                if (member == bot || !member.IsAlive || member is not GameBot other ||
+                    CompanionEngagementMode.ForcedAssistTarget(other) != null)
+                    continue;
+                int distance = member.GetDistanceTo(pet);
+                if ((other.CanCastCrowdControlSpells && distance <= 1_800) ||
+                    (distance <= 1_500 && BotMeleeStylePolicy.HasUsableStunStyle(other, pet)))
+                    return true;
+            }
+            return false;
         }
 
         /// <summary>

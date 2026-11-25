@@ -47,7 +47,8 @@ namespace DOL.AI.Brain
         private void PerformStationSupport()
         {
             GameLiving meleeAttacker = MeleeAttackerOfSupport();
-            if (meleeAttacker == null)
+            if (meleeAttacker == null ||
+                AutonomousPetTargeting.IsPlayerPet(meleeAttacker) && _meleePetControlTarget != meleeAttacker)
                 Body.StopAttack();
             if (!UsesDefensiveOnlyPet) Body.ControlledBrain?.Disengage();
 
@@ -59,14 +60,24 @@ namespace DOL.AI.Brain
                 bool healed;
                 try { healed = CheckHeals(); }
                 finally { _healsInstantOnly = false; }
-                if (!BotHealerStation.DrawsWeapon(true, healed))
+                // Owner 2026-11-25 (rule 2): a player's or bot's pet that hits the healer is controlled or ignored, never traded
+                // blows with; only the necromancer's servant (not a pet) is answered with the weapon like any other attacker.
+                if (AutonomousPetTargeting.IsPlayerPet(meleeAttacker))
+                {
+                    if (TryPvpCrowdControl() || TryStartMeleePetControl())
+                        return;
+                }
+                else
+                {
+                    if (!BotHealerStation.DrawsWeapon(true, healed))
+                        return;
+                    StopWalkingToStation();
+                    Body.TargetObject = meleeAttacker;
+                    SwitchToUsableMeleeWeapon();
+                    if (!Body.attackComponent.AttackState)
+                        Body.StartAttack(meleeAttacker);
                     return;
-                StopWalkingToStation();
-                Body.TargetObject = meleeAttacker;
-                SwitchToUsableMeleeWeapon();
-                if (!Body.attackComponent.AttackState)
-                    Body.StartAttack(meleeAttacker);
-                return;
+                }
             }
 
             // Owner 2026-11-17: a heal needs the healer standing (a step interrupts the cast): it stops its walk to the station first,
