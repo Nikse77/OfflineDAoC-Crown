@@ -60,9 +60,9 @@ the wall ends above come from the navmesh.
 The ambush rectangles of the stealth classes that play on their own (owner 2026-11-25; code: `AutonomousRvrAmbushAreas`). One rectangle per
 wall: as long as the wall, **4,000 units to each side of it**, centred on the gate and turned along the wall, so the wall cuts it in two halves
 (the enemy entry area and the open frontier). The six rectangles are the patrol zones of those bots: each is given one, the one with the
-fewest bots of its realm among the four that close another realm's entry area (for the moment the two of its own realm are left out,
-`AutonomousRvrAmbushAreas.ExcludeOwnRealm`); it patrols random walkable points of it (both halves) and is in stealth whenever it is inside
-any of the six.
+fewest bots of its realm among the four that are not in its own realm's frontier (for the moment: Albion not Hadrian's Wall, Midgard not
+Odin's Gate, Hibernia not Emain Macha; `AutonomousRvrAmbushAreas.ExcludeOwnFrontier`); it patrols random walkable points of it (both
+halves) and is in stealth whenever it is inside any of the six.
 
 ## How it was found
 

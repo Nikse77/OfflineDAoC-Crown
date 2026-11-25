@@ -27,19 +27,17 @@ public static class AutonomousRvrAmbushAreas
     private const long AssignmentMemoryMilliseconds = 4 * 60 * 60_000;
 
     /// <summary>
-    /// Owner 2026-11-25, "per il momento": a bot is not given the rectangles of its own realm, the walls that close the entry area of its own
-    /// portal keeps, only the four that close another realm's. Set to false to give a bot any of the six.
+    /// Owner 2026-11-25, "per il momento": a bot is not given the rectangles in its own realm's frontier (Albion not Hadrian's Wall, Midgard
+    /// not Odin's Gate, Hibernia not Emain Macha), only the four in the other two. Set to false to give a bot any of the six.
     /// </summary>
-    public const bool ExcludeOwnRealm = true;
+    public const bool ExcludeOwnFrontier = true;
 
     /// <summary>
-    /// One rectangle. <paramref name="EntryRealm"/> is the realm whose portal keep the wall closes, <paramref name="Gate"/> the middle of the
-    /// wall's gate, <paramref name="AxisDegrees"/> the direction of the wall in the map's X,Y plane, <paramref name="OutwardSign"/> which way
-    /// along the wall's normal leads away from the entry area (to the open frontier), <paramref name="WallLength"/> the length of the wall,
-    /// which is the length of the rectangle.
+    /// One rectangle. <paramref name="Gate"/> is the middle of the wall's gate, <paramref name="AxisDegrees"/> the direction of the wall in
+    /// the map's X,Y plane, <paramref name="OutwardSign"/> which way along the wall's normal leads away from the entry area (to the open
+    /// frontier), <paramref name="WallLength"/> the length of the wall, which is the length of the rectangle.
     /// </summary>
-    public sealed record Area(int Index, string Name, eRealm EntryRealm, ushort Region, ushort Zone, Vector3 Gate, int AxisDegrees, int OutwardSign,
-        float WallLength)
+    public sealed record Area(int Index, string Name, ushort Region, ushort Zone, Vector3 Gate, int AxisDegrees, int OutwardSign, float WallLength)
     {
         /// <summary>The zone number under which the rectangle's patrol points are stored.</summary>
         public ushort PointsZone => (ushort)(PointsZoneBase + Index);
@@ -86,12 +84,12 @@ public static class AutonomousRvrAmbushAreas
     /// </summary>
     public static readonly Area[] All =
     [
-        new(0, "Emain Macha, Midgard entry", eRealm.Midgard, 200, 214, new(448810, 298626, 4256), 90, 1, 5395),
-        new(1, "Emain Macha, Albion entry", eRealm.Albion, 200, 214, new(448817, 340604, 3456), 90, 1, 5424),
-        new(2, "Odin's Gate, Hibernia entry", eRealm.Hibernia, 100, 115, new(623459, 584608, 5464), 110, -1, 5433),
-        new(3, "Odin's Gate, Albion entry", eRealm.Albion, 100, 115, new(622052, 626564, 5027), 89, -1, 5442),
-        new(4, "Hadrian's Wall, Hibernia entry", eRealm.Hibernia, 1, 15, new(610032, 319468, 3872), 0, 1, 5046),
-        new(5, "Hadrian's Wall, Midgard entry", eRealm.Midgard, 1, 15, new(652209, 320672, 4312), 25, 1, 5508),
+        new(0, "Emain Macha, Midgard entry", 200, 214, new(448810, 298626, 4256), 90, 1, 5395),
+        new(1, "Emain Macha, Albion entry", 200, 214, new(448817, 340604, 3456), 90, 1, 5424),
+        new(2, "Odin's Gate, Hibernia entry", 100, 115, new(623459, 584608, 5464), 110, -1, 5433),
+        new(3, "Odin's Gate, Albion entry", 100, 115, new(622052, 626564, 5027), 89, -1, 5442),
+        new(4, "Hadrian's Wall, Hibernia entry", 1, 15, new(610032, 319468, 3872), 0, 1, 5046),
+        new(5, "Hadrian's Wall, Midgard entry", 1, 15, new(652209, 320672, 4312), 25, 1, 5508),
     ];
 
     /// <summary>The rectangle that holds this point, or null.</summary>
@@ -135,9 +133,12 @@ public static class AutonomousRvrAmbushAreas
     private static readonly object Sync = new();
     private static readonly Dictionary<long, Assignment> Assigned = new();
 
-    /// <summary>The rectangles a bot of this realm may be given: all six, or (<see cref="ExcludeOwnRealm"/>) the four of other realms.</summary>
+    /// <summary>
+    /// The rectangles a bot of this realm may be given: all six, or (<see cref="ExcludeOwnFrontier"/>) the four that are not in the region of
+    /// its own realm's frontier (<see cref="RealmRaidNeutralEvents.HomeRegion"/>: Albion 1, Midgard 100, Hibernia 200).
+    /// </summary>
     public static IEnumerable<Area> AllowedFor(eRealm realm) =>
-        All.Where(area => !(ExcludeOwnRealm && area.EntryRealm == realm));
+        All.Where(area => !(ExcludeOwnFrontier && area.Region == RealmRaidNeutralEvents.HomeRegion(realm)));
 
     /// <summary>
     /// The rectangle of a bot on its own: the one it already has, or, for a new one, the rectangle, among those <see cref="AllowedFor"/> its
