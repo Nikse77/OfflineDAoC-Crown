@@ -670,7 +670,7 @@ public static partial class AutonomousRvrEventLayer
 
     /// <summary>
     /// Owner 2026-10-31 (step 3 of the RvR plan): a force patrols the zone it was given (Emain Macha, Odin's Gate or Hadrian's Wall,
-    /// at most three groups of a realm per zone, AutonomousRvrRoamZones.PatrolZoneFor: the portal-keep zones first,
+    /// at most three groups of a realm per zone, a bot on its own not counted, AutonomousRvrRoamZones.PatrolZoneFor: the portal-keep zones first,
     /// then the zones that border them, then the other frontier zones). Owner 2026-11-08: a force without a zone has no patrol and stays
     /// free for sieges, defenses and the other RvR work.
     /// </summary>
