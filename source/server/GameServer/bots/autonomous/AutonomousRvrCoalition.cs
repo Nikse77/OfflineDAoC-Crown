@@ -47,13 +47,19 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Siege rework phase 3: the id of the bot that leads the march. It is the leader of the coalition's first group (the
-        /// organizer) that has one among the candidates, else of the next group in joining order; null when no group has its
-        /// leader among them, and the caller falls back to the main-body election.
+        /// Siege rework phase 3: the id of the bot that leads the march. The successor of the fallen march leader's own group
+        /// goes first (owner 2026-11-25); then the leader of the coalition's first group (the organizer) that has one among the
+        /// candidates, else of the next group in joining order; null when no group has a living leader among them.
         /// </summary>
-        public static long? PickMarchLeader(IEnumerable<string> order, IEnumerable<(string Force, long BotId, bool IsGroupLeader)> candidates)
+        public static long? PickMarchLeader(IEnumerable<string> order,
+            IEnumerable<(string Force, long BotId, bool IsGroupLeader)> candidates, string successorForce = null)
         {
             var leaders = candidates.Where(candidate => candidate.IsGroupLeader).ToArray();
+            // The group that lost its leader keeps the march, through the successor the coordinator promoted.
+            if (!string.IsNullOrEmpty(successorForce))
+                foreach (var successor in leaders)
+                    if (string.Equals(successor.Force, successorForce, StringComparison.Ordinal))
+                        return successor.BotId;
             foreach (string force in order)
                 foreach (var leader in leaders)
                     if (string.Equals(leader.Force, force, StringComparison.Ordinal))

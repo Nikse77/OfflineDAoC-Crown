@@ -112,6 +112,9 @@ public static partial class AutonomousRvrEventLayer
         // The marching column: one leader walks the route, the mustered army keeps with it (run 17: armies that
         // walked 50,000+ units one by one lost half their strength to roaming enemies before the siege camp).
         public GameBot MarchLeader;
+        // Owner 2026-11-25: the force whose group successor must take the march when the leader falls; cleared once
+        // the successor is elected or the group has no live army member left.
+        public string SuccessorForce;
         // The leader reports each turn it actually leads (TryMarchWithArmy); a leader held by something else (its
         // group's rendezvous, resting, shopping) is replaced, and set aside for a while.
         public long MarchLeaderSinceTick, MarchLeaderHeartbeatTick;
@@ -1053,6 +1056,46 @@ public static partial class AutonomousRvrEventLayer
         return objectiveName;
     }
 
+    /// <summary>
+    /// Owner 2026-11-25: the fallen march leader's group keeps the march through the successor the coordinator promotes.
+    /// The election can run before that promotion; this check hands the march to the successor as soon as it appears, and
+    /// forgets the claim when the group has no live army member left.
+    /// </summary>
+    private static void PromotePendingMarchSuccessor(ActiveEvent active, long nowTick)
+    {
+        if (string.IsNullOrEmpty(active.SuccessorForce))
+            return;
+        GameBot successor = null;
+        bool forceAlive = false;
+        foreach (var (force, _, bot, _) in active.Mustered.Values)
+        {
+            if (!string.Equals(force, active.SuccessorForce, StringComparison.Ordinal) || !IsLiveArmyMember(active, bot) ||
+                active.StaleLeaders.ContainsKey(bot.DatabaseID))
+                continue;
+            forceAlive = true;
+            if (bot.Group?.LivingLeader == bot)
+            {
+                successor = bot;
+                break;
+            }
+        }
+        if (successor != null)
+        {
+            if (active.MarchLeader != successor)
+            {
+                var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+                if (log.IsInfoEnabled) log.Info($"RVR_MARCH_LEADER_SUCCEEDED target={active.TargetId} " +
+                    $"from=\"{active.MarchLeader?.Name}\" to=\"{successor.Name}\" successorForce={active.SuccessorForce} pending=true");
+                active.MarchLeader = successor;
+                active.MarchLeaderSinceTick = nowTick;
+            }
+            active.SuccessorForce = null;
+            return;
+        }
+        if (!forceAlive)
+            active.SuccessorForce = null;
+    }
+
     public static GameBot MarchLeader(string targetId)
     {
         lock (Sync)
@@ -1060,6 +1103,7 @@ public static partial class AutonomousRvrEventLayer
             if (!Events.TryGetValue(targetId, out var active) || active.BattleStarted || !active.Marching || active.Mustered.Count == 0)
                 return null;
             long now = GameLoop.GameLoopTime;
+            PromotePendingMarchSuccessor(active, now);
             if (IsLiveArmyMember(active, active.MarchLeader))
             {
                 // Run 2026-10-13: the relic army for Castle Excalibur waited 45 minutes at Hadrian's Wall
@@ -1083,51 +1127,44 @@ public static partial class AutonomousRvrEventLayer
             // replaced one every 30 seconds for an hour. Prefer a marcher that is actually taking march turns.
             GameBot[] candidates = active.Mustered.Values.Select(entry => entry.Bot)
                 .Where(bot => IsLiveArmyMember(active, bot) && !active.StaleLeaders.ContainsKey(bot.DatabaseID)).ToArray();
-            // Run 28 (2026-10-20): the next leader was the marcher with the lowest id, wherever it stood. A straggler 64,000
-            // units behind the head of Dun Dagda's column became leader, the front walked back to it, and the siege opened
-            // with 62 of 170 at the keep. The leader is now the marcher with most of the army around it (the main body),
-            // then the one nearest the target.
-            GameBot[] turning = candidates
-                .Where(bot => active.MarchTurns.TryGetValue(bot.DatabaseID, out long turn) && now - turn < MarchLeaderSilenceMilliseconds)
-                .ToArray();
-            // Siege rework phase 3: the march is led by the leader of the coalition's organizing group (else of the next
-            // group in joining order); the main-body election only decides when no group leader can lead.
+            // Owner 2026-11-25: the fallen march leader's own group keeps the march through the successor the coordinator
+            // promoted. The coalition order decides only when that group has no living leader; with no living group leader
+            // at all the army has no head, and a plain member is never elected (the event ends as a failed rally or a
+            // defended siege).
+            string successorForce = active.SuccessorForce;
+            if (string.IsNullOrEmpty(successorForce) && active.MarchLeader is { IsAlive: false })
+            {
+                successorForce = active.MarchLeader.TempProperties.GetProperty<string>("RvrEventForce");
+                if (active.Mustered.TryGetValue(active.MarchLeader.DatabaseID, out var lostEntry))
+                    successorForce = lostEntry.Force;
+                if (!string.IsNullOrEmpty(successorForce))
+                    active.SuccessorForce = successorForce;
+            }
             long? coalitionLeader = AutonomousRvrCoalition.PickMarchLeader(active.Coalition.Groups,
                 active.Mustered.Values.Where(entry => candidates.Contains(entry.Bot))
-                    .Select(entry => (entry.Force, entry.Bot.DatabaseID, entry.Bot.Group?.LivingLeader == entry.Bot)));
+                    .Select(entry => (entry.Force, entry.Bot.DatabaseID, entry.Bot.Group?.LivingLeader == entry.Bot)),
+                successorForce);
+            GameBot previous = active.MarchLeader;
             active.MarchLeader = coalitionLeader is long leaderId
                 ? candidates.First(bot => bot.DatabaseID == leaderId)
-                : MainBodyLeader(turning.Length > 0 ? turning : candidates, active.Target);
+                : null;
+            // The fallback leader from another group is temporary: SuccessorForce stays set until the lost group's successor
+            // appears or the group has no live member left.
+            if (active.MarchLeader != null && !string.IsNullOrEmpty(successorForce) &&
+                active.Mustered.TryGetValue(active.MarchLeader.DatabaseID, out var electedEntry) &&
+                string.Equals(electedEntry.Force, successorForce, StringComparison.Ordinal))
+                active.SuccessorForce = null;
             active.MarchLeaderSinceTick = now;
+            if (active.MarchLeader != previous)
+            {
+                var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+                if (log.IsInfoEnabled) log.Info($"RVR_MARCH_LEADER_SUCCEEDED target={targetId} from=\"{previous?.Name}\" " +
+                    $"to=\"{active.MarchLeader?.Name}\" successorForce={successorForce ?? "none"} " +
+                    $"groupLeader={active.MarchLeader != null && active.MarchLeader.Group?.LivingLeader == active.MarchLeader}");
+            }
             return active.MarchLeader;
         }
     }
-
-    /// <summary>The marcher with the most of the column within <see cref="MainBodyRadius"/>, then the one nearest the target.</summary>
-    public static GameBot MainBodyLeader(GameBot[] marchers, LiveObjective target)
-    {
-        GameBot best = null;
-        int bestNear = -1;
-        long bestDistance = long.MaxValue;
-        foreach (GameBot bot in marchers)
-        {
-            int near = 0;
-            foreach (GameBot other in marchers)
-                if (other != bot && other.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(other, MainBodyRadius))
-                    near++;
-            long dx = bot.X - (target?.X ?? bot.X), dy = bot.Y - (target?.Y ?? bot.Y);
-            long distance = bot.CurrentRegionID == (target?.RegionId ?? bot.CurrentRegionID) ? dx * dx + dy * dy : long.MaxValue / 2;
-            if (near > bestNear || near == bestNear && (distance < bestDistance || distance == bestDistance && bot.DatabaseID < best.DatabaseID))
-            {
-                best = bot;
-                bestNear = near;
-                bestDistance = distance;
-            }
-        }
-        return best;
-    }
-
-    public const int MainBodyRadius = 2_500;
 
     public const long MarchLeaderSilenceMilliseconds = 30_000;
     /// <summary>How long the organizing group's leader may go without a leading turn before the army replaces it.</summary>

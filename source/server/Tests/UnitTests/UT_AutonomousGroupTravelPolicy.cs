@@ -31,6 +31,23 @@ namespace DOL.UnitTests
             Assert.That(AutonomousGroupTravelPolicy.Decide(dynamicGroup, leaderAlive, isLeader, assembling, atFinalPost),
                 Is.EqualTo(expected));
 
+        [TestCase(true, true, true, false, false, AutonomousGroupTravelPolicy.Decision.LeaderMove,
+            TestName = "the march leader holds even when the directive still names a corpse")]
+        [TestCase(true, false, true, false, false, AutonomousGroupTravelPolicy.Decision.NotHandled,
+            TestName = "a plain member is never turned into the march leader")]
+        [TestCase(false, true, true, false, false, AutonomousGroupTravelPolicy.Decision.NotHandled,
+            TestName = "a group that is not dynamic has no march leader")]
+        [TestCase(true, true, false, false, false, AutonomousGroupTravelPolicy.Decision.NotHandled,
+            TestName = "a dead group leader does not hold")]
+        [TestCase(true, true, true, true, false, AutonomousGroupTravelPolicy.Decision.NotHandled,
+            TestName = "the march leader leaves the initial rendezvous to the caller")]
+        [TestCase(true, true, true, false, true, AutonomousGroupTravelPolicy.Decision.NotHandled,
+            TestName = "the march leader leaves the final post to the caller")]
+        public void TheMarchLeaderOnlyHoldsItsOwnGroup(bool dynamicGroup, bool groupLeader, bool leaderAlive,
+            bool assembling, bool atFinalPost, AutonomousGroupTravelPolicy.Decision expected) =>
+            Assert.That(AutonomousGroupTravelPolicy.DecideLeaderOnly(dynamicGroup, groupLeader, leaderAlive, assembling,
+                atFinalPost), Is.EqualTo(expected));
+
         [TestCase("rvr-keep-75", true, TestName = "a keep is the keep path")]
         [TestCase("rvr-roam-75", false, TestName = "a keep roam is not the keep path")]
         [TestCase("rvr-camp-patrol-200-214-6", false, TestName = "a patrol camp is not the keep path")]

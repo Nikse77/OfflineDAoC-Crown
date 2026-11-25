@@ -41,6 +41,18 @@ namespace DOL.GS
             return Decision.LeaderMove;
         }
 
+        /// <summary>
+        /// Owner 2026-11-25: the attack march's own hold. The party's living leader is authoritative even when the directive
+        /// still names a dead or replaced leader; a plain member is never turned into the leader here.
+        /// </summary>
+        public static Decision DecideLeaderOnly(bool dynamicGroup, bool groupLeader, bool leaderAlive, bool assembling,
+            bool atFinalPost)
+        {
+            if (!dynamicGroup || !groupLeader || !leaderAlive || assembling || atFinalPost)
+                return Decision.NotHandled;
+            return Decision.LeaderMove;
+        }
+
         /// <summary>The keep approach: an assault or defense keep. Patrol, roam and relic destinations keep their own point.</summary>
         public static bool IsKeepDestination(string id) =>
             id?.StartsWith("rvr-keep-", StringComparison.Ordinal) == true;

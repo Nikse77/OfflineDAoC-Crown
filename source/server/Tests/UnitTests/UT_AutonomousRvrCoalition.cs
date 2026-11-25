@@ -63,9 +63,23 @@ namespace DOL.GS.Tests
             Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, all), Is.EqualTo(2));
             // the organizing group's leader is gone: the first group that aggregated leads
             Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, all.Where(c => c.Item2 != 2)), Is.EqualTo(3));
-            // no group leader among the candidates: the caller falls back to the main-body election
+            // no group leader among the candidates: nobody leads the march
             Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, new (string, long, bool)[] { ("a", 1, false) }), Is.Null);
             Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, new (string, long, bool)[] { ("zzz", 9, true) }), Is.Null);
+        }
+
+        [Test]
+        public void TheFallenMarchLeadersGroupSuccessorLeadsFirst()
+        {
+            var order = new[] { "a", "b", "c" };
+            var all = new (string, long, bool)[] { ("a", 1, false), ("a", 2, true), ("b", 3, true), ("c", 4, true) };
+            // The successor of the group that lost the march leader leads even when another group is earlier in the order.
+            Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, all, successorForce: "b"), Is.EqualTo(3));
+            // That group is gone: the coalition order decides.
+            Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, all.Where(c => c.Item2 != 3), successorForce: "b"),
+                Is.EqualTo(2));
+            // An unknown successor force changes nothing.
+            Assert.That(AutonomousRvrCoalition.PickMarchLeader(order, all, successorForce: "zzz"), Is.EqualTo(2));
         }
 
         [Test]

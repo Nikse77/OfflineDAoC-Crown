@@ -10,15 +10,18 @@ namespace DOL.GS
         /// rendezvous (PvE and RvR alike) and the final post are left to the caller, which is the only one that knows when the
         /// travel is over.
         /// </summary>
-        private bool TryGroupTravel(GameBot bot, AutonomousGroupTravelPolicy.Context context)
+        private bool TryGroupTravel(GameBot bot, AutonomousGroupTravelPolicy.Context context, bool leaderOnly = false)
         {
             if (bot == null || context == null)
                 return false;
             GameBot leader = _groupDirective?.Leader;
-            AutonomousGroupTravelPolicy.Decision decision = AutonomousGroupTravelPolicy.Decide(
-                _groupDirective?.IsDynamic == true, leader?.IsAlive == true, leader == bot,
-                AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot),
-                context.AtFinalPost);
+            bool assembling = AutonomousBotGroupCoordinator.IsAssembling(bot) ||
+                              AutonomousBotGroupCoordinator.IsInitialMeetup(bot);
+            AutonomousGroupTravelPolicy.Decision decision = leaderOnly
+                ? AutonomousGroupTravelPolicy.DecideLeaderOnly(_groupDirective?.IsDynamic == true,
+                    bot.Group?.LivingLeader == bot, bot.IsAlive, assembling, context.AtFinalPost)
+                : AutonomousGroupTravelPolicy.Decide(_groupDirective?.IsDynamic == true, leader?.IsAlive == true,
+                    leader == bot, assembling, context.AtFinalPost);
             switch (decision)
             {
                 case AutonomousGroupTravelPolicy.Decision.FollowLeader:
@@ -66,6 +69,19 @@ namespace DOL.GS
             return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
                 destination?.MonsterName ?? _groupDirective.SharedGoal,
                 destination?.Id ?? "rvr-patrol", false, null));
+        }
+
+        /// <summary>
+        /// Owner 2026-11-25: the attack march's own-group travel. The march leader and the group leaders hold for their own
+        /// group with the same 600/300 rule; a group member follows its own leader. The army column rules and the final posts
+        /// stay outside, as today.
+        /// </summary>
+        private bool TryRvrMarchGroupTravel(GameBot bot, AbstractGameKeep keep, string targetId, bool leaderOnly)
+        {
+            if (_groupDirective?.IsDynamic != true ||
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR || keep == null)
+                return false;
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null), leaderOnly);
         }
 
         /// <summary>
