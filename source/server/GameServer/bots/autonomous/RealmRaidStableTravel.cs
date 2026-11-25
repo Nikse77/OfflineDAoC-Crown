@@ -18,6 +18,7 @@ namespace DOL.GS
         {
             public readonly object Sync = new();
             public GameBot[] Members;
+            public string RaidEventId;
             public AutonomousStableRoutePlanner.Choice Choice;
             public Vector3[] Boarding, Arrival;
             public Vector3 End;
@@ -47,6 +48,9 @@ namespace DOL.GS
                     GameRelic.IsPlayerCarryingRelic(b) || b.InCombat || b.IsAttacking ||
                     !b.IsAlive || b.CurrentRegion != leader.CurrentRegion || b.IsOnStableMasterRoute ||
                     AutonomousBotEconomy.GetMoney(b.DatabaseID) < Math.Max(0, choice.Ticket.Price))) return false;
+            // Owner 2026-11-26: a ticket opened for a raid remembers that event, so TryOrder can stop waiting
+            // when the event ends. A group without a raid keeps RaidEventId null and the shared ticket.
+            string raidEventId = AutonomousRealmRaid.GetView(group)?.EventId;
             PathPoint last = choice.Route;
             while (last.Next != null) last = last.Next;
             Vector3 end = new(last.X, last.Y, last.Z);
@@ -82,7 +86,8 @@ namespace DOL.GS
                     return false;
                 }
                 var trip = new Trip { Members = members, Choice = choice, Boarding = boarding, Arrival = arrival,
-                    End = end, Region = leader.CurrentRegionID, Deadline = now + 5 * 60_000 };
+                    End = end, Region = leader.CurrentRegionID, Deadline = now + 5 * 60_000,
+                    RaidEventId = raidEventId };
                 Trips.Remove(group);
                 Trips.Add(group, trip);
             }
@@ -137,9 +142,18 @@ namespace DOL.GS
             order = null; failure = null;
             Group group = bot.Group;
             if (group == null || !Trips.TryGetValue(group, out var trip)) return false;
+            string raidEventId = trip.RaidEventId;
+            bool raidEnded = raidEventId != null &&
+                AutonomousRealmRaid.GetView(group)?.EventId != raidEventId;
             lock (trip.Sync)
             {
                 if (trip.Finished) return false;
+                if (raidEnded)
+                {
+                    trip.Finished = true; trip.RetryAfter = now + 120_000;
+                    failure = "Expedition ticket leg cancelled: the raid event ended; existing riders finish their real ticket.";
+                    return false;
+                }
                 int index = Array.IndexOf(trip.Members, bot);
                 if (index < 0 || now >= trip.Deadline || trip.Members.Any(b =>
                     b.Group != group || !b.IsAlive || b.ObjectState != GameObject.eObjectState.Active || b.CurrentRegionID != trip.Region))

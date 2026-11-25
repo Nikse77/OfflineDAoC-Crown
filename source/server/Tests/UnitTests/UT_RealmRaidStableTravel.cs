@@ -77,6 +77,7 @@ namespace DOL.UnitTests
                 _trips = Travel.GetField("Trips", BindingFlags.NonPublic | BindingFlags.Static).GetValue(null);
                 _trips.GetType().GetMethod("Add").Invoke(_trips, new[] { Group, Trip });
                 if (!raid) return;
+                Set("RaidEventId", "test-trip");
                 Type manager = typeof(AutonomousRealmRaid);
                 object raidState = Activator.CreateInstance(manager.GetNestedType("Raid", BindingFlags.NonPublic), true);
                 object party = Activator.CreateInstance(manager.GetNestedType("Party", BindingFlags.NonPublic), true);
@@ -97,6 +98,14 @@ namespace DOL.UnitTests
                 return active ? args[2].GetType().GetProperty("Action").GetValue(args[2]).ToString() : null;
             }
             public void RemoveEvent() => _membership?.Remove(Group);
+            public void SetEvent(string eventId)
+            {
+                object raidState = _membership[Group];
+                IDictionary parties = (IDictionary)raidState.GetType().GetField("Parties").GetValue(raidState);
+                object party = parties[Group];
+                party.GetType().GetField("View").SetValue(party,
+                    new AutonomousRealmRaid.View(eventId, "Travel", null, false));
+            }
             public void Dispose()
             {
                 _membership?.Remove(Group);
@@ -208,6 +217,16 @@ namespace DOL.UnitTests
             Assert.That(failure, Is.Not.Empty);
             Assert.That(journey.Riders[0].IsOnStableMasterRoute, Is.True);
             Assert.That(journey.Get<long>("RetryAfter"), Is.EqualTo(now + 120000));
+        }
+
+        [Test]
+        public void ANewEventCancelsTheOldTicket()
+        {
+            using var journey = new Journey();
+            journey.SetEvent("another-trip");
+            Assert.That(journey.Order(0, 2000, out string failure), Is.Null);
+            Assert.That(failure, Does.Contain("event"));
+            Assert.That(journey.Get<bool>("Finished"), Is.True);
         }
 
         [Test]
