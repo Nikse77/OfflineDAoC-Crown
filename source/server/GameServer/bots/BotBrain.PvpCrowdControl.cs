@@ -49,7 +49,6 @@ namespace DOL.AI.Brain
                 if (candidate==null) continue;
                 if (TryControlWith(spell, candidate)) return true;
             }
-            return false;
 
             bool TryControl(GameLiving target)
             {
@@ -75,6 +74,7 @@ namespace DOL.AI.Brain
                 _pvpControlSpellId=spell.ID; _pvpControlCastUntil=GameLoop.GameLoopTime+spell.CastTime+2000;
                 return true;
             }
+            return false;
         }
     }
 }
