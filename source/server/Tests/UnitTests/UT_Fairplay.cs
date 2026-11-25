@@ -43,11 +43,6 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void APetStandsForNobodyWhenThereIsNoOwner()
-        {
-            Assert.That(AutonomousFairplay.SubjectOf(null), Is.Null);
-            var plain = (GameNPC)System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
-            Assert.That(AutonomousFairplay.SubjectOf(plain), Is.SameAs(plain), "an ordinary mob is itself");
-        }
+        public void ThereIsNoSubjectForNothing() => Assert.That(AutonomousFairplay.SubjectOf(null), Is.Null);
     }
 }

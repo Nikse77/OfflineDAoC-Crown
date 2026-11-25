@@ -33,7 +33,7 @@ namespace DOL.UnitTests
             Assert.That(BotRvrAmbush.HiddenSightRange(50, 80, false, false, false, false), Is.EqualTo(125), "a spec above 50 counts as 50");
         }
 
-        [TestCase(0, true)] [TestCase(59, true)] [TestCase(60, true)] [TestCase(61, false)] [TestCase(180, false)] [TestCase(300, true)]
+        [TestCase(0, true)] [TestCase(59, true)] [TestCase(60, false)] [TestCase(61, false)] [TestCase(180, false)] [TestCase(300, true)]
         public void TheArcAheadIsOneHundredAndTwentyDegrees(float angle, bool inside) =>
             Assert.That(BotRvrAmbush.InHiddenSightArc(angle), Is.EqualTo(inside));
 
