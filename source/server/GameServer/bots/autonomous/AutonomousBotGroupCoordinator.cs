@@ -4152,6 +4152,13 @@ public static partial class AutonomousBotGroupCoordinator
     }
 
     /// <summary>
+    /// Owner 2026-11-26: only a live bot that is the relic's current carrier may take the party over. A dead carrier,
+    /// or a stale carry flag left behind by a lost relic, must not.
+    /// </summary>
+    public static bool IsLiveRelicCarrier(bool alive, bool carriesRelic, bool currentCarrier) =>
+        alive && carriesRelic && currentCarrier;
+
+    /// <summary>
     /// Owner 2026-11-25: the relic carrier is the party's leader. The group follows it, the carrier holds 600/300, and it
     /// stays leader after the relic is delivered or lost; only its death opens the normal succession.
     /// </summary>
@@ -4159,7 +4166,9 @@ public static partial class AutonomousBotGroupCoordinator
     {
         if (session?.ObjectiveKind != eAutonomousObjectiveKind.RvR || session.Group == null)
             return;
-        GameBot carrier = members?.FirstOrDefault(GameRelic.IsPlayerCarryingRelic);
+        GameBot carrier = members?.FirstOrDefault(member => member != null &&
+            IsLiveRelicCarrier(member.IsAlive, GameRelic.IsPlayerCarryingRelic(member),
+                member.TempProperties.GetProperty<GameRelic>(GameRelic.PLAYER_CARRY_RELIC_WEAK)?.CurrentCarrier == member));
         if (carrier == null)
             return;
         GameBot previous = session.Leader;
