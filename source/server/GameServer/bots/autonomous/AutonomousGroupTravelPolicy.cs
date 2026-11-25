@@ -23,9 +23,11 @@ namespace DOL.GS
 
         /// <summary>
         /// One group travel: the place shown while waiting, the target for the logs, the final-post exception and the
-        /// path-specific move of the leader (keep, relic, battleground, stable, ...).
+        /// path-specific move of the leader (keep, relic, battleground, stable, ...). The objective and goal override the
+        /// coordinator directive for parties that are not coordinator sessions (the battleground squads).
         /// </summary>
-        public sealed record Context(string Place, string TargetId, bool AtFinalPost, Func<bool> MoveLeader);
+        public sealed record Context(string Place, string TargetId, bool AtFinalPost, Func<bool> MoveLeader,
+            eAutonomousObjectiveKind? Objective = null, string Goal = null);
 
         public static Decision Decide(bool dynamicGroup, bool leaderAlive, bool isLeader, bool assembling, bool atFinalPost)
         {

@@ -25,7 +25,7 @@ namespace DOL.GS
                 case AutonomousGroupTravelPolicy.Decision.FollowLeader:
                     return FollowDynamicGroupLeader(bot, _groupDirective);
                 case AutonomousGroupTravelPolicy.Decision.LeaderMove:
-                    if (HoldForOwnGroup(bot, context.Place, context.TargetId))
+                    if (HoldForOwnGroup(bot, context.Place, context.TargetId, context.Objective, context.Goal))
                         return true;
                     return context.MoveLeader != null && context.MoveLeader();
                 default:

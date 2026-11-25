@@ -42,11 +42,14 @@ namespace DOL.GS
             if (RestAtBattlegroundPortal(bot, bracket))
                 return true;
 
-            // A battleground party's leader decides below; the others go where it goes and fight its fights.
+            // A battleground party's leader decides below; the others go where it goes, follow it with the same
+            // 600/300 method and fight its fights. The head is always the squad leader.
             if (AutonomousBattlegroundSquads.LeaderOf(bot) is { } squadLeader && squadLeader != bot)
-                return FollowBattlegroundSquad(brain, bot, bracket, squadLeader);
+                return TryBattlegroundGroupTravel(brain, bot, bracket);
             AutonomousGroupFormationFollow.Release(bot);
-            if (HoldForSquadRegroup(bot, bracket))
+            if (HoldForPortalRegroup(bot, bracket))
+                return true;
+            if (TryBattlegroundGroupTravel(brain, bot, bracket))
                 return true;
 
             AbstractGameKeep central = GameServer.KeepManager.GetKeepsOfRegion(bracket.RegionId)
@@ -240,6 +243,9 @@ namespace DOL.GS
             }
             if (fromPortal > BattlegroundPortalRestRadius)
             {
+                string goal = $"Battleground: {bracket.Name} (levels {bracket.MinLevel}-{bracket.MaxLevel})";
+                if (HoldForOwnGroup(bot, bracket.Name, bracket.Name, eAutonomousObjectiveKind.Battleground, goal))
+                    return true;
                 IssuePath(bot, AutonomousTownTeleporters.Arrival(
                     new DbTeleport { RegionID = bracket.RegionId, X = arrival.X, Y = arrival.Y, Z = arrival.Z }, 0));
                 SetBattlegroundStatus(bot, bracket, "Regrouping at the portal keep", "The party falls back to set out together");
@@ -257,34 +263,6 @@ namespace DOL.GS
             bot.StopMovingOnPath();
             bot.StopMoving();
             SetBattlegroundStatus(bot, bracket, "Regrouping at the portal keep", "Waiting for every member, alive and rested");
-            return true;
-        }
-
-        public const long SquadRegroupWaitMilliseconds = 45_000;
-        private long _squadRegroupSince;
-
-        /// <summary>
-        /// A party leader whose members have scattered stops and lets them close in, for at most
-        /// <see cref="SquadRegroupWaitMilliseconds"/> at a time, so a member that cannot reach it never holds the party
-        /// for good: after a wait the leader goes on for as long again before it may wait once more.
-        /// </summary>
-        private bool HoldForSquadRegroup(GameBot bot, BattlegroundBrackets.Bracket bracket)
-        {
-            if (HoldForPortalRegroup(bot, bracket))
-                return true;
-            long now = GameLoop.GameLoopTime;
-            if (!AutonomousBattlegroundSquads.NeedsRegroup(bot))
-            {
-                _squadRegroupSince = 0;
-                return false;
-            }
-            if (_squadRegroupSince == 0 || now - _squadRegroupSince >= 2 * SquadRegroupWaitMilliseconds)
-                _squadRegroupSince = now;
-            if (now - _squadRegroupSince >= SquadRegroupWaitMilliseconds)
-                return false;
-            bot.StopMovingOnPath();
-            bot.StopMoving();
-            SetBattlegroundStatus(bot, bracket, "Regrouping the party", "Waiting for the members to close in");
             return true;
         }
 
@@ -320,6 +298,19 @@ namespace DOL.GS
             SetBattlegroundStatus(bot, bracket, "Recovering at the portal keep",
                 $"HP {bot.HealthPercent}% • power {bot.ManaPercent}% • endurance {bot.EndurancePercent}%");
             return true;
+        }
+
+        /// <summary>Owner 2026-11-25: every battleground squad move uses the same 600/300 method. The head is the squad
+        /// leader; the leader holds for its members and the members follow it.</summary>
+        private bool TryBattlegroundGroupTravel(BotBrain brain, GameBot bot, BattlegroundBrackets.Bracket bracket)
+        {
+            GameBot leader = AutonomousBattlegroundSquads.LeaderOf(bot);
+            if (leader == null || bot.Group == null)
+                return false;
+            if (leader != bot)
+                return FollowBattlegroundSquad(brain, bot, bracket, leader);
+            string goal = $"Battleground: {bracket.Name} (levels {bracket.MinLevel}-{bracket.MaxLevel})";
+            return HoldForOwnGroup(bot, bracket.Name, bracket.Name, eAutonomousObjectiveKind.Battleground, goal);
         }
 
         /// <summary>

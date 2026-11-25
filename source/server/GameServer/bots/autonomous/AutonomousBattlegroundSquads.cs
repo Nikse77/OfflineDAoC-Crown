@@ -43,7 +43,7 @@ public static class AutonomousBattlegroundSquads
     // Owner 2026-10-27: party members do not scatter, and regroup when they have. A member lets a target go once it
     // is further than this from the leader (unless it is fighting that member)...
     public const int ChaseLeash = 1_800;
-    // ...and the leader waits while more than a third of the living members are further than this from it.
+    // ...and the portal regroup completes once every member is this close to the leader.
     public const int RegroupRadius = 1_200;
 
     public static bool Owns(Group group) => group != null && Squads.ContainsKey(group);
@@ -82,18 +82,6 @@ public static class AutonomousBattlegroundSquads
         leader?.Group != null && Members(leader.Group).All(member => member.IsAlive &&
             member.CurrentRegionID == leader.CurrentRegionID && leader.IsWithinRadius(member, RegroupRadius) &&
             AutonomousRestPolicy.IsFullyRecovered(member.HealthPercent, member.ManaPercent, member.EndurancePercent, member.MaxMana > 0));
-
-    public static bool ShouldRegroup(int membersAway, int livingMembers) => livingMembers > 0 && membersAway * 3 > livingMembers;
-
-    /// <summary>True when the leader should wait for its scattered party.</summary>
-    public static bool NeedsRegroup(GameBot leader)
-    {
-        if (leader?.Group == null || LeaderOf(leader) != leader) return false;
-        GameBot[] others = Members(leader.Group)
-            .Where(member => member != leader && member.IsAlive && member.CurrentRegionID == leader.CurrentRegionID)
-            .ToArray();
-        return ShouldRegroup(others.Count(member => !leader.IsWithinRadius(member, RegroupRadius)), others.Length);
-    }
 
     /// <summary>The leader of the bot's battleground party, or null when it is not in one.</summary>
     public static GameBot LeaderOf(GameBot bot) =>

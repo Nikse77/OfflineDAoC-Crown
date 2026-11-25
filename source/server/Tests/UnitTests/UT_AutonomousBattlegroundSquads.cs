@@ -54,14 +54,6 @@ namespace DOL.UnitTests
             });
         }
 
-        [TestCase(0, 5, false)]
-        [TestCase(1, 5, false)]
-        [TestCase(2, 5, true)]
-        [TestCase(1, 2, true)]
-        [TestCase(0, 0, false)]
-        public void LeaderWaitsWhenMoreThanAThirdAreAway(int away, int living, bool waits) =>
-            Assert.That(AutonomousBattlegroundSquads.ShouldRegroup(away, living), Is.EqualTo(waits));
-
         [TestCase(1, 4, false)]
         [TestCase(2, 4, true)]
         [TestCase(1, 2, true)]

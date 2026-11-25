@@ -6,8 +6,8 @@ namespace DOL.GS
     /// <summary>
     /// Group travel pace. Bots never slow down on their own: the leader moves at full speed.
     /// Followers behind their formation spot run up to 25% faster until they catch up, so the
-    /// party moves as one unit. The compact thresholds (600/300) are the patrol method used by both PvE and RvR;
-    /// the wide thresholds (1,500/900) stay for the battleground until its own point.
+    /// party moves as one unit. The compact thresholds (600/300) are the patrol method used by every autonomous group
+    /// (PvE, RvR and battleground); the wide thresholds (1,500/900) remain for the region-crossing checks.
     /// </summary>
     public static class AutonomousGroupPace
     {

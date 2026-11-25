@@ -954,12 +954,19 @@ namespace DOL.GS
                     _patrolDestination = null;
                     if (_groupDirective?.IsDynamic == true && _groupDirective.Leader != bot)
                     {
-                        // Owner 2026-11-25: the PvE camp road goes through the single helper; the battleground keeps
-                        // its own path until point 7. The initial rendezvous is the exception: the member keeps its own
-                        // route below.
+                        // Owner 2026-11-25: the PvE camp and battleground roads go through the single helper. The initial
+                        // rendezvous is the exception: the member keeps its own route below.
                         if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
                         {
                             if (TryPveGroupTravel(bot, _camp)) return true;
+                        }
+                        else if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.Battleground)
+                        {
+                            string field = BattlegroundBrackets.ForRegion(bot.CurrentRegionID)?.Name ?? "the battleground";
+                            if (TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                                    _camp?.MonsterName ?? field, _camp?.Id ?? "battleground", false, null,
+                                    eAutonomousObjectiveKind.Battleground, $"Battleground: {field}")))
+                                return true;
                         }
                         else
                         {
@@ -972,16 +979,13 @@ namespace DOL.GS
                         {
                             if (TryPveGroupTravel(bot, _camp)) return true;
                         }
-                        else if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.Battleground &&
-                                 !AutonomousBotGroupCoordinator.IsCohesive(_groupDirective) &&
-                                 !KeepBattlegroundGroupMovingAtPace(bot))
+                        else if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.Battleground)
                         {
-                            bot.StopMovingOnPath();
-                            bot.StopMoving();
-                            SetStatus(bot, AutonomousGroupStatusText.BattlegroundHoldActivity, GoalText(),
-                                "Holding the route until every living bot is back in formation", _camp?.MonsterName ?? string.Empty,
-                                _camp?.ZoneName ?? string.Empty);
-                            return true;
+                            string field = BattlegroundBrackets.ForRegion(bot.CurrentRegionID)?.Name ?? "the battleground";
+                            if (TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                                    _camp?.MonsterName ?? field, _camp?.Id ?? "battleground", false, null,
+                                    eAutonomousObjectiveKind.Battleground, $"Battleground: {field}")))
+                                return true;
                         }
                     }
                     // Each step below can abandon the camp (IssuePath rejects a route with no safe seam and
@@ -5398,28 +5402,6 @@ namespace DOL.GS
                     : $"Boarded free {stable.Ticket.Name}; {stable.PlannedHops} planned leg(s)",
                 _camp?.MonsterName ?? string.Empty, stable.DestinationName, true);
             return true;
-        }
-
-        private bool _battlegroundPaceWaiting;
-
-        /// <summary>
-        /// Owner 2026-11-25: the battleground keeps its own non-compact pace (1,500/900) and its roster until its own point;
-        /// PvE and RvR go through the single group-travel helper.
-        /// </summary>
-        private bool KeepBattlegroundGroupMovingAtPace(GameBot bot)
-        {
-            if (_groupDirective?.IsDynamic != true ||
-                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.Battleground ||
-                _groupDirective.Leader != bot)
-                return false;
-            // Owner 2026-11-01: the party waits only for the members that actually left, and the ones that never joined
-            // the march are taken out of the group (see AutonomousGroupMarchRoster).
-            AutonomousGroupMarchRoster.Note(bot, false, GameLoop.GameLoopTime);
-            bool move = AutonomousGroupPace.Decide(
-                AutonomousBotGroupCoordinator.FarthestMemberDistance(_groupDirective), _battlegroundPaceWaiting) ==
-                AutonomousGroupPace.Decision.FullSpeed;
-            _battlegroundPaceWaiting = !move;
-            return move;
         }
 
         // Diagnostics for AUTONOMOUS_ROUTE_RECOVERY (2026-11-08): who ordered the route whose leg failed.
