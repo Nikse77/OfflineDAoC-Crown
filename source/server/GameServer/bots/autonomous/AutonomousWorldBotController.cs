@@ -2405,6 +2405,14 @@ namespace DOL.GS
                 if (battleActive) EndBuffHold(bot);
                 else if (HoldForBuffsAtStop(bot, "patrol")) return true;
             }
+            // Owner 2026-11-25: the patrol leader waits for a member that falls behind with the same 600/300 hold as every
+            // other group travel. The helper leaves the initial assembly to the caller.
+            if (!battleActive && dynamicWarband && _groupDirective.Leader == bot &&
+                !GameRelic.IsPlayerCarryingRelic(bot) &&
+                TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                    _rvrDestination?.MonsterName ?? _groupDirective.SharedGoal,
+                    _rvrDestination?.Id ?? "patrol", false, null)))
+                return true;
 
             // The leader owns navigation and the single siege operator role.
             // Followers fight independently above, otherwise they keep the
@@ -2420,7 +2428,9 @@ namespace DOL.GS
                 {
                     return HoldDefensiveKeepPost(bot, wallKeep);
                 }
-                return FollowDynamicGroupLeader(bot, _groupDirective);
+                // The member always goes through the helper; it follows the leader also during the initial assembly.
+                return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                    _groupDirective.SharedGoal, _rvrDestination?.Id ?? "patrol", false, null));
             }
 
             GameRelic carriedRelic = bot.TempProperties.GetProperty<GameRelic>(GameRelic.PLAYER_CARRY_RELIC_WEAK);
@@ -2826,11 +2836,17 @@ namespace DOL.GS
 
         private bool TravelRvrObjective(GameBot bot, CampDestination destination)
         {
-            // Owner 2026-11-25: the keep approach uses the single group-travel helper. The other destinations keep the
-            // existing battle group logic until their own point of the plan.
+            // Owner 2026-11-25: the keep and roam approaches use the single group-travel helper. The other destinations keep
+            // the existing battle group logic until their own point of the plan.
             if (AutonomousGroupTravelPolicy.IsKeepDestination(destination.Id))
             {
                 if (TryKeepGroupTravel(bot, destination, 3_500)) return true;
+            }
+            else if (AutonomousGroupTravelPolicy.IsKeepPatrolDestination(destination.Id) &&
+                     !GameRelic.IsPlayerCarryingRelic(bot))
+            {
+                if (TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                        destination.MonsterName, destination.Id, false, null))) return true;
             }
             else if (FollowGroupLeaderInBattle(bot, destination, 3_500)) return true;
             else if (HoldGroupLeaderInBattle(bot, destination)) return true;
@@ -5362,9 +5378,20 @@ namespace DOL.GS
         {
             if (_groupDirective?.IsDynamic != true || _groupDirective.Leader != bot) return false;
             bool rvr = _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR;
+            if (rvr)
+            {
+                // Owner 2026-11-25: the RvR patrol uses the same hold as the other group travels, through the single helper.
+                // No roster removal: a member that falls behind is waited for and helped, not taken out of the party.
+                if (GameRelic.IsPlayerCarryingRelic(bot))
+                    return true;
+                bool held = TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                    _rvrDestination?.MonsterName ?? _groupDirective.SharedGoal,
+                    _rvrDestination?.Id ?? "patrol", false, null));
+                return !held;
+            }
             // Owner 2026-11-01: the party waits only for the members that actually left, and the ones that never joined
             // the march are taken out of the group (see AutonomousGroupMarchRoster).
-            AutonomousGroupMarchRoster.Note(bot, rvr, GameLoop.GameLoopTime);
+            AutonomousGroupMarchRoster.Note(bot, false, GameLoop.GameLoopTime);
             // Owner 2026-11-02: "se un membro del gruppo entra in combat tutto il gruppo si ferma, il leader riparte
             // solo quando tutto il gruppo è fuori combat". The party used to march on whatever its members were
             // fighting, because the pace only measured distance. A fight that no longer has a blow behind it stops
