@@ -394,6 +394,9 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>The leader's arrival radius (the controller's CampArrivalRadius): only the living leader of a party plans, so it is
     /// the leader's position that is passed in.</summary>
     public const int PatrolReachRadius = 1_250;
+    /// <summary>A keep roam anchor is a holding post: the leader must get within 500 units before it counts as reached
+    /// (the controller uses the same radius for its rvr-roam- arrival check).</summary>
+    public const int RvrRoamReachRadius = 500;
     private static readonly Dictionary<string, (LiveObjective Target, long Since)> PatrolHeld = new();
 
     /// <summary>
@@ -706,7 +709,10 @@ public static partial class AutonomousRvrEventLayer
             if (where is { } at && at.RegionId == held.Target.RegionId)
                 distance = (long)Math.Sqrt((double)(at.X - held.Target.X) * (at.X - held.Target.X) +
                                            (double)(at.Y - held.Target.Y) * (at.Y - held.Target.Y));
-            bool reached = distance >= 0 && distance <= PatrolReachRadius;
+            int reachRadius = held.Target.Id.StartsWith("rvr-roam-", StringComparison.Ordinal)
+                ? RvrRoamReachRadius
+                : PatrolReachRadius;
+            bool reached = distance >= 0 && distance <= reachRadius;
             if (!reached && nowTick >= held.Since && nowTick - held.Since < PatrolHoldMilliseconds)
             {
                 target = held.Target;

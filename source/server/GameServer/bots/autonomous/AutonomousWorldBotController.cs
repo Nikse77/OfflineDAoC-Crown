@@ -27,6 +27,8 @@ namespace DOL.GS
         // catalog cell so two nearby spawns cannot be averaged into a wall,
         // river, or empty ground between them.
         private const int SourceEmptyCampCellSize = 1500;
+        // PvE camp and non-roam arrival; an rvr-roam- objective uses
+        // AutonomousRvrEventLayer.RvrRoamReachRadius (500) instead.
         private const int CampArrivalRadius = 1250;
         private const int ImmediateTargetSearchRadius = 2600;
         // Search the local camp rather than one database spawn point. Dungeon
@@ -2452,10 +2454,16 @@ namespace DOL.GS
                 TryFetchReleasedMember(bot, out CampDestination pickup))
                 return TravelRvrObjective(bot, pickup);
 
+            // A keep roam anchor is a holding post: the leader walks 500 units
+            // closer before considering it reached. Every other roam keeps the
+            // 1,250-unit arrival radius.
+            int arrivalRadius = _rvrDestination?.Id.StartsWith("rvr-roam-", StringComparison.Ordinal) == true
+                ? AutonomousRvrEventLayer.RvrRoamReachRadius
+                : CampArrivalRadius;
             if (_rvrDestination == null || _rvrDestination.RegionId == 0 ||
                 (!_rvrSharedEvent && GameLoop.GameLoopTime >= _nextRvrPlanReview && !BotSiegeRuntime.Assigned(bot)) ||
                 (_rvrIntent == AutonomousRvrEventLayer.Intent.Roam && bot.CurrentRegionID == _rvrDestination.RegionId &&
-                 Distance(bot.X, bot.Y, _rvrDestination.X, _rvrDestination.Y) <= CampArrivalRadius))
+                 Distance(bot.X, bot.Y, _rvrDestination.X, _rvrDestination.Y) <= arrivalRadius))
             {
                 // Owner 2026-11-02: only the living leader computes; everyone else waits in formation for the published
                 // order instead of picking a frontier of its own.
