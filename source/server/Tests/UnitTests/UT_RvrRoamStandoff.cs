@@ -6,11 +6,12 @@ using NUnit.Framework;
 namespace DOL.GS.Tests;
 
 /// <summary>
-/// An enemy keep may be a roam anchor only 1,500 units beyond its outer gate
-/// (the one rams can break), on the centre->gate line. Its database centre is
-/// often the inner keep, inside the courtyard: Dun Da Behnn's centre is 1,472
-/// units behind its west gate, and the 800/1,200 rings used by siege
-/// approaches fall inside it.
+/// A roam anchor is never the keep database centre: an enemy keep is 1,500
+/// units beyond its outer gate (the one rams can break), an own keep 400 units
+/// outside that gate, both on the centre->gate line. The centre is often the
+/// inner keep, inside the courtyard: Dun Da Behnn's centre is 1,472 units
+/// behind its west gate, and the 800/1,200 rings used by siege approaches fall
+/// inside it.
 /// </summary>
 [TestFixture, NonParallelizable]
 public class UT_RvrRoamStandoff
@@ -61,6 +62,23 @@ public class UT_RvrRoamStandoff
         Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "and beyond the gate, not inside the keep");
         Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(center.X, center.Y)),
             Is.EqualTo(1472.3 + 1500).Within(2));
+    }
+
+    [Test]
+    public void OwnRoamAnchorIs400OutsideTheFrontGateOnTheCentreGateLine()
+    {
+        Vector3 center = new(432591, 403576, 5000);
+        Vector3 gate = new(431150, 403878, 4952);
+        Assert.That(AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, gate, out Vector3 anchor, 400f), Is.True);
+        Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(gate.X, gate.Y)), Is.EqualTo(400).Within(1),
+            "the own-realm anchor is 400 units outside the gate");
+        Vector2 fromGate = new(anchor.X - gate.X, anchor.Y - gate.Y);
+        Vector2 centreToGate = new(gate.X - center.X, gate.Y - center.Y);
+        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X), Is.LessThan(0.01f),
+            "the anchor must stay on the centre->gate line");
+        Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "outside the gate, not inside the courtyard");
+        Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(center.X, center.Y)),
+            Is.EqualTo(1472.3 + 400).Within(2));
     }
 
     [Test]

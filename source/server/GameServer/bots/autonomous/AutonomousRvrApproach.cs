@@ -17,11 +17,14 @@ public static class AutonomousRvrApproach
     private static readonly int[] Rings = [1_800, 2_400, 3_200, 1_200, 800];
     private static readonly ConditionalWeakTable<Region, Dictionary<(eRealm, ushort, Vector3), Vector3>> Resolved = new();
     // Enemy-keep roam anchors: 1,500 units beyond the outer gate (the one rams
-    // can break), on the centre->gate line. The keep database centre is often
-    // the inner keep, inside the courtyard, so the 800/1,200 rings above must
-    // never be used for a roam objective.
-    private const float RoamGateStandoff = 1_500f;
-    private static readonly ConditionalWeakTable<Region, Dictionary<int, (long Stamp, Vector3 Point)>> Standoffs = new();
+    // can break), on the centre->gate line. An own-realm keep anchors 400
+    // units outside that gate, on the same line: the group gathers in front of
+    // its own gate. The keep database centre is often the inner keep, inside
+    // the courtyard, so the 800/1,200 rings above must never be used for a
+    // roam objective.
+    private const float EnemyGateStandoff = 1_500f;
+    private const float OwnGateStandoff = 400f;
+    private static readonly ConditionalWeakTable<Region, Dictionary<(int KeepId, bool Own), (long Stamp, Vector3 Point)>> RoamPosts = new();
 
     public static bool TryGateApproach(IPathfindingMgr nav, Region region, eRealm realm,
         Vector3 actor, Vector3 center, IEnumerable<Vector3> closedGates, out Vector3 approach, int lateral = 0)
@@ -64,23 +67,35 @@ public static class AutonomousRvrApproach
     /// anchor. Returns false when the point on that line is not walkable; the
     /// caller then does not offer the anchor at all.
     /// </summary>
-    public static bool TryRoamStandoff(AbstractGameKeep keep, out Vector3 anchor)
+    public static bool TryRoamStandoff(AbstractGameKeep keep, out Vector3 anchor) =>
+        TryRoamPost(keep, false, out anchor);
+
+    /// <summary>
+    /// An own-realm keep's patrol anchor: 400 units outside its outermost
+    /// attackable gate, on the centre->gate line, so the group gathers in
+    /// front of its own gate. Returns false when that point is not walkable.
+    /// </summary>
+    public static bool TryOwnRoamPost(AbstractGameKeep keep, out Vector3 anchor) =>
+        TryRoamPost(keep, true, out anchor);
+
+    private static bool TryRoamPost(AbstractGameKeep keep, bool ownRealm, out Vector3 anchor)
     {
         anchor = default;
         Region region = keep?.CurrentRegion;
         if (region == null) return false;
         long stamp = StandoffStamp(keep);
-        var cache = Standoffs.GetOrCreateValue(region);
+        var cache = RoamPosts.GetOrCreateValue(region);
+        var key = (keep.KeepID, ownRealm);
         lock (cache)
         {
-            if (cache.TryGetValue(keep.KeepID, out var known) && known.Stamp == stamp)
+            if (cache.TryGetValue(key, out var known) && known.Stamp == stamp)
             {
                 anchor = known.Point;
                 return true;
             }
         }
-        if (!ComputeRoamStandoff(region, keep, out anchor)) return false;
-        lock (cache) cache[keep.KeepID] = (stamp, anchor);
+        if (!ComputeRoamPost(region, keep, ownRealm, out anchor)) return false;
+        lock (cache) cache[key] = (stamp, anchor);
         return true;
     }
 
@@ -92,31 +107,32 @@ public static class AutonomousRvrApproach
         return stamp;
     }
 
-    private static bool ComputeRoamStandoff(Region region, AbstractGameKeep keep, out Vector3 anchor)
+    private static bool ComputeRoamPost(Region region, AbstractGameKeep keep, bool ownRealm, out Vector3 anchor)
     {
         anchor = default;
         if (!TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center)) return false;
-        if (!TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out Vector3 raw)) return false;
+        float distance = ownRealm ? OwnGateStandoff : EnemyGateStandoff;
+        if (!TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out Vector3 raw, distance))
+            return false;
         IPathfindingMgr nav = PathfindingProvider.Instance;
         Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
         if (zone == null || !nav.HasNavmesh(zone)) return false;
         Vector3? floor = nav.GetClosestPoint(zone, raw, 48, 48, 600, nav.DefaultFilters);
         if (!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value)) return false;
-        // Stay on the requested side of the gate: a 48-unit floor snap is
-        // allowed, a fall back towards the courtyard is not.
         float gateDistance = Vector2.Distance(new(gate.X, gate.Y), new(center.X, center.Y));
-        if (Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y)) <
-            gateDistance + RoamGateStandoff - 100f)
-            return false;
+        float floorDistance = Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y));
+        // Both posts are outside the gate: a 48-unit floor snap towards the
+        // wall is allowed, a fall back inside the courtyard is not.
+        if (floorDistance < gateDistance + distance - 100f) return false;
         anchor = floor.Value;
         return true;
     }
 
     /// <summary>
-    /// Exactly on the centre->gate line, 1,500 units beyond the gate.
+    /// Exactly on the centre->gate line, the given distance beyond the gate.
     /// </summary>
     public static bool TryRoamAnchorOnGateLine(Vector3 center, Vector3 gate, out Vector3 anchor,
-        float distance = RoamGateStandoff)
+        float distance = EnemyGateStandoff)
     {
         anchor = default;
         Vector2 outward = new(gate.X - center.X, gate.Y - center.Y);
