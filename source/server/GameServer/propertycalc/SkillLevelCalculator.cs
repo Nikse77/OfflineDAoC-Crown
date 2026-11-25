@@ -27,16 +27,23 @@ namespace DOL.GS.PropertyCalc
 
             int itemBonus = CalcValueFromItems(living, property);
             int buffBonus = player.BaseBuffBonusCategory[property];
-            int realmBonus = player.RealmLevel / 10;
-            return itemBonus + buffBonus + realmBonus;
+            return Total(itemBonus, buffBonus, player.RealmLevel);
         }
+
+        /// <summary>The item bonus cap of a level (level / 5 + 1), the same for a player and for a bot. Pure.</summary>
+        public static int ItemCap(int level) => level / 5 + 1;
+
+        /// <summary>The item bonus after the cap. Pure.</summary>
+        public static int CappedItemBonus(int itemBonus, int level) => Math.Min(itemBonus, ItemCap(level));
+
+        /// <summary>The skill level a base specialization grows by: items, buffs and the realm rank. Pure.</summary>
+        public static int Total(int itemBonus, int buffBonus, int realmLevel) => itemBonus + buffBonus + realmLevel / 10;
 
         public override int CalcValueFromItems(GameLiving living, eProperty property)
         {
             if (living is not IGamePlayer player)
                 return 0;
 
-            int itemCap = player.Level / 5 + 1;
             int itemBonus = player.ItemBonus[property];
 
             if (SkillBase.CheckPropertyType(property, ePropertyType.SkillMeleeWeapon))
@@ -52,7 +59,7 @@ namespace DOL.GS.PropertyCalc
                 itemBonus += player.ItemBonus[eProperty.AllArcherySkills];
 
             itemBonus += player.ItemBonus[eProperty.AllSkills];
-            return Math.Min(itemBonus, itemCap);
+            return CappedItemBonus(itemBonus, player.Level);
         }
     }
 }

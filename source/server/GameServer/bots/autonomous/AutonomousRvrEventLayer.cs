@@ -1540,6 +1540,9 @@ public static partial class AutonomousRvrEventLayer
         AutonomousRvrPatrolLock.Release(forceId);
         lock (Sync)
         {
+            // The force is over: the point its patrol held is not one of its objectives any more (a bot on its own that gets a group and then
+            // goes back to roaming may be given another ambush rectangle, and a held point of the old one would send it across the map).
+            PatrolHeld.Remove(forceId);
             foreach (var active in Events.Values)
             {
                 active.Attackers.Remove(forceId);
