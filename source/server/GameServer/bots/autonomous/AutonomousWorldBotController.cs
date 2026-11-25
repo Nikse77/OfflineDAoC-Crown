@@ -147,6 +147,7 @@ namespace DOL.GS
                 bot, new(bot.X, bot.Y, bot.Z));
         }
         private Vector3? _rvrApproachDestination;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<int, byte> _loggedEnemyRoamAnchors = new();
         private bool _soloRvrBorderStaged;
         private Vector3? _soloRvrStagingPoint;
         private AutonomousRvrStaging.BorderKeep? _soloRvrBorderKeep;
@@ -2801,7 +2802,20 @@ namespace DOL.GS
         private bool TryResolveKeepTravelApproach(GameBot bot,CampDestination destination,IPathfindingMgr nav,Vector3 actor,out Vector3 approach)
         {
             Vector3 center=new(destination.X,destination.Y,destination.Z);
-            var keep=GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID).FirstOrDefault(k=>$"rvr-keep-{k.KeepID}"==destination.Id);
+            var keep=GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
+                .FirstOrDefault(k=>$"rvr-keep-{k.KeepID}"==destination.Id || $"rvr-roam-{k.KeepID}"==destination.Id);
+            if(keep!=null && keep.Realm!=bot.Realm && destination.Id.StartsWith("rvr-roam-",StringComparison.Ordinal))
+            {
+                // The enemy-keep roam anchor is already an exterior standoff
+                // point (AutonomousRvrApproach.TryRoamStandoff). Do not run the
+                // ring search around the keep centre: its 800/1,200 rings can
+                // fall inside the courtyard (Dun Da Behnn).
+                var roamZone=bot.CurrentRegion.GetZone(center.X,center.Y);
+                Vector3? roamFloor=null;
+                if(roamZone!=null) roamFloor=nav.GetClosestPoint(roamZone,center,96,96,600,nav.DefaultFilters);
+                if(roamFloor.HasValue){approach=roamFloor.Value;return true;}
+                return false;
+            }
             if(keep!=null && keep.Realm!=bot.Realm)
             {
                 var gates=keep.Doors.Values.Where(d=>d.IsAlive && d.IsAttackableDoor && d.State==eDoorState.Closed)
@@ -3044,13 +3058,13 @@ namespace DOL.GS
             AutonomousRvrRoamZones.PatrolZone? ownZone = AutonomousRvrRoamZones.PatrolZoneFor(
                 _groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm, GameLoop.GameLoopTime);
             AutonomousRvrPatrolPoints.Pump(PathfindingProvider.Instance, GameLoop.GameLoopTime);
-            bool AnchorUsable(AbstractGameKeep keep, int kind)
+            bool AnchorUsable(AbstractGameKeep keep, int kind, Vector3 goal)
             {
                 if (!ownZone.HasValue || bot.CurrentRegionID != keep.Region || bot.CurrentZone == null ||
                     ownZone.Value.Region != keep.Region || keep.CurrentRegion?.GetZone(keep.X, keep.Y)?.ID != ownZone.Value.Zone)
                     return true; // not an anchor of this force's patrol zone, or in another region: nothing to check
                 return AutonomousRvrPatrolPoints.AnchorReachable(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID,
-                    new(bot.X, bot.Y, bot.Z), ownZone.Value.Zone, keep.KeepID * 2 + kind, new(keep.X, keep.Y, keep.Z), GameLoop.GameLoopTime);
+                    new(bot.X, bot.Y, bot.Z), ownZone.Value.Zone, keep.KeepID * 2 + kind, goal, GameLoop.GameLoopTime);
             }
             // Keep/relic locations are live server objectives, not synthesized
             // camps. All legal reachable frontier keeps get equal selection weight.
@@ -3065,7 +3079,7 @@ namespace DOL.GS
                     choices.Add(destination);
                     int closedDoors = keep.Doors.Values.Count(door => door.IsAlive && door.State == eDoorState.Closed);
                     int guards = keep.Guards.Values.Count(guard => guard.IsAlive);
-                    if (keep.Realm != bot.Realm || AnchorUsable(keep, 0))
+                    if (keep.Realm != bot.Realm || AnchorUsable(keep, 0, new(keep.X, keep.Y, keep.Z)))
                     objectives.Add(new(id, label,
                         keep.Realm == bot.Realm ? AutonomousRvrEventLayer.Intent.Roam :
                         keep.IsRelic ? AutonomousRvrEventLayer.Intent.AssaultRelicKeep : AutonomousRvrEventLayer.Intent.AssaultKeep,
@@ -3077,11 +3091,23 @@ namespace DOL.GS
                         keep.Guards.Values.Any(guard => guard.IsAlive && guard.InCombat)));
                     // Every live frontier keep also supplies a patrol anchor;
                     // small warbands can roam there without declaring a siege.
+                    // An enemy keep is anchored 2,000 units in front of its
+                    // outermost gate, never at its centre: the centre can be
+                    // inside the courtyard, behind closed doors (Dun Da Behnn).
                     string roamId = $"rvr-roam-{keep.KeepID}";
-                    if (!AnchorUsable(keep, 1)) continue;
-                    choices.Add(new(roamId, $"frontier near {keep.Name}", keep.Name, keep.Region, keep.X, keep.Y, keep.Z, 1, false, true));
+                    int roamX = keep.X, roamY = keep.Y, roamZ = keep.Z;
+                    if (keep.Realm != bot.Realm)
+                    {
+                        if (!AutonomousRvrApproach.TryRoamStandoff(keep, out Vector3 standoff))
+                            continue; // no proved exterior point: do not offer the enemy keep at all
+                        roamX = (int)standoff.X; roamY = (int)standoff.Y; roamZ = (int)standoff.Z;
+                    }
+                    if (!AnchorUsable(keep, 1, new(roamX, roamY, roamZ))) continue;
+                    if (keep.Realm != bot.Realm && _loggedEnemyRoamAnchors.TryAdd(keep.KeepID, 0))
+                        Log.Info($"RVR_ROAM_ANCHOR keep=\"{keep.Name}\" id={keep.KeepID} center={keep.X},{keep.Y},{keep.Z} anchor={roamX},{roamY},{roamZ}");
+                    choices.Add(new(roamId, $"frontier near {keep.Name}", keep.Name, keep.Region, roamX, roamY, roamZ, 1, false, true));
                     objectives.Add(new(roamId, $"frontier near {keep.Name}", AutonomousRvrEventLayer.Intent.Roam,
-                        keep.Realm, keep.Region, keep.X, keep.Y, keep.Z, keep.IsRelic, 0, 0, guards, closedDoors));
+                        keep.Realm, keep.Region, roamX, roamY, roamZ, keep.IsRelic, 0, 0, guards, closedDoors));
                 }
             }
 
@@ -3189,6 +3215,15 @@ namespace DOL.GS
                 if(IsKeepOrKeepPatrolDestination(_rvrDestination) &&
                     !AutonomousZoneItinerary.HasCompleteCorridor(AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm),zone,current,_patrolDestination.Value))
                     _patrolDestination=center;
+                // An enemy-keep roam anchor is outside the walls: a random point
+                // must not wander back into the courtyard of a closed keep.
+                var roamKeep = _rvrDestination.Id.StartsWith("rvr-roam-", StringComparison.Ordinal)
+                    ? GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
+                        .FirstOrDefault(k => $"rvr-roam-{k.KeepID}" == _rvrDestination.Id)
+                    : null;
+                if (roamKeep != null && roamKeep.Realm != bot.Realm &&
+                    AutonomousRvrApproach.IsInsideKeepStandoff(roamKeep, _patrolDestination.Value))
+                    _patrolDestination = center;
                 _nextMoveOrderTick = 0;
             }
             IssuePath(bot, _patrolDestination.Value);
