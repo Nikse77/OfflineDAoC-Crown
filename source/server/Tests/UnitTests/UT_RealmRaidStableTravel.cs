@@ -294,7 +294,8 @@ namespace DOL.UnitTests
             var nav = new UT_RealmRaidFormation.Mesh();
             Vector3 center = new(20000, 20000, 1000);
             var occupied = new List<Vector3>();
-            MethodInfo reserve = Travel.GetMethod("TryAvailablePosts", BindingFlags.NonPublic | BindingFlags.Static);
+            MethodInfo reserve = Travel.GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+                .Single(method => method.Name == "TryAvailablePosts" && method.GetParameters().Length == 5);
             for (int party = 0; party < 30; party++)
             {
                 object[] args = { nav, UT_RealmRaidFormation.Zone(), center, occupied, null };
