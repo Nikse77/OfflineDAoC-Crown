@@ -3211,6 +3211,22 @@ namespace DOL.GS
         {
             if (_rvrDestination == null)
                 return;
+            // A roam toward a keep is a holding post, not a patrol: the group
+            // waits on the proved anchor (400 outside an own gate, 1,500
+            // outside an enemy one) and only combat or a new order moves it.
+            if (_rvrDestination.Id.StartsWith("rvr-roam-", StringComparison.Ordinal))
+            {
+                Vector3 hold = _rvrApproachDestination ??
+                    new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
+                if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), hold) > 120 * 120)
+                    IssuePath(bot, hold);
+                else
+                {
+                    bot.StopMovingOnPath();
+                    bot.StopMoving();
+                }
+                return;
+            }
             Vector3 current = new(bot.X, bot.Y, bot.Z);
             if (!_patrolDestination.HasValue || Vector3.DistanceSquared(current, _patrolDestination.Value) < 120 * 120)
             {
@@ -3221,16 +3237,6 @@ namespace DOL.GS
                 if(IsKeepOrKeepPatrolDestination(_rvrDestination) &&
                     !AutonomousZoneItinerary.HasCompleteCorridor(AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm),zone,current,_patrolDestination.Value))
                     _patrolDestination=center;
-                // A keep roam anchor is outside the walls: a random point must
-                // not wander back into the courtyard (closed for an enemy keep,
-                // still behind the gate for an own one).
-                var roamKeep = _rvrDestination.Id.StartsWith("rvr-roam-", StringComparison.Ordinal)
-                    ? GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
-                        .FirstOrDefault(k => $"rvr-roam-{k.KeepID}" == _rvrDestination.Id)
-                    : null;
-                if (roamKeep != null &&
-                    AutonomousRvrApproach.IsInsideKeepStandoff(roamKeep, _patrolDestination.Value))
-                    _patrolDestination = center;
                 _nextMoveOrderTick = 0;
             }
             IssuePath(bot, _patrolDestination.Value);
