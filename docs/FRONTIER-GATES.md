@@ -55,6 +55,14 @@ The doors and the hasteners of each gate, as the database has them:
 A hastener pair does not give the direction of the wall (the two stand on either side of the gate, a few hundred units off the centre);
 the wall ends above come from the navmesh.
 
+## What it is used for
+
+The ambush rectangles of the stealth classes that play on their own (owner 2026-11-25; code: `AutonomousRvrAmbushAreas`). One rectangle per
+wall: as long as the wall, **4,000 units to each side of it**, centred on the gate and turned along the wall, so the wall cuts it in two halves
+(the enemy entry area and the open frontier). The six rectangles are the patrol zones of those bots: each is given one, any of the six, the
+one with the fewest bots of its realm; it patrols random walkable points of it (both halves) and is in stealth whenever it is inside any of
+the six.
+
 ## How it was found
 
 Read only, nothing in the server or the database was changed.

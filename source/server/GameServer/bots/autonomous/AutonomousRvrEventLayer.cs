@@ -670,7 +670,7 @@ public static partial class AutonomousRvrEventLayer
 
     /// <summary>
     /// Owner 2026-10-31 (step 3 of the RvR plan): a force patrols the zone it was given (Emain Macha, Odin's Gate or Hadrian's Wall,
-    /// at most three groups of a realm per zone, a bot on its own not counted, AutonomousRvrRoamZones.PatrolZoneFor: the portal-keep zones first,
+    /// at most three groups of a realm per zone, AutonomousRvrRoamZones.PatrolZoneFor: the portal-keep zones first,
     /// then the zones that border them, then the other frontier zones). Owner 2026-11-08: a force without a zone has no patrol and stays
     /// free for sieges, defenses and the other RvR work.
     /// </summary>
@@ -681,8 +681,11 @@ public static partial class AutonomousRvrEventLayer
         // Owner 2026-11-04: the next point is at least AutonomousRvrPatrolSpacing.MinimumDistance from the previous one, if possible.
         Func<LiveObjective, double> fromPrevious = previous == null ? null : candidate =>
             AutonomousRvrPatrolSpacing.Distance(previous.RegionId, previous.X, previous.Y, candidate.RegionId, candidate.X, candidate.Y);
-        return AutonomousRvrPatrolSpacing.Choose(patrols.Where(objective => AutonomousRvrRoamZones.IsPatrolPoint(force.GroupId, force.Realm, now,
-                objective.RegionId, objective.X, objective.Y)).ToArray(), fromPrevious);
+        // Owner 2026-11-25: a point of an ambush rectangle belongs to the rectangle its bot was given, not to a frontier zone: the zone
+        // rule does not apply to it.
+        return AutonomousRvrPatrolSpacing.Choose(patrols.Where(objective => AutonomousRvrAmbushAreas.IsAmbushPoint(objective.Id) ||
+                AutonomousRvrRoamZones.IsPatrolPoint(force.GroupId, force.Realm, now,
+                    objective.RegionId, objective.X, objective.Y)).ToArray(), fromPrevious);
     }
 
     private static Plan ReservePlan(Force force, IReadOnlyCollection<LiveObjective> objectives, long nowTick,
@@ -1526,6 +1529,9 @@ public static partial class AutonomousRvrEventLayer
     public static void RemoveForce(string forceId)
     {
         AutonomousRvrRoamZones.Release(forceId);
+        // A bot on its own that gets a group or another task is no longer an ambusher: its rectangle is free for the next.
+        if (AutonomousRvrAmbushAreas.TryGetSoloBotId(forceId, out long soloBotId))
+            AutonomousRvrAmbushAreas.Release(soloBotId);
         AutonomousRvrPatrolLock.Release(forceId);
         lock (Sync)
         {

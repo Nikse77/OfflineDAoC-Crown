@@ -1394,6 +1394,7 @@ namespace DOL.AI.Brain
             ObserveLeaderActivity();
             EndHarmfulPulsesOutOfCombat();
             CompanionStealth.Maintain(BotBody);
+            AutonomousAmbushStealth.Maintain(BotBody);
             WatchPetFocusShield();
             WatchHarmfulAura();
             BotBody?.WakeRecoveryRestIfCombatBlocked();
@@ -3753,7 +3754,8 @@ namespace DOL.AI.Brain
             // Idle is not a reason to hide (and slow travel). Stealth belongs to
             // the approach to a legal enemy player/bot, not random PvE pauses,
             // or to a companion hidden with its hidden player (CompanionStealth).
-            if (Body.IsStealthed && !CompanionStealth.HoldsStealth(BotBody)) Body.Stealth(false);
+            // A stealth class on its own inside an ambush rectangle stays hidden (owner 2026-11-25, AutonomousAmbushStealth).
+            if (Body.IsStealthed && !CompanionStealth.HoldsStealth(BotBody) && !AutonomousAmbushStealth.Holds(BotBody)) Body.Stealth(false);
         }
 
         private bool TryApproachAmbush(GameLiving target)

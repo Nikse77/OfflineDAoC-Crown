@@ -3032,6 +3032,10 @@ namespace DOL.GS
             // of the party marches behind the leader until the member can walk the last stretch itself.
             if (TryFetchReleasedMember(bot, out CampDestination fetch))
                 return fetch;
+            // Owner 2026-11-25: a stealth class on its own patrols the ambush rectangle it is assigned (AutonomousRvrAmbushAreas), not a
+            // frontier zone, and joins no siege, defense or hunt.
+            if (bot.Group == null && AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID))
+                return ChooseAmbushDestination(bot);
             HashSet<ushort> local = reachable;
             var choices = new List<CampDestination>();
             var objectives = new List<AutonomousRvrEventLayer.LiveObjective>();
@@ -3168,6 +3172,41 @@ namespace DOL.GS
                 }
             }
 
+            return PlanRvr(bot, choices, objectives);
+        }
+
+        /// <summary>
+        /// Owner 2026-11-25: where a stealth class on its own goes: random walkable points of its ambush rectangle (both halves of the wall),
+        /// the ones it has a complete route to from where it stands (checked off the AI turn, AutonomousRvrPatrolPoints). The rectangle is
+        /// built over a few reviews, one at a time; until its points exist the bot has no destination and asks again.
+        /// </summary>
+        private CampDestination ChooseAmbushDestination(GameBot bot)
+        {
+            long now = GameLoop.GameLoopTime;
+            AutonomousRvrAmbushAreas.Area area = AutonomousRvrAmbushAreas.AssignFor(bot.DatabaseID, bot.Realm, now);
+            AutonomousRvrPatrolPoints.Pump(PathfindingProvider.Instance, now);
+            AutonomousRvrPatrolPoints.BuildAmbushSome(AutonomousRvrAmbushAreas.All, now);
+            // In another region the bot crosses by the teleporter, so nothing is checked there and every point is offered.
+            List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == area.Region && bot.CurrentZone != null
+                ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
+                    new(bot.X, bot.Y, bot.Z), now)
+                : [.. AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Select((p, i) => (i, p))];
+            var choices = new List<CampDestination>();
+            var objectives = new List<AutonomousRvrEventLayer.LiveObjective>();
+            string name = $"ambush area, {area.Name}";
+            foreach ((int index, Vector3 point) in points)
+            {
+                string id = $"{AutonomousRvrAmbushAreas.PointIdPrefix}{area.Index}-{index}";
+                int x = (int)point.X, y = (int)point.Y, z = (int)point.Z;
+                choices.Add(new(id, name, area.Name, area.Region, x, y, z, 1, false, true));
+                objectives.Add(new(id, name, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, area.Region, x, y, z, false, 0, 0, 0, 0));
+            }
+            return PlanRvr(bot, choices, objectives);
+        }
+
+        /// <summary>The leader's choice from the candidates and objectives it gathered: the event layer's plan, written back to the leader.</summary>
+        private CampDestination PlanRvr(GameBot bot, List<CampDestination> choices, List<AutonomousRvrEventLayer.LiveObjective> objectives)
+        {
             if (choices.Count == 0)
                 return null;
 
@@ -3183,8 +3222,9 @@ namespace DOL.GS
                                                     member.ClassName.Contains("bard", StringComparison.OrdinalIgnoreCase));
             bool siegeReady = warband.Length >= 4 && averageLevel >= 35 && CanSupplySiege(bot);
             // Owner 2026-10-31 (step 5 of the RvR plan): a stealth class on its own (not the Minstrel, who gives the group the
-            // priority) is an ambusher: it keeps to the roaming reserve, patrolling its zone and striking from stealth, and does not
-            // go to sieges, defenses or hunts (the brain's BotRvrAmbush does the striking).
+            // priority) is an ambusher: it keeps to the roaming reserve, patrolling its ambush rectangle (owner 2026-11-25, see
+            // ChooseAmbushDestination) and striking from stealth, and does not go to sieges, defenses or hunts (the brain's
+            // BotRvrAmbush does the striking).
             bool ambusher = bot.Group == null && AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID);
             AutonomousRvrEventLayer.Plan plan = AutonomousRvrEventLayer.ChooseOrJoin(
                 new AutonomousRvrEventLayer.Force(_groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm,

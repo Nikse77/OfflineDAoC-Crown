@@ -9,7 +9,7 @@ namespace DOL.GS;
 /// Owner 2026-10-31: when the level-50 RvR bots have no siege, defense or relic to go to, the random zone they patrol or hunt
 /// in is one of the three zones of the old frontiers that hold the portal keeps: Hadrian's Wall (region 1, zone 15), Odin's
 /// Gate (region 100, zone 115) and Emain Macha (region 200, zone 214). The zones are read from the portal keeps themselves,
-/// so a different map follows its own keeps. Owner 2026-11-08: from here a patrol takes one zone of the twelve frontier zones (three groups of a realm at most in each, see PatrolZoneFor; a bot on its own does not count as a group, owner 2026-11-25); hunting an enemy force is gone. With no keep data (unit tests, a map without portal keeps) nothing is restricted.
+/// so a different map follows its own keeps. Owner 2026-11-08: from here a patrol takes one zone of the twelve frontier zones (three groups of a realm at most in each, see PatrolZoneFor); hunting an enemy force is gone. With no keep data (unit tests, a map without portal keeps) nothing is restricted.
 /// </summary>
 public static class AutonomousRvrRoamZones
 {
@@ -56,23 +56,13 @@ public static class AutonomousRvrRoamZones
     // A safety net only: a force keeps its zone until its group ends (Release), but a bot on its own never ends one, and an
     // entry nobody has asked for in four hours (longer than any tenure) belongs to a force that is gone.
     private const long AssignmentMemoryMilliseconds = 4 * 60 * 60_000;
-    private sealed record Patrol(eRealm Realm, PatrolZone Zone, long SeenTick, bool Solo);
+    private sealed record Patrol(eRealm Realm, PatrolZone Zone, long SeenTick);
     private static readonly ConcurrentDictionary<string, Patrol> Patrols = new();
-
-    /// <summary>
-    /// A bot on its own (the force id the controller gives it is <c>rvr-&lt;database id&gt;</c>; the objective ids <c>rvr-keep-</c>,
-    /// <c>rvr-roam-</c> and the like are not force ids, and a group's id starts with its realm). Owner 2026-11-25: such a bot is not a
-    /// force, so it does not take one of the <see cref="MaximumForcesPerZone"/> places of a zone.
-    /// </summary>
-    public static bool IsSolo(string forceId) =>
-        forceId != null && forceId.Length > 4 && forceId.StartsWith("rvr-", StringComparison.Ordinal) && char.IsDigit(forceId[4]);
 
     /// <summary>
     /// The zone a force patrols, or null when every zone already holds <see cref="MaximumForcesPerZone"/> groups of its realm. A
     /// force chooses once and stays there, through any siege, defense or relic it is called to, until its group ends
     /// (<see cref="Release"/>). A force without a zone asks again at its next review.
-    /// A bot on its own (<see cref="IsSolo"/>) is not counted against that limit and is never refused: it takes the zone with the
-    /// fewest bots on their own of its realm (<see cref="ChooseSoloZone"/>), whatever the groups hold.
     /// </summary>
     public static PatrolZone? PatrolZoneFor(string forceId, eRealm realm, long nowTick)
     {
@@ -83,24 +73,13 @@ public static class AutonomousRvrRoamZones
             Patrols[forceId] = known with { SeenTick = nowTick };
             return known.Zone;
         }
-        bool solo = IsSolo(forceId);
-        // Groups count only against groups and bots on their own only against each other: the two kinds do not share places.
         var counts = new Dictionary<PatrolZone, int>();
-        foreach (Patrol patrol in Patrols.Values.Where(patrol => patrol.Realm == realm && patrol.Solo == solo))
+        foreach (Patrol patrol in Patrols.Values.Where(patrol => patrol.Realm == realm))
             counts[patrol.Zone] = counts.GetValueOrDefault(patrol.Zone) + 1;
-        PatrolZone? chosen = solo ? ChooseSoloZone(counts, Random.Shared) : ChooseZone(counts, Random.Shared);
+        PatrolZone? chosen = ChooseZone(counts, Random.Shared);
         if (chosen.HasValue)
-            Patrols[forceId] = new Patrol(realm, chosen.Value, nowTick, solo);
+            Patrols[forceId] = new Patrol(realm, chosen.Value, nowTick);
         return chosen;
-    }
-
-    /// <summary>The frontier zone with the fewest bots on their own (a tie is drawn at random): they spread over the twelve zones and have no limit per zone.</summary>
-    public static PatrolZone ChooseSoloZone(IReadOnlyDictionary<PatrolZone, int> counts, Random random)
-    {
-        PatrolZone[] zones = AllZones.ToArray();
-        int fewest = zones.Min(zone => counts.GetValueOrDefault(zone));
-        PatrolZone[] least = zones.Where(zone => counts.GetValueOrDefault(zone) == fewest).ToArray();
-        return least[random.Next(least.Length)];
     }
 
     /// <summary>The first tier with a zone under the limit: tiers 1 and 2 take the least used zone (the first of the order on a tie), tier 3 a random one.</summary>

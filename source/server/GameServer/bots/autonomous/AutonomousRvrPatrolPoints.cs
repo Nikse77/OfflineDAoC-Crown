@@ -188,17 +188,77 @@ public static class AutonomousRvrPatrolPoints
         for (int i = 0; i < GridSteps; i++)
             for (int j = 0; j < GridSteps; j++)
                 raw.Add(new(zone.XOffset + (i + 0.5f) * zone.Width / GridSteps, zone.YOffset + (j + 0.5f) * zone.Height / GridSteps, typicalFloor));
+        return SnapToFloor(nav, zone, raw, typicalFloor);
+    }
+
+    /// <summary>
+    /// Each point moved to the nearest floor of the navigation mesh, kept only when it is still in the zone, outside the zone's pockets,
+    /// has a way out and (with <paramref name="accept"/>) is accepted by the caller.
+    /// </summary>
+    private static List<Vector3> SnapToFloor(IPathfindingMgr nav, Zone zone, IEnumerable<Vector3> raw, float typicalFloor,
+        Func<Vector3, bool> accept = null)
+    {
         var result = new List<Vector3>();
         foreach (Vector3 point in raw)
         {
             Vector3? floor = nav.GetClosestPoint(zone, point, 600, 600, typicalFloor == 0 ? 20_000 : 1_500, nav.DefaultFilters);
             if (!floor.HasValue || zone.ZoneRegion?.GetZone((int)floor.Value.X, (int)floor.Value.Y) != zone ||
                 AutonomousZonePockets.Contains(zone.ID, floor.Value.X, floor.Value.Y, floor.Value.Z) ||
-                !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value))
+                !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value) ||
+                accept != null && !accept(floor.Value))
                 continue;
             result.Add(floor.Value);
         }
         return result;
+    }
+
+    /// <summary>Candidates of a rectangle's grid: along the wall, and across it (an even number, so that each half has the same).</summary>
+    public const int AmbushGridAlong = 9;
+    public const int AmbushGridAcross = 14;
+    /// <summary>Patrol points of each half of a rectangle (the enemy entry area, the open frontier).</summary>
+    public const int PointsPerAmbushHalf = 12;
+    /// <summary>Rectangles built per call: one, since a rectangle is two spreads of a hundred candidates.</summary>
+    public const int AmbushAreasPerCall = 1;
+
+    /// <summary>
+    /// Owner 2026-11-25: the patrol points of the ambush rectangles, built like the zones' (candidates on a grid, each snapped to the mesh and
+    /// checked for a way out, then spread by farthest-point sampling), but a half at a time, so that both halves of the wall have points.
+    /// They are kept under the rectangle's <see cref="AutonomousRvrAmbushAreas.Area.PointsZone"/>, so <see cref="PointsOf"/> and
+    /// <see cref="ReachablePoints"/> serve them as they serve a zone. Builds at most <see cref="AmbushAreasPerCall"/> rectangles per call.
+    /// </summary>
+    public static void BuildAmbushSome(IEnumerable<AutonomousRvrAmbushAreas.Area> areas, long now)
+    {
+        var nav = PathfindingProvider.Instance;
+        if (!nav.IsAvailable)
+            return;
+        int built = 0;
+        foreach (AutonomousRvrAmbushAreas.Area area in areas)
+        {
+            if (built >= AmbushAreasPerCall)
+                return;
+            if (!NeedsBuild(new AutonomousRvrRoamZones.PatrolZone(area.Region, area.PointsZone), now))
+                continue;
+            Zone zone = WorldMgr.GetRegion(area.Region)?.Zones.FirstOrDefault(z => z.ID == area.Zone);
+            if (zone == null || !nav.HasNavmesh(zone))
+                continue;
+            built++;
+            // The grid starts at the height of the gate, the floor the rectangle is built around.
+            List<Vector3> snapped = SnapToFloor(nav, zone,
+                AutonomousRvrAmbushAreas.GridPoints(area, AmbushGridAlong, AmbushGridAcross).Select(g => new Vector3(g.Point.X, g.Point.Y, area.Gate.Z)),
+                area.Gate.Z, floor => area.Contains(floor.X, floor.Y));
+            Vector3[] entrySide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across <= 0).ToList(), PointsPerAmbushHalf,
+                (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
+            Vector3[] frontierSide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across > 0).ToList(), PointsPerAmbushHalf,
+                (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
+            Vector3[] points = [.. entrySide, .. frontierSide];
+            lock (Sync)
+                Zones[(area.Region, area.PointsZone)] = new Built(points, now);
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints));
+            if (log.IsInfoEnabled)
+                log.Info($"RVR_AMBUSH_POINTS area=\"{area.Name}\" index={area.Index} region={area.Region} zone={area.Zone} " +
+                         $"entrySide={entrySide.Length} frontierSide={frontierSide.Length} " +
+                         $"at={string.Join(";", points.Select(p => $"{p.X:0},{p.Y:0}"))}");
+        }
     }
 
     /// <summary>

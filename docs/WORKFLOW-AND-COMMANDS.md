@@ -589,8 +589,14 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `AUTONOMOUS_GROUP_NO_SHOW` | a member missed the meetup; the JSON carries its slot, the distance to slot, rendezvous and leader |
 | `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR) / a siege ram summon was refused |
 
+A stealth class on its own (Infiltrator, Shadowblade, Nightshade, Hunter, Scout, Ranger; not the Minstrel) is not a party and patrols no
+zone (owner 2026-11-25): it is given one of six ambush rectangles, any of them, the one with the fewest bots of its realm, and patrols
+random walkable points of it, both sides of the wall, each point for 25 minutes or until it is reached; inside any of the six
+rectangles it is in stealth (`AutonomousRvrAmbushAreas`, `AutonomousAmbushStealth`; the rectangles in `docs/FRONTIER-GATES.md`; the points are
+logged as `RVR_AMBUSH_POINTS`).
+
 RvR rules in force (2026-11-03, timings 2026-11-10; see the class comments for the owner's words): a party patrols 20 to 45 minutes (drawn each time) after it assembles and
-after every objective, unless it has no patrol zone (every zone of its realm holds three groups; a bot on its own, such as a stealth class that roams alone, is not a group: it takes no place and always gets a zone, spread over the twelve), which leaves it free; the patrol is broken only to defend or to bring a mustering assault to its minimum army (two groups and 16 bots, `MinimumArmy`; groups smaller than four members cannot
+after every objective, unless it has no patrol zone (every zone of its realm holds three groups), which leaves it free; the patrol is broken only to defend or to bring a mustering assault to its minimum army (two groups and 16 bots, `MinimumArmy`; groups smaller than four members cannot
 aggregate, lone bots are recruited and merged into a party first); a keep muster (12 minutes) that is still thin at its deadline is extended up to three times (12, 6 and 6 minutes, 36 in all; `RVR_MUSTER_EXTENDED` says which) and then
 cancelled and the parties go back to patrol; the march is led by the leader of the organizing group (the first in the coalition),
 group leaders follow it and members follow their own leader; each attacking group takes its own block at the siege camp; a group
