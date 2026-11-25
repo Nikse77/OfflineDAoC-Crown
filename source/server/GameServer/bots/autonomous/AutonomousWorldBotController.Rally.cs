@@ -450,7 +450,11 @@ public sealed partial class AutonomousWorldBotController
     /// time limit: a member that makes no progress is released by AutonomousGroupMemberStall, and members that are dead, in another
     /// region or waiting at their frontier keep do not count.
     /// </summary>
-    private bool HoldForOwnGroup(GameBot bot, AbstractGameKeep keep, string targetId)
+    private bool HoldForOwnGroup(GameBot bot, AbstractGameKeep keep, string targetId) =>
+        HoldForOwnGroup(bot, keep.Name, targetId);
+
+    /// <summary>The same hold for a travel that has no keep (patrol, relic, battleground, stable).</summary>
+    private bool HoldForOwnGroup(GameBot bot, string place, string targetId)
     {
         if (bot.Group == null || bot.Group.LivingLeader != bot)
         {
@@ -468,7 +472,7 @@ public sealed partial class AutonomousWorldBotController
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);
         }
-        if (TryHelpGroupFighter(bot, keep, targetId))
+        if (TryHelpGroupFighter(bot, place, targetId))
         {
             _marchGroupWaiting = false;
             return true;
@@ -485,7 +489,7 @@ public sealed partial class AutonomousWorldBotController
         }
         if (!hold) return false;
         bot.StopMovingOnPath(); bot.StopMoving();
-        SetRvrStatus(bot, "Waiting for group members", keep.Name,
+        SetRvrStatus(bot, "Waiting for group members", place,
             $"The farthest member of the group is {(int)farthest} units behind");
         return true;
     }
@@ -496,7 +500,11 @@ public sealed partial class AutonomousWorldBotController
     /// within assist range, otherwise by walking to it first. A Hibernian leader stood three and a half minutes beside its Hero's
     /// fight until the army push left the Hero alone, 46,000 units behind.
     /// </summary>
-    private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId)
+    private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId) =>
+        TryHelpGroupFighter(bot, keep.Name, targetId);
+
+    /// <summary>The same help for a travel that has no keep (patrol, relic, battleground, stable).</summary>
+    private bool TryHelpGroupFighter(GameBot bot, string place, string targetId)
     {
         if (bot.Group == null || bot.InCombat || bot.IsAttacking) return false;
         long now = GameLoop.GameLoopTime;
@@ -512,7 +520,7 @@ public sealed partial class AutonomousWorldBotController
             bot.TargetObject = foe;
             helper.AddToAggroList(foe, Math.Max(100, foe.EffectiveLevel * 12));
             helper.FSM.SetCurrentState(eFSMStateType.AGGRO);
-            SetRvrStatus(bot, "Defending its own group", keep.Name, $"Helping {fighter.Name} against {foe.Name}");
+            SetRvrStatus(bot, "Defending its own group", place, $"Helping {fighter.Name} against {foe.Name}");
         }
         else
         {
@@ -527,7 +535,7 @@ public sealed partial class AutonomousWorldBotController
                 _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
                 IssuePath(bot, new(fighter.X, fighter.Y, fighter.Z), retargetWhileMoving: true);
             }
-            SetRvrStatus(bot, "Going to help its own group", keep.Name,
+            SetRvrStatus(bot, "Going to help its own group", place,
                 $"{fighter.Name} is fighting {(int)fighter.GetDistanceTo(bot)} units away; the whole group goes to help");
         }
         if (now >= _nextMarchGroupHelpLog)
