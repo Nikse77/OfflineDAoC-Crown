@@ -12,7 +12,18 @@
 > l'approvazione di un piano **non** sono autorizzazione. Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**:
 > non è mai opzionale e non va mai dimenticata. Se l'owner non ha autorizzato, fermarsi e chiedere.
 >
-> **Questa regola è la prima da leggere. La vecchia eccezione "i test non richiedono permesso" è revocata: anche i test richiedono il "sì".**
+> **Eccezioni (owner 2026-11-25).**
+> 1. **Durante un "installa" già autorizzato:** un errore di compilazione/build che ferma il build si corregge al minimo e si
+> riprende; un test che va adeguato (aspettativa vecchia, conteggio, setup) si adegua e si riprende, senza chiedere. Se il test
+> dimostra che il lavoro fatto è sbagliato o invalida il comportamento richiesto, ci si ferma e se ne discute.
+> 2. **Fuori dall'installazione:** la scrittura/adeguamento dei test non richiede autorizzazione; se il test invalida il lavoro
+> fatto, ci si ferma e se ne discute. Mai indebolire un test per nascondere un difetto. Eseguire i test resta soggetto alle
+> regole di build/server fermo.
+> 3. Ogni altra modifica fuori dall'installazione richiede il "sì".
+> 4. **Commit (owner 2026-11-25):** un commit fa sempre parte della modifica concordata e si fa **alla fine della modifica**,
+> senza chiedere un permesso separato. Non si committano mai modifiche non concordate.
+>
+> **Questa regola è la prima da leggere.**
 
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
 stop/start the server, dashboard, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by

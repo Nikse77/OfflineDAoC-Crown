@@ -5,9 +5,18 @@
 > **Prima di modificare qualsiasi cosa** — codice, test, documenti, configurazione, database, memoria, commit, build, installazione,
 > avvio/stop del server, push — **chiedere sempre all'owner l'autorizzazione esplicita**, spiegando in sintesi cosa si vuole modificare,
 > cosa cambia e perché, e quali rischi ci sono. Senza un **"sì" esplicito** non fare **nessuna** modifica, nemmeno una riga.
-> Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**: non è mai opzionale. La vecchia eccezione
-> "i test non richiedono permesso" è revocata: anche i test richiedono il "sì". La regola completa è in cima al
-> [AGENTS.md](../../AGENTS.md) principale.
+> Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**: non è mai opzionale.
+> **Eccezioni (owner 2026-11-25):**
+> 1. **Durante un "installa" già autorizzato:** un errore di compilazione/build che ferma il build si corregge al minimo e si
+> riprende; un test che va adeguato (aspettativa vecchia, conteggio, setup) si adegua e si riprende, senza chiedere. Se il test
+> dimostra che il lavoro fatto è sbagliato o invalida il comportamento richiesto, ci si ferma e se ne discute.
+> 2. **Fuori dall'installazione:** la scrittura/adeguamento dei test non richiede autorizzazione; se il test invalida il lavoro
+> fatto, ci si ferma e se ne discute. Mai indebolire un test per nascondere un difetto. Eseguire i test resta soggetto alle
+> regole di build/server fermo.
+> 3. Ogni altra modifica fuori dall'installazione richiede il "sì".
+> 4. **Commit (owner 2026-11-25):** un commit fa sempre parte della modifica concordata e si fa **alla fine della modifica**,
+> senza chiedere un permesso separato. Non si committano mai modifiche non concordate.
+> La regola completa è in cima al [AGENTS.md](../../AGENTS.md) principale.
 
 This file provides guidance for AI coding agents working in the server folder (`source/server`). The project rules (the owner's
 gameplay rules, the protection of player data, no push until the owner says so) are in the root [AGENTS.md](../../AGENTS.md):
