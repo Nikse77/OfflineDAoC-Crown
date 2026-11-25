@@ -116,6 +116,8 @@ In a playable folder:
   limits, every tool, and past mistakes.
 - **Helmets with no face:** see [docs/HELMET-FACE-FIX.md](docs/HELMET-FACE-FIX.md) and
   `tools/claude-version/helmet_face_check.py`.
+- **Frontier gates (owner 2026-11-25):** the six walls that close the portal-keep entry areas of Emain Macha, Odin's Gate and Hadrian's Wall,
+  with the world position of the gate in the middle of each: [docs/FRONTIER-GATES.md](docs/FRONTIER-GATES.md).
 - **Server PC and client PCs on a LAN:** [docs/LAN-PLAY.md](docs/LAN-PLAY.md) (fixed address, ports, firewall, a client PC, a second account).
 - **Server settings:** Offline-specific settings are in the database tables
   `offline_population_settings` and `offline_local_options`, and in `runtime/server/bot-goals.json`.
