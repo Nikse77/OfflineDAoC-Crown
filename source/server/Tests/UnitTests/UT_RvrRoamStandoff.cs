@@ -1,6 +1,7 @@
 using System;
 using System.Numerics;
 using DOL.Database;
+using DOL.GS.Keeps;
 using NUnit.Framework;
 
 namespace DOL.GS.Tests;
