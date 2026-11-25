@@ -113,7 +113,7 @@ namespace DOL.AI.Brain
 
             // Owner 2026-11-25 (rule 2): a pet that attacks a healer of the group is controlled, never attacked. Any member with a control
             // spell or a melee stun style does it; a healer keeps healing when another member can control it.
-            GameLiving healerPet = AutonomousPetTargeting.PetHarassingHealer(Body);
+            GameLiving healerPet = AutonomousPetTargeting.PetHarassingHealer(BotBody);
             if (healerPet != null && BotBody.CharacterClass != null &&
                 BotPartyRoles.IsHealingClass((eCharacterClass)BotBody.CharacterClass.ID) &&
                 AutonomousPetTargeting.AnotherMemberCanControl(BotBody, healerPet))
