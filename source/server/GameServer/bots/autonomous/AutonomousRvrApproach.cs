@@ -154,8 +154,9 @@ public static class AutonomousRvrApproach
         if (gates.Length == 0) return false;
         // The outermost attackable gate is the keep's front gate; inner doors
         // are closer to the database centre and are not used.
+        Vector3 centre = center;
         gate = gates.OrderByDescending(door =>
-            Vector2.DistanceSquared(new(door.X, door.Y), new(center.X, center.Y))).First();
+            Vector2.DistanceSquared(new(door.X, door.Y), new(centre.X, centre.Y))).First();
         return true;
     }
 

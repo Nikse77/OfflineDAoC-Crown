@@ -2815,6 +2815,7 @@ namespace DOL.GS
 
         private bool TryResolveKeepTravelApproach(GameBot bot,CampDestination destination,IPathfindingMgr nav,Vector3 actor,out Vector3 approach)
         {
+            approach = default;
             Vector3 center=new(destination.X,destination.Y,destination.Z);
             var keep=GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
                 .FirstOrDefault(k=>$"rvr-keep-{k.KeepID}"==destination.Id || $"rvr-roam-{k.KeepID}"==destination.Id);
@@ -2824,7 +2825,7 @@ namespace DOL.GS
                 // inside an own gate, 1,500 beyond an enemy gate). Do not run
                 // the ring search around the keep centre: its 800/1,200 rings
                 // can fall inside the courtyard (Dun Da Behnn).
-                var roamZone=bot.CurrentRegion.GetZone(center.X,center.Y);
+                var roamZone=bot.CurrentRegion.GetZone((int)center.X,(int)center.Y);
                 Vector3? roamFloor=null;
                 if(roamZone!=null) roamFloor=nav.GetClosestPoint(roamZone,center,96,96,600,nav.DefaultFilters);
                 if(roamFloor.HasValue){approach=roamFloor.Value;return true;}

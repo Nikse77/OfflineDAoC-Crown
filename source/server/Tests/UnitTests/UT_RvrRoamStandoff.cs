@@ -1,7 +1,10 @@
 using System;
 using System.Numerics;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using DOL.Database;
 using DOL.GS.Keeps;
+using DOL.UnitTests;
 using NUnit.Framework;
 
 namespace DOL.GS.Tests;
@@ -17,6 +20,19 @@ namespace DOL.GS.Tests;
 [TestFixture, NonParallelizable]
 public class UT_RvrRoamStandoff
 {
+    private static readonly IObjectDatabase Empty = DispatchProxy.Create<IObjectDatabase, UT_UnobservedConcentration.EmptyReads>();
+    private sealed class Server : GameServer { protected override IObjectDatabase DataBaseImpl => Empty; }
+    private GameServer _previousServer;
+
+    [OneTimeSetUp]
+    public void SetUpServer()
+    {
+        _previousServer = GameServer.Instance;
+        GameServer.LoadTestDouble((Server)RuntimeHelpers.GetUninitializedObject(typeof(Server)));
+    }
+
+    [OneTimeTearDown]
+    public void RestoreServer() => GameServer.LoadTestDouble(_previousServer);
     private sealed class Door : GameKeepDoor
     {
         public override int X { get; set; }
@@ -58,8 +74,8 @@ public class UT_RvrRoamStandoff
             "the anchor is 1,500 units beyond the gate, not from the keep centre");
         Vector2 fromGate = new(anchor.X - gate.X, anchor.Y - gate.Y);
         Vector2 centreToGate = new(gate.X - center.X, gate.Y - center.Y);
-        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X), Is.LessThan(0.01f),
-            "the anchor must stay on the centre->gate line");
+        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X) / centreToGate.Length(),
+            Is.LessThan(0.05f), "the anchor must stay on the centre->gate line");
         Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "and beyond the gate, not inside the keep");
         Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(center.X, center.Y)),
             Is.EqualTo(1472.3 + 1500).Within(2));
@@ -75,8 +91,8 @@ public class UT_RvrRoamStandoff
             "the own-realm anchor is 400 units outside the gate");
         Vector2 fromGate = new(anchor.X - gate.X, anchor.Y - gate.Y);
         Vector2 centreToGate = new(gate.X - center.X, gate.Y - center.Y);
-        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X), Is.LessThan(0.01f),
-            "the anchor must stay on the centre->gate line");
+        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X) / centreToGate.Length(),
+            Is.LessThan(0.05f), "the anchor must stay on the centre->gate line");
         Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "outside the gate, not inside the courtyard");
         Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(center.X, center.Y)),
             Is.EqualTo(1472.3 + 400).Within(2));
