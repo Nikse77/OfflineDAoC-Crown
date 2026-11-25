@@ -16,8 +16,8 @@ namespace DOL.GS
         public const int HiddenSightMaximumRange = 1_900;
 
         /// <summary>
-        /// Owner 2026-11-25: a bot that is itself hidden does not see a hidden enemy in this arc behind it (the last 25 degrees, centred on
-        /// straight behind), at any distance: two stealths that stand back to back do not notice each other.
+        /// Owner 2026-11-25: nobody sees a hidden enemy in this arc behind (the last 25 degrees, centred on straight behind), at any distance:
+        /// two stealths that stand back to back do not notice each other, whoever is looking.
         /// </summary>
         public const float HiddenBlindArcDegrees = 25f;
 
@@ -55,8 +55,8 @@ namespace DOL.GS
 
         /// <summary>
         /// Whether this bot sees that one, hidden: <see cref="HiddenSightRange"/> inside the arc ahead, half of it in the rest of the circle
-        /// (owner 2026-11-25). A bot that is hidden itself sees nothing in the <see cref="HiddenBlindArcDegrees"/> blind arc behind it, at any
-        /// distance. Only the line of sight is left to the caller, which knows the map. A target that is not hidden is not this rule's
+        /// (owner 2026-11-25), and nothing at all in the <see cref="HiddenBlindArcDegrees"/> blind arc behind, at any distance, whoever is
+        /// looking. Only the line of sight is left to the caller, which knows the map. A target that is not hidden is not this rule's
         /// business: true.
         /// </summary>
         public static bool SeesHidden(GameBot viewer, GameLiving target, float distance, float angleDegrees)
@@ -68,16 +68,15 @@ namespace DOL.GS
                 target.effectListComponent.ContainsEffectForEffectType(eEffect.Camouflage),
                 target.effectListComponent.ContainsEffectForEffectType(eEffect.Vanish),
                 viewer is IGamePlayer player ? player.BaseBuffBonusCategory[eProperty.Skill_Stealth] : 0);
-            return SeesHidden(viewer.IsStealthed, true, range, distance, angleDegrees);
+            return SeesHidden(true, range, distance, angleDegrees);
         }
 
-        /// <summary>The rule over its inputs: <paramref name="range"/> is <see cref="HiddenSightRange"/>, the two flags say whether each of
-        /// the two is hidden. Pure.</summary>
-        public static bool SeesHidden(bool viewerHidden, bool targetHidden, int range, float distance, float angleDegrees)
+        /// <summary>The rule over its inputs: <paramref name="range"/> is <see cref="HiddenSightRange"/>. Pure.</summary>
+        public static bool SeesHidden(bool targetHidden, int range, float distance, float angleDegrees)
         {
             if (!targetHidden)
                 return true;
-            if (viewerHidden && InHiddenBlindArc(angleDegrees))
+            if (InHiddenBlindArc(angleDegrees))
                 return false;
             return distance <= (InHiddenSightArc(angleDegrees) ? range : range / 2f);
         }
