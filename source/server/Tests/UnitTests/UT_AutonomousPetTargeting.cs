@@ -44,4 +44,14 @@ public sealed class UT_AutonomousPetTargeting
     [Test]
     public void AnEmptyListStaysEmpty() =>
         Assert.That(AutonomousPetTargeting.WithoutPetsWhenPlayersPresent(System.Array.Empty<string>(), IsPet), Is.Empty);
+
+    [TestCase(true, true, true, false, false, TestName = "a bot with a controlled brain is not a pet")]
+    [TestCase(true, true, false, false, true, TestName = "a real controlled pet is a pet")]
+    [TestCase(true, true, false, true, false, TestName = "the necromancer's servant is not a pet")]
+    [TestCase(false, true, false, false, false, TestName = "a player is not a pet")]
+    [TestCase(true, false, false, false, false, TestName = "an NPC without a controlled brain is not a pet")]
+    public void OnlyARealControlledPetIsAPet(bool isGameNpc, bool hasControlledBrain, bool isBot,
+        bool isNecromancerServant, bool expected) =>
+        Assert.That(AutonomousPetTargeting.IsPet(isGameNpc, hasControlledBrain, isBot, isNecromancerServant),
+            Is.EqualTo(expected));
 }

@@ -18,11 +18,17 @@ namespace DOL.GS
     public static class AutonomousPetTargeting
     {
         /// <summary>
-        /// A controlled pet that is not the necromancer's servant. Monsters have no pets (owner 2026-11-25), so an owned pet is always a
-        /// player's or a bot's, met only in PvP. The servant is excluded: it is the necromancer's body and must be attacked.
+        /// A controlled pet that is not a bot and is not the necromancer's servant. Monsters have no pets (owner 2026-11-25), so an
+        /// owned pet is always a player's or a bot's, met only in PvP. A gamebot itself is not a pet, even though BotBrain implements
+        /// IControlledBrain: treating it as one made every enemy bot disappear from the target list whenever a player was in view.
+        /// The servant is excluded: it is the necromancer's body and must be attacked.
         /// </summary>
         public static bool IsPlayerPet(GameLiving living) =>
-            living is GameNPC { Brain: IControlledBrain } && living is not NecromancerPet;
+            IsPet(living is GameNPC, living is GameNPC { Brain: IControlledBrain }, living is GameBot, living is NecromancerPet);
+
+        /// <summary>Owner 2026-11-25: a real controlled pet, never a gamebot or the necromancer's servant.</summary>
+        public static bool IsPet(bool isGameNpc, bool hasControlledBrain, bool isBot, bool isNecromancerServant) =>
+            isGameNpc && hasControlledBrain && !isBot && !isNecromancerServant;
 
         /// <summary>A player or bot of a healing class (BotPartyRoles.IsHealingClass; the Paladin is not one).</summary>
         public static bool IsHealer(GameLiving living) => living switch
