@@ -808,26 +808,40 @@ namespace DOL.GS
                 if (bot.CurrentRegionID != _camp.RegionId)
                 {
                     if (_groupDirective?.IsDynamic == true && _groupDirective.Leader != bot)
-                        return FollowDynamicGroupLeader(bot, _groupDirective);
-                    if (_groupDirective?.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
-                        !AutonomousBotGroupCoordinator.IsCohesive(_groupDirective))
                     {
-                        DbZonePoint next = FindNextCrossing(bot, _camp.RegionId, _camp.X, _camp.Y);
-                        bool enteringStagingArea = next != null && _camp.IsDungeon && next.TargetRegion == _camp.RegionId &&
-                            Distance(bot.X, bot.Y, next.SourceX, next.SourceY) <= AutonomousDungeonPolicy.DungeonEntranceStagingRadius;
-                        bool crossingStarted = next != null && bot.Group.GetMembersInTheGroup()
-                            .Any(member => member.IsAlive && member.CurrentRegionID == next.TargetRegion);
-                        bool farFromCrossing = next == null || Distance(bot.X, bot.Y, next.SourceX, next.SourceY) > AutonomousGroupPace.TrailRadius;
-                        if (!enteringStagingArea && !crossingStarted && farFromCrossing &&
-                            KeepGroupMovingAtPace(bot))
-                            return TravelAcrossRegions(bot);
-                        if (!enteringStagingArea && !crossingStarted)
+                        // Owner 2026-11-25: the PvE camp road goes through the single helper; the battleground keeps
+                        // its own path until point 7. The initial rendezvous is the exception: the member keeps its own
+                        // route below.
+                        if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
                         {
-                            bot.StopMovingOnPath();
-                            bot.StopMoving();
-                            SetStatus(bot, "Waiting for group members", GoalText(),
-                                "Holding the route until the party catches up before the next region crossing");
-                            return true;
+                            if (TryPveGroupTravel(bot, _camp)) return true;
+                        }
+                        else
+                        {
+                            return FollowDynamicGroupLeader(bot, _groupDirective);
+                        }
+                    }
+                    if (_groupDirective?.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
+                    {
+                        if (TryPveGroupTravel(bot, _camp)) return true;
+                        if (!AutonomousBotGroupCoordinator.IsCohesive(_groupDirective))
+                        {
+                            DbZonePoint next = FindNextCrossing(bot, _camp.RegionId, _camp.X, _camp.Y);
+                            bool enteringStagingArea = next != null && _camp.IsDungeon && next.TargetRegion == _camp.RegionId &&
+                                Distance(bot.X, bot.Y, next.SourceX, next.SourceY) <= AutonomousDungeonPolicy.DungeonEntranceStagingRadius;
+                            bool crossingStarted = next != null && bot.Group.GetMembersInTheGroup()
+                                .Any(member => member.IsAlive && member.CurrentRegionID == next.TargetRegion);
+                            bool farFromCrossing = next == null || Distance(bot.X, bot.Y, next.SourceX, next.SourceY) > AutonomousGroupPace.TrailRadius;
+                            if (!enteringStagingArea && !crossingStarted)
+                            {
+                                if (farFromCrossing)
+                                    return TravelAcrossRegions(bot);
+                                bot.StopMovingOnPath();
+                                bot.StopMoving();
+                                SetStatus(bot, AutonomousGroupStatusText.PveHoldActivity, GoalText(),
+                                    "Holding the route until the party catches up before the next region crossing");
+                                return true;
+                            }
                         }
                     }
                     return TravelAcrossRegions(bot);
@@ -888,7 +902,7 @@ namespace DOL.GS
                         }
                         bot.StopMovingOnPath();
                         bot.StopMoving();
-                        SetStatus(bot, "Waiting for group members", GoalText(),
+                        SetStatus(bot, AutonomousGroupStatusText.PveHoldActivity, GoalText(),
                             "Holding the certified route until every living bot is back in formation",
                             _camp.MonsterName, _camp.ZoneName);
                         return true;
@@ -939,16 +953,36 @@ namespace DOL.GS
                     _emptyCampSinceTick = 0;
                     _patrolDestination = null;
                     if (_groupDirective?.IsDynamic == true && _groupDirective.Leader != bot)
-                        return FollowDynamicGroupLeader(bot, _groupDirective);
-                    if (_groupDirective?.IsDynamic == true && !AutonomousBotGroupCoordinator.IsCohesive(_groupDirective) &&
-                        !KeepGroupMovingAtPace(bot))
                     {
-                        bot.StopMovingOnPath();
-                        bot.StopMoving();
-                        SetStatus(bot, "Waiting for group members", GoalText(),
-                            "Holding the route until every living bot is back in formation", _camp?.MonsterName ?? string.Empty,
-                            _camp?.ZoneName ?? string.Empty);
-                        return true;
+                        // Owner 2026-11-25: the PvE camp road goes through the single helper; the battleground keeps
+                        // its own path until point 7. The initial rendezvous is the exception: the member keeps its own
+                        // route below.
+                        if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
+                        {
+                            if (TryPveGroupTravel(bot, _camp)) return true;
+                        }
+                        else
+                        {
+                            return FollowDynamicGroupLeader(bot, _groupDirective);
+                        }
+                    }
+                    if (_groupDirective?.IsDynamic == true)
+                    {
+                        if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
+                        {
+                            if (TryPveGroupTravel(bot, _camp)) return true;
+                        }
+                        else if (_groupDirective.ObjectiveKind == eAutonomousObjectiveKind.Battleground &&
+                                 !AutonomousBotGroupCoordinator.IsCohesive(_groupDirective) &&
+                                 !KeepBattlegroundGroupMovingAtPace(bot))
+                        {
+                            bot.StopMovingOnPath();
+                            bot.StopMoving();
+                            SetStatus(bot, AutonomousGroupStatusText.BattlegroundHoldActivity, GoalText(),
+                                "Holding the route until every living bot is back in formation", _camp?.MonsterName ?? string.Empty,
+                                _camp?.ZoneName ?? string.Empty);
+                            return true;
+                        }
                     }
                     // Each step below can abandon the camp (IssuePath rejects a route with no safe seam and
                     // clears _camp, then returns false); stop this turn instead of reading the cleared camp.
@@ -2406,12 +2440,9 @@ namespace DOL.GS
                 else if (HoldForBuffsAtStop(bot, "patrol")) return true;
             }
             // Owner 2026-11-25: the patrol leader waits for a member that falls behind with the same 600/300 hold as every
-            // other group travel. The helper leaves the initial assembly to the caller.
+            // other group travel. The helper leaves the initial rendezvous to the caller.
             if (!battleActive && dynamicWarband && _groupDirective.Leader == bot &&
-                !GameRelic.IsPlayerCarryingRelic(bot) &&
-                TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
-                    _rvrDestination?.MonsterName ?? _groupDirective.SharedGoal,
-                    _rvrDestination?.Id ?? "patrol", false, null)))
+                TryRvrGroupTravel(bot, _rvrDestination))
                 return true;
 
             // The leader owns navigation and the single siege operator role.
@@ -2428,9 +2459,8 @@ namespace DOL.GS
                 {
                     return HoldDefensiveKeepPost(bot, wallKeep);
                 }
-                // The member always goes through the helper; it follows the leader also during the initial assembly.
-                return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
-                    _groupDirective.SharedGoal, _rvrDestination?.Id ?? "patrol", false, null));
+                // The member always goes through the helper; it follows the leader also during the initial rendezvous.
+                return TryRvrGroupTravel(bot, _rvrDestination);
             }
 
             GameRelic carriedRelic = bot.TempProperties.GetProperty<GameRelic>(GameRelic.PLAYER_CARRY_RELIC_WEAK);
@@ -2840,13 +2870,11 @@ namespace DOL.GS
             // the existing battle group logic until their own point of the plan.
             if (AutonomousGroupTravelPolicy.IsKeepDestination(destination.Id))
             {
-                if (TryKeepGroupTravel(bot, destination, 3_500)) return true;
+                if (TryRvrKeepGroupTravel(bot, destination, 3_500)) return true;
             }
-            else if (AutonomousGroupTravelPolicy.IsKeepPatrolDestination(destination.Id) &&
-                     !GameRelic.IsPlayerCarryingRelic(bot))
+            else if (AutonomousGroupTravelPolicy.IsKeepPatrolDestination(destination.Id))
             {
-                if (TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
-                        destination.MonsterName, destination.Id, false, null))) return true;
+                if (TryRvrGroupTravel(bot, destination)) return true;
             }
             else if (FollowGroupLeaderInBattle(bot, destination, 3_500)) return true;
             else if (HoldGroupLeaderInBattle(bot, destination)) return true;
@@ -5368,42 +5396,25 @@ namespace DOL.GS
             return true;
         }
 
-        private bool _groupPaceWaiting;
+        private bool _battlegroundPaceWaiting;
 
         /// <summary>
-        /// The group leader keeps moving at full speed unless a member is far behind; then it
-        /// stops until that member is close again (see AutonomousGroupPace).
+        /// Owner 2026-11-25: the battleground keeps its own non-compact pace (1,500/900) and its roster until its own point;
+        /// PvE and RvR go through the single group-travel helper.
         /// </summary>
-        private bool KeepGroupMovingAtPace(GameBot bot)
+        private bool KeepBattlegroundGroupMovingAtPace(GameBot bot)
         {
-            if (_groupDirective?.IsDynamic != true || _groupDirective.Leader != bot) return false;
-            bool rvr = _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR;
-            if (rvr)
-            {
-                // Owner 2026-11-25: the RvR patrol uses the same hold as the other group travels, through the single helper.
-                // No roster removal: a member that falls behind is waited for and helped, not taken out of the party.
-                if (GameRelic.IsPlayerCarryingRelic(bot))
-                    return true;
-                bool held = TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
-                    _rvrDestination?.MonsterName ?? _groupDirective.SharedGoal,
-                    _rvrDestination?.Id ?? "patrol", false, null));
-                return !held;
-            }
+            if (_groupDirective?.IsDynamic != true ||
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.Battleground ||
+                _groupDirective.Leader != bot)
+                return false;
             // Owner 2026-11-01: the party waits only for the members that actually left, and the ones that never joined
             // the march are taken out of the group (see AutonomousGroupMarchRoster).
             AutonomousGroupMarchRoster.Note(bot, false, GameLoop.GameLoopTime);
-            // Owner 2026-11-02: "se un membro del gruppo entra in combat tutto il gruppo si ferma, il leader riparte
-            // solo quando tutto il gruppo è fuori combat". The party used to march on whatever its members were
-            // fighting, because the pace only measured distance. A fight that no longer has a blow behind it stops
-            // counting after sixty seconds (AutonomousGroupCombat), so an unreachable monster cannot pin the party.
-            bool partyFighting = rvr && bot.Group != null &&
-                AutonomousGroupCombat.AnyHoldsGroup(bot.Group.GetMembersInTheGroup().OfType<GameBot>(), bot,
-                    GameLoop.GameLoopTime);
             bool move = AutonomousGroupPace.Decide(
-                AutonomousBotGroupCoordinator.FarthestMemberDistance(_groupDirective), _groupPaceWaiting,
-                compact: rvr, partyFighting: partyFighting) ==
+                AutonomousBotGroupCoordinator.FarthestMemberDistance(_groupDirective), _battlegroundPaceWaiting) ==
                 AutonomousGroupPace.Decision.FullSpeed;
-            _groupPaceWaiting = !move;
+            _battlegroundPaceWaiting = !move;
             return move;
         }
 

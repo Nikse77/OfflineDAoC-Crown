@@ -6,10 +6,8 @@ namespace DOL.GS
     /// <summary>
     /// Group travel pace. Bots never slow down on their own: the leader moves at full speed.
     /// Followers behind their formation spot run up to 25% faster until they catch up, so the
-    /// party moves as one unit. Only a member far behind (more than 1,500 units) makes the
-    /// leader stop, and it starts again once every member is back within 900. (The Oct 5
-    /// version walked the leader at 55% speed while a member trailed, which looked like bots
-    /// switching to a walk for no reason.)
+    /// party moves as one unit. The compact thresholds (600/300) are the patrol method used by both PvE and RvR;
+    /// the wide thresholds (1,500/900) stay for the battleground until its own point.
     /// </summary>
     public static class AutonomousGroupPace
     {

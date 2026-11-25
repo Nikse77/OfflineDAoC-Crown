@@ -804,7 +804,7 @@ public static partial class AutonomousBotGroupCoordinator
             if (member.CurrentRegionID != leader.CurrentRegionID) return float.MaxValue;
             float distance = member.GetDistanceTo(leader);
             // A member stuck for 45 seconds no longer holds the group (see AutonomousGroupMemberStall).
-            // The pace is compact for RvR (KeepGroupMovingAtPace), so is the stall radius.
+            // The RvR patrol uses the compact pace (HoldForOwnGroup), so it uses the compact stall radius.
             if (AutonomousGroupMemberStall.Release(member, leader, distance,
                     AutonomousGroupPace.StallRadius(compact: directive.ObjectiveKind == eAutonomousObjectiveKind.RvR), now)) continue;
             farthest = Math.Max(farthest, distance);
@@ -881,9 +881,12 @@ public static partial class AutonomousBotGroupCoordinator
             // A waiting leader is not the stranded member. The shared task
             // deadline and the missing member's watchdog still terminate a
             // genuinely failed party; do not teleport its anchor away first.
+            // Owner 2026-11-25: the PvE hold now says "PvE: waiting for group members"; the old wording stays accepted for a
+            // state saved before the change.
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
                 session.Phase is "Traveling" or "Grinding" && bot == ChooseLeader(session, BotMembers(group)) &&
-                bot.PersistentRecord?.Activity == "Waiting for group members")
+                (bot.PersistentRecord?.Activity == "Waiting for group members" ||
+                 bot.PersistentRecord?.Activity == AutonomousGroupStatusText.PveHoldActivity))
                 return true;
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
                 bot.CurrentRegionID == session.DungeonExteriorRegion &&

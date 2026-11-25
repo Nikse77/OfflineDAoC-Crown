@@ -6,8 +6,9 @@ namespace DOL.GS
     {
         /// <summary>
         /// Owner 2026-11-25: the only entry point of a group travel. A member follows the leader in formation; the leader holds
-        /// for its members with the 600/300 rule and then walks the path-specific road passed as a delegate. The initial assembly
-        /// and the final post are left to the caller, which is the only one that knows when the travel is over.
+        /// for its members with the 600/300 rule and then walks the path-specific road passed as a delegate. The initial
+        /// rendezvous (PvE and RvR alike) and the final post are left to the caller, which is the only one that knows when the
+        /// travel is over.
         /// </summary>
         private bool TryGroupTravel(GameBot bot, AutonomousGroupTravelPolicy.Context context)
         {
@@ -16,7 +17,8 @@ namespace DOL.GS
             GameBot leader = _groupDirective?.Leader;
             AutonomousGroupTravelPolicy.Decision decision = AutonomousGroupTravelPolicy.Decide(
                 _groupDirective?.IsDynamic == true, leader?.IsAlive == true, leader == bot,
-                AutonomousBotGroupCoordinator.IsAssembling(bot), context.AtFinalPost);
+                AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot),
+                context.AtFinalPost);
             switch (decision)
             {
                 case AutonomousGroupTravelPolicy.Decision.FollowLeader:
@@ -31,15 +33,16 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Owner 2026-11-25: the keep approach uses the single helper. A follower follows the leader until the leader is at the
-        /// keep and the follower is back within 600, then the caller gives it its post; the leader holds with the same 600/300 rule
-        /// and then walks its own keep road. The current arrival radius and final-post condition are kept.
+        /// Owner 2026-11-25: the RvR keep approach uses the single helper. A follower follows the leader until the leader is at
+        /// the keep and the follower is back within 600, then the caller gives it its post; the leader holds with the same
+        /// 600/300 rule and then walks its own keep road. The current arrival radius and final-post condition are kept.
         /// </summary>
-        private bool TryKeepGroupTravel(GameBot bot, CampDestination destination, int arrivalRadius)
+        private bool TryRvrKeepGroupTravel(GameBot bot, CampDestination destination, int arrivalRadius)
         {
             if (_groupDirective?.IsDynamic != true || destination == null ||
                 !AutonomousGroupTravelPolicy.IsKeepDestination(destination.Id) ||
-                GameRelic.IsPlayerCarryingRelic(bot) || AutonomousBotGroupCoordinator.IsAssembling(bot))
+                GameRelic.IsPlayerCarryingRelic(bot) ||
+                AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot))
                 return false;
             GameBot leader = _groupDirective.Leader;
             bool finalPost = leader != null && leader != bot && leader.IsAlive &&
@@ -48,6 +51,35 @@ namespace DOL.GS
                 bot.GetDistanceTo(leader) <= AutonomousGroupPace.CompactTrailRadius;
             return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
                 destination.MonsterName, destination.Id, finalPost, null));
+        }
+
+        /// <summary>
+        /// Owner 2026-11-25: the RvR patrol and roam road. A member follows the leader; the leader holds with 600/300 and then
+        /// keeps its own road. The relic carrier keeps its own handling until its point.
+        /// </summary>
+        private bool TryRvrGroupTravel(GameBot bot, CampDestination destination)
+        {
+            if (_groupDirective?.IsDynamic != true ||
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR ||
+                GameRelic.IsPlayerCarryingRelic(bot))
+                return false;
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                destination?.MonsterName ?? _groupDirective.SharedGoal,
+                destination?.Id ?? "rvr-patrol", false, null));
+        }
+
+        /// <summary>
+        /// Owner 2026-11-25: the PvE camp and dungeon road. It uses the same patrol method as the RvR one, with its own name,
+        /// status and log so a PvE hold can never be mistaken for an RvR one.
+        /// </summary>
+        private bool TryPveGroupTravel(GameBot bot, CampDestination destination)
+        {
+            if (_groupDirective?.IsDynamic != true ||
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.GroupPve)
+                return false;
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                destination?.MonsterName ?? _camp?.MonsterName ?? _groupDirective.SharedGoal,
+                destination?.Id ?? _camp?.Id ?? "pve-camp", false, null));
         }
     }
 }

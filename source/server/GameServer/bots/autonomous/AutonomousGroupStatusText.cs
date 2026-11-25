@@ -10,6 +10,65 @@ namespace DOL.GS
     {
         public const string TravelingInFormation = "Traveling in group formation";
 
+        // Owner 2026-11-25: the same hold writes a PvE log, an RvR log or a battleground log, never a shared one.
+        public const string RvrHoldLog = "RVR_MARCH_GROUP_HOLD";
+        public const string PveHoldLog = "PVE_GROUP_HOLD";
+        public const string BattlegroundHoldLog = "BATTLEGROUND_GROUP_HOLD";
+        public const string RvrHoldActivity = "Waiting for group members";
+        public const string PveHoldActivity = "PvE: waiting for group members";
+        public const string BattlegroundHoldActivity = "Battleground: waiting for group members";
+        public const string RvrHelpLog = "RVR_MARCH_GROUP_HELP";
+        public const string PveHelpLog = "PVE_GROUP_HELP";
+        public const string BattlegroundHelpLog = "BATTLEGROUND_GROUP_HELP";
+        public const string RvrHelpFightActivity = "Defending its own group";
+        public const string PveHelpFightActivity = "PvE: defending its own group";
+        public const string BattlegroundHelpFightActivity = "Battleground: defending its own group";
+        public const string RvrHelpWalkActivity = "Going to help its own group";
+        public const string PveHelpWalkActivity = "PvE: going to help its own group";
+        public const string BattlegroundHelpWalkActivity = "Battleground: going to help its own group";
+
+        public static string HoldLog(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => RvrHoldLog,
+            eAutonomousObjectiveKind.Battleground => BattlegroundHoldLog,
+            _ => PveHoldLog,
+        };
+
+        public static string HoldActivity(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => RvrHoldActivity,
+            eAutonomousObjectiveKind.Battleground => BattlegroundHoldActivity,
+            _ => PveHoldActivity,
+        };
+
+        public static string HelpLog(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => RvrHelpLog,
+            eAutonomousObjectiveKind.Battleground => BattlegroundHelpLog,
+            _ => PveHelpLog,
+        };
+
+        public static string HelpFightActivity(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => RvrHelpFightActivity,
+            eAutonomousObjectiveKind.Battleground => BattlegroundHelpFightActivity,
+            _ => PveHelpFightActivity,
+        };
+
+        public static string HelpWalkActivity(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => RvrHelpWalkActivity,
+            eAutonomousObjectiveKind.Battleground => BattlegroundHelpWalkActivity,
+            _ => PveHelpWalkActivity,
+        };
+
+        public static string ObjectiveName(eAutonomousObjectiveKind kind) => kind switch
+        {
+            eAutonomousObjectiveKind.RvR => "rvr",
+            eAutonomousObjectiveKind.Battleground => "battleground",
+            _ => "pve",
+        };
+
         public static string Formation(string leader, eAutonomousObjectiveKind kind, bool dungeonCamp)
         {
             if (kind == eAutonomousObjectiveKind.RvR)

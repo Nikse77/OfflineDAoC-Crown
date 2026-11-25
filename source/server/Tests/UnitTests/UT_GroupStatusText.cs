@@ -39,5 +39,31 @@ namespace DOL.UnitTests
         {
             Assert.That(AutonomousGroupStatusText.TravelingInFormation, Is.EqualTo("Traveling in group formation"));
         }
+
+        [TestCase(eAutonomousObjectiveKind.RvR, "RVR_MARCH_GROUP_HOLD", "rvr", "Waiting for group members")]
+        [TestCase(eAutonomousObjectiveKind.GroupPve, "PVE_GROUP_HOLD", "pve", "PvE: waiting for group members")]
+        [TestCase(eAutonomousObjectiveKind.Battleground, "BATTLEGROUND_GROUP_HOLD", "battleground",
+            "Battleground: waiting for group members")]
+        public void AGroupHoldNamesItsObjectiveInTheLogAndTheStatus(eAutonomousObjectiveKind kind, string logTag,
+            string objective, string activity)
+        {
+            Assert.That(AutonomousGroupStatusText.HoldLog(kind), Is.EqualTo(logTag));
+            Assert.That(AutonomousGroupStatusText.ObjectiveName(kind), Is.EqualTo(objective));
+            Assert.That(AutonomousGroupStatusText.HoldActivity(kind), Is.EqualTo(activity));
+        }
+
+        [TestCase(eAutonomousObjectiveKind.RvR, "RVR_MARCH_GROUP_HELP", "Defending its own group",
+            "Going to help its own group")]
+        [TestCase(eAutonomousObjectiveKind.GroupPve, "PVE_GROUP_HELP", "PvE: defending its own group",
+            "PvE: going to help its own group")]
+        [TestCase(eAutonomousObjectiveKind.Battleground, "BATTLEGROUND_GROUP_HELP",
+            "Battleground: defending its own group", "Battleground: going to help its own group")]
+        public void AGroupHelpNamesItsObjectiveInTheLogAndTheStatus(eAutonomousObjectiveKind kind, string logTag,
+            string fightActivity, string walkActivity)
+        {
+            Assert.That(AutonomousGroupStatusText.HelpLog(kind), Is.EqualTo(logTag));
+            Assert.That(AutonomousGroupStatusText.HelpFightActivity(kind), Is.EqualTo(fightActivity));
+            Assert.That(AutonomousGroupStatusText.HelpWalkActivity(kind), Is.EqualTo(walkActivity));
+        }
     }
 }

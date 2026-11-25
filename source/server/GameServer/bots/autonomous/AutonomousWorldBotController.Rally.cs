@@ -320,7 +320,7 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-25: defense and the third realm have no march leader; their group leader is the head. The keep approach
         // passes through the single group-travel helper, which holds the leader and makes the members follow.
         if (bot.Realm != order.Attacker && _rvrDestination != null &&
-            TryKeepGroupTravel(bot, _rvrDestination, AutonomousRvrRally.CampRadius + 2500)) return true;
+            TryRvrKeepGroupTravel(bot, _rvrDestination, AutonomousRvrRally.CampRadius + 2500)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
         if (bot.CurrentRegionID == keep.Region &&
@@ -450,7 +450,7 @@ public sealed partial class AutonomousWorldBotController
     private bool HoldForOwnGroup(GameBot bot, AbstractGameKeep keep, string targetId) =>
         HoldForOwnGroup(bot, keep.Name, targetId);
 
-    /// <summary>The same hold for a travel that has no keep (patrol, relic, battleground, stable).</summary>
+    /// <summary>The same hold for a travel that has no keep (PvE camp, patrol, relic, battleground, stable).</summary>
     private bool HoldForOwnGroup(GameBot bot, string place, string targetId)
     {
         if (bot.Group == null || bot.Group.LivingLeader != bot)
@@ -459,12 +459,15 @@ public sealed partial class AutonomousWorldBotController
             return false;
         }
         long now = GameLoop.GameLoopTime;
+        // Owner 2026-11-25: PvE and RvR share the method but never the log or the status.
+        eAutonomousObjectiveKind kind = _groupDirective?.ObjectiveKind ?? eAutonomousObjectiveKind.GroupPve;
+        bool rvr = kind == eAutonomousObjectiveKind.RvR;
         GameBot[] members = bot.Group.GetMembersInTheGroup().OfType<GameBot>().ToArray();
         float farthest = 0;
         foreach (GameBot member in members)
         {
             if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
-            if (!AutonomousBotGroupCoordinator.CountsForPull(true, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
+            if (!AutonomousBotGroupCoordinator.CountsForPull(rvr, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);
@@ -478,17 +481,30 @@ public sealed partial class AutonomousWorldBotController
         bool hold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true) ==
                     AutonomousGroupPace.Decision.Wait;
         _marchGroupWaiting = hold;
+        string logTag = AutonomousGroupStatusText.HoldLog(kind);
+        string objective = AutonomousGroupStatusText.ObjectiveName(kind);
         if (hold != wasWaiting || hold && now >= _nextMarchGroupHoldLog)
         {
             _nextMarchGroupHoldLog = now + 30_000;
-            Log.Info($"RVR_MARCH_GROUP_HOLD target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} " +
+            Log.Info($"{logTag} objective={objective} target={targetId} leader=\"{bot.Name}\" id={bot.DatabaseID} " +
                      $"state={(hold ? "waiting" : "going on")} farthest={(int)farthest} members={members.Length - 1}");
         }
         if (!hold) return false;
         bot.StopMovingOnPath(); bot.StopMoving();
-        SetRvrStatus(bot, "Waiting for group members", place,
-            $"The farthest member of the group is {(int)farthest} units behind");
+        string activity = AutonomousGroupStatusText.HoldActivity(kind);
+        string detail = $"The farthest member of the group is {(int)farthest} units behind";
+        SetGroupTravelStatus(bot, kind, activity, place, detail, targetId);
         return true;
+    }
+
+    /// <summary>Owner 2026-11-25: a shared travel status never writes an RvR line for a PvE or battleground group.</summary>
+    private void SetGroupTravelStatus(GameBot bot, eAutonomousObjectiveKind kind, string activity, string place,
+        string detail, string targetId)
+    {
+        if (kind == eAutonomousObjectiveKind.RvR)
+            SetRvrStatus(bot, activity, place, detail);
+        else
+            SetStatus(bot, activity, GoalText(), detail, _camp?.MonsterName ?? targetId);
     }
 
     /// <summary>
@@ -500,11 +516,12 @@ public sealed partial class AutonomousWorldBotController
     private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId) =>
         TryHelpGroupFighter(bot, keep.Name, targetId);
 
-    /// <summary>The same help for a travel that has no keep (patrol, relic, battleground, stable).</summary>
+    /// <summary>The same help for a travel that has no keep (PvE camp, patrol, relic, battleground, stable).</summary>
     private bool TryHelpGroupFighter(GameBot bot, string place, string targetId)
     {
         if (bot.Group == null || bot.InCombat || bot.IsAttacking) return false;
         long now = GameLoop.GameLoopTime;
+        eAutonomousObjectiveKind kind = _groupDirective?.ObjectiveKind ?? eAutonomousObjectiveKind.GroupPve;
         GameBot fighter = bot.Group.GetMembersInTheGroup().OfType<GameBot>()
             .Where(member => member != bot && member.IsAlive && member.CurrentRegionID == bot.CurrentRegionID &&
                              AutonomousGroupCombat.IsFighting(member, now))
@@ -517,7 +534,8 @@ public sealed partial class AutonomousWorldBotController
             bot.TargetObject = foe;
             helper.AddToAggroList(foe, Math.Max(100, foe.EffectiveLevel * 12));
             helper.FSM.SetCurrentState(eFSMStateType.AGGRO);
-            SetRvrStatus(bot, "Defending its own group", place, $"Helping {fighter.Name} against {foe.Name}");
+            SetGroupTravelStatus(bot, kind, AutonomousGroupStatusText.HelpFightActivity(kind), place,
+                $"Helping {fighter.Name} against {foe.Name}", targetId);
         }
         else
         {
@@ -532,13 +550,14 @@ public sealed partial class AutonomousWorldBotController
                 _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
                 IssuePath(bot, new(fighter.X, fighter.Y, fighter.Z), retargetWhileMoving: true);
             }
-            SetRvrStatus(bot, "Going to help its own group", place,
-                $"{fighter.Name} is fighting {(int)fighter.GetDistanceTo(bot)} units away; the whole group goes to help");
+            SetGroupTravelStatus(bot, kind, AutonomousGroupStatusText.HelpWalkActivity(kind), place,
+                $"{fighter.Name} is fighting {(int)fighter.GetDistanceTo(bot)} units away; the whole group goes to help", targetId);
         }
         if (now >= _nextMarchGroupHelpLog)
         {
             _nextMarchGroupHelpLog = now + 30_000;
-            Log.Info($"RVR_MARCH_GROUP_HELP target={targetId} bot=\"{bot.Name}\" id={bot.DatabaseID} leader={bot.Group.LivingLeader == bot} " +
+            Log.Info($"{AutonomousGroupStatusText.HelpLog(kind)} objective={AutonomousGroupStatusText.ObjectiveName(kind)} " +
+                     $"target={targetId} bot=\"{bot.Name}\" id={bot.DatabaseID} leader={bot.Group.LivingLeader == bot} " +
                      $"fighter=\"{fighter.Name}\" distance={(int)fighter.GetDistanceTo(bot)} foe=\"{(fighter.TargetObject as GameLiving)?.Name}\"");
         }
         return true;
