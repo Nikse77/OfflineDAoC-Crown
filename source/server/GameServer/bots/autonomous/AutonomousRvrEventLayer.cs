@@ -386,11 +386,11 @@ public static partial class AutonomousRvrEventLayer
     public readonly record struct PatrolPosition(ushort RegionId, int X, int Y);
 
     /// <summary>
-    /// Owner 2026-11-03: "tenere un punto di pattuglia finché il gruppo non lo raggiunge oppure finché non sono passati 5 minuti
+    /// Owner 2026-11-03: "tenere un punto di pattuglia finché il gruppo non lo raggiunge oppure finché non sono passati 25 minuti
     /// oppure finché la pattuglia non viene interrotta". The menu is drawn at every review (about a minute) and a patrol used to
     /// pick a new random point each time: the log of 11:24-11:29 showed parties changing point every minute and never arriving.
     /// </summary>
-    public const long PatrolHoldMilliseconds = 5 * 60_000;
+    public const long PatrolHoldMilliseconds = 25 * 60_000;
     /// <summary>The leader's arrival radius (the controller's CampArrivalRadius): only the living leader of a party plans, so it is
     /// the leader's position that is passed in.</summary>
     public const int PatrolReachRadius = 1_250;
@@ -688,7 +688,7 @@ public static partial class AutonomousRvrEventLayer
     private static Plan ReservePlan(Force force, IReadOnlyCollection<LiveObjective> objectives, long nowTick,
         PatrolPosition? where)
     {
-        // Owner 2026-11-03: the patrol point is held until the force reaches it, five minutes pass, or the patrol is
+        // Owner 2026-11-03: the patrol point is held until the force reaches it, twenty-five minutes pass, or the patrol is
         // interrupted (ChooseOrJoin forgets the point when the plan is anything but a patrol). Called under Sync.
         // With no patrol on offer (no zone under the limit, or no point in it) the menu entry gives nothing, whatever point was
         // held. Owner 2026-11-08: hunting an opposing force is gone for good; only the relic carrier is still intercepted.

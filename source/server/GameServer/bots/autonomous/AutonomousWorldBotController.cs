@@ -2485,7 +2485,7 @@ namespace DOL.GS
                         ? GameLoop.GameLoopTime + RvrNoObjectiveWaitMilliseconds + bot.ObjectID % 5_000 : 0;
                     PublishRvrOrder(bot, _rvrDestination);
                     // Owner 2026-11-03: the review is every 90 seconds (it was 45) plus the per-bot spread; with the patrol
-                    // point held for five minutes the review only has to notice an event to join.
+                    // point held for twenty-five minutes the review only has to notice an event to join.
                     _nextRvrPlanReview = GameLoop.GameLoopTime + 90_000 + bot.ObjectID % 15_000;
                     _campStartedTick = GameLoop.GameLoopTime;
                     _patrolDestination = null;

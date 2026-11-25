@@ -170,9 +170,9 @@ namespace DOL.GS.Tests
             new(id, id, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, 1000, x, y, 0, false, 0, 0, 0, 0);
 
         [Test]
-        public void APatrolKeepsItsPointUntilItIsReachedOrFiveMinutesPass()
+        public void APatrolKeepsItsPointUntilItIsReachedOrTwentyFiveMinutesPass()
         {
-            // Owner 2026-11-03: the point of a patrol is held until the party reaches it, five minutes pass, or the patrol is
+            // Owner 2026-11-03: the point of a patrol is held until the party reaches it, twenty-five minutes pass, or the patrol is
             // interrupted; it used to be drawn again at every review, about once a minute.
             var party = new AutonomousRvrEventLayer.Force("patrol-hold", eRealm.Albion, 8, 50, 2);
             var a = Point("rvr-roam-a", 10_000, 10_000);
@@ -184,10 +184,10 @@ namespace DOL.GS.Tests
 
             Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(party, new[] { b }, start + 60_000, 0, far)?.TargetId,
                 Is.EqualTo("rvr-roam-a"), "a minute later, not there yet: the same point");
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(party, new[] { b }, start + 299_000, 0, far)?.TargetId,
-                Is.EqualTo("rvr-roam-a"), "just under five minutes: still the same point");
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(party, new[] { b }, start + 300_000, 0, far)?.TargetId,
-                Is.EqualTo("rvr-roam-b"), "five minutes: a new point");
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(party, new[] { b }, start + 24 * 60_000 + 59_000, 0, far)?.TargetId,
+                Is.EqualTo("rvr-roam-a"), "just under twenty-five minutes: still the same point");
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(party, new[] { b }, start + 25 * 60_000, 0, far)?.TargetId,
+                Is.EqualTo("rvr-roam-b"), "twenty-five minutes: a new point");
         }
 
         [Test]
