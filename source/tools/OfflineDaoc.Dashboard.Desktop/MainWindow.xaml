@@ -728,7 +728,7 @@
               <TextBlock Grid.Row="10" Grid.Column="2" Text="Your spells and arrows turn your character to the target first when it is not in front, as /face does. Players only. Also /autoface on and /autoface off in game." Style="{StaticResource OptionHelp}" />
 
               <CheckBox Grid.Row="11" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FairplayMode" Content="Fairplay Mode"
-                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
               <TextBlock Grid.Row="11" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="12" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />

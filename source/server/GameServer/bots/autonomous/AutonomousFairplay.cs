@@ -3,7 +3,7 @@ using DOL.AI.Brain;
 namespace DOL.GS;
 
 /// <summary>
-/// Owner 2026-11-25 (Fairplay Mode, server property <c>pvp/fairplay_mode</c>, off by default; the dashboard's Options tab sets it with the
+/// Owner 2026-11-25 (Fairplay Mode, server property <c>pvp/fairplay_mode</c>, on by default; the dashboard's Options tab sets it with the
 /// server stopped, like the other server settings): the bots leave the small fights alone. A party (two or more in a group) ignores a solo
 /// player or bot, and a solo ignores a party that is not fighting; a solo may attack a party that is already in combat, and from then on it is
 /// fair game for anyone, because it is fighting a party. Players pick their own targets: the mode governs the bots' choice, which is what the
@@ -12,7 +12,7 @@ namespace DOL.GS;
 public static class AutonomousFairplay
 {
     [ServerProperties.ServerProperty("pvp", "fairplay_mode",
-        "Fairplay mode: parties ignore solo players and bots, solos ignore parties that are not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Set in the dashboard Options tab.", false)]
+        "Fairplay mode: parties ignore solo players and bots, solos ignore parties that are not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Set in the dashboard Options tab.", true)]
     public static bool Enabled;
 
     /// <summary>A party: a living with a group of two or more. A group of one is a solo. Pure.</summary>

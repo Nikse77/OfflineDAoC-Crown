@@ -50,7 +50,7 @@ In a playable folder:
   - selling only at natural task breaks
   - gamebots start without armor and earn it
   - Darkness Falls is open to solo bots
-- **Fairplay Mode (owner 2026-11-25).** Server property `pvp/fairplay_mode`, off by default, set in the dashboard Options tab with the server
+- **Fairplay Mode (owner 2026-11-25).** Server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server
   stopped. While it is on: a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that attacks a party
   in combat may then be attacked by anyone. It governs the bots' choice of target (`AutonomousFairplay`, used by the frontier threat scan, the
   battleground hunt and the PvP crowd control).

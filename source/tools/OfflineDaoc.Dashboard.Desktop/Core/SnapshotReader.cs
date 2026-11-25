@@ -176,7 +176,7 @@ internal sealed class SnapshotReader
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
-            Sql.ReadFlag(connection, "fairplay_mode"));
+            Sql.ReadServerBoolean(connection, "fairplay_mode", true));
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

@@ -1,3 +1,4 @@
+using System.Reflection;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -25,6 +26,14 @@ namespace DOL.UnitTests
             bool mayAttack) =>
             Assert.That(AutonomousFairplay.MayAttack(enabled, viewerGrouped, targetGrouped, targetFightsGroup, targetPartyInCombat),
                 Is.EqualTo(mayAttack));
+
+        [Test]
+        public void TheModeIsOnByDefault()
+        {
+            var field = typeof(AutonomousFairplay).GetField(nameof(AutonomousFairplay.Enabled));
+            var attribute = field?.GetCustomAttribute<DOL.GS.ServerProperties.ServerPropertyAttribute>();
+            Assert.That(attribute?.DefaultValue, Is.EqualTo(true), "owner 2026-11-25: fairplay mode is on unless the server property says otherwise");
+        }
 
         [Test]
         public void AnEmptyOrAbsentPartyHasNobodyFighting()

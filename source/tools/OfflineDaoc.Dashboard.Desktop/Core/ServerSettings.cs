@@ -174,14 +174,14 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Server property pvp/fairplay_mode (off by default): parties ignore solos, solos ignore parties not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Read at startup.</summary>
+    /// <summary>Server property pvp/fairplay_mode (on by default): parties ignore solos, solos ignore parties not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Read at startup.</summary>
     public void PersistFairplay(bool enabled)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
-            VALUES ('pvp', 'fairplay_mode', @description, 'False', @value, @updated, @id)
+            VALUES ('pvp', 'fairplay_mode', @description, 'True', @value, @updated, @id)
             ON CONFLICT(`Key`) DO UPDATE SET
                 Value=excluded.Value,
                 LastTimeRowUpdated=excluded.LastTimeRowUpdated

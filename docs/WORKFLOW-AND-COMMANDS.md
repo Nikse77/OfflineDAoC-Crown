@@ -589,7 +589,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `AUTONOMOUS_GROUP_NO_SHOW` | a member missed the meetup; the JSON carries its slot, the distance to slot, rendezvous and leader |
 | `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR) / a siege ram summon was refused |
 
-Fairplay Mode (server property `pvp/fairplay_mode`, off by default, set in the dashboard Options tab with the server stopped;
+Fairplay Mode (server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server stopped;
 `AutonomousFairplay`): while it is on, a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that
 attacks a party in combat may then be attacked by anyone (it is fighting a party). It governs the bots' target choice; players choose their
 own targets.
