@@ -1,5 +1,19 @@
 # Offline DAoC — instructions for AI assistants and developers
 
+> ## ⚠️ REGOLA ASSOLUTA — AUTORIZZAZIONE PRIMA DI OGNI MODIFICA (owner 2026-11-25)
+>
+> **Prima di modificare qualsiasi cosa** — codice, test, documenti, configurazione, database, memoria, commit, build, installazione,
+> avvio/stop del server, push — **chiedere sempre all'owner l'autorizzazione esplicita**, spiegando in sintesi:
+> 1. cosa si vuole modificare;
+> 2. cosa cambia e perché;
+> 3. quali rischi o effetti collaterali ci sono.
+>
+> Senza un **"sì" esplicito** non fare **nessuna** modifica, nemmeno una riga. Un "ok", un "va bene", una scelta in una domanda o
+> l'approvazione di un piano **non** sono autorizzazione. Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**:
+> non è mai opzionale e non va mai dimenticata. Se l'owner non ha autorizzato, fermarsi e chiedere.
+>
+> **Questa regola è la prima da leggere. La vecchia eccezione "i test non richiedono permesso" è revocata: anche i test richiedono il "sì".**
+
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
 stop/start the server, dashboard, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by
 Claude Code as `CLAUDE.md`.
@@ -70,6 +84,8 @@ In a playable folder:
 - **Don't start, stop or deploy without permission.**
   - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
     it covers stopping the server, building and testing, installing, starting (unless "non avviare") and pushing.
+  - **Every other change too:** source, tests, docs, configuration, database and memory edits need the owner's explicit "sì" first (the
+    absolute rule at the top). "Installa" authorizes the install flow, never an unapproved code or content change.
   - Selecting an option in a question, saying "prova", "fai", "sistemalo" or approving a plan is **not** permission. Only an explicit
     "installa" (or a direct "ferma il server" / "avvia il server") authorizes those actions.
   - The only supported install path is `tools/dev-workflow/install.ps1`: on "installa" run `install.ps1 -Detect` (read-only), decide

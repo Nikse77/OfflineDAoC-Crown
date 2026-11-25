@@ -1,5 +1,14 @@
 # AGENTS.md - Guidance for AI Agents
 
+> ## ⚠️ REGOLA ASSOLUTA — AUTORIZZAZIONE PRIMA DI OGNI MODIFICA (owner 2026-11-25)
+>
+> **Prima di modificare qualsiasi cosa** — codice, test, documenti, configurazione, database, memoria, commit, build, installazione,
+> avvio/stop del server, push — **chiedere sempre all'owner l'autorizzazione esplicita**, spiegando in sintesi cosa si vuole modificare,
+> cosa cambia e perché, e quali rischi ci sono. Senza un **"sì" esplicito** non fare **nessuna** modifica, nemmeno una riga.
+> Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**: non è mai opzionale. La vecchia eccezione
+> "i test non richiedono permesso" è revocata: anche i test richiedono il "sì". La regola completa è in cima al
+> [AGENTS.md](../../AGENTS.md) principale.
+
 This file provides guidance for AI coding agents working in the server folder (`source/server`). The project rules (the owner's
 gameplay rules, the protection of player data, no push until the owner says so) are in the root [AGENTS.md](../../AGENTS.md):
 read it first.
