@@ -1419,6 +1419,11 @@ namespace DOL.AI.Brain
             }
 
             CompanionPvpEngagement.Observe(BotBody);
+            // Owner 2026-11-25 (rule 2): a group member with a control spell answers a pet on its healer even when it is not itself
+            // fighting yet; the check is cheap and only runs when such a pet exists.
+            if (BotBody?.IsAutonomousWorldBot == true && BotBody.Group != null && !HasAggro && !Body.InCombat &&
+                AutonomousPetTargeting.PetHarassingHealer(BotBody) != null && TryPvpCrowdControl())
+                return;
             // Goal 11: a /raid 40 or /raid 80 on a keep siege works its squad job (rams, engines) on its own.
             if (CompanionRaidSiege.Think(this))
                 return;
