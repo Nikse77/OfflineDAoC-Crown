@@ -1,4 +1,3 @@
-using System.Runtime.CompilerServices;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -7,7 +6,8 @@ namespace DOL.UnitTests
     /// <summary>
     /// Owner 2026-11-25: a bot sees a hidden enemy by the rule a player has (GamePlayer.CanDetect): the level of the one looking minus the
     /// stealth specialization of the hidden one, times 20 plus 125, and Detect Hidden against an enemy without it: 50 per level and 250. The
-    /// full range applies inside the 120 degree arc ahead, half of it in the rest of the circle.
+    /// full range applies inside the 120 degree arc ahead, half of it in the rest of the circle, and a bot that is hidden itself sees nothing
+    /// in the 25 degree blind arc behind it.
     /// </summary>
     [TestFixture]
     public class UT_HiddenSight
@@ -37,36 +37,33 @@ namespace DOL.UnitTests
         public void TheArcAheadIsOneHundredAndTwentyDegrees(float angle, bool inside) =>
             Assert.That(BotRvrAmbush.InHiddenSightArc(angle), Is.EqualTo(inside));
 
+        [TestCase(180, true)] [TestCase(167.5f, true)] [TestCase(192.5f, true)] [TestCase(167, false)] [TestCase(193, false)]
+        [TestCase(0, false)] [TestCase(160, false)]
+        public void TheBlindArcIsTwentyFiveDegreesCentredBehind(float angle, bool blind) =>
+            Assert.That(BotRvrAmbush.InHiddenBlindArc(angle), Is.EqualTo(blind));
+
         [Test]
         public void AHiddenEnemyIsSeenAtFullRangeAheadAndAtHalfRangeBehind()
         {
-            var viewer = (RealmBot)RuntimeHelpers.GetUninitializedObject(typeof(RealmBot));
-            var hidden = (RealmBot)RuntimeHelpers.GetUninitializedObject(typeof(RealmBot));
-            viewer.Level = 50;
-            hidden.Level = 40; // an unobserved bot's modified spec level is its level
-            hidden.Flags |= GameNPC.eFlags.STEALTH;
-
-            Assert.That(BotRvrAmbush.SeesHidden(viewer, hidden, 300, 0), Is.True);
-            Assert.That(BotRvrAmbush.SeesHidden(viewer, hidden, 300, 180), Is.False, "half of 325 is 162 behind");
-            Assert.That(BotRvrAmbush.SeesHidden(viewer, hidden, 160, 180), Is.True);
-            Assert.That(BotRvrAmbush.SeesHidden(viewer, hidden, 400, 0), Is.False);
+            // range 325: full ahead, half (162) everywhere else for a viewer that is not hidden
+            Assert.That(BotRvrAmbush.SeesHidden(false, true, 325, 300, 0), Is.True);
+            Assert.That(BotRvrAmbush.SeesHidden(false, true, 325, 300, 180), Is.False);
+            Assert.That(BotRvrAmbush.SeesHidden(false, true, 325, 160, 180), Is.True);
+            Assert.That(BotRvrAmbush.SeesHidden(false, true, 325, 400, 0), Is.False);
         }
 
         [Test]
-        public void AVisibleEnemyIsNotThisRulesBusiness()
+        public void AHiddenBotSeesNothingInTheBlindArcBehindIt()
         {
-            var viewer = (RealmBot)RuntimeHelpers.GetUninitializedObject(typeof(RealmBot));
-            var visible = (RealmBot)RuntimeHelpers.GetUninitializedObject(typeof(RealmBot));
-            viewer.Level = 50;
-            visible.Level = 50;
-
-            Assert.That(visible.IsStealthed, Is.False);
-            Assert.That(BotRvrAmbush.SeesHidden(viewer, visible, 5_000, 180), Is.True);
+            Assert.That(BotRvrAmbush.SeesHidden(true, true, 325, 10, 180), Is.False, "blind, even at ten units");
+            Assert.That(BotRvrAmbush.SeesHidden(true, true, 325, 10, 170), Is.False);
+            Assert.That(BotRvrAmbush.SeesHidden(true, true, 325, 300, 0), Is.True, "full range ahead is unchanged");
+            Assert.That(BotRvrAmbush.SeesHidden(true, true, 325, 160, 160), Is.True, "outside the blind arc, half the range is unchanged");
+            Assert.That(BotRvrAmbush.SeesHidden(true, true, 325, 300, 160), Is.False);
         }
 
-        private class RealmBot : GameBot
-        {
-            protected RealmBot() : base((DOL.Database.OfflineWorldBotRecord)null) { }
-        }
+        [Test]
+        public void AVisibleEnemyIsNotThisRulesBusiness() =>
+            Assert.That(BotRvrAmbush.SeesHidden(true, false, 0, 5_000, 180), Is.True);
     }
 }

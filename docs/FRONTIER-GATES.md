@@ -67,7 +67,10 @@ any of the six.
 
 Owner 2026-11-25: the skill level of a bot is computed like a player's (`SkillLevelCalculator`: item + buff + realm rank). Before that a
 level-50 stealth bot ran on its base specialization alone (34 to 38; one of the 27 had a +2 item and realm ranks 19 to 25 added nothing).
-With the bonuses counted its stealth is 36 to 42, which matters to the detection radius above and to the ambush rules still to be decided.
+With the bonuses counted its stealth is 36 to 42, which sets the radius at which a bot (or a player) sees it hidden: (level of the one looking
+minus its stealth) × 20 + 125, or × 50 + 250 with Detect Hidden (285 to 405, and 650 to 950, for a level 50 looking). A bot sees a hidden enemy
+at full range inside the 120 degrees ahead, at half the range in the rest of the circle, and, when the bot is hidden itself, at no range at all
+in the 25 degree blind arc behind it (`BotRvrAmbush`).
 
 ## How it was found
 
