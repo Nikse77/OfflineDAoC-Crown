@@ -117,18 +117,51 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void ABotIsGivenTheRectangleWithTheFewestBotsOfItsRealmAndKeepsIt()
+        public void EveryRectangleKnowsTheRealmWhosePortalKeepItsWallCloses()
         {
-            long[] albion = Enumerable.Range(0, 6).Select(i => 9_100_000L + i).ToArray();
-            long[] midgard = Enumerable.Range(0, 6).Select(i => 9_200_000L + i).ToArray();
+            // the realm column of the Keep table for the six portal keeps, in the order of AutonomousRvrAmbushAreas.All
+            Assert.That(AutonomousRvrAmbushAreas.All.Select(area => area.EntryRealm),
+                Is.EqualTo(new[] { eRealm.Midgard, eRealm.Albion, eRealm.Hibernia, eRealm.Albion, eRealm.Hibernia, eRealm.Midgard }));
+        }
+
+        [Test]
+        public void ABotIsNotGivenTheRectanglesOfItsOwnRealm()
+        {
+            // Owner 2026-11-25, "per il momento": the walls that close the entry areas of its own portal keeps are left out.
+            Assert.That(AutonomousRvrAmbushAreas.ExcludeOwnRealm, Is.True);
+            Assert.That(AutonomousRvrAmbushAreas.AllowedFor(eRealm.Albion).Select(area => area.Index), Is.EqualTo(new[] { 0, 2, 4, 5 }));
+            Assert.That(AutonomousRvrAmbushAreas.AllowedFor(eRealm.Hibernia).Select(area => area.Index), Is.EqualTo(new[] { 0, 1, 3, 5 }));
+            Assert.That(AutonomousRvrAmbushAreas.AllowedFor(eRealm.Midgard).Select(area => area.Index), Is.EqualTo(new[] { 1, 2, 3, 4 }));
+
+            long[] bots = Enumerable.Range(0, 60).Select(i => 9_500_000L + i).ToArray();
+            try
+            {
+                foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Hibernia, eRealm.Midgard })
+                    foreach (long id in bots)
+                    {
+                        AutonomousRvrAmbushAreas.Release(id);
+                        Assert.That(AutonomousRvrAmbushAreas.AssignFor(id, realm, 1_000, new Random((int)id)).EntryRealm, Is.Not.EqualTo(realm), $"{realm} bot {id}");
+                    }
+            }
+            finally
+            {
+                foreach (long id in bots) AutonomousRvrAmbushAreas.Release(id);
+            }
+        }
+
+        [Test]
+        public void ABotIsGivenTheAllowedRectangleWithTheFewestBotsOfItsRealmAndKeepsIt()
+        {
+            long[] albion = Enumerable.Range(0, 4).Select(i => 9_100_000L + i).ToArray();
+            long[] midgard = Enumerable.Range(0, 4).Select(i => 9_200_000L + i).ToArray();
             try
             {
                 var given = albion.Select(id => AutonomousRvrAmbushAreas.AssignFor(id, eRealm.Albion, 1_000, new Random(1)).Index).ToArray();
-                Assert.That(given, Is.EquivalentTo(Enumerable.Range(0, 6)), "six bots of a realm take six different rectangles");
+                Assert.That(given, Is.EquivalentTo(new[] { 0, 2, 4, 5 }), "four bots of a realm take its four rectangles, one each");
 
-                // the bots of another realm do not count: six Midgard bots again take all six, whatever Albion holds
+                // the bots of another realm do not count: four Midgard bots again take their four, whatever Albion holds
                 var other = midgard.Select(id => AutonomousRvrAmbushAreas.AssignFor(id, eRealm.Midgard, 1_000, new Random(2)).Index).ToArray();
-                Assert.That(other, Is.EquivalentTo(Enumerable.Range(0, 6)));
+                Assert.That(other, Is.EquivalentTo(new[] { 1, 2, 3, 4 }));
 
                 Assert.That(AutonomousRvrAmbushAreas.AssignFor(albion[3], eRealm.Albion, 2_000, new Random(3)).Index, Is.EqualTo(given[3]),
                     "a bot keeps its rectangle");
@@ -142,7 +175,7 @@ namespace DOL.UnitTests
         [Test]
         public void ARectangleFreedByABotThatLeavesIsTheNextBotsOfThatRealm()
         {
-            long[] bots = Enumerable.Range(0, 6).Select(i => 9_300_000L + i).ToArray();
+            long[] bots = Enumerable.Range(0, 4).Select(i => 9_300_000L + i).ToArray();
             const long newcomer = 9_300_100;
             try
             {
@@ -164,15 +197,15 @@ namespace DOL.UnitTests
         {
             // AutonomousRvrEventLayer.RemoveForce is what the controller calls with the bot's own force id when it joins a group or
             // leaves RvR.
-            long[] bots = Enumerable.Range(0, 6).Select(i => 9_400_000L + i).ToArray();
+            long[] bots = Enumerable.Range(0, 4).Select(i => 9_400_000L + i).ToArray();
             const long newcomer = 9_400_100;
             try
             {
                 var given = bots.Select(id => AutonomousRvrAmbushAreas.AssignFor(id, eRealm.Albion, 1_000, new Random(6)).Index).ToArray();
 
-                AutonomousRvrEventLayer.RemoveForce($"rvr-{bots[4]}");
+                AutonomousRvrEventLayer.RemoveForce($"rvr-{bots[3]}");
 
-                Assert.That(AutonomousRvrAmbushAreas.AssignFor(newcomer, eRealm.Albion, 2_000, new Random(7)).Index, Is.EqualTo(given[4]));
+                Assert.That(AutonomousRvrAmbushAreas.AssignFor(newcomer, eRealm.Albion, 2_000, new Random(7)).Index, Is.EqualTo(given[3]));
             }
             finally
             {

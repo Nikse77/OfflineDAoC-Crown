@@ -590,7 +590,8 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR) / a siege ram summon was refused |
 
 A stealth class on its own (Infiltrator, Shadowblade, Nightshade, Hunter, Scout, Ranger; not the Minstrel) is not a party and patrols no
-zone (owner 2026-11-25): it is given one of six ambush rectangles, any of them, the one with the fewest bots of its realm, and patrols
+zone (owner 2026-11-25): it is given one of six ambush rectangles (for the moment not the two that close its own realm's entry areas),
+the one with the fewest bots of its realm, and patrols
 random walkable points of it, both sides of the wall, each point for 25 minutes or until it is reached; inside any of the six
 rectangles it is in stealth (`AutonomousRvrAmbushAreas`, `AutonomousAmbushStealth`; the rectangles in `docs/FRONTIER-GATES.md`; the points are
 logged as `RVR_AMBUSH_POINTS`).
