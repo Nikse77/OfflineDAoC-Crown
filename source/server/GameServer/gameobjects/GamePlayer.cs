@@ -11236,6 +11236,10 @@ namespace DOL.GS
         {
             if (bot.Realm == Realm || bot.Group != null && Group != null && bot.Group == Group)
                 return true;
+            // Owner 2026-11-25: nobody sees a hidden enemy in the 25 degree blind arc behind (BotRvrAmbush.InHiddenBlindArc), whatever
+            // the range and the abilities.
+            if (BotRvrAmbush.InHiddenBlindArc(GetAngle(bot)))
+                return false;
             if (effectListComponent.ContainsEffectForEffectType(eEffect.TrueSight))
                 return true;
             int stealthLevel = Math.Min(50, bot.GetModifiedSpecLevel(Specs.Stealth));
@@ -11270,6 +11274,10 @@ namespace DOL.GS
                     // Own group is always visible.
                     if (enemyPlayer.Group != null && Group != null && enemyPlayer.Group == Group)
                         return true;
+
+                    // Owner 2026-11-25: nobody sees a hidden enemy in the 25 degree blind arc behind, whatever the range and the abilities.
+                    if (BotRvrAmbush.InHiddenBlindArc(GetAngle(enemyPlayer)))
+                        return false;
 
                     // Why is this still using the old effect list and vanish effect?
                     if (enemyPlayer.EffectList.GetOfType<VanishEffect>() != null || enemyPlayer.Client.Account.PrivLevel > 1)
