@@ -178,7 +178,7 @@ namespace DOL.GS
 					if (itemTemp == null)
 						log.Error($"Unable to find item template: {WEAPON_KEYS[i]}, could not create a new template.");
 					else
-						log.Info($"Unable to find item template: {WEAPON_KEYS[i]}, using default template.");
+						log.Debug($"Item template {WEAPON_KEYS[i]} is not in the database, created it in memory.");
 				}
 
 				WEAPON_TEMPLATES.Add(itemTemp);
