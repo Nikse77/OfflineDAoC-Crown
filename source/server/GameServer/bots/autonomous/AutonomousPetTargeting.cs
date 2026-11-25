@@ -6,24 +6,56 @@ using DOL.AI.Brain;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-10-28: in the battlegrounds the opposing bots changed target to hit the pets. A player (a real one or a
-    /// bot) is always preferred over its pet; a pet is a target only when no player is there to take.
+    /// Owner 2026-10-28: in the battlegrounds the opposing bots changed target to hit the pets. A player (a real one or a bot) is always
+    /// preferred over its pet; a pet is a target only when no player is there to take.
     /// Owner 2026-11-24: the same rule covers every RvR bot, the frontiers included.
-    /// Owner 2026-11-25: it covers every bot in any zone: a pet with an owner is only met in PvP, because a monster's pet has an NPC
-    /// owner (not a player-like one) and is not a player's pet; the necromancer's servant is its owner's body, not a pet to swap.
+    /// Owner 2026-11-25: every pet with an owner is a player's or a bot's pet, so it is only met in PvP (a monster has no pet); the rule
+    /// applies in every zone. All pets are ignored - a player or a bot is always chosen first, and a pet is attacked only when none is left -
+    /// except the necromancer's servant, which is its owner's body and is targeted like a bot of another realm. A pet that attacks a healer of
+    /// the group is controlled (mez, root, stun) by a member that can, never attacked (rule 2, owner 2026-11-25).
     /// </summary>
     public static class AutonomousPetTargeting
     {
-        /// <summary>A pet controlled by a player or a bot (what the battleground scans call a pet).</summary>
-        public static bool IsPlayerPet(GameLiving living) =>
-            living is GameNPC { Brain: IControlledBrain brain } && IsTargetedAsPet(living is NecromancerPet, brain.GetLivingOwner() is IGamePlayer);
-
         /// <summary>
-        /// Owner 2026-11-15: a necromancer's servant is the necromancer's body (its shade cannot be attacked while the servant lives), so
-        /// the bots attack it like a bot of another realm: it is never held back for a player and never swapped for its owner. Pure.
+        /// A controlled pet that is not the necromancer's servant. Monsters have no pets (owner 2026-11-25), so an owned pet is always a
+        /// player's or a bot's, met only in PvP. The servant is excluded: it is the necromancer's body and must be attacked.
         /// </summary>
-        public static bool IsTargetedAsPet(bool necromancerServant, bool ownerIsPlayerLike) =>
-            !necromancerServant && ownerIsPlayerLike;
+        public static bool IsPlayerPet(GameLiving living) =>
+            living is GameNPC { Brain: IControlledBrain } && living is not NecromancerPet;
+
+        /// <summary>A player or bot of a healing class (BotPartyRoles.IsHealingClass; the Paladin is not one).</summary>
+        public static bool IsHealer(GameLiving living) => living switch
+        {
+            GamePlayer player => player.CharacterClass != null && BotPartyRoles.IsHealingClass((eCharacterClass)player.CharacterClass.ID),
+            GameBot bot => bot.CharacterClass != null && BotPartyRoles.IsHealingClass((eCharacterClass)bot.CharacterClass.ID),
+            _ => false,
+        };
+
+        /// <summary>Pure rule of rule 2: an ignorable pet, its victim a healer of the group, near enough to be controlled. </summary>
+        public static bool HarassesHealer(bool petIsIgnorable, bool victimIsHealer, bool victimIsGroupMember, bool withinRadius) =>
+            petIsIgnorable && victimIsHealer && victimIsGroupMember && withinRadius;
+
+        /// <summary>A pet that is attacking a healer of the group within two thousand units of that healer.</summary>
+        public static bool HarassesGroupHealer(GameLiving pet, Group group)
+        {
+            if (group == null || !IsPlayerPet(pet) || pet.IsCrowdControlled)
+                return false;
+            if (pet.TargetObject is not GameLiving victim || !group.GetMembersInTheGroup().Contains(victim))
+                return false;
+            return HarassesHealer(true, IsHealer(victim), true, pet.GetDistanceTo(victim) <= 2_000);
+        }
+
+        /// <summary>The nearest pet of the bot's group that is attacking one of its healers within two thousand units, or null.</summary>
+        public static GameLiving PetHarassingHealer(GameBot bot)
+        {
+            Group group = bot?.Group;
+            if (group == null)
+                return null;
+            foreach (GameNPC candidate in bot.GetNPCsInRadius(2_000))
+                if (candidate.CurrentRegionID == bot.CurrentRegionID && HarassesGroupHealer(candidate, group))
+                    return candidate;
+            return null;
+        }
 
         /// <summary>
         /// Owner 2026-11-16: a bot that was hitting a necromancer's servant turns on the necromancer when the servant dies (the

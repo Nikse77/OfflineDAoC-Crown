@@ -594,6 +594,11 @@ Fairplay Mode (server property `pvp/fairplay_mode`, on by default, set in the da
 attacks a party in combat may then be attacked by anyone (it is fighting a party). It governs the bots' target choice; players choose their
 own targets.
 
+Pets in PvP (owner 2026-11-25): every controlled pet is ignored except the necromancer's servant (its owner's body); a player or a bot is
+always chosen first and a pet is attacked only when no player or bot is available. A pet that attacks a healer of the group (Cleric, Friar,
+Druid, Warden, Healer, Shaman) is controlled (mez, root, stun) by any member that can, within 2,000 units of the healer, never attacked;
+without a control spell it is ignored. The explicit order of a player to a companion wins over this rule.
+
 A stealth class on its own (Infiltrator, Shadowblade, Nightshade, Hunter, Scout, Ranger; not the Minstrel) is not a party and patrols no
 zone (owner 2026-11-25): it is given one of six ambush rectangles (for the moment not the two in its own realm's frontier: Albion not
 Hadrian's Wall, Midgard not Odin's Gate, Hibernia not Emain Macha), the one with the fewest bots of its realm, and patrols

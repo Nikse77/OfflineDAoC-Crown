@@ -50,6 +50,10 @@ In a playable folder:
   - selling only at natural task breaks
   - gamebots start without armor and earn it
   - Darkness Falls is open to solo bots
+- **Pets in PvP (owner 2026-11-25).** A player or bot is always chosen before a pet; every controlled pet is ignored except the necromancer's
+  servant, which is its owner's body and is attacked normally. A pet that attacks a healer of the group (Cleric, Friar, Druid, Warden, Healer,
+  Shaman) is controlled (mez, root, stun) by a member that can, within 2,000 units of the healer, never attacked; without a control spell it is
+  ignored. An explicit player order to a companion wins.
 - **Fairplay Mode (owner 2026-11-25).** Server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server
   stopped. While it is on: a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that attacks a party
   in combat may then be attacked by anyone. It governs the bots' choice of target (`AutonomousFairplay`, used by the frontier threat scan, the

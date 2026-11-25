@@ -3489,6 +3489,7 @@ namespace DOL.AI.Brain
             // over its own aggro list, its stickiness, whoever attacks it and group protection (CompanionEngagementMode.ForceAssist).
             // Owner 2026-11-16: one forced target for every case that forces one: the companion's assist order, or the target this
             // bot itself was told to take (ForceTarget, for instance the healer of a target nobody can wear down).
+            // Owner 2026-11-25: an explicit player order wins over the pet rule too: a forced pet remains the target.
             GameLiving forcedTarget = CompanionEngagementMode.ForcedAssistTarget(Body) ?? CurrentForcedTarget();
             if (forcedTarget != null && !AggroList.ContainsKey(forcedTarget))
                 AddToAggroList(forcedTarget, Math.Max(100, forcedTarget.EffectiveLevel * 10));
@@ -3505,9 +3506,12 @@ namespace DOL.AI.Brain
             // protecting a group member. Generic aggro may still contain the
             // previous pull and used to make archers/casters repeatedly switch
             // away from the fight their pet had already started.
-            Body.TargetObject = HoldTargetBriefly(previousAttackTarget,
-                PreferPlayerOverPet(forcedTarget ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget()),
-                forcedTarget == null && protectionTarget != null);
+            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? activePetTarget ?? CalculateNextAttackTarget();
+            // Owner 2026-11-25: every pet is ignored in favour of any player or bot (rule 1); the explicit order of a player is the only
+            // exception, so a forced target is never swapped.
+            if (forcedTarget == null)
+                picked = PreferPlayerOverPet(picked);
+            Body.TargetObject = HoldTargetBriefly(previousAttackTarget, picked, forcedTarget == null && protectionTarget != null);
             RedirectPetFromControlledTarget(Body.TargetObject as GameLiving);
             MaintainTankPeel();
             // A tethered boss outside its tether is immune: stop hitting it and lead it home (AutonomousTetherReset).
@@ -3995,7 +3999,7 @@ namespace DOL.AI.Brain
             bool Usable(GameLiving candidate) => candidate != null && candidate != bot &&
                                                  BotRvrAmbush.SeesHidden(bot, candidate, Body.GetDistanceTo(candidate), Body.GetAngle(candidate)) &&
                                                  !IsBreakablyControlled(candidate) &&
-                                                 Body.IsWithinRadius(candidate, 1500) && CanDefendAgainst(candidate);
+                                                 Body.IsWithinRadius(candidate, 2_000) && CanDefendAgainst(candidate);
             GameLiving owner = (chosen as GameNPC)?.Brain is IControlledBrain petBrain ? petBrain.GetLivingOwner() : null;
             GameLiving preferred = Usable(owner) ? owner
                 : AggroList.Where(pair => pair.Key is GamePlayer or GameBot && !AutonomousPetTargeting.IsPlayerPet(pair.Key) && Usable(pair.Key))
@@ -4003,13 +4007,19 @@ namespace DOL.AI.Brain
             // Nobody on the aggro list: any enemy player or bot standing close and in view is still a better target than a pet.
             preferred ??= NearbyEnemyPlayerInView(bot, Usable);
             if (preferred == null)
+            {
+                // Rule 2 (owner 2026-11-25): a pet on a healer of the group is not attacked; without a control spell it is ignored, not
+                // turned into a damage target.
+                if (AutonomousPetTargeting.HarassesGroupHealer(chosen, bot?.Group))
+                    return null;
                 return chosen;
+            }
             if (!AggroList.ContainsKey(preferred))
                 AddToAggroList(preferred, Math.Max(100, preferred.EffectiveLevel * 12));
             return preferred;
         }
 
-        private const int PET_SWAP_SEARCH_RADIUS = 900;
+        private const int PET_SWAP_SEARCH_RADIUS = 2_000;
 
         private GameLiving NearbyEnemyPlayerInView(GameBot bot, Func<GameLiving, bool> usable)
         {
@@ -4263,6 +4273,9 @@ namespace DOL.AI.Brain
                 .Distinct();
             return candidates
                 .Where(candidate => candidate?.IsAlive == true &&
+                                    // Owner 2026-11-25: a pet is not a peel target (rule 1); a pet on a healer is controlled instead
+                                    // (rule 2, BotBrain.PvpCrowdControl). The necromancer's servant is not a pet and stays peelable.
+                                    !AutonomousPetTargeting.IsPlayerPet(candidate) &&
                                     candidate.TargetObject is GameLiving victim &&
                                     protectedMembers.Contains(victim) &&
                                     CanAggroTarget(candidate))

@@ -23,11 +23,14 @@ public sealed class UT_AutonomousPetTargeting
         Assert.That(kept, Is.EqualTo(new[] { "a-pet", "b-pet" }));
     }
 
-    [TestCase(false, true, true, TestName = "a player's or bot's ordinary pet is a pet")]
-    [TestCase(true, true, false, TestName = "a necromancer's servant is targeted like a bot of another realm")]
-    [TestCase(false, false, false, TestName = "a monster's pet is not a player's pet")]
-    public void OnlyAnOrdinaryPlayerPetIsAPet(bool necromancerServant, bool ownerIsPlayerLike, bool expected) =>
-        Assert.That(AutonomousPetTargeting.IsTargetedAsPet(necromancerServant, ownerIsPlayerLike), Is.EqualTo(expected));
+    [TestCase(true, true, true, true, true, TestName = "a pet on a healer of the group, in reach, is controlled")]
+    [TestCase(false, true, true, true, false, TestName = "the necromancer's servant is not a pet to control")]
+    [TestCase(true, false, true, true, false, TestName = "the victim is not a healer")]
+    [TestCase(true, true, false, true, false, TestName = "the victim is not in the group")]
+    [TestCase(true, true, true, false, false, TestName = "the pet is farther than two thousand from the healer")]
+    public void APetOnAHealerIsControlledOnlyInReachAndInTheGroup(bool petIsIgnorable, bool victimIsHealer, bool groupMember,
+        bool withinRadius, bool expected) =>
+        Assert.That(AutonomousPetTargeting.HarassesHealer(petIsIgnorable, victimIsHealer, groupMember, withinRadius), Is.EqualTo(expected));
 
     [TestCase(true, true, eRealm.Hibernia, true, eRealm.Albion, true, TestName = "a living bot of another realm turns on the necromancer")]
     [TestCase(false, true, eRealm.Hibernia, true, eRealm.Albion, false, TestName = "a player is left to choose for itself")]
