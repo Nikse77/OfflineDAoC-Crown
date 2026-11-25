@@ -80,6 +80,25 @@ public sealed class UT_AutonomousRvrEventLayer
     }
 
     [Test]
+    public void OnlyTheAttackingForceIsAnAttacker()
+    {
+        // Owner 2026-11-25: defenders and the third realm follow their group leader like a patrol; only the force on the
+        // attacker list keeps its own assault march. A force id reused by another realm never counts.
+        AutonomousRvrEventLayer.StagedAssault = true;
+        var keep = new AutonomousRvrEventLayer.LiveObjective("keep-role", "Test keep", AutonomousRvrEventLayer.Intent.AssaultKeep,
+            eRealm.Hibernia, 163, 100, 100, 0, false, 0, 0, 2, 2);
+        var attacker = new AutonomousRvrEventLayer.Force("att", eRealm.Midgard, 8, 50, 2);
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(attacker, new[] { keep }, 1, 0).TargetId, Is.EqualTo("keep-role"));
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousRvrEventLayer.IsAttackingForce("att", eRealm.Midgard, 2), Is.True);
+            Assert.That(AutonomousRvrEventLayer.IsAttackingForce("att", eRealm.Hibernia, 2), Is.False, "the realm is part of the role");
+            Assert.That(AutonomousRvrEventLayer.IsAttackingForce("other", eRealm.Midgard, 2), Is.False);
+        });
+    }
+
+    [Test]
     public void KeepAssaultIsSharedButParticipationIsCapped()
     {
         var keep = new AutonomousRvrEventLayer.LiveObjective("keep-1", "Dun Crauchon", AutonomousRvrEventLayer.Intent.AssaultKeep,

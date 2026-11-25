@@ -2220,6 +2220,48 @@ namespace DOL.GS
         }
 
 
+        /// <summary>
+        /// Owner 2026-11-25: in a battle, a defender's or the third realm's group moves as one body: the leader keeps its
+        /// keep/defense road and waits for its members (HoldForOwnGroup); every member follows the leader as on patrol. The
+        /// attacker's own assault march already does this and is left alone.
+        /// </summary>
+        private bool FollowGroupLeaderInBattle(GameBot bot, CampDestination destination, int arrivalRadius)
+        {
+            if (_groupDirective?.IsDynamic != true || _groupDirective.Leader is not { IsAlive: true } leader ||
+                leader == bot || destination == null || GameRelic.IsPlayerCarryingRelic(bot) ||
+                AutonomousBotGroupCoordinator.IsAssembling(bot))
+                return false;
+            string forceId = bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}";
+            long now = GameLoop.GameLoopTime;
+            if (!AutonomousRvrEventLayer.IsBattleForce(forceId, now) ||
+                AutonomousRvrEventLayer.IsAttackingForce(forceId, bot.Realm, now))
+                return false;
+            bool leaderStillTravelling = leader.CurrentRegionID != destination.RegionId ||
+                Vector2.Distance(new(leader.X, leader.Y), new(destination.X, destination.Y)) > arrivalRadius;
+            if (leaderStillTravelling || leader.CurrentRegionID != bot.CurrentRegionID ||
+                bot.GetDistanceTo(leader) > AutonomousGroupPace.CompactTrailRadius)
+                return FollowDynamicGroupLeader(bot, _groupDirective);
+            return false;
+        }
+
+        /// <summary>Owner 2026-11-25: the leader of a defending or third-realm group holds the road for its members with the
+        /// same 600/300 rule as a patrol, and goes to help a member that fights.</summary>
+        private bool HoldGroupLeaderInBattle(GameBot bot, CampDestination destination)
+        {
+            if (_groupDirective?.IsDynamic != true || _groupDirective.Leader != bot || destination == null ||
+                GameRelic.IsPlayerCarryingRelic(bot) || AutonomousBotGroupCoordinator.IsAssembling(bot))
+                return false;
+            string forceId = bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}";
+            long now = GameLoop.GameLoopTime;
+            if (!AutonomousRvrEventLayer.IsBattleForce(forceId, now) ||
+                AutonomousRvrEventLayer.IsAttackingForce(forceId, bot.Realm, now))
+                return false;
+            AbstractGameKeep keep = GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
+                .FirstOrDefault(candidate => $"rvr-keep-{candidate.KeepID}" == destination.Id ||
+                    $"rvr-roam-{candidate.KeepID}" == destination.Id);
+            return keep != null && HoldForOwnGroup(bot, keep, destination.Id);
+        }
+
         private static CampDestination FromSharedCamp(AutonomousBotGroupCoordinator.SharedCamp camp) =>
             new(camp.Id, camp.MonsterName, camp.ZoneName, camp.RegionId, camp.X, camp.Y, camp.Z, 1, camp.IsDungeon, camp.IsFrontier, TargetLevel: camp.TargetLevel);
 
@@ -2784,6 +2826,10 @@ namespace DOL.GS
 
         private bool TravelRvrObjective(GameBot bot, CampDestination destination)
         {
+            // Owner 2026-11-25: a defending or third-realm group travels as one body even in battle; only the leader plans, the
+            // members follow. Attackers keep their own assault march above this.
+            if (FollowGroupLeaderInBattle(bot, destination, 3_500)) return true;
+            if (HoldGroupLeaderInBattle(bot, destination)) return true;
             if (TryFrontierTransport(bot, destination)) return true;
             if (bot.CurrentRegionID != destination.RegionId)
             {

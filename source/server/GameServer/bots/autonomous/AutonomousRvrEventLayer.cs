@@ -1300,6 +1300,16 @@ public static partial class AutonomousRvrEventLayer
                 CarrierEvents.Values.Any(entry => entry.ExpiresTick > nowTick && entry.Participants.Values.Any(realm => realm.ContainsKey(forceId)));
     }
 
+    /// <summary>Owner 2026-11-25: only the force on the attacker list of its event keeps its own assault march; defenders and
+    /// the third realm follow their group leader like a patrol. The realm is part of the check, so a force id reused by another
+    /// realm never counts.</summary>
+    public static bool IsAttackingForce(string forceId, eRealm realm, long nowTick)
+    {
+        lock (Sync)
+            return Events.Values.Any(entry => entry.ExpiresTick > nowTick && entry.AttackerRealm == realm &&
+                entry.Attackers.ContainsKey(forceId));
+    }
+
     public static Plan KeepPlan(string forceId, eRealm realm, long nowTick)
     {
         lock (Sync)
