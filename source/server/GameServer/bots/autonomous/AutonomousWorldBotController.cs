@@ -2480,8 +2480,11 @@ namespace DOL.GS
                     return true;
                 }
                 SetRvrStatus(bot, "Returning relic", "Escort the real relic to its home shrine", home.Name);
-                return TravelRvrObjective(bot, new("relic-home", home.Name, home.CurrentZone?.Description ?? "home shrine",
-                    home.CurrentRegionID, home.X, home.Y, home.Z, 50, false, true));
+                CampDestination homeDestination = new("relic-home", home.Name,
+                    home.CurrentZone?.Description ?? "home shrine", home.CurrentRegionID, home.X, home.Y, home.Z, 50,
+                    false, true);
+                if (TryRvrRelicGroupTravel(bot, homeDestination)) return true;
+                return TravelRvrObjective(bot, homeDestination);
             }
 
             if (_rvrDestination?.Id.StartsWith("rvr-relic-carrier-", StringComparison.Ordinal) == true)
@@ -2499,6 +2502,7 @@ namespace DOL.GS
                         bot.StopMoving();
                         return true;
                     }
+                    if (TryRvrGroupTravel(bot, _rvrDestination)) return true;
                     return TravelRvrObjective(bot, _rvrDestination);
                 }
                 if (escorted is { IsMounted: false, ObjectState: GameObject.eObjectState.Active })

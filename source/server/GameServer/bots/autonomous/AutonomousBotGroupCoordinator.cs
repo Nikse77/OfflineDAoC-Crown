@@ -2302,6 +2302,9 @@ public static partial class AutonomousBotGroupCoordinator
             return false;
         }
 
+        // Owner 2026-11-25: the relic carrier leads the party from the moment it picks the relic up. The promotion is
+        // permanent for the group: a delivered or lost relic does not demote it.
+        PromoteRelicCarrier(session, members);
         GameBot leader = ChooseLeader(session, members);
         if (leader == null && raidView == null)
         {
@@ -4146,6 +4149,37 @@ public static partial class AutonomousBotGroupCoordinator
         session.Leader = successor;
         if (session.Group != null && session.Group.LivingLeader != successor)
             session.Group.MakeLeader(successor);
+    }
+
+    /// <summary>
+    /// Owner 2026-11-25: the relic carrier is the party's leader. The group follows it, the carrier holds 600/300, and it
+    /// stays leader after the relic is delivered or lost; only its death opens the normal succession.
+    /// </summary>
+    private static void PromoteRelicCarrier(Session session, GameBot[] members)
+    {
+        if (session?.ObjectiveKind != eAutonomousObjectiveKind.RvR || session.Group == null)
+            return;
+        GameBot carrier = members?.FirstOrDefault(GameRelic.IsPlayerCarryingRelic);
+        if (carrier == null)
+            return;
+        GameBot previous = session.Leader;
+        if (previous != carrier)
+        {
+            Log.Info($"RVR_RELIC_CARRIER_LEADS group={session.Id} from=\"{previous?.Name}\" to=\"{carrier.Name}\" " +
+                     $"objective={session.ObjectiveKind} phase={session.Phase}");
+            if (previous != null)
+            {
+                int intent = previous.TempProperties.GetProperty<int>("RvrWarbandIntent", -1);
+                if (intent >= 0)
+                    carrier.TempProperties.SetProperty("RvrWarbandIntent", intent);
+                int defended = previous.TempProperties.GetProperty<int>("RvrDefendingKeep", -1);
+                if (defended >= 0)
+                    carrier.TempProperties.SetProperty("RvrDefendingKeep", defended);
+            }
+            session.Leader = carrier;
+        }
+        if (session.Group.LivingLeader != carrier)
+            session.Group.MakeLeader(carrier);
     }
 
     private static GameBot ChooseLeader(Session session, GameBot[] members)

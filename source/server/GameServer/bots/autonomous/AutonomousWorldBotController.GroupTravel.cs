@@ -72,6 +72,21 @@ namespace DOL.GS
         }
 
         /// <summary>
+        /// Owner 2026-11-25: the relic carrier leads its own return. The group follows it, and the carrier holds 600/300
+        /// through the same helper; the carrier is allowed where the normal RvR wrapper excludes it. The carrier travels
+        /// alone until the coordinator has promoted it.
+        /// </summary>
+        private bool TryRvrRelicGroupTravel(GameBot bot, CampDestination destination)
+        {
+            if (_groupDirective?.IsDynamic != true ||
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR)
+                return false;
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                destination?.MonsterName ?? "the relic", destination?.Id ?? "relic-home", false, null),
+                leaderOnly: true);
+        }
+
+        /// <summary>
         /// Owner 2026-11-25: the attack march's own-group travel. The march leader and the group leaders hold for their own
         /// group with the same 600/300 rule; a group member follows its own leader. The army column rules and the final posts
         /// stay outside, as today.
