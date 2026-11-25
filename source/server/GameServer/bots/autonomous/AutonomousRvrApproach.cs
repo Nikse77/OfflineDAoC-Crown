@@ -16,10 +16,11 @@ public static class AutonomousRvrApproach
 {
     private static readonly int[] Rings = [1_800, 2_400, 3_200, 1_200, 800];
     private static readonly ConditionalWeakTable<Region, Dictionary<(eRealm, ushort, Vector3), Vector3>> Resolved = new();
-    // Enemy-keep roam anchors: 2,000 units in front of the outermost gate. The
-    // keep database centre is often the inner keep, inside the courtyard, so
-    // the 800/1,200 rings above must never be used for a roam objective.
-    private static readonly float[] StandoffRadii = [2_000f, 2_400f, 2_800f, 1_600f];
+    // Enemy-keep roam anchors: 1,500 units beyond the outer gate (the one rams
+    // can break), on the centre->gate line. The keep database centre is often
+    // the inner keep, inside the courtyard, so the 800/1,200 rings above must
+    // never be used for a roam objective.
+    private const float RoamGateStandoff = 1_500f;
     private static readonly ConditionalWeakTable<Region, Dictionary<int, (long Stamp, Vector3 Point)>> Standoffs = new();
 
     public static bool TryGateApproach(IPathfindingMgr nav, Region region, eRealm realm,
@@ -55,12 +56,13 @@ public static class AutonomousRvrApproach
     }
 
     /// <summary>
-    /// A deterministic patrol anchor outside an enemy keep: 2,000 units in
-    /// front of its outermost attackable gate. The keep database centre is
-    /// often an inner component, inside the courtyard (Dun Da Behnn: centre
-    /// 432591,403576, outer gate 1,472 units away), so it must never be used
-    /// as a roam anchor. Returns false when no walkable point outside the
-    /// walls can be proved; the caller then does not offer the anchor at all.
+    /// A deterministic patrol anchor outside an enemy keep: 1,500 units
+    /// beyond its outermost attackable gate (the one rams can break), on the
+    /// centre->gate line. The keep database centre is often an inner
+    /// component, inside the courtyard (Dun Da Behnn: centre 432591,403576,
+    /// outer gate 1,472 units away), so it must never be used as a roam
+    /// anchor. Returns false when the point on that line is not walkable; the
+    /// caller then does not offer the anchor at all.
     /// </summary>
     public static bool TryRoamStandoff(AbstractGameKeep keep, out Vector3 anchor)
     {
@@ -94,33 +96,34 @@ public static class AutonomousRvrApproach
     {
         anchor = default;
         if (!TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center)) return false;
+        if (!TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out Vector3 raw)) return false;
+        IPathfindingMgr nav = PathfindingProvider.Instance;
+        Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
+        if (zone == null || !nav.HasNavmesh(zone)) return false;
+        Vector3? floor = nav.GetClosestPoint(zone, raw, 48, 48, 600, nav.DefaultFilters);
+        if (!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value)) return false;
+        // Stay on the requested side of the gate: a 48-unit floor snap is
+        // allowed, a fall back towards the courtyard is not.
+        float gateDistance = Vector2.Distance(new(gate.X, gate.Y), new(center.X, center.Y));
+        if (Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y)) <
+            gateDistance + RoamGateStandoff - 100f)
+            return false;
+        anchor = floor.Value;
+        return true;
+    }
+
+    /// <summary>
+    /// Exactly on the centre->gate line, 1,500 units beyond the gate.
+    /// </summary>
+    public static bool TryRoamAnchorOnGateLine(Vector3 center, Vector3 gate, out Vector3 anchor,
+        float distance = RoamGateStandoff)
+    {
+        anchor = default;
         Vector2 outward = new(gate.X - center.X, gate.Y - center.Y);
         if (outward.LengthSquared() < 1) return false;
         outward = Vector2.Normalize(outward);
-        float gateDistance = Vector2.Distance(new(gate.X, gate.Y), new(center.X, center.Y));
-        IPathfindingMgr nav = PathfindingProvider.Instance;
-        foreach (float radius in StandoffRadii)
-        {
-            // Never accept a point closer to the centre than the front gate:
-            // a keep's database centre can be the inner keep, and points that
-            // are 800/1,200 from it can be inside the courtyard.
-            float distance = MathF.Max(radius, gateDistance + 300f);
-            for (int step = 0; step < 7; step++)
-            {
-                float angle = (step % 2 == 0 ? 1 : -1) * (step / 2) * (MathF.PI / 18f);
-                float cos = MathF.Cos(angle), sin = MathF.Sin(angle);
-                Vector2 direction = new(outward.X * cos - outward.Y * sin, outward.X * sin + outward.Y * cos);
-                Vector3 raw = new(center.X + direction.X * distance, center.Y + direction.Y * distance, gate.Z);
-                Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
-                if (zone == null || !nav.HasNavmesh(zone)) continue;
-                Vector3? floor = nav.GetClosestPoint(zone, raw, 96, 96, 600, nav.DefaultFilters);
-                if (!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value)) continue;
-                if (Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y)) < gateDistance + 200f) continue;
-                anchor = floor.Value;
-                return true;
-            }
-        }
-        return false;
+        anchor = new(gate.X + outward.X * distance, gate.Y + outward.Y * distance, gate.Z);
+        return true;
     }
 
     private static bool TryFrontGate(AbstractGameKeep keep, out GameKeepDoor gate, out Vector3 center)
@@ -129,9 +132,8 @@ public static class AutonomousRvrApproach
         center = default;
         if (keep == null) return false;
         center = new(keep.X, keep.Y, keep.Z);
-        GameKeepDoor[] doors = [.. keep.Doors.Values];
-        GameKeepDoor[] gates = [.. doors.Where(door => door.IsAttackableDoor)];
-        if (gates.Length == 0) gates = doors;
+        // Only a gate rams can break: posterns are never a roam anchor.
+        GameKeepDoor[] gates = [.. keep.Doors.Values.Where(door => door.IsAttackableDoor)];
         if (gates.Length == 0) return false;
         // The outermost attackable gate is the keep's front gate; inner doors
         // are closer to the database centre and are not used.

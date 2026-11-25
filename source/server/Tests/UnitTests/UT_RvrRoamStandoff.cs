@@ -1,3 +1,4 @@
+using System;
 using System.Numerics;
 using DOL.Database;
 using NUnit.Framework;
@@ -5,10 +6,11 @@ using NUnit.Framework;
 namespace DOL.GS.Tests;
 
 /// <summary>
-/// An enemy keep may be a roam anchor only 2,000 units in front of its
-/// outermost gate. Its database centre is often the inner keep, inside the
-/// courtyard: Dun Da Behnn's centre is 1,472 units behind its west gate, and
-/// the 800/1,200 rings used by siege approaches fall inside it.
+/// An enemy keep may be a roam anchor only 1,500 units beyond its outer gate
+/// (the one rams can break), on the centre->gate line. Its database centre is
+/// often the inner keep, inside the courtyard: Dun Da Behnn's centre is 1,472
+/// units behind its west gate, and the 800/1,200 rings used by siege
+/// approaches fall inside it.
 /// </summary>
 [TestFixture, NonParallelizable]
 public class UT_RvrRoamStandoff
@@ -45,13 +47,30 @@ public class UT_RvrRoamStandoff
     }
 
     [Test]
+    public void RoamAnchorIs1500BeyondTheFrontGateOnTheCentreGateLine()
+    {
+        Vector3 center = new(432591, 403576, 5000);
+        Vector3 gate = new(431150, 403878, 4952);
+        Assert.That(AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, gate, out Vector3 anchor), Is.True);
+        Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(gate.X, gate.Y)), Is.EqualTo(1500).Within(1),
+            "the anchor is 1,500 units beyond the gate, not from the keep centre");
+        Vector2 fromGate = new(anchor.X - gate.X, anchor.Y - gate.Y);
+        Vector2 centreToGate = new(gate.X - center.X, gate.Y - center.Y);
+        Assert.That(Math.Abs(fromGate.X * centreToGate.Y - fromGate.Y * centreToGate.X), Is.LessThan(0.01f),
+            "the anchor must stay on the centre->gate line");
+        Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "and beyond the gate, not inside the keep");
+        Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(center.X, center.Y)),
+            Is.EqualTo(1472.3 + 1500).Within(2));
+    }
+
+    [Test]
     public void CourtyardPocketIsInsideTheStandoffAndTheAnchorIsNot()
     {
         GameKeep keep = DunDaBehnn();
         Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(431914, 403727, 4954)), Is.True,
             "Sivildgerd's pocket, 694 units from the centre, is inside the keep");
-        Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(430633, 403986, 4952)), Is.False,
-            "2,000 units from the centre, 528 in front of the west gate, is outside");
+        Assert.That(AutonomousRvrApproach.IsInsideKeepStandoff(keep, new Vector3(429682, 404186, 4952)), Is.False,
+            "1,500 units beyond the west gate, 2,972 from the centre, is outside");
     }
 
     [Test]

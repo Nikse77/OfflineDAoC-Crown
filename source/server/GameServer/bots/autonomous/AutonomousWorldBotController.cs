@@ -3091,9 +3091,10 @@ namespace DOL.GS
                         keep.Guards.Values.Any(guard => guard.IsAlive && guard.InCombat)));
                     // Every live frontier keep also supplies a patrol anchor;
                     // small warbands can roam there without declaring a siege.
-                    // An enemy keep is anchored 2,000 units in front of its
-                    // outermost gate, never at its centre: the centre can be
-                    // inside the courtyard, behind closed doors (Dun Da Behnn).
+                    // An enemy keep is anchored 1,500 units beyond its outer
+                    // attackable gate, on the centre->gate line, never at its
+                    // centre: the centre can be inside the courtyard, behind
+                    // closed doors (Dun Da Behnn).
                     string roamId = $"rvr-roam-{keep.KeepID}";
                     int roamX = keep.X, roamY = keep.Y, roamZ = keep.Z;
                     if (keep.Realm != bot.Realm)
