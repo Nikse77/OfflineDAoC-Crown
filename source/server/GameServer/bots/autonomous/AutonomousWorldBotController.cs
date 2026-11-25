@@ -832,7 +832,7 @@ namespace DOL.GS
                             bool crossingStarted = next != null && bot.Group.GetMembersInTheGroup()
                                 .Any(member => member.IsAlive && member.CurrentRegionID == next.TargetRegion);
                             bool farFromCrossing = next == null || Distance(bot.X, bot.Y, next.SourceX, next.SourceY) > AutonomousGroupPace.TrailRadius;
-                            if (!enteringStagingArea && !crossingStarted)
+                            if (!AutonomousGroupTravelPolicy.PveCrossingAllowsTravel(enteringStagingArea, crossingStarted))
                             {
                                 if (farFromCrossing)
                                     return TravelAcrossRegions(bot);

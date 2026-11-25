@@ -485,8 +485,22 @@ public sealed partial class AutonomousWorldBotController
             return true;
         }
         bool wasWaiting = _marchGroupWaiting;
-        bool hold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true) ==
-                    AutonomousGroupPace.Decision.Wait;
+        bool wouldHold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true) ==
+                         AutonomousGroupPace.Decision.Wait;
+        bool hold = wouldHold;
+        // Owner 2026-11-26: the PvE hold is evaluated after the crossing exceptions, so a leader entering
+        // the dungeon staging area (or whose crossing has already begun) does not stop at the zone line first.
+        if (wouldHold && kind == eAutonomousObjectiveKind.GroupPve && _camp != null &&
+            bot.CurrentRegionID != _camp.RegionId)
+        {
+            var next = FindNextCrossing(bot, _camp.RegionId, _camp.X, _camp.Y);
+            bool enteringStagingArea = next != null && _camp.IsDungeon && next.TargetRegion == _camp.RegionId &&
+                Distance(bot.X, bot.Y, next.SourceX, next.SourceY) <=
+                AutonomousDungeonPolicy.DungeonEntranceStagingRadius;
+            bool crossingStarted = next != null && bot.Group.GetMembersInTheGroup()
+                .Any(member => member.IsAlive && member.CurrentRegionID == next.TargetRegion);
+            hold = AutonomousGroupTravelPolicy.HoldsAtPveCrossing(wouldHold, enteringStagingArea, crossingStarted);
+        }
         _marchGroupWaiting = hold;
         string logTag = AutonomousGroupStatusText.HoldLog(kind);
         string objectiveName = AutonomousGroupStatusText.ObjectiveName(kind);

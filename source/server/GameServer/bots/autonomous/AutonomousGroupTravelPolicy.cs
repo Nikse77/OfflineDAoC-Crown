@@ -50,5 +50,19 @@ namespace DOL.GS
         /// <summary>The keep patrol anchor: the roam road around a frontier keep.</summary>
         public static bool IsKeepPatrolDestination(string id) =>
             id?.StartsWith("rvr-roam-", StringComparison.Ordinal) == true;
+
+        /// <summary>
+        /// Owner 2026-11-26: a PvE party entering a dungeon staging area, or one whose crossing has already begun, may
+        /// walk on instead of holding at the zone line.
+        /// </summary>
+        public static bool PveCrossingAllowsTravel(bool enteringStagingArea, bool crossingStarted) =>
+            enteringStagingArea || crossingStarted;
+
+        /// <summary>
+        /// Owner 2026-11-26: the 600/300 hold is skipped for the two PvE crossing exceptions. The decision lives here
+        /// so the leader evaluates the exception before it stops, not after.
+        /// </summary>
+        public static bool HoldsAtPveCrossing(bool wouldHold, bool enteringStagingArea, bool crossingStarted) =>
+            wouldHold && !PveCrossingAllowsTravel(enteringStagingArea, crossingStarted);
     }
 }

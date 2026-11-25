@@ -45,5 +45,23 @@ namespace DOL.UnitTests
         [TestCase(null, false, TestName = "a missing destination is not the patrol path")]
         public void OnlyKeepPatrolsUseThePatrolPath(string id, bool expected) =>
             Assert.That(AutonomousGroupTravelPolicy.IsKeepPatrolDestination(id), Is.EqualTo(expected));
+
+        [TestCase(true, false, true, TestName = "entering the staging area allows the crossing")]
+        [TestCase(false, true, true, TestName = "a crossing already begun allows the crossing")]
+        [TestCase(true, true, true, TestName = "both crossing exceptions allow the crossing")]
+        [TestCase(false, false, false, TestName = "neither crossing exception allows the crossing")]
+        public void PveCrossingAllowsTravelWhenEnteringOrStarted(bool enteringStagingArea, bool crossingStarted,
+            bool expected) =>
+            Assert.That(AutonomousGroupTravelPolicy.PveCrossingAllowsTravel(enteringStagingArea, crossingStarted),
+                Is.EqualTo(expected));
+
+        [TestCase(true, false, false, true, TestName = "the hold is kept outside the crossing exceptions")]
+        [TestCase(true, true, false, false, TestName = "the hold is skipped while entering the staging area")]
+        [TestCase(true, false, true, false, TestName = "the hold is skipped once the crossing has begun")]
+        [TestCase(false, false, false, false, TestName = "no hold is invented when the party is already together")]
+        public void PveCrossingExceptionSkipsTheHold(bool wouldHold, bool enteringStagingArea, bool crossingStarted,
+            bool expected) =>
+            Assert.That(AutonomousGroupTravelPolicy.HoldsAtPveCrossing(wouldHold, enteringStagingArea, crossingStarted),
+                Is.EqualTo(expected));
     }
 }
