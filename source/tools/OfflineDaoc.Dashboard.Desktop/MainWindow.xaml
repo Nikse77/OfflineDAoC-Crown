@@ -677,6 +677,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
@@ -726,34 +727,38 @@
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
               <TextBlock Grid.Row="10" Grid.Column="2" Text="Your spells and arrows turn your character to the target first when it is not in front, as /face does. Players only. Also /autoface on and /autoface off in game." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="11" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="11" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
-                       VerticalAlignment="Center" TextAlignment="Center" Text="1" />
-              <TextBlock Grid.Row="11" Grid.Column="2" Text="Multiplier on mana regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
-
-              <TextBlock Grid.Row="12" Grid.Column="0" Text="ENDURANCE REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="12" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
-                       VerticalAlignment="Center" TextAlignment="Center" Text="1" />
-              <TextBlock Grid.Row="12" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
-
-              <CheckBox Grid.Row="13" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebServiceEnabled" Content="Web dashboard (port 10350)"
+              <CheckBox Grid.Row="11" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FairplayMode" Content="Fairplay Mode"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="13" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
+              <TextBlock Grid.Row="11" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="12" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="12" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="1" />
+              <TextBlock Grid.Row="12" Grid.Column="2" Text="Multiplier on mana regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="13" Grid.Column="0" Text="ENDURANCE REGEN ×" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="13" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="1" />
+              <TextBlock Grid.Row="13" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
+
+              <CheckBox Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebServiceEnabled" Content="Web dashboard (port 10350)"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="14" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
                          Text="Off. Turn it on to open the dashboard in a browser on the local network (read only)." />
 
-              <CheckBox Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebActionsEnabled" Content="Web actions"
+              <CheckBox Grid.Row="15" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebActionsEnabled" Content="Web actions"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="14" Grid.Column="2" x:Name="WebActionsStatus" Style="{StaticResource OptionHelp}"
+              <TextBlock Grid.Row="15" Grid.Column="2" x:Name="WebActionsStatus" Style="{StaticResource OptionHelp}"
                          Text="Off. Turn it on to let the web dashboard start and stop the server, make and delete bots, and so on (it needs the key below)." />
 
-              <TextBlock Grid.Row="15" Grid.Column="0" Text="WEB ACTIONS KEY" Style="{StaticResource OptionName}" />
-              <StackPanel Grid.Row="15" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Grid.Row="16" Grid.Column="0" Text="WEB ACTIONS KEY" Style="{StaticResource OptionName}" />
+              <StackPanel Grid.Row="16" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBox x:Name="WebActionsKey" Style="{StaticResource SearchBox}" Width="360" IsReadOnly="True" Text="" />
                 <Button x:Name="WebKeyCopy" Content="COPY" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="80" />
                 <Button x:Name="WebKeyRegenerate" Content="REGENERATE" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="110" />
               </StackPanel>
 
-              <TextBlock Grid.Row="16" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <TextBlock Grid.Row="17" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

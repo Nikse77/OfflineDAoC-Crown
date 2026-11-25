@@ -193,7 +193,8 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
     bool MakeMeGm = false, RvrWorldSnapshot? RvrWorld = null, bool RvrAnnouncements = true, bool PveAnnouncements = true,
     int LoginMinimumLevel = 1, int LoginMaximumLevel = 0, int StartupRampMinutes = 15, bool PopulationEnabled = false,
     List<KeepRow>? Keeps = null, List<LeaderRow>? Leaders = null, bool AutoFace = false,
-    double ManaRegenModifier = 1, double EnduranceRegenModifier = 1, List<MapPoint>? MapPoints = null, List<WantedRow>? Wanted = null, List<StreakRecordRow>? StreakRecords = null);
+    double ManaRegenModifier = 1, double EnduranceRegenModifier = 1, List<MapPoint>? MapPoints = null, List<WantedRow>? Wanted = null, List<StreakRecordRow>? StreakRecords = null,
+    bool FairplayMode = false);
 
 /// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);

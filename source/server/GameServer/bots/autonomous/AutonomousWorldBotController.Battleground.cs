@@ -467,6 +467,7 @@ namespace DOL.GS
             bool foreignKeep = central != null && central.Realm != bot.Realm;
             bool Huntable(GameLiving enemy) =>
                 enemy != null && enemy.IsAlive && enemy.CurrentRegionID == bracket.RegionId && enemy.Realm != bot.Realm &&
+                AutonomousFairplay.MayAttack(bot, enemy) &&
                 // a hidden enemy by the sight of BotRvrAmbush.SeesHidden, a visible one by the arc above (owner 2026-11-25)
                 (enemy.IsStealthed
                     ? BotRvrAmbush.SeesHidden(bot, enemy, bot.GetDistanceTo(enemy), bot.GetAngle(enemy))

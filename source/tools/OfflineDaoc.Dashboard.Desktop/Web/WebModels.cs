@@ -76,7 +76,7 @@ internal sealed record RecordPageDto(int Total, int Page, int PageSize, IReadOnl
 
 internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool MakeMeGm, bool RvrAnnouncements, bool PveAnnouncements,
     int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,
-    double ManaRegenModifier, double EnduranceRegenModifier);
+    double ManaRegenModifier, double EnduranceRegenModifier, bool FairplayMode = false);
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 

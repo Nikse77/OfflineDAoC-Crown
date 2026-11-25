@@ -414,7 +414,8 @@ async function renderOptions() {
     ['RvR and battleground announcements', yes(o.rvrAnnouncements)], ['PvE announcements', yes(o.pveAnnouncements)],
     ['Bot login level range', `${o.loginMinimumLevel} to ${o.loginMaximumLevel === 0 ? 'no upper limit' : o.loginMaximumLevel}`],
     ['Bot startup ramp', `${o.startupRampMinutes} min`], ['Autonomous bots', o.populationEnabled ? 'Enabled' : 'Disabled'],
-    ['Auto face (spells and arrows)', yes(o.autoFace)], ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
+    ['Auto face (spells and arrows)', yes(o.autoFace)], ['Fairplay Mode', yes(o.fairplayMode)],
+    ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
   ];
   return el('div', null, el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, String(v))])),
     el('p', { class: 'note' }, 'Read only. Options are changed in the desktop dashboard, with the server stopped.'));

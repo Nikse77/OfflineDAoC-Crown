@@ -175,7 +175,8 @@ internal sealed class SnapshotReader
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
-            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords);
+            Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
+            Sql.ReadFlag(connection, "fairplay_mode"));
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

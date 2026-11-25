@@ -275,7 +275,8 @@ wrapTab('options', async content => {
   const rates = [1, 2, 3, 5, 10].map(r => [String(r), r + '×']);
   const pxp = select(rates, String(o.playerXpRate), () => {}), bxp = select(rates, String(o.botXpRate), () => {});
   const check = value => { const box = el('input', { type: 'checkbox', checked: value }); return box; };
-  const gm = check(o.makeMeGm), rvr = check(o.rvrAnnouncements), pve = check(o.pveAnnouncements), face = check(o.autoFace);
+  const gm = check(o.makeMeGm), rvr = check(o.rvrAnnouncements), pve = check(o.pveAnnouncements), face = check(o.autoFace),
+    fairplay = check(o.fairplayMode);
   const number = (value, min, max, step) => el('input', { type: 'number', value, min, max, step: step || 1, class: 'num' });
   const lmin = number(o.loginMinimumLevel, 1, 50), lmax = number(o.loginMaximumLevel, 0, 50), ramp = number(o.startupRampMinutes, 0, 60);
   const mana = number(o.manaRegenModifier, 0.1, 50, 0.1), endu = number(o.enduranceRegenModifier, 0.1, 50, 0.1);
@@ -284,17 +285,17 @@ wrapTab('options', async content => {
       playerXpRate: Number(pxp.value), botXpRate: Number(bxp.value), makeMeGm: gm.checked, rvrAnnouncements: rvr.checked,
       pveAnnouncements: pve.checked, loginMinimumLevel: Number(lmin.value), loginMaximumLevel: Number(lmax.value),
       startupRampMinutes: Number(ramp.value), populationEnabled: o.populationEnabled, autoFace: face.checked,
-      manaRegenModifier: Number(mana.value), enduranceRegenModifier: Number(endu.value),
+      manaRegenModifier: Number(mana.value), enduranceRegenModifier: Number(endu.value), fairplayMode: fairplay.checked,
     });
   } }, 'SAVE OPTIONS');
-  lockFields(locked, pxp, bxp, gm, rvr, pve, face, lmin, lmax, ramp, mana, endu);
+  lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, lmin, lmax, ramp, mana, endu);
   save.disabled = locked;
   content.replaceChildren(el('dl', { class: 'kv' },
     field('Your player XP', pxp), field('Autonomous bot XP', bxp), field('Make me a GM', gm),
     field('RvR and battleground announcements', rvr), field('PvE announcements', pve),
     field('Bot login level, lowest', lmin), field('Bot login level, highest (0 = no limit)', lmax),
     field('Bot startup ramp (min)', ramp), field('Autonomous bots', el('span', null, o.populationEnabled ? 'Enabled (changed on the server, not here)' : 'Disabled (changed on the server, not here)')),
-    field('Auto face (spells and arrows)', face), field('Mana regen ×', mana), field('Endurance regen ×', endu)),
+    field('Auto face (spells and arrows)', face), field('Fairplay Mode', fairplay), field('Mana regen ×', mana), field('Endurance regen ×', endu)),
     el('div', { class: 'toolbar' }, save),
     el('p', { class: 'note' }, locked ? 'Locked: stop the server to change these settings.' : 'Saved only with the server fully stopped; used at the next server startup.'));
 });

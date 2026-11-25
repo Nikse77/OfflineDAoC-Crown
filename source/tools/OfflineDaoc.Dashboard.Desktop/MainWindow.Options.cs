@@ -36,6 +36,7 @@ public partial class MainWindow
         RvrAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         AutoFace.Click += async (_, _) => await SaveAutoFaceSettingAsync();
+        FairplayMode.Click += async (_, _) => await SaveFairplaySettingAsync();
 
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
@@ -158,6 +159,8 @@ public partial class MainWindow
             PveAnnouncements.IsEnabled = editable;
             AutoFace.IsChecked = snapshot.AutoFace;
             AutoFace.IsEnabled = editable;
+            FairplayMode.IsChecked = snapshot.FairplayMode;
+            FairplayMode.IsEnabled = editable;
             _appliedManaRegen = Math.Clamp(snapshot.ManaRegenModifier, 0.1, 50);
             _appliedEnduranceRegen = Math.Clamp(snapshot.EnduranceRegenModifier, 0.1, 50);
             ManaRegenModifier.Text = _appliedManaRegen.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
@@ -267,6 +270,32 @@ public partial class MainWindow
         OptionsStatus.Foreground = Res("Ok");
         try { await Task.Run(() => _settings.PersistAutoFace(enabled)); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the auto face setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    // Owner 2026-11-25: fairplay mode (server property fairplay_mode), read by AutonomousFairplay at startup.
+    private async Task SaveFairplaySettingAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool enabled = FairplayMode.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing fairplay mode.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        FairplayMode.IsEnabled = AutoFace.IsEnabled = RvrAnnouncements.IsEnabled = PveAnnouncements.IsEnabled = MakeMeGm.IsEnabled =
+            PlayerXpRate.IsEnabled = BotXpRate.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING FAIRPLAY SETTING…";
+        OptionsStatus.Foreground = Res("Ok");
+        try { await Task.Run(() => _settings.PersistFairplay(enabled)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the fairplay setting"); }
         finally
         {
             _savingOptions = false;

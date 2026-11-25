@@ -311,7 +311,7 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-25: a hidden enemy is not invisible: the player rule of sight applies to it (BotRvrAmbush.SeesHidden, full range
         // in the 120 degree arc ahead, half in the rest of the circle), so a stealth class on its own is seen and fought like any other.
         bool SeesHidden(GameLiving target) => BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target));
-        bool Eligible(GameLiving target) => target != bot && SeesHidden(target) && !IsIgnoredPvpTarget(target) &&
+        bool Eligible(GameLiving target) => target != bot && AutonomousFairplay.MayAttack(bot, target) && SeesHidden(target) && !IsIgnoredPvpTarget(target) &&
             target.ObjectState == GameObject.eObjectState.Active && target.IsAlive &&
             target.Realm != bot.Realm && target.Realm != eRealm.None && target.CurrentRegionID == bot.CurrentRegionID &&
             AutonomousRvrTargetPolicy.IsEligible(bot.Realm, target.Realm, target.IsAlive,

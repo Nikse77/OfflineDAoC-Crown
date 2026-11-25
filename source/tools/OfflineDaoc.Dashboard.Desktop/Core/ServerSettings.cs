@@ -174,6 +174,25 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Server property pvp/fairplay_mode (off by default): parties ignore solos, solos ignore parties not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Read at startup.</summary>
+    public void PersistFairplay(bool enabled)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('pvp', 'fairplay_mode', @description, 'False', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description", "Fairplay mode: parties ignore solo players and bots, solos ignore parties that are not in combat, and a solo that attacks a party in combat may then be attacked by anyone. Set in the dashboard Options tab.");
+        command.Parameters.AddWithValue("@value", enabled ? "True" : "False");
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Server properties mana_regen_amount_modifier and endurance_regen_amount_modifier (default 1): a multiplier on the regeneration of every living, read at startup.</summary>
     public void PersistRegenModifier(string key, double multiplier)
     {

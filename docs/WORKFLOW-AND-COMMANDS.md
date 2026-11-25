@@ -589,6 +589,11 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `AUTONOMOUS_GROUP_NO_SHOW` | a member missed the meetup; the JSON carries its slot, the distance to slot, rendezvous and leader |
 | `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR) / a siege ram summon was refused |
 
+Fairplay Mode (server property `pvp/fairplay_mode`, off by default, set in the dashboard Options tab with the server stopped;
+`AutonomousFairplay`): while it is on, a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that
+attacks a party in combat may then be attacked by anyone (it is fighting a party). It governs the bots' target choice; players choose their
+own targets.
+
 A stealth class on its own (Infiltrator, Shadowblade, Nightshade, Hunter, Scout, Ranger; not the Minstrel) is not a party and patrols no
 zone (owner 2026-11-25): it is given one of six ambush rectangles (for the moment not the two in its own realm's frontier: Albion not
 Hadrian's Wall, Midgard not Odin's Gate, Hibernia not Emain Macha), the one with the fewest bots of its realm, and patrols
