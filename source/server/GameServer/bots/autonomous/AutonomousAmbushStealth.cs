@@ -6,27 +6,49 @@ namespace DOL.GS;
 /// rectangles it plays as before: stealth only on the approach to an enemy (BotRvrAmbush). A fight takes it out of stealth, as always;
 /// once the fight is over and it is still inside a rectangle it hides again as soon as the rules of Stealth allow it (nothing in its way,
 /// no enemy inside the circle where hiding is impossible, <see cref="CompanionStealth.MayHide"/>).
+/// Owner 2026-11-25: while it is hidden it keeps no pet (the Hunter's pet does not stealth and would give the ambush away); the pet is
+/// summoned again as soon as the attack breaks the stealth.
 /// </summary>
 public static class AutonomousAmbushStealth
 {
+    /// <summary>True for an autonomous RvR bot with no group, of a stealth class that goes alone, whatever its position.</summary>
+    public static bool IsAmbusher(GameBot bot) =>
+        bot is { IsAutonomousWorldBot: true, IsAlive: true } && bot.Group == null && bot.CharacterClass != null &&
+        AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID) &&
+        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR);
+
     /// <summary>
-    /// True for an autonomous RvR bot, alive, with no group, of a stealth class that goes alone, standing in a rectangle. Not while it
-    /// rides a stable-master horse (going into stealth gets a bot off its horse, which would leave the ride half done).
+    /// True for an ambusher alive, on foot, standing in a rectangle. Not while it rides a stable-master horse (going into stealth gets a
+    /// bot off its horse, which would leave the ride half done).
     /// </summary>
     public static bool IsAmbusherInside(GameBot bot) =>
-        bot is { IsAutonomousWorldBot: true, IsAlive: true, IsOnStableMasterRoute: false, IsOnHorse: false } && bot.Group == null &&
-        bot.CharacterClass != null &&
-        AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID) &&
-        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) &&
+        bot is { IsOnStableMasterRoute: false, IsOnHorse: false } && IsAmbusher(bot) &&
         AutonomousRvrAmbushAreas.IsInside(bot.CurrentRegionID, bot.X, bot.Y);
 
     /// <summary>The bot is hidden and must stay so: the idle rule that takes a bot out of stealth leaves it alone.</summary>
     public static bool Holds(GameBot bot) => bot != null && bot.IsStealthed && IsAmbusherInside(bot);
 
-    /// <summary>Hides an ambusher that stands in a rectangle and is not hidden yet. Called on every think of the bot's brain.</summary>
+    /// <summary>An ambusher does not summon its pet while it is hidden; the pet would be visible beside it. Pure.</summary>
+    public static bool MaySummonPet(bool ambusher, bool stealthed) => !ambusher || !stealthed;
+
+    /// <summary>Releases the pet of an ambusher that is hidden (or about to hide): the pet does not stealth with it.</summary>
+    public static void ReleasePet(GameBot bot)
+    {
+        if (bot != null && IsAmbusher(bot) && bot.ControlledBrain?.Body != null)
+            bot.CommandNpcRelease();
+    }
+
+    /// <summary>Hides an ambusher that stands in a rectangle and is not hidden yet, and keeps its pet out of sight. Called on every think.</summary>
     public static void Maintain(GameBot bot)
     {
-        if (bot == null || bot.IsStealthed || !IsAmbusherInside(bot))
+        if (bot == null || !IsAmbusher(bot))
+            return;
+        if (bot.IsStealthed)
+        {
+            ReleasePet(bot);
+            return;
+        }
+        if (!IsAmbusherInside(bot))
             return;
         if (!CompanionStealth.CanStealth(bot) || !CompanionStealth.MayHide(bot))
             return;

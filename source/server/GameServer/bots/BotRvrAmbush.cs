@@ -16,6 +16,17 @@ namespace DOL.GS
         public const int HiddenSightMaximumRange = 1_900;
 
         /// <summary>
+        /// Owner 2026-11-25: the native follow order considers itself arrived at one unit beyond its minimum distance
+        /// (<see cref="NpcMovementComponent"/>), while the ambush approach counts the target as reached only inside the
+        /// melee or bow range. Asking the follow for a point this much inside the range stops the bot where the approach then agrees it has
+        /// arrived - otherwise it stood one unit out of reach, facing the target, hidden, and never attacked.
+        /// </summary>
+        public const int AmbushApproachInset = 25;
+
+        /// <summary>The follow distance of an ambush approach that counts as arrived at <paramref name="range"/>. Pure.</summary>
+        public static int AmbushFollowDistance(int range) => System.Math.Max(1, range - AmbushApproachInset);
+
+        /// <summary>
         /// Owner 2026-11-25: nobody sees a hidden enemy in this arc behind (the last 25 degrees, centred on straight behind), at any distance:
         /// two stealths that stand back to back do not notice each other, whoever is looking.
         /// </summary>

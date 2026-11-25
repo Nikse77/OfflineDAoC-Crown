@@ -3768,7 +3768,10 @@ namespace DOL.AI.Brain
             if (Body.IsWithinRadius(target, range)) return false;
             Body.Stealth(true);
             if (!Body.IsStealthed) return false; // A running song can legally prevent stealth.
-            Body.Follow(target, (short)range, (short)MAX_AGGRO_LIST_DISTANCE);
+            // The pet stays out of sight with the owner; it is summoned again once the fight begins (owner 2026-11-25).
+            AutonomousAmbushStealth.ReleasePet(BotBody);
+            // The follow stops one unit beyond its minimum, so ask for a point inside the range the check above uses.
+            Body.Follow(target, (short)BotRvrAmbush.AmbushFollowDistance(range), (short)MAX_AGGRO_LIST_DISTANCE);
             return true;
         }
 
@@ -4809,7 +4812,10 @@ namespace DOL.AI.Brain
                 case eSpellType.SummonHunterPet:
                     // Summons have an effect on the pet, not the caster. An
                     // owner-effect check incorrectly created a new pet every turn.
-                    castSpell = Body.ControlledBrain == null;
+                    // Owner 2026-11-25: a stealth class on its own keeps no pet while it is hidden (the pet would give it away); the
+                    // pet is summoned again after the attack that breaks the stealth.
+                    castSpell = Body.ControlledBrain == null &&
+                        AutonomousAmbushStealth.MaySummonPet(AutonomousAmbushStealth.IsAmbusher(BotBody), Body.IsStealthed);
                     break;
 
                 case eSpellType.CombatHeal:
