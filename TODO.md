@@ -6,4 +6,5 @@
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
 - [ ] Revisione scelta keep da assaltare
 - [ ] Revisione classi stealth
+- [ ] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (anche in base ai bonus delle abilità, ora contati dal calcolatore)
 - [ ] /duel
