@@ -65,6 +65,10 @@ Odin's Gate, Hibernia not Emain Macha; `AutonomousRvrAmbushAreas.ExcludeOwnFront
 halves, none within 500 units of the wall itself, each at least 2,500 units from the last one) and is in stealth whenever it is inside
 any of the six.
 
+Owner 2026-11-25: the skill level of a bot is computed like a player's (`SkillLevelCalculator`: item + buff + realm rank). Before that a
+level-50 stealth bot ran on its base specialization alone (34 to 38; one of the 27 had a +2 item and realm ranks 19 to 25 added nothing).
+With the bonuses counted its stealth is 36 to 42, which matters to the detection radius above and to the ambush rules still to be decided.
+
 ## How it was found
 
 Read only, nothing in the server or the database was changed.

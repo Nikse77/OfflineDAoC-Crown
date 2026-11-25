@@ -10,6 +10,10 @@ namespace DOL.GS.PropertyCalc
     /// BuffBonusCategory3 unused
     /// BuffBonusCategory4 unused
     /// BuffBonusMultCategory1 unused
+    ///
+    /// Owner 2026-11-25: players and GameBots share it. It used to answer 0 for anything that was not a GamePlayer, so a bot's skill level was
+    /// its base specialization whatever it carried or how many realm ranks it had (a level-50 stealth bot: 34 to 38, no item and no realm
+    /// bonus at all). The gamebot's own items put their bonuses exactly like a player's (GameBot.RefreshItemBonuses, the same eProperty).
     /// </summary>
     [PropertyCalculator(eProperty.Skill_First, eProperty.Skill_Last)]
     public class SkillLevelCalculator : PropertyCalculator
@@ -18,7 +22,7 @@ namespace DOL.GS.PropertyCalc
 
         public override int CalcValue(GameLiving living, eProperty property)
         {
-            if (living is not GamePlayer player)
+            if (living is not IGamePlayer player)
                 return 0;
 
             int itemBonus = CalcValueFromItems(living, property);
@@ -29,7 +33,7 @@ namespace DOL.GS.PropertyCalc
 
         public override int CalcValueFromItems(GameLiving living, eProperty property)
         {
-            if (living is not GamePlayer player)
+            if (living is not IGamePlayer player)
                 return 0;
 
             int itemCap = player.Level / 5 + 1;
