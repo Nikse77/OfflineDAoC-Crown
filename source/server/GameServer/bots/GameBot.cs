@@ -1257,9 +1257,21 @@ namespace DOL.GS
             string followTarget = rvrCasualty
                 ? (movementComponent as NpcMovementComponent)?.FollowTarget?.Name ?? "none"
                 : "none";
-            if (rvrCasualty)
+            if (IsAutonomousWorldBot)
             {
-                StopMoving();
+                // Owner 2026-11-25: a release must clear every combat remnant, not only path/follow.
+                // A forced target, an ordered pull, a pet still engaged or a cast could pull the bot away
+                // from the keep again after the teleport (Arnunildvald). The temporary-companion branch
+                // above has its own PrepareForTankPull; this is the autonomous one.
+                if (Brain is BotBrain botBrain)
+                    botBrain.ClearCombatResidue();
+                else
+                {
+                    StopCurrentSpellcast();
+                    StopAttack();
+                    TargetObject = null;
+                    StopMoving();
+                }
                 AutonomousGroupFormationFollow.Release(this);
             }
             if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,

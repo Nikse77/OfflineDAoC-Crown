@@ -823,6 +823,21 @@ namespace DOL.AI.Brain
                 Body.StopCurrentSpellcast();
         }
 
+        /// <summary>
+        /// Owner 2026-11-25: a release must drop every combat remnant, not only the path and the follow.
+        /// A forced target, an ordered pull, a pet still engaged or a cast could pull the bot away from the
+        /// keep again after the teleport. This is the full reset used by the release path.
+        /// </summary>
+        public virtual void ClearCombatResidue()
+        {
+            _forcedTarget = null;
+            _retargetCandidate = null;
+            PrepareForTankPull();
+            Body.StopMoving();
+            if (Body.IsCasting)
+                Body.StopCurrentSpellcast();
+        }
+
         public virtual void CancelOrderedPull(GameLiving target)
         {
             if (_orderedPullTarget != target) return;
