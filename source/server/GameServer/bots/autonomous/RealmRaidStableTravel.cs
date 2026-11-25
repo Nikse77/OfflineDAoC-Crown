@@ -11,6 +11,7 @@ namespace DOL.GS
     /// <summary>One real ticket leg shared by an autonomous group's party.</summary>
     internal static class RealmRaidStableTravel
     {
+        private const int MaximumPartyPosts = 8;
         internal enum Action { Walk, Wait, Board }
         internal sealed record Order(Action Action, Vector3 Position, AutonomousStableRoutePlanner.Choice Choice);
         private sealed class Trip
@@ -22,7 +23,7 @@ namespace DOL.GS
             public Vector3 End;
             public ushort Region;
             public long Deadline, NextBoard, RetryAfter;
-            public readonly bool[] Boarded = new bool[8];
+            public readonly bool[] Boarded = new bool[MaximumPartyPosts];
             public bool BoardingStarted, Finished;
         }
         private static readonly ConditionalWeakTable<Group, Trip> Trips = new();
@@ -71,8 +72,8 @@ namespace DOL.GS
                             occupied.AddRange(pair.Value.Boarding);
                             occupied.AddRange(pair.Value.Arrival);
                         }
-                if (!TryAvailablePosts(nav, startZone, choice.BoardingPoint, occupied, out Vector3[] boarding) ||
-                    !TryAvailablePosts(nav, endZone, end, occupied.Concat(boarding).ToArray(), out Vector3[] arrival))
+                if (!TryAvailablePosts(nav, startZone, choice.BoardingPoint, occupied, members.Length, out Vector3[] boarding) ||
+                    !TryAvailablePosts(nav, endZone, end, occupied.Concat(boarding).ToArray(), members.Length, out Vector3[] arrival))
                 {
                     // A full/obstructed boarding area is not worth probing on
                     // every AI turn. Normal walking/regrouping remains usable.
@@ -92,13 +93,22 @@ namespace DOL.GS
             => TryAvailablePosts(nav, zone, center, Array.Empty<Vector3>(), out posts);
 
         internal static bool TryAvailablePosts(IPathfindingMgr nav, Zone zone, Vector3 center,
-            IReadOnlyCollection<Vector3> occupied, out Vector3[] posts)
+            IReadOnlyCollection<Vector3> occupied, out Vector3[] posts) =>
+            TryAvailablePosts(nav, zone, center, occupied, MaximumPartyPosts, out posts);
+
+        internal static bool TryAvailablePosts(IPathfindingMgr nav, Zone zone, Vector3 center,
+            IReadOnlyCollection<Vector3> occupied, int count, out Vector3[] posts)
         {
-            posts = new Vector3[8];
+            if (count <= 0 || count > MaximumPartyPosts)
+            {
+                posts = Array.Empty<Vector3>();
+                return false;
+            }
+            posts = new Vector3[count];
             if (zone == null || nav?.IsAvailable != true || !nav.HasNavmesh(zone)) return false;
             Vector3[] nearby = occupied.Where(p => Vector3.DistanceSquared(p, center) < 1000 * 1000).ToArray();
             if (nearby.Length >= RealmRaidRecruitmentPolicy.MaximumBots) return false;
-            for (int slot = 0; slot < 8; slot++)
+            for (int slot = 0; slot < count; slot++)
             {
                 bool found = false;
                 for (int attempt = 0; attempt < 3 && !found; attempt++)

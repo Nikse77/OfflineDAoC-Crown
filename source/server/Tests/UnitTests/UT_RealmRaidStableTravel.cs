@@ -245,6 +245,22 @@ namespace DOL.UnitTests
             Assert.That(nav.Samples, Is.LessThanOrEqualTo(24));
         }
 
+        [Test]
+        public void AShortPartyReservesOnlyItsOwnTicketPosts()
+        {
+            var nav = new UT_RealmRaidFormation.Mesh();
+            Vector3 center = new(20000, 20000, 1000);
+            MethodInfo reserve = Travel.GetMethods(BindingFlags.NonPublic | BindingFlags.Static)
+                .Single(method => method.Name == "TryAvailablePosts" && method.GetParameters().Length == 6);
+            object[] args = { nav, UT_RealmRaidFormation.Zone(), center, new List<Vector3>(), 3, null };
+            Assert.That((bool)reserve.Invoke(null, args), Is.True);
+            Vector3[] posts = (Vector3[])args[5];
+            Assert.That(posts.Length, Is.EqualTo(3));
+            Assert.That(posts.Distinct().Count(), Is.EqualTo(3));
+            foreach (Vector3 post in posts)
+                Assert.That(Vector3.Distance(post, center), Is.InRange(90, 180));
+        }
+
         [TestCase("wall")] [TestCase("island")] [TestCase("floor")]
         public void TicketIsNotUsedWhenEitherEndHasNoSafePartyFormation(string obstruction)
         {
