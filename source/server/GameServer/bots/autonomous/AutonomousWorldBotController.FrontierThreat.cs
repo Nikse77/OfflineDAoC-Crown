@@ -284,6 +284,11 @@ public sealed partial class AutonomousWorldBotController
         GameLiving previousEngine = defending ? bot.TargetObject as GameSiegeWeapon ?? _siegeWeapon?.TargetObject as GameSiegeWeapon : null;
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.IsPlayerLedGroup ||
             !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active || bot.IsReturningAfterRelease ||
+            // Owner 2026-11-25: a frontier casualty waiting at the keep does not start a new fight. This
+            // threat scan is a brain order, so it bypassed WaitingAtFrontierKeep and a fight on the keep
+            // approach pulled Finneunar and Dagenvald out. The leader fetch and CompleteFrontierPickup
+            // stay in AutonomousWorldBotController.Tick; when the wait is cleared, the scan resumes.
+            bot.WaitingAtFrontierKeep ||
             bot.IsOnStableMasterRoute || !IsBattleground(bot) ||
             (brain.HasAggro || bot.InCombat || bot.IsAttacking) && previousEngine == null ||
             brain.FSM.GetCurrentState()?.StateType == eFSMStateType.PASSIVE ||
