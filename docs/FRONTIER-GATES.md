@@ -62,7 +62,8 @@ wall: as long as the wall, **4,000 units to each side of it**, centred on the ga
 (the enemy entry area and the open frontier). The six rectangles are the patrol zones of those bots: each is given one, the one with the
 fewest bots of its realm among the four that are not in its own realm's frontier (for the moment: Albion not Hadrian's Wall, Midgard not
 Odin's Gate, Hibernia not Emain Macha; `AutonomousRvrAmbushAreas.ExcludeOwnFrontier`); it patrols random walkable points of it (both
-halves) and is in stealth whenever it is inside any of the six.
+halves, none within 500 units of the wall itself, each at least 2,500 units from the last one) and is in stealth whenever it is inside
+any of the six.
 
 ## How it was found
 

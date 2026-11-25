@@ -81,15 +81,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TheCandidateGridCoversBothHalvesEqually()
+        public void TheCandidateGridCoversBothHalvesEquallyAndKeepsAwayFromTheWall()
         {
             foreach (AutonomousRvrAmbushAreas.Area area in AutonomousRvrAmbushAreas.All)
             {
-                var grid = AutonomousRvrAmbushAreas.GridPoints(area, 9, 14).ToList();
+                var grid = AutonomousRvrAmbushAreas.GridPoints(area, 9, 7).ToList();
 
-                Assert.That(grid, Has.Count.EqualTo(9 * 14));
+                Assert.That(grid, Has.Count.EqualTo(9 * 2 * 7));
                 Assert.That(grid.All(g => area.Contains(g.Point.X, g.Point.Y)), Is.True, area.Name);
                 Assert.That(grid.Count(g => g.FrontierSide), Is.EqualTo(grid.Count(g => !g.FrontierSide)), area.Name);
+                Assert.That(grid.All(g => Math.Abs(area.Local(g.Point.X, g.Point.Y).Across) >= AutonomousRvrAmbushAreas.WallClearance),
+                    Is.True, $"{area.Name}: no candidate in the wall's own footprint");
+                Assert.That(grid.All(g => g.FrontierSide == area.Local(g.Point.X, g.Point.Y).Across > 0), Is.True, area.Name);
             }
         }
 
@@ -104,6 +107,23 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrAmbushAreas.TryGetSoloBotId("rvr-", out _), Is.False);
             Assert.That(AutonomousRvrAmbushAreas.TryGetSoloBotId("rvr-12x", out _), Is.False);
             Assert.That(AutonomousRvrAmbushAreas.TryGetSoloBotId(null, out _), Is.False);
+        }
+
+        [Test]
+        public void TheNextPointOfARectangleIsAnyPointFarEnoughFromTheLastOneNotAlwaysTheFarthest()
+        {
+            // The zones' spacing is 10,000, longer than a rectangle (about 5,000 by 8,000): with it no point would be far enough and the
+            // bot would always take the farthest one, back and forth between two corners.
+            var distance = new Dictionary<string, double> { ["near"] = 1_000, ["middle"] = 3_000, ["far"] = 9_000 };
+            string[] points = [.. distance.Keys];
+
+            Assert.That(AutonomousRvrPatrolSpacing.Choose(points, point => distance[point]), Is.EqualTo("far"));
+
+            var seen = new HashSet<string>();
+            for (int seed = 0; seed < 40; seed++)
+                seen.Add(AutonomousRvrPatrolSpacing.Choose(points, point => distance[point], new Random(seed),
+                    AutonomousRvrAmbushAreas.MinimumPointSpacing));
+            Assert.That(seen, Is.EquivalentTo(new[] { "middle", "far" }), "any point at least 2,500 away, never the one next to the last");
         }
 
         [Test]

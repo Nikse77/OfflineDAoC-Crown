@@ -682,10 +682,15 @@ public static partial class AutonomousRvrEventLayer
         Func<LiveObjective, double> fromPrevious = previous == null ? null : candidate =>
             AutonomousRvrPatrolSpacing.Distance(previous.RegionId, previous.X, previous.Y, candidate.RegionId, candidate.X, candidate.Y);
         // Owner 2026-11-25: a point of an ambush rectangle belongs to the rectangle its bot was given, not to a frontier zone: the zone
-        // rule does not apply to it.
-        return AutonomousRvrPatrolSpacing.Choose(patrols.Where(objective => AutonomousRvrAmbushAreas.IsAmbushPoint(objective.Id) ||
-                AutonomousRvrRoamZones.IsPatrolPoint(force.GroupId, force.Realm, now,
-                    objective.RegionId, objective.X, objective.Y)).ToArray(), fromPrevious);
+        // rule does not apply to it. Nor does the 10,000 spacing: a rectangle is about 5,000 by 8,000, so no point is that far from
+        // another and the bot would always go to the farthest one, back and forth between two corners; it takes any point at least
+        // AutonomousRvrAmbushAreas.MinimumPointSpacing from the last one, at random.
+        LiveObjective[] eligible = patrols.Where(objective => AutonomousRvrAmbushAreas.IsAmbushPoint(objective.Id) ||
+            AutonomousRvrRoamZones.IsPatrolPoint(force.GroupId, force.Realm, now,
+                objective.RegionId, objective.X, objective.Y)).ToArray();
+        double? spacing = eligible.Length > 0 && eligible.All(objective => AutonomousRvrAmbushAreas.IsAmbushPoint(objective.Id))
+            ? AutonomousRvrAmbushAreas.MinimumPointSpacing : null;
+        return AutonomousRvrPatrolSpacing.Choose(eligible, fromPrevious, minimumDistance: spacing);
     }
 
     private static Plan ReservePlan(Force force, IReadOnlyCollection<LiveObjective> objectives, long nowTick,

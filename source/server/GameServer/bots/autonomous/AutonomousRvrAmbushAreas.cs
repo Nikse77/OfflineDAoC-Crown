@@ -10,12 +10,16 @@ namespace DOL.GS;
 /// frontier zone but one of six rectangles, one for each wall that closes the entry area of a portal keep in Emain Macha, Odin's Gate and
 /// Hadrian's Wall (positions in docs/FRONTIER-GATES.md). A rectangle is as long as its wall and reaches <see cref="HalfDepth"/> units to
 /// each side of it, so the wall cuts it in two halves: the enemy entry area on one side, the open frontier on the other. Each ambusher is
-/// given one rectangle, any of the six, the one that holds the fewest ambushers of its realm, and patrols random walkable points in it.
+/// given one rectangle, among the six (for the moment the four that are not in its own realm's frontier, <see cref="ExcludeOwnFrontier"/>),
+/// the one that holds the fewest ambushers of its realm, and patrols random walkable points in it.
 /// </summary>
 public static class AutonomousRvrAmbushAreas
 {
     /// <summary>How far a rectangle reaches to each side of its wall (owner 2026-11-25: 4,000).</summary>
     public const float HalfDepth = 4_000f;
+
+    /// <summary>How far the next patrol point of a rectangle is, at least, from the last one (the zones' 10,000 is longer than the rectangle).</summary>
+    public const double MinimumPointSpacing = 2_500;
 
     /// <summary>The id of every patrol point of a rectangle starts with this, followed by the rectangle's index and the point's.</summary>
     public const string PointIdPrefix = "rvr-ambush-";
@@ -115,18 +119,27 @@ public static class AutonomousRvrAmbushAreas
         objectiveId != null && objectiveId.StartsWith(PointIdPrefix, StringComparison.Ordinal);
 
     /// <summary>
-    /// Candidate patrol points: a grid of <paramref name="along"/> by <paramref name="across"/> cells over the rectangle, the middle of each
-    /// cell, with the side of the wall it is on (<c>FrontierSide</c> true on the open-frontier side). Pure.
+    /// How near the wall a candidate patrol point may be: the wall is about 300 units thick and its gatehouse and towers reach about 400
+    /// to each side, so a point closer than this would stand in the wall's own footprint, where the mesh has only the walkway.
     /// </summary>
-    public static IEnumerable<(Vector2 Point, bool FrontierSide)> GridPoints(Area area, int along, int across)
+    public const float WallClearance = 500f;
+
+    /// <summary>
+    /// Candidate patrol points: <paramref name="along"/> columns along the wall and <paramref name="acrossPerSide"/> rows on each side of
+    /// it, the middle of each cell, the rows between <see cref="WallClearance"/> and <see cref="HalfDepth"/> from the wall. Each comes
+    /// with the side of the wall it is on (<c>FrontierSide</c> true on the open-frontier side). Pure.
+    /// </summary>
+    public static IEnumerable<(Vector2 Point, bool FrontierSide)> GridPoints(Area area, int along, int acrossPerSide)
     {
+        float rowHeight = (HalfDepth - WallClearance) / acrossPerSide;
         for (int i = 0; i < along; i++)
-            for (int j = 0; j < across; j++)
-            {
-                float u = -area.HalfLength + (i + 0.5f) * 2f * area.HalfLength / along;
-                float v = -HalfDepth + (j + 0.5f) * 2f * HalfDepth / across;
-                yield return (area.World(u, v), v > 0);
-            }
+            for (int side = -1; side <= 1; side += 2)
+                for (int k = 0; k < acrossPerSide; k++)
+                {
+                    float u = -area.HalfLength + (i + 0.5f) * 2f * area.HalfLength / along;
+                    float v = side * (WallClearance + (k + 0.5f) * rowHeight);
+                    yield return (area.World(u, v), side > 0);
+                }
     }
 
     private sealed record Assignment(eRealm Realm, int Area, long SeenTick);
@@ -147,6 +160,8 @@ public static class AutonomousRvrAmbushAreas
     /// </summary>
     public static Area AssignFor(long botId, eRealm realm, long nowTick, Random random = null)
     {
+        int[] counts;
+        int chosen;
         lock (Sync)
         {
             foreach (var old in Assigned.Where(entry => nowTick - entry.Value.SeenTick > AssignmentMemoryMilliseconds).ToArray())
@@ -156,16 +171,25 @@ public static class AutonomousRvrAmbushAreas
                 Assigned[botId] = known with { SeenTick = nowTick };
                 return All[known.Area];
             }
-            int[] counts = new int[All.Length];
+            counts = new int[All.Length];
             foreach (Assignment assignment in Assigned.Values.Where(assignment => assignment.Realm == realm))
                 counts[assignment.Area]++;
             int[] allowed = [.. AllowedFor(realm).Select(area => area.Index)];
             int fewest = allowed.Min(index => counts[index]);
             int[] least = [.. allowed.Where(index => counts[index] == fewest)];
-            int chosen = least[(random ?? Random.Shared).Next(least.Length)];
+            chosen = least[(random ?? Random.Shared).Next(least.Length)];
             Assigned[botId] = new Assignment(realm, chosen, nowTick);
-            return All[chosen];
         }
+        // One line per new assignment (a bot on its own is not worth a line in the patrol-point log): who, where, and what each
+        // rectangle held of its realm before.
+        try
+        {
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrAmbushAreas));
+            if (log.IsInfoEnabled)
+                log.Info($"RVR_AMBUSH_ASSIGNED bot={botId} realm={realm} area=\"{All[chosen].Name}\" index={chosen} heldBefore={string.Join(",", counts)}");
+        }
+        catch { }
+        return All[chosen];
     }
 
     /// <summary>The bot has a group (or another task) and is no longer an ambusher: its place in a rectangle is free.</summary>

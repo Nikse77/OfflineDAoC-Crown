@@ -23,17 +23,19 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// One of the candidates at random among those at least <see cref="MinimumDistance"/> from the previous point, otherwise the
-        /// farthest one; any candidate at random when there is no previous point. Null when there is no candidate.
+        /// One of the candidates at random among those at least <see cref="MinimumDistance"/> (or <paramref name="minimumDistance"/>) from the
+        /// previous point, otherwise the farthest one; any candidate at random when there is no previous point. Null when there is no candidate.
         /// </summary>
-        public static T Choose<T>(IReadOnlyList<T> candidates, Func<T, double> distanceFromPrevious, Random random = null) where T : class
+        public static T Choose<T>(IReadOnlyList<T> candidates, Func<T, double> distanceFromPrevious, Random random = null,
+            double? minimumDistance = null) where T : class
         {
             if (candidates == null || candidates.Count == 0) return null;
             random ??= Random.Shared;
             if (distanceFromPrevious == null)
                 return candidates[random.Next(candidates.Count)];
 
-            T[] far = candidates.Where(candidate => distanceFromPrevious(candidate) >= MinimumDistance).ToArray();
+            double minimum = minimumDistance ?? MinimumDistance;
+            T[] far = candidates.Where(candidate => distanceFromPrevious(candidate) >= minimum).ToArray();
             if (far.Length > 0)
                 return far[random.Next(far.Length)];
             return candidates.OrderByDescending(distanceFromPrevious).First();

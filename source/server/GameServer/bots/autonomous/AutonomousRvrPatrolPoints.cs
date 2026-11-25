@@ -212,9 +212,9 @@ public static class AutonomousRvrPatrolPoints
         return result;
     }
 
-    /// <summary>Candidates of a rectangle's grid: along the wall, and across it (an even number, so that each half has the same).</summary>
+    /// <summary>Candidates of a rectangle's grid: columns along the wall, and rows on each side of it (so each half has the same).</summary>
     public const int AmbushGridAlong = 9;
-    public const int AmbushGridAcross = 14;
+    public const int AmbushGridAcrossPerSide = 7;
     /// <summary>Patrol points of each half of a rectangle (the enemy entry area, the open frontier).</summary>
     public const int PointsPerAmbushHalf = 12;
     /// <summary>Rectangles built per call: one, since a rectangle is two spreads of a hundred candidates.</summary>
@@ -244,7 +244,7 @@ public static class AutonomousRvrPatrolPoints
             built++;
             // The grid starts at the height of the gate, the floor the rectangle is built around.
             List<Vector3> snapped = SnapToFloor(nav, zone,
-                AutonomousRvrAmbushAreas.GridPoints(area, AmbushGridAlong, AmbushGridAcross).Select(g => new Vector3(g.Point.X, g.Point.Y, area.Gate.Z)),
+                AutonomousRvrAmbushAreas.GridPoints(area, AmbushGridAlong, AmbushGridAcrossPerSide).Select(g => new Vector3(g.Point.X, g.Point.Y, area.Gate.Z)),
                 area.Gate.Z, floor => area.Contains(floor.X, floor.Y));
             Vector3[] entrySide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across <= 0).ToList(), PointsPerAmbushHalf,
                 (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));

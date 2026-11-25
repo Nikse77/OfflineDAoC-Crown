@@ -9,9 +9,13 @@ namespace DOL.GS;
 /// </summary>
 public static class AutonomousAmbushStealth
 {
-    /// <summary>True for an autonomous RvR bot, alive, with no group, of a stealth class that goes alone, standing in a rectangle.</summary>
+    /// <summary>
+    /// True for an autonomous RvR bot, alive, with no group, of a stealth class that goes alone, standing in a rectangle. Not while it
+    /// rides a stable-master horse (going into stealth gets a bot off its horse, which would leave the ride half done).
+    /// </summary>
     public static bool IsAmbusherInside(GameBot bot) =>
-        bot is { IsAutonomousWorldBot: true, IsAlive: true } && bot.Group == null && bot.CharacterClass != null &&
+        bot is { IsAutonomousWorldBot: true, IsAlive: true, IsOnStableMasterRoute: false, IsOnHorse: false } && bot.Group == null &&
+        bot.CharacterClass != null &&
         AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID) &&
         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) &&
         AutonomousRvrAmbushAreas.IsInside(bot.CurrentRegionID, bot.X, bot.Y);

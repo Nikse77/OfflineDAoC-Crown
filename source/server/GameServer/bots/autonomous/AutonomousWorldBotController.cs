@@ -3185,7 +3185,8 @@ namespace DOL.GS
             long now = GameLoop.GameLoopTime;
             AutonomousRvrAmbushAreas.Area area = AutonomousRvrAmbushAreas.AssignFor(bot.DatabaseID, bot.Realm, now);
             AutonomousRvrPatrolPoints.Pump(PathfindingProvider.Instance, now);
-            AutonomousRvrPatrolPoints.BuildAmbushSome(AutonomousRvrAmbushAreas.All, now);
+            // The rectangle this bot needs is built first; the others over the next calls.
+            AutonomousRvrPatrolPoints.BuildAmbushSome(AutonomousRvrAmbushAreas.All.OrderBy(other => other.Index == area.Index ? 0 : 1), now);
             // In another region the bot crosses by the teleporter, so nothing is checked there and every point is offered.
             List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == area.Region && bot.CurrentZone != null
                 ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
