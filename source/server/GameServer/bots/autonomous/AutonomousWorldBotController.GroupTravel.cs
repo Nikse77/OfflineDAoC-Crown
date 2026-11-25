@@ -10,18 +10,16 @@ namespace DOL.GS
         /// rendezvous (PvE and RvR alike) and the final post are left to the caller, which is the only one that knows when the
         /// travel is over.
         /// </summary>
-        private bool TryGroupTravel(GameBot bot, AutonomousGroupTravelPolicy.Context context, bool leaderOnly = false)
+        private bool TryGroupTravel(GameBot bot, AutonomousGroupTravelPolicy.Context context)
         {
             if (bot == null || context == null)
                 return false;
             GameBot leader = _groupDirective?.Leader;
             bool assembling = AutonomousBotGroupCoordinator.IsAssembling(bot) ||
                               AutonomousBotGroupCoordinator.IsInitialMeetup(bot);
-            AutonomousGroupTravelPolicy.Decision decision = leaderOnly
-                ? AutonomousGroupTravelPolicy.DecideLeaderOnly(_groupDirective?.IsDynamic == true,
-                    bot.Group?.LivingLeader == bot, bot.IsAlive, assembling, context.AtFinalPost)
-                : AutonomousGroupTravelPolicy.Decide(_groupDirective?.IsDynamic == true, leader?.IsAlive == true,
-                    leader == bot, assembling, context.AtFinalPost);
+            AutonomousGroupTravelPolicy.Decision decision = AutonomousGroupTravelPolicy.Decide(
+                _groupDirective?.IsDynamic == true, leader?.IsAlive == true, leader == bot, assembling,
+                context.AtFinalPost);
             switch (decision)
             {
                 case AutonomousGroupTravelPolicy.Decision.FollowLeader:
@@ -73,30 +71,31 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-11-25: the relic carrier leads its own return. The group follows it, and the carrier holds 600/300
-        /// through the same helper; the carrier is allowed where the normal RvR wrapper excludes it. The carrier travels
-        /// alone until the coordinator has promoted it.
+        /// through the same helper. Only the leader of the group may take this path; until the promotion is visible the
+        /// carrier keeps its own way home.
         /// </summary>
         private bool TryRvrRelicGroupTravel(GameBot bot, CampDestination destination)
         {
             if (_groupDirective?.IsDynamic != true ||
-                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR)
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR ||
+                _groupDirective.Leader != bot)
                 return false;
             return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
-                destination?.MonsterName ?? "the relic", destination?.Id ?? "relic-home", false, null),
-                leaderOnly: true);
+                destination?.MonsterName ?? "the relic", destination?.Id ?? "relic-home", false, null));
         }
 
         /// <summary>
         /// Owner 2026-11-25: the attack march's own-group travel. The march leader and the group leaders hold for their own
-        /// group with the same 600/300 rule; a group member follows its own leader. The army column rules and the final posts
-        /// stay outside, as today.
+        /// group with the same 600/300 rule. Only a group leader may take this path; the march never turns a member into
+        /// the leader here.
         /// </summary>
-        private bool TryRvrMarchGroupTravel(GameBot bot, AbstractGameKeep keep, string targetId, bool leaderOnly)
+        private bool TryRvrMarchGroupTravel(GameBot bot, AbstractGameKeep keep, string targetId)
         {
             if (_groupDirective?.IsDynamic != true ||
-                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR || keep == null)
+                _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR ||
+                _groupDirective.Leader != bot || keep == null)
                 return false;
-            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null), leaderOnly);
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null));
         }
 
         /// <summary>

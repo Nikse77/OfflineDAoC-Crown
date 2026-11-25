@@ -875,7 +875,7 @@ public sealed partial class AutonomousWorldBotController
                 SetRvrStatus(bot, "Army holding for the column", keep.Name, $"{fightingBehind} of {marching} fighting behind the leader");
                 return true;
             }
-            if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId, leaderOnly: true)) return true;
+            if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
             if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
             bool detouring = TryArmyDetour(bot, keep, targetId);
             bot.TempProperties.SetProperty(ArmyDetourProperty, detouring);
@@ -925,12 +925,12 @@ public sealed partial class AutonomousWorldBotController
                          $"marchLeader=\"{leader.Name}\" toOwnLeader={(int)Vector2.Distance(new(bot.X, bot.Y), new(ownLeader.X, ownLeader.Y))} " +
                          $"toMarchLeader={(int)Vector2.Distance(new(bot.X, bot.Y), new(leader.X, leader.Y))} moving={bot.IsMoving}");
             }
-            // A member follows its own group leader through the helper.
-            return TryRvrMarchGroupTravel(bot, keep, targetId, leaderOnly: false);
+            // A member follows its own group leader through the same helper.
+            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null));
         }
 
         // A group leader that is not the march leader waits for its own members too, through the same helper.
-        if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId, leaderOnly: true)) return true;
+        if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
         if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
 
         Vector3 center = leader.IsMoving ? AutonomousGroupMotion.PredictLeader(leader) : new(leader.X, leader.Y, leader.Z);
