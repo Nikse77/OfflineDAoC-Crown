@@ -2542,7 +2542,11 @@ namespace DOL.GS
             if (IsLivingLeader(bot) && !AutonomousRvrEventLayer.IsEventForce(forceId, GameLoop.GameLoopTime) &&
                 !AutonomousGroupCombat.AnyHoldsGroup(bot.Group.GetMembersInTheGroup().OfType<GameBot>(), bot, GameLoop.GameLoopTime) &&
                 TryFetchReleasedMember(bot, out CampDestination pickup))
+            {
+                // Owner 2026-11-25: the fetch keeps the party at 600/300 through the same helper.
+                if (TryRvrGroupTravel(bot, pickup)) return true;
                 return TravelRvrObjective(bot, pickup);
+            }
 
             // A keep roam anchor turns the leader around before the anchor:
             // 250 units from an own post (400 outside the gate), 500 from an
@@ -4078,6 +4082,11 @@ namespace DOL.GS
         /// </summary>
         private void WaitAtTheHomeBorderKeep(GameBot bot)
         {
+            // Owner 2026-11-25: the whole party returns to the home border keep at 600/300 through the same helper.
+            if (_groupDirective?.IsDynamic == true && _groupDirective.Leader == bot &&
+                TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                    "the home border keep", "rvr-home-keep", false, null)))
+                return;
             if (!_waitingAtHomeBorderKeep)
             {
                 _waitingAtHomeBorderKeep = true;
@@ -4099,6 +4108,11 @@ namespace DOL.GS
         /// </summary>
         private bool LeadToTheBorderKeep(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
         {
+            // Owner 2026-11-25: the return to the border keep uses the same 600/300 wait as every other group travel.
+            if (directive.IsDynamic && directive.Leader == bot &&
+                TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(
+                    "the border keep", "rvr-border-keep", false, null)))
+                return true;
             if (!string.Equals(_disbandingGroupId, directive.GroupId, StringComparison.Ordinal))
             {
                 _disbandingGroupId = directive.GroupId;
