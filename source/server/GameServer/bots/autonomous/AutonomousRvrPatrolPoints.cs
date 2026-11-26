@@ -73,12 +73,12 @@ public static class AutonomousRvrPatrolPoints
     /// <summary>Requests waiting for a check; more than this are dropped and asked again at the next choice.</summary>
     public const int MaximumPending = 2_000;
 
-    // Owner 2026-11-09: a check is remembered per ZONE of the start (not per 2,048-unit cell: a moving group left every cell it had
-    // checked and kept only the keep anchors, which were not checked), and per goal: a patrol point (index 0..) or a keep anchor
-    // (negative index).
+    // Owner 2026-11-09: a patrol check is remembered per ZONE of the start (not per 2,048-unit cell: a moving group left every cell
+    // it had checked and kept only the keep anchors, which were not checked), and per goal: a patrol point (index 0..) or a keep
+    // anchor (negative index).
     // Owner 2026-11-26: an ambush rectangle is shared by solo bots standing at different portal keeps and positions. There the answer
-    // is per realm and per exact start position, and a cached failure is rechecked from the bot's own place. A patrol zone keeps the
-    // per-zone answer it had.
+    // is per realm and per 2,048-unit start cell; a cell's failures are kept for the same ten minutes, so a moving ambusher does not
+    // queue a fresh set of checks at every step. A patrol zone keeps the per-zone answer it had.
     private readonly record struct RouteKey(ushort Region, eRealm Realm, ushort StartZone, ushort Zone, int Index, long StartCell);
     private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start, Vector3 Goal);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
@@ -92,21 +92,26 @@ public static class AutonomousRvrPatrolPoints
     /// is offered from the next choice on, once <see cref="Pump"/> has checked it. In another region (the group crosses by the
     /// teleporter) the route is not checked and every point is offered.
     /// </summary>
-    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort startZone, ushort zone, Vector3 start, long now)
+    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort startZone, ushort zone, Vector3 start, long now) =>
+        ReachablePoints(region, realm, startZone, zone, start, now, out _);
+
+    /// <summary>Same as above; <paramref name="knownFalse"/> counts the points already known unreachable from this start cell.</summary>
+    public static List<(int Index, Vector3 Point)> ReachablePoints(Region region, eRealm realm, ushort startZone, ushort zone, Vector3 start,
+        long now, out int knownFalse)
     {
         Vector3[] points = PointsOf(region.ID, zone);
         var result = new List<(int, Vector3)>();
         var missing = new List<int>();
+        knownFalse = 0;
         bool ambush = AutonomousRvrAmbushAreas.IsAmbushPointsZone(zone);
-        long startCell = ambush ? ExactStartCell(start) : 0;
+        long startCell = ambush ? AmbushStartCell(start) : 0;
         for (int index = 0; index < points.Length; index++)
         {
             var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
             if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
             {
                 if (known.Ok) result.Add((index, points[index]));
-                // A failure stored from another bot's place must not hide this ambush point for the whole zone.
-                else if (ambush) missing.Add(index);
+                else knownFalse++;
             }
             else if (!Queued.ContainsKey(key))
                 missing.Add(index);
@@ -123,9 +128,12 @@ public static class AutonomousRvrPatrolPoints
         return result;
     }
 
-    /// <summary>The exact start of an ambush route check; zero for the patrol zones, which keep one answer per start zone.</summary>
-    private static long ExactStartCell(Vector3 start) =>
-        unchecked(((long)(int)start.X << 42) ^ ((long)(int)start.Y << 21) ^ (long)(int)start.Z);
+    /// <summary>The 2,048-unit start cell of an ambush route check; zero for the patrol zones, which keep one answer per start zone.</summary>
+    private const int AmbushStartCellShift = 11;
+    private static long AmbushStartCell(Vector3 start) =>
+        unchecked(((long)((int)start.X >> AmbushStartCellShift) << 42) ^
+                  ((long)((int)start.Y >> AmbushStartCellShift) << 21) ^
+                  ((int)start.Z >> AmbushStartCellShift));
 
     /// <summary>
     /// The same check for a keep anchor (a patrol point at a keep): true when a complete route from the start zone is known; an

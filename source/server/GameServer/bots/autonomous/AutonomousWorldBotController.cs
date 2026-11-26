@@ -3343,19 +3343,25 @@ namespace DOL.GS
             // The rectangle this bot needs is built first; the others over the next calls.
             AutonomousRvrPatrolPoints.BuildAmbushSome(AutonomousRvrAmbushAreas.All.OrderBy(other => other.Index == area.Index ? 0 : 1), now);
             // In another region the bot crosses by the teleporter, so nothing is checked there and every point is offered.
+            int knownFalse = 0;
             List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == area.Region && bot.CurrentZone != null
                 ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
-                    new(bot.X, bot.Y, bot.Z), now)
+                    new(bot.X, bot.Y, bot.Z), now, out knownFalse)
                 : [.. AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Select((p, i) => (i, p))];
+            int totalPoints = AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Length;
+            bool insideArea = bot.CurrentRegionID == area.Region && area.Contains(bot.X, bot.Y);
             if (points.Count == 0 && DiagnosticLog.Allow($"ambush-no-route:{bot.DatabaseID}", now, 10 * 60_000, out int suppressed))
                 Log.Info($"RVR_AMBUSH_NO_ROUTE bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
-                         $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} reachable=0" +
-                         LogRateLimiter.SuppressedSuffix(suppressed));
-            if (points.Count == 0 && AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
+                         $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} " +
+                         $"reachable=0 knownFalse={knownFalse} total={totalPoints}" + LogRateLimiter.SuppressedSuffix(suppressed));
+            if (points.Count == 0 && insideArea && totalPoints > 0 && knownFalse >= totalPoints &&
+                AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
                 TryResolveRvrBorderStaging(keep, out Vector3 staging, bot.DatabaseID, AutonomousRvrLogin.Pad(bot.Realm)))
             {
-                // Owner 2026-11-26: a solo ambusher already on a one-way point has no leader to pull it out. Walk it back to the
-                // validated staging floor of the border keep; from there the next review retries the rectangle.
+                // Owner 2026-11-26: a solo ambusher already inside its rectangle, with every point known unreachable from here,
+                // has no leader to pull it out. Walk it back to the validated staging floor of the border keep; from there the
+                // next review retries the rectangle. While it is still travelling to the area, no fallback: it would only send it
+                // back and forth.
                 if (DiagnosticLog.Allow($"ambush-stage:{bot.DatabaseID}", now, 10 * 60_000, out int stageSuppressed))
                     Log.Info($"RVR_AMBUSH_STAGING_FALLBACK bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" " +
                              $"keep=\"{keep.Name}\" at={(int)staging.X},{(int)staging.Y},{(int)staging.Z}" +
