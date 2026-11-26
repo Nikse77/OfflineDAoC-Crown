@@ -42,6 +42,9 @@ public static class AutonomousRvrAmbushAreas
     // The patrol points of a rectangle are kept beside the zones' (AutonomousRvrPatrolPoints) under a zone number of their own.
     private const ushort PointsZoneBase = 9_000;
 
+    /// <summary>True for the synthetic zone number that holds one rectangle's patrol points.</summary>
+    public static bool IsAmbushPointsZone(ushort zone) => zone >= PointsZoneBase;
+
     // A safety net only, as for the patrol zones: an entry nobody has asked for in four hours belongs to a bot that is gone.
     private const long AssignmentMemoryMilliseconds = 4 * 60 * 60_000;
 

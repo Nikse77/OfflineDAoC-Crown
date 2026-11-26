@@ -44,6 +44,15 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheSyntheticPointZonesAreRecognized()
+        {
+            Assert.That(AutonomousRvrAmbushAreas.IsAmbushPointsZone(9_000), Is.True);
+            Assert.That(AutonomousRvrAmbushAreas.IsAmbushPointsZone(9_005), Is.True);
+            Assert.That(AutonomousRvrAmbushAreas.IsAmbushPointsZone(214), Is.False);
+            Assert.That(AutonomousRvrAmbushAreas.IsAmbushPointsZone(8_999), Is.False);
+        }
+
+        [Test]
         public void EveryRectangleLiesInsideItsZone()
         {
             foreach (AutonomousRvrAmbushAreas.Area area in AutonomousRvrAmbushAreas.All)

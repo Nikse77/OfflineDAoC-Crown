@@ -76,7 +76,10 @@ public static class AutonomousRvrPatrolPoints
     // Owner 2026-11-09: a check is remembered per ZONE of the start (not per 2,048-unit cell: a moving group left every cell it had
     // checked and kept only the keep anchors, which were not checked), and per goal: a patrol point (index 0..) or a keep anchor
     // (negative index).
-    private readonly record struct RouteKey(ushort Region, ushort StartZone, ushort Zone, int Index);
+    // Owner 2026-11-26: an ambush rectangle is shared by solo bots standing at different portal keeps and positions. There the answer
+    // is per realm and per exact start position, and a cached failure is rechecked from the bot's own place. A patrol zone keeps the
+    // per-zone answer it had.
+    private readonly record struct RouteKey(ushort Region, eRealm Realm, ushort StartZone, ushort Zone, int Index, long StartCell);
     private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start, Vector3 Goal);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, byte> Queued = new();
@@ -94,12 +97,16 @@ public static class AutonomousRvrPatrolPoints
         Vector3[] points = PointsOf(region.ID, zone);
         var result = new List<(int, Vector3)>();
         var missing = new List<int>();
+        bool ambush = AutonomousRvrAmbushAreas.IsAmbushPointsZone(zone);
+        long startCell = ambush ? ExactStartCell(start) : 0;
         for (int index = 0; index < points.Length; index++)
         {
-            var key = new RouteKey(region.ID, startZone, zone, index);
+            var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
             if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
             {
                 if (known.Ok) result.Add((index, points[index]));
+                // A failure stored from another bot's place must not hide this ambush point for the whole zone.
+                else if (ambush) missing.Add(index);
             }
             else if (!Queued.ContainsKey(key))
                 missing.Add(index);
@@ -109,12 +116,16 @@ public static class AutonomousRvrPatrolPoints
         {
             if (Pending.Count >= MaximumPending)
                 break;
-            var key = new RouteKey(region.ID, startZone, zone, index);
+            var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
             if (Queued.TryAdd(key, 0))
                 Pending.Enqueue(new RouteRequest(key, region, realm, start, points[index]));
         }
         return result;
     }
+
+    /// <summary>The exact start of an ambush route check; zero for the patrol zones, which keep one answer per start zone.</summary>
+    private static long ExactStartCell(Vector3 start) =>
+        unchecked(((long)(int)start.X << 42) ^ ((long)(int)start.Y << 21) ^ (long)(int)start.Z);
 
     /// <summary>
     /// The same check for a keep anchor (a patrol point at a keep): true when a complete route from the start zone is known; an
@@ -123,7 +134,7 @@ public static class AutonomousRvrPatrolPoints
     public static bool AnchorReachable(Region region, eRealm realm, ushort startZone, Vector3 start, ushort goalZone, int anchor,
         Vector3 goal, long now)
     {
-        var key = new RouteKey(region.ID, startZone, goalZone, -1 - anchor);
+        var key = new RouteKey(region.ID, realm, startZone, goalZone, -1 - anchor, 0);
         if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
             return known.Ok;
         if (Pending.Count < MaximumPending && Queued.TryAdd(key, 0))

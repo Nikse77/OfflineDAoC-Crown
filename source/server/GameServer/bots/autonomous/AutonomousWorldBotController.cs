@@ -3347,6 +3347,10 @@ namespace DOL.GS
                 ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
                     new(bot.X, bot.Y, bot.Z), now)
                 : [.. AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Select((p, i) => (i, p))];
+            if (points.Count == 0 && DiagnosticLog.Allow($"ambush-no-route:{bot.DatabaseID}", now, 10 * 60_000, out int suppressed))
+                Log.Info($"RVR_AMBUSH_NO_ROUTE bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
+                         $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} reachable=0" +
+                         LogRateLimiter.SuppressedSuffix(suppressed));
             var choices = new List<CampDestination>();
             var objectives = new List<AutonomousRvrEventLayer.LiveObjective>();
             string name = $"ambush area, {area.Name}";
