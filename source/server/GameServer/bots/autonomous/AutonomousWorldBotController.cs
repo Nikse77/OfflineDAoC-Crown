@@ -3364,10 +3364,9 @@ namespace DOL.GS
             // Owner 2026-11-26: one candidate at a time. The first point with no answer yet asks the worker and ends this turn;
             // a cached failure is skipped at once. Checking all 24 from the same cell is what left the solo bots waiting.
             Vector2 here = new(bot.X, bot.Y);
-            int side = Math.Sign(area.Local(bot.X, bot.Y).Across);
-            List<int> candidates = CandidatePoints(area, areaPoints, here, side, minimumSpacing: true);
+            List<int> candidates = CandidatePoints(areaPoints, here, minimumSpacing: true);
             if (candidates.Count == 0)
-                candidates = CandidatePoints(area, areaPoints, here, side, minimumSpacing: false);
+                candidates = CandidatePoints(areaPoints, here, minimumSpacing: false);
             if (candidates.Count == 0)
                 candidates = Enumerable.Range(0, totalPoints).ToList();
             int tried = 0;
@@ -3420,12 +3419,10 @@ namespace DOL.GS
             return null;
         }
 
-        /// <summary>Ambush points on the bot's side of the wall, in random order; with <paramref name="minimumSpacing"/> they
-        /// keep the patrol's 2,500-unit gap from where the bot stands.</summary>
-        private static List<int> CandidatePoints(AutonomousRvrAmbushAreas.Area area, Vector3[] points, Vector2 here, int side,
-            bool minimumSpacing) =>
+        /// <summary>Ambush points on either side of the wall, in random order; with <paramref name="minimumSpacing"/> they
+        /// keep the patrol's 2,500-unit gap from where the bot stands. The route check decides whether the wall can be crossed.</summary>
+        private static List<int> CandidatePoints(Vector3[] points, Vector2 here, bool minimumSpacing) =>
             Enumerable.Range(0, points.Length)
-                .Where(index => side == 0 || Math.Sign(area.Local(points[index].X, points[index].Y).Across) == side)
                 .Where(index => !minimumSpacing ||
                                 Vector2.Distance(here, new(points[index].X, points[index].Y)) >=
                                 AutonomousRvrAmbushAreas.MinimumPointSpacing)
