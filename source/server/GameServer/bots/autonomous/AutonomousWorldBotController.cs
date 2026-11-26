@@ -3342,26 +3342,38 @@ namespace DOL.GS
             AutonomousRvrPatrolPoints.Pump(PathfindingProvider.Instance, now);
             // The rectangle this bot needs is built first; the others over the next calls.
             AutonomousRvrPatrolPoints.BuildAmbushSome(AutonomousRvrAmbushAreas.All.OrderBy(other => other.Index == area.Index ? 0 : 1), now);
-            // In another region the bot crosses by the teleporter, so nothing is checked there and every point is offered.
+            bool insideArea = bot.CurrentRegionID == area.Region && area.Contains(bot.X, bot.Y);
+            if (!insideArea)
+            {
+                // Owner 2026-11-26: from outside the rectangle, ask for one entry point only. Checking all 24 points from the
+                // keep or the road costs 24 long pathfinding queries and leaves the solo bot waiting on the route worker.
+                Vector3 entry = AutonomousRvrPatrolPoints.EntryPoint(area.Region, area.PointsZone) ?? area.Gate;
+                if (DiagnosticLog.Allow($"ambush-entry:{bot.DatabaseID}", now, 10 * 60_000, out int entrySuppressed))
+                    Log.Info($"RVR_AMBUSH_ENTRY bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
+                             $"region={area.Region} at={(int)entry.X},{(int)entry.Y},{(int)entry.Z}" +
+                             LogRateLimiter.SuppressedSuffix(entrySuppressed));
+                _rvrSharedEvent = false;
+                _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+                return new CampDestination("rvr-ambush-entry", $"ambush entry, {area.Name}", area.Name, area.Region,
+                    (int)entry.X, (int)entry.Y, (int)entry.Z, 1, false, true);
+            }
             int knownFalse = 0;
-            List<(int Index, Vector3 Point)> points = bot.CurrentRegionID == area.Region && bot.CurrentZone != null
+            List<(int Index, Vector3 Point)> points = bot.CurrentZone != null
                 ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
                     new(bot.X, bot.Y, bot.Z), now, out knownFalse)
-                : [.. AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Select((p, i) => (i, p))];
+                : [];
             int totalPoints = AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Length;
-            bool insideArea = bot.CurrentRegionID == area.Region && area.Contains(bot.X, bot.Y);
             if (points.Count == 0 && DiagnosticLog.Allow($"ambush-no-route:{bot.DatabaseID}", now, 10 * 60_000, out int suppressed))
                 Log.Info($"RVR_AMBUSH_NO_ROUTE bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
                          $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} " +
                          $"reachable=0 knownFalse={knownFalse} total={totalPoints}" + LogRateLimiter.SuppressedSuffix(suppressed));
-            if (points.Count == 0 && insideArea && totalPoints > 0 && knownFalse >= totalPoints &&
+            if (points.Count == 0 && totalPoints > 0 && knownFalse >= totalPoints &&
                 AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
                 TryResolveRvrBorderStaging(keep, out Vector3 staging, bot.DatabaseID, AutonomousRvrLogin.Pad(bot.Realm)))
             {
-                // Owner 2026-11-26: a solo ambusher already inside its rectangle, with every point known unreachable from here,
-                // has no leader to pull it out. Walk it back to the validated staging floor of the border keep; from there the
-                // next review retries the rectangle. While it is still travelling to the area, no fallback: it would only send it
-                // back and forth.
+                // Owner 2026-11-26: a solo ambusher inside its rectangle with every point known unreachable from here has no
+                // leader to pull it out. Walk it back to the validated staging floor of the border keep; from there the next
+                // review retries the rectangle. The travelling case is handled by the single entry point above.
                 if (DiagnosticLog.Allow($"ambush-stage:{bot.DatabaseID}", now, 10 * 60_000, out int stageSuppressed))
                     Log.Info($"RVR_AMBUSH_STAGING_FALLBACK bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" " +
                              $"keep=\"{keep.Name}\" at={(int)staging.X},{(int)staging.Y},{(int)staging.Z}" +

@@ -23,7 +23,7 @@ public static class AutonomousRvrPatrolPoints
     /// <summary>Candidates closer than this to one another count as one.</summary>
     public const float MinimumSeparation = 300;
 
-    private sealed record Built(Vector3[] Points, long Tick);
+    private sealed record Built(Vector3[] Points, long Tick, int FrontierStart = 0);
     private static readonly object Sync = new();
     private static readonly Dictionary<(ushort Region, ushort Zone), Built> Zones = new();
 
@@ -32,6 +32,16 @@ public static class AutonomousRvrPatrolPoints
     {
         lock (Sync)
             return Zones.TryGetValue((region, zone), out Built built) ? built.Points : [];
+    }
+
+    /// <summary>The first point on the open-frontier side of a built ambush rectangle: the single entry a bot uses while it is
+    /// still outside the area. Null when the rectangle has no frontier-side point.</summary>
+    public static Vector3? EntryPoint(ushort region, ushort zone)
+    {
+        lock (Sync)
+            if (Zones.TryGetValue((region, zone), out Built built) && built.Points.Length > built.FrontierStart)
+                return built.Points[built.FrontierStart];
+        return null;
     }
 
     /// <summary>Builds (at most <see cref="ZonesPerCall"/>) zones that have no points yet. <paramref name="camps"/> are live clearings with mobs.</summary>
@@ -274,7 +284,7 @@ public static class AutonomousRvrPatrolPoints
             Vector3[] frontierSide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across > 0).ToList(), PointsPerAmbushHalf, BothWays);
             Vector3[] points = [.. entrySide, .. frontierSide];
             lock (Sync)
-                Zones[(area.Region, area.PointsZone)] = new Built(points, now);
+                Zones[(area.Region, area.PointsZone)] = new Built(points, now, entrySide.Length);
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints));
             if (log.IsInfoEnabled)
                 log.Info($"RVR_AMBUSH_POINTS area=\"{area.Name}\" index={area.Index} region={area.Region} zone={area.Zone} " +
