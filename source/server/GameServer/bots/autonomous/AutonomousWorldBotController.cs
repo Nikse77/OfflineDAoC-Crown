@@ -3420,8 +3420,8 @@ namespace DOL.GS
             return null;
         }
 
-        /// <summary>Ambush points on the bot's side of the wall, nearest first; with <paramref name="minimumSpacing"/> they keep
-        /// the patrol's 2,500-unit gap from where the bot stands.</summary>
+        /// <summary>Ambush points on the bot's side of the wall, in random order; with <paramref name="minimumSpacing"/> they
+        /// keep the patrol's 2,500-unit gap from where the bot stands.</summary>
         private static List<int> CandidatePoints(AutonomousRvrAmbushAreas.Area area, Vector3[] points, Vector2 here, int side,
             bool minimumSpacing) =>
             Enumerable.Range(0, points.Length)
@@ -3429,7 +3429,9 @@ namespace DOL.GS
                 .Where(index => !minimumSpacing ||
                                 Vector2.Distance(here, new(points[index].X, points[index].Y)) >=
                                 AutonomousRvrAmbushAreas.MinimumPointSpacing)
-                .OrderBy(index => Vector2.Distance(here, new(points[index].X, points[index].Y)))
+                // Owner 2026-11-26: random, not nearest first: nearest first made a solo ambusher bounce A-B-A-B between the
+                // same two points while still satisfying the 2,500-unit gap.
+                .OrderBy(_ => Random.Shared.Next())
                 .ToList();
 
         private static CampDestination AmbushPoint(AutonomousRvrAmbushAreas.Area area, int index, Vector3 point) =>
