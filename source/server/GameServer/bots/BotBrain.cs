@@ -3786,6 +3786,10 @@ namespace DOL.AI.Brain
                 BotRangedCombat.CanUse(BotBody, BotBody.Inventory.GetItem(eInventorySlot.DistanceWeapon)))
                 range = 1_000;
             if (Body.IsWithinRadius(target, range)) return false;
+            // Owner 2026-11-26: an approach that is already hidden stays hidden beyond the old 2,000-unit entry range. Leaving stealth
+            // there and entering it again on the way looked like a stealther dancing in and out of stealth. A bot that is not hidden yet
+            // still starts hiding at the entry range.
+            if (!BotRvrAmbush.HidesThroughApproach(Body.IsStealthed, Body.GetDistanceTo(target))) return false;
             Body.Stealth(true);
             if (!Body.IsStealthed) return false; // A running song can legally prevent stealth.
             // The pet stays out of sight with the owner; it is summoned again once the fight begins (owner 2026-11-25).

@@ -1,3 +1,5 @@
+using DOL.AI.Brain;
+
 namespace DOL.GS
 {
     public static class BotRvrAmbush
@@ -117,13 +119,33 @@ namespace DOL.GS
             return GroupMayStealth(flags);
         }
 
+        /// <summary>
+        /// Owner 2026-11-26: the distance at which a bot that is not hidden yet starts the hidden approach (unchanged). A bot that is
+        /// already hidden keeps its approach hidden beyond it, so it never leaves stealth on the way and enters it again.
+        /// </summary>
+        public const int HidingEntryRange = 2_000;
+
+        /// <summary>
+        /// The approach follows the target as far as the aggro list goes (<see cref="BotBrain.MAX_AGGRO_LIST_DISTANCE"/>), not only
+        /// <see cref="HidingEntryRange"/>. Pure.
+        /// </summary>
+        public static bool WithinApproachDistance(double distance) => distance <= BotBrain.MAX_AGGRO_LIST_DISTANCE;
+
+        /// <summary>
+        /// Owner 2026-11-26: whether the approach stays hidden at this distance. A hidden bot keeps the approach hidden however far the
+        /// target is (the bot used to leave stealth at the old 2,000-unit entry range and enter it again closer, which looked like a
+        /// stealther dancing in and out of stealth). A bot that is not hidden yet keeps the entry range. Pure.
+        /// </summary>
+        public static bool HidesThroughApproach(bool alreadyHidden, double distance) =>
+            alreadyHidden || distance <= HidingEntryRange;
+
         public static bool CanApproach(GameBot bot, GameLiving target) => bot != null &&
             GroupMayStealth(bot) &&
             IsStealthClass((eCharacterClass)bot.CharacterClass.ID) &&
             (bot.GetSpecializationByName(Specs.Stealth)?.Level ?? 0) > 0 &&
             bot.IsAlive && !bot.InCombat && !bot.IsAttacking && !bot.IsCasting && !bot.IsCrowdControlled &&
             !bot.IsOnHorse && bot.castingComponent?.HasPendingSkillRequests != true &&
-            IsEnemyCombatant(bot, target) && bot.IsWithinRadius(target, 2_000) &&
+            IsEnemyCombatant(bot, target) && WithinApproachDistance(bot.GetDistanceTo(target)) &&
             GameServer.ServerRules.IsAllowedToAttack(bot, target, true);
     }
 }
