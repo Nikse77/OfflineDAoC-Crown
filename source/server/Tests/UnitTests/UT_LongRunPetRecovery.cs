@@ -27,8 +27,9 @@ namespace DOL.UnitTests
         private sealed class CooldownBot : GameBot
         {
             private CooldownBot() : base((OfflineWorldBotRecord)null) { }
+            private List<(Skill Skill, int Duration)> _disabledSkills;
             public override bool IsAlive => true;
-            public List<(Skill Skill, int Duration)> DisabledSkills { get; } = new();
+            public List<(Skill Skill, int Duration)> DisabledSkills => _disabledSkills ??= new();
             public override void DisableSkill(Skill skill, int duration) => DisabledSkills.Add((skill, duration));
         }
 
