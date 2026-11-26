@@ -138,6 +138,24 @@ public static class AutonomousRvrPatrolPoints
         return result;
     }
 
+    public enum RouteState { Unknown, Reachable, Unreachable }
+
+    /// <summary>One point's route state from this start cell; the first call asks the worker, later calls read its answer.</summary>
+    public static RouteState GetRouteState(Region region, eRealm realm, ushort startZone, ushort zone, int index,
+        Vector3 start, long now)
+    {
+        Vector3[] points = PointsOf(region.ID, zone);
+        if (index < 0 || index >= points.Length)
+            return RouteState.Unreachable;
+        long startCell = AutonomousRvrAmbushAreas.IsAmbushPointsZone(zone) ? AmbushStartCell(start) : 0;
+        var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
+        if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+            return known.Ok ? RouteState.Reachable : RouteState.Unreachable;
+        if (Pending.Count < MaximumPending && Queued.TryAdd(key, 0))
+            Pending.Enqueue(new RouteRequest(key, region, realm, start, points[index]));
+        return RouteState.Unknown;
+    }
+
     /// <summary>The 2,048-unit start cell of an ambush route check; zero for the patrol zones, which keep one answer per start zone.</summary>
     private const int AmbushStartCellShift = 11;
     private static long AmbushStartCell(Vector3 start) =>

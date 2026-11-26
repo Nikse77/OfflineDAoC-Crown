@@ -3357,21 +3357,55 @@ namespace DOL.GS
                 return new CampDestination("rvr-ambush-entry", $"ambush entry, {area.Name}", area.Name, area.Region,
                     (int)entry.X, (int)entry.Y, (int)entry.Z, 1, false, true);
             }
-            int knownFalse = 0;
-            List<(int Index, Vector3 Point)> points = bot.CurrentZone != null
-                ? AutonomousRvrPatrolPoints.ReachablePoints(bot.CurrentRegion, bot.Realm, bot.CurrentZone.ID, area.PointsZone,
-                    new(bot.X, bot.Y, bot.Z), now, out knownFalse)
-                : [];
-            int totalPoints = AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone).Length;
-            if (points.Count == 0 && DiagnosticLog.Allow($"ambush-no-route:{bot.DatabaseID}", now, 10 * 60_000, out int suppressed))
+            Vector3[] areaPoints = AutonomousRvrPatrolPoints.PointsOf(area.Region, area.PointsZone);
+            int totalPoints = areaPoints.Length;
+            if (totalPoints == 0)
+                return null;
+            // Owner 2026-11-26: one candidate at a time. The first point with no answer yet asks the worker and ends this turn;
+            // a cached failure is skipped at once. Checking all 24 from the same cell is what left the solo bots waiting.
+            Vector2 here = new(bot.X, bot.Y);
+            int side = Math.Sign(area.Local(bot.X, bot.Y).Across);
+            List<int> candidates = CandidatePoints(area, areaPoints, here, side, minimumSpacing: true);
+            if (candidates.Count == 0)
+                candidates = CandidatePoints(area, areaPoints, here, side, minimumSpacing: false);
+            if (candidates.Count == 0)
+                candidates = Enumerable.Range(0, totalPoints).ToList();
+            int tried = 0;
+            int pendingCandidate = -1;
+            foreach (int index in candidates)
+            {
+                AutonomousRvrPatrolPoints.RouteState state = AutonomousRvrPatrolPoints.GetRouteState(
+                    bot.CurrentRegion, bot.Realm, bot.CurrentZone?.ID ?? 0, area.PointsZone, index,
+                    new(bot.X, bot.Y, bot.Z), now);
+                if (state == AutonomousRvrPatrolPoints.RouteState.Reachable)
+                {
+                    _rvrSharedEvent = false;
+                    _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+                    return AmbushPoint(area, index, areaPoints[index]);
+                }
+                if (state == AutonomousRvrPatrolPoints.RouteState.Unknown)
+                {
+                    pendingCandidate = index;
+                    break;
+                }
+                tried++;
+            }
+            if (pendingCandidate >= 0)
+            {
+                if (DiagnosticLog.Allow($"ambush-pending:{bot.DatabaseID}", now, 10 * 60_000, out int pendingSuppressed))
+                    Log.Info($"RVR_AMBUSH_PENDING bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
+                             $"candidate={pendingCandidate} tried={tried} total={totalPoints} zone={bot.CurrentZone?.ID} " +
+                             $"at={(int)bot.X},{(int)bot.Y},{(int)bot.Z}" + LogRateLimiter.SuppressedSuffix(pendingSuppressed));
+                return null;
+            }
+            if (DiagnosticLog.Allow($"ambush-no-route:{bot.DatabaseID}", now, 10 * 60_000, out int suppressed))
                 Log.Info($"RVR_AMBUSH_NO_ROUTE bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
-                         $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} " +
-                         $"reachable=0 knownFalse={knownFalse} total={totalPoints}" + LogRateLimiter.SuppressedSuffix(suppressed));
-            if (points.Count == 0 && totalPoints > 0 && knownFalse >= totalPoints &&
-                AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
+                         $"tried={tried} total={totalPoints} zone={bot.CurrentZone?.ID} " +
+                         $"at={(int)bot.X},{(int)bot.Y},{(int)bot.Z}" + LogRateLimiter.SuppressedSuffix(suppressed));
+            if (AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
                 TryResolveRvrBorderStaging(keep, out Vector3 staging, bot.DatabaseID, AutonomousRvrLogin.Pad(bot.Realm)))
             {
-                // Owner 2026-11-26: a solo ambusher inside its rectangle with every point known unreachable from here has no
+                // Owner 2026-11-26: a solo ambusher inside its rectangle with every candidate known unreachable from here has no
                 // leader to pull it out. Walk it back to the validated staging floor of the border keep; from there the next
                 // review retries the rectangle. The travelling case is handled by the single entry point above.
                 if (DiagnosticLog.Allow($"ambush-stage:{bot.DatabaseID}", now, 10 * 60_000, out int stageSuppressed))
@@ -3383,18 +3417,24 @@ namespace DOL.GS
                 return new CampDestination("rvr-ambush-stage", keep.Name, keep.Name, keep.RegionId,
                     (int)staging.X, (int)staging.Y, (int)staging.Z, 1, false, true);
             }
-            var choices = new List<CampDestination>();
-            var objectives = new List<AutonomousRvrEventLayer.LiveObjective>();
-            string name = $"ambush area, {area.Name}";
-            foreach ((int index, Vector3 point) in points)
-            {
-                string id = $"{AutonomousRvrAmbushAreas.PointIdPrefix}{area.Index}-{index}";
-                int x = (int)point.X, y = (int)point.Y, z = (int)point.Z;
-                choices.Add(new(id, name, area.Name, area.Region, x, y, z, 1, false, true));
-                objectives.Add(new(id, name, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, area.Region, x, y, z, false, 0, 0, 0, 0));
-            }
-            return PlanRvr(bot, choices, objectives);
+            return null;
         }
+
+        /// <summary>Ambush points on the bot's side of the wall, nearest first; with <paramref name="minimumSpacing"/> they keep
+        /// the patrol's 2,500-unit gap from where the bot stands.</summary>
+        private static List<int> CandidatePoints(AutonomousRvrAmbushAreas.Area area, Vector3[] points, Vector2 here, int side,
+            bool minimumSpacing) =>
+            Enumerable.Range(0, points.Length)
+                .Where(index => side == 0 || Math.Sign(area.Local(points[index].X, points[index].Y).Across) == side)
+                .Where(index => !minimumSpacing ||
+                                Vector2.Distance(here, new(points[index].X, points[index].Y)) >=
+                                AutonomousRvrAmbushAreas.MinimumPointSpacing)
+                .OrderBy(index => Vector2.Distance(here, new(points[index].X, points[index].Y)))
+                .ToList();
+
+        private static CampDestination AmbushPoint(AutonomousRvrAmbushAreas.Area area, int index, Vector3 point) =>
+            new($"{AutonomousRvrAmbushAreas.PointIdPrefix}{area.Index}-{index}", $"ambush area, {area.Name}", area.Name,
+                area.Region, (int)point.X, (int)point.Y, (int)point.Z, 1, false, true);
 
         /// <summary>The leader's choice from the candidates and objectives it gathered: the event layer's plan, written back to the leader.</summary>
         private CampDestination PlanRvr(GameBot bot, List<CampDestination> choices, List<AutonomousRvrEventLayer.LiveObjective> objectives)
