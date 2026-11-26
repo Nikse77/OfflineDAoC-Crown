@@ -69,6 +69,40 @@ internal static class BotCharacterGenerator
     internal static IReadOnlyList<(int Id, string Name)> ClassesOf(int realm) =>
         Choices.TryGetValue(realm, out Choice[]? choices) ? choices.Select(choice => (choice.ClassId, choice.ClassName)).ToList() : [];
 
+    /// <summary>Every class with its realm, for the dashboard's class picker.</summary>
+    internal static IReadOnlyList<(int Realm, int ClassId, string ClassName)> AllClasses() =>
+        Choices.OrderBy(pair => pair.Key)
+            .SelectMany(pair => pair.Value.Select(choice => (pair.Key, choice.ClassId, choice.ClassName)))
+            .ToList();
+
+    /// <summary>The class name of a class in a realm, or null when the class is not offered there.</summary>
+    internal static string? ClassNameOf(int realm, int classId) =>
+        Choices.TryGetValue(realm, out Choice[]? choices)
+            ? choices.FirstOrDefault(choice => choice.ClassId == classId)?.ClassName
+            : null;
+
+    /// <summary>
+    /// The experience a new character at this level starts with, from the server's GamePlayer.XPForLevel table: the threshold of the
+    /// level itself (0 at level 1, the table's level-50 cap at level 50).
+    /// </summary>
+    internal static long ExperienceForLevel(int level) =>
+        level switch
+        {
+            < 1 => 0L,
+            >= 50 => ExperienceTable[50],
+            _ => ExperienceTable[level - 1],
+        };
+
+    private static readonly long[] ExperienceTable =
+    [
+        0, 50, 250, 850, 2300, 6350, 15950, 37950, 88950, 203950, 459950, 839950, 1399950,
+        2199950, 3399950, 5199950, 7899950, 11799950, 17499950, 25899950, 38199950, 54699950,
+        76999950, 106999950, 146999950, 199999950, 269999950, 359999950, 479999950, 639999950,
+        849999950, 1119999950, 1469999950, 1929999950, 2529999950, 3319999950, 4299999950,
+        5499999950, 6899999950, 8599999950, 12899999950, 20699999950, 29999999950, 40799999950,
+        53999999950, 69599999950, 88499999950, 110999999950, 137999999950, 169999999950,
+    ];
+
     private static readonly IReadOnlyDictionary<(int Realm, int Gender), (string[] Starts, string[] Middles, string[] Ends)> Names =
         new Dictionary<(int, int), (string[], string[], string[])>
         {
@@ -280,10 +314,21 @@ internal static class BotCharacterGenerator
     public static Identity GenerateStealth(int realm, ISet<string> reservedNames, bool allowSluaghbinder,
         IDictionary<int, int> classCounts) => Create(realm, reservedNames, allowSluaghbinder, classCounts, stealth: true);
 
+    /// <summary>Owner 2026-11-26: a bot of the class the dashboard's owner picked, with a valid race and a unique name.</summary>
+    public static Identity GenerateClass(int realm, int classId, ISet<string> reservedNames, bool allowSluaghbinder = true)
+    {
+        // The "no custom class" edition (0.33, 0.34, 0.35; classes/enable_sluaghbinder = False) never uses class 63.
+        Choice? choice = Choices.TryGetValue(realm, out Choice[]? pool)
+            ? pool.FirstOrDefault(entry => entry.ClassId == classId && (allowSluaghbinder || entry.ClassId != 63))
+            : null;
+        if (choice == null)
+            throw new ArgumentOutOfRangeException(nameof(classId), $"Class {classId} is not offered in realm {realm}.");
+        return CreateIdentity(realm, choice, reservedNames);
+    }
+
     private static Identity Create(int realm, ISet<string> reservedNames, bool allowSluaghbinder,
         IDictionary<int, int>? classCounts, bool stealth = false)
     {
-        int gender = Random.Shared.Next(1, 3);
         // The "no custom class" edition (0.33, 0.34, 0.35; classes/enable_sluaghbinder = False) never rolls class 63.
         Choice[] pool = allowSluaghbinder ? Choices[realm] : Choices[realm].Where(entry => entry.ClassId != 63).ToArray();
         if (stealth)
@@ -311,6 +356,12 @@ internal static class BotCharacterGenerator
         }
         if (classCounts != null)
             classCounts[choice.ClassId] = (classCounts.TryGetValue(choice.ClassId, out int existing) ? existing : 0) + 1;
+        return CreateIdentity(realm, choice, reservedNames);
+    }
+
+    private static Identity CreateIdentity(int realm, Choice choice, ISet<string> reservedNames)
+    {
+        int gender = Random.Shared.Next(1, 3);
         var race = choice.Races[Random.Shared.Next(choice.Races.Length)];
         var parts = Names[(realm, gender)];
         string[] bridges = NameBridges[realm];

@@ -277,4 +277,38 @@ public sealed class UT_BotCharacterGenerator
         Assert.That(Count(roster, Cleric), Is.EqualTo(200).Within(4));
         Assert.That(Count(roster, Friar), Is.EqualTo(0));
     }
+
+    [TestCase(1, 0L)]
+    [TestCase(2, 50L)]
+    [TestCase(30, 479999950L)]
+    [TestCase(49, 137999999950L)]
+    [TestCase(50, 169999999950L)]
+    public void NewBotsStartAtTheLevelThreshold(int level, long expected) =>
+        Assert.That(BotCharacterGenerator.ExperienceForLevel(level), Is.EqualTo(expected));
+
+    [Test]
+    public void TheDashboardKnowsEveryClassWithItsRealm()
+    {
+        Assert.That(BotCharacterGenerator.AllClasses(),
+            Does.Contain((1, 3, "Scout")).And.Contain((2, 25, "Hunter")).And.Contain((3, 49, "Nightshade")));
+        Assert.That(BotCharacterGenerator.ClassNameOf(1, 3), Is.EqualTo("Scout"));
+        Assert.That(BotCharacterGenerator.ClassNameOf(1, 25), Is.Null, "the Hunter is not an Albion class");
+    }
+
+    [Test]
+    public void AChosenClassKeepsItsRealmAndClass()
+    {
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (int index = 0; index < 50; index++)
+        {
+            BotCharacterGenerator.Identity identity = BotCharacterGenerator.GenerateClass(1, 3, names);
+            Assert.That(identity.Realm, Is.EqualTo(1));
+            Assert.That(identity.ClassId, Is.EqualTo(3));
+            Assert.That(identity.ClassName, Is.EqualTo("Scout"));
+            Assert.That(names, Does.Contain(identity.Name));
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            BotCharacterGenerator.GenerateClass(1, 25, new HashSet<string>()));
+    }
 }

@@ -652,8 +652,31 @@
       </TabItem>
       <TabItem Header="OPTIONS">
         <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12"
-                  Padding="22,16" HorizontalAlignment="Left" MaxWidth="1200">
+          <StackPanel>
+            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12"
+                    Padding="22,16" Margin="0,0,0,12" HorizontalAlignment="Left" MaxWidth="1200">
+              <StackPanel>
+                <TextBlock Text="BOT MANAGEMENT" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Gold2}" />
+                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                  <TextBlock Text="LEVEL" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
+                  <TextBox x:Name="BotBatchLevel" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center"
+                           VerticalAlignment="Center" ToolTip="1-50. Leave blank to match every level when deleting." />
+                  <TextBlock Text="CLASS" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
+                  <ComboBox x:Name="BotBatchClass" Width="210" VerticalAlignment="Center"
+                            ToolTip="Choose a class (and its realm); 'Any class' is for deleting." />
+                  <TextBlock Text="COUNT" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
+                  <TextBox x:Name="BotBatchCount" Style="{StaticResource SearchBox}" Width="54" Text="1" TextAlignment="Center"
+                           VerticalAlignment="Center" ToolTip="1-80 bots to add." />
+                  <Button x:Name="DeleteMatchingBotsButton" Content="DELETE MATCHING..." Style="{StaticResource FlatButton}" Margin="16,0,6,0" />
+                  <Button x:Name="AddBotsButton" Content="ADD BOTS" Style="{StaticResource GoldButton}" Margin="0,0,6,0" />
+                  <Button x:Name="DeleteAllButton" Content="DELETE ALL BOTS..." Style="{StaticResource FlatButton}" IsEnabled="False" />
+                </StackPanel>
+                <TextBlock Margin="0,8,0,0" Style="{StaticResource OptionHelp}"
+                           Text="Delete needs a level and/or a class; leave the level blank or choose 'Any class' to widen it. Add creates exactly COUNT bots of the chosen class and level." />
+              </StackPanel>
+            </Border>
+            <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12"
+                    Padding="22,16" HorizontalAlignment="Left" MaxWidth="1200">
             <Grid>
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="230" />
@@ -762,6 +785,7 @@
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>
+          </StackPanel>
         </ScrollViewer>
       </TabItem>
 
@@ -866,13 +890,8 @@
 
     <!-- Footer -->
     <Grid Grid.Row="3" Margin="0,10,0,0">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <TextBlock Grid.Column="0" x:Name="FooterText" Foreground="{StaticResource Muted}" FontSize="11.5" VerticalAlignment="Center"
+      <TextBlock x:Name="FooterText" Foreground="{StaticResource Muted}" FontSize="11.5" VerticalAlignment="Center"
                  TextTrimming="CharacterEllipsis" />
-      <Button Grid.Column="1" x:Name="DeleteAllButton" Content="DELETE ALL BOTS…" Style="{StaticResource FlatButton}" IsEnabled="False" />
     </Grid>
   </Grid>
 </Window>

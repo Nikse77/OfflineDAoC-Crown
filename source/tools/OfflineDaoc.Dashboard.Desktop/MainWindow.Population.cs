@@ -10,6 +10,10 @@ namespace OfflineDaoc.Dashboard.Desktop;
 public partial class MainWindow
 {
     private List<BotRow> _shownBots = [];
+    private sealed record BotClassChoice(int? Realm, int? ClassId, string DisplayName)
+    {
+        public override string ToString() => DisplayName;
+    }
 
     private void SetUpPopulation()
     {
@@ -20,6 +24,15 @@ public partial class MainWindow
         OnlineOnlyCheck.Click += (_, _) => ApplyFilter();
         DeleteBotButton.Click += async (_, _) => await DeleteSelectedBotAsync();
         BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
+
+        BotBatchClass.ItemsSource = new[] { new BotClassChoice(null, null, "Any class") }
+            .Concat(BotCharacterGenerator.AllClasses().Select(choice =>
+                new BotClassChoice(choice.Realm, choice.ClassId, $"{RealmName(choice.Realm)} - {choice.ClassName}")))
+            .ToList();
+        BotBatchClass.SelectedIndex = 0;
+        BotBatchCount.Text = "1";
+        DeleteMatchingBotsButton.Click += async (_, _) => await DeleteMatchingBotsAsync();
+        AddBotsButton.Click += async (_, _) => await AddBotsAsync();
 
         TeleportItem.Click += async (_, _) => await TeleportToSelectedBotAsync();
         // A right click has to select the row first, or the menu acts on whatever was selected before.
@@ -107,6 +120,7 @@ public partial class MainWindow
     {
         foreach (Button button in new[] { GrowAlbion1, GrowAlbion50, GrowMidgard1, GrowMidgard50, GrowHibernia1, GrowHibernia50 })
             button.IsEnabled = enabled;
+        AddBotsButton.IsEnabled = enabled;
     }
 
     private async Task GenerateAsync(int realm, string realmName, int level)
@@ -213,6 +227,163 @@ public partial class MainWindow
         catch (Exception exception)
         {
             MessageBox.Show(this, exception.Message, "Unable to delete all bots", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private static string RealmName(int realm) => realm switch
+    {
+        1 => "Albion",
+        2 => "Midgard",
+        3 => "Hibernia",
+        _ => "Unknown",
+    };
+
+    private BotClassChoice? SelectedBatchClass() => BotBatchClass.SelectedItem as BotClassChoice;
+
+    private bool TryReadBatchLevel(bool required, out int? level, out string error)
+    {
+        level = null;
+        error = null;
+        string text = BotBatchLevel.Text.Trim();
+        if (text.Length == 0)
+        {
+            if (required) error = "Enter a level between 1 and 50.";
+            return !required;
+        }
+
+        if (!int.TryParse(text, out int value) || value is < 1 or > 50)
+        {
+            error = "Enter a level between 1 and 50.";
+            return false;
+        }
+
+        level = value;
+        return true;
+    }
+
+    private bool TryReadBatchCount(out int count, out string error)
+    {
+        count = 0;
+        error = null;
+        if (!int.TryParse(BotBatchCount.Text.Trim(), out count) || count is < 1 or > 80)
+        {
+            error = "Enter a number between 1 and 80.";
+            return false;
+        }
+
+        return true;
+    }
+
+    private static string DescribeBatchFilter(int? level, BotClassChoice? choice)
+    {
+        string levelText = level.HasValue ? $"level {level.Value}" : "any level";
+        string classText = choice?.ClassId.HasValue == true ? choice.DisplayName : "any class";
+        return $"{levelText}, {classText}";
+    }
+
+    private async Task DeleteMatchingBotsAsync()
+    {
+        BotClassChoice? choice = SelectedBatchClass();
+        if (!TryReadBatchLevel(required: false, out int? level, out string error))
+        {
+            MessageBox.Show(this, error, "Invalid level", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (level == null && choice?.ClassId == null)
+        {
+            MessageBox.Show(this, "Choose a level, a class, or both.", "No filter",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        int count;
+        try
+        {
+            count = await Task.Run(() => _roster.CountMatchingBots(level, choice?.ClassId));
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to count bots", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+
+        if (count <= 0)
+        {
+            MessageBox.Show(this, "No bot matches the selected level and class.", "No matching bots",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        string filter = DescribeBatchFilter(level, choice);
+        string warning = $"Are you sure you want to permanently delete {count:N0} bot characters matching {filter}?\n\n" +
+                         "This removes their character progress, equipment, backpack, bank contents, coins, and associated Realm Exchange records, " +
+                         "and the guilds they founded (their keeps are released). " +
+                         "Your player account, player characters and player guilds are not affected. This cannot be undone.";
+        if (MessageBox.Show(this, warning, "Delete matching bots forever?", MessageBoxButton.YesNo,
+                MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        try
+        {
+            (int deleted, bool queued) = await Task.Run(() => _roster.DeleteMatchingBots(level, choice?.ClassId));
+            await RefreshDashboardAsync();
+            MessageBox.Show(this,
+                queued
+                    ? $"{deleted:N0} bot characters were marked for permanent deletion. The running server will remove each live world actor before deleting its saved data."
+                    : $"{deleted:N0} bot characters and all of their owned data were permanently deleted.",
+                queued ? "Delete queued" : "Bots deleted", MessageBoxButton.OK,
+                queued ? MessageBoxImage.Information : MessageBoxImage.Warning);
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to delete matching bots", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+    }
+
+    private async Task AddBotsAsync()
+    {
+        if (_generatingBot) return;
+        BotClassChoice? choice = SelectedBatchClass();
+        if (choice == null || choice.Realm is not int realm || choice.ClassId is not int classId)
+        {
+            MessageBox.Show(this, "Choose a specific class, not 'Any class'.", "Class needed",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!TryReadBatchLevel(required: true, out int? level, out string error) || level == null)
+        {
+            MessageBox.Show(this, error, "Invalid level", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        if (!TryReadBatchCount(out int count, out error))
+        {
+            MessageBox.Show(this, error, "Invalid count", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+
+        _generatingBot = true;
+        SetRealmGenerationEnabled(false);
+        SetFooter($"Creating {count} level {level.Value} {choice.DisplayName} characters…");
+        try
+        {
+            IReadOnlyList<BotCharacterGenerator.Identity> identities =
+                await Task.Run(() => _roster.GenerateSpecific(realm, classId, level.Value, count));
+            RealmFilter.SelectedItem = RealmName(realm);
+            await RefreshDashboardAsync();
+            SelectBot(identities[^1].Name);
+            SetFooter($"Created {identities.Count} level {level.Value} {choice.DisplayName} characters. Queued for staggered login.");
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to add bots", MessageBoxButton.OK, MessageBoxImage.Error);
+        }
+        finally
+        {
+            _generatingBot = false;
+            SetRealmGenerationEnabled(true);
         }
     }
 

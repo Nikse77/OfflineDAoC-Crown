@@ -64,65 +64,8 @@ internal sealed class RosterAdmin
         }
 
         var identities = new List<BotCharacterGenerator.Identity>(count);
-        void Add(BotCharacterGenerator.Identity identity)
-        {
-            StartingLocation start = level == 50
-                ? CapitalStartingLocation(identity.Realm)
-                : ChooseStartingLocation(connection, transaction, identity.Realm, identity.RaceId, identity.ClassId);
-            string now = DateTime.UtcNow.ToString("O");
-            using var insert = connection.CreateCommand();
-            insert.Transaction = transaction;
-            insert.CommandText = """
-                INSERT INTO offline_world_bots
-                    (Name, Realm, ClassId, ClassName, RaceId, RaceName, Gender, Level, Experience, RealmPoints,
-                     ZoneName, Activity, IsOnline, IsAlive, LastUpdateUtc, MoneyCopper, InventoryRevision,
-                     ZoneId, X, Y, Z, RegionId, Health, Mana, Endurance, BindRegionId, BindX, BindY, BindZ,
-                     CurrentGoal, ObjectiveProgress, LastMeaningfulProgressUtc, IsRetired)
-                VALUES
-                    (@name, @realm, @classId, @className, @raceId, @raceName, @gender, @level, @xp, 0,
-                     @zoneName, 'Queued at randomized starting location', 0, 1, @now, @money, 0,
-                     @zoneId, @x, @y, @z, @region, 1, 0, 0, @region, @x, @y, @z,
-                     'Awaiting staggered login queue', @placement, @now, 0)
-                """;
-            insert.Parameters.AddWithValue("@name", identity.Name);
-            insert.Parameters.AddWithValue("@level", level);
-            insert.Parameters.AddWithValue("@xp", level == 50 ? 169999999950L : 0L);
-            insert.Parameters.AddWithValue("@money", level == 50 ? 100000000L : 0L);
-            insert.Parameters.AddWithValue("@realm", identity.Realm);
-            insert.Parameters.AddWithValue("@classId", identity.ClassId);
-            insert.Parameters.AddWithValue("@className", identity.ClassName);
-            insert.Parameters.AddWithValue("@raceId", identity.RaceId);
-            insert.Parameters.AddWithValue("@raceName", identity.RaceName);
-            insert.Parameters.AddWithValue("@gender", identity.Gender);
-            insert.Parameters.AddWithValue("@now", now);
-            insert.Parameters.AddWithValue("@region", start.RegionId);
-            insert.Parameters.AddWithValue("@x", start.X);
-            insert.Parameters.AddWithValue("@y", start.Y);
-            insert.Parameters.AddWithValue("@z", start.Z);
-            insert.Parameters.AddWithValue("@zoneId", start.ZoneId);
-            insert.Parameters.AddWithValue("@zoneName", level == 50 ? start.ZoneName : start.RegionId is 51 or 151 or 181
-                ? "Shrouded Isles starting area"
-                : "Classic starting area");
-            insert.Parameters.AddWithValue("@placement",
-                $"Launcher assigned a realm/race/class-valid random start in region {start.RegionId} before server startup");
-            insert.ExecuteNonQuery();
-            if (level == 50)
-            {
-                long botId = connection.LastInsertRowId;
-                using var gear = connection.CreateCommand();
-                gear.Transaction = transaction;
-                gear.CommandText = """
-                    INSERT INTO Inventory (Inventory_ID,OwnerID,ITemplate_Id,SlotPosition,Count,Condition,Durability,LastTimeRowUpdated)
-                    SELECT lower(hex(randomblob(16))),@owner,l.TemplateId,l.SlotPosition,1,t.MaxCondition,t.MaxDurability,@now
-                    FROM offline_level50_loadouts l JOIN ItemTemplate t ON t.Id_nb=l.TemplateId WHERE l.ClassId=@class
-                    """;
-                gear.Parameters.AddWithValue("@owner", $"offlinebot:{botId}");
-                gear.Parameters.AddWithValue("@now", now);
-                gear.Parameters.AddWithValue("@class", identity.ClassId);
-                if (gear.ExecuteNonQuery() < 15) throw new InvalidOperationException("The level-50 class template is missing or incomplete. No bots were added.");
-            }
-            identities.Add(identity);
-        }
+        void Add(BotCharacterGenerator.Identity identity) =>
+            InsertIdentity(connection, transaction, identity, level, identities);
 
         for (int index = 0; index < count; index++)
             Add(BotCharacterGenerator.GenerateBalanced(realm, reserved, allowSluaghbinder, classCounts));
@@ -139,6 +82,113 @@ internal sealed class RosterAdmin
         UpdatePopulationTarget(connection, transaction);
         transaction.Commit();
         return identities;
+    }
+
+    /// <summary>
+    /// Owner 2026-11-26: create the exact number of bots of one class and level chosen in the dashboard. The class fixes the realm;
+    /// no stealth quota is added on top, because the owner picked the class deliberately.
+    /// </summary>
+    public IReadOnlyList<BotCharacterGenerator.Identity> GenerateSpecific(int realm, int classId, int level, int count)
+    {
+        if (!File.Exists(_install.Database))
+            throw new InvalidOperationException("The prepared world database is missing.");
+        if (level is < 1 or > 50)
+            throw new ArgumentOutOfRangeException(nameof(level), "The level must be between 1 and 50.");
+        if (count is < 1 or > 80)
+            throw new ArgumentOutOfRangeException(nameof(count), "The number of bots must be between 1 and 80.");
+        if (BotCharacterGenerator.ClassNameOf(realm, classId) == null)
+            throw new ArgumentOutOfRangeException(nameof(classId), "The selected class is not offered in that realm.");
+
+        using var connection = Sql.OpenWritable(_install.Database);
+        using (var busy = connection.CreateCommand())
+        {
+            busy.CommandText = "PRAGMA busy_timeout=10000; PRAGMA foreign_keys=OFF;";
+            busy.ExecuteNonQuery();
+        }
+
+        using var transaction = connection.BeginTransaction();
+        var reserved = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var names = connection.CreateCommand())
+        {
+            names.Transaction = transaction;
+            names.CommandText = "SELECT Name FROM offline_world_bots UNION SELECT Name FROM DOLCharacters";
+            using var reader = names.ExecuteReader();
+            while (reader.Read()) reserved.Add(reader.GetString(0));
+        }
+
+        bool allowSluaghbinder = SluaghbinderEnabled(connection, transaction);
+        var identities = new List<BotCharacterGenerator.Identity>(count);
+        for (int index = 0; index < count; index++)
+        {
+            BotCharacterGenerator.Identity identity =
+                BotCharacterGenerator.GenerateClass(realm, classId, reserved, allowSluaghbinder);
+            InsertIdentity(connection, transaction, identity, level, identities);
+        }
+
+        UpdatePopulationTarget(connection, transaction);
+        transaction.Commit();
+        return identities;
+    }
+
+    private static void InsertIdentity(SQLiteConnection connection, SQLiteTransaction transaction,
+        BotCharacterGenerator.Identity identity, int level, ICollection<BotCharacterGenerator.Identity> identities)
+    {
+        StartingLocation start = level == 50
+            ? CapitalStartingLocation(identity.Realm)
+            : ChooseStartingLocation(connection, transaction, identity.Realm, identity.RaceId, identity.ClassId);
+        string now = DateTime.UtcNow.ToString("O");
+        using var insert = connection.CreateCommand();
+        insert.Transaction = transaction;
+        insert.CommandText = """
+            INSERT INTO offline_world_bots
+                (Name, Realm, ClassId, ClassName, RaceId, RaceName, Gender, Level, Experience, RealmPoints,
+                 ZoneName, Activity, IsOnline, IsAlive, LastUpdateUtc, MoneyCopper, InventoryRevision,
+                 ZoneId, X, Y, Z, RegionId, Health, Mana, Endurance, BindRegionId, BindX, BindY, BindZ,
+                 CurrentGoal, ObjectiveProgress, LastMeaningfulProgressUtc, IsRetired)
+            VALUES
+                (@name, @realm, @classId, @className, @raceId, @raceName, @gender, @level, @xp, 0,
+                 @zoneName, 'Queued at randomized starting location', 0, 1, @now, @money, 0,
+                 @zoneId, @x, @y, @z, @region, 1, 0, 0, @region, @x, @y, @z,
+                 'Awaiting staggered login queue', @placement, @now, 0)
+            """;
+        insert.Parameters.AddWithValue("@name", identity.Name);
+        insert.Parameters.AddWithValue("@level", level);
+        insert.Parameters.AddWithValue("@xp", BotCharacterGenerator.ExperienceForLevel(level));
+        insert.Parameters.AddWithValue("@money", level == 50 ? 100000000L : 0L);
+        insert.Parameters.AddWithValue("@realm", identity.Realm);
+        insert.Parameters.AddWithValue("@classId", identity.ClassId);
+        insert.Parameters.AddWithValue("@className", identity.ClassName);
+        insert.Parameters.AddWithValue("@raceId", identity.RaceId);
+        insert.Parameters.AddWithValue("@raceName", identity.RaceName);
+        insert.Parameters.AddWithValue("@gender", identity.Gender);
+        insert.Parameters.AddWithValue("@now", now);
+        insert.Parameters.AddWithValue("@region", start.RegionId);
+        insert.Parameters.AddWithValue("@x", start.X);
+        insert.Parameters.AddWithValue("@y", start.Y);
+        insert.Parameters.AddWithValue("@z", start.Z);
+        insert.Parameters.AddWithValue("@zoneId", start.ZoneId);
+        insert.Parameters.AddWithValue("@zoneName", level == 50 ? start.ZoneName : start.RegionId is 51 or 151 or 181
+            ? "Shrouded Isles starting area"
+            : "Classic starting area");
+        insert.Parameters.AddWithValue("@placement",
+            $"Launcher assigned a realm/race/class-valid random start in region {start.RegionId} before server startup");
+        insert.ExecuteNonQuery();
+        if (level == 50)
+        {
+            long botId = connection.LastInsertRowId;
+            using var gear = connection.CreateCommand();
+            gear.Transaction = transaction;
+            gear.CommandText = """
+                INSERT INTO Inventory (Inventory_ID,OwnerID,ITemplate_Id,SlotPosition,Count,Condition,Durability,LastTimeRowUpdated)
+                SELECT lower(hex(randomblob(16))),@owner,l.TemplateId,l.SlotPosition,1,t.MaxCondition,t.MaxDurability,@now
+                FROM offline_level50_loadouts l JOIN ItemTemplate t ON t.Id_nb=l.TemplateId WHERE l.ClassId=@class
+                """;
+            gear.Parameters.AddWithValue("@owner", $"offlinebot:{botId}");
+            gear.Parameters.AddWithValue("@now", now);
+            gear.Parameters.AddWithValue("@class", identity.ClassId);
+            if (gear.ExecuteNonQuery() < 15) throw new InvalidOperationException("The level-50 class template is missing or incomplete. No bots were added.");
+        }
+        identities.Add(identity);
     }
 
     // Mirrors the server's classes/enable_sluaghbinder property; a missing row means enabled (the "b" edition default).
@@ -291,6 +341,94 @@ internal sealed class RosterAdmin
         UpdatePopulationTarget(connection, transaction);
         transaction.Commit();
         return serverRunning;
+    }
+
+    /// <summary>How many live bots match the level and/or class filters.</summary>
+    public int CountMatchingBots(int? level, int? classId)
+    {
+        if (level == null && classId == null)
+            throw new InvalidOperationException("Choose a level or a class.");
+
+        using var connection = Sql.OpenReadOnly(_install.Database);
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            SELECT COUNT(*) FROM offline_world_bots b
+            WHERE b.IsRetired=0
+              AND (@level IS NULL OR b.Level=@level)
+              AND (@class IS NULL OR b.ClassId=@class)
+            """;
+        command.Parameters.AddWithValue("@level", level.HasValue ? (object)level.Value : DBNull.Value);
+        command.Parameters.AddWithValue("@class", classId.HasValue ? (object)classId.Value : DBNull.Value);
+        return Convert.ToInt32(command.ExecuteScalar());
+    }
+
+    /// <summary>
+    /// Owner 2026-11-26: delete every bot that matches the level and/or class filters, with the same queue/immediate rule as
+    /// <see cref="DeleteAllBots"/>. Returns how many bots matched and whether the deletion was queued for a running server.
+    /// </summary>
+    public (int Count, bool Queued) DeleteMatchingBots(int? level, int? classId)
+    {
+        if (level == null && classId == null)
+            throw new InvalidOperationException("Choose a level or a class.");
+
+        using var connection = Sql.OpenWritable(_install.Database);
+        using var transaction = connection.BeginTransaction();
+        bool serverRunning = ServerRunning();
+        string now = DateTime.UtcNow.ToString("O");
+        var ids = new List<long>();
+        using (var select = connection.CreateCommand())
+        {
+            select.Transaction = transaction;
+            select.CommandText = """
+                SELECT b.BotId FROM offline_world_bots b
+                WHERE b.IsRetired=0
+                  AND (@level IS NULL OR b.Level=@level)
+                  AND (@class IS NULL OR b.ClassId=@class)
+                  AND NOT EXISTS (
+                      SELECT 1 FROM offline_bot_commands c
+                      WHERE c.BotId=b.BotId AND c.CommandType='Delete' AND c.State IN ('Pending','Processing'))
+                """;
+            select.Parameters.AddWithValue("@level", level.HasValue ? (object)level.Value : DBNull.Value);
+            select.Parameters.AddWithValue("@class", classId.HasValue ? (object)classId.Value : DBNull.Value);
+            using var reader = select.ExecuteReader();
+            while (reader.Read()) ids.Add(reader.GetInt64(0));
+        }
+
+        if (ids.Count == 0)
+        {
+            transaction.Commit();
+            return (0, serverRunning);
+        }
+
+        if (serverRunning)
+        {
+            using var queue = connection.CreateCommand();
+            queue.Transaction = transaction;
+            queue.CommandText = "INSERT INTO offline_bot_commands (BotId, CommandType, RequestedUtc, State) VALUES (@id, 'Delete', @now, 'Pending')";
+            var queueId = queue.Parameters.AddWithValue("@id", 0L);
+            queue.Parameters.AddWithValue("@now", now);
+            using var retire = connection.CreateCommand();
+            retire.Transaction = transaction;
+            retire.CommandText = "UPDATE offline_world_bots SET IsRetired=1, Activity='Deletion requested', CurrentGoal='', LastUpdateUtc=@now WHERE BotId=@id";
+            var retireId = retire.Parameters.AddWithValue("@id", 0L);
+            retire.Parameters.AddWithValue("@now", now);
+            foreach (long id in ids)
+            {
+                queueId.Value = id;
+                queue.ExecuteNonQuery();
+                retireId.Value = id;
+                retire.ExecuteNonQuery();
+            }
+        }
+        else
+        {
+            foreach (long id in ids)
+                PurgeBotData(connection, transaction, id);
+        }
+
+        UpdatePopulationTarget(connection, transaction);
+        transaction.Commit();
+        return (ids.Count, serverRunning);
     }
 
     private static void PurgeBotData(SQLiteConnection connection, SQLiteTransaction transaction, long botId)
