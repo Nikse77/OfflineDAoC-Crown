@@ -661,8 +661,12 @@ namespace DOL.GS
                     // Owner 2026-11-02: "La scelta la fa il capo. Solo lui calcola la destinazione. e i componenti del
                     // gruppo la ereditano." The whole chain - candidate list, event-layer plan, choice and frontier pin -
                     // runs for the living leader only, and the party is told once, after all of it (PublishRvrOrder).
+                    // Owner 2026-11-26: at the end of an RvR event the party returns to the border keep; the leader chooses no
+                    // new event or patrol until every member is back (ReturnToBorderKeep). Without this gate the review is normally
+                    // overdue when the event ends, and ChooseRvrDestination could register the party in a new event before reunion.
                     if (LeadsRvrParty(bot) && _rvrDestination == null && nowTick >= _nextRvrPlanReview &&
-                        _groupDirective?.Disbanding != true)
+                        _groupDirective?.Disbanding != true &&
+                        !AutonomousBotGroupCoordinator.IsReturningToBorderKeep(bot))
                     {
                         _nextRvrPlanReview = nowTick + 90_000;
                         _rvrDestination = ChooseRvrDestination(bot);
