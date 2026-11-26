@@ -21,6 +21,21 @@ public static class AutonomousRvrAmbushAreas
     /// <summary>How far the next patrol point of a rectangle is, at least, from the last one (the zones' 10,000 is longer than the rectangle).</summary>
     public const double MinimumPointSpacing = 2_500;
 
+    /// <summary>
+    /// Owner 2026-11-26: the ambusher must get this close to a rectangle point before it counts as reached and qualifies for the pause.
+    /// The controller uses the same radius for its arrival check; other patrol types keep their own radii.
+    /// </summary>
+    public const int ArrivalRadius = 300;
+
+    /// <summary>Owner 2026-11-26: after reaching a rectangle point in stealth, the solo ambusher waits this long before the next point.</summary>
+    public const long PatrolPauseMilliseconds = 45_000;
+
+    /// <summary>
+    /// Owner 2026-11-26: a solo ambusher pauses at a reached rectangle point only while it is stealthed and not fighting. Pure.
+    /// </summary>
+    public static bool PausesAtPoint(bool ambushPoint, bool solo, bool stealthed, bool atPoint, bool inFight) =>
+        ambushPoint && solo && stealthed && atPoint && !inFight;
+
     /// <summary>The id of every patrol point of a rectangle starts with this, followed by the rectangle's index and the point's.</summary>
     public const string PointIdPrefix = "rvr-ambush-";
 

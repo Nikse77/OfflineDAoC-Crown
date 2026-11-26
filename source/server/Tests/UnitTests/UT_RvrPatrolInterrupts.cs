@@ -166,6 +166,25 @@ namespace DOL.GS.Tests
                 Is.EqualTo("rvr-roam-b"), "200 units is inside the 250 own-keep radius");
         }
 
+        [Test]
+        public void AnAmbushPointIsHeldUntilTheSoloBotIsWithin300()
+        {
+            var solo = new AutonomousRvrEventLayer.Force("rvr-999", eRealm.Albion, 1, 50, 0,
+                RoamingReserve: true, MemberIds: [999]);
+            var a = Point("rvr-ambush-0-0", 10_000, 10_000);
+            var b = Point("rvr-ambush-0-1", 90_000, 90_000);
+            const long start = 1_000;
+
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(solo, new[] { a }, start, 0)?.TargetId,
+                Is.EqualTo("rvr-ambush-0-0"));
+            var fiveHundred = new AutonomousRvrEventLayer.PatrolPosition(1000, 10_500, 10_000);
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(solo, new[] { b }, start + 60_000, 0, fiveHundred)?.TargetId,
+                Is.EqualTo("rvr-ambush-0-0"), "500 units is outside the 300-unit rectangle radius");
+            var threeHundred = new AutonomousRvrEventLayer.PatrolPosition(1000, 10_300, 10_000);
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(solo, new[] { b }, start + 61_000, 0, threeHundred)?.TargetId,
+                Is.EqualTo("rvr-ambush-0-1"), "300 units is the rectangle's arrival radius");
+        }
+
         private static AutonomousRvrEventLayer.LiveObjective Point(string id, int x, int y) =>
             new(id, id, AutonomousRvrEventLayer.Intent.Roam, eRealm.None, 1000, x, y, 0, false, 0, 0, 0, 0);
 

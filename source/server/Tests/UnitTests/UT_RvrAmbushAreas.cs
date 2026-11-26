@@ -226,5 +226,22 @@ namespace DOL.UnitTests
                 foreach (long id in bots.Append(newcomer)) AutonomousRvrAmbushAreas.Release(id);
             }
         }
+
+        [Test]
+        public void AnAmbusherArrivesWithin300AndPausesOnlyWhileHidden()
+        {
+            Assert.That(AutonomousRvrAmbushAreas.ArrivalRadius, Is.EqualTo(300));
+            Assert.That(AutonomousRvrAmbushAreas.PatrolPauseMilliseconds, Is.EqualTo(45_000));
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(true, true, true, true, false), Is.True);
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(true, true, false, true, false), Is.False, "not stealthed");
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(true, true, true, false, false), Is.False, "not at the point");
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(true, true, true, true, true), Is.False, "in fight");
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(true, false, true, true, false), Is.False, "not solo");
+                Assert.That(AutonomousRvrAmbushAreas.PausesAtPoint(false, true, true, true, false), Is.False,
+                    "not a rectangle point");
+            });
+        }
     }
 }

@@ -395,7 +395,7 @@ public static partial class AutonomousRvrEventLayer
     /// </summary>
     public const long PatrolHoldMilliseconds = 25 * 60_000;
     /// <summary>The leader's arrival radius (the controller's CampArrivalRadius): only the living leader of a party plans, so it is
-    /// the leader's position that is passed in.</summary>
+    /// the leader's position that is passed in. Ambush rectangle points use <see cref="AutonomousRvrAmbushAreas.ArrivalRadius"/>.</summary>
     public const int PatrolReachRadius = 1_250;
     /// <summary>An enemy-keep roam anchor: the leader must get within 500 units before it counts as reached
     /// (the controller uses the same radius for its rvr-roam- arrival check).</summary>
@@ -725,7 +725,9 @@ public static partial class AutonomousRvrEventLayer
                                            (double)(at.Y - held.Target.Y) * (at.Y - held.Target.Y));
             int reachRadius = held.Target.Id.StartsWith("rvr-roam-", StringComparison.Ordinal)
                 ? (held.Target.OwningRealm == force.Realm ? RvrRoamOwnReachRadius : RvrRoamEnemyReachRadius)
-                : PatrolReachRadius;
+                : AutonomousRvrAmbushAreas.IsAmbushPoint(held.Target.Id)
+                    ? AutonomousRvrAmbushAreas.ArrivalRadius
+                    : PatrolReachRadius;
             bool reached = distance >= 0 && distance <= reachRadius;
             if (!reached && nowTick >= held.Since && nowTick - held.Since < PatrolHoldMilliseconds)
             {

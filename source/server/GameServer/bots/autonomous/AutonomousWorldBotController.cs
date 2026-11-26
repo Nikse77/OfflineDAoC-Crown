@@ -2550,9 +2550,11 @@ namespace DOL.GS
 
             // A keep roam anchor turns the leader around before the anchor:
             // 250 units from an own post (400 outside the gate), 500 from an
-            // enemy post (1,500 outside). Every other roam keeps 1,250.
-            int arrivalRadius = CampArrivalRadius;
-            if (_rvrDestination?.Id.StartsWith("rvr-roam-", StringComparison.Ordinal) == true)
+            // enemy post (1,500 outside). Other roams keep 1,250; an ambush
+            // rectangle point uses its 300-unit arrival radius.
+            bool ambushPoint = _rvrDestination != null && AutonomousRvrAmbushAreas.IsAmbushPoint(_rvrDestination.Id);
+            int arrivalRadius = ambushPoint ? AutonomousRvrAmbushAreas.ArrivalRadius : CampArrivalRadius;
+            if (!ambushPoint && _rvrDestination?.Id.StartsWith("rvr-roam-", StringComparison.Ordinal) == true)
             {
                 AbstractGameKeep roamKeep = GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
                     .FirstOrDefault(keep => $"rvr-roam-{keep.KeepID}" == _rvrDestination.Id);
@@ -2560,10 +2562,34 @@ namespace DOL.GS
                     ? AutonomousRvrEventLayer.RvrRoamOwnReachRadius
                     : AutonomousRvrEventLayer.RvrRoamEnemyReachRadius;
             }
+            bool atDestination = _rvrDestination != null && _rvrDestination.RegionId != 0 &&
+                bot.CurrentRegionID == _rvrDestination.RegionId &&
+                Distance(bot.X, bot.Y, _rvrDestination.X, _rvrDestination.Y) <= arrivalRadius;
+            long now = GameLoop.GameLoopTime;
+            bool inFight = brain.HasAggro || bot.InCombat;
+            // Owner 2026-11-26: a solo ambusher that reaches a rectangle point while stealthed holds it for 45 seconds before the
+            // next point. The event layer holds the same point until the controller's 300-unit arrival radius, so the 90-second
+            // review cannot move it early.
+            if (AutonomousRvrAmbushAreas.PausesAtPoint(ambushPoint, bot.Group == null, bot.IsStealthed, atDestination, inFight))
+            {
+                if (_ambushPauseUntil == 0)
+                {
+                    _ambushPauseUntil = now + AutonomousRvrAmbushAreas.PatrolPauseMilliseconds;
+                    SetRvrStatus(bot, "Waiting in ambush", "Holding the ambush point",
+                        $"The next rectangle point is chosen after {AutonomousRvrAmbushAreas.PatrolPauseMilliseconds / 1000} seconds.");
+                }
+                if (now < _ambushPauseUntil)
+                {
+                    bot.StopMovingOnPath();
+                    bot.StopMoving();
+                    return true;
+                }
+            }
+            else
+                _ambushPauseUntil = 0;
             if (_rvrDestination == null || _rvrDestination.RegionId == 0 ||
-                (!_rvrSharedEvent && GameLoop.GameLoopTime >= _nextRvrPlanReview && !BotSiegeRuntime.Assigned(bot)) ||
-                (_rvrIntent == AutonomousRvrEventLayer.Intent.Roam && bot.CurrentRegionID == _rvrDestination.RegionId &&
-                 Distance(bot.X, bot.Y, _rvrDestination.X, _rvrDestination.Y) <= arrivalRadius))
+                (!_rvrSharedEvent && now >= _nextRvrPlanReview && !BotSiegeRuntime.Assigned(bot)) ||
+                (_rvrIntent == AutonomousRvrEventLayer.Intent.Roam && atDestination))
             {
                 // Owner 2026-11-02: only the living leader computes; everyone else waits in formation for the published
                 // order instead of picking a frontier of its own.
@@ -2575,6 +2601,7 @@ namespace DOL.GS
                 else if (LeadsRvrParty(bot))
                 {
                     _rvrDestination = ChooseRvrDestination(bot);
+                    _ambushPauseUntil = 0;
                     _rvrNoObjectiveUntil = _rvrDestination == null
                         ? GameLoop.GameLoopTime + RvrNoObjectiveWaitMilliseconds + bot.ObjectID % 5_000 : 0;
                     PublishRvrOrder(bot, _rvrDestination);
@@ -3380,6 +3407,7 @@ namespace DOL.GS
 
         private AutonomousRvrEventLayer.Intent _rvrIntent;
         private long _nextRvrPlanReview;
+        private long _ambushPauseUntil;
         // Removed world objects have ObjectID zero. Realm/type remains unique
         // while two or more relics are simultaneously carried or dropped.
         private static string RelicObjectiveId(GameRelic relic) =>
@@ -3394,8 +3422,13 @@ namespace DOL.GS
             {
                 Zone zone = bot.CurrentZone;
                 Vector3 center = _rvrApproachDestination ?? new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
-                _patrolDestination = PathfindingProvider.Instance.GetRandomPoint(zone, center, 700,
-                    PathfindingProvider.Instance.DefaultFilters) ?? center;
+                // An ambush rectangle point is reached exactly: a random 700-unit point around it would keep the bot outside
+                // the 300-unit arrival radius and it would circle the point instead of stopping on it.
+                if (_rvrDestination != null && AutonomousRvrAmbushAreas.IsAmbushPoint(_rvrDestination.Id))
+                    _patrolDestination = center;
+                else
+                    _patrolDestination = PathfindingProvider.Instance.GetRandomPoint(zone, center, 700,
+                        PathfindingProvider.Instance.DefaultFilters) ?? center;
                 if(IsKeepOrKeepPatrolDestination(_rvrDestination) &&
                     !AutonomousZoneItinerary.HasCompleteCorridor(AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm),zone,current,_patrolDestination.Value))
                     _patrolDestination=center;
