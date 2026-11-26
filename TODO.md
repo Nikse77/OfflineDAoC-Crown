@@ -9,6 +9,7 @@
 - [ ] /duel
 - [ ] Riportare le immunità ai tempi originali (verificare e ripristinare le durate originali DAoC, in particolare dopo mez, stun e root)
 - [ ] Verificare i cap ai PR (punti reame) nei battleground
+- [ ] Allineare i battleground alle regole di movimento e morte della frontiera (gruppo insieme, morti al portal keep, ritorno a fine evento); per ora restano come oggi, senza muster separato
 - [ ] Aggiornamento del client di gioco (oltre alla dashboard client): gestire le modifiche ai file di `runtime\client-opendaoc\app`
   - [ ] Ambito: aggiornare solo i file gestiti dal progetto (patch, UI/mappe, art) e non il client base da 5 GB, che resta installato una volta; decidere se resta fuori dallo zip
   - [ ] Manifest e hash separati da `runtime\dashboard-client`, con esclusione di file utente, log, configurazioni locali e `paths.dat`; versione/patch set distinto da dashboard e server
