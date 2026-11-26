@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
 using DOL.Database;
+using DOL.GS.Spells;
 
 namespace DOL.GS;
 
@@ -14,16 +15,25 @@ namespace DOL.GS;
 /// Owner 2026-11-25: while it is hidden it keeps no pet (the Hunter's pet does not stealth and would give the ambush away); the pet is
 /// summoned again when the attack breaks the stealth.
 /// Owner 2026-11-26: with a bow the pet returns after the first arrow has left the bow, never during the first draw; an enemy on the
-/// Hunter in melee gets the pet at once, even if the Hunter is still hidden.
+/// Hunter in melee gets the pet at once, even if the Hunter is still hidden. A bow that cannot release a shot for a few seconds gets the
+/// pet too, so a target out of range or a stuck draw cannot leave the Hunter petless.
 /// </summary>
 public static class AutonomousAmbushStealth
 {
+    /// <summary>A stalled bow (out of range, no line of sight, a target that keeps away) gives the pet after this long.</summary>
+    private const int FirstArrowFallbackMilliseconds = 6_000;
+
     /// <summary>True for an autonomous bot with no group, of a stealth class that goes alone, on an RvR or battleground task.</summary>
-    public static bool IsAmbusher(GameBot bot) =>
-        bot is { IsAutonomousWorldBot: true, IsAlive: true } && bot.Group == null && bot.CharacterClass != null &&
-        AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID) &&
-        (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) ||
-         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground));
+    public static bool IsAmbusher(GameBot bot)
+    {
+        if (bot is not { IsAutonomousWorldBot: true, IsAlive: true } || bot.Group != null ||
+            bot.CharacterClass == null ||
+            !AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID))
+            return false;
+
+        eAutonomousObjectiveKind kind = AutonomousObjectiveAssignments.KindFor(bot);
+        return kind is eAutonomousObjectiveKind.RvR or eAutonomousObjectiveKind.Battleground;
+    }
 
     /// <summary>
     /// True for an ambusher alive, on foot, standing in a rectangle. Not while it rides a stable-master horse (going into stealth gets a
@@ -41,7 +51,8 @@ public static class AutonomousAmbushStealth
 
     /// <summary>
     /// Owner 2026-11-26: the pet sequence of a solo Hunter ambusher. Hidden: no pet. Opening with the bow: the pet waits for the first
-    /// released arrow. Melee pressure: the pet comes at once, even while hidden. Pure.
+    /// released arrow, unless the bow has been unable to release one for long enough (waitingTimedOut). Melee pressure: the pet comes at
+    /// once, even while hidden. Pure.
     /// </summary>
     public static bool MaySummonPetAfterAmbush(
         bool ambusher,
@@ -49,10 +60,11 @@ public static class AutonomousAmbushStealth
         bool stealthed,
         bool meleePressure,
         bool fightsAtRange,
-        bool firstShotReleased) =>
+        bool firstShotReleased,
+        bool waitingTimedOut) =>
         ambusher && petMissing &&
         (meleePressure || !stealthed) &&
-        (meleePressure || !fightsAtRange || firstShotReleased);
+        (meleePressure || !fightsAtRange || firstShotReleased || waitingTimedOut);
 
     /// <summary>A new ranged WeaponAction is created when the arrow is released. Pure.</summary>
     public static bool RangedShotReleased(bool actionChanged, eActiveWeaponSlot actionSlot) =>
@@ -62,6 +74,9 @@ public static class AutonomousAmbushStealth
     {
         public bool Armed;
         public WeaponAction Baseline;
+        public long WaitingSince;
+        public long BlockCheckTick = -1;
+        public bool Blocked;
     }
 
     private static readonly ConditionalWeakTable<GameBot, PetSequence> PetSequences = new();
@@ -69,12 +84,14 @@ public static class AutonomousAmbushStealth
     /// <summary>Starts a hidden phase: every released arrow of the coming fight is compared with this action.</summary>
     public static void NoteAmbushStarted(GameBot bot, WeaponAction actionAtHide)
     {
-        if (bot == null)
+        if (bot?.CharacterClass?.ID != (int)eCharacterClass.Hunter)
             return;
 
         PetSequence sequence = PetSequences.GetOrCreateValue(bot);
         sequence.Armed = true;
         sequence.Baseline = actionAtHide;
+        sequence.WaitingSince = 0;
+        sequence.BlockCheckTick = -1;
     }
 
     public static void ForgetPetSequence(GameBot bot)
@@ -83,6 +100,8 @@ public static class AutonomousAmbushStealth
         {
             sequence.Armed = false;
             sequence.Baseline = null;
+            sequence.WaitingSince = 0;
+            sequence.BlockCheckTick = -1;
         }
     }
 
@@ -91,15 +110,34 @@ public static class AutonomousAmbushStealth
         current != null && RangedShotReleased(!ReferenceEquals(current, baseline), current.ActiveWeaponSlot);
 
     /// <summary>
-    /// True when this Hunter ambusher may summon its missing pet now: after the first released arrow, or at once under melee pressure.
-    /// The ordinary upkeep and the spell selector use <see cref="BlocksSummon"/> to wait for the sequence.
+    /// Owner 2026-11-26: the forced stealth release puts the Hunter's own summon ranks on their two-minute recast. Clear only those
+    /// ranks on this bot while the ambusher hides, so the pet can return after the first arrow. Other classes and real players are not
+    /// touched.
+    /// </summary>
+    public static void ClearHunterSummonCooldowns(GameBot bot)
+    {
+        if (bot?.Spells == null)
+            return;
+
+        for (int i = 0; i < bot.Spells.Count; i++)
+        {
+            Spell spell = bot.Spells[i];
+            if (spell?.SpellType == eSpellType.SummonHunterPet)
+                bot.DisableSkill(spell, 0);
+        }
+    }
+
+    /// <summary>
+    /// True when this Hunter ambusher may summon its missing pet now: after the first released arrow, at once under melee pressure, or
+    /// after the bow has been unable to release a shot for the fallback window. The ordinary upkeep and the spell selector use
+    /// <see cref="BlocksSummon"/> to wait for the sequence.
     /// </summary>
     public static bool MaySummonPetNow(GameBot bot, GameLiving directAttacker)
     {
         if (bot == null || bot.CharacterClass == null || bot.CharacterClass.ID != (int)eCharacterClass.Hunter)
             return false;
-        if (bot.ControlledBrain?.Body != null)
-            return false; // an existing pet (alive or dead) stays with the ordinary upkeep
+        if (bot.ControlledBrain?.Body is { IsAlive: true })
+            return false; // a live pet stays with the ordinary upkeep; a dead one is replaced through this sequence
         if (!IsAmbusher(bot))
         {
             ForgetPetSequence(bot);
@@ -120,23 +158,43 @@ public static class AutonomousAmbushStealth
         {
             sequence.Armed = true;
             sequence.Baseline = bot.attackComponent?.weaponAction;
+            sequence.WaitingSince = 0;
+            sequence.BlockCheckTick = -1;
         }
+
+        bool fightsAtRange = FightsAtRange(bot);
+        bool firstShot = FirstShotReleased(sequence.Baseline, bot.attackComponent?.weaponAction);
+
+        if (!fightsAtRange || firstShot)
+            sequence.WaitingSince = 0;
+        else if (fighting && sequence.WaitingSince == 0)
+            sequence.WaitingSince = GameLoop.GameLoopTime;
+
+        bool waitingTimedOut = sequence.WaitingSince != 0 &&
+            GameLoop.GameLoopTime - sequence.WaitingSince >= FirstArrowFallbackMilliseconds;
 
         bool meleePressure = directAttacker != null && bot.IsWithinRadius(directAttacker, bot.MeleeAttackRange + 200) ||
             bot.IsAttacking && bot.ActiveWeaponSlot is not eActiveWeaponSlot.Distance;
 
         return MaySummonPetAfterAmbush(true, true, bot.IsStealthed, meleePressure,
-            FightsAtRange(bot), FirstShotReleased(sequence.Baseline, bot.attackComponent?.weaponAction));
+            fightsAtRange, firstShot, waitingTimedOut);
     }
 
-    /// <summary>The ordinary summon paths wait until the first arrow (or the melee answer) instead of anticipating the pet.</summary>
+    /// <summary>The ordinary summon paths wait until the first arrow (or the melee/fallback answer) instead of anticipating the pet.</summary>
     public static bool BlocksSummon(GameBot bot)
     {
         if (bot == null || bot.CharacterClass == null || bot.CharacterClass.ID != (int)eCharacterClass.Hunter ||
-            bot.ControlledBrain?.Body != null || !IsAmbusher(bot))
+            bot.ControlledBrain?.Body is { IsAlive: true } || !IsAmbusher(bot))
             return false;
 
-        return !MaySummonPetNow(bot, null);
+        PetSequence sequence = PetSequences.GetOrCreateValue(bot);
+        long now = GameLoop.GameLoopTime;
+        if (sequence.BlockCheckTick == now)
+            return sequence.Blocked;
+
+        sequence.Blocked = !MaySummonPetNow(bot, null);
+        sequence.BlockCheckTick = now;
+        return sequence.Blocked;
     }
 
     /// <summary>True for a dedicated archer with a usable bow and the endurance for a shot.</summary>
@@ -158,7 +216,11 @@ public static class AutonomousAmbushStealth
             return;
 
         // A new hidden phase starts here: the next released arrow is the first arrow of the fight.
-        NoteAmbushStarted(bot, bot.attackComponent?.weaponAction);
+        if (bot.CharacterClass?.ID == (int)eCharacterClass.Hunter)
+        {
+            NoteAmbushStarted(bot, bot.attackComponent?.weaponAction);
+            ClearHunterSummonCooldowns(bot);
+        }
         if (bot.ControlledBrain?.Body != null)
             bot.CommandNpcRelease();
     }

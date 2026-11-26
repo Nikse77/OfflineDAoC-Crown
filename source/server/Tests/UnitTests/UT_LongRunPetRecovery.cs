@@ -24,6 +24,14 @@ namespace DOL.UnitTests
             public override IControlledBrain ControlledBrain { get; set; }
         }
 
+        private sealed class CooldownBot : GameBot
+        {
+            private CooldownBot() : base((OfflineWorldBotRecord)null) { }
+            public override bool IsAlive => true;
+            public List<(Skill Skill, int Duration)> DisabledSkills { get; } = new();
+            public override void DisableSkill(Skill skill, int duration) => DisabledSkills.Add((skill, duration));
+        }
+
         private sealed class Pet : GameNPC
         {
             public bool RecentCombat;
@@ -186,6 +194,21 @@ namespace DOL.UnitTests
             Spell spell = new(new DbSpell { Type = "SummonHunterPet", Target = "Self" }, 1);
             Assert.That(new SummonHunterPet(owner, spell, new SpellLine("test", "test", "test", true))
                 .CheckEndCast(owner), Is.False);
+        }
+
+        [Test]
+        public void ClearingHunterSummonCooldownsReleasesTheAmbusherResummon()
+        {
+            CooldownBot owner = Actor<CooldownBot>();
+            Spell summon = new(new DbSpell { SpellID = 3586, Type = "SummonHunterPet", Target = "Self", RecastDelay = 120 }, 1);
+            Spell buff = new(new DbSpell { SpellID = 999001, Type = "StrengthBuff", Target = "Self" }, 1);
+            owner.Spells = [summon, buff];
+
+            AutonomousAmbushStealth.ClearHunterSummonCooldowns(owner);
+
+            Assert.That(owner.DisabledSkills, Has.Count.EqualTo(1));
+            Assert.That(owner.DisabledSkills[0].Skill, Is.SameAs(summon));
+            Assert.That(owner.DisabledSkills[0].Duration, Is.EqualTo(0));
         }
 
         [TestCase("Lifedrain")]
