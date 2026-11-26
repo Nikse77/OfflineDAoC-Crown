@@ -7,8 +7,10 @@ One patrol method moves every autonomous group:
 - the initial rendezvous and the final posts are the agreed exceptions;
 - at the end of an RvR event the whole party returns to the border keep of the event region before a new objective, even when nobody died
   (`ReturnToBorderKeep`); the released wait at the gate and the regroup is complete only when every member is there. The same rule
-  applies to defense, assault, third realm and relic events; it does not apply to player-led groups, PvE, BG (for now) or the
-  multi-group RvR army.
+  applies to defense, assault, third realm and relic events, and to every autonomous RvR party, including the groups of a
+  multi-group army/coalition: each of those parties returns to the border keep of its event region and reunites there before a new
+  objective. The army's march itself is unchanged: each group follows its own leader and the group leaders follow the march leader.
+  The rule does not apply to player-led groups, PvE or BG (for now).
 
 The audit checks that no **follower** directly plans a keep or roam route through
 `FollowKeepTravel`, `TravelToDefensivePost` or `IssueVariedRvrPath`. The grep is:

@@ -612,7 +612,8 @@ after every objective, unless it has no patrol zone (every zone of its realm hol
 aggregate, lone bots are recruited and merged into a party first); a keep muster (12 minutes) that is still thin at its deadline is extended up to three times (12, 6 and 6 minutes, 36 in all; `RVR_MUSTER_EXTENDED` says which) and then
 cancelled and the parties go back to patrol; the march is led by the leader of the organizing group (the first in the coalition),
 group leaders follow it and members follow their own leader; each attacking group takes its own block at the siege camp; a group
-wiped out in a siege goes back to patrol; defense and the third realm have no coalition: each group chooses alone, the defenders
+wiped out in a siege leaves it and returns to the border keep of its frontier; like every party at the end of an RvR event, it goes
+back to patrol only after every member is back at that keep, released members included; defense and the third realm have no coalition: each group chooses alone, the defenders
 gather at a friendly keep and march together, each group behind its own leader; an assault (conquest of another frontier or retake of the own) waits
 25 to 45 minutes (drawn per realm) after the end of the previous attempt, and a realm opens no assault within 20 minutes of another realm's opening; a keep can be attacked again 5 minutes after its siege ended, and the retake after a player captured a keep musters 5 minutes plus up to five extensions of 5 (`RVR_MUSTER_EXTENDED`) and then marches with who is there; a party changes frontier on foot behind its leader to the realm's border keep and
 through the portal.
