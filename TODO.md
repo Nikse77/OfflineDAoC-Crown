@@ -8,3 +8,4 @@
 - [ ] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (anche in base ai bonus delle abilità, ora contati dal calcolatore)
 - [ ] /duel
 - [ ] Riportare le immunità ai tempi originali (verificare e ripristinare le durate originali DAoC, in particolare dopo mez, stun e root)
+- [ ] Verificare i cap ai PR (punti reame) nei battleground
