@@ -86,12 +86,7 @@ internal static class BotCharacterGenerator
     /// level itself (0 at level 1, the table's level-50 cap at level 50).
     /// </summary>
     internal static long ExperienceForLevel(int level) =>
-        level switch
-        {
-            < 1 => 0L,
-            >= 50 => ExperienceTable[50],
-            _ => ExperienceTable[level - 1],
-        };
+        ExperienceTable[Math.Clamp(level, 1, 50) - 1];
 
     private static readonly long[] ExperienceTable =
     [
@@ -101,6 +96,7 @@ internal static class BotCharacterGenerator
         849999950, 1119999950, 1469999950, 1929999950, 2529999950, 3319999950, 4299999950,
         5499999950, 6899999950, 8599999950, 12899999950, 20699999950, 29999999950, 40799999950,
         53999999950, 69599999950, 88499999950, 110999999950, 137999999950, 169999999950,
+        999999999950,
     ];
 
     private static readonly IReadOnlyDictionary<(int Realm, int Gender), (string[] Starts, string[] Middles, string[] Ends)> Names =

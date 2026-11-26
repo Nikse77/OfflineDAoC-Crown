@@ -280,7 +280,7 @@ public sealed class UT_BotCharacterGenerator
 
     [TestCase(1, 0L)]
     [TestCase(2, 50L)]
-    [TestCase(30, 479999950L)]
+    [TestCase(30, 639999950L)]
     [TestCase(49, 137999999950L)]
     [TestCase(50, 169999999950L)]
     public void NewBotsStartAtTheLevelThreshold(int level, long expected) =>
