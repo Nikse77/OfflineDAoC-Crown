@@ -257,10 +257,13 @@ public static class AutonomousRvrPatrolPoints
             List<Vector3> snapped = SnapToFloor(nav, zone,
                 AutonomousRvrAmbushAreas.GridPoints(area, AmbushGridAlong, AmbushGridAcrossPerSide).Select(g => new Vector3(g.Point.X, g.Point.Y, area.Gate.Z)),
                 area.Gate.Z, floor => area.Contains(floor.X, floor.Y));
-            Vector3[] entrySide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across <= 0).ToList(), PointsPerAmbushHalf,
-                (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
-            Vector3[] frontierSide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across > 0).ToList(), PointsPerAmbushHalf,
-                (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
+            // Owner 2026-11-26: both directions. A point reachable from the first but with no way back is a trap for a solo
+            // ambusher, which has no leader to pull it out; the route check from that point then finds nothing.
+            bool BothWays(Vector3 from, Vector3 to) =>
+                AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to) &&
+                AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, to, from);
+            Vector3[] entrySide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across <= 0).ToList(), PointsPerAmbushHalf, BothWays);
+            Vector3[] frontierSide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across > 0).ToList(), PointsPerAmbushHalf, BothWays);
             Vector3[] points = [.. entrySide, .. frontierSide];
             lock (Sync)
                 Zones[(area.Region, area.PointsZone)] = new Built(points, now);

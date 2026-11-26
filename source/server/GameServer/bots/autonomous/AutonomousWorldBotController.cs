@@ -3351,6 +3351,20 @@ namespace DOL.GS
                 Log.Info($"RVR_AMBUSH_NO_ROUTE bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" index={area.Index} " +
                          $"region={bot.CurrentRegionID} zone={bot.CurrentZone?.ID} at={(int)bot.X},{(int)bot.Y},{(int)bot.Z} reachable=0" +
                          LogRateLimiter.SuppressedSuffix(suppressed));
+            if (points.Count == 0 && AutonomousRvrStaging.TryGetBorderKeepHere(bot, out AutonomousRvrStaging.BorderKeep keep) &&
+                TryResolveRvrBorderStaging(keep, out Vector3 staging, bot.DatabaseID, AutonomousRvrLogin.Pad(bot.Realm)))
+            {
+                // Owner 2026-11-26: a solo ambusher already on a one-way point has no leader to pull it out. Walk it back to the
+                // validated staging floor of the border keep; from there the next review retries the rectangle.
+                if (DiagnosticLog.Allow($"ambush-stage:{bot.DatabaseID}", now, 10 * 60_000, out int stageSuppressed))
+                    Log.Info($"RVR_AMBUSH_STAGING_FALLBACK bot=\"{bot.Name}\" id={bot.DatabaseID} area=\"{area.Name}\" " +
+                             $"keep=\"{keep.Name}\" at={(int)staging.X},{(int)staging.Y},{(int)staging.Z}" +
+                             LogRateLimiter.SuppressedSuffix(stageSuppressed));
+                _rvrSharedEvent = false;
+                _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+                return new CampDestination("rvr-ambush-stage", keep.Name, keep.Name, keep.RegionId,
+                    (int)staging.X, (int)staging.Y, (int)staging.Z, 1, false, true);
+            }
             var choices = new List<CampDestination>();
             var objectives = new List<AutonomousRvrEventLayer.LiveObjective>();
             string name = $"ambush area, {area.Name}";
