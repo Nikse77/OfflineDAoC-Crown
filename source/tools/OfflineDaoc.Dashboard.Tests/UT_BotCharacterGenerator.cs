@@ -289,8 +289,10 @@ public sealed class UT_BotCharacterGenerator
     [Test]
     public void TheDashboardKnowsEveryClassWithItsRealm()
     {
-        Assert.That(BotCharacterGenerator.AllClasses(),
-            Does.Contain((1, 3, "Scout")).And.Contain((2, 25, "Hunter")).And.Contain((3, 49, "Nightshade")));
+        var classes = BotCharacterGenerator.AllClasses();
+        Assert.That(classes.Any(entry => entry.Realm == 1 && entry.ClassId == 3 && entry.ClassName == "Scout"), Is.True);
+        Assert.That(classes.Any(entry => entry.Realm == 2 && entry.ClassId == 25 && entry.ClassName == "Hunter"), Is.True);
+        Assert.That(classes.Any(entry => entry.Realm == 3 && entry.ClassId == 49 && entry.ClassName == "Nightshade"), Is.True);
         Assert.That(BotCharacterGenerator.ClassNameOf(1, 3), Is.EqualTo("Scout"));
         Assert.That(BotCharacterGenerator.ClassNameOf(1, 25), Is.Null, "the Hunter is not an Albion class");
     }
