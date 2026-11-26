@@ -9,3 +9,9 @@
 - [ ] /duel
 - [ ] Riportare le immunità ai tempi originali (verificare e ripristinare le durate originali DAoC, in particolare dopo mez, stun e root)
 - [ ] Verificare i cap ai PR (punti reame) nei battleground
+- [ ] Aggiornamento del client di gioco (oltre alla dashboard client): gestire le modifiche ai file di `runtime\client-opendaoc\app`
+  - [ ] Ambito: aggiornare solo i file gestiti dal progetto (patch, UI/mappe, art) e non il client base da 5 GB, che resta installato una volta; decidere se resta fuori dallo zip
+  - [ ] Manifest e hash separati da `runtime\dashboard-client`, con esclusione di file utente, log, configurazioni locali e `paths.dat`; versione/patch set distinto da dashboard e server
+  - [ ] Applicazione sicura: rilevare il client di gioco in esecuzione e aspettare/rifiutare, backup dei soli file cambiati, rollback, verifica SHA-256 dopo la copia, `game.dll` solo con hash guard
+  - [ ] Trasporto: scaricare solo i file cambiati, progresso, spazio disco, ripresa dei file grandi, log e comportamento con dashboard spenta
+  - [ ] Test: unitari su manifest/filtro/percorsi/esclusioni, integrazione su cartella finta, prova in gioco; aggiornare LAN-PLAY e WORKFLOW
