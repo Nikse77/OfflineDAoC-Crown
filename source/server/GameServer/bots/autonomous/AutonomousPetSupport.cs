@@ -471,8 +471,11 @@ public static class AutonomousPetSupport
                 nextDeployablePetTick = now + 3_000;
             }
 
-            (Spell Spell, SpellLine Line) summon = ChooseCastableByRank(owner, spells, null,
-                owner is GameBot { IsEndgameCompanion: true });
+            // Owner 2026-11-26: a solo Hunter ambusher with a bow waits for its first arrow (or for an enemy on it in melee)
+            // before the pet comes back. The direct summon in BotBrain.AttackMostWanted bypasses this once that moment arrives.
+            (Spell Spell, SpellLine Line) summon = default;
+            if (owner is not GameBot ambushOwner || !AutonomousAmbushStealth.BlocksSummon(ambushOwner))
+                summon = ChooseCastableByRank(owner, spells, null, owner is GameBot { IsEndgameCompanion: true });
             if (summon.Spell != null)
             {
                 PrepareAnimistGroundTarget(owner, combatTarget, summon.Spell);
@@ -1610,6 +1613,31 @@ public static class AutonomousPetSupport
             _ => 0,
         };
         return owner.Mana >= powerCost;
+    }
+
+    /// <summary>
+    /// Owner 2026-11-26: one instant main-pet summon for the solo Hunter ambush sequence. It only considers the Hunter's own summon
+    /// spell: no buffs, no other pet classes, and the ordinary upkeep remains responsible for every other case.
+    /// </summary>
+    public static bool SummonMissingMainPet(GameBot owner, ref long nextDeployablePetTick)
+    {
+        if (owner?.CharacterClass?.ID != (int)eCharacterClass.Hunter || !owner.IsAlive ||
+            owner.IsCasting || owner.IsCrowdControlled)
+            return false;
+
+        GameNPC pet = owner.ControlledBrain?.Body;
+        if (pet != null && pet.IsAlive)
+            return false;
+        if (pet != null)
+            owner.CommandNpcRelease();
+
+        (Spell Spell, SpellLine Line) summon = ChooseCastableByRank(owner, BotAutomatedSpells(owner),
+            eSpellType.SummonHunterPet, owner.IsEndgameCompanion);
+        if (summon.Spell == null || !CastPreservingTarget(owner, owner, summon.Spell, summon.Line))
+            return false;
+
+        nextDeployablePetTick = GameLoop.GameLoopTime + PetActionCooldown(summon.Spell);
+        return true;
     }
 
     private static void EnsureStanding(GameLiving owner)

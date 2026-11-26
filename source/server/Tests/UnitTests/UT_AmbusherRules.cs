@@ -18,5 +18,29 @@ namespace DOL.UnitTests
         [TestCase(false, false, true)] [TestCase(false, true, true)] [TestCase(true, false, true)] [TestCase(true, true, false)]
         public void AnAmbusherDoesNotSummonItsPetWhileHidden(bool ambusher, bool stealthed, bool maySummon) =>
             Assert.That(AutonomousAmbushStealth.MaySummonPet(ambusher, stealthed), Is.EqualTo(maySummon));
+
+        [TestCase(false, true, false, false, true, false, false)] // not an ambusher
+        [TestCase(true, false, false, false, true, false, false)] // pet already present
+        [TestCase(true, true, true, false, true, false, false)] // hidden, no melee
+        [TestCase(true, true, true, true, true, false, true)] // attacked in melee while hidden
+        [TestCase(true, true, false, false, true, false, false)] // bow, first arrow not released
+        [TestCase(true, true, false, false, true, true, true)] // bow, first arrow released
+        [TestCase(true, true, false, true, true, false, true)] // melee during the bow
+        [TestCase(true, true, false, false, false, false, true)] // no bow in use
+        public void TheAmbusherPetComesAfterTheFirstArrowOrAtOnceInMelee(
+            bool ambusher, bool petMissing, bool stealthed, bool meleePressure, bool fightsAtRange,
+            bool firstShotReleased, bool maySummon) =>
+            Assert.That(
+                AutonomousAmbushStealth.MaySummonPetAfterAmbush(
+                    ambusher, petMissing, stealthed, meleePressure, fightsAtRange, firstShotReleased),
+                Is.EqualTo(maySummon));
+
+        [TestCase(false, eActiveWeaponSlot.Distance, false)]
+        [TestCase(true, eActiveWeaponSlot.Distance, true)]
+        [TestCase(true, eActiveWeaponSlot.Standard, false)]
+        [TestCase(false, eActiveWeaponSlot.Standard, false)]
+        public void OnlyAReleasedRangedActionIsTheFirstArrow(
+            bool actionChanged, eActiveWeaponSlot slot, bool released) =>
+            Assert.That(AutonomousAmbushStealth.RangedShotReleased(actionChanged, slot), Is.EqualTo(released));
     }
 }

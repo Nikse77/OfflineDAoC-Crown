@@ -3470,6 +3470,13 @@ namespace DOL.AI.Brain
 
             GameLiving directAttacker = RecentDirectAttacker();
 
+            // Owner 2026-11-26: a solo Hunter ambusher opens with the bow without its pet. The pet comes back at once when an
+            // enemy is on it in melee, otherwise as soon as the first arrow has left the bow. The summon is instant, so the
+            // current draw is not interrupted.
+            if (AutonomousAmbushStealth.MaySummonPetNow(BotBody, directAttacker) &&
+                AutonomousPetSupport.SummonMissingMainPet(BotBody, ref _nextDeployablePetTick))
+                return;
+
             // Bow release is driven by AttackAction, not by this brain pulse.
             // Re-entering the general target/movement decision while Aim is
             // pending is what produced the rapid draw animation with no arrow.
@@ -3878,6 +3885,10 @@ namespace DOL.AI.Brain
                 GameLoop.GameLoopTime - _recentDirectAttackTick <= 5_000;
             if (!actuallyUnderAttack)
                 return false;
+
+            // Owner 2026-11-26: an ambusher Hunter attacked in melee calls its pet at once, before answering.
+            if (AutonomousAmbushStealth.MaySummonPetNow(BotBody, target))
+                AutonomousPetSupport.SummonMissingMainPet(BotBody, ref _nextDeployablePetTick);
 
             // A player cannot repeatedly begin an interruptible cast while a mob
             // is standing on them. Stop the failed cast loop and defend with the
@@ -4879,8 +4890,10 @@ namespace DOL.AI.Brain
                     // owner-effect check incorrectly created a new pet every turn.
                     // Owner 2026-11-25: a stealth class on its own keeps no pet while it is hidden (the pet would give it away); the
                     // pet is summoned again after the attack that breaks the stealth.
+                    // Owner 2026-11-26: with a bow the pet waits for the first released arrow (or for an enemy on the Hunter in melee).
                     castSpell = Body.ControlledBrain == null &&
-                        AutonomousAmbushStealth.MaySummonPet(AutonomousAmbushStealth.IsAmbusher(BotBody), Body.IsStealthed);
+                        AutonomousAmbushStealth.MaySummonPet(AutonomousAmbushStealth.IsAmbusher(BotBody), Body.IsStealthed) &&
+                        !AutonomousAmbushStealth.BlocksSummon(BotBody);
                     break;
 
                 case eSpellType.CombatHeal:
