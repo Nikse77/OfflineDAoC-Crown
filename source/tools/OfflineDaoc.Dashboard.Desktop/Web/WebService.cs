@@ -73,6 +73,7 @@ internal sealed partial class WebService : IAsyncDisposable
             _app = app;
             BrowserAddress = WebPolicy.BrowserAddress(addresses);
             WarmClientManifest();
+            WarmGameClientManifest();
             return (true, BrowserAddress);
         }
         catch (Exception ex) when (ex is IOException or InvalidOperationException or System.Net.Sockets.SocketException)
@@ -93,6 +94,23 @@ internal sealed partial class WebService : IAsyncDisposable
             try { if (Directory.Exists(folder)) ClientManifest.Build(folder); }
             catch (IOException) { /* it is built again when a client asks */ }
             catch (UnauthorizedAccessException) { }
+        });
+    }
+
+    /// <summary>
+    /// Owner 2026-11-26: hashes the game client files named in client-sync-files.txt in the background, so the first client check does not
+    /// wait for them. A missing or invalid list is not an error here; the manifest route reports it when a client asks.
+    /// </summary>
+    private void WarmGameClientManifest()
+    {
+        string root = Path.Combine(_install.Runtime, GameClientManifest.RootFolderName);
+        string list = Path.Combine(root, GameClientManifest.ListFileName);
+        _ = Task.Run(() =>
+        {
+            try { if (File.Exists(list)) GameClientManifest.Build(root, list); }
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+            catch (InvalidDataException) { }
         });
     }
 
@@ -205,6 +223,51 @@ internal sealed partial class WebService : IAsyncDisposable
             string full = Path.GetFullPath(Path.Combine(root, path!.Replace('/', Path.DirectorySeparatorChar)));
             if (!full.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
                 return NotFound("The client program has no such file.");
+            return Results.Stream(new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), "application/octet-stream");
+        });
+
+        // The game client files the server keeps in sync (owner 2026-11-26). The list is runtime\client-opendaoc\client-sync-files.txt;
+        // every path in it is relative to client-opendaoc. Read only, and a file is served only when the current list names it.
+        api.MapGet("/game-client-manifest", async () =>
+        {
+            string root = Path.Combine(_install.Runtime, GameClientManifest.RootFolderName);
+            string list = Path.Combine(root, GameClientManifest.ListFileName);
+            if (!File.Exists(list))
+                return Problem(StatusCodes.Status404NotFound, "no-game-client-update",
+                    "The game client update list is not installed (runtime\\client-opendaoc\\client-sync-files.txt).");
+            try
+            {
+                return Json(await Task.Run(() => GameClientManifest.Build(root, list)));
+            }
+            catch (InvalidDataException ex)
+            {
+                return Problem(StatusCodes.Status409Conflict, "game-client-list", ex.Message);
+            }
+            catch (IOException ex)
+            {
+                return Problem(StatusCodes.Status409Conflict, "game-client-files", ex.Message);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                return Problem(StatusCodes.Status409Conflict, "game-client-files", ex.Message);
+            }
+        });
+
+        api.MapGet("/game-client-file", (string? path) =>
+        {
+            string root = Path.Combine(_install.Runtime, GameClientManifest.RootFolderName);
+            string list = Path.Combine(root, GameClientManifest.ListFileName);
+            if (!File.Exists(list))
+                return Problem(StatusCodes.Status404NotFound, "no-game-client-update",
+                    "The game client update list is not installed (runtime\\client-opendaoc\\client-sync-files.txt).");
+            if (!ClientUpdate.IsSafeRelativePath(path))
+                return Problem(StatusCodes.Status400BadRequest, "bad-path", "The path must be relative, with '/', and stay inside client-opendaoc.");
+            if (!GameClientManifest.IsListed(root, list, path))
+                return NotFound("The game client update list does not contain that file.");
+            string fullRoot = Path.GetFullPath(root);
+            string full = Path.GetFullPath(Path.Combine(fullRoot, path!.Replace('/', Path.DirectorySeparatorChar)));
+            if (!full.StartsWith(fullRoot + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) || !File.Exists(full))
+                return NotFound("The game client has no such file.");
             return Results.Stream(new FileStream(full, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete), "application/octet-stream");
         });
 

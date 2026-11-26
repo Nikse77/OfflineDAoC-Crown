@@ -27,6 +27,7 @@
   <ItemGroup>
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameClientUpdate.cs" Link="Dashboard\GameClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />

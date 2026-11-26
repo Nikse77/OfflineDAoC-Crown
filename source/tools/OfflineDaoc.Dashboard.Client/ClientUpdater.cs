@@ -49,7 +49,7 @@ internal static class ClientUpdater
         string? parent = Path.GetDirectoryName(program);
         if (parent == null)
             return new UpdateResult(UpdateOutcome.Failed, "The program folder has no parent folder to keep the update in.");
-        string updateFolder = Path.Combine(parent, ClientUpdate.UpdateFolderName);
+        string updateFolder = UpdateFolder(program);
         string staging = Path.Combine(updateFolder, "staging");
         string backup = Path.Combine(updateFolder, "backup");
 
@@ -103,6 +103,14 @@ internal static class ClientUpdater
         {
             window?.Close();
         }
+    }
+
+    /// <summary>The <c>dashboard-update</c> folder beside the program, where staging, backups, the log and the game client version live.</summary>
+    internal static string UpdateFolder(string program)
+    {
+        string trimmed = program.TrimEnd('\\');
+        string? parent = Path.GetDirectoryName(trimmed);
+        return parent == null ? Path.Combine(trimmed, ClientUpdate.UpdateFolderName) : Path.Combine(parent, ClientUpdate.UpdateFolderName);
     }
 
     private static void TryDelete(string folder)

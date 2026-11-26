@@ -52,6 +52,24 @@ and a small script copies the new files once the program has exited and starts i
 - `--no-update` starts the program without looking for an update. `account.txt`, `server-address.txt` and the user's settings are never touched.
 - A client downloaded before this feature has no updater: download the zip once more, then it updates itself.
 
+### The game client files
+
+The same UPDATE also keeps the game client files listed on the server in
+`runtime\client-opendaoc\client-sync-files.txt` equal to the server's. The paths in the list are relative to
+`runtime\client-opendaoc` (for example `app/game.dll` and `tools/READ.ME`); comment lines start with `#`, Windows separators are accepted,
+and a directory entry (`tools/`) includes its files recursively. The list itself is never copied.
+
+- The base game client (about 5 GB) is still copied once; the updater only replaces the listed files. It cannot create a missing
+  `client-opendaoc`.
+- The check at start only reads the list and says in the window whether an update is needed ("Game client update available — press UPDATE").
+  Nothing is downloaded until UPDATE is pressed.
+- The game must be closed: while `connect.exe` or `game.exe` of this installation runs, UPDATE leaves the game client alone and says so.
+  The client-only program's own files still update.
+- Files removed from the server's list are left on the client, never deleted. Only the files in the list are compared.
+- The server PC's own client (server address `127.0.0.1`) does not update itself: the installation and the client patch tools update it.
+- A file whose hash does not match the server's stops the game client update and restores what was replaced. `game.dll` must be the
+  already patched file on the server; the client only verifies its hash, it never patches the DLL.
+
 ## A second account (a second player)
 
 - Accounts are created at the first login (`AutoAccountCreation` = True, and `allow_auto_account_creation`). A new `Account:` name in

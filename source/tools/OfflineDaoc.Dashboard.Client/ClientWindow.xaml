@@ -29,10 +29,11 @@
       <StackPanel>
         <TextBlock x:Name="ServerText" Text="SERVER NOT CHECKED" Foreground="{StaticResource Muted}" FontWeight="SemiBold" FontSize="12" />
         <TextBlock x:Name="GameText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" />
+        <TextBlock x:Name="GameClientText" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,4,0,0" TextWrapping="Wrap" />
       </StackPanel>
       <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
         <Button x:Name="UpdateButton" Content="UPDATE" Style="{StaticResource FlatButton}"
-                ToolTip="Check every file of this program against the server's, and bring back any that is missing or different." />
+                ToolTip="Check every file of this program and the game client files listed on the server. The game client must be closed." />
         <Button x:Name="CheckButton" Content="CHECK" Style="{StaticResource FlatButton}" Margin="8,0,0,0" />
       </StackPanel>
     </Grid>

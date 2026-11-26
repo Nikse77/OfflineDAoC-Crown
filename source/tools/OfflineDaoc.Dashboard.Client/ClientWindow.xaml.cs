@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using System.Net.Sockets;
 using System.Windows;
 
@@ -7,17 +6,20 @@ namespace OfflineDaoc.Dashboard.Desktop;
 /// <summary>
 /// Owner 2026-11-11: the dashboard in client mode (<c>--client</c>) for a computer that only plays. Server address, account
 /// and password, whether the server answers, whether the game client is already running, and ENTER REALM. It reads no
-/// database and no server file, and nothing in it refreshes by itself: the server is probed when CHECK or ENTER REALM is
-/// pressed, the game client when the window is activated.
+/// database and no server file: the server is probed when CHECK or ENTER REALM is pressed, the game client state and the game
+/// client update status when the window is activated and at start (the status check downloads nothing; UPDATE does).
 /// </summary>
 public partial class ClientWindow : Window
 {
     private const int GamePort = 10300;
     private const int ProbeTimeoutMilliseconds = 3000;
+    private const int GameClientCheckMilliseconds = 10_000;
 
     private readonly Install _install;
     private readonly ClientLauncher _client;
     private bool _busy;
+    private bool _gameClientCheckBusy;
+    private long _nextGameClientCheck;
 
     internal ClientWindow(Install install)
     {
@@ -34,7 +36,12 @@ public partial class ClientWindow : Window
         CheckButton.Click += async (_, _) => await CheckServerAsync();
         UpdateButton.Click += async (_, _) => await UpdateAsync();
         EnterButton.Click += async (_, _) => await EnterRealmAsync();
-        Activated += (_, _) => ShowGameState();
+        Activated += async (_, _) =>
+        {
+            ShowGameState();
+            await RefreshGameClientStatusAsync();
+        };
+        Loaded += async (_, _) => await RefreshGameClientStatusAsync(force: true);
         ShowGameState();
     }
 
@@ -69,8 +76,8 @@ public partial class ClientWindow : Window
     }
 
     /// <summary>
-    /// UPDATE (owner 2026-11-24): checks the hash of every file of this program against the server's and fetches what is missing or different,
-    /// whatever the version. When something was fetched the program restarts by itself; otherwise the answer is shown here.
+    /// UPDATE (owner 2026-11-24, extended 2026-11-26): first the game client files listed by the server (the game must be closed), then this
+    /// program's own files. The game client update does not restart anything; this program restarts only when its own files changed.
     /// </summary>
     private async Task UpdateAsync()
     {
@@ -82,6 +89,7 @@ public partial class ClientWindow : Window
         bool restarting = false;
         try
         {
+            GameClientCheckResult game = await GameClientUpdater.UpdateAsync(_install);
             UpdateResult result = await ClientUpdater.RunAsync(_install, verifyAll: true);
             if (result.Outcome == UpdateOutcome.Restarting)
             {
@@ -90,13 +98,72 @@ public partial class ClientWindow : Window
                 return;
             }
 
-            NoticeText.Foreground = (System.Windows.Media.Brush)FindResource(result.Outcome == UpdateOutcome.UpToDate ? "Ok" : "Bad");
-            NoticeText.Text = result.Message;
+            if (result.Outcome != UpdateOutcome.UpToDate)
+            {
+                NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+                NoticeText.Text = result.Message;
+            }
+            else if (game.Status is GameClientStatus.GameRunning or GameClientStatus.Failed)
+            {
+                NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+                NoticeText.Text = game.Message;
+            }
+            else if (game.Changed)
+            {
+                NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Ok");
+                NoticeText.Text = game.Message;
+            }
+            else
+            {
+                NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Ok");
+                NoticeText.Text = result.Message;
+            }
         }
         finally
         {
             _busy = false;
-            if (!restarting) EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+            if (!restarting)
+            {
+                EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+                await RefreshGameClientStatusAsync(force: true);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Owner 2026-11-26: the status line under the game state. It only checks (it downloads nothing): when the server's list version or a
+    /// listed file differs, it says that UPDATE is needed.
+    /// </summary>
+    private async Task RefreshGameClientStatusAsync(bool force = false)
+    {
+        if (_gameClientCheckBusy || _busy) return;
+        long now = Environment.TickCount64;
+        if (!force && now < _nextGameClientCheck) return;
+        _nextGameClientCheck = now + GameClientCheckMilliseconds;
+        _gameClientCheckBusy = true;
+        GameClientText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+        GameClientText.Text = "Game client: checking…";
+        try
+        {
+            GameClientCheckResult result = await GameClientUpdater.CheckAsync(_install);
+            GameClientText.Text = result.Message;
+            GameClientText.Foreground = (System.Windows.Media.Brush)FindResource(result.Status switch
+            {
+                GameClientStatus.UpdateAvailable => "Gold",
+                GameClientStatus.GameRunning => "Bad",
+                GameClientStatus.NoGameClient => "Bad",
+                GameClientStatus.Failed => "Bad",
+                _ => "Muted",
+            });
+        }
+        catch (Exception)
+        {
+            GameClientText.Text = "Game client: check failed.";
+            GameClientText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+        }
+        finally
+        {
+            _gameClientCheckBusy = false;
         }
     }
 
@@ -152,25 +219,5 @@ public partial class ClientWindow : Window
         GameText.Text = GameIsRunning() ? "GAME RUNNING" : _client.ClassicAvailable ? "Game not running" : "Game client not found in this installation";
 
     /// <summary>The bootstrap (connect.exe) or the game process of this installation's client folder.</summary>
-    private bool GameIsRunning()
-    {
-        string directory = _client.ClassicDirectory.TrimEnd('\\') + "\\";
-        foreach (string name in new[] { "connect", "game" })
-        {
-            foreach (Process process in Process.GetProcessesByName(name))
-            {
-                using (process)
-                {
-                    try
-                    {
-                        string? path = process.MainModule?.FileName;
-                        if (path != null && path.StartsWith(directory, StringComparison.OrdinalIgnoreCase)) return true;
-                    }
-                    catch (Exception) { /* a process we may not inspect is not ours */ }
-                }
-            }
-        }
-
-        return false;
-    }
+    private bool GameIsRunning() => GameClientUpdater.IsGameRunning(_client.ClassicDirectory);
 }
