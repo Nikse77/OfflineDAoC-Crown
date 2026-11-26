@@ -4,6 +4,7 @@ using System.Numerics;
 using DOL.AI.Brain;
 using DOL.Database;
 using DOL.GS.Keeps;
+using DOL.GS.Scripts;
 
 namespace DOL.GS
 {
@@ -20,6 +21,11 @@ namespace DOL.GS
         // Teleporter trips into a battleground have no walking alternative.
         private const double BattlegroundNoWalkSeconds = 3600;
         private const int BattlegroundExitRadius = 400;
+        // Owner 2026-11-26: keep the teleporter already chosen unless another stands at least this much closer. Two
+        // LiveTeleporters named Master Visur were 89 units apart in distance and pulled battleground bots back and forth
+        // between their stand-offs for 45 minutes (BG_PORTER_TRIP).
+        private const float BattlegroundPorterSwitchMargin = 5_000f;
+        private GameNPC _battlegroundPorter;
         private long _nextBattlegroundRoamTick;
         private Vector3? _battlegroundRoamPoint;
 
@@ -558,11 +564,15 @@ namespace DOL.GS
         private bool TravelToBattleground(GameBot bot, BattlegroundBrackets.Bracket bracket, Vector3 goal)
         {
             if (BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID))
+            {
+                _battlegroundPorter = null;
                 return LeaveBattleground(bot);
+            }
             if (!BattlegroundBrackets.Allows(bracket, bot.Level)) return false;
             if (TryTownTeleport(bot, bracket.RegionId, goal, BattlegroundNoWalkSeconds)) return true;
 
-            GameNPC porter = NearestRealmTeleporter(bot);
+            GameNPC porter = NearestRealmTeleporter(bot, _battlegroundPorter);
+            _battlegroundPorter = porter;
             if (porter == null)
             {
                 AutonomousObjectiveAssignments.EndBattlegroundTour(bot, "No realm teleporter could be reached for the battlegrounds");
@@ -605,18 +615,34 @@ namespace DOL.GS
                      $"orderIn={Math.Max(0, _nextMoveOrderTick - now)} stallReplans={_routeStallReplans} activity=\"{bot.PersistentRecord?.Activity}\" {mover}");
         }
 
-        /// <summary>The bot's own-realm teleporter: one in this region first, otherwise one in the realm's capital.</summary>
-        private static GameNPC NearestRealmTeleporter(GameBot bot)
+        /// <summary>The bot's own-realm teleporter: one in this region first, otherwise one in the realm's capital.
+        /// A porter already chosen is kept unless another stands at least
+        /// <see cref="BattlegroundPorterSwitchMargin"/> units closer.</summary>
+        private static GameNPC NearestRealmTeleporter(GameBot bot, GameNPC current)
         {
             GameNPC local = AutonomousTownTeleporters.Porters(bot.CurrentRegion)
                 .Where(porter => porter.Realm == bot.Realm)
                 .OrderBy(porter => Vector2.DistanceSquared(new(bot.X, bot.Y), new(porter.X, porter.Y)))
                 .FirstOrDefault();
-            if (local != null) return local;
+            if (local != null)
+            {
+                if (current is LiveTeleporter && current.ObjectState == GameObject.eObjectState.Active &&
+                    current.Realm == bot.Realm && current.CurrentRegionID == bot.CurrentRegionID &&
+                    KeepsChosenPorter(Vector2.Distance(new(bot.X, bot.Y), new(current.X, current.Y)),
+                        Vector2.Distance(new(bot.X, bot.Y), new(local.X, local.Y))))
+                    return current;
+                return local;
+            }
             ushort capital = bot.Realm switch { eRealm.Albion => 10, eRealm.Midgard => 101, eRealm.Hibernia => 201, _ => (ushort)0 };
             return capital == 0 ? null : AutonomousTownTeleporters.Porters(WorldMgr.GetRegion(capital))
                 .FirstOrDefault(porter => porter.Realm == bot.Realm);
         }
+
+        /// <summary>Owner 2026-11-26: a chosen teleporter is kept unless another is at least
+        /// <see cref="BattlegroundPorterSwitchMargin"/> units closer. Re-picking the nearest each turn made two almost
+        /// equidistant Master Visurs pull a battleground bot back and forth between their stand-offs.</summary>
+        public static bool KeepsChosenPorter(float chosenDistance, float candidateDistance) =>
+            chosenDistance < candidateDistance + BattlegroundPorterSwitchMargin;
 
         /// <summary>
         /// The players' way out: walk back to the realm's portal-keep arrival point and take the exit to the
