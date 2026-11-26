@@ -174,8 +174,9 @@ public sealed partial class AutonomousWorldBotController
         bool postKnown = TryRecallMusterPost(postKey, now, out var knownPost);
 
         GameBot leader = _groupDirective?.Leader;
-        bool follower = leader != null && leader != bot && leader.IsAlive && leader.CurrentRegionID == bot.CurrentRegionID &&
-                        bot.CurrentRegionID == home.RegionId;
+        // Owner 2026-11-26: every member of a dynamic party follows its living leader to the muster, also when the two are still in
+        // different regions. Only the leader takes the group post on its own; the member's attendance is reported when it is there.
+        bool follower = _groupDirective?.IsDynamic == true && leader != null && leader != bot && leader.IsAlive;
         if (follower)
         {
             Vector3 groupPost = postKnown ? knownPost.Post ?? home.Position : home.Position;
@@ -201,6 +202,11 @@ public sealed partial class AutonomousWorldBotController
             return true;
         }
 
+        // Owner 2026-11-26: the group leader holds for its members on the way to the muster with the same 600/300 rule as every
+        // group travel; the members follow it instead of arriving one by one.
+        if (_groupDirective?.IsDynamic == true && _groupDirective.Leader == bot &&
+            HoldForOwnGroup(bot, home.Name, order.TargetId, eAutonomousObjectiveKind.RvR, "the realm muster"))
+            return true;
         // Owner 2026-11-09: a muster post costs 0.5-1.7 s to prove, and a delay of up to a minute is fine: one post is resolved per
         // second across the server; until its turn the bot walks to the keep and is not counted.
         bool postDeferred = false;
@@ -317,6 +323,12 @@ public sealed partial class AutonomousWorldBotController
             .FirstOrDefault(candidate => $"rvr-keep-{candidate.KeepID}" == order.TargetId);
         if (keep == null) return true;
         if (bot.Realm == order.Attacker && TryMarchWithArmy(bot, keep, order.TargetId)) return true;
+        // Owner 2026-11-26: while a defending or third-realm party is still meeting up (a new objective, a frontier change, a
+        // replacement leader), its members follow the leader; they never plan the keep route alone.
+        if (bot.Realm != order.Attacker && _groupDirective?.IsDynamic == true &&
+            _groupDirective.Leader is { IsAlive: true } assemblingLeader && assemblingLeader != bot &&
+            (AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot)))
+            return FollowDynamicGroupLeader(bot, _groupDirective);
         // Owner 2026-11-25: defense and the third realm have no march leader; their group leader is the head. The keep approach
         // passes through the single group-travel helper, which holds the leader and makes the members follow.
         if (bot.Realm != order.Attacker && _rvrDestination != null &&
@@ -326,9 +338,10 @@ public sealed partial class AutonomousWorldBotController
         if (bot.CurrentRegionID == keep.Region &&
             Vector2.DistanceSquared(new(bot.X,bot.Y),new(keep.X,keep.Y)) > 11_500 * 11_500)
         {
-            // Owner 2026-11-25: an attacker's follower follows its group leader; the leader owns the keep road.
-            if (bot.Realm == order.Attacker && _groupDirective?.IsDynamic == true && _groupDirective.Leader != bot &&
-                TryRvrGroupTravel(bot, _rvrDestination)) return true;
+            // Owner 2026-11-26: any follower of a dynamic party (attacker, defender or third realm) follows its group leader; only
+            // the leader, or a solo responder, owns the direct keep road.
+            if (_groupDirective?.IsDynamic == true && _groupDirective.Leader is { IsAlive: true } distantLeader && distantLeader != bot)
+                return FollowDynamicGroupLeader(bot, _groupDirective);
             FollowKeepTravel(bot, _rvrDestination);
             return true;
         }
@@ -375,9 +388,10 @@ public sealed partial class AutonomousWorldBotController
             // Run 19: 27 of 64 Hibernian attackers stood still at Odin's Gate, beside the marching column on the same
             // navmesh, because the full corridor check to a post 10-11k away failed. Keep closing in on the keep's
             // retained route (as distant responders do) and retry the post every 15 s; never stand idle.
-            // Owner 2026-11-25: an attacker's follower follows its group leader here; only the leader walks the keep road.
-            if (bot.Realm == order.Attacker && _groupDirective?.IsDynamic == true && _groupDirective.Leader != bot &&
-                TryRvrGroupTravel(bot, _rvrDestination)) return true;
+            // Owner 2026-11-26: any follower of a dynamic party follows its group leader here; only the leader, or a solo
+            // responder, walks the keep road.
+            if (_groupDirective?.IsDynamic == true && _groupDirective.Leader is { IsAlive: true } noPostLeader && noPostLeader != bot)
+                return FollowDynamicGroupLeader(bot, _groupDirective);
             FollowKeepTravel(bot, _rvrDestination);
             SetRvrStatus(bot, "Closing on the rally", keep.Name,
                 "No validated rally post yet; walking the keep route and retrying (not counted as present)");
@@ -410,6 +424,12 @@ public sealed partial class AutonomousWorldBotController
         }
 
         var destination = _rvrDestination with { X = (int)post.X, Y = (int)post.Y, Z = (int)post.Z };
+        // Owner 2026-11-26: a defending or third-realm follower still meeting up, or still behind its leader, follows it; the
+        // final post is the only point where the party spreads out.
+        if (bot.Realm != order.Attacker && _groupDirective?.IsDynamic == true &&
+            _groupDirective.Leader is { IsAlive: true } postLeader && postLeader != bot &&
+            (AutonomousBotGroupCoordinator.IsAssembling(bot) || bot.GetDistanceTo(postLeader) > AutonomousGroupPace.CompactTrailRadius))
+            return FollowDynamicGroupLeader(bot, _groupDirective);
         if (bot.CurrentRegionID != keep.Region)
             TravelRvrObjective(bot, destination);
         else if (bot.Realm == order.Defender)

@@ -163,8 +163,10 @@ public static partial class AutonomousBotGroupCoordinator
         public string ArrivalLoggedCampId { get; set; } = string.Empty;
         public Dictionary<string, long> RejectedDungeonCamps { get; } = new(StringComparer.Ordinal);
         public int WipePenalty { get; set; }
-        /// <summary>The RvR regroup was moved to the leader's border keep (the leader fell and released); once per regroup.</summary>
+        /// <summary>The RvR regroup is at a border keep (a finished event, or the leader fell and released); once per regroup.</summary>
         public bool RegroupAtKeep { get; set; }
+        /// <summary>Owner 2026-11-26: a finished RvR event sends the whole party back to the border keep of its region before a new objective.</summary>
+        public bool ReturnToBorderKeep { get; set; }
         /// <summary>Diagnostics: the RvR party is in a fight that RVR_PARTY_FIGHT has announced, and since when.</summary>
         public long FightSinceTick { get; set; }
         public long? NoCampSinceTick { get; set; }
@@ -820,6 +822,16 @@ public static partial class AutonomousBotGroupCoordinator
             return TryGetSession(bot.Group, out Session session) && session.Recovery.IsRegrouping;
     }
 
+    /// <summary>Owner 2026-11-26: a finished RvR event keeps the party at its border keep until every member is there; no new event
+    /// may recruit it before that regroup is complete.</summary>
+    public static bool IsReturningToBorderKeep(GameBot bot)
+    {
+        if (bot?.Group == null)
+            return false;
+        lock (Sync)
+            return TryGetSession(bot.Group, out Session session) && session.ReturnToBorderKeep;
+    }
+
     public static bool IsInitialMeetup(GameBot bot)
     {
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.IsPlayerLedGroup || bot.Group == null)
@@ -1212,18 +1224,21 @@ public static partial class AutonomousBotGroupCoordinator
     }
 
     /// <summary>
-    /// A regroup that was open when the party joined a siege is still open when it leaves it (siege over, or the party wiped):
-    /// with the phase at "Choosing group target" nobody walks to its point any more. The regroup resumes where the leader is; the
-    /// comrades who wait at the border keep are fetched afterwards by the leader (ChooseRvrDestination), who then goes on from there.
+    /// Owner 2026-11-26: a finished RvR event (or a wiped force) returns the whole party to the border keep of its region before
+    /// a new objective, even when nobody died. The released wait at the gate; the leader is the anchor and the members follow it.
     /// </summary>
     private static void ResumeRegroupAfterSiege(Session session, GameBot[] members, string why)
     {
-        if (session.ObjectiveKind != eAutonomousObjectiveKind.RvR || !session.Recovery.IsRegrouping || members.Length == 0)
+        if (session.ObjectiveKind != eAutonomousObjectiveKind.RvR || members.Length == 0)
             return;
+        // Owner 2026-11-26: the return-to-border-keep regroup is started even when the event caused no casualty.
+        session.Recovery.BeginReturn();
         session.Phase = "Regrouping";
         session.LeaderReadyForAssembly = false;
         session.RecoveryRendezvousChosen = false;
         session.RegroupAtKeep = false;
+        // Owner 2026-11-26: a finished event returns the party to the border keep of the event region, even when no one died.
+        session.ReturnToBorderKeep = true;
         session.TeleportedToRendezvous.Clear();
         session.HeldUnreachableMembers.Clear();
         session.UnreachableSince.Clear();
@@ -2684,16 +2699,29 @@ public static partial class AutonomousBotGroupCoordinator
             }
             // Owner 2026-11-02: "...tranne quelli che hanno fatto release", which wait at their keep until the leader
             // comes within reach; a party of two that loses one still waits for it, as it always did.
-            AutonomousGroupRecoveryState.Member[] present = AutonomousGroupRecoveryState.SettleSet(RecoveryMembers(session, members, true),
-                session.ObjectiveKind == eAutonomousObjectiveKind.RvR, out int settleMinimum);
+            // Owner 2026-11-26: after an event the party is completely reunited at the border keep before a new objective:
+            // every member must be there, including the released that are already waiting at the gate.
+            AutonomousGroupRecoveryState.Member[] present;
+            int settleMinimum;
+            if (session.ReturnToBorderKeep)
+            {
+                present = RecoveryMembers(session, members, true);
+                settleMinimum = members.Length;
+            }
+            else
+            {
+                present = AutonomousGroupRecoveryState.SettleSet(RecoveryMembers(session, members, true),
+                    session.ObjectiveKind == eAutonomousObjectiveKind.RvR, out settleMinimum);
+            }
             // Owner 2026-11-12: the regroup is not over while a member at the muster still has buffs to cast (45 s at most).
             bool membersAtMuster = session.LeaderReadyForAssembly && members.All(member => AtRendezvous(session, member));
             if (!membersAtMuster) session.BuffHoldSince = 0;
             if (session.LeaderReadyForAssembly &&
                 !(membersAtMuster && BuffHoldActive(session, members, "regroup")) &&
-                session.Recovery.TryComplete(present, GameLoop.GameLoopTime, settleMinimum))
+                session.Recovery.TryComplete(present, GameLoop.GameLoopTime, settleMinimum, session.ReturnToBorderKeep))
             {
                 session.BuffHoldSince = 0;
+                session.ReturnToBorderKeep = false;
                 session.Phase = "Choosing group target";
                 session.Recovery.AcceptWaiting(RecoveryMembers(session, members, false));
                 Log.Info($"AUTONOMOUS_GROUP_REGROUP_READY group={session.Id} size={members.Length} " +
@@ -3608,25 +3636,79 @@ public static partial class AutonomousBotGroupCoordinator
         return area == null || main == null || area == main;
     }
 
+    /// <summary>Owner 2026-11-26: the border keep of the region the anchor is in (its own portal keep in a frontier), at the gate front.</summary>
+    private static bool TrySetBorderKeepRendezvous(Session session, GameBot anchor)
+    {
+        if (anchor == null)
+            return false;
+        Vector3 point;
+        ushort region;
+        string name;
+        // A frontier release point is exactly the realm's border keep (its portal keep) in that frontier; use it even when
+        // the group stands inside a keep or a zone the frontier-zone list does not know.
+        if (AutonomousFrontierRelease.TryPoint(anchor.Realm, anchor.CurrentRegionID, out region, out Point3D frontierGate))
+        {
+            point = new(frontierGate.X, frontierGate.Y, frontierGate.Z);
+            name = AutonomousFrontierTransport.Destination(anchor.Realm, region)?.Location.Name ?? "its border keep";
+        }
+        else if (AutonomousRvrStaging.TryGetBorderKeepHere(anchor, out var keep))
+        {
+            region = keep.RegionId;
+            point = keep.Position;
+            name = keep.Name;
+            if (AutonomousFrontierRelease.TryGateFront(anchor.Realm, region, out Point3D keepGate))
+                point = new(keepGate.X, keepGate.Y, keepGate.Z);
+        }
+        else
+            return false;
+        session.Rendezvous = point;
+        session.RendezvousRegion = region;
+        session.RendezvousName = name;
+        session.RegroupAtKeep = true;
+        Log.Info($"RVR_RETURN_TO_BORDER_KEEP group={session.Id} keep=\"{name}\" region={region} " +
+                 $"at={(int)point.X},{(int)point.Y},{(int)point.Z}");
+        return true;
+    }
+
     private static void ChooseRecoveryRendezvous(Session session, eRealm realm)
     {
         if (session.RecoveryRendezvousChosen) return;
         session.RecoveryRendezvousChosen = true;
-        // RvR regrouping returns to the last rendezvous the party actually assembled at - a validated safe point, never a
-        // random town or bind.
+        // RvR regrouping normally returns to the leader, a validated safe point, never a random town or bind. The
+        // exception is the end of an event: ReturnToBorderKeep sends the whole party to the border keep of its region
+        // before a new objective, even when nobody died.
         if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR)
         {
             // Owner 2026-11-02: "per i membri di un gruppo il punto di raduno è sempre il leader"; "il leader
             // sceglie dove andare dopo che tutti i suoi membri sono in formazione (tranne quelli che hanno fatto
             // release)"; "ovviamente se qualcuno ha fatto release il leader lo va a prendere ... con tutto il gruppo
-            // rimasto al seguito". So the regroup converges on the leader's own position - never on a keep and never
-            // on the last meeting point, which is what sent a party that had just raised its casualties marching forty
-            // thousand units to a teleporter pad while six members stood still. A casualty that really released is
-            // fetched afterwards, by the leader, with the party behind it (ChooseRvrDestination).
+            // rimasto al seguito". So a casualty regroup converges on the leader's own position - never on a random
+            // keep or the last meeting point, which is what sent a party that had just raised its casualties marching
+            // forty thousand units to a teleporter pad while six members stood still. A casualty that really released
+            // is fetched afterwards, by the leader, with the party behind it (ChooseRvrDestination).
             GameBot[] roster = BotMembers(session.Group);
-            GameBot regroupLeader = ChooseLeader(session, roster);
+            GameBot regroupLeader = ChooseLeader(session, roster) ?? roster.FirstOrDefault();
+            void BuildSlots()
+            {
+                if (TryBuildRendezvousSlots(session, roster, out string failedMember, out string failureReason))
+                    return;
+                session.RendezvousSlots.Clear();
+                // 2026-11-19: 51 failures in 3 hours, a different member each time: the reason says which check refused the slot.
+                if (DiagnosticLog.Allow($"rendezvous-slots:{session.Id}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
+                    Log.Info($"AUTONOMOUS_GROUP_RENDEZVOUS_SLOTS_FAILED group={session.Id} region={session.RendezvousRegion} " +
+                             $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
+                             $"reason=\"{failureReason}\" members={roster.Length}; the old slots are dropped" +
+                             LogRateLimiter.SuppressedSuffix(suppressed));
+            }
             if (regroupLeader != null)
             {
+                // Owner 2026-11-26: a finished RvR event returns the whole party to the border keep of its region, even when
+                // nobody died. The leader is the anchor; the members follow it there and the released wait at the gate.
+                if (session.ReturnToBorderKeep && TrySetBorderKeepRendezvous(session, regroupLeader))
+                {
+                    BuildSlots();
+                    return;
+                }
                 session.Rendezvous = new Vector3(regroupLeader.X, regroupLeader.Y, regroupLeader.Z);
                 session.RendezvousRegion = regroupLeader.CurrentRegionID;
                 session.RendezvousName = $"its leader {regroupLeader.Name}";
@@ -3648,16 +3730,7 @@ public static partial class AutonomousBotGroupCoordinator
                 // 2026-11-19 log: a regroup point whose slots could not be built left the slots of the earlier meeting in place, and the leader
                 // walked toward them (hibernia-f14609-090 stood 4.5 hours between the two points, albion-f14609-214 for 1.5). The old slots
                 // belong to another place: without them each member takes the formation point around the new one.
-                if (!TryBuildRendezvousSlots(session, roster, out string failedMember, out string failureReason))
-                {
-                    session.RendezvousSlots.Clear();
-                    // 2026-11-19: 51 failures in 3 hours, a different member each time: the reason says which check refused the slot.
-                    if (DiagnosticLog.Allow($"rendezvous-slots:{session.Id}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
-                        Log.Info($"AUTONOMOUS_GROUP_RENDEZVOUS_SLOTS_FAILED group={session.Id} region={session.RendezvousRegion} " +
-                                 $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
-                                 $"reason=\"{failureReason}\" members={roster.Length}; the old slots are dropped" +
-                                 LogRateLimiter.SuppressedSuffix(suppressed));
-                }
+                BuildSlots();
                 return;
             }
             return;

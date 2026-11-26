@@ -26,6 +26,13 @@ namespace DOL.GS
         // 111 regroups in fourteen minutes because one comrade waited at the portal, and the leader never got to go for it).
         private readonly HashSet<long> _waiting = new();
 
+        /// <summary>Owner 2026-11-26: the group returns to its border keep at the end of an RvR event even when nobody died.</summary>
+        public void BeginReturn()
+        {
+            IsRegrouping = true;
+            _readySince = null;
+        }
+
         /// <summary>Remembers the living members that wait at their keep as the regroup completes without them.</summary>
         public void AcceptWaiting(IEnumerable<Member> members)
         {
@@ -91,10 +98,11 @@ namespace DOL.GS
             return all;
         }
 
-        public bool TryComplete(Member[] members, long now, int minimum = 2)
+        public bool TryComplete(Member[] members, long now, int minimum = 2, bool acceptReturningAtRendezvous = false)
         {
             if (!IsRegrouping) return false;
-            bool ready = members.Length >= minimum && members.All(member => member.Alive && !member.Returning &&
+            bool ready = members.Length >= minimum && members.All(member => member.Alive &&
+                (!member.Returning || acceptReturningAtRendezvous) &&
                 !member.Riding && member.AtRendezvous && !member.Busy && member.ResourcesReady);
             if (!ready) { _readySince = null; return false; }
             _readySince ??= now;

@@ -2674,6 +2674,11 @@ namespace DOL.GS
                 }
                 else if (TryRvrGroupTravel(bot, _rvrDestination)) return true;
             }
+            // Owner 2026-11-26: a party still meeting up (new objective, frontier change, replacement leader) keeps its members
+            // behind the leader. The keep/post fallback below is for the leader or for a party already assembled.
+            if (dynamicWarband && _groupDirective.Leader != bot && _groupDirective.Leader != null &&
+                (AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot)))
+                return FollowDynamicGroupLeader(bot, _groupDirective);
 
             Vector3 destination = new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
             Zone keepZone = bot.CurrentRegion?.GetZone(_rvrDestination.X, _rvrDestination.Y);

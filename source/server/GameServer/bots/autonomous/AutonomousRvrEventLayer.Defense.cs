@@ -260,6 +260,11 @@ namespace DOL.GS
                 .GroupBy(AutonomousBotGroupCoordinator.RvrForceId)
                 .Select(g => new ResponseForce(new Force(g.Key, g.First().Realm, g.First().Group?.MemberCount ?? g.Count(), 50, 0,
                     MemberIds: g.Select(b => b.DatabaseID).ToArray()), g.ToArray())).ToArray();
+            // Resolve the coordinator state before the event lock: the coordinator consults event state while holding its own lock.
+            var returningToBorderKeep = forces
+                .Where(force => force.Members.Any(b => AutonomousBotGroupCoordinator.IsReturningToBorderKeep(b)))
+                .Select(force => force.Force.GroupId)
+                .ToHashSet(StringComparer.Ordinal);
             lock (Sync)
             {
                 foreach (var candidate in forces)
@@ -288,6 +293,7 @@ namespace DOL.GS
                         // Keep a deterministic 30% reserve of whole warbands;
                         // incidental nearby combat remains handled by normal AI.
                         if (ResponseReserve(candidate.Members.Min(b => b.DatabaseID))) continue;
+                        if (returningToBorderKeep.Contains(force.GroupId)) continue;
                         if (candidate.Members.Any(b => b.InCombat || b.IsAttacking || b.IsStunned || b.IsMezzed ||
                             (b.Brain as BotBrain)?.HasAggro == true || GameRelic.IsPlayerCarryingRelic(b))) continue;
                         // Missing/dead members may catch up. Only mixed-level,

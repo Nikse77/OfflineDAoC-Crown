@@ -32,6 +32,44 @@ public sealed class UT_AutonomousGroupRecoveryState
     }
 
     [Test]
+    public void AFinishedEventStartsAReturnEvenWhenNobodyDied()
+    {
+        var recovery = new AutonomousGroupRecoveryState();
+        Member[] members = Ready();
+
+        Assert.That(recovery.Observe(members, true), Is.False, "no casualty");
+        recovery.BeginReturn();
+        Assert.That(recovery.IsRegrouping, Is.True);
+        Assert.That(recovery.TryComplete(members, 0), Is.False);
+        Assert.That(recovery.TryComplete(members, AutonomousGroupRecoveryState.ReadySettleMilliseconds), Is.True);
+    }
+
+    [Test]
+    public void AnEventReturnWaitsForEveryMemberAtTheBorderKeep()
+    {
+        var recovery = new AutonomousGroupRecoveryState();
+        Member[] members = [new(1, 0, true), new(2, 0, true, Returning: true), new(3, 0, true)];
+
+        recovery.BeginReturn();
+        Assert.That(recovery.TryComplete(members, 0, members.Length, acceptReturningAtRendezvous: true), Is.False);
+        Assert.That(recovery.TryComplete(members, AutonomousGroupRecoveryState.ReadySettleMilliseconds,
+            members.Length, acceptReturningAtRendezvous: true), Is.True);
+        Assert.That(recovery.TryComplete(members, AutonomousGroupRecoveryState.ReadySettleMilliseconds), Is.False,
+            "the return already completed");
+    }
+
+    [Test]
+    public void AnEventReturnDoesNotAcceptAReplacementOrAbsentMember()
+    {
+        var recovery = new AutonomousGroupRecoveryState();
+        Member[] present = [new(1, 0, true), new(2, 0, true)];
+
+        recovery.BeginReturn();
+        Assert.That(recovery.TryComplete(present, 0, 3, acceptReturningAtRendezvous: true), Is.False,
+            "one member is missing");
+    }
+
+    [Test]
     public void AGroupIsWipedWhenEveryMemberIsDeadOrWaitingAtItsKeep()
     {
         Assert.That(AutonomousGroupRecoveryState.IsWiped([new(1, 1, false), new(2, 1, true, Returning: true), new(3, 1, false)]), Is.True);
