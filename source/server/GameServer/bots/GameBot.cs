@@ -1498,7 +1498,12 @@ namespace DOL.GS
         {
             if (!IsAutonomousWorldBot || IsTemporaryGroupHelper || IsPlayerLedGroup || !IsAlive)
                 return;
-            if (!WaitingAtFrontierKeep)
+            // A released casualty is not turned into a newcomer by a later call: it keeps its release wait.
+            if (BattlegroundWaitFromRelease && !fromRelease)
+                return;
+            // A new wait starts now; an existing wait keeps its original tick. A frontier wait with no battleground
+            // tick is adopted instead of leaving the newcomer unable to start its thirty-second entry wait.
+            if (!WaitingAtFrontierKeep || BattlegroundWaitSinceTick == 0)
                 BattlegroundWaitSinceTick = GameLoop.GameLoopTime;
             WaitingAtFrontierKeep = true;
             BattlegroundWaitFromRelease = fromRelease;

@@ -43,6 +43,9 @@ namespace DOL.GS
                 return TravelToBattleground(bot, bracket, new(entry.X, entry.Y, entry.Z));
             }
 
+            // Owner 2026-11-27: the thirty-second entry wait starts here, before the rest at the portal keep.
+            AutonomousBattlegroundSquads.BeginEntryWait(bot);
+
             if (RestAtBattlegroundPortal(bot, bracket))
                 return true;
 
@@ -283,10 +286,15 @@ namespace DOL.GS
 
             bool mustering = AutonomousBattlegroundSquads.IsMustering(bot);
             bool fetching = AutonomousBattlegroundSquads.IsFetching(bot);
-            // A released leader is not fetched by anyone: once it is back at the portal keep its own wait ends and it
-            // leads the rest again. The members that released with it wait like any other casualty and are fetched.
-            if (leader == bot && atPortal && bot.WaitingAtFrontierKeep && bot.BattlegroundWaitFromRelease)
-                bot.CompleteBattlegroundPickup("leader-resumes");
+            // Owner 2026-11-27: a leader is not fetched by anyone. A newcomer wait ends as soon as it takes the
+            // lead; a released leader keeps its wait until it is back at the portal keep and rested.
+            if (leader == bot && bot.WaitingAtFrontierKeep)
+            {
+                if (!bot.BattlegroundWaitFromRelease)
+                    bot.CompleteBattlegroundPickup("leader");
+                else if (atPortal)
+                    bot.CompleteBattlegroundPickup("leader-resumes");
+            }
             bool needsFetch = leader == bot && AutonomousBattlegroundSquads.NeedsFetch(bot);
             bool anyWaiting = AutonomousBattlegroundSquads.AnyWaiting(bot.Group);
             if (!mustering && !fetching && !needsFetch && !anyWaiting)

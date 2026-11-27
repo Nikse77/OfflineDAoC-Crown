@@ -109,6 +109,19 @@ public static class AutonomousBattlegroundSquads
     public static bool EntryWaitElapsed(GameBot bot, long now) =>
         bot != null && EntryWaitElapsed(bot.BattlegroundWaitSinceTick, bot.BattlegroundWaitFromRelease, now);
 
+    /// <summary>Owner 2026-11-27: the thirty-second entry wait starts as soon as a free newcomer is inside its
+    /// battleground, before it rests at the portal keep. The portal logic still walks it there.</summary>
+    public static void BeginEntryWait(GameBot bot)
+    {
+        if (bot == null || bot.Group != null || bot.BattlegroundWaitFromRelease || bot.IsReturningAfterRelease ||
+            bot.IsOnStableMasterRoute || bot.CharacterClass == null ||
+            AutonomousRvrFormation.IsSoloStealth((eCharacterClass)bot.CharacterClass.ID))
+            return;
+        if (bot.WaitingAtFrontierKeep && bot.BattlegroundWaitSinceTick > 0)
+            return;
+        bot.BeginBattlegroundWait("Waiting at the portal keep for a battleground party");
+    }
+
     /// <summary>Owner 2026-11-27: whether the party still has the RvR place the candidate fills. A full party
     /// and a party whose places are covered refuse the candidate.</summary>
     public static bool CanJoin(GameBot candidate, Group group)
@@ -133,10 +146,14 @@ public static class AutonomousBattlegroundSquads
         GameBot[] members = Members(leader.Group);
         GameBot[] ready = members
             .Where(member => member.IsAlive && !member.IsReturningAfterRelease &&
-                !member.WaitingAtFrontierKeep && !member.IsOnStableMasterRoute)
+                !member.WaitingAtFrontierKeep && !member.IsOnStableMasterRoute &&
+                member.CurrentRegionID == leader.CurrentRegionID)
             .ToArray();
         if (ready.Length == 0 || !ready.Contains(leader))
+        {
+            ResetReady(squad);
             return false;
+        }
         if (AutonomousBotGroupCoordinator.AnyoneFighting(ready))
         {
             ResetReady(squad);
@@ -167,7 +184,10 @@ public static class AutonomousBattlegroundSquads
     public static void NoteCombat(Group group)
     {
         if (group != null && Squads.TryGetValue(group, out Squad squad))
+        {
             squad.HadCombat = true;
+            ResetReady(squad);
+        }
     }
 
     /// <summary>Owner 2026-11-27: after a fight the leader holds the party around itself until
@@ -180,6 +200,7 @@ public static class AutonomousBattlegroundSquads
         if (AutonomousBotGroupCoordinator.AnyoneFighting(members))
         {
             squad.HadCombat = true;
+            ResetReady(squad);
             return false;
         }
         if (!squad.HadCombat && !squad.Regrouping)
@@ -188,6 +209,7 @@ public static class AutonomousBattlegroundSquads
         {
             squad.HadCombat = false;
             squad.Regrouping = false;
+            ResetReady(squad);
             return false;
         }
         return true;
@@ -202,7 +224,10 @@ public static class AutonomousBattlegroundSquads
         GameBot[] buffing = AutonomousBotGroupCoordinator.MembersStillBuffing(ready, now);
         bool fighting = AutonomousBotGroupCoordinator.AnyoneFighting(ready);
         if (!AutonomousBotGroupCoordinator.BuffHoldDone(now - squad.BuffHoldSince, fighting, buffing.Length))
+        {
+            squad.ReadySince = 0;
             return true;
+        }
         squad.BuffHoldFinished = true;
         return false;
     }
@@ -284,6 +309,14 @@ public static class AutonomousBattlegroundSquads
     {
         if (member != null && !member.WaitingAtFrontierKeep)
             member.BeginBattlegroundWait(reason);
+    }
+
+    /// <summary>Owner 2026-11-27: a leader is not waiting for another leader. A newcomer wait ends when the bot
+    /// takes the lead; a released leader keeps its wait until it is back at the portal keep and rested.</summary>
+    private static void ClearLeaderWait(GameBot leader)
+    {
+        if (leader != null && leader.WaitingAtFrontierKeep && !leader.BattlegroundWaitFromRelease)
+            leader.CompleteBattlegroundPickup("leader");
     }
 
     /// <summary>
@@ -413,21 +446,20 @@ public static class AutonomousBattlegroundSquads
             return;
         }
         ResetReady(squad);
-        squad.HadCombat = false;
-        squad.Regrouping = false;
         if (wasLeader)
             SetLeader(group, squad, ChooseLeader(remaining.Where(other => other.IsAlive)) ?? remaining.FirstOrDefault());
     }
 
     private static void SetLeader(Group group, Squad squad, GameBot leader)
     {
-        if (leader == null || leader == squad.Leader && group.LivingLeader == leader)
+        if (leader == null)
+            return;
+        ClearLeaderWait(leader);
+        if (leader == squad.Leader && group.LivingLeader == leader)
             return;
         squad.Leader = leader;
         group.MakeLeader(leader);
         ResetReady(squad);
-        squad.HadCombat = false;
-        squad.Regrouping = false;
         Log.Info($"BG_SQUAD_LEADER squad={squad.Id} leader=\"{leader.Name}\"");
     }
 
@@ -491,6 +523,8 @@ public static class AutonomousBattlegroundSquads
                     continue;
                 if (leader.Group.AddMember(bot))
                 {
+                    if (SquadOf(leader) is { } joinedSquad)
+                        ResetReady(joinedSquad);
                     MarkWaiting(bot, "Waiting at the portal keep for its party");
                     Log.Info($"BG_SQUAD_JOINED squad={SquadOf(leader)?.Id} bot=\"{bot.Name}\" leader=\"{leader.Name}\"");
                     free.Remove(bot);
@@ -505,7 +539,6 @@ public static class AutonomousBattlegroundSquads
                 if (squad != null)
                 {
                     free.Remove(solo);
-                    MarkWaiting(solo, "Waiting at the portal keep for its party");
                     Log.Info($"BG_SQUAD_FORMED squad={squad.Id} battleground={BattlegroundBrackets.ForRegion(side.Key.CurrentRegionID)?.Name} " +
                              $"realm={GlobalConstants.RealmToName(side.Key.Realm)} size=1 members=\"{solo.Name}\"");
                 }
@@ -520,7 +553,8 @@ public static class AutonomousBattlegroundSquads
         foreach ((Group group, Squad squad) in Squads.ToArray())
         {
             if (squad.RegionId != bot.CurrentRegionID || squad.Realm != bot.Realm ||
-                Members(group).Length >= GroupSize || squad.Leader == null || squad.Leader.Group != group)
+                Members(group).Length >= GroupSize || squad.Leader == null || squad.Leader.Group != group ||
+                !squad.Leader.IsAlive || squad.Leader.CurrentRegionID != bot.CurrentRegionID)
                 continue;
             if (!CanJoin(bot, group))
                 continue;
@@ -555,6 +589,7 @@ public static class AutonomousBattlegroundSquads
             GroupMgr.RemoveGroup(group);
             return null;
         }
+        ClearLeaderWait(leader);
         return squad;
     }
 }

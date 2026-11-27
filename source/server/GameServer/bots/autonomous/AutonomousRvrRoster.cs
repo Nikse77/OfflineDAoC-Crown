@@ -110,8 +110,9 @@ namespace DOL.GS
         }
 
         /// <summary>Owner 2026-11-27: whether a party still has a place for the candidate's role. The caps are the
-        /// RvR ones (two healers, one speed, the realm's controllers, one tank, the remaining attacker places) and a
-        /// party that reaches eight must also pass <see cref="HasRequiredRoles"/>. Pure.</summary>
+        /// RvR ones (two healers, one speed, the realm's controllers, one tank, the remaining attacker places, and
+        /// at most one flexible Warrior attacker besides the tank) and a party that reaches eight must also pass
+        /// <see cref="HasRequiredRoles"/>. Pure.</summary>
         public static bool CanJoin(IReadOnlyList<Role> current, Role candidate, eRealm realm = eRealm.Albion)
         {
             if (current == null || current.Count >= 8)
@@ -125,11 +126,25 @@ namespace DOL.GS
             int speed = current.Count(role => role.HasFlag(Role.Speed));
             int control = current.Count(role => role.HasFlag(Role.Control));
             int fighters = current.Count(role => role.HasFlag(Role.Attacker) || role.HasFlag(Role.Tank));
+            bool tankPlace = candidate.HasFlag(Role.Tank) && !current.Any(role => role.HasFlag(Role.Tank));
+            bool attackerPlace = candidate.HasFlag(Role.Attacker) && fighters < maxFighters;
+            // A Warrior (tank and attacker) may attack only once besides the member that tanks: the other
+            // attackers are the plain ones. A non-flexible tank (Paladin, Hero, ...) leaves the flexible place free.
+            // The melee/caster split of Select stays a preference: enforcing it here would leave a party below
+            // eight when the pool has no caster, which is not a role-compatibility failure.
+            if (attackerPlace && !tankPlace && candidate.HasFlag(Role.Tank) && candidate.HasFlag(Role.Attacker))
+            {
+                int flexible = current.Count(role => role.HasFlag(Role.Tank) && role.HasFlag(Role.Attacker));
+                int steadyTanks = current.Count(role => role.HasFlag(Role.Tank) && !role.HasFlag(Role.Attacker));
+                int flexibleTank = steadyTanks > 0 ? 0 : Math.Min(1, flexible);
+                if (flexible - flexibleTank >= MaxFlexibleAttackers)
+                    attackerPlace = false;
+            }
             return (candidate.HasFlag(Role.Healer) && healers < 2) ||
                    (candidate.HasFlag(Role.Speed) && speed < 1) ||
                    (candidate.HasFlag(Role.Control) && control < maxControl) ||
-                   (candidate.HasFlag(Role.Tank) && !current.Any(role => role.HasFlag(Role.Tank))) ||
-                   (candidate.HasFlag(Role.Attacker) && fighters < maxFighters);
+                   tankPlace ||
+                   attackerPlace;
         }
 
         /// <summary>

@@ -80,6 +80,14 @@ namespace DOL.UnitTests
                 AutonomousRvrRoster.Role.Attacker, AutonomousRvrRoster.Role.Attacker,
                 AutonomousRvrRoster.Role.Attacker
             };
+            var paladinTankAndWarrior = new[]
+            {
+                AutonomousRvrRoster.Role.Healer, AutonomousRvrRoster.Role.Healer,
+                AutonomousRvrRoster.Role.Speed, AutonomousRvrRoster.Role.Control,
+                AutonomousRvrRoster.Role.Tank,
+                AutonomousRvrRoster.Role.Tank | AutonomousRvrRoster.Role.Attacker,
+                AutonomousRvrRoster.Role.Attacker
+            };
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousRvrRoster.CanJoin(soloHealer, AutonomousRvrRoster.Role.Attacker, eRealm.Albion), Is.True,
@@ -96,6 +104,11 @@ namespace DOL.UnitTests
                     Is.False, "the eighth member must still complete the RvR places");
                 Assert.That(AutonomousRvrRoster.CanJoin(sevenWithoutControl, AutonomousRvrRoster.Role.Control, eRealm.Albion),
                     Is.True, "the control place completes the party");
+                Assert.That(AutonomousRvrRoster.CanJoin(paladinTankAndWarrior,
+                        AutonomousRvrRoster.Role.Tank | AutonomousRvrRoster.Role.Attacker, eRealm.Albion),
+                    Is.False, "a second Warrior attacker beyond the flexible place");
+                Assert.That(AutonomousRvrRoster.CanJoin(paladinTankAndWarrior, AutonomousRvrRoster.Role.Attacker, eRealm.Albion),
+                    Is.True, "a plain attacker still takes the last place");
                 Assert.That(AutonomousRvrRoster.CanJoin(new AutonomousRvrRoster.Role[8], AutonomousRvrRoster.Role.Healer, eRealm.Albion),
                     Is.False, "a full party");
             });
@@ -151,7 +164,7 @@ namespace DOL.UnitTests
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(true, false), Is.True,
-                    "a solo released bot goes straight back");
+                    "a solo stealth released bot goes straight back");
                 Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(true, true), Is.False,
                     "a party member recovers before the departure");
                 Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(false, false), Is.False);
