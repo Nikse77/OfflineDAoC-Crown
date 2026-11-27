@@ -262,7 +262,7 @@ namespace DOL.GS
             // LOS to that raw endpoint is not a valid doorway test. Require a
             // tiny, bidirectionally connected approach on the SAME floor;
             // never apply this exception to arbitrary gates or frontier keeps.
-            bool known = (zone?.ZoneRegion?.ID, crossingId) is (223, 57) or (126, 50);
+            bool known = IsKnownProvenDungeonExit(zone?.ZoneRegion?.ID ?? 0, crossingId);
             if (!known || Vector2.Distance(new(actor.X, actor.Y), new(portal.X, portal.Y)) > 190 ||
                 Math.Abs(actor.Z - portal.Z) > 160 || !AutonomousNavigationSurface.TryFloor(nav, zone, actor, out Vector3 start))
                 return false;
@@ -272,6 +272,12 @@ namespace DOL.GS
                 AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, start, end.Value) &&
                 AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, end.Value, start);
         }
+
+        /// <summary>Owner 2026-11-27: the Coruscating Mine exit (region 220, zone point 48) joins the two audited
+        /// dungeon exits; bots leaving the mine stopped 153 units short of it and the watchdog moved them to the
+        /// capital after fifteen minutes.</summary>
+        public static bool IsKnownProvenDungeonExit(int zoneRegionId, int crossingId) =>
+            (zoneRegionId, crossingId) is (220, 48) or (223, 57) or (126, 50);
 
         public static bool IsAuditedShortEndpoint(int crossingId) => crossingId is 14 or 19 or 22 or 42 or 165;
 

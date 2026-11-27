@@ -35,6 +35,7 @@ namespace DOL.UnitTests
                     (129, new Vector3(33612,34704,15889), "lair guard"),
                     (222, new Vector3(32450,32804,14962), "root worm"),
                     (223, new Vector3(27280,32217,17271), ""),
+                    (220, new Vector3(33642,33810,16115), ""),
                     (125, new Vector3(31199,28270,16006), "husk"),
                     (126, new Vector3(32692,33403,16627), ""),
                     (1, new Vector3(648601,309258,2967), "") })
@@ -85,9 +86,9 @@ namespace DOL.UnitTests
                         Vector3 p=new(er.GetInt32(1),er.GetInt32(2),er.GetInt32(3));
                         bool ok=AutonomousZonePointApproach.TryResolve(nav,zone,sample.Item2,p,180,out Vector3 approach);
                         TestContext.WriteLine($"EXIT {sample.Item1} id={er.GetInt32(0)} raw={p} approach={approach} resolves={ok} endpointLOS={nav.HasLineOfSight(zone,approach,p,nav.DefaultFilters)}");
-                        if (sample.Item1 is 223 or 126)
+                        if (sample.Item1 is 220 or 223 or 126)
                         {
-                            int id = sample.Item1 == 223 ? 57 : 50;
+                            int id = sample.Item1 switch { 220 => 48, 223 => 57, _ => 50 };
                             Assert.That(AutonomousWorldBotController.CanUseProvenDungeonExit(nav,zone,approach,id,p),Is.True);
                             Assert.That(AutonomousWorldBotController.CanUseProvenDungeonExit(nav,zone,approach,56,p),Is.False);
                             Assert.That(AutonomousWorldBotController.CanUseProvenDungeonExit(nav,zone,approach + new Vector3(0,0,400),id,p),Is.False);
