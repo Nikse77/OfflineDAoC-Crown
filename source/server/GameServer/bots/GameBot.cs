@@ -3111,6 +3111,11 @@ namespace DOL.GS
                 AutonomousBotRegistry.Register(this);
                 AutonomousStuckWatchdog.Register(this);
             }
+            // Owner 2026-11-27: MoveTo (leash, catch-up, revive, stable and region travel) removes and re-adds the
+            // bot, which assigns a new ObjectID. The client's group window keeps the old one, so clicking the
+            // companion finds no object. Refresh it after the new id exists; this only sends packets to the group.
+            if (Group != null)
+                Group.UpdateGroupWindow();
             return true;
         }
 
