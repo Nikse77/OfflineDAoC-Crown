@@ -63,7 +63,8 @@ for cid,name,races in classes:
  realm=1 if cid<20 else 2 if cid<40 else 3
  casting={5:5,6:6,7:5,8:5,12:5,13:5,19:6,21:6,26:6,27:6,28:6,29:6,30:6,40:5,41:5,42:5,45:5,46:7,47:7,48:8,55:5,56:5,4:8,24:8,10:6}
  stats=[1,2,3,4] if cid not in casting else [3,2,casting[cid],1 if armor[cid]!=32 else 4]
- bonuses=[(s,25) for s in stats for _ in range(3)]+[(s,13) for s in range(11,20) for _ in range(2)]+[(10,50)]*4+[(9,13)]*2+[(163,11),(164,11)]
+ # Owner 2026-11-27: one AllSkills line covers melee, magic, Stealth, Shield, Parry, Archery, Dual and Critical Strike.
+ bonuses=[(s,25) for s in stats for _ in range(3)]+[(s,13) for s in range(11,20) for _ in range(2)]+[(10,50)]*4+[(9,13)]*2+[(213,11)]
  gear=[]
  for i,slot in enumerate(wear): gear.append((slot,template(cid,realm,armor[cid] if slot in [21,22,23,25,27,28] else 41,slot,bonuses[i::len(wear)])))
  occupied=set(wear); bag=40
