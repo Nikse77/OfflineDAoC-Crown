@@ -3,6 +3,10 @@
 - [ ] Gruppo RvR da 7: decidere se i 45 minuti devono valere sulla dimensione finale, non solo sul numero di candidati (l'ottavo può essere inutilizzabile per i limiti di ruolo)
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
 - [ ] Revisione scelta keep da assaltare
+- [ ] Revisione assedi: job d'assedio per gruppo, non per bot. Oggi ogni membro idoneo prende uno slot individuale (ram/trebuchet/catapulta/ballista) e il gruppo si divide; il gruppo deve restare unito con le funzioni condivise.
+  - [ ] Decidere A (un engine/post per gruppo, leader o crew leader designato, membri a supporto) oppure B (cap attuale, slot assegnati ai gruppi).
+  - [ ] Decidere se i solo bot mantengono il job individuale.
+  - [ ] Test: gruppo unito al keep, nessuno slot individuale per i membri, PvE invariato.
 - [ ] Revisione classi stealth
 - [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
 - [ ] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (anche in base ai bonus delle abilità, ora contati dal calcolatore)
