@@ -1418,6 +1418,9 @@ namespace DOL.AI.Brain
                 return;
             }
 
+            // Level-50 autonomous equipment maintenance runs only outside combat, casting and travel.
+            BotBody?.TryMaintainLevel50Equipment();
+
             CompanionPvpEngagement.Observe(BotBody);
             // Owner 2026-11-25 (rule 2): a group member with a control spell answers a pet on its healer even when it is not itself
             // fighting yet; the check is cheap and only runs when such a pet exists.

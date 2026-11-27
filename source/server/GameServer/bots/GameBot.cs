@@ -4533,6 +4533,8 @@ namespace DOL.GS
         {
             if (!BotWeaponStats.FitsConfiguredSlot(this, item, target))
                 return false;
+            if (Level50EquipmentPolicy.Applies(this) && !Level50EquipmentPolicy.IsLegalWeapon(this, item, target))
+                return false;
 
             // Item_Type is retained when loot is placed in the backpack. It is
             // the authoritative hand shape; SlotPosition is only where that
@@ -4696,6 +4698,20 @@ namespace DOL.GS
             generated.Condition = Math.Max(generated.Condition, generated.MaxCondition);
             generated.MaxDurability = Math.Max(generated.MaxDurability, generated.MaxCondition);
             generated.Durability = Math.Max(generated.Durability, generated.MaxDurability);
+            if (Level50EquipmentPolicy.Applies(this))
+            {
+                generated.Level = 50;
+                generated.LevelRequirement = 50;
+                generated.Quality = 100;
+                generated.DPS_AF = Level50EquipmentPolicy.WeaponDps;
+                generated.Bonus = 35;
+                generated.BonusLevel = 50;
+                if (CharacterClass.ClassType == eClassType.ListCaster && type == eObjectType.Staff)
+                {
+                    generated.ExtraBonusType = (int)eProperty.AllFocusLevels;
+                    generated.ExtraBonus = Level50EquipmentPolicy.StaffFocus;
+                }
+            }
             // GeneratedUniqueItem intentionally defaults to AllowAdd=false.
             // Persistent GameBot inventories need the unique side of the
             // relation saved with the inventory row or the weapon reloads as a
@@ -4859,6 +4875,22 @@ namespace DOL.GS
         {
             bool changed = EnsureAutonomousStarterWeapon();
             if (changed && IsAutonomousWorldBot)
+            {
+                MarkAutonomousStateDirty();
+                AutonomousBotEconomy.MarkInventoryChanged(this);
+                AutonomousBotStatusPersistence.Queue(this, true);
+            }
+            return changed;
+        }
+
+        /// <summary>Owner 2026-11-27: level-50 autonomous equipment maintenance, only at a safe moment.</summary>
+        internal bool TryMaintainLevel50Equipment()
+        {
+            if (!Level50EquipmentPolicy.Applies(this) || !Level50EquipmentPolicy.IsSafeMoment(this))
+                return false;
+
+            bool changed = Level50EquipmentPolicy.Maintain(this);
+            if (changed)
             {
                 MarkAutonomousStateDirty();
                 AutonomousBotEconomy.MarkInventoryChanged(this);

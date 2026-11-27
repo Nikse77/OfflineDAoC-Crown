@@ -232,6 +232,8 @@ namespace DOL.GS;
             equipSlot = ResolveEquipmentSlot(bot, item);
             if (equipSlot == eInventorySlot.Invalid)
                 return false;
+            if (!Level50EquipmentPolicy.IsAllowedUpgrade(bot, item, equipSlot))
+                return false;
 
             DbInventoryItem equipped = bot.Inventory.GetItem(equipSlot);
             if (DisplacesOffhandWeapon(item, equipped))
@@ -560,6 +562,7 @@ namespace DOL.GS;
                            item.OwnerLot == 0 && item.SlotPosition >= (int)eInventorySlot.FirstBackpack &&
                            item.SlotPosition <= (int)eInventorySlot.LastBackpack &&
                            !operationalLoadout.Contains(item) &&
+                           !Level50EquipmentPolicy.IsProtectedKitItem(bot, item) &&
                            !TryGetEquipmentUpgrade(bot, item, out _))
             .Select(item => new ListingCandidate(item, RecommendListingPrice(item)))
             .Where(candidate => candidate.PriceCopper >= Math.Max(50, candidate.Item.Level * candidate.Item.Level * 4))
@@ -590,7 +593,7 @@ namespace DOL.GS;
             bool canList, HashSet<DbInventoryItem> operationalLoadout)
         {
             if (item is GameInventoryRelic || BotSiegeRuntime.IsSupply(item.Id_nb) ||
-                operationalLoadout.Contains(item))
+                operationalLoadout.Contains(item) || Level50EquipmentPolicy.IsProtectedKitItem(bot, item))
                 return true;
             if (TryGetEquipmentUpgrade(bot, item, out _))
                 return true;
@@ -1035,7 +1038,7 @@ namespace DOL.GS;
             eInventorySlot.DistanceWeapon => BotRangedCombat.CanUse(bot, purchase.Item),
             _ => true,
         };
-        if (!legal)
+        if (!legal || !Level50EquipmentPolicy.IsAllowedUpgrade(bot, purchase.Item, purchase.EquipSlot))
             return false;
 
         eInventorySlot backpackSlot = (eInventorySlot)purchase.Item.SlotPosition;
