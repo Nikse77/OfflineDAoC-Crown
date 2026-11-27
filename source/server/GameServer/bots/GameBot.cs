@@ -1533,6 +1533,9 @@ namespace DOL.GS
             BattlegroundWaitFromRelease = false;
             BattlegroundWaitSinceTick = 0;
             _waitingAtKeepSinceTick = 0;
+            // Owner 2026-11-28: a released battleground casualty carries the return flag too; the pickup ends both
+            // the wait and the return, or ReadyToStep keeps excluding it (and a released leader never departs).
+            IsReturningAfterRelease = false;
         }
 
         /// <summary>A battleground party casualty: it waits at the portal keep and its leader comes for it.</summary>

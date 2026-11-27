@@ -1596,7 +1596,8 @@ namespace DOL.AI.Brain
                     BotBody.PersistentRecord?.Activity);
             // Owner 2026-11-12: the primary caster-pet classes skip the buff pass while they have no camp, which is every RvR party, so
             // they never buffed at the muster. While their party waits for its buffs they run the pass (and the pet upkeep) like the rest.
-            if (movementFirstPetClass && AutonomousBotGroupCoordinator.IsBuffHold(BotBody))
+            if (movementFirstPetClass &&
+                (AutonomousBotGroupCoordinator.IsBuffHold(BotBody) || AutonomousBattlegroundSquads.HoldsForBuffs(BotBody)))
                 movementFirstPetClass = false;
             bool requiredBonedancerArmyUpkeep =
                 AutonomousPetSupport.NeedsBonedancerArmyUpkeep(BotBody);
@@ -2154,6 +2155,18 @@ namespace DOL.AI.Brain
         /// <summary>Owner 2026-11-17: a party's wait for its buffs on the road asks each member for its buff scan now.</summary>
         internal void RequestBuffScan() => _nextMaintenanceBuffTick = 0;
 
+        /// <summary>Owner 2026-11-28: the battleground controller returns its hold status before the brain's
+        /// maintenance pass. While the party musters, fetches or regroups, run the member's buff pass here.</summary>
+        internal bool MaintainBattlegroundHoldBuffs()
+        {
+            GameBot bot = BotBody;
+            if (bot == null || !bot.IsAlive || bot.IsMoving || bot.InCombat || HasAggro || bot.IsAttacking ||
+                bot.IsCasting || bot.IsStunned || bot.IsMezzed || bot.IsSilenced || bot.IsSitting ||
+                bot.IsRecoveryResting || bot.IsOnStableMasterRoute)
+                return false;
+            return TryMaintainTravelAndClassBuffs();
+        }
+
         private bool TryMaintainTravelAndClassBuffs()
         {
             using var _section = NavQueryProfile.Section("Brain.TravelBuffs");
@@ -2193,7 +2206,7 @@ namespace DOL.AI.Brain
             // whatever its activity text says ("Traveling in group formation" stays on a follower that has reached its slot). Left as
             // it was, this skipped every cast-time buff and never reported the scan as done, so the wait always ran to its cap.
             if (traveling && bot.IsAutonomousWorldBot && !bot.IsMoving && !PartyLeaderIsMoving(bot) &&
-                AutonomousBotGroupCoordinator.IsBuffHold(bot))
+                (AutonomousBotGroupCoordinator.IsBuffHold(bot) || AutonomousBattlegroundSquads.HoldsForBuffs(bot)))
                 traveling = false;
             // Owner 2026-11-02: "se il leader si sta muovendo, NO BUFF da parte di nessuno (esclusa speed)". While the
             // column is under way nobody stops to buff, and only the speed line keeps pulsing.

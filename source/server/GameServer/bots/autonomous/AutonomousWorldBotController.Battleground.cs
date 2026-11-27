@@ -46,6 +46,13 @@ namespace DOL.GS
             if (RestAtBattlegroundPortal(bot, bracket))
                 return true;
 
+            // Owner 2026-11-28: the hold status below returns before the brain's maintenance pass. While the party
+            // musters, fetches or regroups, let each standing member cast its buffs here; otherwise the party waits
+            // for buffs that never start and only the 300-second cap ends the hold.
+            if (AutonomousBattlegroundSquads.HoldsForBuffs(bot) && brain != null &&
+                brain.MaintainBattlegroundHoldBuffs())
+                return true;
+
             // Owner 2026-11-27: the battleground party waits at its portal keep, opens a group of one, and collects a
             // waiting newcomer or released casualty with the whole party as in RvR. The frontier formation and
             // 600/300 helper below own the movement.

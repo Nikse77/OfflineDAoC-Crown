@@ -5,6 +5,7 @@ using System.Linq;
 using System.Numerics;
 using System.Reflection;
 using System.Threading;
+using DOL.AI.Brain;
 using DOL.Logging;
 
 namespace DOL.GS;
@@ -155,6 +156,12 @@ public static class AutonomousBattlegroundSquads
     public static bool IsRegrouping(GameBot bot) =>
         SquadOf(bot) is { } squad && (squad.HadCombat || squad.Regrouping);
 
+    /// <summary>Owner 2026-11-28: the party is waiting around its leader (muster, fetch or regroup) or has a
+    /// comrade at the keep. The members can run their buff pass while they stand.</summary>
+    public static bool HoldsForBuffs(GameBot bot) =>
+        SquadOf(bot) is { } squad &&
+        (!squad.Departed || squad.Fetching || squad.HadCombat || squad.Regrouping || AnyWaiting(bot.Group));
+
     /// <summary>Owner 2026-11-27: records that the party fought, so the leader regroups around itself when the fight
     /// is over even if the combat turn never reached the world controller.</summary>
     public static void NoteCombat(Group group)
@@ -196,7 +203,14 @@ public static class AutonomousBattlegroundSquads
         if (squad.BuffHoldFinished)
             return false;
         if (squad.BuffHoldSince == 0)
+        {
             squad.BuffHoldSince = now;
+            // Owner 2026-11-28: the battleground controller keeps its hold status ahead of the brain's maintenance
+            // pass; ask every member for a scan now so the hold does not wait for the 300-second cap.
+            foreach (GameBot member in ready)
+                if (member.Brain is BotBrain brain)
+                    brain.RequestBuffScan();
+        }
         GameBot[] buffing = AutonomousBotGroupCoordinator.MembersStillBuffing(ready, now);
         bool fighting = AutonomousBotGroupCoordinator.AnyoneFighting(ready);
         if (!AutonomousBotGroupCoordinator.BuffHoldDone(now - squad.BuffHoldSince, fighting, buffing.Length))
