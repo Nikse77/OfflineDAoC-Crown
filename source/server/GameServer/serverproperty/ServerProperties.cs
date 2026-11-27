@@ -2502,14 +2502,8 @@ namespace DOL.GS.ServerProperties
 		[ServerProperty("atlas", "patch_notes_url", "The URL of the remote patch notes .txt to display with /sn", "")]
 		public static string PATCH_NOTES_URL;
 
-		[ServerProperty("atlas", "immunity_timer_use_adaptive", "toggle adaptive vs. flat immunity timers", false)]
-		public static bool IMMUNITY_TIMER_USE_ADAPTIVE;
-
-		[ServerProperty("atlas", "immunity_timer_flat_length", "if non-adapative timers, the duration (in seconds) for immunity", 90)]
+		[ServerProperty("atlas", "immunity_timer_flat_length", "the duration (in seconds) of the crowd control immunity", 60)]
 		public static int IMMUNITY_TIMER_FLAT_LENGTH;
-
-		[ServerProperty("atlas", "immunity_timer_adaptive_length", "if adapative timers, the modifer to apply to length (i.e. stun length * 6)", 6)]
-		public static int IMMUNITY_TIMER_ADAPTIVE_LENGTH;
 
 		#endregion
 

@@ -35,7 +35,7 @@ namespace DOL.GS
         public ImmunityType AppliedImmunityType => !TriggersImmunity ? ImmunityType.None :
             (Owner is GamePlayer or GameBot ? ImmunityType.Player : ImmunityType.Npc);
         public bool TriggersImmunity { get; set; }
-        public int ImmunityDuration { get; protected set; } = 90000;
+        public int ImmunityDuration { get; protected set; } = 60000;
         public bool IsBeingReplaced { get; set; } // Used externally to force an effect to be silent (no message, no immunity) when being refreshed.
         public ServiceObjectId ServiceObjectId { get; } = new(ServiceObjectType.Effect);
 

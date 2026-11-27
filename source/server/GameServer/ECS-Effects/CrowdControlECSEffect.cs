@@ -1,7 +1,7 @@
-using System;
 using System.Linq;
 using System.Reflection;
 using DOL.AI;
+using DOL.AI.Brain;
 using DOL.GS.Effects;
 using DOL.Logging;
 using DOL.GS.PacketHandler;
@@ -15,14 +15,7 @@ namespace DOL.GS
         public AbstractCrowdControlECSEffect(in ECSGameEffectInitParams initParams)
             : base(initParams)
         {
-            if (Properties.IMMUNITY_TIMER_USE_ADAPTIVE)
-            {
-                ImmunityDuration = Math.Min(60000, (int) (Duration * Properties.IMMUNITY_TIMER_ADAPTIVE_LENGTH)); //cap at 60s
-            }
-            else
-            {
-                ImmunityDuration = Properties.IMMUNITY_TIMER_FLAT_LENGTH * 1000; // *1000 to convert to gameloop time
-            }
+            ImmunityDuration = Properties.IMMUNITY_TIMER_FLAT_LENGTH * 1000; // *1000 to convert to gameloop time
         }
 
         protected void OnHardCCStart()
@@ -76,12 +69,32 @@ namespace DOL.GS
     /// </summary>
     public class StunECSGameEffect : AbstractCrowdControlECSEffect
     {
+        private const int StyleAndPetImmunityMultiplier = 5;
+
         public StunECSGameEffect(in ECSGameEffectInitParams initParams)
             : base(initParams)
         {
             // Owner 2026-11-12: every stun gives the stun immunity, a summoned pet's too (it used to give none, so a Theurgist's air
             // pet could stun the same target again and again).
             TriggersImmunity = true;
+
+            // Live DAoC (patch 1.72a): a melee style stun and a pet's stun give an immunity five times the stun's duration. Casted
+            // stuns keep the flat window.
+            if (GrantsDurationBasedImmunity(SpellHandler))
+                ImmunityDuration = Duration * StyleAndPetImmunityMultiplier;
+        }
+
+        private static bool GrantsDurationBasedImmunity(ISpellHandler spellHandler)
+        {
+            if (spellHandler?.Spell is null)
+                return false;
+
+            if (spellHandler.Spell.SpellType is eSpellType.StyleStun)
+                return true;
+
+            // A controlled pet is a GameNPC with a controlled brain. A gamebot is not a pet, even though BotBrain implements
+            // IControlledBrain.
+            return spellHandler.Caster is GameNPC { Brain: IControlledBrain } npc && npc is not GameBot;
         }
 
         public override void OnStartEffect()
