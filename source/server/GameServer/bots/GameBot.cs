@@ -132,7 +132,7 @@ namespace DOL.GS
         public bool WaitingAtFrontierKeep { get; private set; }
         /// <summary>Owner 2026-11-27: this battleground wait comes from a release, not from a newcomer at the portal.</summary>
         public bool BattlegroundWaitFromRelease { get; private set; }
-        /// <summary>When this battleground wait began, so the thirty-second entry wait counts from the portal arrival.</summary>
+        /// <summary>When this battleground wait began; the frontier pass uses it to tell a battleground wait from a frontier one.</summary>
         public long BattlegroundWaitSinceTick { get; private set; }
         private long _waitingAtKeepSinceTick;
         public BotSpec BotSpec { get; private set; }
@@ -1502,7 +1502,7 @@ namespace DOL.GS
             if (BattlegroundWaitFromRelease && !fromRelease)
                 return;
             // A new wait starts now; an existing wait keeps its original tick. A frontier wait with no battleground
-            // tick is adopted instead of leaving the newcomer unable to start its thirty-second entry wait.
+            // tick is adopted so the wait is marked for the frontier pass.
             if (!WaitingAtFrontierKeep || BattlegroundWaitSinceTick == 0)
                 BattlegroundWaitSinceTick = GameLoop.GameLoopTime;
             WaitingAtFrontierKeep = true;

@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>The live battleground matchmaker waits thirty seconds, joins by RvR role and opens groups of one;
+    /// <summary>The live battleground matchmaker joins by RvR role and opens groups of one;
     /// PlanSquads pins the legacy planner.</summary>
     [TestFixture]
     public class UT_AutonomousBattlegroundSquads
@@ -111,22 +111,6 @@ namespace DOL.UnitTests
                     Is.True, "a plain attacker still takes the last place");
                 Assert.That(AutonomousRvrRoster.CanJoin(new AutonomousRvrRoster.Role[8], AutonomousRvrRoster.Role.Healer, eRealm.Albion),
                     Is.False, "a full party");
-            });
-        }
-
-        [Test]
-        public void TheEntryWaitIsThirtySecondsAndNotAReleaseWait()
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, false, 30_999), Is.False,
-                    "still waiting");
-                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, false, 31_000), Is.True,
-                    "thirty seconds are up");
-                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(0, false, 31_000), Is.False,
-                    "not at the portal yet");
-                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, true, 31_000), Is.False,
-                    "a released casualty is fetched, not a newcomer");
             });
         }
 

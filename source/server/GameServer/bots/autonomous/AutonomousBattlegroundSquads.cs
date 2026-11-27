@@ -11,10 +11,10 @@ namespace DOL.GS;
 
 /// <summary>
 /// Owner 2026-10-27 / 2026-11-27: gamebots on a battleground tour form parties that roam the field or assault the central
-/// keep together. A non-stealth bot enters alone and waits thirty seconds at its portal keep; then it joins the nearest
-/// role-compatible party or opens a group of one and sets out. A party leaves when the frontier readiness is met (members
-/// around the leader, RvR resources, buffs done, five-second settle); a newcomer or a released casualty waits at the
-/// portal keep and the whole party fetches it. These parties are not coordinator sessions:
+/// keep together. A non-stealth bot enters alone, joins the nearest role-compatible party or opens a group of one;
+/// a member waits at the portal keep until its leader fetches it. A party leaves when the frontier readiness is met
+/// (members around the leader, RvR resources, buffs done, five-second settle); a newcomer or a released casualty
+/// waits at the portal keep and the whole party fetches it. These parties are not coordinator sessions:
 /// AutonomousBotGroupCoordinator.Pulse leaves them alone. They use the same formation and the same 600/300 group-travel
 /// helper as the frontier parties. A member that leaves the battleground leaves the party first.
 /// </summary>
@@ -26,9 +26,6 @@ public static class AutonomousBattlegroundSquads
     public const int MaximumSize = 8;
     public const int GroupSize = 8;
     public const int GatherRadius = 2_500;
-
-    /// <summary>Owner 2026-11-27: a newcomer waits this long at the portal before joining a party or opening its own group of one.</summary>
-    public const long EntryWaitMilliseconds = 30_000;
 
     private const long PassMilliseconds = 10_000;
 
@@ -100,27 +97,6 @@ public static class AutonomousBattlegroundSquads
 
     public static bool AnyWaiting(Group group) =>
         group != null && Members(group).Any(member => member.WaitingAtFrontierKeep);
-
-    /// <summary>Owner 2026-11-27: the newcomer has waited its thirty seconds at the portal keep. A released
-    /// casualty's wait is not an entry wait: the leader fetches it.</summary>
-    public static bool EntryWaitElapsed(long waitSinceTick, bool fromRelease, long now) =>
-        waitSinceTick > 0 && !fromRelease && now - waitSinceTick >= EntryWaitMilliseconds;
-
-    public static bool EntryWaitElapsed(GameBot bot, long now) =>
-        bot != null && EntryWaitElapsed(bot.BattlegroundWaitSinceTick, bot.BattlegroundWaitFromRelease, now);
-
-    /// <summary>Owner 2026-11-27: the thirty-second entry wait starts as soon as a free newcomer is inside its
-    /// battleground, before it rests at the portal keep. The portal logic still walks it there.</summary>
-    public static void BeginEntryWait(GameBot bot)
-    {
-        if (bot == null || bot.Group != null || bot.BattlegroundWaitFromRelease || bot.IsReturningAfterRelease ||
-            bot.IsOnStableMasterRoute || bot.CharacterClass == null ||
-            AutonomousRvrFormation.IsSoloStealth((eCharacterClass)bot.CharacterClass.ID))
-            return;
-        if (bot.WaitingAtFrontierKeep && bot.BattlegroundWaitSinceTick > 0)
-            return;
-        bot.BeginBattlegroundWait("Waiting at the portal keep for a battleground party");
-    }
 
     /// <summary>Owner 2026-11-27: whether the party still has the RvR place the candidate fills. A full party
     /// and a party whose places are covered refuse the candidate.</summary>
@@ -503,21 +479,18 @@ public static class AutonomousBattlegroundSquads
     {
         var candidates = AutonomousBotRegistry.Snapshot()
             .Where(bot => bot.IsAlive && bot.Group == null && !bot.InCombat && !bot.IsAttacking &&
-                          !bot.IsReturningAfterRelease && BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
+                          !bot.IsReturningAfterRelease && !bot.BattlegroundWaitFromRelease &&
+                          BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
                           !AutonomousRealmRaid.IsReserved(bot) && CanServe(bot, bot.CurrentRegionID, utcNow))
             .GroupBy(bot => (bot.CurrentRegionID, bot.Realm))
             .ToArray();
         foreach (var side in candidates)
         {
             List<GameBot> free = side.OrderBy(_ => Random.Shared.Next()).ToList();
-            long now = GameLoop.GameLoopTime;
-            // Owner 2026-11-27: a newcomer waits its thirty seconds at the portal before it joins. Active parties
-            // first: the nearest one with an RvR place for its role, including a party of one already set out. It
-            // waits at the portal keep until its leader comes back for it.
+            // Active parties first: a newcomer joins the nearest one with an RvR place for its role, including a
+            // party of one already set out. It waits at the portal keep until its leader comes back for it.
             foreach (GameBot bot in free.ToArray())
             {
-                if (!EntryWaitElapsed(bot, now))
-                    continue;
                 GameBot leader = FindJoinableLeader(bot);
                 if (leader == null)
                     continue;
@@ -530,9 +503,9 @@ public static class AutonomousBattlegroundSquads
                     free.Remove(bot);
                 }
             }
-            // No active party with room: a newcomer opens its own group of one after its thirty seconds. The next
-            // formation pass lets the other free bots join it by role; a full or role-complete party refuses them.
-            GameBot solo = free.FirstOrDefault(bot => EntryWaitElapsed(bot, now));
+            // No active party with room: a free newcomer opens its own group of one. The next formation pass lets
+            // the other free bots join it by role; a full or role-complete party refuses them.
+            GameBot solo = free.FirstOrDefault();
             if (solo != null)
             {
                 Squad squad = CreateSquad(side.Key.CurrentRegionID, side.Key.Realm, solo);

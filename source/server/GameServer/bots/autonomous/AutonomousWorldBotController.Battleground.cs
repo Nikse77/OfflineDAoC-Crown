@@ -43,15 +43,12 @@ namespace DOL.GS
                 return TravelToBattleground(bot, bracket, new(entry.X, entry.Y, entry.Z));
             }
 
-            // Owner 2026-11-27: the thirty-second entry wait starts here, before the rest at the portal keep.
-            AutonomousBattlegroundSquads.BeginEntryWait(bot);
-
             if (RestAtBattlegroundPortal(bot, bracket))
                 return true;
 
-            // Owner 2026-11-27: the battleground party waits at its portal keep, opens a group of one after thirty
-            // seconds, and collects a waiting newcomer or released casualty with the whole party as in RvR. The
-            // frontier formation and 600/300 helper below own the movement.
+            // Owner 2026-11-27: the battleground party waits at its portal keep, opens a group of one, and collects a
+            // waiting newcomer or released casualty with the whole party as in RvR. The frontier formation and
+            // 600/300 helper below own the movement.
             if (TryBattlegroundPortalGroupLogic(brain, bot, bracket))
                 return true;
 
@@ -232,7 +229,7 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-11-27: the battleground party's portal-keep and regroup state. A non-stealth bot without a
-        /// party waits at the portal; after thirty seconds it opens a group of one that others can join by RvR role.
+        /// party goes to the portal; the formation pass joins it to a role-compatible party or opens a group of one.
         /// A party leaves when the same readiness as the frontier says so (members around the leader, RvR resources,
         /// buffs done); a waiting newcomer or released casualty is fetched by the whole party, as in RvR.
         /// Stealth classes (except the Minstrel) never enter this path.
@@ -253,8 +250,9 @@ namespace DOL.GS
             bool soloStealth = bot.CharacterClass != null &&
                 AutonomousRvrFormation.IsSoloStealth((eCharacterClass)bot.CharacterClass.ID);
 
-            // A newcomer without a party: go to the portal keep and wait. After thirty seconds the formation pass
-            // opens its own group of one; stealth classes stay solo and the Minstrel is a normal party member.
+            // A newcomer without a party: go to the portal keep and wait. The formation pass joins it to a
+            // role-compatible party or opens its own group of one; stealth classes stay solo and the Minstrel is a
+            // normal party member.
             if (leader == null)
             {
                 if (!AutonomousObjectiveAssignments.HasActivePveAssignment(bot.PersistentRecord, DateTime.UtcNow))
