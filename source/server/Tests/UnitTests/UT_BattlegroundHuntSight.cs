@@ -3,27 +3,34 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-10-30: battleground bots see 4,000 units in a 120 degree arc ahead and 800 in the rest of the circle.</summary>
+    /// <summary>Owner 2026-10-30: battleground bots see 4,000 units in a 180 degree arc ahead and 800 in the rest of the circle.</summary>
     [TestFixture]
     public class UT_BattlegroundHuntSight
     {
         [TestCase(3900f, 0f, true)]      // straight ahead, far
-        [TestCase(3900f, 59f, true)]     // inside the arc on the clockwise side
-        [TestCase(3900f, 301f, true)]    // inside the arc on the other side
-        [TestCase(3900f, 61f, false)]    // just outside the arc
-        [TestCase(3900f, 299f, false)]
+        [TestCase(3900f, 89f, true)]     // inside the 180 degree arc on the clockwise side
+        [TestCase(3900f, 271f, true)]    // inside the 180 degree arc on the other side
+        [TestCase(3900f, 90f, false)]    // exactly on the side edge: only the 800 side range applies
+        [TestCase(3900f, 270f, true)]    // exactly on the other front edge
+        [TestCase(3900f, 91f, false)]    // just outside the arc
+        [TestCase(3900f, 269f, false)]
         [TestCase(3900f, 180f, false)]   // straight behind, far
         [TestCase(4100f, 0f, false)]     // ahead but beyond 4,000
         [TestCase(790f, 180f, true)]     // behind but close
         [TestCase(790f, 90f, true)]      // beside but close
         [TestCase(810f, 90f, false)]     // beside, just beyond 800
-        [TestCase(810f, 270f, false)]
+        [TestCase(810f, 269f, false)]
+        [TestCase(810f, 270f, true)]     // the front edge keeps the 4,000 range
         [TestCase(0f, 180f, true)]
         public void SeesFarAheadAndNearEverywhere(float distance, float angle, bool expected) =>
             Assert.That(AutonomousWorldBotController.BattlegroundSees(distance, angle), Is.EqualTo(expected));
 
         // Owner 2026-11-20: the frontier and the battlegrounds pick their enemy by the same sight (TryEngageFrontierThreat).
         [TestCase(3900f, 0f, false, true)]
+        [TestCase(3900f, 89f, false, true)]
+        [TestCase(3900f, 91f, false, false)]
+        [TestCase(3900f, 270f, false, true)]
+        [TestCase(3900f, 269f, false, false)]
         [TestCase(3900f, 180f, false, false)]   // behind, far: not seen
         [TestCase(3900f, 180f, true, true)]     // behind, far, but firing at a realm-mate: seen
         [TestCase(790f, 180f, false, true)]

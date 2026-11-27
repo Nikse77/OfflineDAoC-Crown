@@ -583,9 +583,9 @@ namespace DOL.GS
         // Owner 2026-10-27: hunting the nearest enemies anywhere drew all three realms into one crowd by the central
         // keep's moat. A bot only hunts what it can see, and otherwise patrols a point of its own in the field.
         public const int BattlegroundHuntSightRange = 4_000;
-        // Owner 2026-10-30: a bot sees 4,000 units ahead in a 120 degree arc (the way it faces, which is its way of
+        // Owner 2026-10-30: a bot sees 4,000 units ahead in a 180 degree arc (the way it faces, which is its way of
         // march while it walks) and only 800 units in the rest of the circle.
-        public const double BattlegroundHuntSightArc = 120;
+        public const double BattlegroundHuntSightArc = 180;
         public const int BattlegroundHuntSideSightRange = 800;
 
         /// <summary>
@@ -638,7 +638,7 @@ namespace DOL.GS
 
         /// <summary>
         /// Where to hunt: one of the nearest enemy-realm bots or players within sight
-        /// (<see cref="BattlegroundHuntSightRange"/> in the 120 degree arc ahead, <see cref="BattlegroundHuntSideSightRange"/>
+        /// (<see cref="BattlegroundHuntSightRange"/> in the 180 degree arc ahead, <see cref="BattlegroundHuntSideSightRange"/>
         /// elsewhere), alive, not inside a keep that is not ours and not by an enemy
         /// portal keep (its guards). Parties meet parties because the leader picks the prey and the others follow.
         /// </summary>
