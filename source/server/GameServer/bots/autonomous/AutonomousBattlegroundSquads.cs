@@ -122,6 +122,24 @@ public static class AutonomousBattlegroundSquads
     public static bool AnyWaitingFromRelease(Group group) =>
         group != null && Members(group).Any(member => member.WaitingAtFrontierKeep && member.BattlegroundWaitFromRelease);
 
+    /// <summary>Owner 2026-11-27: a whole party, including a party of one, was defeated and released.
+    /// For this party the current assault is over; it does not wait for the realm's call to end.</summary>
+    public static bool IsWholePartyDefeated(Group group)
+    {
+        GameBot[] members = Members(group);
+        return WholePartyDefeated(members.Length,
+            members.Count(member => member.IsAlive &&
+                !(member.WaitingAtFrontierKeep && member.BattlegroundWaitFromRelease)));
+    }
+
+    /// <summary>Owner 2026-11-27: pure form of <see cref="IsWholePartyDefeated"/>.</summary>
+    public static bool WholePartyDefeated(int members, int stillStanding) => members > 0 && stillStanding == 0;
+
+    /// <summary>Owner 2026-11-27: a wiped party starts its fetch even during the realm's call; every other
+    /// released casualty keeps the old wait.</summary>
+    public static bool CanStartFetchDuringCall(bool releaseWaiting, bool wholePartyDefeated, bool assaultCalled) =>
+        !releaseWaiting || wholePartyDefeated || !assaultCalled;
+
     public static bool NeedsFetch(GameBot leader) =>
         SquadOf(leader) is { Departed: true, Fetching: false } && AnyWaiting(leader.Group);
 
@@ -256,6 +274,7 @@ public static class AutonomousBattlegroundSquads
             DateTime utcNow = DateTime.UtcNow;
             Maintain(utcNow);
             Form(utcNow);
+            AutonomousBattlegroundWave.MaintainCalls();
         }
         catch (Exception exception)
         {

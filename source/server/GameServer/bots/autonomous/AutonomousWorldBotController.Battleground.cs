@@ -282,13 +282,15 @@ namespace DOL.GS
             {
                 if (needsFetch)
                 {
-                    // A released casualty waits for the end of the assault; a newcomer can be collected as soon as
-                    // the party is out of combat.
+                    // A released casualty waits for the end of the assault, except a party that was wiped:
+                    // for that party the assault is over and it fetches at once.
                     bool releaseWaiting = AutonomousBattlegroundSquads.AnyWaitingFromRelease(bot.Group);
                     bool groupFighting = bot.Group.GetMembersInTheGroup().OfType<GameBot>()
                         .Any(member => member.InCombat || member.IsAttacking);
+                    bool wholePartyDefeated = AutonomousBattlegroundSquads.IsWholePartyDefeated(bot.Group);
                     bool canStart = !bot.InCombat && !bot.IsAttacking && !groupFighting &&
-                        (!releaseWaiting || !AutonomousBattlegroundWave.IsCalled(bracket.RegionId, bot.Realm));
+                        AutonomousBattlegroundSquads.CanStartFetchDuringCall(releaseWaiting, wholePartyDefeated,
+                            AutonomousBattlegroundWave.IsCalled(bracket.RegionId, bot.Realm));
                     if (!canStart)
                     {
                         if (bot.WaitingAtFrontierKeep)

@@ -129,6 +129,40 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AWipedPartyDoesNotWaitForTheAssaultCall()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(8, 0), Is.True, "all eight down or released");
+                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(8, 1), Is.False, "one is still standing");
+                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(1, 0), Is.True, "a party of one");
+                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(0, 0), Is.False, "no party");
+                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, true, true), Is.True,
+                    "the wiped party fetches during the call");
+                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, false, true), Is.False,
+                    "a partly standing party keeps waiting");
+                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, false, false), Is.True,
+                    "no call: the old fetch");
+                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(false, false, true), Is.True,
+                    "no released casualty");
+            });
+        }
+
+        [Test]
+        public void AnAssaultCallEndsWhenEveryParticipantIsDefeated()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(true, false), Is.True, "alive and fighting");
+                Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(true, true), Is.False, "alive but released");
+                Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(false, false), Is.False, "dead");
+                Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(8, 0), Is.True, "all down");
+                Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(8, 1), Is.False, "one still standing");
+                Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(0, 0), Is.False, "no participants");
+            });
+        }
+
+        [Test]
         public void AssaultCallsComeEvery30To60MinutesAndLast30()
         {
             var random = new System.Random(7);
