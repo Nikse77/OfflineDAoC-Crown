@@ -584,9 +584,9 @@ namespace DOL.GS
         // keep's moat. A bot only hunts what it can see, and otherwise patrols a point of its own in the field.
         public const int BattlegroundHuntSightRange = 4_000;
         // Owner 2026-10-30: a bot sees 4,000 units ahead in a 180 degree arc (the way it faces, which is its way of
-        // march while it walks) and only 800 units in the rest of the circle.
+        // march while it walks) and only 1,200 units in the rest of the circle.
         public const double BattlegroundHuntSightArc = 180;
-        public const int BattlegroundHuntSideSightRange = 800;
+        public const int BattlegroundHuntSideSightRange = 1_200;
 
         /// <summary>
         /// Whether a bot sees something <paramref name="distance"/> units away at <paramref name="angleDegrees"/> from the
