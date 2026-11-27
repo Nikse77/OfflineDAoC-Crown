@@ -21,10 +21,8 @@ namespace DOL.GS
         // Teleporter trips into a battleground have no walking alternative.
         private const double BattlegroundNoWalkSeconds = 3600;
         private const int BattlegroundExitRadius = 400;
-        // Owner 2026-11-26: keep the teleporter already chosen unless another stands at least this much closer. Two
-        // LiveTeleporters named Master Visur were 89 units apart in distance and pulled battleground bots back and forth
-        // between their stand-offs for 45 minutes (BG_PORTER_TRIP).
-        private const float BattlegroundPorterSwitchMargin = 5_000f;
+        // Owner 2026-11-27: the battleground teleporter is chosen once and kept for the whole trip. Re-picking the
+        // nearest each tick made two almost equidistant Master Visurs pull bots back and forth (BG_PORTER_TRIP).
         private GameNPC _battlegroundPorter;
         private long _nextBattlegroundRoamTick;
         private Vector3? _battlegroundRoamPoint;
@@ -616,8 +614,7 @@ namespace DOL.GS
         }
 
         /// <summary>The bot's own-realm teleporter: one in this region first, otherwise one in the realm's capital.
-        /// A porter already chosen is kept unless another stands at least
-        /// <see cref="BattlegroundPorterSwitchMargin"/> units closer.</summary>
+        /// The porter already chosen for this trip is kept while it is usable.</summary>
         private static GameNPC NearestRealmTeleporter(GameBot bot, GameNPC current)
         {
             GameNPC local = AutonomousTownTeleporters.Porters(bot.CurrentRegion)
@@ -626,23 +623,19 @@ namespace DOL.GS
                 .FirstOrDefault();
             if (local != null)
             {
-                if (current is LiveTeleporter && current.ObjectState == GameObject.eObjectState.Active &&
-                    current.Realm == bot.Realm && current.CurrentRegionID == bot.CurrentRegionID &&
-                    KeepsChosenPorter(Vector2.Distance(new(bot.X, bot.Y), new(current.X, current.Y)),
-                        Vector2.Distance(new(bot.X, bot.Y), new(local.X, local.Y))))
-                    return current;
-                return local;
+                bool currentUsable = current is LiveTeleporter && current.ObjectState == GameObject.eObjectState.Active &&
+                                     current.Realm == bot.Realm && current.CurrentRegionID == bot.CurrentRegionID;
+                return ChooseTeleporter(current, local, currentUsable);
             }
             ushort capital = bot.Realm switch { eRealm.Albion => 10, eRealm.Midgard => 101, eRealm.Hibernia => 201, _ => (ushort)0 };
             return capital == 0 ? null : AutonomousTownTeleporters.Porters(WorldMgr.GetRegion(capital))
                 .FirstOrDefault(porter => porter.Realm == bot.Realm);
         }
 
-        /// <summary>Owner 2026-11-26: a chosen teleporter is kept unless another is at least
-        /// <see cref="BattlegroundPorterSwitchMargin"/> units closer. Re-picking the nearest each turn made two almost
-        /// equidistant Master Visurs pull a battleground bot back and forth between their stand-offs.</summary>
-        public static bool KeepsChosenPorter(float chosenDistance, float candidateDistance) =>
-            chosenDistance < candidateDistance + BattlegroundPorterSwitchMargin;
+        /// <summary>Owner 2026-11-27: a usable teleporter already chosen for the trip is kept for the whole trip; only
+        /// an unusable choice (gone, other realm or other region) is replaced by the nearest.</summary>
+        public static GameNPC ChooseTeleporter(GameNPC chosen, GameNPC nearest, bool chosenUsable) =>
+            chosenUsable ? chosen : nearest;
 
         /// <summary>
         /// The players' way out: walk back to the realm's portal-keep arrival point and take the exit to the
