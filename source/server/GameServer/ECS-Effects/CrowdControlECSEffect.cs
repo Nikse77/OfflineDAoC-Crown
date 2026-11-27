@@ -81,7 +81,7 @@ namespace DOL.GS
             // Live DAoC (patch 1.72a): a melee style stun and a pet's stun give an immunity five times the stun's duration. Casted
             // stuns keep the flat window.
             if (GrantsDurationBasedImmunity(SpellHandler))
-                ImmunityDuration = Duration * StyleAndPetImmunityMultiplier;
+                ImmunityDuration = (int) (Duration * StyleAndPetImmunityMultiplier);
         }
 
         private static bool GrantsDurationBasedImmunity(ISpellHandler spellHandler)
