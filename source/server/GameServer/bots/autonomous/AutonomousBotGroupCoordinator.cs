@@ -2858,6 +2858,15 @@ public static partial class AutonomousBotGroupCoordinator
     public static bool BuffHoldDone(long heldMilliseconds, bool anyoneFighting, int membersStillBuffing) =>
         anyoneFighting || membersStillBuffing == 0 || heldMilliseconds >= BuffHoldCapMilliseconds;
 
+    /// <summary>Owner 2026-11-27: the members that still have a buff to cast, shared by the RvR and battleground holds.</summary>
+    public static GameBot[] MembersStillBuffing(IEnumerable<GameBot> members, long now) =>
+        members.Where(member => member.IsAlive && member.Brain is BotBrain brain && !brain.BuffsSettled(now)).ToArray();
+
+    /// <summary>Owner 2026-11-27: a living member of the party is fighting or has aggro, shared by the holds.</summary>
+    public static bool AnyoneFighting(IEnumerable<GameBot> members) =>
+        members.Any(member => member.IsAlive &&
+            (member.InCombat || member.IsAttacking || (member.Brain as BotBrain)?.HasAggro == true));
+
     /// <summary>
     /// True while this bot's party is waiting at its muster for the buffs to finish. The primary caster-pet classes, which skip the
     /// buff pass while they have no camp, run it during this wait.
@@ -2877,9 +2886,8 @@ public static partial class AutonomousBotGroupCoordinator
         long now = GameLoop.GameLoopTime;
         bool starting = session.BuffHoldSince == 0;
         if (starting) session.BuffHoldSince = now;
-        bool fighting = members.Any(member => member.IsAlive &&
-            (member.InCombat || member.IsAttacking || (member.Brain as BotBrain)?.HasAggro == true));
-        GameBot[] buffing = members.Where(member => member.IsAlive && member.Brain is BotBrain brain && !brain.BuffsSettled(now)).ToArray();
+        bool fighting = AnyoneFighting(members);
+        GameBot[] buffing = MembersStillBuffing(members, now);
         long held = now - session.BuffHoldSince;
         if (BuffHoldDone(held, fighting, buffing.Length))
         {

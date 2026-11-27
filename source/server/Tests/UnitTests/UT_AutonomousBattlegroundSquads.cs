@@ -5,7 +5,8 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>The live battleground matchmaker musters one to eight; PlanSquads pins the legacy planner.</summary>
+    /// <summary>The live battleground matchmaker waits thirty seconds, joins by RvR role and opens groups of one;
+    /// PlanSquads pins the legacy planner.</summary>
     [TestFixture]
     public class UT_AutonomousBattlegroundSquads
     {
@@ -54,30 +55,65 @@ namespace DOL.UnitTests
             });
         }
 
-        [TestCase(1, 4, false)]
-        [TestCase(2, 4, true)]
-        [TestCase(1, 2, true)]
-        [TestCase(3, 7, false)]
-        [TestCase(4, 7, true)]
-        [TestCase(0, 0, false)]
-        public void PartyFallsBackToThePortalWhenHalfAreDownOrBack(int downOrBack, int others, bool regroups) =>
-            Assert.That(AutonomousBattlegroundSquads.ShouldRegroupAtPortal(downOrBack, others), Is.EqualTo(regroups));
+        [Test]
+        public void ThePortalArrivalStopsInsideThePickupRadius() =>
+            Assert.That(AutonomousBattlegroundSquads.PortalArrivalRadius,
+                Is.LessThan(AutonomousRvrPickup.PickupRadius),
+                "the leader stops inside the radius where a waiting member joins its formation");
 
         [Test]
-        public void MusterNeedsFiveMinutesEveryMemberAndFullRecovery()
+        public void ARoleJoinsOnlyWhereTheRvRPartyStillNeedsIt()
+        {
+            var soloHealer = new[] { AutonomousRvrRoster.Role.Healer };
+            var twoHealers = new[] { AutonomousRvrRoster.Role.Healer, AutonomousRvrRoster.Role.Healer };
+            var sevenWithAllPlaces = new[]
+            {
+                AutonomousRvrRoster.Role.Healer, AutonomousRvrRoster.Role.Healer,
+                AutonomousRvrRoster.Role.Speed, AutonomousRvrRoster.Role.Control,
+                AutonomousRvrRoster.Role.Tank, AutonomousRvrRoster.Role.Attacker,
+                AutonomousRvrRoster.Role.Attacker
+            };
+            var sevenWithoutControl = new[]
+            {
+                AutonomousRvrRoster.Role.Healer, AutonomousRvrRoster.Role.Healer,
+                AutonomousRvrRoster.Role.Speed, AutonomousRvrRoster.Role.Tank,
+                AutonomousRvrRoster.Role.Attacker, AutonomousRvrRoster.Role.Attacker,
+                AutonomousRvrRoster.Role.Attacker
+            };
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousRvrRoster.CanJoin(soloHealer, AutonomousRvrRoster.Role.Attacker, eRealm.Albion), Is.True,
+                    "a healer solo still has fighter places");
+                Assert.That(AutonomousRvrRoster.CanJoin(soloHealer, AutonomousRvrRoster.Role.Healer, eRealm.Albion), Is.True,
+                    "the second healer place");
+                Assert.That(AutonomousRvrRoster.CanJoin(twoHealers, AutonomousRvrRoster.Role.Healer, eRealm.Albion), Is.False,
+                    "the healer places are full");
+                Assert.That(AutonomousRvrRoster.CanJoin(sevenWithAllPlaces, AutonomousRvrRoster.Role.Attacker, eRealm.Albion), Is.True,
+                    "the last attacker place");
+                Assert.That(AutonomousRvrRoster.CanJoin(sevenWithAllPlaces, AutonomousRvrRoster.Role.Healer, eRealm.Albion), Is.False,
+                    "a third healer");
+                Assert.That(AutonomousRvrRoster.CanJoin(sevenWithoutControl, AutonomousRvrRoster.Role.Attacker, eRealm.Albion),
+                    Is.False, "the eighth member must still complete the RvR places");
+                Assert.That(AutonomousRvrRoster.CanJoin(sevenWithoutControl, AutonomousRvrRoster.Role.Control, eRealm.Albion),
+                    Is.True, "the control place completes the party");
+                Assert.That(AutonomousRvrRoster.CanJoin(new AutonomousRvrRoster.Role[8], AutonomousRvrRoster.Role.Healer, eRealm.Albion),
+                    Is.False, "a full party");
+            });
+        }
+
+        [Test]
+        public void TheEntryWaitIsThirtySecondsAndNotAReleaseWait()
         {
             Assert.Multiple(() =>
             {
-                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, true, true), Is.True,
-                    "five minutes, everyone at the portal and recovered");
-                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_000, true, true), Is.False,
-                    "one millisecond before the five minutes");
-                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, false, true), Is.False,
-                    "a member is not at the portal yet");
-                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, true, false), Is.False,
-                    "a member is not recovered");
-                Assert.That(AutonomousBattlegroundSquads.MusterFinished(true, 1, 300_001, true, true), Is.False,
-                    "the party already set out");
+                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, false, 30_999), Is.False,
+                    "still waiting");
+                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, false, 31_000), Is.True,
+                    "thirty seconds are up");
+                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(0, false, 31_000), Is.False,
+                    "not at the portal yet");
+                Assert.That(AutonomousBattlegroundSquads.EntryWaitElapsed(1_000, true, 31_000), Is.False,
+                    "a released casualty is fetched, not a newcomer");
             });
         }
 
@@ -96,12 +132,6 @@ namespace DOL.UnitTests
                 Assert.That(AutonomousBattlegroundSquads.IsBattlegroundWaitMarked(0, false), Is.False, "a frontier wait");
             });
         }
-
-        [Test]
-        public void ThePortalArrivalStopsInsideTheRegroupRadius() =>
-            Assert.That(AutonomousBattlegroundSquads.PortalArrivalRadius,
-                Is.LessThan(AutonomousBattlegroundSquads.RegroupRadius),
-                "the leader and a waiting member must be able to complete the regroup");
 
         [Test]
         public void AMemberWhoChangesBracketKeepsItsBattlegroundTour()
@@ -125,26 +155,6 @@ namespace DOL.UnitTests
                 Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(true, true), Is.False,
                     "a party member recovers before the departure");
                 Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(false, false), Is.False);
-            });
-        }
-
-        [Test]
-        public void AWipedPartyDoesNotWaitForTheAssaultCall()
-        {
-            Assert.Multiple(() =>
-            {
-                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(8, 0), Is.True, "all eight down or released");
-                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(8, 1), Is.False, "one is still standing");
-                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(1, 0), Is.True, "a party of one");
-                Assert.That(AutonomousBattlegroundSquads.WholePartyDefeated(0, 0), Is.False, "no party");
-                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, true, true), Is.True,
-                    "the wiped party fetches during the call");
-                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, false, true), Is.False,
-                    "a partly standing party keeps waiting");
-                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(true, false, false), Is.True,
-                    "no call: the old fetch");
-                Assert.That(AutonomousBattlegroundSquads.CanStartFetchDuringCall(false, false, true), Is.True,
-                    "no released casualty");
             });
         }
 

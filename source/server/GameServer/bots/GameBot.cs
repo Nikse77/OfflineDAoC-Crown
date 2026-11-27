@@ -132,7 +132,7 @@ namespace DOL.GS
         public bool WaitingAtFrontierKeep { get; private set; }
         /// <summary>Owner 2026-11-27: this battleground wait comes from a release, not from a newcomer at the portal.</summary>
         public bool BattlegroundWaitFromRelease { get; private set; }
-        /// <summary>When this battleground wait began, so the five-minute muster counts from the first waiting bot.</summary>
+        /// <summary>When this battleground wait began, so the thirty-second entry wait counts from the portal arrival.</summary>
         public long BattlegroundWaitSinceTick { get; private set; }
         private long _waitingAtKeepSinceTick;
         public BotSpec BotSpec { get; private set; }

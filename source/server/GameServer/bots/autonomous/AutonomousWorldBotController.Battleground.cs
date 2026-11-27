@@ -46,11 +46,24 @@ namespace DOL.GS
             if (RestAtBattlegroundPortal(bot, bracket))
                 return true;
 
-            // Owner 2026-11-27: the battleground party musters at its portal keep, leaves only with all its members,
-            // collects a waiting newcomer or released casualty, and never starts an assault alone. The frontier
-            // formation and 600/300 helper below own the movement.
+            // Owner 2026-11-27: the battleground party waits at its portal keep, opens a group of one after thirty
+            // seconds, and collects a waiting newcomer or released casualty with the whole party as in RvR. The
+            // frontier formation and 600/300 helper below own the movement.
             if (TryBattlegroundPortalGroupLogic(brain, bot, bracket))
                 return true;
+
+            // Owner 2026-11-27: after a fight the leader holds the party around itself until the RvR-like readiness
+            // (formation, resources, buffs, five-second settle) is met. The released at the keep do not hold it.
+            if (AutonomousBattlegroundSquads.TryHoldForRegroup(bot, GameLoop.GameLoopTime))
+            {
+                bot.StopMovingOnPath();
+                bot.StopMoving();
+                if (!AutonomousGroupRecoveryState.ResourcesReady(bot.HealthPercent, bot.ManaPercent,
+                        bot.EndurancePercent, bot.MaxMana > 0) && !BotRestRecovery.BlocksRest(bot))
+                    bot.BeginRecoveryRest();
+                SetBattlegroundStatus(bot, bracket, "Regrouping", "Waiting for the party, buffs and resources");
+                return true;
+            }
 
             // A battleground party's leader decides below; the others go where it goes, follow it with the same
             // 600/300 method and fight its fights. The head is always the squad leader.
@@ -110,6 +123,7 @@ namespace DOL.GS
                 GameLiving target = FindRvrTarget(bot) ?? FindReachableEnemyDoor(bot, central);
                 if (target != null)
                 {
+                    AutonomousBattlegroundSquads.NoteCombat(bot.Group);
                     bot.StopMovingOnPath();
                     bot.StopMoving();
                     bot.TargetObject = target;
@@ -213,14 +227,11 @@ namespace DOL.GS
             return RoamBattleground(bot, bracket, central);
         }
 
-        public const long PortalRegroupWaitMilliseconds = 2 * 60_000;
-        private long _portalRegroupSince, _portalRegroupArrivedTick;
-        private bool _portalRegroupDone;
-
         /// <summary>
-        /// Owner 2026-11-27: the battleground party's portal-keep state machine. A non-stealth bot without a party
-        /// waits for the next formation pass; a party musters for five minutes and leaves only with every member
-        /// present; a waiting newcomer or released casualty makes the whole party come back to the portal keep.
+        /// Owner 2026-11-27: the battleground party's portal-keep and regroup state. A non-stealth bot without a
+        /// party waits at the portal; after thirty seconds it opens a group of one that others can join by RvR role.
+        /// A party leaves when the same readiness as the frontier says so (members around the leader, RvR resources,
+        /// buffs done); a waiting newcomer or released casualty is fetched by the whole party, as in RvR.
         /// Stealth classes (except the Minstrel) never enter this path.
         /// </summary>
         private bool TryBattlegroundPortalGroupLogic(BotBrain brain, GameBot bot, BattlegroundBrackets.Bracket bracket)
@@ -231,17 +242,16 @@ namespace DOL.GS
             if (arrival == null)
                 return false;
             Vector2 portal = new(arrival.X, arrival.Y);
-            // Owner 2026-11-27: stop at the arrival point, not at the edge of PortalRadius. The fetch and the
-            // departure require every member within RegroupRadius (1,200) of the leader; stopping at 1,500 used
-            // to leave the leader and a waiting member too far apart and the state machine never completed.
+            // Owner 2026-11-27: stop at the arrival point when the leader fetches or musters. It is well inside the
+            // frontier pickup radius, so a waiting member leaves the keep and joins the formation.
             bool atPortal = Vector2.DistanceSquared(new(bot.X, bot.Y), portal) <=
                 (float)AutonomousBattlegroundSquads.PortalArrivalRadius * AutonomousBattlegroundSquads.PortalArrivalRadius;
             GameBot leader = AutonomousBattlegroundSquads.LeaderOf(bot);
             bool soloStealth = bot.CharacterClass != null &&
                 AutonomousRvrFormation.IsSoloStealth((eCharacterClass)bot.CharacterClass.ID);
 
-            // A newcomer without a party: go to the portal keep and wait for the five-minute formation pass. Stealth
-            // classes stay solo and never wait for a party; the Minstrel is a normal party member.
+            // A newcomer without a party: go to the portal keep and wait. After thirty seconds the formation pass
+            // opens its own group of one; stealth classes stay solo and the Minstrel is a normal party member.
             if (leader == null)
             {
                 if (!AutonomousObjectiveAssignments.HasActivePveAssignment(bot.PersistentRecord, DateTime.UtcNow))
@@ -273,6 +283,10 @@ namespace DOL.GS
 
             bool mustering = AutonomousBattlegroundSquads.IsMustering(bot);
             bool fetching = AutonomousBattlegroundSquads.IsFetching(bot);
+            // A released leader is not fetched by anyone: once it is back at the portal keep its own wait ends and it
+            // leads the rest again. The members that released with it wait like any other casualty and are fetched.
+            if (leader == bot && atPortal && bot.WaitingAtFrontierKeep && bot.BattlegroundWaitFromRelease)
+                bot.CompleteBattlegroundPickup("leader-resumes");
             bool needsFetch = leader == bot && AutonomousBattlegroundSquads.NeedsFetch(bot);
             bool anyWaiting = AutonomousBattlegroundSquads.AnyWaiting(bot.Group);
             if (!mustering && !fetching && !needsFetch && !anyWaiting)
@@ -282,15 +296,15 @@ namespace DOL.GS
             {
                 if (needsFetch)
                 {
-                    // A released casualty waits for the end of the assault, except a party that was wiped:
-                    // for that party the assault is over and it fetches at once.
-                    bool releaseWaiting = AutonomousBattlegroundSquads.AnyWaitingFromRelease(bot.Group);
+                    // Owner 2026-11-27: as in the frontier, the fetch is a step taken after the regroup. The party
+                    // gathers, recovers and finishes its buffs around the leader first; then the whole party goes for
+                    // the comrade waiting at the portal keep.
                     bool groupFighting = bot.Group.GetMembersInTheGroup().OfType<GameBot>()
                         .Any(member => member.InCombat || member.IsAttacking);
-                    bool wholePartyDefeated = AutonomousBattlegroundSquads.IsWholePartyDefeated(bot.Group);
-                    bool canStart = !bot.InCombat && !bot.IsAttacking && !groupFighting &&
-                        AutonomousBattlegroundSquads.CanStartFetchDuringCall(releaseWaiting, wholePartyDefeated,
-                            AutonomousBattlegroundWave.IsCalled(bracket.RegionId, bot.Realm));
+                    bool regroupFirst = !bot.WaitingAtFrontierKeep &&
+                        AutonomousBattlegroundSquads.IsRegrouping(bot) &&
+                        !AutonomousBattlegroundSquads.ReadyToStep(bot, GameLoop.GameLoopTime);
+                    bool canStart = !bot.InCombat && !bot.IsAttacking && !groupFighting && !regroupFirst;
                     if (!canStart)
                     {
                         if (bot.WaitingAtFrontierKeep)
@@ -330,7 +344,7 @@ namespace DOL.GS
                         SetBattlegroundStatus(bot, bracket, "Party reunited", "Setting out again");
                         return true;
                     }
-                    if (mustering && AutonomousBattlegroundSquads.ReadyToDepart(bot, portal, GameLoop.GameLoopTime))
+                    if (mustering && AutonomousBattlegroundSquads.ReadyToStep(bot, GameLoop.GameLoopTime))
                     {
                         AutonomousBattlegroundSquads.Depart(bot);
                         SetBattlegroundStatus(bot, bracket, "Setting out", "The party leaves the portal keep together");
@@ -338,7 +352,7 @@ namespace DOL.GS
                     }
                     SetBattlegroundStatus(bot, bracket,
                         fetching ? "Party reunited at the portal keep" : "Mustering at the portal keep",
-                        fetching ? "Waiting for every member" : "Waiting up to five minutes for the party");
+                        fetching ? "Waiting for every member" : "Waiting for the party, buffs and resources");
                     return true;
                 }
 
@@ -364,7 +378,7 @@ namespace DOL.GS
                     }
                     return false;
                 }
-                if (!leader.IsAlive || !leader.IsWithinRadius(bot, AutonomousBattlegroundSquads.RegroupRadius))
+                if (!leader.IsAlive || !AutonomousRvrPickup.MemberJoinsLeader(bot.GetDistanceTo(leader)))
                 {
                     bot.StopMovingOnPath();
                     bot.StopMoving();
@@ -381,69 +395,13 @@ namespace DOL.GS
             return false;
         }
 
-        /// <summary>
-        /// The party falls back to the realm's portal keep when half of the others or more are down or already back
-        /// there (AutonomousBattlegroundSquads.NeedsPortalRegroup), and the leader sets out again once everyone is
-        /// alive, beside it and rested, or after <see cref="PortalRegroupWaitMilliseconds"/> at the portal. The rest
-        /// itself is each member's own (RestAtBattlegroundPortal). After a regroup the party must leave the portal
-        /// before another one can start, so a party standing there never regroups in a loop.
-        /// </summary>
-        private bool HoldForPortalRegroup(GameBot bot, BattlegroundBrackets.Bracket bracket)
-        {
-            // Owner 2026-10-27: during the realm's assault call the party does not fall back to regroup; it goes on.
-            if (AutonomousBattlegroundSquads.LeaderOf(bot) != bot || BattlegroundBrackets.BotArrival(bracket, bot.Realm) is not { } arrival ||
-                AutonomousBattlegroundWave.IsCalled(bracket.RegionId, bot.Realm))
-            {
-                _portalRegroupSince = 0;
-                return false;
-            }
-            long now = GameLoop.GameLoopTime;
-            Vector2 portal = new(arrival.X, arrival.Y);
-            float fromPortal = Vector2.Distance(new(bot.X, bot.Y), portal);
-            if (_portalRegroupDone)
-            {
-                if (fromPortal <= 3 * AutonomousBattlegroundSquads.PortalRadius)
-                    return false;
-                _portalRegroupDone = false;
-            }
-            if (_portalRegroupSince == 0)
-            {
-                if (!AutonomousBattlegroundSquads.NeedsPortalRegroup(bot, portal))
-                    return false;
-                _portalRegroupSince = now;
-                _portalRegroupArrivedTick = 0;
-            }
-            if (fromPortal > BattlegroundPortalRestRadius)
-            {
-                string goal = $"Battleground: {bracket.Name} (levels {bracket.MinLevel}-{bracket.MaxLevel})";
-                if (HoldForOwnGroup(bot, bracket.Name, bracket.Name, eAutonomousObjectiveKind.Battleground, goal))
-                    return true;
-                IssuePath(bot, AutonomousTownTeleporters.Arrival(
-                    new DbTeleport { RegionID = bracket.RegionId, X = arrival.X, Y = arrival.Y, Z = arrival.Z }, 0));
-                SetBattlegroundStatus(bot, bracket, "Regrouping at the portal keep", "The party falls back to set out together");
-                return true;
-            }
-            if (_portalRegroupArrivedTick == 0)
-                _portalRegroupArrivedTick = now;
-            if (AutonomousBattlegroundSquads.PortalRegroupComplete(bot) || now - _portalRegroupArrivedTick >= PortalRegroupWaitMilliseconds)
-            {
-                _portalRegroupSince = 0;
-                _portalRegroupDone = true;
-                BotEmotes.SetOut(bot);
-                return false;
-            }
-            bot.StopMovingOnPath();
-            bot.StopMoving();
-            SetBattlegroundStatus(bot, bracket, "Regrouping at the portal keep", "Waiting for every member, alive and rested");
-            return true;
-        }
-
         public const int BattlegroundPortalRestRadius = 1_000;
         private bool _battlegroundPortalResting;
 
         /// <summary>
-        /// Owner 2026-10-27: a bot at its realm's portal keep (released there, or just arrived) recovers to full
-        /// before it goes back out; it woke with a third of its health and ran straight back into the fight.
+        /// Owner 2026-10-27: a bot at its realm's portal keep (released there, or just arrived) recovers before it
+        /// goes back out; it woke with a third of its health and ran straight back into the fight.
+        /// Owner 2026-11-27: the same RvR resources (90% health, 80% power, 80% endurance) end the rest, not full bars.
         /// An enemy close enough to block resting sends it out as before.
         /// </summary>
         private bool RestAtBattlegroundPortal(GameBot bot, BattlegroundBrackets.Bracket bracket)
@@ -451,13 +409,14 @@ namespace DOL.GS
             GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, bot.Realm);
             bool atPortal = arrival != null && Vector2.DistanceSquared(new(bot.X, bot.Y), new(arrival.X, arrival.Y)) <=
                 (float)BattlegroundPortalRestRadius * BattlegroundPortalRestRadius;
-            bool full = AutonomousRestPolicy.IsFullyRecovered(bot.HealthPercent, bot.ManaPercent, bot.EndurancePercent, bot.MaxMana > 0);
+            bool ready = AutonomousGroupRecoveryState.ResourcesReady(bot.HealthPercent, bot.ManaPercent,
+                bot.EndurancePercent, bot.MaxMana > 0);
             // Owner 2026-10-27: during the realm's assault call a released bot goes straight back to the assault.
-            // Owner 2026-11-27: a party at the portal rests even then; its departure and fetch wait for full recovery.
+            // Owner 2026-11-27: a party at the portal rests even then; its departure and fetch wait for the RvR resources.
             bool calling = AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(
                 AutonomousBattlegroundWave.IsCalled(bracket.RegionId, bot.Realm),
                 bot.WaitingAtFrontierKeep || AutonomousBattlegroundSquads.LeaderOf(bot) != null);
-            if (!atPortal || full || calling || BotRestRecovery.BlocksRest(bot))
+            if (!atPortal || ready || calling || BotRestRecovery.BlocksRest(bot))
             {
                 if (_battlegroundPortalResting)
                 {
@@ -496,6 +455,7 @@ namespace DOL.GS
         {
             if (brain.TryAssistAutonomousPveCombat())
             {
+                AutonomousBattlegroundSquads.NoteCombat(bot.Group);
                 AutonomousGroupFormationFollow.Release(bot);
                 return false;
             }
@@ -503,6 +463,7 @@ namespace DOL.GS
             GameBot fighting = AutonomousGroupCombat.MemberToHelp(bot, GameLoop.GameLoopTime);
             if (fighting != null)
             {
+                AutonomousBattlegroundSquads.NoteCombat(bot.Group);
                 AutonomousGroupFormationFollow.Release(bot);
                 IssuePath(bot, new(fighting.X, fighting.Y, fighting.Z), retargetWhileMoving: true);
                 SetBattlegroundStatus(bot, bracket, $"Moving to help {fighting.Name}", "The party fights further away");
@@ -518,10 +479,20 @@ namespace DOL.GS
                 return true;
             }
             // Owner 2026-11-27: a member stalled for minutes is brought to its leader as in a frontier party; otherwise
-            // it could block the portal regroup (and so departure and fetch) forever.
+            // it could block the regroup (and so the next step or the fetch) forever.
             if (AutonomousGroupMemberStall.TryRecoverToLeader(bot, leader))
             {
                 ResetRouteOrderState();
+                return true;
+            }
+            if (AutonomousBattlegroundSquads.IsRegrouping(bot) &&
+                AutonomousRendezvousAttendance.FollowsLeader(leader.GetDistanceTo(bot), true) &&
+                !AutonomousGroupRecoveryState.ResourcesReady(bot.HealthPercent, bot.ManaPercent,
+                    bot.EndurancePercent, bot.MaxMana > 0) && !BotRestRecovery.BlocksRest(bot))
+            {
+                bot.BeginRecoveryRest();
+                SetBattlegroundStatus(bot, bracket, "Recovering after the fight",
+                    $"{leader.Name}'s party is regrouping");
                 return true;
             }
             // Owner 2026-11-27: the same formation, catch-up and repath method as a frontier party. The members never

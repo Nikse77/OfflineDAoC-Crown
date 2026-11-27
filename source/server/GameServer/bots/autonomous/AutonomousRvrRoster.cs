@@ -109,6 +109,29 @@ namespace DOL.GS
                 .Select(group => (group.Key, group.Count())).ToArray();
         }
 
+        /// <summary>Owner 2026-11-27: whether a party still has a place for the candidate's role. The caps are the
+        /// RvR ones (two healers, one speed, the realm's controllers, one tank, the remaining attacker places) and a
+        /// party that reaches eight must also pass <see cref="HasRequiredRoles"/>. Pure.</summary>
+        public static bool CanJoin(IReadOnlyList<Role> current, Role candidate, eRealm realm = eRealm.Albion)
+        {
+            if (current == null || current.Count >= 8)
+                return false;
+            Role[] final = current.Append(candidate).ToArray();
+            if (final.Length == 8 && !HasRequiredRoles(final, realm))
+                return false;
+            int maxControl = realm == eRealm.Midgard ? 2 : 1;
+            int maxFighters = realm == eRealm.Midgard ? 3 : 4;
+            int healers = current.Count(role => role.HasFlag(Role.Healer));
+            int speed = current.Count(role => role.HasFlag(Role.Speed));
+            int control = current.Count(role => role.HasFlag(Role.Control));
+            int fighters = current.Count(role => role.HasFlag(Role.Attacker) || role.HasFlag(Role.Tank));
+            return (candidate.HasFlag(Role.Healer) && healers < 2) ||
+                   (candidate.HasFlag(Role.Speed) && speed < 1) ||
+                   (candidate.HasFlag(Role.Control) && control < maxControl) ||
+                   (candidate.HasFlag(Role.Tank) && !current.Any(role => role.HasFlag(Role.Tank))) ||
+                   (candidate.HasFlag(Role.Attacker) && fighters < maxFighters);
+        }
+
         /// <summary>
         /// Owner 2026-11-22: how the two healer places of an Albion or Hibernia party are filled. The leader counts. In this order
         /// of preference: Main + Second, Main + Main, Second + Second, then a single Main, then a single Second (the last two only

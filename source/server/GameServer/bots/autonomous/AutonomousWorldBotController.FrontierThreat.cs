@@ -368,6 +368,8 @@ public sealed partial class AutonomousWorldBotController
         brain.AddToAggroList(enemy, Math.Max(100, enemy.EffectiveLevel * 12));
         if (!brain.HasAggro) return false;
         AutonomousDefensivePull.OnThreat(bot, enemy);
+        if (IsBattleground(bot))
+            AutonomousBattlegroundSquads.NoteCombat(bot.Group);
         AutonomousBotGroupCoordinator.MarkCombatObserved(bot.Group);
         brain.FSM.SetCurrentState(eFSMStateType.AGGRO);
         return true;

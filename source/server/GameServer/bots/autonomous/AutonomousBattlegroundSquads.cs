@@ -11,11 +11,12 @@ namespace DOL.GS;
 
 /// <summary>
 /// Owner 2026-10-27 / 2026-11-27: gamebots on a battleground tour form parties that roam the field or assault the central
-/// keep together. A non-stealth bot enters alone, waits at its portal keep and joins an active party or opens a new one;
-/// the first waiting bot starts a five-minute muster, after which the party sets out with the members it has (even one).
-/// These parties are not coordinator sessions: AutonomousBotGroupCoordinator.Pulse leaves them alone. They use the same
-/// formation and the same 600/300 group-travel helper as the frontier parties. A released casualty waits at the portal
-/// keep and the party comes back for it; a member that leaves the battleground leaves the party first.
+/// keep together. A non-stealth bot enters alone and waits thirty seconds at its portal keep; then it joins the nearest
+/// role-compatible party or opens a group of one and sets out. A party leaves when the frontier readiness is met (members
+/// around the leader, RvR resources, buffs done, five-second settle); a newcomer or a released casualty waits at the
+/// portal keep and the whole party fetches it. These parties are not coordinator sessions:
+/// AutonomousBotGroupCoordinator.Pulse leaves them alone. They use the same formation and the same 600/300 group-travel
+/// helper as the frontier parties. A member that leaves the battleground leaves the party first.
 /// </summary>
 public static class AutonomousBattlegroundSquads
 {
@@ -26,8 +27,8 @@ public static class AutonomousBattlegroundSquads
     public const int GroupSize = 8;
     public const int GatherRadius = 2_500;
 
-    /// <summary>The first waiting bot opens the party; after this the party may leave with the members it has.</summary>
-    public const long MusterMilliseconds = 5 * 60_000;
+    /// <summary>Owner 2026-11-27: a newcomer waits this long at the portal before joining a party or opening its own group of one.</summary>
+    public const long EntryWaitMilliseconds = 30_000;
 
     private const long PassMilliseconds = 10_000;
 
@@ -37,9 +38,14 @@ public static class AutonomousBattlegroundSquads
         public required ushort RegionId { get; init; }
         public required eRealm Realm { get; init; }
         public GameBot Leader;
-        public long MusterStartedTick;
         public bool Departed;
         public bool Fetching;
+        // Owner 2026-11-27: the RvR-like regroup before the next step: formation, resources, buffs and a five-second settle.
+        public long ReadySince;
+        public long BuffHoldSince;
+        public bool BuffHoldFinished;
+        public bool HadCombat;
+        public bool Regrouping;
     }
 
     private static readonly ConcurrentDictionary<Group, Squad> Squads = new();
@@ -48,10 +54,8 @@ public static class AutonomousBattlegroundSquads
     private static int _nextSquadNumber;
 
     // Owner 2026-10-27: party members do not scatter, and regroup when they have. A member lets a target go once it
-    // is further than this from the leader (unless it is fighting that member)...
+    // is further than this from the leader (unless it is fighting that member).
     public const int ChaseLeash = 1_800;
-    // ...and the portal regroup completes once every member is this close to the leader.
-    public const int RegroupRadius = 1_200;
 
     public static bool Owns(Group group) => group != null && Squads.ContainsKey(group);
 
@@ -77,31 +81,9 @@ public static class AutonomousBattlegroundSquads
             leader.IsAlive && leader.CurrentRegionID == bot.CurrentRegionID, (int)leader.GetDistanceTo(target));
     }
 
-    // Owner 2026-10-27: a real regroup. When half of the other members or more are down, out of the battleground or
-    // back at the realm's portal keep (released there), the whole party falls back to the portal keep and sets out
-    // again together once everyone is alive, there and rested.
-    public const int PortalRadius = 1_500;
-    // Owner 2026-11-27: where the leader and a waiting member stop at the portal keep. It must stay well inside
-    // RegroupRadius (1,200): stopping at PortalRadius (1,500) while the fetch needs 1,200 could never complete.
+    // Owner 2026-11-27: where the leader stops at the portal keep to fetch a waiting member. It is well inside
+    // AutonomousRvrPickup.PickupRadius, so the member leaves the keep and joins the formation as soon as the leader arrives.
     public const int PortalArrivalRadius = 400;
-
-    public static bool ShouldRegroupAtPortal(int downOrBack, int otherMembers) =>
-        otherMembers > 0 && downOrBack * 2 >= otherMembers;
-
-    public static bool NeedsPortalRegroup(GameBot leader, Vector2 portal)
-    {
-        if (leader?.Group == null || LeaderOf(leader) != leader) return false;
-        GameBot[] others = Members(leader.Group).Where(member => member != leader).ToArray();
-        int downOrBack = others.Count(member => !member.IsAlive || member.CurrentRegionID != leader.CurrentRegionID ||
-            Vector2.DistanceSquared(new(member.X, member.Y), portal) <= (float)PortalRadius * PortalRadius);
-        return ShouldRegroupAtPortal(downOrBack, others.Length);
-    }
-
-    /// <summary>Everyone is alive, beside the leader and fully recovered: the party can set out again.</summary>
-    public static bool PortalRegroupComplete(GameBot leader) =>
-        leader?.Group != null && Members(leader.Group).Length > 0 && Members(leader.Group).All(member => member.IsAlive &&
-            member.CurrentRegionID == leader.CurrentRegionID && leader.IsWithinRadius(member, RegroupRadius) &&
-            AutonomousRestPolicy.IsFullyRecovered(member.HealthPercent, member.ManaPercent, member.EndurancePercent, member.MaxMana > 0));
 
     /// <summary>The leader of the bot's battleground party, or null when it is not in one.</summary>
     public static GameBot LeaderOf(GameBot bot) =>
@@ -119,45 +101,121 @@ public static class AutonomousBattlegroundSquads
     public static bool AnyWaiting(Group group) =>
         group != null && Members(group).Any(member => member.WaitingAtFrontierKeep);
 
-    public static bool AnyWaitingFromRelease(Group group) =>
-        group != null && Members(group).Any(member => member.WaitingAtFrontierKeep && member.BattlegroundWaitFromRelease);
+    /// <summary>Owner 2026-11-27: the newcomer has waited its thirty seconds at the portal keep. A released
+    /// casualty's wait is not an entry wait: the leader fetches it.</summary>
+    public static bool EntryWaitElapsed(long waitSinceTick, bool fromRelease, long now) =>
+        waitSinceTick > 0 && !fromRelease && now - waitSinceTick >= EntryWaitMilliseconds;
 
-    /// <summary>Owner 2026-11-27: a whole party, including a party of one, was defeated and released.
-    /// For this party the current assault is over; it does not wait for the realm's call to end.</summary>
-    public static bool IsWholePartyDefeated(Group group)
+    public static bool EntryWaitElapsed(GameBot bot, long now) =>
+        bot != null && EntryWaitElapsed(bot.BattlegroundWaitSinceTick, bot.BattlegroundWaitFromRelease, now);
+
+    /// <summary>Owner 2026-11-27: whether the party still has the RvR place the candidate fills. A full party
+    /// and a party whose places are covered refuse the candidate.</summary>
+    public static bool CanJoin(GameBot candidate, Group group)
     {
+        if (candidate?.CharacterClass == null || candidate.Group != null || group == null)
+            return false;
         GameBot[] members = Members(group);
-        return WholePartyDefeated(members.Length,
-            members.Count(member => member.IsAlive &&
-                !(member.WaitingAtFrontierKeep && member.BattlegroundWaitFromRelease)));
+        if (members.Length == 0 || members.Length >= GroupSize)
+            return false;
+        var current = members.Select(AutonomousRvrRoster.RolesOf).ToArray();
+        return AutonomousRvrRoster.CanJoin(current, AutonomousRvrRoster.RolesOf(candidate), candidate.Realm);
     }
 
-    /// <summary>Owner 2026-11-27: pure form of <see cref="IsWholePartyDefeated"/>.</summary>
-    public static bool WholePartyDefeated(int members, int stillStanding) => members > 0 && stillStanding == 0;
+    /// <summary>Owner 2026-11-27: the party stands ready for its next step: the living members that are not
+    /// waiting at a keep are around the leader, nobody fights, the resources are RvR-ready and the buff pass is
+    /// done. The five-second settle debounces the start. A member waiting at a keep does not count: the leader
+    /// fetches it separately, after the regroup.</summary>
+    public static bool ReadyToStep(GameBot leader, long now)
+    {
+        if (leader?.Group == null || LeaderOf(leader) != leader || SquadOf(leader) is not { } squad)
+            return false;
+        GameBot[] members = Members(leader.Group);
+        GameBot[] ready = members
+            .Where(member => member.IsAlive && !member.IsReturningAfterRelease &&
+                !member.WaitingAtFrontierKeep && !member.IsOnStableMasterRoute)
+            .ToArray();
+        if (ready.Length == 0 || !ready.Contains(leader))
+            return false;
+        if (AutonomousBotGroupCoordinator.AnyoneFighting(ready))
+        {
+            ResetReady(squad);
+            return false;
+        }
+        bool together = ready.All(member =>
+            AutonomousRendezvousAttendance.FollowsLeader(leader.GetDistanceTo(member), true));
+        bool resources = ready.All(member => AutonomousGroupRecoveryState.ResourcesReady(
+            member.HealthPercent, member.ManaPercent, member.EndurancePercent, member.MaxMana > 0));
+        if (!together || !resources)
+        {
+            ResetReady(squad);
+            return false;
+        }
+        if (BuffHoldActive(squad, ready, now))
+            return false;
+        if (squad.ReadySince == 0)
+            squad.ReadySince = now;
+        return now - squad.ReadySince >= AutonomousGroupRecoveryState.ReadySettleMilliseconds;
+    }
 
-    /// <summary>Owner 2026-11-27: a wiped party starts its fetch even during the realm's call; every other
-    /// released casualty keeps the old wait.</summary>
-    public static bool CanStartFetchDuringCall(bool releaseWaiting, bool wholePartyDefeated, bool assaultCalled) =>
-        !releaseWaiting || wholePartyDefeated || !assaultCalled;
+    /// <summary>Owner 2026-11-27: the party is regrouping after a fight or a fetch; the leader holds it around itself.</summary>
+    public static bool IsRegrouping(GameBot bot) =>
+        SquadOf(bot) is { } squad && (squad.HadCombat || squad.Regrouping);
+
+    /// <summary>Owner 2026-11-27: records that the party fought, so the leader regroups around itself when the fight
+    /// is over even if the combat turn never reached the world controller.</summary>
+    public static void NoteCombat(Group group)
+    {
+        if (group != null && Squads.TryGetValue(group, out Squad squad))
+            squad.HadCombat = true;
+    }
+
+    /// <summary>Owner 2026-11-27: after a fight the leader holds the party around itself until
+    /// <see cref="ReadyToStep"/> is true. The released at the keep do not hold it; the leader fetches them.</summary>
+    public static bool TryHoldForRegroup(GameBot leader, long now)
+    {
+        if (leader?.Group == null || LeaderOf(leader) != leader || SquadOf(leader) is not { } squad)
+            return false;
+        GameBot[] members = Members(leader.Group);
+        if (AutonomousBotGroupCoordinator.AnyoneFighting(members))
+        {
+            squad.HadCombat = true;
+            return false;
+        }
+        if (!squad.HadCombat && !squad.Regrouping)
+            return false;
+        if (ReadyToStep(leader, now))
+        {
+            squad.HadCombat = false;
+            squad.Regrouping = false;
+            return false;
+        }
+        return true;
+    }
+
+    private static bool BuffHoldActive(Squad squad, GameBot[] ready, long now)
+    {
+        if (squad.BuffHoldFinished)
+            return false;
+        if (squad.BuffHoldSince == 0)
+            squad.BuffHoldSince = now;
+        GameBot[] buffing = AutonomousBotGroupCoordinator.MembersStillBuffing(ready, now);
+        bool fighting = AutonomousBotGroupCoordinator.AnyoneFighting(ready);
+        if (!AutonomousBotGroupCoordinator.BuffHoldDone(now - squad.BuffHoldSince, fighting, buffing.Length))
+            return true;
+        squad.BuffHoldFinished = true;
+        return false;
+    }
+
+    private static void ResetReady(Squad squad)
+    {
+        squad.ReadySince = 0;
+        squad.BuffHoldSince = 0;
+        squad.BuffHoldFinished = false;
+    }
 
     public static bool NeedsFetch(GameBot leader) =>
         SquadOf(leader) is { Departed: true, Fetching: false } && AnyWaiting(leader.Group);
-
-    public static bool MusterElapsed(GameBot bot, long now) =>
-        SquadOf(bot) is { Departed: false } squad && now >= squad.MusterStartedTick + MusterMilliseconds;
-
-    /// <summary>Every current member is alive and at the portal keep: a party never leaves without all its members.</summary>
-    public static bool AllMembersAtPortal(GameBot leader, Vector2 portal)
-    {
-        GameBot[] members = Members(leader?.Group);
-        return members.Length > 0 && members.All(member => member.IsAlive &&
-            member.CurrentRegionID == leader.CurrentRegionID &&
-            Vector2.DistanceSquared(new(member.X, member.Y), portal) <= (float)PortalRadius * PortalRadius);
-    }
-
-    /// <summary>Pure departure rule: five minutes, every member at the portal, and everyone recovered.</summary>
-    public static bool MusterFinished(bool departed, long formedTick, long now, bool allAtPortal, bool recovered) =>
-        !departed && formedTick > 0 && now - formedTick >= MusterMilliseconds && allAtPortal && recovered;
 
     /// <summary>Owner 2026-11-27: the tour ends only when its assignment expired or the level has no bracket left.
     /// A level-up that changes bracket, or a walk to the portal keep, is not the end of the battleground tour.</summary>
@@ -165,16 +223,12 @@ public static class AutonomousBattlegroundSquads
         !activeAssignment || !levelHasBracket;
 
     /// <summary>Owner 2026-11-27: the solo rush back to an assault call skips rest; a party at the portal does not,
-    /// because its departure and fetch wait for full recovery.</summary>
+    /// because its departure and fetch wait for the RvR resources.</summary>
     public static bool SkipsPortalRestDuringAssault(bool assaultCalled, bool waitingForParty) =>
         assaultCalled && !waitingForParty;
 
-    public static bool ReadyToDepart(GameBot leader, Vector2 portal, long now) =>
-        IsMustering(leader) && MusterFinished(false, SquadOf(leader)?.MusterStartedTick ?? 0, now,
-            AllMembersAtPortal(leader, portal), PortalRegroupComplete(leader));
-
     public static bool FetchReady(GameBot leader) =>
-        IsFetching(leader) && PortalRegroupComplete(leader);
+        IsFetching(leader) && !AnyWaiting(leader.Group);
 
     public static void Depart(GameBot leader)
     {
@@ -182,7 +236,12 @@ public static class AutonomousBattlegroundSquads
             return;
         squad.Departed = true;
         squad.Fetching = false;
-        ClearWaiting(leader.Group, "group-departure");
+        ResetReady(squad);
+        squad.HadCombat = false;
+        squad.Regrouping = false;
+        // A released comrade at the keep stays there: it does not hold the departure, and the leader fetches it next.
+        foreach (GameBot member in WaitingMembers(leader.Group).Where(member => !member.BattlegroundWaitFromRelease))
+            member.CompleteBattlegroundPickup("group-departure");
         Log.Info($"BG_SQUAD_DEPARTED squad={squad.Id} leader=\"{leader.Name}\" members={Members(leader.Group).Length}");
     }
 
@@ -191,6 +250,7 @@ public static class AutonomousBattlegroundSquads
         if (SquadOf(leader) is not { Departed: true, Fetching: false } squad)
             return;
         squad.Fetching = true;
+        ResetReady(squad);
         Log.Info($"BG_SQUAD_FETCH squad={squad.Id} leader=\"{leader.Name}\" waiting={WaitingMembers(leader.Group).Length}");
     }
 
@@ -200,6 +260,9 @@ public static class AutonomousBattlegroundSquads
             return;
         squad.Fetching = false;
         squad.Departed = true;
+        ResetReady(squad);
+        squad.HadCombat = false;
+        squad.Regrouping = true;
         ClearWaiting(leader.Group, "group-pickup");
         Log.Info($"BG_SQUAD_PICKUP squad={squad.Id} leader=\"{leader.Name}\" members={Members(leader.Group).Length}");
     }
@@ -226,7 +289,7 @@ public static class AutonomousBattlegroundSquads
     /// <summary>
     /// Splits bots (by position) into parties: each one takes the nearest others within <paramref name="radius"/>, up
     /// to <paramref name="maximum"/>, and forms only with at least <paramref name="minimum"/>. Used by the pure squad
-    /// test; the live battleground parties use the five-minute muster below.
+    /// test; the live battleground parties use <see cref="Form"/>.
     /// </summary>
     public static List<int[]> PlanSquads(IReadOnlyList<Vector3> positions, int minimum, int maximum, float radius,
         IReadOnlyList<AutonomousRvrRoster.Role> roles = null)
@@ -315,11 +378,11 @@ public static class AutonomousBattlegroundSquads
                 GameBot leader = ChooseLeader(members.Where(member => member.IsAlive)) ?? members.FirstOrDefault();
                 SetLeader(group, squad, leader);
             }
-            else if (!squad.Leader.IsAlive)
+            else if (!squad.Leader.IsAlive ||
+                     squad.Leader.WaitingAtFrontierKeep && squad.Leader.BattlegroundWaitFromRelease)
             {
-                // Owner 2026-11-27: the frontier succession: a living comrade in the leader's death region takes over;
-                // when none exists the leader was the last to fall, keeps the role through its release and leads the
-                // party out of the portal keep again.
+                // Owner 2026-11-27: a leader released at the keep does not hold the restart; a living comrade
+                // takes over, as in the frontier, and the released leader is fetched afterwards.
                 GameBot successor = ChooseSuccessor(squad, members);
                 if (successor != null)
                     SetLeader(group, squad, successor);
@@ -349,6 +412,9 @@ public static class AutonomousBattlegroundSquads
             Squads.TryRemove(group, out _);
             return;
         }
+        ResetReady(squad);
+        squad.HadCombat = false;
+        squad.Regrouping = false;
         if (wasLeader)
             SetLeader(group, squad, ChooseLeader(remaining.Where(other => other.IsAlive)) ?? remaining.FirstOrDefault());
     }
@@ -359,6 +425,9 @@ public static class AutonomousBattlegroundSquads
             return;
         squad.Leader = leader;
         group.MakeLeader(leader);
+        ResetReady(squad);
+        squad.HadCombat = false;
+        squad.Regrouping = false;
         Log.Info($"BG_SQUAD_LEADER squad={squad.Id} leader=\"{leader.Name}\"");
     }
 
@@ -409,10 +478,14 @@ public static class AutonomousBattlegroundSquads
         foreach (var side in candidates)
         {
             List<GameBot> free = side.OrderBy(_ => Random.Shared.Next()).ToList();
-            // Active parties first: a newcomer joins the nearest one with room, including a party of one that has
-            // already set out. It waits at the portal keep until its leader comes back for it.
+            long now = GameLoop.GameLoopTime;
+            // Owner 2026-11-27: a newcomer waits its thirty seconds at the portal before it joins. Active parties
+            // first: the nearest one with an RvR place for its role, including a party of one already set out. It
+            // waits at the portal keep until its leader comes back for it.
             foreach (GameBot bot in free.ToArray())
             {
+                if (!EntryWaitElapsed(bot, now))
+                    continue;
                 GameBot leader = FindJoinableLeader(bot);
                 if (leader == null)
                     continue;
@@ -423,37 +496,19 @@ public static class AutonomousBattlegroundSquads
                     free.Remove(bot);
                 }
             }
-            // No active party with room: the waiting bots open a new one. The first bot starts the five-minute
-            // muster; there is no minimum size and even a single bot remains a joinable party.
-            while (free.Count > 0)
+            // No active party with room: a newcomer opens its own group of one after its thirty seconds. The next
+            // formation pass lets the other free bots join it by role; a full or role-complete party refuses them.
+            GameBot solo = free.FirstOrDefault(bot => EntryWaitElapsed(bot, now));
+            if (solo != null)
             {
-                GameBot leader = ChooseLeader(free);
-                if (leader == null)
-                    break;
-                long waitingSince = free
-                    .Where(bot => bot.BattlegroundWaitSinceTick > 0)
-                    .Select(bot => bot.BattlegroundWaitSinceTick)
-                    .DefaultIfEmpty(GameLoop.GameLoopTime)
-                    .Min();
-                Squad squad = CreateSquad(side.Key.CurrentRegionID, side.Key.Realm, leader, waitingSince);
-                if (squad == null)
-                    break;
-                free.Remove(leader);
-                MarkWaiting(leader, "Waiting at the portal keep for its party");
-                int joined = 1;
-                foreach (GameBot member in free.ToArray())
+                Squad squad = CreateSquad(side.Key.CurrentRegionID, side.Key.Realm, solo);
+                if (squad != null)
                 {
-                    if (joined >= GroupSize)
-                        break;
-                    if (!leader.Group.AddMember(member))
-                        continue;
-                    MarkWaiting(member, "Waiting at the portal keep for its party");
-                    free.Remove(member);
-                    joined++;
+                    free.Remove(solo);
+                    MarkWaiting(solo, "Waiting at the portal keep for its party");
+                    Log.Info($"BG_SQUAD_FORMED squad={squad.Id} battleground={BattlegroundBrackets.ForRegion(side.Key.CurrentRegionID)?.Name} " +
+                             $"realm={GlobalConstants.RealmToName(side.Key.Realm)} size=1 members=\"{solo.Name}\"");
                 }
-                Log.Info($"BG_SQUAD_FORMED squad={squad.Id} battleground={BattlegroundBrackets.ForRegion(side.Key.CurrentRegionID)?.Name} " +
-                         $"realm={GlobalConstants.RealmToName(side.Key.Realm)} size={joined} " +
-                         $"members=\"{string.Join(",", Members(leader.Group).Select(bot => bot.Name))}\"");
             }
         }
     }
@@ -467,6 +522,8 @@ public static class AutonomousBattlegroundSquads
             if (squad.RegionId != bot.CurrentRegionID || squad.Realm != bot.Realm ||
                 Members(group).Length >= GroupSize || squad.Leader == null || squad.Leader.Group != group)
                 continue;
+            if (!CanJoin(bot, group))
+                continue;
             float distance = squad.Leader.CurrentRegionID == bot.CurrentRegionID
                 ? bot.GetDistanceTo(squad.Leader) : float.MaxValue;
             if (distance < bestDistance)
@@ -478,7 +535,7 @@ public static class AutonomousBattlegroundSquads
         return best;
     }
 
-    private static Squad CreateSquad(ushort regionId, eRealm realm, GameBot leader, long musterStartedTick)
+    private static Squad CreateSquad(ushort regionId, eRealm realm, GameBot leader)
     {
         var group = new Group(leader);
         var squad = new Squad
@@ -487,7 +544,6 @@ public static class AutonomousBattlegroundSquads
             RegionId = regionId,
             Realm = realm,
             Leader = leader,
-            MusterStartedTick = musterStartedTick > 0 ? musterStartedTick : GameLoop.GameLoopTime,
         };
         // Registered before anyone joins: a member's coordinator pulse on another thread must never find an
         // unowned bot party and open a session for it.
