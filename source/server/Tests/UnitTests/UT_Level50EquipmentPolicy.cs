@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -22,6 +23,26 @@ public sealed class UT_Level50EquipmentPolicy
         public override ICharacterClass CharacterClass => new ClassInfiltrator();
         public override bool HasAbilityToUseItem(DbItemTemplate item) => true;
     }
+
+    private sealed class TestServer : GameServer
+    {
+        protected override IObjectDatabase DataBaseImpl => EmptyDatabase;
+    }
+
+    private static readonly IObjectDatabase EmptyDatabase =
+        DispatchProxy.Create<IObjectDatabase, UT_UnobservedConcentration.EmptyReads>();
+
+    private GameServer _previousServer;
+
+    [SetUp]
+    public void SetUp()
+    {
+        _previousServer = GameServer.Instance;
+        GameServer.LoadTestDouble((TestServer)RuntimeHelpers.GetUninitializedObject(typeof(TestServer)));
+    }
+
+    [TearDown]
+    public void TearDown() => GameServer.LoadTestDouble(_previousServer);
 
     [Test]
     public void KitItemMustMatchClassAndSlot()
@@ -89,7 +110,6 @@ public sealed class UT_Level50EquipmentPolicy
     public void WeaponDpsIsAMinimum()
     {
         GameBot bot = Actor<TestInfiltrator>();
-        bot.Level = 50;
         Field(typeof(GameBot), bot, "<BotSpec>k__BackingField", new BotSpec
         {
             WeaponOneType = eObjectType.SlashingWeapon,
@@ -124,7 +144,7 @@ public sealed class UT_Level50EquipmentPolicy
             Id_nb = $"weapon-{dps}",
             Name = "weapon",
             Level = 50,
-            LevelRequirement = 50,
+            LevelRequirement = 0,
             Quality = 100,
             DPS_AF = dps,
             SPD_ABS = 30,
