@@ -170,6 +170,10 @@ public static class AutonomousStuckWatchdog
     /// </summary>
     public static bool CoversObjective(eAutonomousObjectiveKind objective) => objective != eAutonomousObjectiveKind.RvR;
 
+    /// <summary>Owner 2026-11-27: in a battleground the watchdog only reports a stall. The party owns its portal,
+    /// muster and fetch waits, so the bot is never relocated to its capital from there.</summary>
+    public static bool SuppressesRelocationInBattleground(bool inBattleground) => inBattleground;
+
     public static bool ShouldRecoverMovement(
         DateTime lastMovementUtc,
         DateTime nowUtc,
@@ -497,6 +501,12 @@ public static class AutonomousStuckWatchdog
     /// </summary>
     private static void LogBattlegroundFollowerStall(GameBot bot)
     {
+        if (bot == null)
+            return;
+        long next = BattlegroundFollowerLogTicks.GetOrAdd(bot.DatabaseID, 0);
+        if (GameLoop.GameLoopTime < next)
+            return;
+        BattlegroundFollowerLogTicks[bot.DatabaseID] = GameLoop.GameLoopTime + BattlegroundWatchdogLogIntervalMilliseconds;
         try
         {
             GameBot leader = AutonomousBattlegroundSquads.LeaderOf(bot);
@@ -505,7 +515,7 @@ public static class AutonomousStuckWatchdog
                 : $"leader=\"{leader.Name}\" isSelf={leader == bot} alive={leader.IsAlive} state={leader.ObjectState} region={leader.CurrentRegionID} " +
                   $"position={leader.X},{leader.Y},{leader.Z} distance={(int) Math.Sqrt(Math.Pow(leader.X - bot.X, 2) + Math.Pow(leader.Y - bot.Y, 2))} " +
                   $"dz={leader.Z - bot.Z} moving={leader.IsMoving} combat={leader.InCombat} casting={leader.IsCasting} " +
-                  $"activity=\"{leader.PersistentRecord?.Activity}\" goal=\"{leader.PersistentRecord?.CurrentGoal}\"";
+                  $"leaderActivity=\"{leader.PersistentRecord?.Activity}\" leaderGoal=\"{leader.PersistentRecord?.CurrentGoal}\"";
 
             int members = 0, alive = 0, moving = 0, fighting = 0;
             if (bot.Group != null)
@@ -520,7 +530,9 @@ public static class AutonomousStuckWatchdog
             }
 
             Log.Info($"AUTONOMOUS_BG_FOLLOWER_STALL bot=\"{bot.Name}\" class=\"{bot.CharacterClass?.Name}\" region={bot.CurrentRegionID} " +
-                     $"position={bot.X},{bot.Y},{bot.Z} {leaderInfo} members={members} alive={alive} moving={moving} fighting={fighting}");
+                     $"position={bot.X},{bot.Y},{bot.Z} memberActivity=\"{bot.PersistentRecord?.Activity}\" " +
+                     $"memberGoal=\"{bot.PersistentRecord?.CurrentGoal}\" {leaderInfo} members={members} alive={alive} " +
+                     $"moving={moving} fighting={fighting}");
         }
         catch (Exception exception)
         {
@@ -534,6 +546,11 @@ public static class AutonomousStuckWatchdog
     // progress at most every five seconds anyway.
     private static readonly TimeSpan GroupHoldCacheDuration = TimeSpan.FromSeconds(2);
     private static readonly ConcurrentDictionary<long, (DateTime ValidUntil, bool Protects)> GroupHoldCache = new();
+
+    // Owner 2026-11-27: the battleground report is a log line once a minute per bot; it changes nothing.
+    private const long BattlegroundWatchdogLogIntervalMilliseconds = 60_000;
+    private static readonly ConcurrentDictionary<long, long> BattlegroundSuppressionLogTicks = new();
+    private static readonly ConcurrentDictionary<long, long> BattlegroundFollowerLogTicks = new();
 
     private static bool GroupProtectsFromWatchdog(GameBot bot, DateTime now)
     {
@@ -572,6 +589,17 @@ public static class AutonomousStuckWatchdog
         bool moveLiveObject,
         string logMarker = "AUTONOMOUS_POSITION_RECOVERY")
     {
+        if (SuppressesRelocationInBattleground(BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID)))
+        {
+            long next = BattlegroundSuppressionLogTicks.GetOrAdd(bot.DatabaseID, 0);
+            if (GameLoop.GameLoopTime >= next)
+            {
+                BattlegroundSuppressionLogTicks[bot.DatabaseID] = GameLoop.GameLoopTime + BattlegroundWatchdogLogIntervalMilliseconds;
+                LogBattlegroundWatchdogSuppressed(bot, reason, logMarker);
+            }
+            return false;
+        }
+
         CapitalLocation capital = SafeCapitalFor(bot.Realm);
         if (capital.RegionId == 0)
             return false;
@@ -665,6 +693,23 @@ public static class AutonomousStuckWatchdog
             AutonomousBotStatusPersistence.Queue(bot);
         }
         return true;
+    }
+
+    /// <summary>Owner 2026-11-27: what the watchdog would have done in a battleground, written instead of relocating.</summary>
+    private static void LogBattlegroundWatchdogSuppressed(GameBot bot, string reason, string marker)
+    {
+        string activity = bot.PersistentRecord?.Activity ?? string.Empty;
+        string goal = bot.PersistentRecord?.CurrentGoal ?? string.Empty;
+        string target = bot.PersistentRecord?.TargetName ?? string.Empty;
+        string destination = bot.PersistentRecord?.TravelDestination ?? string.Empty;
+        string zone = bot.CurrentZone?.Description ?? string.Empty;
+        string route = bot.movementComponent is NpcMovementComponent mover ? mover.DescribeRouteState() : "-";
+        Log.Warn($"AUTONOMOUS_BG_WATCHDOG_SUPPRESSED bot=\"{ForLog(bot.Name)}\" id={bot.DatabaseID} " +
+                 $"level={bot.Level} realm={GlobalConstants.RealmToName(bot.Realm)} class=\"{ForLog(bot.ClassName)}\" " +
+                 $"region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} marker={marker} " +
+                 $"reason=\"{ForLog(reason)}\" goal=\"{ForLog(goal)}\" target=\"{ForLog(target)}\" " +
+                 $"activity=\"{ForLog(activity)}\" destination=\"{ForLog(destination)}\" zone=\"{ForLog(zone)}\" " +
+                 $"moving={bot.IsMoving} route=\"{ForLog(route)}\" action=\"log only; no relocation\"");
     }
 
     private static bool TryRepairKnownRouteHotspot(GameBot bot, DateTime now, string reason)

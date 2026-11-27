@@ -117,13 +117,20 @@ public sealed class UT_AutonomousStuckWatchdog
     }
 
     [Test]
-    public void ASquadFollowerIdleInABattlegroundIsRecoveredAfterSixMinutes()
+    public void ASquadFollowerIdleInABattlegroundIsReportedButNotRelocated()
     {
         DateTime now = new(2026, 10, 29, 12, 0, 0, DateTimeKind.Utc);
         TimeSpan threshold = AutonomousStuckWatchdog.MovementThresholdFor(true, "With Ederorfrey's party", false, false, false);
-        Assert.That(threshold, Is.EqualTo(TimeSpan.FromMinutes(6)));
-        Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-5.9), now, true, false, false, threshold), Is.False);
-        Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-6), now, true, false, false, threshold), Is.True);
+        Assert.Multiple(() =>
+        {
+            Assert.That(threshold, Is.EqualTo(TimeSpan.FromMinutes(6)), "the watchdog still sees the stall");
+            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-5.9), now, true, false, false, threshold), Is.False);
+            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-6), now, true, false, false, threshold), Is.True);
+            Assert.That(AutonomousStuckWatchdog.SuppressesRelocationInBattleground(true), Is.True,
+                "owner 2026-11-27: in a battleground it reports and leaves the bot in place");
+            Assert.That(AutonomousStuckWatchdog.SuppressesRelocationInBattleground(false), Is.False,
+                "outside a battleground the old relocation stays");
+        });
     }
 
     [TestCase(false, "With Ederorfrey's party", false, false, false)]
