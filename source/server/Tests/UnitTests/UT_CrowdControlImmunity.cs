@@ -137,7 +137,7 @@ public sealed class UT_CrowdControlImmunity
         GamePlayer target = Actor<GamePlayer>();
         NearsightSpellHandler handler = new(caster, MakeSpell(eSpellType.Nearsight, 30, 50), TestLine);
 
-        NearsightECSEffect effect = new(new(target, 30_000, 1.0, handler));
+        NearsightECSGameEffect effect = new(new(target, 30_000, 1.0, handler));
 
         Assert.That(effect.ImmunityDuration, Is.EqualTo(60_000));
     }
