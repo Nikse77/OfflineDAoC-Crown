@@ -508,6 +508,10 @@ public static class AutonomousObjectiveAssignments
     public static void EndBattlegroundTour(GameBot bot, string reason)
     {
         if (bot?.PersistentRecord == null || !Is(bot, eAutonomousObjectiveKind.Battleground)) return;
+        // Owner 2026-11-27: an exiting member leaves its battleground party first; the rest of the party continues.
+        AutonomousBattlegroundSquads.Leave(bot, reason);
+        // A disbanded party can leave the wait flag behind: the exiting bot must not keep waiting at the portal.
+        bot.CompleteBattlegroundPickup("duty-changed");
         eAutonomousObjectiveKind next = AutonomousBotGoalPolicy.IsConfigured
             ? AutonomousBotGoalPolicy.Choose(bot.Level, excludeBattlegrounds: true)
             : eAutonomousObjectiveKind.SoloPve;

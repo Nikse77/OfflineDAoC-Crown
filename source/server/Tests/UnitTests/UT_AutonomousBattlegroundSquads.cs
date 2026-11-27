@@ -5,7 +5,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Battleground bots of one realm group up where they stand, three to eight at a time.</summary>
+    /// <summary>The live battleground matchmaker musters one to eight; PlanSquads pins the legacy planner.</summary>
     [TestFixture]
     public class UT_AutonomousBattlegroundSquads
     {
@@ -62,6 +62,71 @@ namespace DOL.UnitTests
         [TestCase(0, 0, false)]
         public void PartyFallsBackToThePortalWhenHalfAreDownOrBack(int downOrBack, int others, bool regroups) =>
             Assert.That(AutonomousBattlegroundSquads.ShouldRegroupAtPortal(downOrBack, others), Is.EqualTo(regroups));
+
+        [Test]
+        public void MusterNeedsFiveMinutesEveryMemberAndFullRecovery()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, true, true), Is.True,
+                    "five minutes, everyone at the portal and recovered");
+                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_000, true, true), Is.False,
+                    "one millisecond before the five minutes");
+                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, false, true), Is.False,
+                    "a member is not at the portal yet");
+                Assert.That(AutonomousBattlegroundSquads.MusterFinished(false, 1, 300_001, true, false), Is.False,
+                    "a member is not recovered");
+                Assert.That(AutonomousBattlegroundSquads.MusterFinished(true, 1, 300_001, true, true), Is.False,
+                    "the party already set out");
+            });
+        }
+
+        [Test]
+        public void TheFrontierPassLeavesTheBattlegroundWaitAlone()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.OwnsWait(true, false, false), Is.True, "a squad member's wait");
+                Assert.That(AutonomousBattlegroundSquads.OwnsWait(false, true, true), Is.True, "a newcomer at the portal");
+                Assert.That(AutonomousBattlegroundSquads.OwnsWait(false, true, false), Is.False, "another duty");
+                Assert.That(AutonomousBattlegroundSquads.OwnsWait(false, false, true), Is.False,
+                    "a group the battleground does not own");
+                Assert.That(AutonomousBattlegroundSquads.IsBattlegroundWaitMarked(1, false), Is.True, "a newcomer's wait");
+                Assert.That(AutonomousBattlegroundSquads.IsBattlegroundWaitMarked(0, true), Is.True, "a released casualty");
+                Assert.That(AutonomousBattlegroundSquads.IsBattlegroundWaitMarked(0, false), Is.False, "a frontier wait");
+            });
+        }
+
+        [Test]
+        public void ThePortalArrivalStopsInsideTheRegroupRadius() =>
+            Assert.That(AutonomousBattlegroundSquads.PortalArrivalRadius,
+                Is.LessThan(AutonomousBattlegroundSquads.RegroupRadius),
+                "the leader and a waiting member must be able to complete the regroup");
+
+        [Test]
+        public void AMemberWhoChangesBracketKeepsItsBattlegroundTour()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.EndsTour(true, true), Is.False,
+                    "a level-up or a walk to the portal keep");
+                Assert.That(AutonomousBattlegroundSquads.EndsTour(false, true), Is.True, "the assignment expired");
+                Assert.That(AutonomousBattlegroundSquads.EndsTour(true, false), Is.True, "no bracket fits the level");
+            });
+        }
+
+        [Test]
+        public void APartyAtThePortalKeepsRestingDuringAnAssaultCall()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(true, false), Is.True,
+                    "a solo released bot goes straight back");
+                Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(true, true), Is.False,
+                    "a party member recovers before the departure");
+                Assert.That(AutonomousBattlegroundSquads.SkipsPortalRestDuringAssault(false, false), Is.False);
+            });
+        }
 
         [Test]
         public void AssaultCallsComeEvery30To60MinutesAndLast30()

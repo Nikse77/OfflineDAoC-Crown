@@ -45,6 +45,38 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ABattlegroundPartyCasualtyWaitsAtItsPortalKeep()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, true, 252, 22, true, true), Is.True,
+                    "autonomous battleground party member in Thidranki");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, false, 252, 22, true, true), Is.False,
+                    "no party, nobody to fetch it");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, true, 252, 22, false, true), Is.False,
+                    "not on battleground duty");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, true, 1, 22, true, true), Is.False,
+                    "not a battleground");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, true, 252, 25, true, true), Is.False,
+                    "out of the bracket");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(true, false, false, true, 252, 22, true, false), Is.False,
+                    "not a battleground party");
+                Assert.That(GameBot.IsBattlegroundPartyCasualty(false, false, false, true, 252, 22, true, true), Is.False,
+                    "not an autonomous world bot");
+                Assert.That(GameBot.ReturnsAfterRelease(true, false, true, rvrCasualty: true), Is.False,
+                    "the waiting battleground casualty is not in the return state");
+            });
+        }
+
+        [Test]
+        public void ABattlegroundPickupIsWrittenWithThePortalPrefix()
+        {
+            Assert.That(GameBot.BattlegroundPickupLogText("Wileishelm", 2761, 61_000, "battleground-pickup", 120),
+                Is.EqualTo("BG_RELEASED_MEMBER_PICKED_UP bot=\"Wileishelm\" id=2761 waitedSeconds=61 " +
+                           "how=battleground-pickup leaderDistance=120"));
+        }
+
+        [Test]
         public void AnRvrCasualtyInAPartyWaitsAtTheKeepAndNeverCarriesTheReturnFlag()
         {
             Assert.Multiple(() =>

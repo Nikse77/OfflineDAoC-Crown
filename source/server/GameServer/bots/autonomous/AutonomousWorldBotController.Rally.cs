@@ -489,12 +489,15 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-25: PvE, RvR and battleground share the method but never the log or the status.
         eAutonomousObjectiveKind kind = objective ?? _groupDirective?.ObjectiveKind ?? eAutonomousObjectiveKind.GroupPve;
         bool rvr = kind == eAutonomousObjectiveKind.RvR;
+        // Owner 2026-11-27: a battleground member waiting at the portal keep must not hold the party that is coming
+        // to fetch it. The frontier already excludes its waiting casualties; BG uses the same shared helper.
+        bool waitingDoesNotCount = rvr || kind == eAutonomousObjectiveKind.Battleground;
         GameBot[] members = bot.Group.GetMembersInTheGroup().OfType<GameBot>().ToArray();
         float farthest = 0;
         foreach (GameBot member in members)
         {
             if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
-            if (!AutonomousBotGroupCoordinator.CountsForPull(rvr, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
+            if (!AutonomousBotGroupCoordinator.CountsForPull(waitingDoesNotCount, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);

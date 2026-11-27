@@ -457,19 +457,28 @@ namespace DOL.GS
                                       AutonomousObjectiveAssignments.KindFor(bot) == eAutonomousObjectiveKind.RvR ||
                                       bot.Group?.LivingLeader is GameBot partyLeader &&
                                       AutonomousObjectiveAssignments.KindFor(partyLeader) == eAutonomousObjectiveKind.RvR;
-                if (bot.WaitingAtFrontierKeep && !rvrPartyMember)
+                // Owner 2026-11-27: a battleground party's wait at its portal keep belongs to
+                // AutonomousBattlegroundSquads, not to the frontier. Clearing it here every pass made a released
+                // member walk off alone and logged a fake frontier pickup each turn.
+                bool battlegroundWait = bot.WaitingAtFrontierKeep &&
+                    AutonomousBattlegroundSquads.IsBattlegroundWaitMarked(bot.BattlegroundWaitSinceTick,
+                        bot.BattlegroundWaitFromRelease) &&
+                    AutonomousBattlegroundSquads.OwnsWait(AutonomousBattlegroundSquads.Owns(bot.Group),
+                        bot.Group == null,
+                        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground));
+                if (bot.WaitingAtFrontierKeep && !rvrPartyMember && !battlegroundWait)
                     bot.CompleteFrontierPickup("duty-changed");
                 _frontierKeepGatheredSince = bot.WaitingAtFrontierKeep ? _frontierKeepGatheredSince : 0;
                 // Owner 2026-11-02: "IsReturningAfterRelease non c'entra con le dinamiche rvr". An RvR casualty is decided
                 // by the frontier wait and the distance from the leader, never by that generic return flag.
-                frontierCasualty = bot.WaitingAtFrontierKeep ||
-                                   rvrPartyMember && !ReleasedMemberInReach(bot);
+                frontierCasualty = !battlegroundWait &&
+                                   (bot.WaitingAtFrontierKeep || rvrPartyMember && !ReleasedMemberInReach(bot));
                 if (!bot.IsPlayerLedGroup && !frontierCasualty)
                     bot.HandOverReleaseReturnToGroup();
                 if (_groupDirective?.Phase != "Regrouping")
                     _regroupRouteCleared = false;
 
-                if (!bot.IsAlive || bot.IsReturningAfterRelease || bot.WaitingAtFrontierKeep)
+                if (!battlegroundWait && (!bot.IsAlive || bot.IsReturningAfterRelease || bot.WaitingAtFrontierKeep))
                 {
                     ClearSavageMeleePull();
                     bot.TempProperties.RemoveProperty(PendingSavageMeleePullHandoffKey);

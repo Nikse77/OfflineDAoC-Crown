@@ -130,6 +130,10 @@ namespace DOL.GS
         /// directive - exactly the passes right after a wipe - and the released member then marched the frontier alone.
         /// </summary>
         public bool WaitingAtFrontierKeep { get; private set; }
+        /// <summary>Owner 2026-11-27: this battleground wait comes from a release, not from a newcomer at the portal.</summary>
+        public bool BattlegroundWaitFromRelease { get; private set; }
+        /// <summary>When this battleground wait began, so the five-minute muster counts from the first waiting bot.</summary>
+        public long BattlegroundWaitSinceTick { get; private set; }
         private long _waitingAtKeepSinceTick;
         public BotSpec BotSpec { get; private set; }
         public eBotStance Stance { get; set; } = eBotStance.Auto;
@@ -968,6 +972,8 @@ namespace DOL.GS
             _deathLocation = new Point3D(X, Y, Z);
             IsReturningAfterRelease = false;
             WaitingAtFrontierKeep = false;
+            BattlegroundWaitFromRelease = false;
+            BattlegroundWaitSinceTick = 0;
             _stableReturnPlan = null;
             CompleteStableMasterRoute();
 
@@ -1177,6 +1183,7 @@ namespace DOL.GS
 
             // Owner 2026-11-01: RvR duty decides the whole release path below - it never sends the bot to its capital.
             bool rvrDuty = AutonomousObjectiveAssignments.Is(this, eAutonomousObjectiveKind.RvR);
+            bool battlegroundDuty = AutonomousObjectiveAssignments.Is(this, eAutonomousObjectiveKind.Battleground);
             Point3D release = FindNearestBindPoint();
             ushort releaseRegion = _deathRegionId;
             if (IsAutonomousWorldBot && release != null)
@@ -1255,7 +1262,11 @@ namespace DOL.GS
             // stop the movement component; without this stop the old order resumed at the keep and walked
             // Harenred 5,400 units back toward the fight he had died in, where he then waited out of reach.
             bool rvrCasualty = IsRvrPartyCasualty(frontierRelease, IsAutonomousWorldBot, rvrDuty, Group != null);
-            string followTarget = rvrCasualty
+            bool battlegroundCasualty = IsBattlegroundPartyCasualty(IsAutonomousWorldBot, IsTemporaryGroupHelper,
+                IsPlayerLedGroup, Group != null, _deathRegionId, Level, battlegroundDuty,
+                AutonomousBattlegroundSquads.Owns(Group));
+            bool partyCasualty = rvrCasualty || battlegroundCasualty;
+            string followTarget = partyCasualty
                 ? (movementComponent as NpcMovementComponent)?.FollowTarget?.Name ?? "none"
                 : "none";
             if (IsAutonomousWorldBot)
@@ -1287,8 +1298,8 @@ namespace DOL.GS
             // once the party is on its way): it goes on to the rendezvous as it did when the party formed. Run of 16:00-16:30: 17 bots
             // of 7 parties waited twenty minutes at their keep for a leader that never came, holding the parties at the meetup.
             bool groupAssembling = AutonomousBotGroupCoordinator.IsAssembling(this);
-            bool waitsAtKeep = rvrCasualty && !groupAssembling;
-            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, rvrCasualty);
+            bool waitsAtKeep = partyCasualty && !groupAssembling;
+            bool walksBack = ReturnsAfterRelease(returnToParty, frontierRelease, Group != null, partyCasualty);
             IsReturningAfterRelease = walksBack;
             // Owner 2026-11-02: the frontier casualty waits at the portal keep until the leader comes for it. Only an
             // RvR release in a frontier sets it; a PvE release still walks back on its own as it always did.
@@ -1300,13 +1311,16 @@ namespace DOL.GS
             // (RVR_REGROUP_AT_BORDER_KEEP). Excluding it (build of 12:43) left it "walking back to the party" for good: 10
             // regroups stayed open, one for 27 minutes.
             WaitingAtFrontierKeep = waitsAtKeep;
+            BattlegroundWaitFromRelease = battlegroundCasualty && waitsAtKeep;
+            BattlegroundWaitSinceTick = battlegroundCasualty && waitsAtKeep ? GameLoop.GameLoopTime : 0;
             _waitingAtKeepSinceTick = waitsAtKeep ? GameLoop.GameLoopTime : 0;
             _releaseWalkLogged = false;
             // Owner 2026-11-12: bots on the march to a keep were seen walking back alone, in a straight line, to where they fell. This line
             // says, for each release of a world bot, which of the conditions that keep a frontier casualty at the keep held.
             if (IsAutonomousWorldBot && log.IsInfoEnabled)
                 log.Info($"BOT_RELEASE bot={Name} id={DatabaseID} deathRegion={_deathRegionId} releaseRegion={releaseRegion} " +
-                         $"releasePos={release.X},{release.Y},{release.Z} frontierRelease={frontierRelease} rvrDuty={rvrDuty} inGroup={Group != null} " +
+                         $"releasePos={release.X},{release.Y},{release.Z} frontierRelease={frontierRelease} rvrDuty={rvrDuty} " +
+                         $"battlegroundCasualty={battlegroundCasualty} inGroup={Group != null} " +
                          $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} followTarget={followTarget} returnToParty={returnToParty} " +
                          $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
@@ -1319,6 +1333,7 @@ namespace DOL.GS
             if (PersistentRecord != null)
             {
                 PersistentRecord.Activity = !returnToParty ? "Released after party disbanded"
+                    : battlegroundCasualty ? "Waiting at the portal keep for the group"
                     : WaitingAtFrontierKeep ? "Waiting at the border keep for the leader"
                     : !walksBack ? "Released at the frontier keep"
                     : "Released and returning on foot";
@@ -1327,11 +1342,13 @@ namespace DOL.GS
                     // Owner 2026-11-02: this line used to print _deathLocation - the spot where the bot fell - and call it
                     // the party's position, so the database read "Return to the party near 433707,318809" while the group
                     // stood 48.000 units away. A casualty waiting at the border keep says so; anyone else names the leader.
-                    PersistentRecord.CurrentGoal = WaitingAtFrontierKeep
-                        ? "Waiting at the border keep for the leader to fetch it"
-                        : Group?.LivingLeader is GameBot partyLeader
-                            ? $"Return to the party near {partyLeader.X}, {partyLeader.Y}"
-                            : "Return to the party";
+                    PersistentRecord.CurrentGoal = battlegroundCasualty
+                        ? "Waiting at the portal keep for the group to fetch it"
+                        : WaitingAtFrontierKeep
+                            ? "Waiting at the border keep for the leader to fetch it"
+                            : Group?.LivingLeader is GameBot partyLeader
+                                ? $"Return to the party near {partyLeader.X}, {partyLeader.Y}"
+                                : "Return to the party";
                 }
                 PersistentRecord.TravelDestination = CurrentZone?.Description ?? string.Empty;
                 MarkAutonomousStateDirty();
@@ -1468,8 +1485,62 @@ namespace DOL.GS
                 log.Info(PickupLogText(Name, DatabaseID, GameLoop.GameLoopTime - _waitingAtKeepSinceTick, how, leaderDistance));
             }
             WaitingAtFrontierKeep = false;
+            BattlegroundWaitFromRelease = false;
+            BattlegroundWaitSinceTick = 0;
             _waitingAtKeepSinceTick = 0;
         }
+
+        /// <summary>
+        /// Owner 2026-11-27: a battleground squad member that releases or arrives without its group waits at the
+        /// portal keep for the group, exactly as a frontier casualty waits at its border keep.
+        /// </summary>
+        public void BeginBattlegroundWait(string reason, bool fromRelease = false)
+        {
+            if (!IsAutonomousWorldBot || IsTemporaryGroupHelper || IsPlayerLedGroup || !IsAlive)
+                return;
+            if (!WaitingAtFrontierKeep)
+                BattlegroundWaitSinceTick = GameLoop.GameLoopTime;
+            WaitingAtFrontierKeep = true;
+            BattlegroundWaitFromRelease = fromRelease;
+            _waitingAtKeepSinceTick = GameLoop.GameLoopTime;
+            IsReturningAfterRelease = false;
+            _releaseWalkLogged = false;
+            if (PersistentRecord != null)
+            {
+                PersistentRecord.Activity = string.IsNullOrWhiteSpace(reason) ? "Waiting at the portal keep" : reason;
+                PersistentRecord.CurrentGoal = "Waiting at the portal keep for the group to fetch it";
+                MarkAutonomousStateDirty();
+            }
+        }
+
+        /// <summary>The battleground leader has the waiting member beside it: end the wait and hand it back to the formation.</summary>
+        public void CompleteBattlegroundPickup(string how = "pickup")
+        {
+            if (!WaitingAtFrontierKeep)
+                return;
+            if (log.IsInfoEnabled)
+            {
+                int? leaderDistance = Group?.LivingLeader is GameLiving leader && leader != this && leader.CurrentRegionID == CurrentRegionID
+                    ? (int)GetDistanceTo(leader) : null;
+                log.Info(BattlegroundPickupLogText(Name, DatabaseID, GameLoop.GameLoopTime - _waitingAtKeepSinceTick, how, leaderDistance));
+            }
+            WaitingAtFrontierKeep = false;
+            BattlegroundWaitFromRelease = false;
+            BattlegroundWaitSinceTick = 0;
+            _waitingAtKeepSinceTick = 0;
+        }
+
+        /// <summary>A battleground party casualty: it waits at the portal keep and its leader comes for it.</summary>
+        public static bool IsBattlegroundPartyCasualty(bool autonomousWorldBot, bool temporaryGroupHelper,
+            bool playerLedGroup, bool inGroup, ushort deathRegion, int level, bool battlegroundDuty,
+            bool battlegroundSquad) =>
+            autonomousWorldBot && !temporaryGroupHelper && !playerLedGroup && inGroup && battlegroundDuty &&
+            battlegroundSquad && BotBattlegroundRelease.Applies(true, deathRegion, level);
+
+        public static string BattlegroundPickupLogText(string name, long id, long waitedMilliseconds, string how,
+            int? leaderDistance) =>
+            $"BG_RELEASED_MEMBER_PICKED_UP bot=\"{name}\" id={id} waitedSeconds={Math.Max(0, waitedMilliseconds) / 1000} " +
+            $"how={how} leaderDistance={(leaderDistance.HasValue ? leaderDistance.Value.ToString() : "none")}";
 
         /// <summary>
         /// Owner 2026-11-20: a member of an RvR party that the watchdog takes back to the keep (it stood where no mesh exists) is in the
