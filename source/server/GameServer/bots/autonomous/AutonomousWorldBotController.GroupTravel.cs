@@ -5,6 +5,12 @@ namespace DOL.GS
 {
     public sealed partial class AutonomousWorldBotController
     {
+        /// <summary>Owner 2026-11-27: a group member follows its own leader, never the army column; the leader's
+        /// marching, holding or buffing state and its region do not matter.</summary>
+        public static bool MemberFollowsOwnGroupLeader(bool hasLivingOwnLeader, bool botIsOwnLeader,
+            bool directiveLeaderIsOwnLeader) =>
+            hasLivingOwnLeader && !botIsOwnLeader && directiveLeaderIsOwnLeader;
+
         /// <summary>
         /// Owner 2026-11-25: the only entry point of a group travel. A member follows the leader in formation; the leader holds
         /// for its members with the 600/300 rule and then walks the path-specific road passed as a delegate. The initial

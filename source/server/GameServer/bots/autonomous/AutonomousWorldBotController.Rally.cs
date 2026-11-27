@@ -955,10 +955,12 @@ public sealed partial class AutonomousWorldBotController
         // joined after the march began, or came back from a wipe, is never in it): taking march turns is enough. Albion's
         // groups 029, 043 and 019 chased the column one by one, 76,000-99,000 units behind their leaders.
         GameBot ownLeader = bot.Group?.LivingLeader as GameBot;
-        if (ownLeader != null && ownLeader != bot && ownLeader != leader && ownLeader.IsAlive &&
-            ownLeader.CurrentRegionID == bot.CurrentRegionID &&
-            AutonomousRvrEventLayer.IsMarching(targetId, ownLeader) &&
-            _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader)
+        // Owner 2026-11-27: a group member never takes an army formation slot. While its own group leader is
+        // alive and the group directive is that leader's, the member follows the own leader through the shared
+        // group travel helper, even when the leader is waiting, buffing or in another region. The earlier
+        // IsMarching filter dropped the member into the army slot while the leader held (a 44k-59k split).
+        if (ownLeader != null && MemberFollowsOwnGroupLeader(ownLeader.IsAlive, ownLeader == bot,
+                _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader))
         {
             if (now >= _nextMarchFollowLog)
             {
