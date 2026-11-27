@@ -5,11 +5,31 @@ namespace DOL.GS
 {
     public sealed partial class AutonomousWorldBotController
     {
-        /// <summary>Owner 2026-11-27: a group member follows its own leader, never the army column; the leader's
-        /// marching, holding or buffing state and its region do not matter.</summary>
-        public static bool MemberFollowsOwnGroupLeader(bool hasLivingOwnLeader, bool botIsOwnLeader,
-            bool directiveLeaderIsOwnLeader) =>
-            hasLivingOwnLeader && !botIsOwnLeader && directiveLeaderIsOwnLeader;
+        /// <summary>Owner 2026-11-27: a group member follows its own leader, never the army column. The leaderless
+        /// and directive-gap cases wait with the party instead of taking an army slot.</summary>
+        public enum OwnGroupLeaderDecision
+        {
+            /// <summary>Solo bot or group leader: the army/group-leader path applies.</summary>
+            NotAGroupMember,
+            /// <summary>Follow the living own group leader through the shared group travel helper.</summary>
+            Follow,
+            /// <summary>The own leader died; wait for the coordinator's elected successor.</summary>
+            WaitForSuccessor,
+            /// <summary>The group directive does not point at the own leader yet; hold with the party.</summary>
+            WaitForDirective
+        }
+
+        /// <summary>Owner 2026-11-27: the march decision for a group member. It keeps a leaderless member and a
+        /// member whose directive is not yet aligned out of the army formation column.</summary>
+        public static OwnGroupLeaderDecision DecideOwnGroupLeader(bool hasGroup, bool botIsOwnLeader,
+            bool hasLivingOwnLeader, bool directiveLeaderIsOwnLeader)
+        {
+            if (!hasGroup || botIsOwnLeader)
+                return OwnGroupLeaderDecision.NotAGroupMember;
+            if (!hasLivingOwnLeader)
+                return OwnGroupLeaderDecision.WaitForSuccessor;
+            return directiveLeaderIsOwnLeader ? OwnGroupLeaderDecision.Follow : OwnGroupLeaderDecision.WaitForDirective;
+        }
 
         /// <summary>
         /// Owner 2026-11-25: the only entry point of a group travel. A member follows the leader in formation; the leader holds

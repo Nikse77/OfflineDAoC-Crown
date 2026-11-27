@@ -3,16 +3,19 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-11-27: in an army march a group member follows its own leader; it never takes an army slot,
-    /// even while the leader is holding or buffing.</summary>
+    /// <summary>Owner 2026-11-27: a march group member follows its own leader; a leaderless member (successor
+    /// election pending) or a member whose directive is not aligned yet waits with the party instead of taking
+    /// an army slot.</summary>
     [TestFixture]
     public class UT_RvrMarchGroupCohesion
     {
-        [TestCase(true, false, true, ExpectedResult = true, TestName = "A member with a living own leader follows it")]
-        [TestCase(true, false, false, ExpectedResult = false, TestName = "The group directive belongs to another leader")]
-        [TestCase(true, true, true, ExpectedResult = false, TestName = "The group leader takes the group slot")]
-        [TestCase(false, false, true, ExpectedResult = false, TestName = "No living own leader: the group must recover")]
-        public bool AMemberFollowsItsOwnLeaderEvenWhenTheLeaderHolds(bool living, bool isLeader, bool directiveIsOwnLeader) =>
-            AutonomousWorldBotController.MemberFollowsOwnGroupLeader(living, isLeader, directiveIsOwnLeader);
+        [TestCase(false, false, false, false, ExpectedResult = AutonomousWorldBotController.OwnGroupLeaderDecision.NotAGroupMember)]
+        [TestCase(true, true, true, true, ExpectedResult = AutonomousWorldBotController.OwnGroupLeaderDecision.NotAGroupMember)]
+        [TestCase(true, false, false, true, ExpectedResult = AutonomousWorldBotController.OwnGroupLeaderDecision.WaitForSuccessor)]
+        [TestCase(true, false, true, true, ExpectedResult = AutonomousWorldBotController.OwnGroupLeaderDecision.Follow)]
+        [TestCase(true, false, true, false, ExpectedResult = AutonomousWorldBotController.OwnGroupLeaderDecision.WaitForDirective)]
+        public AutonomousWorldBotController.OwnGroupLeaderDecision TheMarchDecidesWhoFollows(bool hasGroup, bool botIsLeader,
+            bool hasLivingLeader, bool directiveIsOwn) =>
+            AutonomousWorldBotController.DecideOwnGroupLeader(hasGroup, botIsLeader, hasLivingLeader, directiveIsOwn);
     }
 }

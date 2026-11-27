@@ -957,10 +957,13 @@ public sealed partial class AutonomousWorldBotController
         GameBot ownLeader = bot.Group?.LivingLeader as GameBot;
         // Owner 2026-11-27: a group member never takes an army formation slot. While its own group leader is
         // alive and the group directive is that leader's, the member follows the own leader through the shared
-        // group travel helper, even when the leader is waiting, buffing or in another region. The earlier
-        // IsMarching filter dropped the member into the army slot while the leader held (a 44k-59k split).
-        if (ownLeader != null && MemberFollowsOwnGroupLeader(ownLeader.IsAlive, ownLeader == bot,
-                _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader))
+        // group travel helper, even when the leader is waiting, buffing or in another region. A leaderless
+        // member (successor election pending) or a member whose directive is not aligned yet holds with the
+        // party instead of falling into the army column. Player-led groups keep their own path.
+        bool autonomousGroup = bot.Group != null && !bot.IsPlayerLedGroup;
+        OwnGroupLeaderDecision ownLeaderDecision = DecideOwnGroupLeader(autonomousGroup, ownLeader == bot,
+            ownLeader?.IsAlive == true, _groupDirective?.IsDynamic == true && _groupDirective.Leader == ownLeader);
+        if (ownLeaderDecision == OwnGroupLeaderDecision.Follow)
         {
             if (now >= _nextMarchFollowLog)
             {
@@ -970,7 +973,32 @@ public sealed partial class AutonomousWorldBotController
                          $"toMarchLeader={(int)Vector2.Distance(new(bot.X, bot.Y), new(leader.X, leader.Y))} moving={bot.IsMoving}");
             }
             // A member follows its own group leader through the same helper.
-            return TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null));
+            if (TryGroupTravel(bot, new AutonomousGroupTravelPolicy.Context(keep.Name, targetId, false, null)))
+                return true;
+            WaitForOwnGroupLeader(bot, keep, targetId, "The group leader route is not available");
+            return true;
+        }
+        if (ownLeaderDecision is OwnGroupLeaderDecision.WaitForSuccessor or OwnGroupLeaderDecision.WaitForDirective)
+        {
+            WaitForOwnGroupLeader(bot, keep, targetId, ownLeaderDecision == OwnGroupLeaderDecision.WaitForSuccessor
+                ? "The previous leader died; the party is electing a successor"
+                : "Holding with the party until the group leader alignment is visible");
+            return true;
+        }
+
+        /// <summary>Owner 2026-11-27: a group member with no living leader or an unaligned directive waits with
+        /// the party instead of taking an army slot. The log repeats at most once a minute.</summary>
+        void WaitForOwnGroupLeader(GameBot member, AbstractGameKeep targetKeep, string id, string why)
+        {
+            member.StopMovingOnPath();
+            member.StopMoving();
+            SetRvrStatus(member, "Waiting for the group leader", targetKeep.Name, why);
+            long waitNow = GameLoop.GameLoopTime;
+            if (waitNow < _nextMarchFollowLog)
+                return;
+            _nextMarchFollowLog = waitNow + 60_000;
+            Log.Info($"RVR_MARCH_GROUP_LEADER_WAIT bot=\"{member.Name}\" id={member.DatabaseID} target={id} " +
+                     $"ownLeader=\"{member.Group?.LivingLeader?.Name}\" detail=\"{why}\"");
         }
 
         // A group leader that is not the march leader waits for its own members too, through the same helper.
