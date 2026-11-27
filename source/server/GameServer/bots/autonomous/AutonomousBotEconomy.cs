@@ -442,7 +442,8 @@ namespace DOL.GS;
 
             HashSet<DbInventoryItem> operationalLoadout = FindOperationalLoadoutItems(bot);
             foreach (DbInventoryItem item in backpack.Where(item =>
-                         !operationalLoadout.Contains(item) && !TryGetEquipmentUpgrade(bot, item, out _)))
+                         !operationalLoadout.Contains(item) && !Level50EquipmentPolicy.IsProtectedKitItem(bot, item) &&
+                         !TryGetEquipmentUpgrade(bot, item, out _)))
             {
                 if (bot.Inventory.RemoveItem(item))
                     removed++;
@@ -888,6 +889,7 @@ namespace DOL.GS;
         using var _section = NavQueryProfile.Section("Exchange.TryList");
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.DatabaseID <= 0 ||
             item == null || !item.IsTradable || priceCopper <= 0 || item.OwnerLot != 0 || BotSiegeRuntime.IsSupply(item.Id_nb) ||
+            Level50EquipmentPolicy.IsProtectedKitItem(bot, item) ||
             item.SlotPosition is < (int)eInventorySlot.FirstBackpack or > (int)eInventorySlot.LastBackpack)
             return false;
 

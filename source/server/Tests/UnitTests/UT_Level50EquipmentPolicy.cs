@@ -10,8 +10,8 @@ using NUnit.Framework;
 namespace DOL.UnitTests;
 
 /// <summary>
-/// Pins the pure level-50 equipment rules: the class kit is recognised by class and slot, and a staff carries
-/// focus only when its focus line reaches the level-50 requirement.
+/// Pins the level-50 equipment rules: the fourteen kit slots, the class/slot/level/quality identity of a kit piece,
+/// the staff focus minimum and the weapon DPS minimum.
 /// </summary>
 [TestFixture, NonParallelizable]
 public sealed class UT_Level50EquipmentPolicy
@@ -20,6 +20,7 @@ public sealed class UT_Level50EquipmentPolicy
     {
         private TestInfiltrator() : base((OfflineWorldBotRecord)null) { }
         public override ICharacterClass CharacterClass => new ClassInfiltrator();
+        public override bool HasAbilityToUseItem(DbItemTemplate item) => true;
     }
 
     [Test]
@@ -54,16 +55,86 @@ public sealed class UT_Level50EquipmentPolicy
         });
     }
 
-    private static DbInventoryItem Item(string id, int itemType)
+    [Test]
+    public void KitCoversOnlyTheFourteenEndgameSlots()
+    {
+        int[] pieces = [21, 22, 23, 24, 25, 26, 27, 28, 29, 32, 33, 34, 35, 36];
+
+        Assert.Multiple(() =>
+        {
+            foreach (int slot in pieces)
+                Assert.That(Level50EquipmentPolicy.IsKitSlot((eInventorySlot)slot), Is.True, $"slot {slot}");
+            Assert.That(Level50EquipmentPolicy.IsKitSlot((eInventorySlot)30), Is.False);
+            Assert.That(Level50EquipmentPolicy.IsKitSlot((eInventorySlot)37), Is.False);
+        });
+    }
+
+    [Test]
+    public void KitItemMustBeLevelFiftyAndQualityHundred()
+    {
+        GameBot bot = Actor<TestInfiltrator>();
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Level50EquipmentPolicy.IsClassKitItem(bot,
+                Item("offline50_20260904_c9_s32_t41", 32, level: 49), (eInventorySlot)32), Is.False);
+            Assert.That(Level50EquipmentPolicy.IsClassKitItem(bot,
+                Item("offline50_20260904_c9_s32_t41", 32, quality: 99), (eInventorySlot)32), Is.False);
+            Assert.That(Level50EquipmentPolicy.IsClassKitItem(bot,
+                Item("offline50_20260904_c9_s32_t41", 32), (eInventorySlot)32), Is.True);
+        });
+    }
+
+    [Test]
+    public void WeaponDpsIsAMinimum()
+    {
+        GameBot bot = Actor<TestInfiltrator>();
+        bot.Level = 50;
+        Field(typeof(GameBot), bot, "<BotSpec>k__BackingField", new BotSpec
+        {
+            WeaponOneType = eObjectType.SlashingWeapon,
+            SpecType = eSpecType.DualWield,
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(Level50EquipmentPolicy.IsLegalWeapon(bot, Weapon(164), eInventorySlot.RightHandWeapon), Is.False);
+            Assert.That(Level50EquipmentPolicy.IsLegalWeapon(bot, Weapon(165), eInventorySlot.RightHandWeapon), Is.True);
+            Assert.That(Level50EquipmentPolicy.IsLegalWeapon(bot, Weapon(168), eInventorySlot.RightHandWeapon), Is.True);
+        });
+    }
+
+    private static DbInventoryItem Item(string id, int itemType, int level = 50, int quality = 100)
     {
         return GameInventoryItem.Create(new DbItemTemplate
         {
             Id_nb = id,
             Name = "kit",
-            Level = 50,
-            Quality = 100,
+            Level = level,
+            Quality = quality,
             Item_Type = itemType,
             Object_Type = (int)eObjectType.Magical,
+        });
+    }
+
+    private static DbInventoryItem Weapon(int dps)
+    {
+        return GameInventoryItem.Create(new DbItemTemplate
+        {
+            Id_nb = $"weapon-{dps}",
+            Name = "weapon",
+            Level = 50,
+            LevelRequirement = 50,
+            Quality = 100,
+            DPS_AF = dps,
+            SPD_ABS = 30,
+            Condition = 100_000,
+            MaxCondition = 100_000,
+            Durability = 100_000,
+            MaxDurability = 100_000,
+            Object_Type = (int)eObjectType.SlashingWeapon,
+            Item_Type = Slot.RIGHTHAND,
+            Hand = 0,
         });
     }
 

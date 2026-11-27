@@ -57,6 +57,7 @@ namespace DOL.GS
         public OfflineWorldBotRecord PersistentRecord { get; private set; }
         internal AutonomousGoalAttempt GoalDiagnosticAttempt;
         private byte _lastAutonomousTrainedLevel = 1;
+        private long _nextLevel50EquipmentCheckTick;
         public bool HasPendingAutonomousTraining => IsAutonomousWorldBot && _lastAutonomousTrainedLevel < Level;
         /// <summary>
         /// Spec points to spend, or enough realm ability points to be worth the trip (both at the class
@@ -4888,6 +4889,9 @@ namespace DOL.GS
         {
             if (!Level50EquipmentPolicy.Applies(this) || !Level50EquipmentPolicy.IsSafeMoment(this))
                 return false;
+            if (GameLoop.GameLoopTime < _nextLevel50EquipmentCheckTick)
+                return false;
+            _nextLevel50EquipmentCheckTick = GameLoop.GameLoopTime + 5_000;
 
             bool changed = Level50EquipmentPolicy.Maintain(this);
             if (changed)

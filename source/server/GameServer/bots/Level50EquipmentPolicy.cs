@@ -17,6 +17,7 @@ namespace DOL.GS
     public static class Level50EquipmentPolicy
     {
         public const int RequiredLevel = 50;
+        /// <summary>Minimum DPS of a level-50 active weapon; generated base weapons use this value.</summary>
         public const int WeaponDps = 165;
         public const int ItemQuality = 100;
         public const int StaffFocus = 50;
@@ -42,7 +43,8 @@ namespace DOL.GS
 
         public static bool IsSafeMoment(GameBot bot) =>
             Applies(bot) && bot.IsAlive && !bot.InCombat && !bot.IsCasting && !bot.IsAttacking &&
-            !bot.IsMovingOnPath && !bot.IsOnStableMasterRoute && bot.Brain is not BotBrain { HasAggro: true };
+            !bot.IsMovingOnPath && !bot.IsOnStableMasterRoute && !bot.IsOnHorse &&
+            bot.Brain is not BotBrain { HasAggro: true };
 
         /// <summary>Runs only at a safe moment; returns true when something was equipped or the goal changed.</summary>
         public static bool Maintain(GameBot bot)
@@ -63,7 +65,8 @@ namespace DOL.GS
             if (changed)
             {
                 bot.RefreshItemBonuses();
-                if (bot.ActiveWeaponSlot is eActiveWeaponSlot.Standard or eActiveWeaponSlot.TwoHanded)
+                if (!UsesInstrument(bot) &&
+                    bot.ActiveWeaponSlot is eActiveWeaponSlot.Standard or eActiveWeaponSlot.TwoHanded)
                     bot.SwitchWeapon(PrimaryWeaponUsesTwoHands(bot)
                         ? eActiveWeaponSlot.TwoHanded : eActiveWeaponSlot.Standard);
                 if (Log.IsInfoEnabled)
@@ -101,22 +104,35 @@ namespace DOL.GS
                 return false;
             if (item == null)
                 return false;
-            if ((eObjectType)item.Object_Type == eObjectType.Shield)
+            eObjectType type = (eObjectType)item.Object_Type;
+            if (slot == eInventorySlot.LeftHandWeapon && RequiresMeleeOffhand(bot) &&
+                type == eObjectType.Shield)
+                return false;
+            if (slot == eInventorySlot.LeftHandWeapon && UsesShield(bot) &&
+                type != eObjectType.Shield)
+                return false;
+            if (slot == eInventorySlot.TwoHandWeapon && UsesInstrument(bot) &&
+                type != eObjectType.Instrument)
+                return false;
+            if (type == eObjectType.Shield)
                 return IsLegalShield(bot, item, slot);
-            if ((eObjectType)item.Object_Type == eObjectType.Instrument)
-                return IsLegalInstrument(bot, item);
+            if (type == eObjectType.Instrument)
+                return slot == eInventorySlot.TwoHandWeapon && IsLegalInstrument(bot, item);
             return WeaponSlots.Contains(slot) && IsLegalWeapon(bot, item, slot);
         }
 
         public static bool IsLegalWeapon(GameBot bot, DbInventoryItem item, eInventorySlot slot)
         {
+            // Owner 2026-11-27: 165 is the minimum. A stronger level-50 weapon (for example 168) is legal.
             if (bot == null || item?.Template == null || item.Level != RequiredLevel ||
-                item.Quality != ItemQuality || item.DPS_AF != WeaponDps)
+                item.Quality != ItemQuality || item.DPS_AF < WeaponDps)
                 return false;
 
             eObjectType type = (eObjectType)item.Object_Type;
             if (BotRangedCombat.IsRangedWeaponType(type))
                 return slot == eInventorySlot.DistanceWeapon && BotRangedCombat.CanUse(bot, item);
+            if (slot == eInventorySlot.DistanceWeapon)
+                return false;
 
             if (!BotWeaponStats.CanUseMelee(bot, item) || !BotWeaponStats.FitsConfiguredSlot(bot, item, slot))
                 return false;
@@ -138,7 +154,7 @@ namespace DOL.GS
         {
             return bot != null && item?.Template != null && item.Level == RequiredLevel &&
                    item.Quality == ItemQuality && item.Object_Type == (int)eObjectType.Instrument &&
-                   bot.HasAbilityToUseItem(item.Template);
+                   item.Item_Type == Slot.TWOHAND && bot.HasAbilityToUseItem(item.Template);
         }
 
         public static bool IsClassKitItem(GameBot bot, DbInventoryItem item, eInventorySlot slot)
@@ -187,10 +203,12 @@ namespace DOL.GS
                 return false;
             }
 
+            DbInventoryItem kit = GameInventoryItem.Create(template);
+            if (kit == null)
+                return false;
             if (!StowOrDiscard(bot, slot))
                 return false;
-            DbInventoryItem kit = GameInventoryItem.Create(template);
-            return kit != null && bot.Inventory.AddItem(slot, kit);
+            return bot.Inventory.AddItem(slot, kit);
         }
 
         private static bool EnsureActiveWeapons(GameBot bot)
@@ -213,6 +231,8 @@ namespace DOL.GS
 
         private static bool EnsureWeaponSlot(GameBot bot, eInventorySlot slot, eObjectType type)
         {
+            if (type == 0)
+                return false;
             DbInventoryItem current = bot.Inventory.GetItem(slot);
             if (current != null && IsLegalWeapon(bot, current, slot))
                 return false;
@@ -224,10 +244,14 @@ namespace DOL.GS
                 bot.Inventory.MoveItem((eInventorySlot)owned.SlotPosition, slot, Math.Max(1, owned.Count)))
                 return true;
 
+            DbInventoryItem replacement = CreateBaseWeapon(bot, type, slot);
+            if (replacement == null)
+                return false;
+            if (!IsLegalWeapon(bot, replacement, slot))
+                return current != null && StowOrDiscard(bot, slot);
             if (!StowOrDiscard(bot, slot))
                 return false;
-            DbInventoryItem replacement = CreateBaseWeapon(bot, type, slot);
-            return replacement != null && bot.Inventory.AddItem(slot, replacement);
+            return bot.Inventory.AddItem(slot, replacement);
         }
 
         private static bool EnsureRangedSlot(GameBot bot, DbInventoryItem current)
@@ -244,11 +268,18 @@ namespace DOL.GS
                     Math.Max(1, owned.Count)))
                 return true;
 
+            eObjectType type = current != null && BotRangedCombat.IsRangedWeaponType((eObjectType)current.Object_Type)
+                ? (eObjectType)current.Object_Type : RealmBow(bot);
+            if (type == 0)
+                return false;
+            DbInventoryItem replacement = CreateBaseWeapon(bot, type, eInventorySlot.DistanceWeapon);
+            if (replacement == null)
+                return false;
+            if (!IsLegalWeapon(bot, replacement, eInventorySlot.DistanceWeapon))
+                return current != null && StowOrDiscard(bot, eInventorySlot.DistanceWeapon);
             if (!StowOrDiscard(bot, eInventorySlot.DistanceWeapon))
                 return false;
-            eObjectType type = current != null ? (eObjectType)current.Object_Type : RealmBow(bot);
-            DbInventoryItem replacement = CreateBaseWeapon(bot, type, eInventorySlot.DistanceWeapon);
-            return replacement != null && bot.Inventory.AddItem(eInventorySlot.DistanceWeapon, replacement);
+            return bot.Inventory.AddItem(eInventorySlot.DistanceWeapon, replacement);
         }
 
         private static bool EnsureShield(GameBot bot)
@@ -269,10 +300,14 @@ namespace DOL.GS
                     Math.Max(1, owned.Count)))
                 return true;
 
+            DbInventoryItem replacement = CreateBaseShield(bot);
+            if (replacement == null)
+                return false;
+            if (!IsLegalShield(bot, replacement, eInventorySlot.LeftHandWeapon))
+                return current != null && StowOrDiscard(bot, eInventorySlot.LeftHandWeapon);
             if (!StowOrDiscard(bot, eInventorySlot.LeftHandWeapon))
                 return false;
-            DbInventoryItem replacement = CreateBaseShield(bot);
-            return replacement != null && bot.Inventory.AddItem(eInventorySlot.LeftHandWeapon, replacement);
+            return bot.Inventory.AddItem(eInventorySlot.LeftHandWeapon, replacement);
         }
 
         private static bool EnsureInstrument(GameBot bot)
@@ -293,10 +328,14 @@ namespace DOL.GS
                     Math.Max(1, owned.Count)))
                 return true;
 
+            DbInventoryItem replacement = CreateBaseInstrument(bot);
+            if (replacement == null)
+                return false;
+            if (!IsLegalInstrument(bot, replacement))
+                return current != null && StowOrDiscard(bot, eInventorySlot.TwoHandWeapon);
             if (!StowOrDiscard(bot, eInventorySlot.TwoHandWeapon))
                 return false;
-            DbInventoryItem replacement = CreateBaseInstrument(bot);
-            return replacement != null && bot.Inventory.AddItem(eInventorySlot.TwoHandWeapon, replacement);
+            return bot.Inventory.AddItem(eInventorySlot.TwoHandWeapon, replacement);
         }
 
         private static bool ActiveItemsMissingOrIllegal(GameBot bot)
@@ -345,14 +384,17 @@ namespace DOL.GS
             {
                 if (bot.PersistentRecord.CurrentGoal == Goal)
                     return false;
+                // Only the goal, never Activity: the group coordinator reads Activity to recognise a party
+                // holding for its members, and this errand must not hide that state.
                 bot.PersistentRecord.CurrentGoal = Goal;
-                bot.PersistentRecord.Activity = Goal;
                 bot.MarkAutonomousStateDirty();
                 return true;
             }
             if (bot.PersistentRecord.CurrentGoal != Goal)
                 return false;
             bot.PersistentRecord.CurrentGoal = string.Empty;
+            if (bot.PersistentRecord.Activity == Goal)
+                bot.PersistentRecord.Activity = string.Empty;
             bot.MarkAutonomousStateDirty();
             return true;
         }
@@ -438,7 +480,8 @@ namespace DOL.GS
             if (item != null)
             {
                 item.Type_Damage = Math.Max(1, bot.BestShieldLevel);
-                item.Item_Type = Slot.SHIELD;
+                // DB shields use the left-hand item type (11); Slot.SHIELD (31) is the armour location, not an item type.
+                item.Item_Type = (int)eInventorySlot.LeftHandWeapon;
                 item.Hand = 0;
             }
             return item;
@@ -517,7 +560,7 @@ namespace DOL.GS
             BotWeaponStats.PrimaryType(bot.BotSpec?.WeaponOneType ?? 0, bot.BotSpec?.WeaponTwoType ?? 0, twoHands);
 
         private static bool RequiresMeleeOffhand(GameBot bot) =>
-            bot.BotSpec?.SpecType is eSpecType.DualWield or eSpecType.LeftAxe;
+            bot.BotSpec?.SpecType is eSpecType.DualWield or eSpecType.DualWieldAndShield or eSpecType.LeftAxe;
 
         private static eObjectType PreferredOffhandType(GameBot bot) =>
             bot.BotSpec?.SpecType == eSpecType.LeftAxe && bot.BotSpec.WeaponTwoType != 0
