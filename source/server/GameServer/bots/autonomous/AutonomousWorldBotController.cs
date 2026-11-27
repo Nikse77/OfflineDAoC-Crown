@@ -765,6 +765,14 @@ namespace DOL.GS
                     BeginCampDiagnostics(bot);
                 }
 
+                // Owner 2026-11-27: a PvE party without shared progress gives its camp up even when it never
+                // enters a pull hold (the 15-minute individual watchdog used to end the task first). RvR keeps
+                // its own pull-hold rule; this check is GroupPve only.
+                if (_groupDirective?.IsDynamic == true && _groupDirective.Leader == bot &&
+                    _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.GroupPve &&
+                    TryGiveUpIdlePveCamp(bot, _groupDirective))
+                    return true;
+
                 if (_camp == null && GameServiceUtils.ShouldTick(_nextPlanTick))
                 {
                     if (_groupDirective?.IsDynamic != true || _groupDirective.Leader == bot)
@@ -1892,6 +1900,26 @@ namespace DOL.GS
                 SetStatus(bot, "Formed up at rendezvous", _groupDirective.SharedGoal,
                     "Regrouping after casualties; waiting for every member to return and recover; task timer continues");
             }
+            return true;
+        }
+
+        /// <summary>Owner 2026-11-27: the PvE-only idle-camp give-up runs on the leader's normal group tick, even when
+        /// the party never enters a pull hold. RvR keeps its pull-hold rule in TraceGroupPullHold below.</summary>
+        private bool TryGiveUpIdlePveCamp(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
+        {
+            if (directive?.IsDynamic != true || directive.Leader != bot ||
+                directive.ObjectiveKind != eAutonomousObjectiveKind.GroupPve ||
+                directive.Phase != "Grinding" || _camp == null)
+                return false;
+            long idle = AutonomousBotGroupCoordinator.GroupIdleSeconds(bot);
+            if (!AutonomousBotGroupCoordinator.ShouldGiveUpIdlePveCamp(directive.ObjectiveKind, directive.Phase, idle))
+                return false;
+            string camp = _camp.Id;
+            Log.Warn($"AUTONOMOUS_GROUP_IDLE_PVE_CAMP_GIVEN_UP group={directive.GroupId} leader={bot.Name} camp=\"{camp}\" " +
+                     $"idleSeconds={idle} size={bot.Group?.MemberCount} {PullerStateText(directive)}");
+            _pullHoldSinceTick = 0;
+            AutonomousBotGroupCoordinator.RejectUnreachableCamp(bot, camp,
+                $"No shared progress for {idle / 60} minutes at the PvE camp; the party chooses another target");
             return true;
         }
 
@@ -4749,8 +4777,12 @@ namespace DOL.GS
                     .Concat(df).ToArray();
             }
             // Less competition first: crowded camps only when every camp is crowded (AutonomousCampCompetition).
+            bool pveGroupCamp = sharedGroup && pveGroup && _groupDirective?.IsDynamic == true;
+            bool includePveReservations = AutonomousObjectiveAssignments.KindFor(bot) is
+                eAutonomousObjectiveKind.GroupPve or eAutonomousObjectiveKind.SoloPve;
             legalCells = AutonomousCampCompetition.PreferQuiet(legalCells, camp => camp.Id, camp => camp.LiveMobCount,
-                bot.PersistentRecord?.CurrentCampId, sharedGroup ? groupSize : 1);
+                bot.PersistentRecord?.CurrentCampId, sharedGroup ? groupSize : 1, includePveReservations,
+                _groupDirective?.GroupId);
             // This is the deployed selection point. Each distinct verified
             // location has one entry; outdoor draws are weighted by live spawns
             // (capped) with no distance or name preference.
@@ -4786,6 +4818,8 @@ namespace DOL.GS
             // A level-one bot cannot find a green XP mob. If planning selected
             // the safest available yellow instead, permit that same con here
             // for this camp only; never silently reject it as an empty camp.
+            if (pveGroupCamp && _camp != null && !string.Equals(_camp.Id, selected.Id, StringComparison.Ordinal))
+                AutonomousCampCompetition.ReleasePve(_camp.Id, _groupDirective.GroupId);
             _camp = sharedGroup ? selected with { TargetLevel = chosen.AverageMobLevel }
                 : usedDeathFallback ? selected with { FallbackMaximumCon = chosen.TypicalCon } : selected;
             BeginCampDiagnostics(bot);
@@ -4796,6 +4830,9 @@ namespace DOL.GS
             _patrolDestination = null;
             _pendingStableChoice = null;
             bot.PersistentRecord.CurrentCampId = selected.Id;
+            if (pveGroupCamp)
+                AutonomousCampCompetition.TryReservePve(selected.Id, _groupDirective.GroupId,
+                    Math.Max(1, groupSize), GameLoop.GameLoopTime);
             SetStatus(bot, $"Planning route to {selected.MonsterName}", GoalText(), decision.Reason,
                 selected.MonsterName, selected.ZoneName, true);
         }

@@ -14,4 +14,12 @@ public sealed class UT_GroupIdleCampGiveUp
     [TestCase("Grinding", -1L, ExpectedResult = false, TestName = "Not tracked (-1)")]
     public bool APartyWithoutSharedProgressGivesItsCampUp(string phase, long idleSeconds) =>
         AutonomousBotGroupCoordinator.ShouldGiveUpIdleCamp(phase, idleSeconds);
+
+    [TestCase(eAutonomousObjectiveKind.GroupPve, "Grinding", 600L, ExpectedResult = true, TestName = "PvE at ten minutes")]
+    [TestCase(eAutonomousObjectiveKind.GroupPve, "Grinding", 599L, ExpectedResult = false)]
+    [TestCase(eAutonomousObjectiveKind.RvR, "Grinding", 3_000L, ExpectedResult = false, TestName = "RvR keeps its own pull-hold rule")]
+    [TestCase(eAutonomousObjectiveKind.Battleground, "Grinding", 3_000L, ExpectedResult = false)]
+    [TestCase(eAutonomousObjectiveKind.GroupPve, "Traveling", 3_000L, ExpectedResult = false)]
+    public bool TheEarlyCampGiveUpIsPveOnly(eAutonomousObjectiveKind kind, string phase, long idleSeconds) =>
+        AutonomousBotGroupCoordinator.ShouldGiveUpIdlePveCamp(kind, phase, idleSeconds);
 }

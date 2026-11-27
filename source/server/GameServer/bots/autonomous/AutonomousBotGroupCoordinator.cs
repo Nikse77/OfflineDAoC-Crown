@@ -426,6 +426,14 @@ public static partial class AutonomousBotGroupCoordinator
     {
         if (!string.Equals(session.Camp?.Id, camp?.Id, StringComparison.Ordinal))
             session.CampAssignedTick = GameLoop.GameLoopTime;
+        if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
+        {
+            if (!string.IsNullOrEmpty(session.Camp?.Id) &&
+                !string.Equals(session.Camp.Id, camp?.Id, StringComparison.Ordinal))
+                AutonomousCampCompetition.ReleasePve(session.Camp.Id, session.Id);
+            if (!string.IsNullOrEmpty(camp?.Id))
+                AutonomousCampCompetition.TryReservePve(camp.Id, session.Id, Math.Max(1, members.Length), GameLoop.GameLoopTime);
+        }
         session.Camp = camp;
         session.DungeonArrivalRegion = 0;
         session.DungeonInteriorStagingPoint = default;
@@ -674,6 +682,8 @@ public static partial class AutonomousBotGroupCoordinator
             // Oct 3-5, mostly Hibernia Shrouded Isles). Three different reporters bench it.
             if (AutonomousCampRouteQuarantine.ReportFailure(campId, bot.DatabaseID))
                 Log.Warn($"AUTONOMOUS_CAMP_ROUTE_QUARANTINE camp=\"{campId}\" target=\"{rejected.MonsterName}\" hours={AutonomousCampRouteQuarantine.QuarantineDuration.TotalHours:0} reason=group-camp-rejected");
+            if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve)
+                AutonomousCampCompetition.ReleasePve(campId, session.Id);
             session.Camp = null;
             session.DungeonArrivalRegion = 0;
             session.DungeonInteriorStagingPoint = default;
@@ -933,6 +943,11 @@ public static partial class AutonomousBotGroupCoordinator
 
     public static bool ShouldGiveUpIdleCamp(string phase, long idleSeconds) =>
         phase == "Grinding" && idleSeconds >= IdleCampGiveUpSeconds;
+
+    /// <summary>Owner 2026-11-27: the early idle-camp check outside the pull-hold path is PvE-only; RvR keeps the
+    /// original pull-hold rule in TraceGroupPullHold.</summary>
+    public static bool ShouldGiveUpIdlePveCamp(eAutonomousObjectiveKind objectiveKind, string phase, long idleSeconds) =>
+        objectiveKind == eAutonomousObjectiveKind.GroupPve && ShouldGiveUpIdleCamp(phase, idleSeconds);
 
     public static bool HasRecentSharedWatchdogProgress(long now, long progressTick, bool sameRegion, int distance) =>
         sameRegion && distance <= CohesionRadius && progressTick > 0 && now >= progressTick &&
@@ -3376,6 +3391,8 @@ public static partial class AutonomousBotGroupCoordinator
                 recoveryCount = member.PersistentRecord?.RecoveryCount ?? 0
             }).ToArray()
         }));
+        if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve && session.Camp != null)
+            AutonomousCampCompetition.ReleasePve(session.Camp.Id, session.Id);
         session.Group.DisbandGroup();
         foreach (GameBot member in members)
         {

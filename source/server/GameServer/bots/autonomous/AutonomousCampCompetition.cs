@@ -18,6 +18,12 @@ public static class AutonomousCampCompetition
     private static Dictionary<string, int> _occupancy = new(StringComparer.OrdinalIgnoreCase);
     private static long _nextRefresh;
 
+    /// <summary>Owner 2026-11-27: a PvE party reserves the camp it selected while it travels, so another party
+    /// does not pick the same camp before either arrives. RvR never reads or writes this table.</summary>
+    public const int PveReservationMilliseconds = 30 * 60_000;
+    private sealed record PveReservation(string GroupId, int PartySize, long Until);
+    private static readonly Dictionary<string, PveReservation> _pveReservations = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>
     /// The camp a bot counts at: its own, or, as a member of a PvE group whose leader has a camp (<paramref name="leaderCamp"/>, null
     /// for any other bot), the leader's. Pure.
@@ -31,13 +37,76 @@ public static class AutonomousCampCompetition
     /// <summary>How crowded a camp is: bots per live monster.</summary>
     public static double Pressure(int bots, int liveMobs) => bots / (double)Math.Max(1, liveMobs);
 
-    public static int Occupancy(string campId)
+    public static int Occupancy(string campId) => Occupancy(campId, false, GameLoop.GameLoopTime);
+
+    /// <summary>Bots at a camp, plus the PvE parties that reserved it when <paramref name="includePveReservations"/> is true.
+    /// The caller's own group is not counted twice.</summary>
+    public static int Occupancy(string campId, bool includePveReservations, long now, string excludedPveGroupId = null)
     {
         if (string.IsNullOrEmpty(campId))
             return 0;
         Refresh();
         lock (Sync)
-            return _occupancy.GetValueOrDefault(campId);
+        {
+            int count = _occupancy.GetValueOrDefault(campId);
+            if (includePveReservations)
+                count += PveReservationBotsLocked(campId, now, excludedPveGroupId);
+            return count;
+        }
+    }
+
+    /// <summary>Reserve a camp for a PvE party. A different party's live reservation refuses the claim.</summary>
+    public static bool TryReservePve(string campId, string groupId, int partySize, long now,
+        long ttlMilliseconds = PveReservationMilliseconds)
+    {
+        if (string.IsNullOrEmpty(campId) || string.IsNullOrEmpty(groupId) || partySize <= 0)
+            return false;
+        lock (Sync)
+        {
+            PrunePveReservationsLocked(now);
+            if (_pveReservations.TryGetValue(campId, out PveReservation existing) &&
+                !string.Equals(existing.GroupId, groupId, StringComparison.Ordinal))
+                return false;
+            _pveReservations[campId] = new(groupId, partySize, now + Math.Max(1, ttlMilliseconds));
+            return true;
+        }
+    }
+
+    public static void ReleasePve(string campId, string groupId)
+    {
+        if (string.IsNullOrEmpty(campId) || string.IsNullOrEmpty(groupId))
+            return;
+        lock (Sync)
+        {
+            if (_pveReservations.TryGetValue(campId, out PveReservation existing) &&
+                string.Equals(existing.GroupId, groupId, StringComparison.Ordinal))
+                _pveReservations.Remove(campId);
+        }
+    }
+
+    public static int PveReservationBots(string campId, long now, string excludedPveGroupId = null)
+    {
+        if (string.IsNullOrEmpty(campId))
+            return 0;
+        lock (Sync)
+            return PveReservationBotsLocked(campId, now, excludedPveGroupId);
+    }
+
+    private static int PveReservationBotsLocked(string campId, long now, string excludedPveGroupId = null)
+    {
+        PrunePveReservationsLocked(now);
+        if (!_pveReservations.TryGetValue(campId, out PveReservation reservation))
+            return 0;
+        return string.Equals(reservation.GroupId, excludedPveGroupId, StringComparison.Ordinal)
+            ? 0 : reservation.PartySize;
+    }
+
+    private static void PrunePveReservationsLocked(long now)
+    {
+        if (_pveReservations.Count == 0)
+            return;
+        foreach (string camp in _pveReservations.Where(pair => pair.Value.Until <= now).Select(pair => pair.Key).ToArray())
+            _pveReservations.Remove(camp);
     }
 
     private static void Refresh()
@@ -71,13 +140,14 @@ public static class AutonomousCampCompetition
     /// The camps to draw from: the uncrowded ones, or when every camp is crowded the least crowded third (at least one).
     /// <paramref name="own"/> is the bot's own current camp, which does not count itself as competition.
     /// </summary>
-    public static T[] PreferQuiet<T>(T[] camps, Func<T, string> id, Func<T, int> liveMobs, string own = null, int partySize = 1)
+    public static T[] PreferQuiet<T>(T[] camps, Func<T, string> id, Func<T, int> liveMobs, string own = null, int partySize = 1,
+        bool includePveReservations = false, string ownGroupId = null)
     {
         if (camps.Length <= 1)
             return camps;
         int Bots(T camp)
         {
-            int count = Occupancy(id(camp));
+            int count = Occupancy(id(camp), includePveReservations, GameLoop.GameLoopTime, ownGroupId);
             if (own != null && string.Equals(id(camp), own, StringComparison.OrdinalIgnoreCase))
                 count = Math.Max(0, count - partySize);
             return count + partySize;
