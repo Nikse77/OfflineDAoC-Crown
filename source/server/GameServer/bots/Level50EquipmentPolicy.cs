@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Text.RegularExpressions;
+using DOL.AI.Brain;
 using DOL.Database;
 using DOL.Logging;
 
