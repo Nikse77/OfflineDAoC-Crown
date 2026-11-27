@@ -9,7 +9,7 @@
   - [ ] Test: gruppo unito al keep, nessuno slot individuale per i membri, PvE invariato.
 - [ ] Revisione classi stealth
 - [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
-- [ ] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (anche in base ai bonus delle abilità, ora contati dal calcolatore)
+- [x] Definire come i bot di livello 50 scelgono il proprio equipaggiamento (fatto: `AllSkills` +11 su tutti i template, stat/resist invariati; armi attive verificate di livello 50, le armi basse restano solo in slot inattivi o da pull)
 - [ ] /duel
 - [x] Riportare le immunità ai tempi originali (fatto: 60 s base; 5× durata per stun da stile e pet, comportamento DAoC live)
 - [ ] Verificare i cap ai PR (punti reame) nei battleground
