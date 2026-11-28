@@ -62,8 +62,12 @@ namespace DOL.GS
         /// that no other healer is raising.</summary>
         public static GameLiving ClaimCorpse(GameBot healer, bool fighting = false) => ClaimCorpse(healer, fighting, out _);
 
-        /// <summary>As <see cref="ClaimCorpse(GameBot, bool)"/>; enemyBlocked: a corpse lay in range but an enemy stood by it.</summary>
-        public static GameLiving ClaimCorpse(GameBot healer, bool fighting, out bool enemyBlocked)
+        /// <summary>
+        /// As <see cref="ClaimCorpse(GameBot, bool)"/>; enemyBlocked: a corpse lay in range but an enemy stood by it.
+        /// A corpse of the healer's own group is skipped: the group resurrection path owns it, with its own
+        /// under-attack rule (owner 2026-11-28).
+        /// </summary>
+        public static GameLiving ClaimCorpse(GameBot healer, bool fighting, out bool enemyBlocked, Group ownGroup = null)
         {
             enemyBlocked = false;
             long now = GameLoop.GameLoopTime;
@@ -79,6 +83,8 @@ namespace DOL.GS
             foreach (GameLiving dead in fallen)
             {
                 if (dead.IsAlive || dead == healer || dead.Realm != healer.Realm || dead.ObjectState != GameObject.eObjectState.Active)
+                    continue;
+                if (ownGroup != null && ownGroup.IsInTheGroup(dead))
                     continue;
                 if (Claims.TryGetValue(dead, out var claim) && claim.Healer != healer && now < claim.Until && claim.Healer.IsAlive)
                     continue;

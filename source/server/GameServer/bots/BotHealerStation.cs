@@ -36,6 +36,14 @@ namespace DOL.GS
 
         public static bool MayCastOffense(int manaPercent) => manaPercent > OffenseManaReserve;
 
+        /// <summary>
+        /// Owner 2026-11-28: a cure is not picked while a heal or cure is already being cast.
+        /// A Healer with its instant heal ready kept restarting Cleanse Mind every think on a
+        /// mezzed member (the mez-cure branch had no recast gate), so the three-second cast
+        /// never finished and the member stayed mezzed.
+        /// </summary>
+        public static bool MayPickCure(bool isCastingHeal) => !isCastingHeal;
+
         /// <summary>A healer standing with a quiet party (nobody fights, it is not buffing, it does not walk) heals everyone below this.</summary>
         public const int TopUpBelowPercent = 99;
 

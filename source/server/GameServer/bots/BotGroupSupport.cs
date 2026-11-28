@@ -126,6 +126,15 @@ namespace DOL.GS
         public static bool ResurrectionOutranksUpkeep(bool hasResurrection, bool grouped, bool enoughPower, bool corpseWaitingInRange) =>
             hasResurrection && grouped && enoughPower && corpseWaitingInRange;
 
+        /// <summary>
+        /// Owner 2026-11-28: the group's "no raise under attack" rule applies only to a group
+        /// member's corpse. An army raise of a realm-mate outside the party is left to its own
+        /// quiet/claim rules; otherwise the group check cancelled it one tick after it began and
+        /// the healer retried every three seconds.
+        /// </summary>
+        public static bool IsGroupResurrectionTarget(Group group, GameLiving target) =>
+            group != null && target != null && group.IsInTheGroup(target);
+
         public const string BlockCasting = "casting another spell";
         public const string BlockInterrupted = "being interrupted";
         public const string BlockUnderAttack = "under attack";

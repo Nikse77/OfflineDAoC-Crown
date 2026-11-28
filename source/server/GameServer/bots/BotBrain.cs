@@ -5607,6 +5607,10 @@ namespace DOL.AI.Brain
                 return true;
             if (TryResurrectSiegeComrade())
                 return true;
+            // A raise outside the party has no group rule keeping it; do not replace it with a
+            // heal on this turn (owner 2026-11-28).
+            if (Body.IsCasting && Body.castingComponent?.SpellHandler?.Spell?.SpellType == eSpellType.Resurrect)
+                return true;
 
             if (!HasHealOrMezzCure(Body.CanCastHealSpells, BotBody.CureMezz != null)) return false;
 
@@ -5809,8 +5813,10 @@ namespace DOL.AI.Brain
                 }
             }
 
-            // Cure Mezz/Disease/Poison
-            if (spellToCast == null)
+            // Cure Mezz/Disease/Poison. A heal or cure already being cast is not replaced:
+            // the mez cure has no recast gate, so with an instant heal ready it used to be
+            // stopped and restarted every think and never finished (owner 2026-11-28).
+            if (spellToCast == null && BotHealerStation.MayPickCure(isCastingHeal))
             {
                 Group cureGroup = Body.Group; // read once: the group can disband between two reads
                 if (cureGroup != null)
@@ -6064,12 +6070,12 @@ namespace DOL.AI.Brain
                 AutonomousSiegeResurrection.Note(AutonomousSiegeResurrection.Check.UnderAttack);
                 return false;
             }
-            if (!AutonomousSiegeResurrection.CanRaise(BotBody) || !CheckHealSpell(resurrection))
+            if (!AutonomousSiegeResurrection.CanRaise(BotBody) || !CheckHealSpell(resurrection) || BotBody.IsBeingInterrupted)
             {
                 AutonomousSiegeResurrection.Note(AutonomousSiegeResurrection.Check.CannotCast);
                 return false;
             }
-            GameLiving corpse = AutonomousSiegeResurrection.ClaimCorpse(BotBody, fighting, out bool enemyBlocked);
+            GameLiving corpse = AutonomousSiegeResurrection.ClaimCorpse(BotBody, fighting, out bool enemyBlocked, Body.Group);
             AutonomousSiegeResurrection.Note(corpse != null ? AutonomousSiegeResurrection.Check.Corpse :
                 enemyBlocked ? AutonomousSiegeResurrection.Check.EnemyByCorpse : AutonomousSiegeResurrection.Check.NoCorpse);
             if (corpse == null)
@@ -6104,7 +6110,14 @@ namespace DOL.AI.Brain
             if (Body.Group != null)
             {
                 if (Body.IsCasting && Body.castingComponent.SpellHandler?.Spell?.SpellType == eSpellType.Resurrect)
+                {
+                    GameLiving castCorpse = Body.castingComponent.SpellHandler.Target;
+                    // An army raise of a realm-mate outside the party is not a group raise;
+                    // let it finish unless native damage interrupts it.
+                    if (!BotGroupSupport.IsGroupResurrectionTarget(Body.Group, castCorpse))
+                        return true;
                     return BotGroupSupport.ContinueResurrection(BotBody);
+                }
                 if (resurrection == null) return false;
                 if (Body.IsCasting || !CheckHealSpell(resurrection))
                 {

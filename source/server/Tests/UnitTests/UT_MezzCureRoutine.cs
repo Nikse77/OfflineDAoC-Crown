@@ -1,4 +1,5 @@
 using DOL.AI.Brain;
+using DOL.GS;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
@@ -16,6 +17,16 @@ namespace DOL.UnitTests
                 Assert.That(BotBrain.HasHealOrMezzCure(canCastHealSpells: true, hasMezzCure: false), Is.True, "a healer as before");
                 Assert.That(BotBrain.HasHealOrMezzCure(canCastHealSpells: true, hasMezzCure: true), Is.True);
                 Assert.That(BotBrain.HasHealOrMezzCure(canCastHealSpells: false, hasMezzCure: false), Is.False, "neither: nothing to run");
+            });
+        }
+
+        [Test]
+        public void AHealOrCureInProgressIsNotReplacedByAnotherCure()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotHealerStation.MayPickCure(isCastingHeal: false), Is.True, "nothing is being cast");
+                Assert.That(BotHealerStation.MayPickCure(isCastingHeal: true), Is.False, "the Cleanse Mind cast must finish");
             });
         }
     }
