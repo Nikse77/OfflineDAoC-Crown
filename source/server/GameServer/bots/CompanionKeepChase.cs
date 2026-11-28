@@ -16,6 +16,7 @@ namespace DOL.GS
         private const int KeepSearchRadius = 2_500;
         private const int DefaultWallRadius = 1_200;
         private const int WallMargin = 50;
+        private const int AssaultWallMargin = 300;
 
         public static bool DropsTarget(bool temporaryCompanion, bool autonomous, bool targetInsideForeignKeep, bool companionInsideSameKeep) =>
             temporaryCompanion && !autonomous && targetInsideForeignKeep && !companionInsideSameKeep;
@@ -37,13 +38,26 @@ namespace DOL.GS
         /// <summary>Inside the walls: nearer the keep's centre than its main gates.</summary>
         public static bool IsInside(AbstractGameKeep keep, GameObject point)
         {
-            int wall = keep.Doors.Values
+            double distance = DistanceFromCenter(keep, point);
+            return distance < WallRadius(keep) - WallMargin;
+        }
+
+        /// <summary>Owner 2026-11-28: the keep's wall band, used while its keep is being assaulted. A defender on
+        /// the battlements is not "inside" the strict interior, but it is still on the keep.</summary>
+        public static bool IsInsideOrOnWalls(AbstractGameKeep keep, GameObject point, int margin = AssaultWallMargin)
+        {
+            double distance = DistanceFromCenter(keep, point);
+            return distance <= WallRadius(keep) + margin;
+        }
+
+        private static int WallRadius(AbstractGameKeep keep) =>
+            keep.Doors.Values
                 .Where(door => door != null && door.IsAttackableDoor && !door.IsPostern)
                 .Select(door => (int)Math.Sqrt(Math.Pow(door.X - keep.X, 2) + Math.Pow(door.Y - keep.Y, 2)))
                 .DefaultIfEmpty(DefaultWallRadius)
                 .Max();
-            double distance = Math.Sqrt(Math.Pow(point.X - keep.X, 2) + Math.Pow(point.Y - keep.Y, 2));
-            return distance < wall - WallMargin;
-        }
+
+        private static double DistanceFromCenter(AbstractGameKeep keep, GameObject point) =>
+            Math.Sqrt(Math.Pow(point.X - keep.X, 2) + Math.Pow(point.Y - keep.Y, 2));
     }
 }

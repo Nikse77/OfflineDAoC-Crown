@@ -263,22 +263,38 @@ public sealed partial class AutonomousWorldBotController
         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
         AutonomousBattlegroundWave.IsCalled(bot.CurrentRegionID, bot.Realm);
 
+    /// <summary>Owner 2026-11-28: the keep the assault call is taking, from the battleground destination.</summary>
+    private AbstractGameKeep AssaultTargetKeep(GameBot bot)
+    {
+        string targetId = _rvrDestination?.Id;
+        if (string.IsNullOrEmpty(targetId) || !targetId.StartsWith("rvr-keep-", StringComparison.Ordinal))
+            return null;
+        return GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
+            .FirstOrDefault(keep => $"rvr-keep-{keep.KeepID}" == targetId);
+    }
+
     /// <summary>
     /// Owner 2026-11-20: a bot of the frontier and of the battlegrounds picks its enemy by the same sight as the battleground hunt
     /// (<see cref="BattlegroundSees"/>: 4,000 units in the 180 degree arc ahead, 1,200 in the rest of the circle), not in a full circle of 5,000.
     /// An enemy firing at a realm-mate near the bot (<see cref="FiringOnRealm"/>) is still seen from anywhere in the search radius. Pure.
     /// </summary>
-    public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm) =>
-        firingOnRealm || BattlegroundSees(distance, angleDegrees);
+    public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm, bool insideAssaultKeep = false) =>
+        firingOnRealm || insideAssaultKeep || BattlegroundSees(distance, angleDegrees);
+
+    /// <summary>Owner 2026-11-28: during an assault a defender inside the target keep is eligible even beyond the
+    /// 700-unit focus (the keep is much larger); outside the keep the old focus stays. Pure.</summary>
+    public static bool AssaultTargetEligible(bool assaultFocus, bool insideAssaultKeep, bool firingOnRealm, float distance) =>
+        !assaultFocus || insideAssaultKeep || firingOnRealm || distance <= AssaultFocusRadius;
 
     /// <summary>
     /// Owner 2026-11-25: the same sight, except for a hidden enemy, whose sight is <see cref="BotRvrAmbush.SeesHidden"/> and not the 800 units
     /// of the rest of the circle (a hidden enemy with Detect Hidden is seen at 1,900: the 800 cap would throw that away).
+    /// Owner 2026-11-28: inside the keep being assaulted the sight is a full circle.
     /// </summary>
-    internal static bool SeesEnemy(GameBot bot, GameLiving target) =>
+    internal static bool SeesEnemy(GameBot bot, GameLiving target, bool insideAssaultKeep = false) =>
         target.IsStealthed
             ? BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target))
-            : SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target));
+            : SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target), insideAssaultKeep);
 
     // Called before optional upkeep and the world controller's rendezvous,
     // recovery and follow returns. Assignment/level do not restrict defense.
@@ -306,6 +322,9 @@ public sealed partial class AutonomousWorldBotController
         var nav = PathfindingProvider.Instance;
         if (!nav.IsAvailable || !nav.HasNavmesh(bot.CurrentZone)) return false;
         bool assaultFocus = !defending && AssaultFocus(bot);
+        AbstractGameKeep assaultKeep = assaultFocus ? AssaultTargetKeep(bot) : null;
+        bool InsideAssaultKeep(GameLiving target) =>
+            assaultKeep != null && CompanionKeepChase.IsInsideOrOnWalls(assaultKeep, target);
         // Cheap rejections first (most nearby livings are friendly bots); the area lookup last
         // (IsSafeArea/GetAreasOfZone were ~64 MB per 40 s of allocations in run 11).
         // Owner 2026-11-25: a hidden enemy is not invisible: the player rule of sight applies to it (BotRvrAmbush.SeesHidden, full range
@@ -325,9 +344,10 @@ public sealed partial class AutonomousWorldBotController
                     (siegeFighter ? AutonomousRvrDefense.IsCombatant(npc) :
                         npc.Brain is IControlledBrain pet && pet.GetLivingOwner() is IGamePlayer)) && Eligible(npc)))
             .Where(target => bot.GetDistanceTo(target) <= TargetSearchRadius)
-            .Where(target => SeesEnemy(bot, target))
+            .Where(target => SeesEnemy(bot, target, InsideAssaultKeep(target)))
             .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450) && target is not GameSiegeWeapon)
-            .Where(target => !assaultFocus || FiringOnRealm(bot, target) || bot.IsWithinRadius(target, AssaultFocusRadius))
+            .Where(target => AssaultTargetEligible(assaultFocus, InsideAssaultKeep(target),
+                FiringOnRealm(bot, target), bot.GetDistanceTo(target)))
             .OrderBy(target => target.TargetObject is GameBot friendly && friendly.Realm == bot.Realm &&
                 bot.IsWithinRadius(friendly, 1000) && BotSiegeRuntime.HoldingPosition(friendly) ? 0 : 1)
             .ThenBy(bot.GetDistanceTo).ToArray();
