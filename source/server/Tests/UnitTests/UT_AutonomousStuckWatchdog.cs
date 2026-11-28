@@ -117,30 +117,19 @@ public sealed class UT_AutonomousStuckWatchdog
     }
 
     [Test]
-    public void ASquadFollowerIdleInABattlegroundIsReportedButNotRelocated()
+    public void ABattlegroundBotIsNotRelocatedAndUsesTheOrdinaryFifteenMinuteClock()
     {
         DateTime now = new(2026, 10, 29, 12, 0, 0, DateTimeKind.Utc);
-        TimeSpan threshold = AutonomousStuckWatchdog.MovementThresholdFor(true, "With Ederorfrey's party", false, false, false);
         Assert.Multiple(() =>
         {
-            Assert.That(threshold, Is.EqualTo(TimeSpan.FromMinutes(6)), "the watchdog still sees the stall");
-            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-5.9), now, true, false, false, threshold), Is.False);
-            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(now.AddMinutes(-6), now, true, false, false, threshold), Is.True);
             Assert.That(AutonomousStuckWatchdog.SuppressesRelocationInBattleground(true), Is.True,
-                "owner 2026-11-27: in a battleground it reports and leaves the bot in place");
+                "owner 2026-11-28: the battleground watchdog no longer reports or relocates");
             Assert.That(AutonomousStuckWatchdog.SuppressesRelocationInBattleground(false), Is.False,
                 "outside a battleground the old relocation stays");
+            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(
+                now.AddMinutes(-14.9), now, true, false, false, AutonomousStuckWatchdog.StuckThreshold), Is.False);
+            Assert.That(AutonomousStuckWatchdog.ShouldRecoverMovement(
+                now.AddMinutes(-15), now, true, false, false, AutonomousStuckWatchdog.StuckThreshold), Is.True);
         });
     }
-
-    [TestCase(false, "With Ederorfrey's party", false, false, false)]
-    [TestCase(true, "Holding the keep post", false, false, false)]
-    [TestCase(true, "Gathering for the assault", false, false, false)]
-    [TestCase(true, "With Ederorfrey's party", true, false, false)]
-    [TestCase(true, "With Ederorfrey's party", false, true, false)]
-    [TestCase(true, "With Ederorfrey's party", false, false, true)]
-    [TestCase(true, null, false, false, false)]
-    public void EveryOtherBotKeepsTheFifteenMinuteClock(bool battleground, string activity, bool resting, bool combat, bool casting) =>
-        Assert.That(AutonomousStuckWatchdog.MovementThresholdFor(battleground, activity, resting, combat, casting),
-            Is.EqualTo(AutonomousStuckWatchdog.StuckThreshold));
 }
