@@ -13,8 +13,8 @@ namespace DOL.GS
     /// bracket, by the realm teleporters' [Battlegrounds] choice exactly as a player would, arriving at its
     /// realm's portal keep. Inside, enemies are found by the normal frontier threat scan; between fights the
     /// bot assaults the central keep when another realm holds it (guards, gates, then the lord through the
-    /// normal capture pipeline) and otherwise defends or roams around it. Leaving uses the same exit players
-    /// take, back to the realm's border keep.
+    /// normal capture pipeline) and otherwise roams around it with its squad; the keep's native guards hold
+    /// it. Leaving uses the same exit players take, back to the realm's border keep.
     /// </summary>
     public sealed partial class AutonomousWorldBotController
     {
@@ -281,14 +281,9 @@ namespace DOL.GS
                 return true;
             }
 
-            // Own central keep: a third of the realm's bots hold its walls, the rest hunt in the field.
-            if (central != null && central.Realm == bot.Realm && bot.DatabaseID % 3 == 0)
-            {
-                if (bot.GetDistanceTo(new Point3D(central.X, central.Y, central.Z)) > 3500)
-                    return TravelToDefensivePost(bot, central, new(central.X, central.Y, central.Z));
-                SetBattlegroundStatus(bot, bracket, $"Defending {central.Name}", "Holding the realm's central keep");
-                return HoldDefensiveKeepPost(bot, central);
-            }
+            // Owner 2026-11-28: no bot is parked on the central keep's walls. The realm's bots roam and
+            // fight with their squad leader; the keep's native guards hold it. Frontier defense posts are
+            // unchanged (AutonomousWorldBotController.DefensivePost).
             return RoamBattleground(bot, bracket, central);
         }
 
