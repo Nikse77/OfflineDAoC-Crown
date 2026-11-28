@@ -46,25 +46,5 @@ namespace DOL.UnitTests
         public void TheEngagementSeesWhatTheHuntSeesAndWhoFiresOnTheRealm(float distance, float angle, bool firing, bool expected) =>
             Assert.That(AutonomousWorldBotController.SeesEnemy(distance, angle, firing), Is.EqualTo(expected));
 
-        // Owner 2026-11-28: inside the keep being assaulted the sight is a full circle, so wall and lord-room
-        // defenders are not hidden by the field arc.
-        [TestCase(3900f, 180f, false, true, true)]
-        [TestCase(3900f, 180f, false, false, false)]
-        [TestCase(1_201f, 90f, false, true, true)]
-        [TestCase(1_201f, 90f, false, false, false)]
-        public void InsideTheAssaultedKeepTheSightIsFullCircle(float distance, float angle, bool firing, bool inside, bool expected) =>
-            Assert.That(AutonomousWorldBotController.SeesEnemy(distance, angle, firing, inside), Is.EqualTo(expected));
-
-        // Owner 2026-11-28: the 700-unit assault focus stays outside the keep; inside, defenders are eligible even
-        // beyond it, so the party does not ignore the lord room and the walls.
-        [TestCase(true, false, false, 1000f, false)]
-        [TestCase(true, true, false, 5000f, true)]
-        [TestCase(true, false, true, 5000f, true)]
-        [TestCase(true, false, false, 700f, true)]
-        [TestCase(false, false, false, 5000f, true)]
-        public void AssaultFocusKeepsTheFieldLimitButAllowsTheKeepInterior(
-            bool assaultFocus, bool insideAssaultKeep, bool firing, float distance, bool expected) =>
-            Assert.That(AutonomousWorldBotController.AssaultTargetEligible(
-                assaultFocus, insideAssaultKeep, firing, distance), Is.EqualTo(expected));
     }
 }

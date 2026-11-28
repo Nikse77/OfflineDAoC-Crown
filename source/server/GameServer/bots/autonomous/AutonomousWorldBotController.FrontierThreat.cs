@@ -253,48 +253,22 @@ public sealed partial class AutonomousWorldBotController
         IsInFrontier(living) || living != null && (RealmRaidNeutralEvents.IsBattleRegion(living.CurrentRegionID) ||
             BattlegroundBrackets.IsBattlegroundRegion(living.CurrentRegionID));
 
-    // Owner 2026-10-27: during its realm's assault call a battleground bot goes for the keep instead of the field fights
-    // (at Caledonia 34 of 56 bots were fighting in the field, half of them over 8,800 from the keep, and no call ever took
-    // it). It still fights an enemy attacking it or a realm-mate near it, and one standing in its way.
-    public const int AssaultFocusRadius = 700;
-
-    internal static bool AssaultFocus(GameBot bot) =>
-        BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
-        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
-        AutonomousBattlegroundWave.IsCalled(bot.CurrentRegionID, bot.Realm);
-
-    /// <summary>Owner 2026-11-28: the keep the assault call is taking, from the battleground destination.</summary>
-    private AbstractGameKeep AssaultTargetKeep(GameBot bot)
-    {
-        string targetId = _rvrDestination?.Id;
-        if (string.IsNullOrEmpty(targetId) || !targetId.StartsWith("rvr-keep-", StringComparison.Ordinal))
-            return null;
-        return GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
-            .FirstOrDefault(keep => $"rvr-keep-{keep.KeepID}" == targetId);
-    }
-
     /// <summary>
     /// Owner 2026-11-20: a bot of the frontier and of the battlegrounds picks its enemy by the same sight as the battleground hunt
     /// (<see cref="BattlegroundSees"/>: 4,000 units in the 180 degree arc ahead, 1,200 in the rest of the circle), not in a full circle of 5,000.
     /// An enemy firing at a realm-mate near the bot (<see cref="FiringOnRealm"/>) is still seen from anywhere in the search radius. Pure.
     /// </summary>
-    public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm, bool insideAssaultKeep = false) =>
-        firingOnRealm || insideAssaultKeep || BattlegroundSees(distance, angleDegrees);
-
-    /// <summary>Owner 2026-11-28: during an assault a defender inside the target keep is eligible even beyond the
-    /// 700-unit focus (the keep is much larger); outside the keep the old focus stays. Pure.</summary>
-    public static bool AssaultTargetEligible(bool assaultFocus, bool insideAssaultKeep, bool firingOnRealm, float distance) =>
-        !assaultFocus || insideAssaultKeep || firingOnRealm || distance <= AssaultFocusRadius;
+    public static bool SeesEnemy(float distance, float angleDegrees, bool firingOnRealm) =>
+        firingOnRealm || BattlegroundSees(distance, angleDegrees);
 
     /// <summary>
     /// Owner 2026-11-25: the same sight, except for a hidden enemy, whose sight is <see cref="BotRvrAmbush.SeesHidden"/> and not the 800 units
     /// of the rest of the circle (a hidden enemy with Detect Hidden is seen at 1,900: the 800 cap would throw that away).
-    /// Owner 2026-11-28: inside the keep being assaulted the sight is a full circle.
     /// </summary>
-    internal static bool SeesEnemy(GameBot bot, GameLiving target, bool insideAssaultKeep = false) =>
+    internal static bool SeesEnemy(GameBot bot, GameLiving target) =>
         target.IsStealthed
             ? BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target))
-            : SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target), insideAssaultKeep);
+            : SeesEnemy(bot.GetDistanceTo(target), bot.GetAngle(target), FiringOnRealm(bot, target));
 
     // Called before optional upkeep and the world controller's rendezvous,
     // recovery and follow returns. Assignment/level do not restrict defense.
@@ -303,10 +277,29 @@ public sealed partial class AutonomousWorldBotController
     {
         using var _section = NavQueryProfile.Section("Brain.FrontierThreat");
         GameBot bot = brain?.BotBody;
+        // Owner 2026-11-28: bots never destroy siege weapons at keeps, in the battlegrounds and in the
+        // frontier alike; a deployed engine decays on its own. Drop one already targeted.
+        if (bot?.IsAutonomousWorldBot == true && brain != null && bot.TargetObject is GameSiegeWeapon engine &&
+            engine.Realm != bot.Realm)
+        {
+            brain.RemoveFromAggroList(engine);
+            bot.StopAttack();
+            bot.TargetObject = null;
+        }
+        // Owner 2026-11-28: a battleground bot does not keep hitting a target behind a keep wall or
+        // through a closed door; the strict ray uses the blocking-door filter and no close-range grace.
+        if (bot?.IsAutonomousWorldBot == true && brain != null && bot.TargetObject is GameLiving wallTarget &&
+            wallTarget.Realm != bot.Realm && AutonomousBattlegroundDoors.BlocksAttack(bot, wallTarget))
+        {
+            brain.RemoveFromAggroList(wallTarget);
+            bot.StopAttack();
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            bot.TargetObject = null;
+        }
         if (bot?.IsAutonomousWorldBot == true && IsBattleground(bot) && (BreakPvpStalemate(brain, bot) || BreakUnreachableTarget(brain, bot))) return false;
         bool defending = AutonomousRvrDefense.IsCommittedDefender(bot);
         bool siegeFighter = AutonomousRvrDefense.IsCommittedSiegeFighter(bot);
-        GameLiving previousEngine = defending ? bot.TargetObject as GameSiegeWeapon ?? _siegeWeapon?.TargetObject as GameSiegeWeapon : null;
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.IsPlayerLedGroup ||
             !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active || bot.IsReturningAfterRelease ||
             // Owner 2026-11-25: a frontier casualty waiting at the keep does not start a new fight. This
@@ -315,7 +308,7 @@ public sealed partial class AutonomousWorldBotController
             // stay in AutonomousWorldBotController.Tick; when the wait is cleared, the scan resumes.
             bot.WaitingAtFrontierKeep ||
             bot.IsOnStableMasterRoute || !IsBattleground(bot) ||
-            (brain.HasAggro || bot.InCombat || bot.IsAttacking) && previousEngine == null ||
+            brain.HasAggro || bot.InCombat || bot.IsAttacking ||
             brain.FSM.GetCurrentState()?.StateType == eFSMStateType.PASSIVE ||
             !_frontierThreat.Due(GameLoop.GameLoopTime, bot.DatabaseID) || IsSafeArea(bot)) return false;
 
@@ -326,7 +319,8 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-25: a hidden enemy is not invisible: the player rule of sight applies to it (BotRvrAmbush.SeesHidden, full range
         // in the 120 degree arc ahead, half in the rest of the circle), so a stealth class on its own is seen and fought like any other.
         bool SeesHidden(GameLiving target) => BotRvrAmbush.SeesHidden(bot, target, bot.GetDistanceTo(target), bot.GetAngle(target));
-        bool Eligible(GameLiving target) => target != bot && AutonomousFairplay.MayAttack(bot, target) && SeesHidden(target) && !IsIgnoredPvpTarget(target) &&
+        bool Eligible(GameLiving target) => !BotSiegeRuntime.IsSiegeWeapon(target) && target != bot &&
+            AutonomousFairplay.MayAttack(bot, target) && SeesHidden(target) && !IsIgnoredPvpTarget(target) &&
             target.ObjectState == GameObject.eObjectState.Active && target.IsAlive &&
             target.Realm != bot.Realm && target.Realm != eRealm.None && target.CurrentRegionID == bot.CurrentRegionID &&
             AutonomousRvrTargetPolicy.IsEligible(bot.Realm, target.Realm, target.IsAlive,
@@ -335,30 +329,36 @@ public sealed partial class AutonomousWorldBotController
 
         GameLiving[] nearby = bot.GetPlayersInRadius(TargetSearchRadius).Where(Eligible).Cast<GameLiving>()
             .Concat(bot.GetNPCsInRadius(TargetSearchRadius)
-                .Where(npc => (npc is GameBot or GameSiegeWeapon ||
+                .Where(npc => (npc is GameBot ||
                     npc is GameKeepGuard && AutonomousRvrDefense.IsRangedDefender(bot) && FiringOnRealm(bot, npc) ||
                     (siegeFighter ? AutonomousRvrDefense.IsCombatant(npc) :
                         npc.Brain is IControlledBrain pet && pet.GetLivingOwner() is IGamePlayer)) && Eligible(npc)))
             .Where(target => bot.GetDistanceTo(target) <= TargetSearchRadius)
             .Where(target => SeesEnemy(bot, target))
-            .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450) && target is not GameSiegeWeapon)
+            .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450))
             .OrderBy(target => target.TargetObject is GameBot friendly && friendly.Realm == bot.Realm &&
                 bot.IsWithinRadius(friendly, 1000) && BotSiegeRuntime.HoldingPosition(friendly) ? 0 : 1)
             .ThenBy(bot.GetDistanceTo).ToArray();
-        bool Visible(GameLiving target) => FiringOnRealm(bot, target) || nav.HasLineOfSight(bot.CurrentZone,
-            new(bot.X, bot.Y, bot.Z + 48), new(target.X, target.Y, target.Z + 48), nav.BlockingDoorAvoidanceFilters);
+        bool Visible(GameLiving target) => !AutonomousBattlegroundDoors.BlocksDoorLine(bot, target) &&
+            ((FiringOnRealm(bot, target) && !AutonomousBattlegroundDoors.BlocksAttack(bot, target)) ||
+             nav.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z + 48),
+                 new(target.X, target.Y, target.Z + 48), nav.BlockingDoorAvoidanceFilters));
+        // Owner 2026-11-28: in a battleground a closed door blocks the sight itself, not only the
+        // route; the frontier keeps its existing filters.
+        EDtPolyFlags[] sightFilters = AutonomousBattlegroundDoors.Applies(bot)
+            ? nav.BlockingDoorAvoidanceFilters : nav.DefaultFilters;
         var visible = siegeFighter
-            ? _frontierThreat.VisiblePriority(nearby.Where(AutonomousRvrDefense.IsCombatant).ToArray(),
-                nearby.OfType<GameSiegeWeapon>().Cast<GameLiving>().ToArray(), Visible)
-            : _frontierThreat.Visible(nearby, target => FiringOnRealm(bot, target) || nav.HasLineOfSight(bot.CurrentZone,
-                new(bot.X, bot.Y, bot.Z), new(target.X, target.Y, target.Z), nav.DefaultFilters));
+            ? _frontierThreat.Visible(nearby.Where(AutonomousRvrDefense.IsCombatant).ToArray(), Visible)
+            : _frontierThreat.Visible(nearby, target => !AutonomousBattlegroundDoors.BlocksDoorLine(bot, target) &&
+                ((FiringOnRealm(bot, target) && !AutonomousBattlegroundDoors.BlocksAttack(bot, target)) ||
+                 nav.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z),
+                     new(target.X, target.Y, target.Z), sightFilters)));
         // A player is always preferred over its pet (owner 2026-10-28): pets are targets only when no player is in view.
         var visibleTargets = AutonomousPetTargeting.WithoutPetsWhenPlayersPresent(visible.ToArray(), AutonomousPetTargeting.IsPlayerPet).ToArray();
         var operatorThreats=visibleTargets.Where(target=>target.IsAttacking && target.TargetObject is GameBot friendly &&
             friendly.Realm==bot.Realm && bot.IsWithinRadius(friendly,1000) && BotSiegeRuntime.HoldingPosition(friendly)).ToArray();
         GameLiving enemy = SelectDistributedRvrTarget(bot, operatorThreats.Length>0 ? operatorThreats : visibleTargets);
         if (enemy == null || !Eligible(enemy)) return false;
-        if (previousEngine != null && enemy is GameSiegeWeapon) return false;
 
         if (defending)
         {
@@ -367,11 +367,6 @@ public sealed partial class AutonomousWorldBotController
             // abandoned-engine reclamation remains available after combat.
             if (BotSiegeRuntime.Assigned(bot) || _siegeJobKeep != null) ReleaseSiegeJob(bot);
             _siegeNextAttempt = GameLoop.GameLoopTime + 10_000;
-            if (previousEngine != null)
-            {
-                bot.StopAttack();
-                brain.RemoveFromAggroList(previousEngine);
-            }
             SetRvrStatus(bot, "Engaging keep attackers", _rvrDestination?.MonsterName ?? "Keep defense", enemy.Name);
         }
 

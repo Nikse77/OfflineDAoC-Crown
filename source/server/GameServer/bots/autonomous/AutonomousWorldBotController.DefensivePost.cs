@@ -73,7 +73,7 @@ namespace DOL.GS
             {
                 bot.StopMovingOnPath(); bot.StopMoving();
                 AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.DefensivePost);
-                SetRvrStatus(bot, "Defending keep", keep.Name, "At a verified interior post; engaging visible enemy combatants before siege engines");
+                SetRvrStatus(bot, "Defending keep", keep.Name, "At a verified interior post; engaging visible enemy combatants");
                 return true;
             }
             // The complete friendly-door corridor was proved above. The native

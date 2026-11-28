@@ -27,6 +27,12 @@ public class UT_AutonomousBattlegroundDoors
         Assert.That(AutonomousBattlegroundDoors.PathfindingFor(null), Is.SameAs(PathfindingProvider.Instance));
     }
 
+    [Test]
+    public void AttackLineOfSightIsNullSafe()
+    {
+        Assert.That(AutonomousBattlegroundDoors.BlocksAttack(null, null), Is.False);
+    }
+
     [TestCase((int)eRealm.Hibernia, (int)eRealm.Hibernia, true, true, false, true, TestName = "Own closed door")]
     [TestCase((int)eRealm.Albion, (int)eRealm.Hibernia, true, true, false, false, TestName = "Enemy closed gate")]
     [TestCase((int)eRealm.Albion, (int)eRealm.Hibernia, true, false, false, true, TestName = "Enemy broken gate")]

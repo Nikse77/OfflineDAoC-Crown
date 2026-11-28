@@ -10,39 +10,10 @@ namespace DOL.UnitTests;
 public class UT_FrontierThreatScan
 {
     [Test]
-    public void DefenderChoosesCombatantsBeforeEvenAVisibleRam()
+    public void SiegeWeaponsAreNotValidBotTargets()
     {
-        var scan = new AutonomousFrontierThreatPolicy();
-        int engineChecks = 0;
-        Assert.That(scan.VisiblePriority(new[] { "player", "companion", "pet" }, new[] { "ram" }, target =>
-        { if (target == "ram") engineChecks++; return true; }), Is.EqualTo(new[] { "player", "companion", "pet" }));
-        Assert.That(engineChecks, Is.Zero);
-    }
-
-    [Test]
-    public void DefenderRotatesPastBlockedCombatantsBeforeConsideringSiege()
-    {
-        var scan = new AutonomousFrontierThreatPolicy();
-        int[] combatants = Enumerable.Range(0, 20).ToArray();
-        int checks = 0;
-        bool Visible(int target) { checks++; return target == 18 || target == 100; }
-        Assert.That(scan.VisiblePriority(combatants, new[] { 100 }, Visible), Is.Empty);
-        Assert.That(checks, Is.EqualTo(8)); checks = 0;
-        Assert.That(scan.VisiblePriority(combatants, new[] { 100 }, Visible), Is.Empty);
-        Assert.That(checks, Is.EqualTo(8)); checks = 0;
-        Assert.That(scan.VisiblePriority(combatants, new[] { 100 }, Visible), Is.EqualTo(new[] { 18 }));
-        Assert.That(checks, Is.LessThanOrEqualTo(8));
-    }
-
-    [Test]
-    public void DefenderCanEventuallyAttackAnEngineWhenAllCombatantsAreHidden()
-    {
-        var scan = new AutonomousFrontierThreatPolicy();
-        int[] hidden = Enumerable.Range(0, 8).ToArray();
-        Assert.That(scan.VisiblePriority(hidden, new[] { 100 }, target => target == 100), Is.Empty);
-        Assert.That(scan.VisiblePriority(hidden, new[] { 100 }, target => target == 100), Is.EqualTo(new[] { 100 }));
-        Assert.That(scan.VisiblePriority(hidden, new[] { 100 }, _ => true), Is.EqualTo(hidden), "Newly visible fighters replace the ram");
-        Assert.That(scan.VisiblePriority(Array.Empty<int>(), new[] { 100 }, _ => true), Is.EqualTo(new[] { 100 }));
+        Assert.That(BotSiegeRuntime.IsSiegeWeapon(new GameSiegeRam()), Is.True);
+        Assert.That(BotSiegeRuntime.IsSiegeWeapon(null), Is.False);
     }
 
     [Test]

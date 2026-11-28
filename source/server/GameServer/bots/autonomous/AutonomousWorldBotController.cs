@@ -2807,8 +2807,10 @@ namespace DOL.GS
                 .Where(guard => !guard.IsPortalKeepGuard && AutonomousRvrKeepPolicy.IsSiegeObjective(guard.Component?.Keep))
                 .Where(guard => !closedDoor || guard is not GuardLord)
                 .Where(guard => GameServer.ServerRules.IsAllowedToAttack(bot, guard, true))
-                .Where(guard => PathfindingProvider.Instance.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z),
-                    new(guard.X, guard.Y, guard.Z), PathfindingProvider.Instance.BlockingDoorAvoidanceFilters))
+                .Where(guard => AutonomousBattlegroundDoors.Applies(bot)
+                    ? !AutonomousBattlegroundDoors.BlocksAttack(bot, guard)
+                    : PathfindingProvider.Instance.HasLineOfSight(bot.CurrentZone, new(bot.X, bot.Y, bot.Z),
+                        new(guard.X, guard.Y, guard.Z), PathfindingProvider.Instance.BlockingDoorAvoidanceFilters))
                 .Where(guard => AutonomousRvrDefense.IsRangedDefender(bot) ||
                     AutonomousZoneItinerary.HasCompleteCorridor(keepNavigation, bot.CurrentZone,
                         new(bot.X, bot.Y, bot.Z), new(guard.X, guard.Y, guard.Z)))
@@ -2817,7 +2819,8 @@ namespace DOL.GS
                 .ToArray();
             // Both attacking realms seek the native capture, not an endless
             // guard patrol. Nearby PvP is handled first by the threat scan.
-            if (!closedDoor && guards.OfType<GuardLord>().FirstOrDefault() is { } exposedLord) return exposedLord;
+            if (!closedDoor && guards.OfType<GuardLord>().FirstOrDefault() is { } exposedLord &&
+                !AutonomousBattlegroundDoors.BlocksAttack(bot, exposedLord)) return exposedLord;
             return SelectDistributedRvrTarget(bot, guards.Cast<GameLiving>().ToArray());
         }
 

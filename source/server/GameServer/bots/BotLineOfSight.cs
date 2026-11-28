@@ -31,6 +31,11 @@ namespace DOL.GS
         {
             if (caster == null || target is not GameLiving living || living == caster)
                 return false;
+            // Owner 2026-11-28: a battleground bot gets no close-range grace through a keep wall
+            // or a closed door; the same strict ray the assault uses decides the cast.
+            if (caster is GameBot battlegroundBot && AutonomousBattlegroundDoors.Applies(battlegroundBot) &&
+                AutonomousBattlegroundDoors.BlocksAttack(battlegroundBot, living))
+                return true;
             if (!ShouldCheck(target is GamePlayer, caster.GetDistanceTo(living), caster.CurrentZone != null && caster.CurrentZone == living.CurrentZone))
                 return false;
 

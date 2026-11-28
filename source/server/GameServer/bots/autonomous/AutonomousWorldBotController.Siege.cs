@@ -166,7 +166,8 @@ namespace DOL.GS
             if (owned != null && !InSiegeRange(owned, target))
             {
                 // Preserve a legal current target instead of chasing a newly selected one.
-                if (owned.TargetObject is GameLiving current && BotSiegeRuntime.LegalEnemy(bot,current) && InSiegeRange(owned,current)) target=current;
+                if (owned.TargetObject is GameLiving current && !BotSiegeRuntime.IsSiegeWeapon(current) &&
+                    BotSiegeRuntime.LegalEnemy(bot,current) && InSiegeRange(owned,current)) target=current;
                 else if (owned.EnableToMove && now >= _siegeNextMove && !owned.InCombat && !bot.InCombat)
                 {
                     Vector3? move = ChooseSiegePosition(bot,target,_siegeKind,engines.Where(w=>w!=owned).ToArray(),keep,out _);
@@ -411,8 +412,7 @@ namespace DOL.GS
                     BotSiegeRuntime.LegalEnemy(bot, t) && !BotPvpCrowdControl.Protected(bot, t))
                 .OrderBy(bot.GetDistanceTo).Take(32).ToArray();
             if (kind == BotSiegeKind.Ballista)
-                return engines.Where(w => BotSiegeRuntime.LegalEnemy(bot, w)).OrderBy(w => w is GameSiegeRam ? 0 : 1).ThenBy(bot.GetDistanceTo).FirstOrDefault()
-                    ?? people.FirstOrDefault(t => t.Z - bot.Z > 150 || BotSiegeRuntime.Visible(bot, t));
+                return people.FirstOrDefault(t => t.Z - bot.Z > 150 || BotSiegeRuntime.Visible(bot, t));
             var rams = engines.Where(w => w is GameSiegeRam && w.Realm == bot.Realm && w.IsAlive).ToArray();
             return people.OrderByDescending(t => rams.Any(r => r.IsWithinRadius(t, 700)) ? 1 : 0)
                 .ThenByDescending(t => people.Count(n => n.IsWithinRadius(t, 150)))

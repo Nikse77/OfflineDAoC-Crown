@@ -3081,6 +3081,19 @@ namespace DOL.GS
             if (target != null && IsRecoveryResting)
                 return;
 
+            // Owner 2026-11-28: a battleground bot does not hit through a keep wall or a closed
+            // door. The strict line of sight also drops the target so the bot cannot keep chasing it
+            // across the wall. Doors are attacked, not crossed, and are exempt.
+            if (target is GameLiving wallTarget && AutonomousBattlegroundDoors.BlocksAttack(this, wallTarget))
+            {
+                StopAttack();
+                TargetObject = null;
+                StopMovingOnPath();
+                StopMoving();
+                if (Brain is BotBrain wallBrain) wallBrain.RemoveFromAggroList(wallTarget);
+                return;
+            }
+
             // A ranged shot owns its aim/release animation.  Reissuing the
             // same target every think pulse used to reset that state, producing
             // repeated bow preparation with no completed shot.  Suppress only

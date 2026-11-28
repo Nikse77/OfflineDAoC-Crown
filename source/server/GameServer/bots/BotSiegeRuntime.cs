@@ -110,10 +110,15 @@ namespace DOL.GS
         private static bool NeutralBattlegroundKeep(GameLiving target) =>
             BattlegroundBrackets.IsBattlegroundRegion(target.CurrentRegionID) && target is Keeps.GameKeepDoor or Keeps.GameKeepGuard;
 
+        /// <summary>Owner 2026-11-28: bots never damage siege weapons at keeps, in the battlegrounds and in
+        /// the frontier alike; a deployed engine decays on its own.</summary>
+        public static bool IsSiegeWeapon(GameLiving target) => target is GameSiegeWeapon;
+
         public static bool CanDamage(GameSiegeWeapon weapon, GameLiving target)
         {
             if (weapon?.Owner is not GameBot bot || !weapon.IsAlive || weapon.ObjectState != GameObject.eObjectState.Active ||
-                weapon.IsMoving || !weapon.CanUse() || !LegalEnemy(bot, target) || BotPvpCrowdControl.Protected(bot, target)) return false;
+                weapon.IsMoving || !weapon.CanUse() || IsSiegeWeapon(target) || !LegalEnemy(bot, target) ||
+                BotPvpCrowdControl.Protected(bot, target)) return false;
             int range = weapon.GetDistanceTo(target);
             if (weapon is GameSiegeRam)
                 return target is GameKeepDoor { State: eDoorState.Closed } && range <= weapon.attackComponent.AttackRange;

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using DOL.GS.Keeps;
 
 namespace DOL.GS;
@@ -53,6 +54,133 @@ public static class AutonomousBattlegroundDoors
             new Vector3(member.X, member.Y, member.Z),
             target,
             PathfindingProvider.Instance.BlockingDoorAvoidanceFilters);
+    }
+
+    /// <summary>
+    /// Owner 2026-11-28: an attack or a harmful cast across a closed keep door or a keep wall is
+    /// refused. The shared line-of-sight ray with the blocking-door filter is used without the
+    /// 150-unit grazing tolerance: inside a keep the wall is the point. Battleground only; the
+    /// frontier keeps its existing line of sight, and doors are attacked, not crossed.
+    /// </summary>
+    public const int AttackSightEyeHeight = 48;
+    public const long AttackSightCacheMilliseconds = 500;
+    private const int AttackDoorMatchRadius = 256;
+    private const int AttackWallTopTolerance = 400;
+    private sealed class SightEntry { public int TargetId; public long Tick; public bool Blocked; }
+    private static readonly ConditionalWeakTable<GameLiving, SightEntry> SightCache = new();
+    private static readonly Dictionary<ushort, AbstractGameKeep> KeepsByRegion = new();
+    private static readonly Dictionary<ushort, GameKeepDoor[]> AttackDoorsByRegion = new();
+
+    public static bool BlocksAttack(GameLiving actor, GameLiving target)
+    {
+        if (!Applies(actor) || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
+            target is GameKeepDoor || actor is not GameBot bot) return false;
+        Zone zone = actor.CurrentZone;
+        if (zone == null || target.CurrentZone != zone) return false;
+        long now = GameLoop.GameLoopTime;
+        SightEntry entry = SightCache.GetOrCreateValue(actor);
+        if (entry.TargetId == target.ObjectID && now - entry.Tick < AttackSightCacheMilliseconds)
+            return entry.Blocked;
+        Vector3 from = new(actor.X, actor.Y, actor.Z);
+        Vector3 to = new(target.X, target.Y, target.Z);
+        AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
+        // A closed enemy gate or postern blocks even when the mesh still flags its polygon as an
+        // openable door. The assault's door policy, not the polygon flag, decides this line.
+        bool blocked = keep != null && DoorLineBlocks(bot, keep, from, to);
+        var nav = PathfindingProvider.Instance;
+        if (!blocked && nav.IsAvailable && nav.HasNavmesh(zone))
+        {
+            if (keep != null && (actor.GetDistanceTo(keep) <= 2500 || target.GetDistanceTo(keep) <= 2500))
+                blocked = !nav.HasLineOfSight(zone,
+                    new Vector3(actor.X, actor.Y, actor.Z + AttackSightEyeHeight),
+                    new Vector3(target.X, target.Y, target.Z + AttackSightEyeHeight),
+                    nav.BlockingDoorAvoidanceFilters);
+        }
+        entry.TargetId = target.ObjectID;
+        entry.Tick = now;
+        entry.Blocked = blocked;
+        return blocked;
+    }
+
+    /// <summary>Just the closed-door part of <see cref="BlocksAttack"/>, for the target scan that
+    /// already casts its own line-of-sight ray.</summary>
+    public static bool BlocksDoorLine(GameLiving actor, GameLiving target)
+    {
+        if (!Applies(actor) || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
+            target is GameKeepDoor || actor is not GameBot bot || actor.CurrentZone == null ||
+            target.CurrentZone != actor.CurrentZone) return false;
+        AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
+        return keep != null && DoorLineBlocks(bot, keep,
+            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
+    }
+
+    private static bool DoorLineBlocks(GameBot bot, AbstractGameKeep keep, Vector3 from, Vector3 to)
+    {
+        foreach (GameKeepDoor door in AttackDoors(bot.CurrentRegionID))
+        {
+            if (door == null || DoorIsPassable(bot.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
+                    door.State == eDoorState.Open))
+                continue;
+            // Only a line that crosses this door's wall line is a through-door attack; two bots on
+            // the same side of a closed gate fight outside (or inside), not through it.
+            AbstractGameKeep doorKeep = door.Component?.Keep ?? keep;
+            double ox = door.X - doorKeep.X;
+            double oy = door.Y - doorKeep.Y;
+            double outward2 = ox * ox + oy * oy;
+            if (outward2 <= 0) continue;
+            bool actorOutside = (from.X - doorKeep.X) * ox + (from.Y - doorKeep.Y) * oy > outward2;
+            bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy > outward2;
+            if (actorOutside == targetOutside) continue;
+            double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
+            if (distance > AttackDoorMatchRadius) continue;
+            // A defender on the battlements shoots over the gate, not through it.
+            double z = from.Z + t * (to.Z - from.Z);
+            if (Math.Abs(z - door.Z) > AttackWallTopTolerance) continue;
+            return true;
+        }
+        return false;
+    }
+
+    private static GameKeepDoor[] AttackDoors(ushort regionId)
+    {
+        lock (AttackDoorsByRegion)
+        {
+            if (AttackDoorsByRegion.TryGetValue(regionId, out GameKeepDoor[] known)) return known;
+            var keeps = GameServer.KeepManager?.GetKeepsOfRegion(regionId);
+            if (keeps == null) return [];
+            GameKeepDoor[] doors = keeps.SelectMany(keep => keep.Doors.Values).ToArray();
+            if (doors.Length > 0) AttackDoorsByRegion[regionId] = doors;
+            return doors;
+        }
+    }
+
+    private static double DistanceToSegment(double px, double py, double ax, double ay, double bx, double by,
+        out double t)
+    {
+        double dx = bx - ax;
+        double dy = by - ay;
+        double length = dx * dx + dy * dy;
+        if (length <= 0)
+        {
+            t = 0;
+            return Math.Sqrt((px - ax) * (px - ax) + (py - ay) * (py - ay));
+        }
+        t = Math.Clamp(((px - ax) * dx + (py - ay) * dy) / length, 0, 1);
+        double x = ax + t * dx;
+        double y = ay + t * dy;
+        return Math.Sqrt((px - x) * (px - x) + (py - y) * (py - y));
+    }
+
+    private static AbstractGameKeep CentralKeep(ushort regionId)
+    {
+        lock (KeepsByRegion)
+        {
+            if (KeepsByRegion.TryGetValue(regionId, out AbstractGameKeep known)) return known;
+            AbstractGameKeep keep = GameServer.KeepManager?.GetKeepsOfRegion(regionId)
+                .FirstOrDefault(candidate => !candidate.IsPortalKeep);
+            if (keep != null) KeepsByRegion[regionId] = keep;
+            return keep;
+        }
     }
 
     /// <summary>

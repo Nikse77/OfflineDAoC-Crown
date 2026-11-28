@@ -42,7 +42,6 @@ namespace DOL.GS
 			BaseDamage = 0;
 		}
 		public int SIEGE_WEAPON_CONTROLE_DISTANCE = 256;
-		public const int TIME_TO_DECAY = 60 * 1000 * 3; //3 min
 		public const int DECAYPERIOD = 240000; //ms
 		#region enum
 		public enum eState : byte

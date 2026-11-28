@@ -458,7 +458,7 @@ namespace DOL.GS
             {
                 // Run 24: crews abandoned working engines whenever their chosen target moved or died. Re-aim at anything
                 // in reach first; only a ram (one door, cannot roll) or an engine with nothing in reach is left behind.
-                GameLiving reachable = kind == BotSiegeKind.Ram ? null : InReach(bot, owned, kind, keep, door, nearby, engines);
+                GameLiving reachable = kind == BotSiegeKind.Ram ? null : InReach(bot, owned, kind, keep, door, nearby);
                 if (reachable != null) target = reachable;
                 else { owned.ReleaseControl(); owned = null; }
             }
@@ -565,12 +565,11 @@ namespace DOL.GS
             return true;
         }
 
-        /// <summary>Anything this engine can hit from where it stands: enemy siege, defenders (wall archers too), the door.</summary>
+        /// <summary>Anything this engine can hit from where it stands: defenders (wall archers too), the door.</summary>
         private static GameLiving InReach(GameBot bot, GameSiegeWeapon engine, BotSiegeKind kind, AbstractGameKeep keep,
-            GameKeepDoor door, GameNPC[] nearby, GameSiegeWeapon[] engines)
+            GameKeepDoor door, GameNPC[] nearby)
         {
-            var candidates = engines.Where(w => BotSiegeRuntime.LegalEnemy(bot, w)).Cast<GameLiving>()
-                .Concat(Enemies(bot, keep, nearby).Where(t => t is not GuardLord || door == null));
+            var candidates = Enemies(bot, keep, nearby).Where(t => t is not GuardLord || door == null);
             if (door != null && kind != BotSiegeKind.Ballista) candidates = candidates.Prepend(door);
             return candidates.Where(t => AutonomousWorldBotController.InSiegeRange(engine, t) &&
                     (kind != BotSiegeKind.Ballista || t.Z - engine.Z > 150 || BotSiegeRuntime.Visible(engine, t)))
