@@ -90,7 +90,7 @@ public static class AutonomousBattlegroundDoors
         var nav = PathfindingProvider.Instance;
         if (!blocked && nav.IsAvailable && nav.HasNavmesh(zone))
         {
-            if (keep != null && (actor.GetDistanceTo(keep) <= 2500 || target.GetDistanceTo(keep) <= 2500))
+            if (keep != null && (actor.IsWithinRadius(keep, 2500) || target.IsWithinRadius(keep, 2500)))
                 blocked = !nav.HasLineOfSight(zone,
                     new Vector3(actor.X, actor.Y, actor.Z + AttackSightEyeHeight),
                     new Vector3(target.X, target.Y, target.Z + AttackSightEyeHeight),
