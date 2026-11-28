@@ -67,10 +67,12 @@ public static class AutonomousBattlegroundDoors
     public const long AttackSightCacheMilliseconds = 500;
     private const int AttackDoorMatchRadius = 256;
     private const int AttackWallTopTolerance = 400;
+    private const int DoorPathCheckRadius = 3_500;
     private sealed class SightEntry { public int TargetId; public long Tick; public bool Blocked; }
     private static readonly ConditionalWeakTable<GameLiving, SightEntry> SightCache = new();
     private static readonly Dictionary<ushort, AbstractGameKeep> KeepsByRegion = new();
     private static readonly Dictionary<ushort, GameKeepDoor[]> AttackDoorsByRegion = new();
+    private static readonly Dictionary<ushort, AbstractGameKeep[]> AllKeepsByRegion = new();
 
     public static bool BlocksAttack(GameLiving actor, GameLiving target)
     {
@@ -127,6 +129,9 @@ public static class AutonomousBattlegroundDoors
     public static bool TryCorrectDoorFloor(GameBot bot)
     {
         if (!Applies(bot) || bot == null || bot.IsMoving) return false;
+        // Do not teleport a bot that is casting, swinging, fighting or mezzed/stunned; the snap
+        // waits until it is free instead of interrupting the action.
+        if (bot.IsCasting || bot.IsAttacking || bot.InCombat || bot.IsCrowdControlled) return false;
         GameKeepDoor door = NearestPassableDoor(bot, new Vector3(bot.X, bot.Y, bot.Z), out bool inside);
         if (door == null || !inside) return false;
         int difference = door.Z - bot.Z;
@@ -137,6 +142,7 @@ public static class AutonomousBattlegroundDoors
     private static GameKeepDoor NearestPassableDoor(GameLiving actor, Vector3 point, out bool inside)
     {
         inside = false;
+        if (!NearAnyKeep(actor.CurrentRegionID, point, DoorPathCheckRadius)) return null;
         GameKeepDoor nearest = null;
         float best = AttackDoorMatchRadius * AttackDoorMatchRadius;
         foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
@@ -231,6 +237,31 @@ public static class AutonomousBattlegroundDoors
             if (keep != null) KeepsByRegion[regionId] = keep;
             return keep;
         }
+    }
+
+    private static AbstractGameKeep[] AllKeeps(ushort regionId)
+    {
+        lock (AllKeepsByRegion)
+        {
+            if (AllKeepsByRegion.TryGetValue(regionId, out AbstractGameKeep[] known)) return known;
+            var keeps = GameServer.KeepManager?.GetKeepsOfRegion(regionId);
+            if (keeps == null) return [];
+            AbstractGameKeep[] array = keeps.ToArray();
+            if (array.Length > 0) AllKeepsByRegion[regionId] = array;
+            return array;
+        }
+    }
+
+    private static bool NearAnyKeep(ushort regionId, Vector3 point, int radius)
+    {
+        int radiusSquared = radius * radius;
+        foreach (AbstractGameKeep keep in AllKeeps(regionId))
+        {
+            float dx = keep.X - point.X;
+            float dy = keep.Y - point.Y;
+            if (dx * dx + dy * dy <= radiusSquared) return true;
+        }
+        return false;
     }
 
     /// <summary>
@@ -346,9 +377,10 @@ public static class AutonomousBattlegroundDoors
 
                 PathfindingResult alternative = _nav.GetPathStraight(zone, start, end,
                     DoorAvoidanceFilters, destination);
-                return alternative.Status == PathfindingStatus.PathFound
-                    ? alternative
-                    : new(PathfindingStatus.NoPathFound, 0);
+                if (alternative.Status != PathfindingStatus.PathFound ||
+                    PathCrossesClosedDoor(alternative, destination))
+                    return new(PathfindingStatus.NoPathFound, 0);
+                return alternative;
             }
             return result;
         }
@@ -358,6 +390,16 @@ public static class AutonomousBattlegroundDoors
             AbstractGameKeep keep = CentralKeep(_bot.CurrentRegionID);
             if (keep == null) return false;
             int count = Math.Min(result.NodeCount, nodes.Length);
+            bool nearKeep = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (NearAnyKeep(_bot.CurrentRegionID, nodes[i].Position, DoorPathCheckRadius))
+                {
+                    nearKeep = true;
+                    break;
+                }
+            }
+            if (!nearKeep) return false;
             for (int i = 1; i < count; i++)
             {
                 if (DoorLineBlocks(_bot, keep, nodes[i - 1].Position, nodes[i].Position))
