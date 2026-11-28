@@ -90,11 +90,15 @@ public static class AutonomousBattlegroundDoors
         var nav = PathfindingProvider.Instance;
         if (!blocked && nav.IsAvailable && nav.HasNavmesh(zone))
         {
-            if (keep != null && (actor.IsWithinRadius(keep, 2500) || target.IsWithinRadius(keep, 2500)))
-                blocked = !nav.HasLineOfSight(zone,
-                    new Vector3(actor.X, actor.Y, actor.Z + AttackSightEyeHeight),
-                    new Vector3(target.X, target.Y, target.Z + AttackSightEyeHeight),
-                    nav.BlockingDoorAvoidanceFilters);
+            if (keep != null)
+            {
+                Point3D keepPoint = new(keep.X, keep.Y, keep.Z);
+                if (actor.GetDistanceTo(keepPoint) <= 2500 || target.GetDistanceTo(keepPoint) <= 2500)
+                    blocked = !nav.HasLineOfSight(zone,
+                        new Vector3(actor.X, actor.Y, actor.Z + AttackSightEyeHeight),
+                        new Vector3(target.X, target.Y, target.Z + AttackSightEyeHeight),
+                        nav.BlockingDoorAvoidanceFilters);
+            }
         }
         entry.TargetId = target.ObjectID;
         entry.Tick = now;
