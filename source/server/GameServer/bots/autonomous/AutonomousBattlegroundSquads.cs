@@ -113,9 +113,9 @@ public static class AutonomousBattlegroundSquads
     }
 
     /// <summary>Owner 2026-11-27: the party stands ready for its next step: the living members that are not
-    /// waiting at a keep are around the leader, nobody fights, the resources are RvR-ready and the buff pass is
-    /// done. The five-second settle debounces the start. A member waiting at a keep does not count: the leader
-    /// fetches it separately, after the regroup.</summary>
+    /// waiting at a keep are around the leader (within the horizontal follow radius, with a vertical tolerance),
+    /// nobody fights, the resources are RvR-ready and the buff pass is done. The five-second settle debounces the
+    /// start. A member waiting at a keep does not count: the leader fetches it separately, after the regroup.</summary>
     public static bool ReadyToStep(GameBot leader, long now)
     {
         if (leader?.Group == null || LeaderOf(leader) != leader || SquadOf(leader) is not { } squad)
@@ -137,7 +137,7 @@ public static class AutonomousBattlegroundSquads
             return false;
         }
         bool together = ready.All(member =>
-            AutonomousRendezvousAttendance.FollowsLeader(leader.GetDistanceTo(member), true));
+            AutonomousRendezvousAttendance.FollowsLeader(leader, member, true));
         bool resources = ready.All(member => AutonomousGroupRecoveryState.ResourcesReady(
             member.HealthPercent, member.ManaPercent, member.EndurancePercent, member.MaxMana > 0));
         if (!together || !resources)

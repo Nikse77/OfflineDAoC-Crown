@@ -499,7 +499,7 @@ namespace DOL.GS
                 return true;
             }
             if (AutonomousBattlegroundSquads.IsRegrouping(bot) &&
-                AutonomousRendezvousAttendance.FollowsLeader(leader.GetDistanceTo(bot), true) &&
+                AutonomousRendezvousAttendance.FollowsLeader(leader, bot, true) &&
                 !AutonomousGroupRecoveryState.ResourcesReady(bot.HealthPercent, bot.ManaPercent,
                     bot.EndurancePercent, bot.MaxMana > 0) && !BotRestRecovery.BlocksRest(bot))
             {

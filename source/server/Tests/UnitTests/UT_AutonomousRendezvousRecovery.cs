@@ -21,6 +21,34 @@ namespace DOL.GS.Tests
                 "A leader that has not reached its own slot does not make its followers arrived");
         }
 
+        // Run of 2026-11-28, Torenvald's battleground squad: a Savage stood 79 units horizontally from its leader but
+        // 188 above it, 203.9 in 3D. The leader held the party for thirty-four minutes because the follow radius was 3D.
+        [Test]
+        public void AFollowerOnALedgeAboveTheLeaderCountsAsArrived()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(79, 188, true), Is.True,
+                    "Torenvald's Egilaenvar: 79 horizontal, 188 above");
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(86, 204, true), Is.True,
+                    "Ivarenrik, same squad: 86 horizontal, 204 above");
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(
+                    AutonomousRendezvousAttendance.FollowArrivalRadius,
+                    AutonomousRendezvousAttendance.FollowArrivalHeight, true), Is.True);
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(
+                    AutonomousRendezvousAttendance.FollowArrivalRadius + 1, 0, true), Is.False,
+                    "Too far horizontally");
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(
+                    0, AutonomousRendezvousAttendance.FollowArrivalHeight + 1, true), Is.False,
+                    "Too far vertically");
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(79, 188, false), Is.False,
+                    "A leader that has not reached its own slot does not make its followers arrived");
+                Assert.That(AutonomousRendezvousAttendance.FollowsLeader(
+                    new Point3D(0, 0, 1000), new Point3D(79, 0, 1188), true), Is.True,
+                    "The coordinate overload used by the battleground and RvR paths");
+            });
+        }
+
         [Test]
         public void ATeleportedMemberGetsAFreshAttendanceWindow()
         {

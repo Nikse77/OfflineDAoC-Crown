@@ -2994,10 +2994,12 @@ public static partial class AutonomousBotGroupCoordinator
     // Owner 2026-11-03: an RvR member holds its leader like a companion (HandleGroupRendezvous), so it never walks to its own
     // slot. Run of 16:09-16:30: Oisric stood 80.02 units from a slot whose radius is 80 and the whole party waited twenty
     // minutes for him. Once the leader is at its slot, a member close to the leader counts as being at the rendezvous.
+    // Owner 2026-11-28: horizontal radius with a vertical tolerance; a member on a ledge above the leader no longer waits
+    // for the twenty-minute no-show teleport (Torenvald's squad, 34 minutes in a battleground).
     private static bool FollowsLeaderAtRendezvous(Session session, GameBot member) =>
         session.ObjectiveKind == eAutonomousObjectiveKind.RvR && session.Leader is { IsAlive: true } leader &&
         leader != member && leader.CurrentRegionID == member.CurrentRegionID &&
-        AutonomousRendezvousAttendance.FollowsLeader(leader.GetDistanceTo(member), AtSlot(session, leader));
+        AutonomousRendezvousAttendance.FollowsLeader(leader, member, AtSlot(session, leader));
 
     private static bool RendezvousIsTight(Session session)
     {

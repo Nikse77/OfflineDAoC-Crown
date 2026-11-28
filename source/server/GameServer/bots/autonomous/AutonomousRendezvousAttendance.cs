@@ -29,11 +29,32 @@ namespace DOL.GS
         /// Owner 2026-11-03: an RvR party member follows its leader like a companion and stays where the follow order puts it,
         /// not on its own slot. A slot sits on a ring of 88 units around the rendezvous and the arrival radius is 80, so a
         /// member within this distance of a leader that stands at its slot has arrived.
+        /// Owner 2026-11-28: the radius is horizontal. A follower on a ledge 188 units above the leader (Torenvald's squad)
+        /// measured 203.9 in 3D and held the whole party; the vertical tolerance below keeps it arrived.
         /// </summary>
         public const int FollowArrivalRadius = 200;
+        /// <summary>Owner 2026-11-28: a follower within this height of the leader counts as arrived. It covers the 188-unit
+        /// ledge of Torenvald's squad and the 204-unit one of Ivarenrik, without accepting a different floor.</summary>
+        public const int FollowArrivalHeight = 250;
 
+        /// <summary>Owner 2026-11-28: legacy 3D distance; prefer the horizontal/vertical or point overloads.</summary>
         public static bool FollowsLeader(double distanceToLeader, bool leaderAtSlot) =>
             leaderAtSlot && distanceToLeader <= FollowArrivalRadius;
+
+        /// <summary>Owner 2026-11-28: horizontal and vertical distance, for callers that compute both.</summary>
+        public static bool FollowsLeader(double horizontalDistance, double verticalDistance, bool leaderAtSlot) =>
+            leaderAtSlot && horizontalDistance <= FollowArrivalRadius && verticalDistance <= FollowArrivalHeight;
+
+        /// <summary>Owner 2026-11-28: the horizontal radius with the vertical tolerance, from two positions.</summary>
+        public static bool FollowsLeader(IPoint3D leader, IPoint3D member, bool leaderAtSlot)
+        {
+            if (leader == null || member == null)
+                return false;
+            double dx = (double) leader.X - member.X;
+            double dy = (double) leader.Y - member.Y;
+            double dz = (double) leader.Z - member.Z;
+            return FollowsLeader(Math.Sqrt(dx * dx + dy * dy), Math.Abs(dz), leaderAtSlot);
+        }
         /// <summary>Deaths on the way that make a member a no-show at once (in-game check 2026-10-17: a
         /// level 1-3 group died about 70 times near its meetup point during the full fifteen-minute wait).</summary>
         public const int MeetupDeathLimit = 3;
