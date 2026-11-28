@@ -616,7 +616,10 @@ namespace DOL.GS
             return true;
         }
 
-        public const int BattlegroundHuntKeepDistance = 3_500;
+        // Owner 2026-11-28: with no assault call the groups were still massing at the central keep.
+        // The field starts 6,000 out, and an enemy-held keep is not hunted inside that ring; the
+        // holders may still defend their own keep.
+        public const int BattlegroundHuntKeepDistance = 6_000;
         public const int BattlegroundHuntPortalDistance = 3_000;
         // Owner 2026-10-27: hunting the nearest enemies anywhere drew all three realms into one crowd by the central
         // keep's moat. A bot only hunts what it can see, and otherwise patrols a point of its own in the field.
@@ -693,6 +696,9 @@ namespace DOL.GS
                     : BattlegroundSees(bot.GetDistanceTo(enemy), bot.GetAngle(enemy))) &&
                 enemy.Realm is eRealm.Albion or eRealm.Midgard or eRealm.Hibernia &&
                 !(foreignKeep && CompanionKeepChase.IsInside(central, enemy)) &&
+                (!foreignKeep ||
+                 Vector2.DistanceSquared(new(enemy.X, enemy.Y), new(central.X, central.Y)) >
+                 (float)BattlegroundHuntKeepDistance * BattlegroundHuntKeepDistance) &&
                 enemyPortals.All(portal => Vector2.DistanceSquared(new(enemy.X, enemy.Y), portal) >
                     (float)BattlegroundHuntPortalDistance * BattlegroundHuntPortalDistance);
             GameLiving[] prey = AutonomousBotRegistry.Snapshot().Cast<GameLiving>()
