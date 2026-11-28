@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
@@ -36,18 +37,26 @@ public class UT_AutonomousBattlegroundDoors
         Assert.That(AutonomousBattlegroundDoors.BlocksAttack(null, null), Is.False);
     }
 
+    private static void SetBrains(GameNPC npc, object brain)
+    {
+        typeof(GameNPC).GetField("m_brains", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(npc, new ArrayList());
+        if (brain != null)
+            typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(npc, brain);
+    }
+
     [Test]
     public void AutonomousBotPetsFollowTheDoorRuleButPlayerPetsDoNot()
     {
         var bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
         typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))!.SetValue(bot, true);
+        SetBrains(bot, null);
         var pet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
-        typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(pet, new ControlledMobBrain(bot) { Body = pet });
+        SetBrains(pet, new ControlledMobBrain(bot) { Body = pet });
         var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
         var playerPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
-        typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .SetValue(playerPet, new ControlledMobBrain(player) { Body = playerPet });
+        SetBrains(playerPet, new ControlledMobBrain(player) { Body = playerPet });
 
         Assert.Multiple(() =>
         {
