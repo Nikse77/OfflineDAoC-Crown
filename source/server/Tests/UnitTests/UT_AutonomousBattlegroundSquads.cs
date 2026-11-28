@@ -156,16 +156,40 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void AnAssaultCallEndsWhenEveryParticipantIsDefeated()
+        public void AnAssignedMemberLeadsTheGroupWhenTheLeaderIsNotAssigned()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.ShouldPromoteAssaultLeader(true, true, false, true), Is.True,
+                    "leader not assigned, a member is assigned");
+                Assert.That(AutonomousBattlegroundSquads.ShouldPromoteAssaultLeader(true, true, true, true), Is.False,
+                    "the leader is already assigned");
+                Assert.That(AutonomousBattlegroundSquads.ShouldPromoteAssaultLeader(true, true, false, false), Is.False,
+                    "no assigned member");
+                Assert.That(AutonomousBattlegroundSquads.ShouldPromoteAssaultLeader(false, true, false, true), Is.False,
+                    "no assault call");
+                Assert.That(AutonomousBattlegroundSquads.ShouldPromoteAssaultLeader(true, false, false, true), Is.False,
+                    "our own keep");
+            });
+        }
+
+        [Test]
+        public void AnAssaultCallSurvivesAWipedWaveForTheRegroup()
         {
             Assert.Multiple(() =>
             {
                 Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(true, false), Is.True, "alive and fighting");
                 Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(true, true), Is.False, "alive but released");
                 Assert.That(AutonomousBattlegroundWave.ParticipantStillFighting(false, false), Is.False, "dead");
-                Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(8, 0), Is.True, "all down");
+                Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(8, 0), Is.True, "all down is still detected");
                 Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(8, 1), Is.False, "one still standing");
                 Assert.That(AutonomousBattlegroundWave.ParticipantsDefeated(0, 0), Is.False, "no participants");
+                Assert.That(AutonomousBattlegroundWave.ShouldEndCall(false, false, 8), Is.False,
+                    "all participants defeated: the call stays for the regroup");
+                Assert.That(AutonomousBattlegroundWave.ShouldEndCall(false, false, 0), Is.True,
+                    "no participant left in the region");
+                Assert.That(AutonomousBattlegroundWave.ShouldEndCall(true, false, 8), Is.True, "keep taken");
+                Assert.That(AutonomousBattlegroundWave.ShouldEndCall(false, true, 8), Is.True, "time up");
             });
         }
 

@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
 using DOL.Logging;
@@ -132,10 +133,22 @@ namespace DOL.GS
         /// <summary>Stops the member and puts it at its own slot beside the leader (same region).</summary>
         public static bool MoveBesideLeader(GameBot member, GameBot leader)
         {
+            if (member == null || leader == null)
+                return false;
             int slot = member.ObjectID % 5 - 2;
+            Vector3 beside = new(leader.X + slot * 60, leader.Y + 60, leader.Z);
+            // Owner 2026-11-28: in a battleground this teleport must not cross a closed enemy keep door
+            // or a wall. Frontier recovery keeps its existing behavior.
+            if (AutonomousBattlegroundDoors.Applies(member) && !AutonomousBattlegroundDoors.CanTeleport(member, leader, beside))
+            {
+                Log.Info($"AUTONOMOUS_GROUP_MEMBER_RECOVERY_BLOCKED member={member.Name} id={member.DatabaseID} " +
+                         $"leader={leader.Name} from={member.X},{member.Y},{member.Z} to={beside.X:0},{beside.Y:0},{beside.Z:0} " +
+                         $"region={member.CurrentRegionID} reason=closed-door-or-wall");
+                return false;
+            }
             member.StopMovingOnPath();
             member.StopMoving();
-            return member.MoveTo(leader.CurrentRegionID, leader.X + slot * 60, leader.Y + 60, leader.Z, leader.Heading);
+            return member.MoveTo(leader.CurrentRegionID, (int)beside.X, (int)beside.Y, (int)beside.Z, leader.Heading);
         }
 
         /// <summary>
@@ -168,7 +181,19 @@ namespace DOL.GS
             string from = $"{member.X},{member.Y},{member.Z} zone=\"{member.CurrentZone?.Description}\"({member.CurrentZone?.ID})";
             float distance = member.GetDistanceTo(leader);
             if (!MoveBesideLeader(member, leader))
+            {
+                // A battleground recovery blocked by a closed door or a wall waits for the recovery
+                // cooldown instead of retrying every AI turn; the last-resort release clock keeps running.
+                if (AutonomousBattlegroundDoors.Applies(member))
+                    lock (trail)
+                    {
+                        trail.RecoverRequested = false;
+                        trail.LastRecovered = now;
+                        trail.AnchorX = member.X;
+                        trail.AnchorY = member.Y;
+                    }
                 return false;
+            }
             lock (trail)
             {
                 trail.RecoverRequested = false;

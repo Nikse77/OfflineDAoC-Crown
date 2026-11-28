@@ -172,13 +172,13 @@ namespace DOL.UnitTests
             Assert.That(AutonomousArmyDetour.FirstDetour(from, to, [new(new Vector2(98_000, 0), 6_000)]), Is.Null);
         }
 
-        [TestCase(30, 15, 12)]
-        [TestCase(20, 10, 10)]
+        [TestCase(30, 23, 12)]
+        [TestCase(20, 15, 12)]
         [TestCase(10, 8, 8)]
         [TestCase(0, 8, 8)]
         public void BattlegroundWaveSize(int inside, int wave, int afterTheWait)
         {
-            Assert.That(AutonomousBattlegroundWave.WaveSize(inside), Is.EqualTo(wave), "half the realm's bots inside");
+            Assert.That(AutonomousBattlegroundWave.WaveSize(inside), Is.EqualTo(wave), "three quarters of the realm's bots inside");
             Assert.That(AutonomousBattlegroundWave.PatientSize(inside), Is.EqualTo(afterTheWait), "twelve after the wait, or the wave size");
         }
 

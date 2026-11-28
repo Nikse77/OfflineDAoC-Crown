@@ -92,9 +92,13 @@ namespace DOL.GS
 
             try
             {
-                PathfindingResult pathfindingResult = PathfindingProvider.Instance.GetPathStraight(zone, position, target, filters, rentedNodeBuffer);
+                // Owner 2026-11-28: a battleground bot plans only through doors it may cross. The
+                // helper returns the shared provider for every other actor and region, so the
+                // frontier route, door hold and siege are exactly as they were.
+                IPathfindingMgr queryNav = AutonomousBattlegroundDoors.PathfindingFor(Owner);
+                PathfindingResult pathfindingResult = queryNav.GetPathStraight(zone, position, target, filters, rentedNodeBuffer);
                 if (useRoads && Owner is GameBot &&
-                    TryRoadPath(PathfindingProvider.Instance, zone, position, target, filters, pathfindingResult, rentedNodeBuffer, MAX_PATH_NODES,
+                    TryRoadPath(queryNav, zone, position, target, filters, pathfindingResult, rentedNodeBuffer, MAX_PATH_NODES,
                         out PathfindingResult road))
                     pathfindingResult = road;
 
@@ -119,7 +123,8 @@ namespace DOL.GS
 
                 // Owner 2026-11-21: only an RvR party keeps its route from the big borders of a frontier zone (AutonomousFrontierBorder); every
                 // other walker (PvE, companions, NPCs) keeps the plain mesh result. A route that cannot keep the margin stays as it is.
-                if (rvrPartyRoute && pathfindingResult.Status is PathfindingStatus.PathFound &&
+                if (rvrPartyRoute && !BattlegroundBrackets.IsBattlegroundRegion(Owner.CurrentRegionID) &&
+                    pathfindingResult.Status is PathfindingStatus.PathFound &&
                     AutonomousFrontierBorder.TryRoute(PathfindingProvider.Instance, zone, position, target, filters, rentedNodeBuffer,
                         Math.Min(pathfindingResult.NodeCount, MAX_PATH_NODES), out int routedCount))
                     pathfindingResult = new PathfindingResult(PathfindingStatus.PathFound, routedCount);

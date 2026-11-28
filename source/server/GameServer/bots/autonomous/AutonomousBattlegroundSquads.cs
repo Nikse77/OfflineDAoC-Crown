@@ -350,6 +350,40 @@ public static class AutonomousBattlegroundSquads
         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
         AutonomousObjectiveAssignments.HasActivePveAssignment(bot.PersistentRecord, utcNow);
 
+    /// <summary>Owner 2026-11-28: member-first. During an assault call, if the squad leader is not near the
+    /// enemy central keep but another member is, that member leads the squad there and the group follows it.</summary>
+    public static bool ShouldPromoteAssaultLeader(bool callActive, bool enemyKeep, bool leaderAssigned, bool memberAssigned) =>
+        callActive && enemyKeep && !leaderAssigned && memberAssigned;
+
+    private static void PromoteAssaultLeaders()
+    {
+        foreach ((Group group, Squad squad) in Squads.ToArray())
+        {
+            if (squad.Leader == null || squad.Leader.Group != group) continue;
+            bool callActive = AutonomousBattlegroundWave.IsCalled(squad.RegionId, squad.Realm);
+            if (!callActive) continue;
+            var central = GameServer.KeepManager?.GetKeepsOfRegion(squad.RegionId)
+                .FirstOrDefault(keep => !keep.IsPortalKeep);
+            if (central == null) continue;
+            Point3D keepPoint = new(central.X, central.Y, central.Z);
+            GameBot leader = squad.Leader;
+            bool leaderAssigned = leader.IsAlive && leader.CurrentRegionID == squad.RegionId &&
+                !leader.WaitingAtFrontierKeep && !leader.IsReturningAfterRelease &&
+                leader.IsWithinRadius(keepPoint, AutonomousBattlegroundWave.ParticipantRadius);
+            GameBot assigned = Members(group)
+                .Where(member => member != leader && member.IsAlive && member.CurrentRegionID == squad.RegionId &&
+                    !member.WaitingAtFrontierKeep && !member.IsReturningAfterRelease &&
+                    member.IsWithinRadius(keepPoint, AutonomousBattlegroundWave.ParticipantRadius))
+                .OrderBy(member => member.GetDistanceTo(keepPoint))
+                .FirstOrDefault();
+            if (!ShouldPromoteAssaultLeader(callActive, central.Realm != squad.Realm, leaderAssigned, assigned != null))
+                continue;
+            SetLeader(group, squad, assigned);
+            Log.Info($"BG_SQUAD_ASSAULT_LEADER squad={squad.Id} from=\"{leader.Name}\" to=\"{assigned.Name}\" " +
+                     $"keep=\"{central.Name}\" region={squad.RegionId} at={assigned.X},{assigned.Y},{assigned.Z}");
+        }
+    }
+
     /// <summary>Called from the coordinator's population phase; one pass every ten seconds.</summary>
     public static void Pulse(long now)
     {
@@ -360,6 +394,7 @@ public static class AutonomousBattlegroundSquads
             DateTime utcNow = DateTime.UtcNow;
             Maintain(utcNow);
             Form(utcNow);
+            PromoteAssaultLeaders();
             AutonomousBattlegroundWave.MaintainCalls();
         }
         catch (Exception exception)

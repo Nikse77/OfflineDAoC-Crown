@@ -322,7 +322,11 @@ namespace DOL.GS
             AbstractGameKeep keep, out string reason)
         {
             reason = "no navmesh";
-            var nav = AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm);
+            // Owner 2026-11-28: a battleground engine spot must not be planned through a closed
+            // enemy door either. Frontier keeps its existing planning view.
+            IPathfindingMgr nav = AutonomousBattlegroundDoors.Applies(bot)
+                ? AutonomousBattlegroundDoors.PathfindingFor(bot)
+                : AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm);
             if (!nav.IsAvailable || !nav.HasNavmesh(bot.CurrentZone)) return null;
             Vector2 centre = new(keep.X, keep.Y);
             Vector3 at = new(target.X, target.Y, target.Z);

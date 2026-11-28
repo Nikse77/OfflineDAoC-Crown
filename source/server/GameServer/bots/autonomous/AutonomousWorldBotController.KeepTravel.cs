@@ -18,6 +18,12 @@ public sealed partial class AutonomousWorldBotController
     private Vector3 _keepHopFor, _keepStallPosition, _keepStallAnchor;
     private long _keepStallSince, _keepTravelLastCall, _keepTravelCallGap;
     private int _keepTravelStalls;
+    // Owner 2026-11-28: after the battleground's local gate/lord steps take over the last stretch,
+    // the frontier keep route must not replan and pull the bot back to a different gate.
+    private bool _keepTravelHandedOver;
+
+    private void HandOverKeepTravel() => _keepTravelHandedOver = true;
+    private void ResumeKeepTravel() => _keepTravelHandedOver = false;
 
     private static long KeepTravelGeometry(Region region, Zone destination, string targetId)
     {
@@ -39,6 +45,9 @@ public sealed partial class AutonomousWorldBotController
     /// endpoint, so existing combat and patrol decisions retain control there.</returns>
     private bool FollowKeepTravel(GameBot bot, CampDestination destination)
     {
+        if (_keepTravelHandedOver && !BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID))
+            _keepTravelHandedOver = false;
+        if (_keepTravelHandedOver) return false;
         long now = GameLoop.GameLoopTime;
         _keepTravelCallGap = _keepTravelLastCall == 0 ? 0 : now - _keepTravelLastCall;
         _keepTravelLastCall = now;

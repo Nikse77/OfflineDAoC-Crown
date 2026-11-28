@@ -211,7 +211,6 @@ namespace DOL.AI.Brain
             if (IsUntargetable(living)) return;
             if (CompanionKeepChase.DropsTarget(BotBody, living)) return;
             if (!CompanionBattlegroundMelee.Allows(BotBody, living)) return;
-            if (AutonomousBattlegroundSquads.BeyondSquadReach(BotBody, living)) return;
             if (!CompanionEngagementMode.Allows(Body, living)) return;
             if (_autonomousWorldController?.IgnoresTarget(living) == true) return;
             if (CompanionRaidSiege.Ignores(Body as GameBot, living)) return;
@@ -310,7 +309,6 @@ namespace DOL.AI.Brain
                    IsUntargetable(living) ||
                    CompanionKeepChase.DropsTarget(BotBody, living) ||
                    !CompanionBattlegroundMelee.Allows(BotBody, living) ||
-                   AutonomousBattlegroundSquads.BeyondSquadReach(BotBody, living) ||
                    (!GameServer.ServerRules.IsAllowedToAttack(Body, living, true) && !living.effectListComponent.ContainsEffectForEffectType(eEffect.Shade));
         }
 

@@ -321,10 +321,6 @@ public sealed partial class AutonomousWorldBotController
 
         var nav = PathfindingProvider.Instance;
         if (!nav.IsAvailable || !nav.HasNavmesh(bot.CurrentZone)) return false;
-        bool assaultFocus = !defending && AssaultFocus(bot);
-        AbstractGameKeep assaultKeep = assaultFocus ? AssaultTargetKeep(bot) : null;
-        bool InsideAssaultKeep(GameLiving target) =>
-            assaultKeep != null && CompanionKeepChase.IsInsideOrOnWalls(assaultKeep, target);
         // Cheap rejections first (most nearby livings are friendly bots); the area lookup last
         // (IsSafeArea/GetAreasOfZone were ~64 MB per 40 s of allocations in run 11).
         // Owner 2026-11-25: a hidden enemy is not invisible: the player rule of sight applies to it (BotRvrAmbush.SeesHidden, full range
@@ -344,10 +340,8 @@ public sealed partial class AutonomousWorldBotController
                     (siegeFighter ? AutonomousRvrDefense.IsCombatant(npc) :
                         npc.Brain is IControlledBrain pet && pet.GetLivingOwner() is IGamePlayer)) && Eligible(npc)))
             .Where(target => bot.GetDistanceTo(target) <= TargetSearchRadius)
-            .Where(target => SeesEnemy(bot, target, InsideAssaultKeep(target)))
+            .Where(target => SeesEnemy(bot, target))
             .Where(target => defending || !BotSiegeRuntime.Assigned(bot) || bot.IsWithinRadius(target, 450) && target is not GameSiegeWeapon)
-            .Where(target => AssaultTargetEligible(assaultFocus, InsideAssaultKeep(target),
-                FiringOnRealm(bot, target), bot.GetDistanceTo(target)))
             .OrderBy(target => target.TargetObject is GameBot friendly && friendly.Realm == bot.Realm &&
                 bot.IsWithinRadius(friendly, 1000) && BotSiegeRuntime.HoldingPosition(friendly) ? 0 : 1)
             .ThenBy(bot.GetDistanceTo).ToArray();

@@ -13,7 +13,8 @@ namespace DOL.GS;
 /// bots fought the other realms in the open field (median 3,700-5,600 units from the central keep) and at most a
 /// handful of any realm stood at the keep, so the gates were broken and rebuilt for hours and no lord was ever
 /// touched. Now the realm's bots gather at a staging point on their side of the keep and assault together once most
-/// of them are there (or after four minutes with at least eight); when the wave is spent they gather again.
+/// of them are there (or after four minutes with at least twelve, or the wave size when smaller); when the wave is
+/// spent they gather again.
 /// </summary>
 public static class AutonomousBattlegroundWave
 {
@@ -26,7 +27,7 @@ public static class AutonomousBattlegroundWave
     public const int WaveSpentNearKeep = 4;
     private const int GatheredRadius = 900;
     // The staging point is 2,500 from the keep and the gathered radius reaches 900 beyond it.
-    private const int ParticipantRadius = 3_400;
+    public const int ParticipantRadius = 3_400;
 
     // Owner 2026-10-27: a realm assaults the central keep only when it calls an assault, on average every 45 minutes
     // (30 to 60, at random), for at most 30 minutes (20 until the evening of 2026-10-27: no call ever took a keep).
@@ -103,13 +104,21 @@ public static class AutonomousBattlegroundWave
         lock (wave) return wave.Called && GameLoop.GameLoopTime < wave.CallUntilTick;
     }
 
-    /// <summary>Owner 2026-11-27: a participant is defeated when it is dead or has released at the portal keep.</summary>
+    /// <summary>Owner 2026-11-27: a participant is defeated when it is dead or has released at the portal keep.
+    /// Owner 2026-11-28: this is a state detector only; a defeated wave no longer ends the assault call.</summary>
     public static bool ParticipantStillFighting(bool isAlive, bool waitingFromRelease) =>
         isAlive && !waitingFromRelease;
 
-    /// <summary>Owner 2026-11-27: the call is over when it had participants and none is still standing.</summary>
+    /// <summary>Owner 2026-11-27: a wave with participants and none still standing. Owner 2026-11-28: the call
+    /// no longer ends here: the party regroups at the portal keep and rejoins the same assault.</summary>
     public static bool ParticipantsDefeated(int participants, int stillStanding) =>
         participants > 0 && stillStanding == 0;
+
+    /// <summary>Owner 2026-11-28: the call ends only when the keep is taken, the thirty minutes are over, or no
+    /// participant is left in the region. A wave whose participants are all down or released keeps its call so the
+    /// party can regroup and rejoin.</summary>
+    public static bool ShouldEndCall(bool keepTaken, bool timeUp, int participantsRemaining) =>
+        keepTaken || timeUp || participantsRemaining == 0;
 
     private static void EndCall(Wave wave, long now, BattlegroundBrackets.Bracket bracket, eRealm realm, string reason)
     {
@@ -121,8 +130,9 @@ public static class AutonomousBattlegroundWave
                  $"nextInMinutes={(wave.NextCallTick - now) / 60_000}");
     }
 
-    /// <summary>Owner 2026-11-27: a call ends by itself when its wave is defeated, the keep is taken or the
-    /// thirty minutes are over, even if no attacker is left to run <see cref="AssaultCalled"/>.</summary>
+    /// <summary>Owner 2026-11-28: a call ends when the keep is taken, the thirty minutes are over, or no participant
+    /// is left in the region. A wave whose participants are all down or released keeps its call: the party regroups
+    /// at the portal keep and rejoins the same assault.</summary>
     public static void MaintainCalls()
     {
         if (Waves.IsEmpty) return;
@@ -150,24 +160,22 @@ public static class AutonomousBattlegroundWave
                     continue;
                 }
                 if (wave.Participants.Count == 0) continue;
-                GameBot[] realmBots = AutonomousBotRegistry.Snapshot()
-                    .Where(other => other.Realm == realm && other.CurrentRegionID == region).ToArray();
-                wave.Participants.RemoveWhere(id => realmBots.All(other => other.DatabaseID != id));
-                if (wave.Participants.Count == 0)
+                // Keep a participant that is still in the region even while it is dead or waiting at the
+                // portal keep after a release: its party is regrouping for this same assault.
+                wave.Participants.RemoveWhere(id =>
+                    !AutonomousBotRegistry.TryGet(id, out GameBot other) ||
+                    other.Realm != realm || other.CurrentRegionID != region);
+                if (ShouldEndCall(false, false, wave.Participants.Count))
                 {
                     EndCall(wave, now, bracket, realm, "participants left");
                     continue;
                 }
-                int stillStanding = realmBots.Count(other => wave.Participants.Contains(other.DatabaseID) &&
-                    ParticipantStillFighting(other.IsAlive, other.WaitingAtFrontierKeep && other.BattlegroundWaitFromRelease));
-                if (ParticipantsDefeated(wave.Participants.Count, stillStanding))
-                    EndCall(wave, now, bracket, realm, "all participants defeated");
             }
         }
     }
 
-    /// <summary>Owner 2026-11-27: the bots that went in with the wave. The call ends when none of them is
-    /// still standing, even if nobody is left in the assault path to run the check.</summary>
+    /// <summary>Owner 2026-11-27: the bots that went in with the wave. Owner 2026-11-28: being defeated no longer
+    /// ends the call; a participant that leaves the region does.</summary>
     private static void RecordParticipants(Wave wave, BattlegroundBrackets.Bracket bracket, eRealm realm,
         AbstractGameKeep central, Vector3? staging = null)
     {
@@ -210,8 +218,8 @@ public static class AutonomousBattlegroundWave
 
     public static bool IsTooFew(int realmBotsInside) => realmBotsInside < MinimumWave;
 
-    /// <summary>A wave goes in at this many gathered: half the realm's bots inside, at least <see cref="MinimumWave"/>.</summary>
-    public static int WaveSize(int realmBotsInside) => Math.Max(MinimumWave, realmBotsInside / 2);
+    /// <summary>A wave goes in at this many gathered: three quarters of the realm's bots inside, at least <see cref="MinimumWave"/>.</summary>
+    public static int WaveSize(int realmBotsInside) => Math.Max(MinimumWave, (realmBotsInside * 3 + 3) / 4);
 
     // Owner 2026-10-27: waves went in after the four-minute wait with eight bots against 20-27 guards and were spent
     // within minutes. After the wait a wave needs twelve, or the whole wave size when that is smaller.
@@ -257,12 +265,10 @@ public static class AutonomousBattlegroundWave
                     wave.GatherSince = now;
                     Log.Info($"BG_WAVE_SPENT battleground={bracket.Name} realm={GlobalConstants.RealmToName(bot.Realm)} " +
                              $"nearKeep={wave.NearKeep} inside={wave.Total}");
-                    // A spent wave ends the assault call: the realm goes back to hunting in the field.
-                    if (wave.Called)
-                    {
-                        EndCall(wave, now, bracket, bot.Realm, "wave spent");
-                        return false;
-                    }
+                    // A spent wave gathers again. The call stays until the keep is taken, the thirty
+                    // minutes are over, or no participant is left in the region.
+                    progress = "wave spent; gathering again";
+                    return true;
                 }
                 else return false;
             }

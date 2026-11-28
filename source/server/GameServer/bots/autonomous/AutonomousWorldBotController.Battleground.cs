@@ -87,6 +87,7 @@ namespace DOL.GS
             // Asked whoever holds the keep, so a call ends as soon as the realm takes it.
             bool called = central != null && AutonomousBattlegroundWave.AssaultCalled(bracket, bot.Realm, central);
             bool assault = called && central.Realm != bot.Realm;
+            if (!assault) ResumeKeepTravel();
             if (central != null)
             {
                 // Rebuilt only when the target changes (no per-turn allocation).
@@ -96,6 +97,7 @@ namespace DOL.GS
                     _patrolDestination = null;
                     _rvrDestination = new($"rvr-keep-{central.KeepID}", central.Name, bracket.Name, bracket.RegionId,
                         central.X, central.Y, central.Z, 1, false, true);
+                    ResumeKeepTravel();
                 }
             }
             else
@@ -140,6 +142,14 @@ namespace DOL.GS
                         $"{central.Name} is held by {Holder(central)}", target.Name);
                     return false;
                 }
+                // Owner 2026-11-28: the long march to the keep is the frontier route
+                // (FollowKeepTravel/RvrKeepRoute). The local BG steps below only close the
+                // last gate/lord stretch; they no longer decide how the bot reaches the keep.
+                if (FollowKeepTravel(bot, _rvrDestination))
+                {
+                    SetBattlegroundStatus(bot, bracket, $"Marching on {central.Name}", $"{Holder(central)} holds the central keep");
+                    return true;
+                }
                 // At the keep the assault goes for the lord. Run 17 (2026-10-17): in all four battlegrounds the gates fell and
                 // guards died for four hours while every lord stayed at 100% with no bot beside him; the assault walked to the
                 // keep's centre and only took targets in reach there, and the lord stands upstairs. A closed gate on the way
@@ -147,16 +157,11 @@ namespace DOL.GS
                 GameKeepGuard lord = central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive);
                 if (lord != null && lord.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(lord, BattlegroundLordReach))
                 {
-                    if (bot.IsWithinRadius(lord, BattlegroundLordStrike) && GameServer.ServerRules.IsAllowedToAttack(bot, lord, true))
-                    {
-                        bot.StopMovingOnPath();
-                        bot.StopMoving();
-                        bot.TargetObject = lord;
-                        brain.AddToAggroList(lord, Math.Max(100, lord.EffectiveLevel * 12));
-                        brain.FSM.SetCurrentState(eFSMStateType.AGGRO);
-                        SetBattlegroundStatus(bot, bracket, "Assaulting the keep lord", $"{central.Name} is held by {Holder(central)}", lord.Name);
-                        return false;
-                    }
+                    // The frontier route ends here; the local gate/lord steps own the last stretch.
+                    HandOverKeepTravel();
+                    // The lord is a target only through FindRvrTarget, exactly as in the frontier:
+                    // that method excludes him while any attackable door is closed and checks
+                    // line of sight and the door-aware corridor. Here the assault only moves.
                     // In through a broken main gate, as players went: run 19 (2026-10-17) showed the stormers standing at a
                     // closed postern (never batterable) because the shortest path to the lord runs through it.
                     Vector3 here = new(bot.X, bot.Y, bot.Z);
@@ -173,6 +178,20 @@ namespace DOL.GS
                     // Dun Abermenai gave up their route that way in run 21 (2026-10-17).
                     if (gate == null && ClosedMainGate(bot, central) is { } shut)
                     {
+                        // The door itself is a closed BlockingDoor polygon: walk to a proved spot
+                        // just outside it, then the assault turn above batters it from there.
+                        if (GameLoop.GameLoopTime >= _nextBattlegroundDoorApproachTick)
+                        {
+                            if (AutonomousBattlegroundDoors.TryDoorApproach(bot, central, shut, out Vector3 shutApproach) &&
+                                IssuePath(bot, shutApproach, retargetWhileMoving: true))
+                            {
+                                _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                                TraceStorm(this, bot, central, lord, shut, "closed-gate-approach");
+                                SetBattlegroundStatus(bot, bracket, "Marching on the keep gate", $"{central.Name}: the gates are shut", shut.Name);
+                                return true;
+                            }
+                            _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                        }
                         // Each storm step turns the bot at once (a moving bot otherwise finished its previous walk first).
                         if (IssuePath(bot, new Vector3(shut.X, shut.Y, shut.Z), retargetWhileMoving: true))
                         {
@@ -200,18 +219,49 @@ namespace DOL.GS
                         return true;
                     }
                     TraceStorm(this, bot, central, lord, gate, "lord-path-refused");
-                }
-                if (FollowKeepTravel(bot, _rvrDestination))
-                {
-                    SetBattlegroundStatus(bot, bracket, $"Marching on {central.Name}", $"{Holder(central)} holds the central keep");
-                    return true;
+                    // Owner 2026-11-28: the lord's route is refused by a closed enemy door. Go to a
+                    // proved spot outside that door instead of standing short of it: the next assault
+                    // turn finds the door in reach and batters it. The spot is validated with the same
+                    // door-aware view, so this never becomes a route through the closed door.
+                    if (ClosedMainGate(bot, central) is { } innerShut &&
+                        GameLoop.GameLoopTime >= _nextBattlegroundDoorApproachTick)
+                    {
+                        if (AutonomousBattlegroundDoors.TryDoorApproach(bot, central, innerShut, out Vector3 doorApproach) &&
+                            IssuePath(bot, doorApproach, retargetWhileMoving: true))
+                        {
+                            _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                            TraceStorm(this, bot, central, lord, innerShut, "closed-gate-approach");
+                            SetBattlegroundStatus(bot, bracket, "Marching on the keep gate", $"{central.Name}: the gates are shut", innerShut.Name);
+                            return true;
+                        }
+                        _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                    }
                 }
                 // With every main gate shut the keep's centre has no path (209 route give-ups in Abermenai, run 21): the
                 // approach is then the nearest main gate.
-                Vector3 approach = _rvrApproachDestination ?? (ClosedMainGate(bot, central) is { } closedGate &&
-                    !central.Doors.Values.Any(door => door.IsAttackableDoor && !door.IsPostern && (!door.IsAlive || door.State == eDoorState.Open))
-                        ? new Vector3(closedGate.X, closedGate.Y, closedGate.Z)
-                        : new Vector3(central.X, central.Y, central.Z));
+                GameKeepDoor deadEndGate = !central.Doors.Values.Any(door =>
+                        door.IsAttackableDoor && !door.IsPostern && (!door.IsAlive || door.State == eDoorState.Open))
+                    ? ClosedMainGate(bot, central)
+                    : null;
+                Vector3 approach;
+                if (_rvrApproachDestination is { } cachedApproach)
+                    approach = cachedApproach;
+                else if (deadEndGate != null)
+                {
+                    if (GameLoop.GameLoopTime >= _nextBattlegroundDoorApproachTick &&
+                        AutonomousBattlegroundDoors.TryDoorApproach(bot, central, deadEndGate, out Vector3 gateApproach))
+                    {
+                        approach = gateApproach;
+                        _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                    }
+                    else
+                    {
+                        approach = new Vector3(deadEndGate.X, deadEndGate.Y, deadEndGate.Z);
+                        _nextBattlegroundDoorApproachTick = GameLoop.GameLoopTime + 10_000;
+                    }
+                }
+                else
+                    approach = new Vector3(central.X, central.Y, central.Z);
                 if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), approach) > 120 * 120)
                     IssuePath(bot, approach);
                 else
@@ -466,20 +516,24 @@ namespace DOL.GS
         /// </summary>
         private bool FollowBattlegroundSquad(BotBrain brain, GameBot bot, BattlegroundBrackets.Bracket bracket, GameBot leader)
         {
-            if (brain.TryAssistAutonomousPveCombat())
+            // Owner 2026-11-28: the battleground uses the frontier's combat path, not the
+            // PvE assist. A fighting member yields to the brain's own target (and to the
+            // frontier-style group help) exactly as a frontier party does.
+            if (bot.InCombat || brain.HasAggro || bot.IsAttacking)
             {
                 AutonomousBattlegroundSquads.NoteCombat(bot.Group);
                 AutonomousGroupFormationFollow.Release(bot);
                 return false;
             }
             if (brain.CheckHeals()) return true;
-            GameBot fighting = AutonomousGroupCombat.MemberToHelp(bot, GameLoop.GameLoopTime);
-            if (fighting != null)
+            // The frontier party's help: the nearest fighting member's enemy is taken when it is
+            // in assist range, otherwise the member walks to the fighter first. The same method,
+            // so the battleground no longer has a PvE target assist of its own.
+            if (TryHelpGroupFighter(bot, bracket.Name, $"battleground-{bracket.RegionId}",
+                    eAutonomousObjectiveKind.Battleground, null))
             {
                 AutonomousBattlegroundSquads.NoteCombat(bot.Group);
                 AutonomousGroupFormationFollow.Release(bot);
-                IssuePath(bot, new(fighting.X, fighting.Y, fighting.Z), retargetWhileMoving: true);
-                SetBattlegroundStatus(bot, bracket, $"Moving to help {fighting.Name}", "The party fights further away");
                 return true;
             }
             if (!leader.IsAlive || leader.CurrentRegionID != bot.CurrentRegionID)
@@ -705,6 +759,9 @@ namespace DOL.GS
         public const int BattlegroundGateReached = 250;
         private int _battlegroundGateKeep;
         private bool _battlegroundGatePassed;
+        // Owner 2026-11-28: a failed search for a spot outside a closed gate waits before trying again;
+        // the corridor search is expensive and the door does not move.
+        private long _nextBattlegroundDoorApproachTick;
         public const int BattlegroundLordStrike = 900;
 
         private static string Holder(AbstractGameKeep keep) =>
