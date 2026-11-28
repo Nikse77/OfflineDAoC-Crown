@@ -2870,6 +2870,11 @@ namespace DOL.AI.Brain
 
             if (spell.Target == eSpellTarget.GROUP)
             {
+                // A moving native-speed companion only needs to start its own
+                // pulse. A group member briefly missing the child effect is
+                // not grounds to stop again and restart the three-second cast.
+                if (CompanionFollowPolicy.IsNativeCompanionTravelSpeed(BotBody, spell))
+                    return LivingHasEffect(Body, spell) ? null : Body;
                 // Owner 2026-11-28: a group speed pulse lives on the caster. Recasting it cancels the active pulse
                 // (CastingComponent.StartSkill), so a member or pet that has not received a tick must not trigger
                 // another cast. Only the caster's group pulse or a stronger one from a nearby groupmate decides;
@@ -2881,11 +2886,6 @@ namespace DOL.AI.Brain
                     return BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(spell, activePulse,
                         GroupmateRunsStrongerGroupSpeed(spell)) ? null : Body;
                 }
-                // A moving native-speed companion only needs to start its own
-                // pulse. A group member briefly missing the child effect is
-                // not grounds to stop again and restart the three-second cast.
-                if (CompanionFollowPolicy.IsNativeCompanionTravelSpeed(BotBody, spell))
-                    return LivingHasEffect(Body, spell) ? null : Body;
                 IEnumerable<GameLiving> members = Body.Group?.GetMembersInTheGroup() ?? [Body];
                 return members.Any(member => member.IsAlive && Body.IsWithinRadius(member, Math.Max(350, spell.Range)) && !LivingHasEffect(member, spell)) ||
                        FindMissingPartyPetBuffTarget(spell) != null
