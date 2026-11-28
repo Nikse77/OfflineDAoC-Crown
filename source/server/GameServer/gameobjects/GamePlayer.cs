@@ -719,9 +719,12 @@ namespace DOL.GS
 
         public class QuitTimer : ECSGameTimerWrapperBase
         {
-            private const int MAX_DURATION = 60000; // In milliseconds.
-            private const int MIN_DURATION = 20000; // Must be inferior to MAX_DURATION.
-            private static readonly int[] REMAINING_DURATIONS = [20, 15, 10, 5]; // Must be in descending order and not empty.
+            // Owner 2026-11-28: /quit always waits five seconds for players. The old timer ran from
+            // twenty to sixty seconds depending on the last combat, and a GM or the
+            // disable_quit_timer property could skip it entirely.
+            private const int MAX_DURATION = 5000; // In milliseconds.
+            private const int MIN_DURATION = 5000;
+            private static readonly int[] REMAINING_DURATIONS = [5, 4, 3, 2, 1]; // Must be in descending order and not empty.
 
             private GamePlayer _owner;
             private Func<int> _onQuitTimerEnd;
@@ -732,14 +735,6 @@ namespace DOL.GS
             {
                 _owner = owner;
                 _onQuitTimerEnd = onQuitTimerEnd;
-
-                // Players can only quit instantaneously if they aren't in combat.
-                // Don't bother starting the timer if we can quit instantaneously.
-                if (_owner.Client.Account.PrivLevel > 1 || (ServerProperties.Properties.DISABLE_QUIT_TIMER && !_owner.Client.Player.InCombat))
-                {
-                    Quit();
-                    return;
-                }
 
                 _lastCombatTick = GetLastCombatTick();
                 int quitDuration = CalculateQuitDuration(_lastCombatTick);
