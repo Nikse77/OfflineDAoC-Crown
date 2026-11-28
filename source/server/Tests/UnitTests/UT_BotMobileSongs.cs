@@ -933,6 +933,22 @@ namespace DOL.UnitTests
             Assert.That(BotBrain.IsClassicSongClass(eCharacterClass.Warden), Is.False);
         }
 
+        [TestCase(typeof(ClassTheurgist), false)]
+        [TestCase(typeof(ClassEnchanter), false)]
+        [TestCase(typeof(ClassSorcerer), false)]
+        [TestCase(typeof(ClassRunemaster), false)]
+        [TestCase(typeof(ClassHealer), false)]
+        [TestCase(typeof(ClassWarden), false)]
+        [TestCase(typeof(ClassBard), true)]
+        [TestCase(typeof(ClassMinstrel), true)]
+        [TestCase(typeof(ClassSkald), true)]
+        public void OnlyPerformerSpeedCountsAsAManagedSong(Type type, bool expected)
+        {
+            Bot bot = NewBot(type);
+            Spell speed = Song("SpeedEnhancement", cast: 3, instrument: 1);
+            Assert.That(BotSongTwistPolicy.IsManagedSong(bot, speed), Is.EqualTo(expected));
+        }
+
         [TestCase(typeof(ClassPaladin), "SpecArmorFactorBuff")]
         [TestCase(typeof(ClassPaladin), "CombatHeal")]
         [TestCase(typeof(ClassPaladin), "BodyResistBuff")]

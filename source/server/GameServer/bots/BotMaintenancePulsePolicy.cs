@@ -25,4 +25,13 @@ public static class BotMaintenancePulsePolicy
 
     public static bool CanMaintain(Spell spell, int selectedPulse) =>
         !spell.IsPulsing || spell.IsFocus || spell.ID == selectedPulse;
+
+    /// <summary>Owner 2026-11-28: a group speed pulse is maintained on the caster. While a group speed pulse of the
+    /// caster is active, a member or pet that has not received a tick must not cause another cast: recasting cancels
+    /// the pulse (CastingComponent.StartSkill) and the next scan sees it missing again. A self-only speed does not
+    /// count. Pure.</summary>
+    public static bool GroupSpeedPulseIsMaintained(Spell spell, Spell activePulse, bool groupmateHasStrongerGroupSpeed) =>
+        spell is { SpellType: eSpellType.SpeedEnhancement, Target: eSpellTarget.GROUP, IsPulsing: true } &&
+        (activePulse is { SpellType: eSpellType.SpeedEnhancement, Target: eSpellTarget.GROUP, IsPulsing: true } ||
+         groupmateHasStrongerGroupSpeed);
 }

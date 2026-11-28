@@ -2870,6 +2870,17 @@ namespace DOL.AI.Brain
 
             if (spell.Target == eSpellTarget.GROUP)
             {
+                // Owner 2026-11-28: a group speed pulse lives on the caster. Recasting it cancels the active pulse
+                // (CastingComponent.StartSkill), so a member or pet that has not received a tick must not trigger
+                // another cast. Only the caster's group pulse or a stronger one from a nearby groupmate decides;
+                // a canceled or replaced one is cast once again. Performer songs keep their own path.
+                if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing &&
+                    !BotSongTwistPolicy.IsManagedSong(Body, spell))
+                {
+                    Body.ActivePulseSpells.TryGetValue(spell.SpellType, out Spell activePulse);
+                    return BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(spell, activePulse,
+                        GroupmateRunsStrongerGroupSpeed(spell)) ? null : Body;
+                }
                 // A moving native-speed companion only needs to start its own
                 // pulse. A group member briefly missing the child effect is
                 // not grounds to stop again and restart the three-second cast.
@@ -3084,6 +3095,27 @@ namespace DOL.AI.Brain
                 if ((mate.MiscSpells ?? []).Concat(mate.InstantMiscSpells ?? [])
                     .Any(spell => spell != null && spell.SpellType == eSpellType.SpeedEnhancement &&
                                   spell.Level <= mate.Level && spell.Value > speed.Value))
+                    return true;
+            }
+            return false;
+        }
+
+        /// <summary>Owner 2026-11-28: a nearby groupmate already runs a stronger group speed pulse. A self-only speed
+        /// does not count; the caller must not recast its own group speed over it.</summary>
+        private bool GroupmateRunsStrongerGroupSpeed(Spell speed)
+        {
+            Group speedGroup = Body?.Group;
+            if (speedGroup == null || speed == null)
+                return false;
+            int range = Math.Max(350, speed.Range);
+            foreach (GameLiving member in speedGroup.GetMembersInTheGroup())
+            {
+                if (member == Body || !member.IsAlive || member.CurrentRegionID != Body.CurrentRegionID ||
+                    !Body.IsWithinRadius(member, range))
+                    continue;
+                if (member.ActivePulseSpells.TryGetValue(eSpellType.SpeedEnhancement, out Spell active) &&
+                    active is { Target: eSpellTarget.GROUP, IsPulsing: true } &&
+                    active.Value > speed.Value)
                     return true;
             }
             return false;

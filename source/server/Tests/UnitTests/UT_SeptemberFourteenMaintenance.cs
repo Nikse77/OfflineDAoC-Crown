@@ -38,6 +38,36 @@ public class UT_SeptemberFourteenMaintenance
         Assert.That(BotMaintenancePulsePolicy.Choose([protection], true), Is.EqualTo(protection.ID));
     }
 
+    [Test]
+    public void AGroupSpeedPulseIsMaintainedOnTheCasterAndNotRestartedForMembersOrPets()
+    {
+        Spell speed = Pulse(4, "SpeedEnhancement", 35);
+        Spell selfSpeed = new(new DbSpell
+        {
+            SpellID = 5, Name = "Self speed", Type = "SpeedEnhancement", Target = "Self",
+            Pulse = 6, CastTime = 0, Value = 35
+        }, 35);
+        Spell strength = new(new DbSpell
+        {
+            SpellID = 6, Name = "Strength", Type = "StrengthBuff", Target = "Group", Duration = 600
+        }, 35);
+        Assert.Multiple(() =>
+        {
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(speed, speed, false), Is.True,
+                "active group speed pulse on the caster");
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(speed, selfSpeed, false), Is.False,
+                "a self-only speed pulse is not a group speed");
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(speed, null, true), Is.True,
+                "a nearby groupmate runs a stronger group speed");
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(speed, null, false), Is.False,
+                "canceled or replaced: one new cast");
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(selfSpeed, selfSpeed, true), Is.False,
+                "only group speed pulses have the caster-maintained rule");
+            Assert.That(BotMaintenancePulsePolicy.GroupSpeedPulseIsMaintained(strength, strength, true), Is.False,
+                "ordinary group buffs keep their member/pet checks");
+        });
+    }
+
     [TestCase(false, false, true, true, TestName = "A gamebot with a group speed keeps it standing out of combat")]
     [TestCase(false, true, true, false, TestName = "...but not in a fight")]
     [TestCase(false, false, false, false, TestName = "Anyone else standing does not")]
