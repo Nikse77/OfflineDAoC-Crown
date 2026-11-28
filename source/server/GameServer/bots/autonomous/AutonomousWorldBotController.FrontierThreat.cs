@@ -297,6 +297,8 @@ public sealed partial class AutonomousWorldBotController
             bot.StopMoving();
             bot.TargetObject = null;
         }
+        if (bot?.IsAutonomousWorldBot == true)
+            AutonomousBattlegroundDoors.TryCorrectDoorFloor(bot);
         if (bot?.IsAutonomousWorldBot == true && IsBattleground(bot) && (BreakPvpStalemate(brain, bot) || BreakUnreachableTarget(brain, bot))) return false;
         bool defending = AutonomousRvrDefense.IsCommittedDefender(bot);
         bool siegeFighter = AutonomousRvrDefense.IsCommittedSiegeFighter(bot);

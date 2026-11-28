@@ -50,6 +50,7 @@ public static class AutonomousBattlegroundDoors
         Zone zone = member.CurrentZone;
         if (zone == null || leader.CurrentZone == null || zone.ID != leader.CurrentZone.ID) return false;
         Vector3 target = destination ?? new Vector3(leader.X, leader.Y, leader.Z);
+        if (BlocksDoorLine(member, leader)) return false;
         return PathfindingProvider.Instance.HasLineOfSight(zone,
             new Vector3(member.X, member.Y, member.Z),
             target,
@@ -116,6 +117,51 @@ public static class AutonomousBattlegroundDoors
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
         return keep != null && DoorLineBlocks(bot, keep,
             new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
+    }
+
+    /// <summary>
+    /// Owner 2026-11-28: the keep's raised gate floor is not always in the navmesh; bots stand
+    /// at the terrain Z under the pavement. Lift an idle bot inside a passable door to the door's
+    /// floor. The path nodes at the same door are corrected by <see cref="DoorAwareNavigation"/>.
+    /// </summary>
+    public static bool TryCorrectDoorFloor(GameBot bot)
+    {
+        if (!Applies(bot) || bot == null || bot.IsMoving) return false;
+        GameKeepDoor door = NearestPassableDoor(bot, new Vector3(bot.X, bot.Y, bot.Z), out bool inside);
+        if (door == null || !inside) return false;
+        int difference = door.Z - bot.Z;
+        if (difference <= 16 || difference > 200) return false;
+        return bot.MoveInRegion(bot.CurrentRegionID, bot.X, bot.Y, door.Z, bot.Heading, true);
+    }
+
+    private static GameKeepDoor NearestPassableDoor(GameLiving actor, Vector3 point, out bool inside)
+    {
+        inside = false;
+        GameKeepDoor nearest = null;
+        float best = AttackDoorMatchRadius * AttackDoorMatchRadius;
+        foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
+        {
+            if (door == null || !DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
+                    door.State == eDoorState.Open))
+                continue;
+            float dx = door.X - point.X;
+            float dy = door.Y - point.Y;
+            float distance = dx * dx + dy * dy;
+            if (distance > best) continue;
+            best = distance;
+            nearest = door;
+        }
+        if (nearest == null) return null;
+        AbstractGameKeep keep = nearest.Component?.Keep;
+        if (keep != null)
+        {
+            double ox = nearest.X - keep.X;
+            double oy = nearest.Y - keep.Y;
+            double outward2 = ox * ox + oy * oy;
+            inside = outward2 > 0 &&
+                (point.X - keep.X) * ox + (point.Y - keep.Y) * oy <= outward2;
+        }
+        return nearest;
     }
 
     private static bool DoorLineBlocks(GameBot bot, AbstractGameKeep keep, Vector3 from, Vector3 to)
@@ -237,6 +283,8 @@ public static class AutonomousBattlegroundDoors
         // while the mesh node is on the threshold: a 3-D radius misses the side of the door.
         private const int DoorMatchRadius = 256;
         private static readonly Dictionary<ushort, GameKeepDoor[]> DoorsByRegion = new();
+        private static readonly EDtPolyFlags[] DoorAvoidanceFilters =
+            [EDtPolyFlags.All ^ EDtPolyFlags.Disabled, EDtPolyFlags.Door | EDtPolyFlags.BlockingDoor];
 
         private readonly IPathfindingMgr _nav;
         private readonly GameBot _bot;
@@ -269,18 +317,53 @@ public static class AutonomousBattlegroundDoors
             EDtPolyFlags[] filters, Span<WrappedPathfindingNode> destination)
         {
             PathfindingResult result = _nav.GetPathStraight(zone, start, end, filters, destination);
+            // The gate slab is raised: a path can run on the lower navmesh under a closed gate
+            // without ever touching the door polygon/node. Reject the segment itself.
+            if (PathCrossesClosedDoor(result, destination))
+            {
+                result = _nav.GetPathStraight(zone, start, end, DoorAvoidanceFilters, destination);
+                if (result.Status != PathfindingStatus.PathFound ||
+                    PathCrossesClosedDoor(result, destination))
+                    return new(PathfindingStatus.NoPathFound, 0);
+            }
             for (int i = 0; i < Math.Min(result.NodeCount, destination.Length); i++)
             {
                 WrappedPathfindingNode node = destination[i];
-                if ((node.Flags & EDtPolyFlags.BlockingDoor) == 0 || Passable(node.Position)) continue;
+                // The raised gate floor is often absent from the navmesh: lift the node to the
+                // door's own floor when the node lies inside a passable door.
+                GameKeepDoor floorDoor = NearestPassableDoor(_bot, node.Position, out bool insideDoor);
+                if (floorDoor != null && insideDoor)
+                {
+                    int difference = floorDoor.Z - (int)node.Position.Z;
+                    if (difference > 16 && difference <= 200)
+                        destination[i] = new WrappedPathfindingNode(
+                            new Vector3(node.Position.X, node.Position.Y, floorDoor.Z), node.Flags);
+                }
+                // A closed main gate can be flagged Door (openable by interaction) rather than
+                // BlockingDoor. The keep itself decides passability, not that mesh flag.
+                if ((node.Flags & (EDtPolyFlags.Door | EDtPolyFlags.BlockingDoor)) == 0 ||
+                    Passable(node.Position)) continue;
 
                 PathfindingResult alternative = _nav.GetPathStraight(zone, start, end,
-                    _nav.BlockingDoorAvoidanceFilters, destination);
+                    DoorAvoidanceFilters, destination);
                 return alternative.Status == PathfindingStatus.PathFound
                     ? alternative
                     : new(PathfindingStatus.NoPathFound, 0);
             }
             return result;
+        }
+
+        private bool PathCrossesClosedDoor(PathfindingResult result, Span<WrappedPathfindingNode> nodes)
+        {
+            AbstractGameKeep keep = CentralKeep(_bot.CurrentRegionID);
+            if (keep == null) return false;
+            int count = Math.Min(result.NodeCount, nodes.Length);
+            for (int i = 1; i < count; i++)
+            {
+                if (DoorLineBlocks(_bot, keep, nodes[i - 1].Position, nodes[i].Position))
+                    return true;
+            }
+            return false;
         }
 
         private bool Passable(Vector3 node)
