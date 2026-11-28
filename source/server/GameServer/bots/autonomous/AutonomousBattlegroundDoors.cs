@@ -3,23 +3,43 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using DOL.AI.Brain;
 using DOL.GS.Keeps;
 
 namespace DOL.GS;
 
 /// <summary>
-/// Owner 2026-11-28: a battleground bot must never cross a closed door of another realm's keep.
-/// The rule is scoped to regions 250-253 on purpose: the frontier keeps its existing approach,
-/// door-hold and siege behavior unchanged.
+/// Owner 2026-11-28: a battleground bot and the pets it controls must never cross a closed door
+/// of another realm's keep. The rule is scoped to regions 250-253 on purpose: the frontier keeps
+/// its existing approach, door-hold and siege behavior unchanged.
 /// </summary>
 public static class AutonomousBattlegroundDoors
 {
-    /// <summary>True only for autonomous bots inside a real battleground region (not the frontier).</summary>
+    /// <summary>True for an autonomous bot and for the pets it controls, inside a real battleground region (not the frontier).</summary>
     public static bool Applies(GameLiving living) =>
-        UsesDoorAwarePaths(living?.CurrentRegionID ?? (ushort)0, living is GameBot { IsAutonomousWorldBot: true });
+        living != null && UsesDoorAwarePaths(living.CurrentRegionID, BelongsToAutonomousBot(living));
 
     public static bool UsesDoorAwarePaths(ushort regionId, bool autonomousWorldBot) =>
         autonomousWorldBot && BattlegroundBrackets.IsBattlegroundRegion(regionId);
+
+    /// <summary>
+    /// Owner 2026-11-28: a pet follows its autonomous battleground owner's door rule too. The pet
+    /// itself is not a GameBot; its controlled brain names the bot (or a pet owned by it).
+    /// </summary>
+    public static bool BelongsToAutonomousBot(GameLiving living)
+    {
+        if (living is GameBot { IsAutonomousWorldBot: true })
+            return true;
+        if (living is not GameNPC npc || npc.Brain is not IControlledBrain brain)
+            return false;
+        GameLiving owner = brain.GetLivingOwner();
+        if (owner == null || owner == living)
+            return false;
+        if (owner is GameBot { IsAutonomousWorldBot: true })
+            return true;
+        return owner is GameNPC ownerNpc && ownerNpc.Brain is IControlledBrain ownerBrain &&
+            ownerBrain.GetLivingOwner() is GameBot { IsAutonomousWorldBot: true };
+    }
 
     /// <summary>
     /// The door rule itself: an own-realm door, an attackable door at zero health (broken) and a
@@ -36,7 +56,7 @@ public static class AutonomousBattlegroundDoors
     {
         IPathfindingMgr nav = PathfindingProvider.Instance;
         if (!Applies(living) || living.CurrentRegion == null) return nav;
-        return new DoorAwareNavigation(nav, (GameBot)living, living.CurrentRegion);
+        return new DoorAwareNavigation(nav, living, living.CurrentRegion);
     }
 
     /// <summary>
@@ -114,10 +134,10 @@ public static class AutonomousBattlegroundDoors
     public static bool BlocksDoorLine(GameLiving actor, GameLiving target)
     {
         if (!Applies(actor) || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
-            target is GameKeepDoor || actor is not GameBot bot || actor.CurrentZone == null ||
+            target is GameKeepDoor || actor.CurrentZone == null ||
             target.CurrentZone != actor.CurrentZone) return false;
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
-        return keep != null && DoorLineBlocks(bot, keep,
+        return keep != null && DoorLineBlocks(actor, keep,
             new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
     }
 
@@ -170,11 +190,11 @@ public static class AutonomousBattlegroundDoors
         return nearest;
     }
 
-    private static bool DoorLineBlocks(GameBot bot, AbstractGameKeep keep, Vector3 from, Vector3 to)
+    private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to)
     {
-        foreach (GameKeepDoor door in AttackDoors(bot.CurrentRegionID))
+        foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
         {
-            if (door == null || DoorIsPassable(bot.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
+            if (door == null || DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
                     door.State == eDoorState.Open))
                 continue;
             // Only a line that crosses this door's wall line is a through-door attack; two bots on
@@ -318,13 +338,13 @@ public static class AutonomousBattlegroundDoors
             [EDtPolyFlags.All ^ EDtPolyFlags.Disabled, EDtPolyFlags.Door | EDtPolyFlags.BlockingDoor];
 
         private readonly IPathfindingMgr _nav;
-        private readonly GameBot _bot;
+        private readonly GameLiving _mover;
         private readonly GameKeepDoor[] _doors;
 
-        public DoorAwareNavigation(IPathfindingMgr nav, GameBot bot, Region region)
+        public DoorAwareNavigation(IPathfindingMgr nav, GameLiving mover, Region region)
         {
             _nav = nav;
-            _bot = bot;
+            _mover = mover;
             _doors = DoorsFor(region.ID);
         }
 
@@ -362,7 +382,7 @@ public static class AutonomousBattlegroundDoors
                 WrappedPathfindingNode node = destination[i];
                 // The raised gate floor is often absent from the navmesh: lift the node to the
                 // door's own floor when the node lies inside a passable door.
-                GameKeepDoor floorDoor = NearestPassableDoor(_bot, node.Position, out bool insideDoor);
+                GameKeepDoor floorDoor = NearestPassableDoor(_mover, node.Position, out bool insideDoor);
                 if (floorDoor != null && insideDoor)
                 {
                     int difference = floorDoor.Z - (int)node.Position.Z;
@@ -387,13 +407,13 @@ public static class AutonomousBattlegroundDoors
 
         private bool PathCrossesClosedDoor(PathfindingResult result, Span<WrappedPathfindingNode> nodes)
         {
-            AbstractGameKeep keep = CentralKeep(_bot.CurrentRegionID);
+            AbstractGameKeep keep = CentralKeep(_mover.CurrentRegionID);
             if (keep == null) return false;
             int count = Math.Min(result.NodeCount, nodes.Length);
             bool nearKeep = false;
             for (int i = 0; i < count; i++)
             {
-                if (NearAnyKeep(_bot.CurrentRegionID, nodes[i].Position, DoorPathCheckRadius))
+                if (NearAnyKeep(_mover.CurrentRegionID, nodes[i].Position, DoorPathCheckRadius))
                 {
                     nearKeep = true;
                     break;
@@ -402,7 +422,7 @@ public static class AutonomousBattlegroundDoors
             if (!nearKeep) return false;
             for (int i = 1; i < count; i++)
             {
-                if (DoorLineBlocks(_bot, keep, nodes[i - 1].Position, nodes[i].Position))
+                if (DoorLineBlocks(_mover, keep, nodes[i - 1].Position, nodes[i].Position))
                     return true;
             }
             return false;
@@ -429,7 +449,7 @@ public static class AutonomousBattlegroundDoors
             }
             // A postern reports Health 0 because it is not attackable; only an attackable door
             // at zero health is broken. A closed enemy postern stays closed.
-            return DoorIsPassable(_bot.Realm, nearest.Realm, nearest.IsAttackableDoor, nearest.IsAlive,
+            return DoorIsPassable(_mover.Realm, nearest.Realm, nearest.IsAttackableDoor, nearest.IsAlive,
                 nearest.State == eDoorState.Open);
         }
 

@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using DOL.AI.Brain;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -31,6 +34,28 @@ public class UT_AutonomousBattlegroundDoors
     public void AttackLineOfSightIsNullSafe()
     {
         Assert.That(AutonomousBattlegroundDoors.BlocksAttack(null, null), Is.False);
+    }
+
+    [Test]
+    public void AutonomousBotPetsFollowTheDoorRuleButPlayerPetsDoNot()
+    {
+        var bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+        typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))!.SetValue(bot, true);
+        var pet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(pet, new ControlledMobBrain(bot) { Body = pet });
+        var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+        var playerPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .SetValue(playerPet, new ControlledMobBrain(player) { Body = playerPet });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBattlegroundDoors.BelongsToAutonomousBot(bot), Is.True);
+            Assert.That(AutonomousBattlegroundDoors.BelongsToAutonomousBot(pet), Is.True);
+            Assert.That(AutonomousBattlegroundDoors.BelongsToAutonomousBot(playerPet), Is.False);
+            Assert.That(AutonomousBattlegroundDoors.BelongsToAutonomousBot(null), Is.False);
+        });
     }
 
     [TestCase((int)eRealm.Hibernia, (int)eRealm.Hibernia, true, true, false, true, TestName = "Own closed door")]

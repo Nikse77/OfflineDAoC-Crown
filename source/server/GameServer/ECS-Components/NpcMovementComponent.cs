@@ -1129,6 +1129,11 @@ namespace DOL.GS
             TrySnapToMesh(ref landing);
             Vector3 from = _ownerPosition;
             _petStuckSince = 0;
+            // A battleground pet does not follow its bot through a closed keep door by teleport.
+            // Only the door line is checked, so a pet stuck in rock still recovers to its owner.
+            if (AutonomousBattlegroundDoors.Applies(Owner) &&
+                AutonomousBattlegroundDoors.BlocksDoorLine(Owner, bot))
+                return false;
             if (!Owner.MoveInRegion(Owner.CurrentRegionID, (int) landing.X, (int) landing.Y, (int) landing.Z, Owner.Heading, true))
                 return false;
             // The state the pet stood in for ten seconds, to tell a pet that cannot walk from one that does not try

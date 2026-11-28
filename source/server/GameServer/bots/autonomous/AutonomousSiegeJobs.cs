@@ -33,6 +33,18 @@ namespace DOL.GS
             Enumerable.Range(0, count).OrderBy(index => carried.HasValue && SlotKind(index, attacking) == carried.Value ? 0 : 1)
                 .ThenBy(index => index).ToArray();
 
+        /// <summary>
+        /// Owner 2026-11-28: a squad member keeps an assigned job anywhere, and may take a free
+        /// one beside the assaulted keep; elsewhere it follows the squad. Before this, only the
+        /// leader reached the siege selector, so a healer leader left the ram unmanned.
+        /// </summary>
+        public static bool SquadMemberMayOperate(bool eligible, bool assault, bool tooFew, bool holdsJob,
+            bool nearKeep, bool allowAcquire) =>
+            eligible && assault && !tooFew && (holdsJob || allowAcquire && nearKeep);
+
+        public static bool Holds(GameBot bot) =>
+            bot != null && bot.TempProperties.GetProperty<long>("SiegeJobUntil") > GameLoop.GameLoopTime;
+
         public static bool TryAcquire(GameBot bot, string keep, int present, bool attacking, bool enemyEngines,
             out BotSiegeKind kind, out int slot, ushort? destinationRegion = null, BotSiegeKind? carried = null)
         {

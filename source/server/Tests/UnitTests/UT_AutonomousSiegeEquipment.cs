@@ -87,6 +87,30 @@ namespace DOL.UnitTests
         [TestCase(0,0)] [TestCase(3,0)] [TestCase(4,1)] [TestCase(7,1)] [TestCase(8,3)] [TestCase(23,3)] [TestCase(24,5)] [TestCase(63,5)] [TestCase(64,6)] [TestCase(300,6)]
         public void EquipmentJobsAreBoundedByArrivedTroops(int present,int slots) => Assert.That(AutonomousSiegeJobs.Slots(present),Is.EqualTo(slots));
 
+        [TestCase(true, true, false, true, false, false, true, TestName = "A job holder keeps the engine away from the keep")]
+        [TestCase(true, true, false, false, true, true, true, TestName = "An eligible member takes a free engine beside the keep")]
+        [TestCase(true, true, false, false, false, true, false, TestName = "A far member does not acquire")]
+        [TestCase(false, true, false, false, true, true, false, TestName = "A healer follows the squad")]
+        [TestCase(true, false, false, false, true, true, false, TestName = "No assault call")]
+        [TestCase(true, true, true, false, true, true, false, TestName = "Too few for a wave")]
+        [TestCase(true, true, false, false, true, false, false, TestName = "The leader does not take a new engine")]
+        public void SquadMemberSiegePriorityIsBounded(bool eligible, bool assault, bool tooFew, bool holdsJob,
+            bool nearKeep, bool allowAcquire, bool expected) =>
+            Assert.That(AutonomousSiegeJobs.SquadMemberMayOperate(eligible, assault, tooFew, holdsJob, nearKeep,
+                allowAcquire), Is.EqualTo(expected));
+
+        [Test]
+        public void AJobHolderIsRecognizedUntilTheLeaseExpires()
+        {
+            var bot = (Bot)RuntimeHelpers.GetUninitializedObject(typeof(Bot));
+            typeof(GameLiving).GetField("<TempProperties>k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(bot, new PropertyCollection());
+            bot.TempProperties.SetProperty("SiegeJobUntil", GameLoop.GameLoopTime + 60_000);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.True);
+            bot.TempProperties.SetProperty("SiegeJobUntil", GameLoop.GameLoopTime);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
         [TestCase(eCharacterClass.Armsman,true)] [TestCase(eCharacterClass.Warrior,true)] [TestCase(eCharacterClass.Hero,true)]
         [TestCase(eCharacterClass.Cleric,false)] [TestCase(eCharacterClass.Healer,false)] [TestCase(eCharacterClass.Druid,false)]
         [TestCase(eCharacterClass.Minstrel,false)] [TestCase(eCharacterClass.Bard,false)] [TestCase(eCharacterClass.Skald,false)]

@@ -75,8 +75,16 @@ namespace DOL.GS
             // A battleground party's leader decides below; the others go where it goes, follow it with the same
             // 600/300 method and fight its fights. The head is always the squad leader.
             if (AutonomousBattlegroundSquads.LeaderOf(bot) is { } squadLeader && squadLeader != bot)
+            {
+                // Owner 2026-11-28: an eligible member keeps the ram before following the squad.
+                if (TryBattlegroundSiegeJob(bot, bracket, allowAcquire: true))
+                    return true;
                 return TryBattlegroundGroupTravel(brain, bot, bracket);
+            }
             AutonomousGroupFormationFollow.Release(bot);
+            // A leader that already holds a siege job uses it before holding the squad.
+            if (AutonomousSiegeJobs.Holds(bot) && TryBattlegroundSiegeJob(bot, bracket, allowAcquire: false))
+                return true;
             if (TryBattlegroundGroupTravel(brain, bot, bracket))
                 return true;
 
@@ -508,6 +516,42 @@ namespace DOL.GS
                 return FollowBattlegroundSquad(brain, bot, bracket, leader);
             string goal = $"Battleground: {bracket.Name} (levels {bracket.MinLevel}-{bracket.MaxLevel})";
             return HoldForOwnGroup(bot, bracket.Name, bracket.Name, eAutonomousObjectiveKind.Battleground, goal);
+        }
+
+        /// <summary>
+        /// Owner 2026-11-28: the squad leader was the only one who reached TryRunSiegeJob; with a
+        /// healer or caster leader nobody operated the ram. An eligible member now keeps an existing
+        /// job, or takes a free one beside the assaulted keep, before following.
+        /// </summary>
+        private bool TryBattlegroundSiegeJob(GameBot bot, BattlegroundBrackets.Bracket bracket, bool allowAcquire)
+        {
+            if (!AutonomousSiegeJobs.Eligible(bot))
+                return false;
+            AbstractGameKeep central = GameServer.KeepManager.GetKeepsOfRegion(bracket.RegionId)
+                .FirstOrDefault(keep => !keep.IsPortalKeep);
+            if (central == null)
+                return false;
+            bool assault = central.Realm != bot.Realm &&
+                AutonomousBattlegroundWave.AssaultCalled(bracket, bot.Realm, central);
+            bool tooFew = AutonomousBattlegroundWave.TooFewForAssault(bot.Realm, bracket);
+            bool holdsJob = AutonomousSiegeJobs.Holds(bot);
+            bool nearKeep = bot.GetDistanceTo(new Point3D(central.X, central.Y, central.Z)) <= 3000;
+            if (!AutonomousSiegeJobs.SquadMemberMayOperate(true, assault, tooFew, holdsJob, nearKeep, allowAcquire))
+                return false;
+            // A new engine is only taken when the wave goes in; an existing job continues.
+            if (!holdsJob && AutonomousBattlegroundWave.ShouldGather(bot, bracket, central, out _, out _))
+                return false;
+            if (_rvrDestination?.RegionId != bracket.RegionId || _rvrDestination.Id != $"rvr-keep-{central.KeepID}")
+            {
+                _rvrApproachDestination = null;
+                _patrolDestination = null;
+                _rvrDestination = new($"rvr-keep-{central.KeepID}", central.Name, bracket.Name, bracket.RegionId,
+                    central.X, central.Y, central.Z, 1, false, true);
+                ResumeKeepTravel();
+            }
+            _rvrSharedEvent = false;
+            _rvrIntent = AutonomousRvrEventLayer.Intent.AssaultKeep;
+            return TryRunSiegeJob(bot);
         }
 
         /// <summary>
