@@ -5605,8 +5605,9 @@ namespace DOL.AI.Brain
 
             // Owner 2026-11-29: heals first. A living member (or the healer itself) below the heal
             // threshold is healed before a new resurrection starts. An already-started resurrection
-            // is never cancelled by a heal: only an instant heal may go off during it.
-            bool healFirst = SomeoneNeedsHealing();
+            // is never cancelled by a heal: only an instant heal may go off during it. A class that
+            // cannot heal is not held back by the rule.
+            bool healFirst = Body.CanCastHealSpells && SomeoneNeedsHealing();
             bool resurrecting = Body.IsCasting &&
                 Body.castingComponent?.SpellHandler?.Spell?.SpellType == eSpellType.Resurrect;
             if (resurrecting)
@@ -5755,7 +5756,10 @@ namespace DOL.AI.Brain
                 {
                     spellTarget = BotBody;
 
-                    if (BotBody.HealthPercent < 65)
+                    // Owner 2026-11-29: the same threshold SomeoneNeedsHealing uses, also without a
+                    // group. A healer between 65% and 79% otherwise waits for a heal that never comes
+                    // and does not start a resurrection either.
+                    if (BotBody.HealthPercent < (IsHealer ? 80 : 65))
                     {
                         numNeedHealing = 1;
 
@@ -6003,6 +6007,14 @@ namespace DOL.AI.Brain
                 return true; // The normal accept/decline prompt is already open.
             bot.WakeRecoveryRest();
             if (!CheckHealSpell(resurrection)) return true;
+            // Owner 2026-11-29: heals first, also on this early companion path. A living member
+            // (or the companion itself) below the heal threshold is healed before the owner's
+            // raise; the raise resumes on a later turn once nobody needs healing.
+            if (bot.CanCastHealSpells && SomeoneNeedsHealing())
+            {
+                CheckHeals();
+                return true;
+            }
             return TryResurrectGroupMember();
         }
 

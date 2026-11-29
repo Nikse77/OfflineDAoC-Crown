@@ -29,7 +29,8 @@ namespace DOL.AI.Brain
         /// <summary>Owner 2026-11-20: the companions of a player's group play the fight on the station and top up a quiet party too, as the gamebots do.</summary>
         private bool UsesStationInFight => UsesHealerStation || BotBody?.IsPlayerLedGroup == true;
 
-        /// <summary>A group member in heal reach that CheckHeals would heal now (below 65%, or 80% for a healing class).</summary>
+        /// <summary>A living group member in heal reach, or the healer itself, that CheckHeals would heal now
+        /// (below 65%, or 80% for a healing class).</summary>
         private bool SomeoneNeedsHealing() =>
             Body.HealthPercent < (IsHealer ? 80 : 65) ||
             Body.Group?.GetMembersInTheGroup().Any(member => member.IsAlive && InSupportReach(member) &&
