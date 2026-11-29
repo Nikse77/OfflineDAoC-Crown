@@ -151,9 +151,14 @@ namespace DOL.GS
                     return false;
                 }
                 // Owner 2026-11-28: the long march to the keep is the frontier route
-                // (FollowKeepTravel/RvrKeepRoute). The local BG steps below only close the
-                // last gate/lord stretch; they no longer decide how the bot reaches the keep.
-                if (FollowKeepTravel(bot, _rvrDestination))
+                // (FollowKeepTravel/RvrKeepRoute). The local BG steps below close the last
+                // gate/lord stretch; once the bot is within BattlegroundLordReach of the lord
+                // they take over at once. Waiting for the frontier route to return false kept
+                // stormers retrying a stalled path 1,500-2,000 from the lord (RVR_KEEP_TRAVEL_STALL).
+                GameKeepGuard lord = central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive);
+                bool lordStretch = lord != null && lord.CurrentRegionID == bot.CurrentRegionID &&
+                    bot.IsWithinRadius(lord, BattlegroundLordReach);
+                if (!lordStretch && FollowKeepTravel(bot, _rvrDestination))
                 {
                     SetBattlegroundStatus(bot, bracket, $"Marching on {central.Name}", $"{Holder(central)} holds the central keep");
                     return true;
@@ -162,8 +167,7 @@ namespace DOL.GS
                 // guards died for four hours while every lord stayed at 100% with no bot beside him; the assault walked to the
                 // keep's centre and only took targets in reach there, and the lord stands upstairs. A closed gate on the way
                 // is battered above (FindReachableEnemyDoor) as soon as the bot stands at it.
-                GameKeepGuard lord = central.Guards.Values.FirstOrDefault(guard => guard is GuardLord && guard.IsAlive);
-                if (lord != null && lord.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(lord, BattlegroundLordReach))
+                if (lordStretch)
                 {
                     // The frontier route ends here; the local gate/lord steps own the last stretch.
                     HandOverKeepTravel();
