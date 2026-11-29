@@ -193,6 +193,43 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Server properties bot_map_allied (default true) and bot_map_enemy (default false): the autonomous bots shown on the minimap and realm map. Read at startup.</summary>
+    public void PersistMapBots(bool allied, bool enemy)
+    {
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        using var command = connection.CreateCommand();
+        command.Transaction = transaction;
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('autonomous', @key, @description, @default, @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        var key = command.Parameters.AddWithValue("@key", "");
+        var description = command.Parameters.AddWithValue("@description", "");
+        var defaultValue = command.Parameters.AddWithValue("@default", "");
+        var value = command.Parameters.AddWithValue("@value", "");
+        var rowId = command.Parameters.AddWithValue("@id", "");
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        foreach (var (name, text, fallback, on) in new[]
+        {
+            ("bot_map_allied", "Allied autonomous bots on the minimap and realm map, beyond the player and the player's group (dashboard Options).", "True", allied),
+            ("bot_map_enemy", "Enemy autonomous bots on the minimap and realm map; the marker ID carries the bot's realm (dashboard Options).", "False", enemy),
+        })
+        {
+            key.Value = name;
+            description.Value = text;
+            defaultValue.Value = fallback;
+            value.Value = on ? "True" : "False";
+            rowId.Value = Guid.NewGuid().ToString();
+            command.ExecuteNonQuery();
+        }
+
+        transaction.Commit();
+    }
+
     /// <summary>Server properties mana_regen_amount_modifier and endurance_regen_amount_modifier (default 1): a multiplier on the regeneration of every living, read at startup.</summary>
     public void PersistRegenModifier(string key, double multiplier)
     {

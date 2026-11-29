@@ -171,12 +171,14 @@ internal sealed class SnapshotReader
         List<StreakRecordRow> streakRecords = ReadStreakRecords(connection, liveSnapshot);
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
+        bool sendAlliedBots = Sql.ReadServerBoolean(connection, "bot_map_allied", true);
+        bool sendEnemyBots = Sql.ReadServerBoolean(connection, "bot_map_enemy", false);
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
-            Sql.ReadServerBoolean(connection, "fairplay_mode", true));
+            Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots);
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

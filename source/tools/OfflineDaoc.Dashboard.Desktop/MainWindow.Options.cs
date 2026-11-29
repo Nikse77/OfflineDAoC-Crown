@@ -37,6 +37,8 @@ public partial class MainWindow
         PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         AutoFace.Click += async (_, _) => await SaveAutoFaceSettingAsync();
         FairplayMode.Click += async (_, _) => await SaveFairplaySettingAsync();
+        AlliedBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
+        EnemyBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
 
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
@@ -161,6 +163,10 @@ public partial class MainWindow
             AutoFace.IsEnabled = editable;
             FairplayMode.IsChecked = snapshot.FairplayMode;
             FairplayMode.IsEnabled = editable;
+            AlliedBotsOnMap.IsChecked = snapshot.SendAlliedBots;
+            AlliedBotsOnMap.IsEnabled = editable;
+            EnemyBotsOnMap.IsChecked = snapshot.SendEnemyBots;
+            EnemyBotsOnMap.IsEnabled = editable;
             _appliedManaRegen = Math.Clamp(snapshot.ManaRegenModifier, 0.1, 50);
             _appliedEnduranceRegen = Math.Clamp(snapshot.EnduranceRegenModifier, 0.1, 50);
             ManaRegenModifier.Text = _appliedManaRegen.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
@@ -296,6 +302,37 @@ public partial class MainWindow
         OptionsStatus.Foreground = Res("Ok");
         try { await Task.Run(() => _settings.PersistFairplay(enabled)); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the fairplay setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    // Owner 2026-11-29: autonomous bot dots on the minimap and realm map (server properties bot_map_allied and
+    // bot_map_enemy), read by AutonomousBotMapMarkers at startup. The client colours them by realm.
+    private async Task SaveMapBotsAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool allied = AlliedBotsOnMap.IsChecked == true;
+        bool enemy = EnemyBotsOnMap.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the bot map settings.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        AlliedBotsOnMap.IsEnabled = EnemyBotsOnMap.IsEnabled = FairplayMode.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING THE BOT MAP SETTINGS...";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistMapBots(allied, enemy));
+            OptionsStatus.Text = $"APPLIED: allied bots {(allied ? "shown" : "hidden")}, enemy bots {(enemy ? "shown" : "hidden")}. It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the bot map settings"); }
         finally
         {
             _savingOptions = false;

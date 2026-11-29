@@ -349,6 +349,7 @@ internal sealed class WebActions
                 _settings.PersistAnnouncements(o.RvrAnnouncements, o.PveAnnouncements);
                 _settings.PersistAutoFace(o.AutoFace);
                 _settings.PersistFairplay(o.FairplayMode);
+                _settings.PersistMapBots(o.SendAlliedBots, o.SendEnemyBots);
                 _settings.PersistLoginRange(o.LoginMinimumLevel, o.LoginMaximumLevel);
                 _settings.PersistStartupRamp(o.StartupRampMinutes);
                 _settings.PersistRegenModifier("mana_regen_amount_modifier", o.ManaRegenModifier);

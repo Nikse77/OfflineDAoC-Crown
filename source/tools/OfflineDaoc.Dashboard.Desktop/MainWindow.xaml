@@ -701,6 +701,8 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
@@ -781,7 +783,15 @@
                 <Button x:Name="WebKeyRegenerate" Content="REGENERATE" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="110" />
               </StackPanel>
 
-              <TextBlock Grid.Row="17" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <CheckBox Grid.Row="17" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AlliedBotsOnMap" Content="Allied bots on the map"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
+              <TextBlock Grid.Row="17" Grid.Column="2" Text="Show allied autonomous bots on the minimap and realm map, beyond you and your group." Style="{StaticResource OptionHelp}" />
+
+              <CheckBox Grid.Row="18" Grid.Column="0" Grid.ColumnSpan="2" x:Name="EnemyBotsOnMap" Content="Enemy bots on the map"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="18" Grid.Column="2" Text="Show enemy autonomous bots in the same zone or interior region. The patched client colours them by realm." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="19" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

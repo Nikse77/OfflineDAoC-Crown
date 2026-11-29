@@ -415,6 +415,7 @@ async function renderOptions() {
     ['Bot login level range', `${o.loginMinimumLevel} to ${o.loginMaximumLevel === 0 ? 'no upper limit' : o.loginMaximumLevel}`],
     ['Bot startup ramp', `${o.startupRampMinutes} min`], ['Autonomous bots', o.populationEnabled ? 'Enabled' : 'Disabled'],
     ['Auto face (spells and arrows)', yes(o.autoFace)], ['Fairplay Mode', yes(o.fairplayMode)],
+    ['Allied bots on the map', yes(o.sendAlliedBots)], ['Enemy bots on the map', yes(o.sendEnemyBots)],
     ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
   ];
   return el('div', null, el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, String(v))])),

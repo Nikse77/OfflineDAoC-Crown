@@ -73,7 +73,7 @@ namespace DOL.UnitTests
         public void AnEventActionAsksForTheTextTheDashboardAsksAQuestionFor(string action, string kind, string expected) =>
             Assert.That(WebAdmin.EventConfirmation(action, kind), Is.EqualTo(expected));
 
-        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false);
+        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false);
 
         [Test] public void TheDashboardsOwnOptionsAreAccepted() => Assert.That(WebAdmin.ValidateOptions(Valid()), Is.Null);
 
