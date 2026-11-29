@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Quiet-party top-up in shared support** (owner 2026-11-29)
+- A support healer's quiet-party top-up (members below 99%) was discarded by the shared heal reservation, which only considered targets below 80%; in a frontier event every group has shared support, so the healer stood still with full power and never cast. The reservation now uses the 99% threshold for a top-up and keeps the 80% combat triage unchanged.
+- The top-up also runs while the healer stands at its station in the aggro state when nobody in the party fights, not only in the idle state and the waiting-party hold.
+- Each top-up cast is logged as `AUTONOMOUS_PARTY_TOP_UP`.
+
 **A percentage for each battleground** (owner 2026-11-24)
 - Bot Goals Setting now has one row per level band: 1–14, 15–19 (Abermenai), 20–24 (Thidranki), 25–29 (Murdaigean), 30–35 (Caledonia), 36–49, level 50. Every row keeps its own Solo PvE / Group PvE / RvR / Battlegrounds percentages and must total 100, so each battleground's share is independent (before, one "Battlegrounds %" covered all four). Levels 1–14 cannot do RvR or battlegrounds, levels 15–19 cannot do RvR, and levels 36–49 and 50 cannot do battlegrounds.
 - `bot-goals.json` becomes version 2. A version 1 file still loads: 1–19 becomes 1–14 and 15–19, 20–49 becomes the four rows 20–24, 25–29, 30–35 and 36–49 with the same values, and a battleground share in a band with no bracket is spread over its PvE goals as before. An old server build cannot read a version 2 file.

@@ -168,7 +168,22 @@ namespace DOL.GS
                 lock (state.Sync) state.Heals.Remove(bot);
         }
 
-        public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred)
+        /// <summary>Combat triage never reserves a heal above this; a quiet-party top-up may go to 99%.</summary>
+        public const int CombatHealBelowPercent = 80;
+
+        /// <summary>
+        /// Owner 2026-11-29: a quiet-party top-up heals a member between 80% and 98%, but the
+        /// shared reservation used to discard every target at 80% or more. In a frontier event
+        /// every group has shared support, so TopUpQuietParty found its target and then got null
+        /// back from the reservation: the healer stood still with full power and never cast.
+        /// </summary>
+        public static int HealReservationBelowPercent(bool topUp) =>
+            topUp ? BotHealerStation.TopUpBelowPercent : CombatHealBelowPercent;
+
+        public static bool IsHealReservationCandidate(int healthPercent, bool topUp) =>
+            healthPercent < HealReservationBelowPercent(topUp);
+
+        public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred, bool topUp = false)
         {
             if ((!CompanionRaid.IsMember(bot) && !AutonomousRealmRaid.HasSharedSupport(bot)) || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
                 return preferred;
@@ -188,9 +203,10 @@ namespace DOL.GS
                 state.Heals.Remove(bot);
                 GameLiving best = null;
                 double bestScore = double.MaxValue;
+                int belowPercent = HealReservationBelowPercent(topUp);
                 foreach (GameLiving target in candidates)
                 {
-                    if (!target.IsAlive || target.CurrentRegionID != bot.CurrentRegionID || !bot.IsWithinRadius(target, range) || target.HealthPercent >= 80) continue;
+                    if (!target.IsAlive || target.CurrentRegionID != bot.CurrentRegionID || !bot.IsWithinRadius(target, range) || target.HealthPercent >= belowPercent) continue;
                     double incoming = state.Heals.Where(p => p.Value.Target == target).Sum(p => Math.Max(0, GameBot.HealAmount(p.Value.Spell, target)));
                     double score = ProjectedHealthPercent(target.Health, target.MaxHealth, incoming);
                     if (score >= 100) continue;

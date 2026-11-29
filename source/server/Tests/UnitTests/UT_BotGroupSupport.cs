@@ -40,6 +40,23 @@ namespace DOL.UnitTests
             Assert.That(BotGroupSupport.ProjectedHealthPercent(600, 1000, 400), Is.EqualTo(100));
         }
 
+        [TestCase(79, false, true)]
+        [TestCase(80, false, false)]
+        [TestCase(96, false, false)]
+        [TestCase(96, true, true)]
+        [TestCase(99, true, false)]
+        public void HealReservationKeepsTopUpTargetsAboveCombatThreshold(int healthPercent, bool topUp, bool expected) =>
+            Assert.That(BotGroupSupport.IsHealReservationCandidate(healthPercent, topUp), Is.EqualTo(expected));
+
+        [Test]
+        public void TopUpReservationUsesTheHealerStationThreshold()
+        {
+            Assert.That(BotGroupSupport.HealReservationBelowPercent(topUp: true),
+                Is.EqualTo(BotHealerStation.TopUpBelowPercent));
+            Assert.That(BotGroupSupport.HealReservationBelowPercent(topUp: false),
+                Is.EqualTo(BotGroupSupport.CombatHealBelowPercent));
+        }
+
         [Test]
         public void OrdinaryTwoHealerCombatPartyReservesOnlyOneResurrector()
         {

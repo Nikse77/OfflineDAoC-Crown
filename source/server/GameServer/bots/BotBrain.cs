@@ -5926,7 +5926,7 @@ namespace DOL.AI.Brain
                     CheckHealSpell(BotBody.HealInstant) ? BotBody.HealInstant : null;
             if (spellToCast != null && spellTarget != null)
             {
-                spellTarget = BotGroupSupport.ReserveHeal(BotBody, spellToCast, spellTarget);
+                spellTarget = BotGroupSupport.ReserveHeal(BotBody, spellToCast, spellTarget, topUp);
                 if (spellTarget == null) return isCastingHeal;
                 if (!BotBody.IsWithinRadius(spellTarget, BotBody.castingComponent.CalculateSpellRange(spellToCast)))
                 {
@@ -5954,6 +5954,11 @@ namespace DOL.AI.Brain
                 }
                 else
                 {
+                    // A quiet-party top-up used to be invisible in the logs: the healer
+                    // simply stood still. One line per cast makes the behavior checkable.
+                    if (topUp)
+                        log.Info($"AUTONOMOUS_PARTY_TOP_UP healer=\"{BotBody.Name}\" target=\"{spellTarget.Name}\" " +
+                                 $"spell=\"{spellToCast.Name}\" health={spellTarget.HealthPercent}% region={BotBody.CurrentRegionID}");
                     if (spellToCast.IsInstantCast)
                     {
                         BotBody.TargetObject = oldTarget;

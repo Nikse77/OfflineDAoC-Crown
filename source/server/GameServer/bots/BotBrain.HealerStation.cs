@@ -128,6 +128,12 @@ namespace DOL.AI.Brain
             if (needsHealing)
                 return;
 
+            // Owner 2026-11-29: a quiet party is topped up to 99% also while the healer
+            // stands at its station in the aggro state (an enemy may be visible without
+            // anybody fighting); the idle state alone rarely runs during a frontier event.
+            if (TopUpQuietParty())
+                return;
+
             // The walk to the station ends first; the offensive spells are cast standing.
             if (!_walkingToStation && BotHealerStation.MayCastOffense(Body.ManaPercent) &&
                 Body.TargetObject is GameLiving { IsAlive: true } && CheckSpells(eCheckSpellType.Offensive))
