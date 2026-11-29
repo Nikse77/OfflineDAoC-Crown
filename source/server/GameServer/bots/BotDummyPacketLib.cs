@@ -404,6 +404,10 @@ namespace DOL.GS
         {
         }
 
+        public void SendSpellFamilies()
+        {
+        }
+
         public void SendNPCCreate(GameNPC npc)
         {
         }

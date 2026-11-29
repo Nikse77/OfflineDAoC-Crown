@@ -10,6 +10,9 @@ namespace DOL.GS.PacketHandler
 	[PacketLib(181, GameClient.eClientVersion.Version181)]
 	public class PacketLib181 : PacketLib180
 	{
+		/// <summary>1.80e has its own subtype-99 footer; the family table follows it.</summary>
+		protected override bool SendsSpellLinesFooter => true;
+
 		/// <summary>
 		/// Defines a logger for this class.
 		/// </summary>
@@ -35,6 +38,8 @@ namespace DOL.GS.PacketHandler
 				pak.WriteByte(0x00);
 				SendTCP(pak);
 			}
+
+			SendSpellFamilies();
 		}
 
 		public override void SendCustomTextWindow(string caption, IList<string> text)

@@ -254,6 +254,8 @@ namespace DOL.GS.PacketHandler
 				SendTCP(pak3);
 			}
 
+			SendSpellFamilies();
+
 			if (ForceTooltipUpdate)
 				SendForceTooltipUpdate(spellsXLines.SelectMany(e => e.Item2));
 		}

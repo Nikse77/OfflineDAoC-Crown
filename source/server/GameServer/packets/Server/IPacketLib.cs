@@ -109,6 +109,7 @@ namespace DOL.GS.PacketHandler
         ObjectDelete = 0xE1,
         EmblemDialogue = 0xE2,
         SiegeWeaponAnimation = 0xE3,
+        SpellFamilies = 0xE9,
         TradeWindow = 0xEA,
         ChangeGroundTarget = 0xEC,
         ObjectDataUpdate = 0xEE,
@@ -774,6 +775,7 @@ namespace DOL.GS.PacketHandler
         void SendSetControlledHorse(GamePlayer player);
         void SendControlledHorse(GamePlayer player, bool flag);
         void SendNonHybridSpellLines();
+        void SendSpellFamilies();
         void SendCrash(string str);
         void SendRegionColorScheme();
         void SendRegionColorScheme(byte color);

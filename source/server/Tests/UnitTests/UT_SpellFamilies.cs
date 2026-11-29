@@ -1,0 +1,85 @@
+using System.Collections.Generic;
+using System.Linq;
+using DOL.Database;
+using DOL.GS;
+using DOL.GS.Spells;
+using NUnit.Framework;
+
+namespace DOL.UnitTests;
+
+/// <summary>
+/// The 0xE9 family table of the patched SKILLS window. The cases are the real Theurgist
+/// Earth line from the world database: one armor-factor family, one armor-absorption family
+/// and three separate damage-add families (Power, Burst, Fury).
+/// </summary>
+[TestFixture]
+public class UT_SpellFamilies
+{
+    private static Spell Spell(int id, string name, eSpellType type, eSpellTarget target,
+        int group, int effect, int damageType = 0, int radius = 0) =>
+        new(new DbSpell
+        {
+            SpellID = id,
+            TooltipId = (ushort)id,
+            Name = name,
+            Type = type.ToString(),
+            Target = target.ToString(),
+            SpellGroup = group,
+            EffectGroup = effect,
+            DamageType = damageType,
+            Radius = radius,
+            Duration = 1200,
+        }, 1);
+
+    [Test]
+    public void TheurgistEarthFamiliesMatchTheSkillsWindow()
+    {
+        var earth = new SpellLine("Path of Earth", "Path of Earth", 86, "Earth Magic", false);
+        var pairs = new List<(SpellLine, Spell)>
+        {
+            (earth, Spell(1001, "Amethyst Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
+            (earth, Spell(1002, "Amethyst Shield (Enhanced)", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
+            (earth, Spell(1003, "Ruby Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
+            (earth, Spell(1004, "Diamond Shield", eSpellType.SpecArmorFactorBuff, eSpellTarget.Self, 1, 1)),
+            (earth, Spell(1011, "Minor Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1012, "Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1013, "Greater Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1021, "Minor Earthen Burst", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1022, "Great Earthen Burst", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1031, "Earthen Fury", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1032, "Greater Earthen Fury", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
+            (earth, Spell(1041, "Earthen Rage", eSpellType.DamageAdd, eSpellTarget.Group, 11, 40, 14)),
+            (earth, Spell(1051, "Buffer of Earth", eSpellType.ArmorAbsorptionBuff, eSpellTarget.Self, 21, 8)),
+            (earth, Spell(1052, "Buffer of Stone", eSpellType.ArmorAbsorptionBuff, eSpellTarget.Self, 21, 8)),
+        };
+
+        var families = SpellFamilyTable.Build(pairs);
+        ushort Family(int id) => families.Single(entry => entry.InternalId == id).FamilyId;
+
+        Assert.That(Family(1001), Is.EqualTo(Family(1002)), "base and enhanced shield");
+        Assert.That(Family(1003), Is.EqualTo(Family(1001)), "shield ranks");
+        Assert.That(Family(1004), Is.EqualTo(Family(1001)), "base and spec armor factor");
+
+        Assert.That(Family(1012), Is.EqualTo(Family(1011)), "Earthen Power ranks");
+        Assert.That(Family(1013), Is.EqualTo(Family(1011)), "Earthen Power ranks");
+        Assert.That(Family(1022), Is.EqualTo(Family(1021)), "Earthen Burst ranks");
+        Assert.That(Family(1032), Is.EqualTo(Family(1031)), "Earthen Fury ranks");
+
+        Assert.That(Family(1011), Is.Not.EqualTo(Family(1021)), "Power and Burst are separate");
+        Assert.That(Family(1011), Is.Not.EqualTo(Family(1031)), "Power and Fury are separate");
+        Assert.That(Family(1021), Is.Not.EqualTo(Family(1031)), "Burst and Fury are separate");
+        Assert.That(Family(1041), Is.Not.EqualTo(Family(1011)), "group Earthen Rage stays separate");
+        Assert.That(Family(1052), Is.EqualTo(Family(1051)), "Buffer of Earth and Stone");
+    }
+
+    [Test]
+    public void TheSameSpellNameInAnotherLineIsAnotherFamily()
+    {
+        var earth = new SpellLine("Path of Earth", "Path of Earth", 86, "Earth Magic", false);
+        var other = new SpellLine("Other Earth", "Other Earth", 87, "Earth Magic", false);
+        var a = Spell(2001, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1);
+        var b = Spell(2002, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1);
+        var families = SpellFamilyTable.Build(new[] { (earth, a), (other, b) });
+        Assert.That(families[0].FamilyId, Is.Not.EqualTo(families[1].FamilyId));
+    }
+}

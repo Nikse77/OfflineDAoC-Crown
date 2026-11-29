@@ -27,6 +27,9 @@ namespace DOL.GS.PacketHandler
 		protected const int MAX_PACKET_LENGTH = 2048;
 		protected const int JOURNAL_MAX_QUEST_COUNT = 25;
 
+		/// <summary>True when this packet library sends the spell-line footer itself.</summary>
+		protected virtual bool SendsSpellLinesFooter => false;
+
 		// The isolated client reuses the Hibernian Mauler slot for the
 		// experimental Sluaghbinder. Novices remain server-side Acolytes until
 		// level 5, so only a promoted Sluaghbinder is sent through that slot.
@@ -2375,6 +2378,43 @@ namespace DOL.GS.PacketHandler
 				}
 
 				lineIndex++;
+			}
+
+			if (!SendsSpellLinesFooter)
+				SendSpellFamilies();
+		}
+
+		/// <summary>
+		/// Sends the spell-family table used by the patched SKILLS window. The client clears its
+		/// table on the first packet and appends the later chunks. Clients that do not know 0xE9
+		/// ignore it.
+		/// </summary>
+		public virtual void SendSpellFamilies()
+		{
+			GamePlayer player = m_gameClient?.Player;
+			if (player == null)
+				return;
+
+			List<SpellFamilyTable.Entry> families = SpellFamilyTable.Build(player);
+			const int MaxPerPacket = 400;
+			for (int offset = 0; ; offset += MaxPerPacket)
+			{
+				int count = Math.Min(MaxPerPacket, families.Count - offset);
+				using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.SpellFamilies)))
+				{
+					pak.WriteByte(1); // version
+					pak.WriteByte((byte)(offset == 0 ? 1 : 0)); // first packet: clear the client table
+					pak.WriteShort((ushort)count);
+					for (int i = 0; i < count; i++)
+					{
+						pak.WriteShort(families[offset + i].InternalId);
+						pak.WriteShort(families[offset + i].FamilyId);
+					}
+					SendTCP(pak);
+				}
+
+				if (offset + count >= families.Count)
+					break;
 			}
 		}
 
