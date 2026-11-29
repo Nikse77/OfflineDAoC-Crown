@@ -502,6 +502,21 @@ public static partial class AutonomousBotGroupCoordinator
         }
     }
 
+    /// <summary>One member's formation slot and, when it is already in the target region, the
+    /// corridor from where it stands. Owner 2026-11-29: the same checks as the old inline loop,
+    /// shared so the first in-region member can reject a candidate before the rest of the party
+    /// is tested.</summary>
+    private static bool MemberCanReachFormationSlot(IPathfindingMgr nav, GameBot member, Region region, Zone zone,
+        Vector3 chosen, bool tight)
+    {
+        Vector3 desired = DesiredFormationPoint(member, chosen, tight);
+        if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, chosen, desired, out Vector3 slot))
+            return false;
+        return member.CurrentRegion != region ||
+            AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, member.CurrentZone, zone,
+                new(member.X, member.Y, member.Z), slot);
+    }
+
     private static bool TryChooseTownNear(GameBot leader, GameBot[] members, Region region, Vector3 camp,
         out Vector3 point, out string name)
     {
@@ -520,13 +535,16 @@ public static partial class AutonomousBotGroupCoordinator
             Zone zone = region.GetZone(npc.X, npc.Y);
             if (!AutonomousRendezvousNavigation.TryChoosePoint(nav, zone, new(npc.X, npc.Y, npc.Z), out Vector3 chosen)) continue;
             bool tight = zone?.IsDungeon == true;
+            // Owner 2026-11-29: reject a town with one member already in the target region first.
+            // A bad town used to cost the formation slot and corridor proof of every member.
+            GameBot first = members.FirstOrDefault(member => member.CurrentRegion == region);
+            if (first != null && !MemberCanReachFormationSlot(nav, first, region, zone, chosen, tight))
+                continue;
             bool valid = true;
             foreach (GameBot member in members)
             {
-                Vector3 desired = DesiredFormationPoint(member, chosen, tight);
-                if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, chosen, desired, out Vector3 slot) ||
-                    member.CurrentRegion == region && !AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region,
-                        member.CurrentZone, zone, new(member.X, member.Y, member.Z), slot))
+                if (member == first) continue;
+                if (!MemberCanReachFormationSlot(nav, member, region, zone, chosen, tight))
                 { valid = false; break; }
             }
             if (!valid) continue;
@@ -3436,17 +3454,17 @@ public static partial class AutonomousBotGroupCoordinator
             // Test once while forming the party, not every AI turn. A roof or
             // disconnected platform must not trap eight bots in an impossible meetup.
             bool tight = zone?.IsDungeon == true;
+            // Owner 2026-11-29: one in-region member first, then the rest only if the point passed.
+            GameBot first = members.FirstOrDefault(member => member.CurrentRegion == targetRegion);
+            if (first != null && !MemberCanReachFormationSlot(nav, first, targetRegion, zone, chosen, tight))
+                return false;
             foreach (GameBot member in members)
             {
-                Vector3 desired = DesiredFormationPoint(member, chosen, tight);
-                if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, chosen, desired, out Vector3 slot))
-                    return false;
+                if (member == first) continue;
                 // Cross-region members are validated by the authoritative
                 // zone-point graph while travelling. Members already in this
                 // region must prove a connected zone itinerary to their slot.
-                if (member.CurrentRegion == targetRegion &&
-                    !AutonomousRendezvousNavigation.CanReachFormationSlot(nav, targetRegion,
-                        member.CurrentZone, zone, new(member.X, member.Y, member.Z), slot))
+                if (!MemberCanReachFormationSlot(nav, member, targetRegion, zone, chosen, tight))
                     return false;
             }
             return true;

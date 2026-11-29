@@ -241,14 +241,29 @@ namespace DOL.GS
                     step = solved.Step;
                     return true;
                 }
+                // Owner 2026-11-29: the exact-key cache above is too narrow for a group. Members a few
+                // hundred units apart produced different start cells and each re-ran the same failed
+                // border search. A failure cached by ground area and coarse cells is safe to reuse:
+                // seam areas are connected ground, and the geometry revision invalidates it on a mesh
+                // or door change.
+                Topology topology = Topologies.GetValue(region, value => new Topology(value.Zones));
+                bool hasBorderKey = TryBorderFailureKey(topology, from, to, start, goal, allowedMask, out BorderFailureKey borderKey);
+                if (hasBorderKey && FailedBorders.TryGetValue(borderKey, out long borderUntil) && now < borderUntil)
+                    return false;
                 if (TryNextStepCore(region, from, to, start, goal, nav, out step, allowed))
                 {
                     if (SolvedSteps.Count > 50_000) SolvedSteps.Clear();
                     SolvedSteps[key] = (step, now + SolvedStepMemoryMilliseconds);
+                    if (hasBorderKey) FailedBorders.TryRemove(borderKey, out _);
                     return true;
                 }
                 if (FailedSteps.Count > 50_000) FailedSteps.Clear();
                 FailedSteps[key] = now + FailedStepMemoryMilliseconds;
+                if (hasBorderKey)
+                {
+                    if (FailedBorders.Count > 50_000) FailedBorders.Clear();
+                    FailedBorders[borderKey] = now + FailedStepMemoryMilliseconds;
+                }
                 return false;
             }
             finally
@@ -261,7 +276,7 @@ namespace DOL.GS
 
         [ThreadStatic] private static int _stepDepth;
 
-        public static long RememberedSteps => SolvedSteps.Count + FailedSteps.Count;
+        public static long RememberedSteps => SolvedSteps.Count + FailedSteps.Count + FailedBorders.Count;
 
         public const long FailedStepMemoryMilliseconds = 90_000;
         // Solved steps are shared the same way: a muster or raid sends dozens of bots from one town
@@ -272,6 +287,34 @@ namespace DOL.GS
             (AutonomousZoneBoundaryRouting.Step Step, long Until)> SolvedSteps = new();
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort, ushort, ushort, int, int, int, int, int, int), long>
             FailedSteps = new();
+
+        // A failed border search is a property of the ground, not of one member's exact spot. The
+        // coarse cells keep it conservative while letting a group share the result.
+        private readonly record struct BorderFailureKey(
+            ushort Region, ushort From, ushort To, int AllowedMask,
+            int StartArea, int GoalArea,
+            int StartX, int StartY, int StartZ, int GoalX, int GoalY, int GoalZ,
+            long FromRevision, long ToRevision);
+
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<BorderFailureKey, long> FailedBorders = new();
+
+        private static bool TryBorderFailureKey(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal,
+            int allowedMask, out BorderFailureKey key)
+        {
+            key = default;
+            if (topology == null || !topology.Seams) return false;
+            int? startArea = (LegacyStartAreaForAudit ? null : AreaFromNearestCrossing(topology, from, start)) ??
+                AutonomousZoneRoads.AreaAt(from, start);
+            int? goalArea = AutonomousZoneRoads.AreaAt(to, goal) ??
+                AutonomousZoneSeams.MainArea(topology.RegionId, to.ID);
+            if (startArea == null || goalArea == null) return false;
+            key = new(topology.RegionId, from.ID, to.ID, allowedMask,
+                startArea.Value, goalArea.Value,
+                (int)start.X >> 11, (int)start.Y >> 11, (int)start.Z >> 10,
+                (int)goal.X >> 12, (int)goal.Y >> 12, (int)goal.Z >> 10,
+                NavigationGeometryRevision.Read(from), NavigationGeometryRevision.Read(to));
+            return true;
+        }
 
         private static bool TryNextStepCore(Region region, Zone from, Zone to, Vector3 start, Vector3 goal,
             IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed)
