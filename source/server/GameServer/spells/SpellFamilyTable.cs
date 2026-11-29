@@ -1,32 +1,21 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Text.RegularExpressions;
 using DOL.GS.Spells;
 
 namespace DOL.GS
 {
     /// <summary>
     /// The spell families the patched client uses in the SKILLS window. A family is one line's
-    /// same effect at different levels, so the client can fold its ranks under one name.
+    /// spells with the same effect, target shape and damage type: the rank names do not matter,
+    /// so "Minor Earthen Power", "Earthen Burst" and "Earthen Fury" are one family.
     /// The family number is assigned at send time and need not survive a login.
     /// </summary>
     public static class SpellFamilyTable
     {
         public readonly record struct Entry(ushort InternalId, ushort FamilyId);
 
-        private sealed record Row(SpellLine Line, Spell Spell, string BaseKey, string Stem);
-
-        // Rank words that do not change the skill: "Minor Earthen Power" and "Greater Earthen
-        // Power" are both Earthen Power. The stem is used only when a data group has repeated
-        // stems (the Theurgist's Power/Burst/Fury damage adds); otherwise the data group is
-        // the family (Battlesongs, Enchantment Mastery, ...).
-        private static readonly string[] RankWords =
-        [
-            "Minor", "Lesser", "Major", "Greater", "Great", "Superior", "Mighty", "Supreme",
-            "Ultimate", "Amplified", "Enhanced", "Exalted", "Blessed", "Pure", "Improved",
-            "Strong", "Weak",
-        ];
+        private sealed record Row(SpellLine Line, Spell Spell, string BaseKey);
 
         public static List<Entry> Build(GamePlayer player)
         {
@@ -62,52 +51,37 @@ namespace DOL.GS
         {
             var rows = spells
                 .Where(pair => pair.Line != null && pair.Spell != null && pair.Spell.InternalID > 0)
-                .Select(pair => new Row(pair.Line, pair.Spell, BaseKey(pair.Line, pair.Spell), Stem(pair.Spell.Name)))
+                .Select(pair => new Row(pair.Line, pair.Spell, BaseKey(pair.Line, pair.Spell)))
                 .OrderBy(row => row.Line.ID)
                 .ThenBy(row => row.Spell.Level)
                 .ThenBy(row => row.Spell.InternalID)
                 .ToList();
-
-            var byBase = rows.GroupBy(row => row.BaseKey, StringComparer.Ordinal);
-            var familyOf = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (IGrouping<string, Row> group in byBase)
-            {
-                Row[] items = group.ToArray();
-                bool splitByStem = items[0].Spell.SpellType == eSpellType.DamageAdd &&
-                    items.GroupBy(row => row.Stem, StringComparer.Ordinal).Any(stem => stem.Count() > 1);
-                foreach (Row row in items)
-                    familyOf[Key(row)] = splitByStem ? group.Key + "|" + row.Stem : group.Key;
-            }
 
             var ids = new Dictionary<string, ushort>(StringComparer.Ordinal);
             ushort nextId = 1;
             var result = new List<Entry>(rows.Count);
             foreach (Row row in rows)
             {
-                string family = familyOf[Key(row)];
-                if (!ids.TryGetValue(family, out ushort id))
+                if (!ids.TryGetValue(row.BaseKey, out ushort id))
                 {
                     id = nextId++;
                     if (nextId == 0) nextId = 1;
-                    ids[family] = id;
+                    ids[row.BaseKey] = id;
                 }
                 result.Add(new Entry((ushort)row.Spell.InternalID, id));
             }
             return result;
-
-            static string Key(Row row) => $"{row.Line.ID}:{row.Line.KeyName}|{row.Spell.InternalID}";
         }
 
         private static string BaseKey(SpellLine line, Spell spell)
         {
             string type = EffectType(spell.SpellType);
+            // Area and single-target ranks are different spells even when the raw target field
+            // is the same (area spells keep target Enemy and carry a radius).
             string shape = spell.Radius > 0 ? "area" : "single";
-            string key = $"{line.ID}:{line.KeyName}|{type}|{(int)spell.Target}|{(int)spell.DamageType}|{shape}";
-            // Armor factor buffs are one family per line even when the ranks have different
-            // shield names (Ruby/Cobalt/Emerald/Diamond) or a base/spec variant (Enhanced).
-            if (type == nameof(eSpellType.BaseArmorFactorBuff))
-                return key + "|armor-factor";
-            return key + $"|{spell.Group}|{spell.EffectGroup}";
+            // The name and the data group are deliberately absent: ranks of one spell can have
+            // different names and different SpellGroup values.
+            return $"{line.ID}:{line.KeyName}|{type}|{(int)spell.Target}|{(int)spell.DamageType}|{shape}";
         }
 
         private static string EffectType(eSpellType type) => type switch
@@ -116,29 +90,5 @@ namespace DOL.GS
                 => nameof(eSpellType.BaseArmorFactorBuff),
             _ => type.ToString(),
         };
-
-        private static string Stem(string name)
-        {
-            if (string.IsNullOrWhiteSpace(name)) return string.Empty;
-            string text = name.Trim();
-            int parenthesis = text.IndexOf('(');
-            if (parenthesis > 0) text = text[..parenthesis].Trim();
-
-            bool changed;
-            do
-            {
-                changed = false;
-                foreach (string word in RankWords)
-                {
-                    if (!text.StartsWith(word + " ", StringComparison.OrdinalIgnoreCase)) continue;
-                    text = text[(word.Length + 1)..].Trim();
-                    changed = true;
-                }
-            } while (changed);
-
-            text = Regex.Replace(text, @"\s+(I|II|III|IV|V|VI|VII|VIII|IX|X)$", string.Empty,
-                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
-            return text.ToLowerInvariant();
-        }
     }
 }

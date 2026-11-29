@@ -10,7 +10,7 @@ namespace DOL.UnitTests;
 /// <summary>
 /// The 0xE9 family table of the patched SKILLS window. The cases are the real Theurgist
 /// Earth line from the world database: one armor-factor family, one armor-absorption family
-/// and three separate damage-add families (Power, Burst, Fury).
+/// and one damage-add family (Power, Burst and Fury are ranks of the same spell).
 /// </summary>
 [TestFixture]
 public class UT_SpellFamilies
@@ -62,14 +62,39 @@ public class UT_SpellFamilies
 
         Assert.That(Family(1012), Is.EqualTo(Family(1011)), "Earthen Power ranks");
         Assert.That(Family(1013), Is.EqualTo(Family(1011)), "Earthen Power ranks");
-        Assert.That(Family(1022), Is.EqualTo(Family(1021)), "Earthen Burst ranks");
-        Assert.That(Family(1032), Is.EqualTo(Family(1031)), "Earthen Fury ranks");
-
-        Assert.That(Family(1011), Is.Not.EqualTo(Family(1021)), "Power and Burst are separate");
-        Assert.That(Family(1011), Is.Not.EqualTo(Family(1031)), "Power and Fury are separate");
-        Assert.That(Family(1021), Is.Not.EqualTo(Family(1031)), "Burst and Fury are separate");
+        Assert.That(Family(1021), Is.EqualTo(Family(1011)), "Power and Burst are ranks of the same spell");
+        Assert.That(Family(1022), Is.EqualTo(Family(1011)), "Earthen Burst ranks");
+        Assert.That(Family(1031), Is.EqualTo(Family(1011)), "Power and Fury are ranks of the same spell");
+        Assert.That(Family(1032), Is.EqualTo(Family(1011)), "Earthen Fury ranks");
         Assert.That(Family(1041), Is.Not.EqualTo(Family(1011)), "group Earthen Rage stays separate");
         Assert.That(Family(1052), Is.EqualTo(Family(1051)), "Buffer of Earth and Stone");
+    }
+
+    [Test]
+    public void SameEffectTargetAndDamageShareAFamilyWhateverTheNameOrDataGroup()
+    {
+        var line = new SpellLine("Test Line", "Test Line", 90, "Test", false);
+        var first = Spell(3001, "Minor Example", eSpellType.DirectDamage, eSpellTarget.ENEMY, 1, 1, 10);
+        var second = Spell(3002, "Greater Example", eSpellType.DirectDamage, eSpellTarget.ENEMY, 2, 2, 10);
+        var families = SpellFamilyTable.Build(new[] { (line, first), (line, second) });
+        Assert.That(families[0].FamilyId, Is.EqualTo(families[1].FamilyId));
+    }
+
+    [Test]
+    public void DifferentEffectTargetOrDamageStaysSeparate()
+    {
+        var line = new SpellLine("Test Line", "Test Line", 90, "Test", false);
+        var reference = Spell(3101, "Example Direct Damage", eSpellType.DirectDamage, eSpellTarget.ENEMY, 1, 1, 10);
+        var otherType = Spell(3102, "Example Damage Over Time", eSpellType.DamageOverTime, eSpellTarget.ENEMY, 1, 1, 10);
+        var otherDamage = Spell(3103, "Example Cold Direct Damage", eSpellType.DirectDamage, eSpellTarget.ENEMY, 1, 1, 11);
+        var otherTarget = Spell(3104, "Example Group Direct Damage", eSpellType.DirectDamage, eSpellTarget.GROUP, 1, 1, 10);
+        var area = Spell(3105, "Example Area Direct Damage", eSpellType.DirectDamage, eSpellTarget.ENEMY, 1, 1, 10, radius: 350);
+        var families = SpellFamilyTable.Build(new[] { (line, reference), (line, otherType), (line, otherDamage), (line, otherTarget), (line, area) });
+        ushort Family(int id) => families.Single(entry => entry.InternalId == id).FamilyId;
+        Assert.That(Family(3102), Is.Not.EqualTo(Family(3101)), "different SpellType");
+        Assert.That(Family(3103), Is.Not.EqualTo(Family(3101)), "different damage type");
+        Assert.That(Family(3104), Is.Not.EqualTo(Family(3101)), "different target");
+        Assert.That(Family(3105), Is.Not.EqualTo(Family(3101)), "area and single target");
     }
 
     [Test]
