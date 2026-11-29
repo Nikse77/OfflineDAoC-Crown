@@ -98,8 +98,8 @@ public static class AutonomousBotMapMarkers
             IsInteriorMap(player),
             player.CurrentRegionID,
             bot.CurrentRegionID,
-            player.CurrentZone?.ID ?? 0,
-            bot.CurrentZone?.ID ?? 0);
+            (int?)player.CurrentZone?.ID,
+            (int?)bot.CurrentZone?.ID);
 
     /// <summary>
     /// The pure visibility rule: both actors active, a persistent autonomous bot
@@ -116,8 +116,8 @@ public static class AutonomousBotMapMarkers
         bool interior,
         ushort playerRegion,
         ushort botRegion,
-        int playerZone,
-        int botZone)
+        int? playerZone,
+        int? botZone)
     {
         if (!playerActive || !botActive || !autonomous || temporaryGroupHelper ||
             botRealm is < 1 or > 3)
@@ -127,10 +127,11 @@ public static class AutonomousBotMapMarkers
 
         // Capital and dungeon regions can expose different/null Zone objects
         // at room boundaries even though both actors are on the same interior
-        // map. Outdoors retain the intentionally narrow same-zone visibility.
+        // map. Outdoors retain the intentionally narrow same-zone visibility;
+        // zone 0 (Camelot Hills) is a real zone, so null and 0 must stay distinct.
         return interior
             ? playerRegion == botRegion
-            : playerZone > 0 && playerZone == botZone;
+            : playerZone.HasValue && botZone.HasValue && playerZone == botZone;
     }
 
     private static bool IsInteriorMap(GameLiving living) =>

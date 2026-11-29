@@ -113,6 +113,14 @@ public sealed class UT_AutonomousBotMapMarkers
                 playerZone: 0, botZone: 0), Is.True, "Hibernia in the same interior region");
             Assert.That(AutonomousBotMapMarkers.IsVisibleTo(
                 playerActive: true, botActive: true, autonomous: true, temporaryGroupHelper: false,
+                botRealm: 1, interior: false, playerRegion: (ushort)1, botRegion: (ushort)1,
+                playerZone: 0, botZone: 0), Is.True, "zone 0 is Camelot Hills, not a missing zone");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleTo(
+                playerActive: true, botActive: true, autonomous: true, temporaryGroupHelper: false,
+                botRealm: 1, interior: false, playerRegion: (ushort)1, botRegion: (ushort)1,
+                playerZone: null, botZone: null), Is.False, "two missing zones are not the same zone");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleTo(
+                playerActive: true, botActive: true, autonomous: true, temporaryGroupHelper: false,
                 botRealm: 2, interior: false, playerRegion: (ushort)100, botRegion: (ushort)100,
                 playerZone: 101, botZone: 102), Is.False, "outdoors requires the same zone");
             Assert.That(AutonomousBotMapMarkers.IsVisibleTo(
