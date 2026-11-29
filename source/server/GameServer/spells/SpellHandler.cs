@@ -442,6 +442,11 @@ namespace DOL.GS.Spells
 				}
 			}
 
+			// Owner 2026-11-29: a group-wide Realm buff without a target is cast on the caster.
+			// The group expansion in StartSpell then applies it to the party.
+			if (Target == null && RealmBuffDefaultsToCaster)
+				Target = Caster;
+
 			// Initial LoS state.
 			if (playerCaster != null)
 			{
@@ -466,6 +471,10 @@ namespace DOL.GS.Spells
 				if (npcOwner != Target)
 					npcOwner.TurnTo(Target);
 			}
+
+			// Owner 2026-11-29: the no-target default is the caster; it is always in view.
+			if (Target == Caster && RealmBuffDefaultsToCaster)
+				HasLos = true;
 
 			if (m_spell.IsPulsing && m_spell.Frequency > 0)
 			{
@@ -848,6 +857,16 @@ namespace DOL.GS.Spells
 			}
 			else
 				verbose = false;
+
+			// Owner 2026-11-29: no target on a group-wide Realm buff means the caster, not a
+			// missed target. This is the same set StartSpell expands to the group.
+			if (target == null && Target == null && RealmBuffDefaultsToCaster)
+			{
+				target = Caster;
+				Target = Caster;
+			}
+			if (target == Caster && RealmBuffDefaultsToCaster)
+				HasLos = true;
 
 			if (IsSummoningSpell && Caster.CurrentRegion.IsCapitalCity &&
 				!AutonomousPetSupport.CanSummonInCapital(Caster))
@@ -1998,6 +2017,15 @@ namespace DOL.GS.Spells
 		public static bool RealmBuffReachesTheGroup(bool targetIsCaster, bool targetIsPetOwner, bool targetIsInCasterGroup) =>
 			targetIsCaster || targetIsPetOwner || targetIsInCasterGroup;
 
+		/// <summary>
+		/// Owner 2026-11-29: the Realm buffs that fan out to the group can be used without a selected
+		/// target. They default to the caster, and the existing group expansion then reaches the party.
+		/// Concentration, healing and Bomber spells keep their old target requirement.
+		/// </summary>
+		private bool RealmBuffDefaultsToCaster =>
+			Spell != null && Spell.Target is eSpellTarget.REALM && Spell.IsBuff &&
+			!Spell.IsConcentration && !Spell.IsHealing && Spell.SpellType is not eSpellType.Bomber;
+
 		public virtual List<GameLiving> GetGroupAndPets(Spell spell)
 		{
 			List<GameLiving> livingsInRange = GameLoop.GetListForTick<GameLiving>();
@@ -2067,7 +2095,12 @@ namespace DOL.GS.Spells
 			if (Spell.SpellType is not eSpellType.TurretPBAoE && Spell.IsPBAoE)
 				Target = Caster;
 			else if (Target == null)
+			{
 				Target = target;
+				// Owner 2026-11-29: the same no-target default as CheckBeginCast/CheckEndCast.
+				if (Target == null && RealmBuffDefaultsToCaster)
+					Target = Caster;
+			}
 
 			if (Target != null)
 			{
