@@ -182,6 +182,10 @@ namespace DOL.GS
                         _battlegroundGateKeep = central.KeepID;
                         _battlegroundGatePassed = false;
                     }
+                    // Already inside the walls: the broken outer gate is behind the bot. Do not send
+                    // it back there; the lord path or the closed inner gate owns the rest.
+                    if (CompanionKeepChase.IsInside(central, bot))
+                        _battlegroundGatePassed = true;
                     GameKeepDoor gate = central.Doors.Values
                         .Where(door => door.IsAttackableDoor && !door.IsPostern && (!door.IsAlive || door.State == eDoorState.Open))
                         .OrderBy(door => bot.GetDistanceTo(door)).FirstOrDefault();
