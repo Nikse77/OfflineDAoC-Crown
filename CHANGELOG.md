@@ -8,6 +8,8 @@ The newest version is first. The history of the original project, up to its rele
 **Quiet-party top-up in shared support** (owner 2026-11-29)
 - A support healer's quiet-party top-up (members below 99%) was discarded by the shared heal reservation, which only considered targets below 80%; in a frontier event every group has shared support, so the healer stood still with full power and never cast. The reservation now uses the 99% threshold for a top-up and keeps the 80% combat triage unchanged.
 - The top-up also runs while the healer stands at its station in the aggro state when nobody in the party fights, not only in the idle state and the waiting-party hold.
+- Companions: a healer standing in the follow state with a quiet player-led party tops up too, temporary companions and bots invited into the player's group alike; a companion that is resting to recover is left alone.
+- The top-up reservation also includes the healer's own group members, so a player in a shared-support warband is not excluded by the bots-only roster.
 - Each top-up cast is logged as `AUTONOMOUS_PARTY_TOP_UP`.
 
 **A percentage for each battleground** (owner 2026-11-24)

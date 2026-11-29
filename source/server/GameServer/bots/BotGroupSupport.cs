@@ -192,7 +192,12 @@ namespace DOL.GS
             State state = States.GetOrCreateValue(scope);
             int range = bot.castingComponent.CalculateSpellRange(spell);
             var candidates = AutonomousRealmRaid.SupportMembers(bot).Concat(AutonomousRealmRaid.SupportPets(bot, range)).Concat(
-                TemporaryCompanionPetHealing.TriageTargets(bot, range).Cast<GameLiving>()).Distinct().ToArray();
+                TemporaryCompanionPetHealing.TriageTargets(bot, range).Cast<GameLiving>());
+            // Owner 2026-11-29: the shared warband roster lists only bots. A top-up must
+            // still reach every member of the healer's own group, a player included.
+            if (topUp && bot.Group != null)
+                candidates = candidates.Concat(bot.Group.GetMembersInTheGroup());
+            var candidateList = candidates.Distinct().ToArray();
             lock (state.Sync)
             {
                 long now = GameLoop.GameLoopTime;
@@ -204,7 +209,7 @@ namespace DOL.GS
                 GameLiving best = null;
                 double bestScore = double.MaxValue;
                 int belowPercent = HealReservationBelowPercent(topUp);
-                foreach (GameLiving target in candidates)
+                foreach (GameLiving target in candidateList)
                 {
                     if (!target.IsAlive || target.CurrentRegionID != bot.CurrentRegionID || !bot.IsWithinRadius(target, range) || target.HealthPercent >= belowPercent) continue;
                     double incoming = state.Heals.Where(p => p.Value.Target == target).Sum(p => Math.Max(0, GameBot.HealAmount(p.Value.Spell, target)));

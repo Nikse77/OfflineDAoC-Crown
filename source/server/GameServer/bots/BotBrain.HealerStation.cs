@@ -150,7 +150,8 @@ namespace DOL.AI.Brain
         /// </summary>
         public bool TopUpQuietParty()
         {
-            if (!UsesStationInFight || !BotPartyRoles.IsSupport(BotBody) || Body.IsMoving || Body.IsCasting ||
+            if (!UsesStationInFight || !BotPartyRoles.IsSupport(BotBody) || BotBody.IsRecoveryResting ||
+                Body.IsMoving || Body.IsCasting ||
                 Body.Group is not Group group || group.GetMembersInTheGroup().Any(member => member.IsAlive && member.InCombat))
                 return false;
             AlreadyCheckedHeals = false;
