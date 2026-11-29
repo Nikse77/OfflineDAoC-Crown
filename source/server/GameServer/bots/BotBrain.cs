@@ -5603,13 +5603,23 @@ namespace DOL.AI.Brain
                 _healReadyAt = GameLoop.GameLoopTime + BotReactionDelay.Next(BotReactionDelay.Heal);
             }
 
-            if (TryResurrectGroupMember())
+            // Owner 2026-11-29: heals first. A living member (or the healer itself) below the heal
+            // threshold is healed before a new resurrection starts. An already-started resurrection
+            // is never cancelled by a heal: only an instant heal may go off during it.
+            bool healFirst = SomeoneNeedsHealing();
+            bool resurrecting = Body.IsCasting &&
+                Body.castingComponent?.SpellHandler?.Spell?.SpellType == eSpellType.Resurrect;
+            if (resurrecting)
+            {
+                // The raise is not cancelled by a heal (owner 2026-11-29); only native damage or
+                // crowd control interrupts it. An instant heal may still go off without stopping it.
+                if (healFirst)
+                    TryInstantHealDuringResurrection();
                 return true;
-            if (TryResurrectSiegeComrade())
+            }
+            if (!healFirst && TryResurrectGroupMember())
                 return true;
-            // A raise outside the party has no group rule keeping it; do not replace it with a
-            // heal on this turn (owner 2026-11-28).
-            if (Body.IsCasting && Body.castingComponent?.SpellHandler?.Spell?.SpellType == eSpellType.Resurrect)
+            if (!healFirst && TryResurrectSiegeComrade())
                 return true;
 
             if (!HasHealOrMezzCure(Body.CanCastHealSpells, BotBody.CureMezz != null)) return false;

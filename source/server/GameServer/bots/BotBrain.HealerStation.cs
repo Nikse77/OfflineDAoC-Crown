@@ -31,8 +31,38 @@ namespace DOL.AI.Brain
 
         /// <summary>A group member in heal reach that CheckHeals would heal now (below 65%, or 80% for a healing class).</summary>
         private bool SomeoneNeedsHealing() =>
+            Body.HealthPercent < (IsHealer ? 80 : 65) ||
             Body.Group?.GetMembersInTheGroup().Any(member => member.IsAlive && InSupportReach(member) &&
                 member.HealthPercent < (IsHealer ? 80 : 65)) == true;
+
+        /// <summary>
+        /// Owner 2026-11-29: a heal never cancels a resurrection already in progress. Only an instant
+        /// heal may go off during the cast, because it does not stop the spell; a cast-time heal waits.
+        /// </summary>
+        private bool TryInstantHealDuringResurrection()
+        {
+            Spell instant = CheckHealSpell(BotBody.HealInstant) ? BotBody.HealInstant :
+                CheckHealSpell(BotBody.HealInstantGroup) ? BotBody.HealInstantGroup : null;
+            if (instant == null) return false;
+            int range = BotBody.castingComponent.CalculateSpellRange(instant);
+            int threshold = IsHealer ? 80 : 65;
+            GameLiving target = null;
+            void Consider(GameLiving member)
+            {
+                if (member?.IsAlive == true && InSupportReach(member) && member.HealthPercent < threshold &&
+                    Body.IsWithinRadius(member, range) && PrefersHealTarget(member, target))
+                    target = member;
+            }
+            Consider(Body);
+            if (Body.Group is Group group)
+                foreach (GameLiving member in group.GetMembersInTheGroup()) Consider(member);
+            if (target == null) return false;
+            GameObject previous = Body.TargetObject;
+            Body.TargetObject = target;
+            bool started = Body.CastSpell(instant, m_mobSpellLine, false);
+            Body.TargetObject = previous;
+            return started;
+        }
 
         /// <summary>The enemy that hit this healer in the last seconds and is within its melee reach, or null.</summary>
         private GameLiving MeleeAttackerOfSupport() =>
