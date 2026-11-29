@@ -37,20 +37,20 @@ public class UT_SpellFamilies
         var earth = new SpellLine("Path of Earth", "Path of Earth", 86, "Earth Magic", false);
         var pairs = new List<(SpellLine, Spell)>
         {
-            (earth, Spell(1001, "Amethyst Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
-            (earth, Spell(1002, "Amethyst Shield (Enhanced)", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
-            (earth, Spell(1003, "Ruby Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1)),
-            (earth, Spell(1004, "Diamond Shield", eSpellType.SpecArmorFactorBuff, eSpellTarget.Self, 1, 1)),
-            (earth, Spell(1011, "Minor Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1012, "Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1013, "Greater Earthen Power", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1021, "Minor Earthen Burst", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1022, "Great Earthen Burst", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1031, "Earthen Fury", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1032, "Greater Earthen Fury", eSpellType.DamageAdd, eSpellTarget.Realm, 11, 40, 14)),
-            (earth, Spell(1041, "Earthen Rage", eSpellType.DamageAdd, eSpellTarget.Group, 11, 40, 14)),
-            (earth, Spell(1051, "Buffer of Earth", eSpellType.ArmorAbsorptionBuff, eSpellTarget.Self, 21, 8)),
-            (earth, Spell(1052, "Buffer of Stone", eSpellType.ArmorAbsorptionBuff, eSpellTarget.Self, 21, 8)),
+            (earth, Spell(1001, "Amethyst Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.SELF, 1, 1)),
+            (earth, Spell(1002, "Amethyst Shield (Enhanced)", eSpellType.BaseArmorFactorBuff, eSpellTarget.SELF, 1, 1)),
+            (earth, Spell(1003, "Ruby Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.SELF, 1, 1)),
+            (earth, Spell(1004, "Diamond Shield", eSpellType.SpecArmorFactorBuff, eSpellTarget.SELF, 1, 1)),
+            (earth, Spell(1011, "Minor Earthen Power", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1012, "Earthen Power", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1013, "Greater Earthen Power", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1021, "Minor Earthen Burst", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1022, "Great Earthen Burst", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1031, "Earthen Fury", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1032, "Greater Earthen Fury", eSpellType.DamageAdd, eSpellTarget.REALM, 11, 40, 14)),
+            (earth, Spell(1041, "Earthen Rage", eSpellType.DamageAdd, eSpellTarget.GROUP, 11, 40, 14)),
+            (earth, Spell(1051, "Buffer of Earth", eSpellType.ArmorAbsorptionBuff, eSpellTarget.SELF, 21, 8)),
+            (earth, Spell(1052, "Buffer of Stone", eSpellType.ArmorAbsorptionBuff, eSpellTarget.SELF, 21, 8)),
         };
 
         var families = SpellFamilyTable.Build(pairs);
@@ -77,8 +77,8 @@ public class UT_SpellFamilies
     {
         var earth = new SpellLine("Path of Earth", "Path of Earth", 86, "Earth Magic", false);
         var other = new SpellLine("Other Earth", "Other Earth", 87, "Earth Magic", false);
-        var a = Spell(2001, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1);
-        var b = Spell(2002, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.Self, 1, 1);
+        var a = Spell(2001, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.SELF, 1, 1);
+        var b = Spell(2002, "Diamond Shield", eSpellType.BaseArmorFactorBuff, eSpellTarget.SELF, 1, 1);
         var families = SpellFamilyTable.Build(new[] { (earth, a), (other, b) });
         Assert.That(families[0].FamilyId, Is.Not.EqualTo(families[1].FamilyId));
     }

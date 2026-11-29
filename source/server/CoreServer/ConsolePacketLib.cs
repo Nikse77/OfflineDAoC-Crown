@@ -205,6 +205,7 @@ namespace DOL.GameServerConsole
 		public void SendControlledHorse(GamePlayer player, bool flag) { }
 		public void CheckLengthHybridSkillsPacket(ref GSTCPPacketOut pak, ref int maxSkills, ref int first) { }
 		public void SendNonHybridSpellLines() { }
+		public void SendSpellFamilies() { }
 		public void SendCrash(string str) { }
 		public void SendRvRGuildBanner(GamePlayer player, bool show) { }
 		public void SendPlayerFreeLevelUpdate() { }
