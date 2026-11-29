@@ -9,20 +9,37 @@ using DOL.Logging;
 namespace DOL.GS;
 
 /// <summary>
-/// Publishes persistent friendly autonomous bots through the client's scalable
-/// map-marker channel. It never alters group membership and never reveals an
-/// opposing-realm bot, including in the frontiers.
+/// Publishes persistent autonomous bots through the client's scalable map-marker
+/// channel, in the player's own zone or interior region, for every realm. The
+/// marker ID carries the bot's realm in its high nibble (0x9 Albion, 0xA Midgard,
+/// 0xB Hibernia) so a patched client can colour it; an unpatched client shows the
+/// usual yellow dot. It never alters group membership.
 /// </summary>
 public static class AutonomousBotMapMarkers
 {
     private const uint BotMarkerNamespace = 0x80000000;
+    private const int BotRealmShift = 28;
+    private const uint BotDatabaseIdMask = 0x0FFFFFFF;
+    private const long BotDatabaseIdLimit = 0x10000000L;
     private const int PollMilliseconds = 4000;
     private const int MinimumMovementBeforeUpdate = 192;
     private const int InteriorRefreshMilliseconds = 12000;
+
+    /// <summary>Send allied autonomous bots beyond the player and the player's group.</summary>
+    [ServerProperties.ServerProperty("autonomous", "bot_map_allied",
+        "Send allied autonomous bots on the minimap and realm map, beyond the player and the player's group.", true)]
+    public static bool SendAlliedBots = true;
+
+    /// <summary>Send enemy autonomous bots; the marker ID carries their realm.</summary>
+    [ServerProperties.ServerProperty("autonomous", "bot_map_enemy",
+        "Send enemy autonomous bots on the minimap and realm map. Their marker ID carries the bot's realm.", false)]
+    public static bool SendEnemyBots;
+
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousBotMapMarkers));
     private static readonly ConcurrentDictionary<GamePlayer, Dictionary<uint, MarkerState>> VisibleByPlayer = new();
     private static Timer _timer;
     private static int _polling;
+    private static bool _databaseIdsChecked;
 
     private readonly record struct MarkerState(ushort Region, int X, int Y, int Z, long SentAtTick);
 
@@ -56,6 +73,7 @@ public static class AutonomousBotMapMarkers
     [GameServerStartedEvent]
     public static void OnServerStarted(DOLEvent e, object sender, EventArgs args)
     {
+        _databaseIdsChecked = false;
         _timer?.Dispose();
         _timer = new Timer(Poll, null, PollMilliseconds, PollMilliseconds);
     }
@@ -65,15 +83,44 @@ public static class AutonomousBotMapMarkers
     {
         _timer?.Dispose();
         _timer = null;
+        _databaseIdsChecked = false;
         VisibleByPlayer.Clear();
     }
 
-    internal static bool IsVisibleTo(GamePlayer player, GameBot bot)
+    internal static bool IsVisibleTo(GamePlayer player, GameBot bot) =>
+        player != null && bot != null &&
+        IsVisibleTo(
+            player.ObjectState == GameObject.eObjectState.Active,
+            bot.ObjectState == GameObject.eObjectState.Active,
+            bot.IsAutonomousWorldBot,
+            bot.IsTemporaryGroupHelper,
+            (int)bot.Realm,
+            IsInteriorMap(player),
+            player.CurrentRegionID,
+            bot.CurrentRegionID,
+            player.CurrentZone?.ID ?? 0,
+            bot.CurrentZone?.ID ?? 0);
+
+    /// <summary>
+    /// The pure visibility rule: both actors active, a persistent autonomous bot
+    /// (never a temporary group helper) of Albion, Midgard or Hibernia, in the same
+    /// zone outdoors or the same interior region. The player's realm is not part of
+    /// the rule: hostile dots are filtered by the two send settings.
+    /// </summary>
+    public static bool IsVisibleTo(
+        bool playerActive,
+        bool botActive,
+        bool autonomous,
+        bool temporaryGroupHelper,
+        int botRealm,
+        bool interior,
+        ushort playerRegion,
+        ushort botRegion,
+        int playerZone,
+        int botZone)
     {
-        if (player?.ObjectState != GameObject.eObjectState.Active ||
-            bot?.ObjectState != GameObject.eObjectState.Active ||
-            !bot.IsAutonomousWorldBot || bot.IsTemporaryGroupHelper ||
-            player.Realm != bot.Realm)
+        if (!playerActive || !botActive || !autonomous || temporaryGroupHelper ||
+            botRealm is < 1 or > 3)
         {
             return false;
         }
@@ -81,11 +128,9 @@ public static class AutonomousBotMapMarkers
         // Capital and dungeon regions can expose different/null Zone objects
         // at room boundaries even though both actors are on the same interior
         // map. Outdoors retain the intentionally narrow same-zone visibility.
-        if (IsInteriorMap(player))
-            return player.CurrentRegionID == bot.CurrentRegionID;
-
-        return player.CurrentZone != null && bot.CurrentZone != null &&
-               player.CurrentZone.ID == bot.CurrentZone.ID;
+        return interior
+            ? playerRegion == botRegion
+            : playerZone > 0 && playerZone == botZone;
     }
 
     private static bool IsInteriorMap(GameLiving living) =>
@@ -96,8 +141,41 @@ public static class AutonomousBotMapMarkers
     public static bool ShouldRefreshStationaryInterior(bool interior, long elapsedMilliseconds) =>
         interior && elapsedMilliseconds >= InteriorRefreshMilliseconds;
 
-    private static uint MarkerId(GameBot bot) =>
-        BotMarkerNamespace | ((uint)bot.DatabaseID & 0x7FFFFFFF);
+    /// <summary>
+    /// The marker ID of every autonomous bot: bit 31 (the client's .botmap channel)
+    /// plus the bot's realm in the high nibble (0x9 Albion, 0xA Midgard, 0xB Hibernia)
+    /// plus the low 28 bits of DatabaseID.
+    /// </summary>
+    public static uint MarkerId(int botRealm, long databaseId)
+    {
+        if (botRealm is < 1 or > 3)
+            throw new ArgumentOutOfRangeException(nameof(botRealm), "Only Albion, Midgard and Hibernia have map markers.");
+
+        return BotMarkerNamespace | ((uint)botRealm << BotRealmShift) | ((uint)databaseId & BotDatabaseIdMask);
+    }
+
+    private static uint MarkerId(GameBot bot) => MarkerId((int)bot.Realm, bot.DatabaseID);
+
+    /// <summary>Allied and enemy dots are controlled separately; the default is allies on, enemies off.</summary>
+    public static bool ShouldSendMarkers(int playerRealm, int botRealm, bool alliedBots, bool enemyBots) =>
+        botRealm == playerRealm ? alliedBots : enemyBots;
+
+    private static bool HasUsableDatabaseId(GameBot bot) =>
+        bot.DatabaseID >= 0 && bot.DatabaseID < BotDatabaseIdLimit;
+
+    private static void CheckDatabaseIds(GameBot[] bots)
+    {
+        if (_databaseIdsChecked || bots.Length == 0)
+            return;
+
+        _databaseIdsChecked = true;
+        GameBot[] overflow = bots.Where(bot => !HasUsableDatabaseId(bot)).ToArray();
+        if (overflow.Length == 0)
+            return;
+
+        Log.Error($"AUTONOMOUS_BOT_MAP_MARKER_ID_OVERFLOW count={overflow.Length} " +
+                  $"maxDatabaseId={overflow.Max(bot => bot.DatabaseID)} limit={BotDatabaseIdLimit}; those markers are skipped.");
+    }
 
     private static void Poll(object state)
     {
@@ -110,6 +188,7 @@ public static class AutonomousBotMapMarkers
                 .Where(player => player?.ObjectState == GameObject.eObjectState.Active)
                 .ToArray();
             GameBot[] bots = AutonomousBotRegistry.Snapshot();
+            CheckDatabaseIds(bots);
             HashSet<GamePlayer> activePlayers = players.ToHashSet();
 
             foreach (GamePlayer stalePlayer in VisibleByPlayer.Keys.Where(player => !activePlayers.Contains(player)))
@@ -131,8 +210,12 @@ public static class AutonomousBotMapMarkers
     private static void UpdatePlayer(GamePlayer player, GameBot[] bots)
     {
         Dictionary<uint, MarkerState> previous = VisibleByPlayer.GetOrAdd(player, _ => new Dictionary<uint, MarkerState>());
-        GameBot[] visibleBots = bots.Where(bot => IsVisibleTo(player, bot)).ToArray();
-        HashSet<uint> visibleIds = visibleBots.Select(MarkerId).ToHashSet();
+        GameBot[] visibleBots = bots
+            .Where(bot => HasUsableDatabaseId(bot) &&
+                          IsVisibleTo(player, bot) &&
+                          ShouldSendMarkers((int)player.Realm, (int)bot.Realm, SendAlliedBots, SendEnemyBots))
+            .ToArray();
+        HashSet<uint> visibleIds = visibleBots.Select(bot => MarkerId(bot)).ToHashSet();
         Dictionary<uint, MarkerState> current = new(visibleBots.Length);
         long now = GameLoop.GameLoopTime;
         bool interior = IsInteriorMap(player);
