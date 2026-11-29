@@ -42,10 +42,12 @@ namespace DOL.UnitTests
             TestBot bot = Actor<TestBot>();
             bot.RealmLevel = 38;
 
+            SkillLevelCalculator calculator = new();
+
             Assert.Multiple(() =>
             {
-                Assert.That(SkillLevelCalculator.CalcValue(player, eProperty.Skill_Slashing), Is.EqualTo(14));
-                Assert.That(SkillLevelCalculator.CalcValue(bot, eProperty.Skill_Slashing), Is.EqualTo(14));
+                Assert.That(calculator.CalcValue(player, eProperty.Skill_Slashing), Is.EqualTo(14));
+                Assert.That(calculator.CalcValue(bot, eProperty.Skill_Slashing), Is.EqualTo(14));
             });
         }
 
