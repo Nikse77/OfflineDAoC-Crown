@@ -183,6 +183,10 @@ public class UT_FrontierTravelContracts
         int perRealm=relic?24:16;
         try
         {
+            // Owner 2026-11-29: relic keeps are no longer automatic targets; their event mechanics are still
+            // reachable through a forced (player) siege, which is what the relic case exercises.
+            if(relic)
+                Assert.That(AutonomousRvrEventLayer.ForceStart(target,eRealm.Albion,now,out string reason),Is.True,reason);
             for(int i=0;i<perRealm*3;i++)
                 AutonomousRvrEventLayer.ChooseOrJoin(new(id+":"+i,(eRealm)(i/perRealm+1),8,50,2),[target],now,0);
             Assert.That(AutonomousRvrEventLayer.ProtectsParticipantFromInactivity(bot,now),Is.False,"Reservation is not arrival");

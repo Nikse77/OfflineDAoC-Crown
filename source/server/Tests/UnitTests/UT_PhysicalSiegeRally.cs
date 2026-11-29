@@ -17,6 +17,10 @@ public class UT_PhysicalSiegeRally
             eRealm.Hibernia, 200, 300000, 400000, 100, relic, 0, 0, 10, 2);
         var forces = Enumerable.Range(0, groups).Select(i => new AutonomousRvrEventLayer.Force(
             id + ":" + i, eRealm.Albion, 8, 50, 2)).ToArray();
+        // Owner 2026-11-29: relic keeps are no longer automatic targets; their event mechanics are still
+        // reachable through a forced (player) siege, which is what these relic cases exercise.
+        if (relic)
+            Assert.That(AutonomousRvrEventLayer.ForceStart(target, eRealm.Albion, now, out string reason), Is.True, reason);
         foreach (var force in forces)
             Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [target], now, 0)?.TargetId, Is.EqualTo(id));
         return (target, forces);
