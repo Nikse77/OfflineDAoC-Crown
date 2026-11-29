@@ -33,9 +33,9 @@ public static partial class AutonomousRvrEventLayer
     public const long StragglerTimeoutMilliseconds = 8 * 60_000L;
     /// <summary>Owner 2026-11-10: five minutes (it was twelve) before a keep can be the target of another siege.</summary>
     public const long TargetCooldownMilliseconds = 5 * 60_000;
-    /// <summary>Owner 2026-11-10: a realm opens no automatic assault within twenty minutes of another realm's opening, so the three
-    /// realms do not start together.</summary>
-    public const long OpenSpacingMilliseconds = 20 * 60_000;
+    /// <summary>Owner 2026-11-29: a realm opens no automatic assault within ten minutes of another realm's opening, so the three
+    /// realms do not start together (it was twenty).</summary>
+    public const long OpenSpacingMilliseconds = 10 * 60_000;
     private static readonly Dictionary<eRealm, long> OpenedTicks = new();
     private static long _deferredLoggedFor;
     public const int OrdinaryAssaultCap = 40;
@@ -77,7 +77,7 @@ public static partial class AutonomousRvrEventLayer
         public bool PreparationNoticeSent;
         public long CreatedTick;
         /// <summary>Owner 2026-11-01: opened as a conquest of a keep in another realm's frontier, not as a retake; the end of
-        /// the attempt starts the realm's forty-minute gap before it may try another conquest.</summary>
+        /// the attempt starts the realm's 30-60 minute gap before it may try another conquest.</summary>
         public bool Conquest;
         public bool AttackObserved;
         /// <summary>Started by a player or the test harness (ForceStart): joined first, and it takes the army of an
@@ -591,34 +591,36 @@ public static partial class AutonomousRvrEventLayer
             }
 
             bool siegeCapable = MayOpenAssault(force);
-            // Owner 2026-10-31 (step 4 of the RvR plan): no more roll to open a siege. A capable force first retakes a keep of its own
-            // frontier that another realm holds; with all of them held, and after the realm's gap (25 to 45 minutes, drawn at the end of each attempt; a retake waits for it too), it
-            // goes to conquer a keep in one of the other two frontiers (AutonomousRvrCampaign).
+            // Owner 2026-10-31 (step 4 of the RvR plan): a capable force first retakes a normal keep of its own frontier that
+            // another realm holds; with all of them held, and after the realm's 30-60 minute gap (drawn at the end of each attempt;
+            // a retake waits for it too), it goes to conquer a normal keep in one of the other two frontiers
+            // (AutonomousRvrCampaign). Owner 2026-11-29: relic keeps are not conquerable and are never automatic targets.
             LiveObjective assault = null;
             bool conquest = false;
             if (SiegeScheduling && siegeCapable)
             {
-                LiveObjective[] assaultable = objectives.Where(objective => objective.Kind is Intent.AssaultKeep or Intent.AssaultRelicKeep &&
+                LiveObjective[] assaultable = objectives.Where(objective =>
+                    objective.Kind is Intent.AssaultKeep && !objective.IsRelicKeep &&
                     objective.OwningRealm != force.Realm && objective.OwningRealm != eRealm.None && !Events.ContainsKey(objective.Id) &&
-                    !OnCooldown(objective.Id, nowTick) && (!objective.IsRelicKeep || force.MemberCount >= 6) &&
+                    !OnCooldown(objective.Id, nowTick) &&
                     !(Avoided.TryGetValue((force.GroupId, objective.Id), out long avoidedUntil) && avoidedUntil > nowTick)).ToArray();
                 ushort home = AutonomousRvrCampaign.HomeRegion(force.Realm);
-                bool homeLost = objectives.Any(objective => objective.RegionId == home && objective.Kind is Intent.AssaultKeep or Intent.AssaultRelicKeep &&
-                    objective.OwningRealm != force.Realm && objective.OwningRealm != eRealm.None);
+                bool homeLost = objectives.Any(objective => !objective.IsRelicKeep && objective.RegionId == home &&
+                    objective.Kind is Intent.AssaultKeep && objective.OwningRealm != force.Realm && objective.OwningRealm != eRealm.None);
                 assault = AutonomousRvrCampaign.SelectAssault(force.Realm, assaultable, homeLost,
                     AutonomousRvrCampaign.LastConquestTick(force.Realm), nowTick,
-                    region => AutonomousRvrCampaign.EntryKeep(force.Realm, region), Random.Shared, out conquest);
+                    region => AutonomousRvrCampaign.EntryKeep(force.Realm, region), Random.Shared, out conquest,
+                    AutonomousRvrCampaign.LastConquestRegionOf(force.Realm));
             }
             else if (!SiegeScheduling)
             {
-                // Legacy scheduling: an assault is a plan on a keep without a realm-wide rally. The choice is still the
+                // Legacy scheduling: an assault is a plan on a normal keep without a realm-wide rally. The choice is still the
                 // coordinator's and still random among the attackable keeps, so the menu behaves the same with or
                 // without the event system.
                 LiveObjective[] attackable = objectives.Where(objective =>
-                        objective.Kind is Intent.AssaultKeep or Intent.AssaultRelicKeep &&
+                        objective.Kind is Intent.AssaultKeep && !objective.IsRelicKeep &&
                         objective.OwningRealm != force.Realm && objective.OwningRealm != eRealm.None &&
-                        !Events.ContainsKey(objective.Id) && !OnCooldown(objective.Id, nowTick) &&
-                        (!objective.IsRelicKeep || force.MemberCount >= 6)).ToArray();
+                        !Events.ContainsKey(objective.Id) && !OnCooldown(objective.Id, nowTick)).ToArray();
                 if (attackable.Length != 0)
                     assault = attackable[Random.Shared.Next(attackable.Length)];
             }
@@ -1831,7 +1833,10 @@ public static partial class AutonomousRvrEventLayer
         Events.Remove(active.TargetId);
         Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
         // Owner 2026-11-01: the gap of the realm runs from the end of its attempt, whichever way it ended; owner 2026-11-12: any automatic assault counts, a retake too.
-        if (!active.DefenseReaction && !active.Forced) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
+        // Owner 2026-11-29: only a conquest updates the alternation frontier; a retake leaves the next conquest frontier as it was.
+        if (!active.DefenseReaction && !active.Forced)
+            AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick,
+                active.Conquest && !active.Target.IsRelicKeep ? active.Target.RegionId : (ushort?)null);
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_EVENT_ENDED target={active.TargetId} reason=\"{reason}\"");
     }
@@ -2050,7 +2055,9 @@ public static partial class AutonomousRvrEventLayer
             RealmEventRecords.Progress(carrierId, "Battle", "Relic escort / interception", active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum(), 0);
             Events.Remove(keepId);
             Cooldowns[keepId] = nowTick + TargetCooldownMilliseconds;
-            if (!active.DefenseReaction && !active.Forced) AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick);
+            if (!active.DefenseReaction && !active.Forced)
+                AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick,
+                    active.Conquest && !active.Target.IsRelicKeep ? active.Target.RegionId : (ushort?)null);
         }
     }
 

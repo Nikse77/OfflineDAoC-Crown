@@ -123,10 +123,10 @@ namespace DOL.GS.Tests
         }
 
         [Test]
-        public void ARealmOpensNoAssaultWithinTwentyMinutesOfAnotherRealmsOpening()
+        public void ARealmOpensNoAssaultWithinTenMinutesOfAnotherRealmsOpening()
         {
             AutonomousRvrEventLayer.StagedAssault = true;
-            // Owner 2026-11-10: the realms do not start together; the second opening waits twenty minutes after the first.
+            // Owner 2026-11-29: the realms do not start together; the second opening waits ten minutes after the first.
             const long minute = 60_000;
             var objectives = new[] { Keep("keep-home", eRealm.Hibernia, 1), Keep("keep-mid", eRealm.Albion, 100) };
             const long start = 1_000;
@@ -139,9 +139,9 @@ namespace DOL.GS.Tests
 
             Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(albion, objectives, over, 0)?.TargetId, Is.EqualTo("keep-home"));
 
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(tooSoon, objectives, over + 19 * minute, 0)?.Intent,
-                Is.Not.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep), "nineteen minutes after the other realm's opening");
-            var opened = AutonomousRvrEventLayer.ChooseOrJoin(onTime, objectives, over + 20 * minute, 0);
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(tooSoon, objectives, over + 9 * minute, 0)?.Intent,
+                Is.Not.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep), "nine minutes after the other realm's opening");
+            var opened = AutonomousRvrEventLayer.ChooseOrJoin(onTime, objectives, over + 10 * minute, 0);
             Assert.That(opened?.Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.AssaultKeep));
             Assert.That(opened.TargetId, Is.EqualTo("keep-mid"));
         }

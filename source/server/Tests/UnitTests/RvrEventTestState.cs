@@ -21,7 +21,7 @@ internal static class RvrEventTestState
             value.GetType().GetMethod("Clear").Invoke(value, null);
         }
         // The pause after an assault is process-wide too, and any assault ending now starts it.
-        foreach (string name in new[] { "LastConquest", "Gap" })
+        foreach (string name in new[] { "LastConquest", "Gap", "LastConquestRegion" })
         {
             object value = typeof(AutonomousRvrCampaign).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             value.GetType().GetMethod("Clear").Invoke(value, null);
