@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using DOL.GS;
 using DOL.GS.PropertyCalc;
 using NUnit.Framework;
 
@@ -23,5 +25,13 @@ namespace DOL.UnitTests
         [TestCase(5, 2, 25, 9)] [TestCase(0, 0, 0, 0)] [TestCase(11, 0, 43, 15)] [TestCase(0, 3, 19, 4)]
         public void TheSkillLevelAddsItemsBuffsAndRealmRank(int itemBonus, int buffBonus, int realmLevel, int expected) =>
             Assert.That(SkillLevelCalculator.Total(itemBonus, buffBonus, realmLevel), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-11-29: GamePlayer does not implement IGamePlayer; the guard must still accept a real player.</summary>
+        [Test]
+        public void ARealPlayerIsPlayerLike()
+        {
+            GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            Assert.That(SkillLevelCalculator.IsPlayerLike(player), Is.True);
+        }
     }
 }
