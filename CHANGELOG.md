@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Companion healers and combat mode** (owner 2026-11-29)
+- Drawing the sword in combat mode without a target used to count as fighting, so the healer companions held their position with no enemy around. `CompanionHealerCombatHold` now counts `IsAttacking` only when it is aimed at a living hostile target; a real combat action still counts through `InCombatInLast`, and a fighting pet keeps its own check.
+
 **Quiet-party top-up in shared support** (owner 2026-11-29)
 - A support healer's quiet-party top-up (members below 99%) was discarded by the shared heal reservation, which only considered targets below 80%; in a frontier event every group has shared support, so the healer stood still with full power and never cast. The reservation now uses the 99% threshold for a top-up and keeps the 80% combat triage unchanged.
 - The top-up also runs while the healer stands at its station in the aggro state when nobody in the party fights, not only in the idle state and the waiting-party hold.

@@ -130,6 +130,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void CombatModeWithoutATargetDoesNotCountAsFighting()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CompanionHealerCombatHold.CountsAsFighting(true, false, false), Is.False,
+                    "drawing the sword without a target is not a fight");
+                Assert.That(CompanionHealerCombatHold.CountsAsFighting(true, true, false), Is.True,
+                    "attacking a living hostile target is a fight");
+                Assert.That(CompanionHealerCombatHold.CountsAsFighting(false, false, true), Is.True,
+                    "a recent real combat action is a fight");
+                Assert.That(CompanionHealerCombatHold.CountsAsFighting(false, false, false), Is.False);
+            });
+        }
+
+        [Test]
         public void TemporaryCompanionsDoNotChaseIntoAForeignKeep()
         {
             Assert.Multiple(() =>

@@ -51,9 +51,24 @@ namespace DOL.GS
             return string.Join(",", names);
         }
 
+        /// <summary>
+        /// Owner 2026-11-29: entering combat mode without a target (drawing the sword) set
+        /// IsAttacking and held the healer companions with no enemy around. Only an attack
+        /// aimed at a living hostile target counts; a real combat action still counts
+        /// through InCombatInLast, and a pet keeps its own check.
+        /// </summary>
+        public static bool CountsAsFighting(bool isAttacking, bool hasHostileTarget, bool inCombatInLast) =>
+            inCombatInLast || isAttacking && hasHostileTarget;
+
         private static bool Fighting(GameLiving living) =>
-            living.IsAttacking || living.InCombatInLast(CombatGraceMilliseconds) ||
-            living.ControlledBrain?.Body is { IsAlive: true } pet &&
-            (pet.IsAttacking || pet.InCombatInLast(CombatGraceMilliseconds));
+            IsFighting(living) ||
+            living.ControlledBrain?.Body is { IsAlive: true } pet && IsFighting(pet);
+
+        private static bool IsFighting(GameLiving living) =>
+            CountsAsFighting(living.IsAttacking, HasHostileTarget(living), living.InCombatInLast(CombatGraceMilliseconds));
+
+        private static bool HasHostileTarget(GameLiving living) =>
+            living.TargetObject is GameLiving target && target.IsAlive &&
+            GameServer.ServerRules != null && GameServer.ServerRules.IsAllowedToAttack(living, target, true);
     }
 }
