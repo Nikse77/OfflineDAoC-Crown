@@ -161,7 +161,7 @@ public static class AutonomousBotMapMarkers
         botRealm == playerRealm ? alliedBots : enemyBots;
 
     private static bool HasUsableDatabaseId(GameBot bot) =>
-        bot.DatabaseID >= 0 && bot.DatabaseID < BotDatabaseIdLimit;
+        bot != null && bot.DatabaseID >= 0 && bot.DatabaseID < BotDatabaseIdLimit;
 
     private static void CheckDatabaseIds(GameBot[] bots)
     {
@@ -169,7 +169,7 @@ public static class AutonomousBotMapMarkers
             return;
 
         _databaseIdsChecked = true;
-        GameBot[] overflow = bots.Where(bot => !HasUsableDatabaseId(bot)).ToArray();
+        GameBot[] overflow = bots.Where(bot => bot != null && !HasUsableDatabaseId(bot)).ToArray();
         if (overflow.Length == 0)
             return;
 
