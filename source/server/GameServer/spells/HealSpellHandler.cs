@@ -8,6 +8,9 @@ namespace DOL.GS.Spells
     [SpellHandler(eSpellType.Heal)]
     public class HealSpellHandler : SpellHandler
     {
+        /// <summary>True for a real player or a player-like bot, which uses spec-based heal variance.</summary>
+        public static bool UsesPlayerHealVariance(GameLiving caster) => GameLiving.IsPlayerLike(caster);
+
         public override string ShortDescription =>
             Spell.Value > 0 ?
             $"Heals the target for {Spell.Value} hit points." :
@@ -252,7 +255,7 @@ namespace DOL.GS.Spells
                 return;
             }
 
-            if (Caster is GamePlayer)
+            if (UsesPlayerHealVariance(Caster))
             {
                 double lineSpec = Caster.GetModifiedSpecLevel(m_spellLine.Spec);
 
