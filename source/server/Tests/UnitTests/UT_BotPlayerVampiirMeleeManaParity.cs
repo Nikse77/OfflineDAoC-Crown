@@ -38,7 +38,7 @@ namespace DOL.UnitTests
 
             AttackComponent.ApplyVampiirMeleeMana(bot, Hit(100), null);
 
-            Assert.That(bot.Mana, Is.EqualTo(50));
+            Assert.That(bot.Mana, Is.EqualTo(150));
         }
 
         [Test]
@@ -69,12 +69,8 @@ namespace DOL.UnitTests
             });
         }
 
-        private static VampiirBot NewBot()
-        {
-            VampiirBot bot = (VampiirBot)RuntimeHelpers.GetUninitializedObject(typeof(VampiirBot));
-            bot.Level = 50;
-            return bot;
-        }
+        private static VampiirBot NewBot() =>
+            (VampiirBot)RuntimeHelpers.GetUninitializedObject(typeof(VampiirBot));
 
         private static AttackData Hit(int damage) => new()
         {

@@ -35,11 +35,7 @@ namespace DOL.UnitTests
             });
         }
 
-        private static Region NewRegion() => new TestRegion();
-
-        private sealed class TestRegion : Region
-        {
-            public TestRegion() : base(null) { }
-        }
+        private static Region NewRegion() =>
+            (Region)RuntimeHelpers.GetUninitializedObject(typeof(Region));
     }
 }

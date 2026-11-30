@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.GS;
 using NUnit.Framework;
@@ -13,7 +14,7 @@ namespace DOL.UnitTests
         {
             GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
             GameBot bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
-            GameNPC npc = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            GameNPC npc = NewPlainNpc();
 
             Assert.Multiple(() =>
             {
@@ -21,6 +22,14 @@ namespace DOL.UnitTests
                 Assert.That(AttackComponent.DisablesCamouflageOnTarget(bot), Is.True);
                 Assert.That(AttackComponent.DisablesCamouflageOnTarget(npc), Is.False);
             });
+        }
+
+        private static GameNPC NewPlainNpc()
+        {
+            GameNPC npc = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            typeof(GameNPC).GetField("m_brains", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(npc, new System.Collections.ArrayList());
+            return npc;
         }
     }
 }

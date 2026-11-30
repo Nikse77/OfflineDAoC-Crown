@@ -123,7 +123,7 @@ namespace DOL.GS.PropertyCalc
                         speedIncrease,
                         living.InCombat,
                         living.IsStealthed,
-                        living.CurrentRegion.IsRvR || living.CurrentZone.IsRvR))
+                        living.CurrentRegion?.IsRvR == true || living.CurrentZone?.IsRvR == true))
                     speedIncrease *= 1.25;
             }
 
