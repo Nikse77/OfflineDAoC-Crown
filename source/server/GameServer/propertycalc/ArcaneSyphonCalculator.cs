@@ -35,11 +35,8 @@ namespace DOL.GS.PropertyCalc
     {
         public override int CalcValue(GameLiving living, eProperty property)
         {
-            GamePlayer player = living as GamePlayer;
-            if(player == null)
-            {
+            if (!GameLiving.IsPlayerLike(living))
                 return 0;
-            }
 
             return Math.Min(living.ItemBonus[property], 25);
         }
