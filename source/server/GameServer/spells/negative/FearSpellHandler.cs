@@ -8,6 +8,10 @@ namespace DOL.GS.Spells
 	[SpellHandler(eSpellType.Fear)]
 	public class FearSpellHandler : SpellHandler 
 	{
+		/// <summary>True for an ordinary NPC or pet, not for a player or player-like bot.</summary>
+		public static bool CanFear(GameLiving target) =>
+			target is GameNPC && !GameLiving.IsPlayerLike(target);
+
 		/// <summary>
 		/// Dictionary to Keep Track of Fear Brains attached to NPCs
 		/// </summary>
@@ -31,7 +35,7 @@ namespace DOL.GS.Spells
 		public override List<GameLiving> SelectTargets(GameObject castTarget)
 		{
 			List<GameLiving> targets = base.SelectTargets(castTarget);
-			targets.RemoveAll(t => t is not GameNPC);
+			targets.RemoveAll(t => !CanFear(t));
 			return targets;
 		}
 
@@ -40,8 +44,10 @@ namespace DOL.GS.Spells
 		/// </summary>
 		public override void ApplyEffectOnTarget(GameLiving target)
 		{
-			var npcTarget = target as GameNPC;
-			if (npcTarget == null) return;
+			if (!CanFear(target))
+				return;
+
+			var npcTarget = (GameNPC)target;
 			
 			if (npcTarget.Level > Spell.Value)
 			{
