@@ -94,6 +94,13 @@ namespace DOL.GS.Spells
 			base.FinishSpellCast(target);
 		}
 
+		/// <summary>Cancel Bedazzling Aura on any owner, player or player-like bot.</summary>
+		public static void CancelBedazzlingAura(GameLiving owner)
+		{
+			BedazzlingAuraEffect boad = owner.EffectList.GetOfType<BedazzlingAuraEffect>();
+			if (boad != null) boad.Cancel(false);
+		}
+
 		public override void OnEffectStart(GameSpellEffect effect)
 		{
 
@@ -101,8 +108,7 @@ namespace DOL.GS.Spells
 			GamePlayer player = effect.Owner as GamePlayer;
             GameLiving living = effect.Owner as GameLiving;
 
-			BedazzlingAuraEffect boad = player.EffectList.GetOfType<BedazzlingAuraEffect>();
-			if (boad != null) boad.Cancel(false);
+			CancelBedazzlingAura(effect.Owner);
 			
             int value = (int)Spell.Value;
             living.AbilityBonus[eProperty.Resist_Body] += value;
