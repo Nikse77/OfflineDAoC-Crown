@@ -916,74 +916,7 @@ namespace DOL.GS
                                 playerOwner.DisableSkill(SkillBase.GetAbility(Abilities.Camouflage), CamouflageSpecHandler.DISABLE_DURATION);
                         }
 
-                        // Multiple Hit check.
-                        if (ad.AttackResult is eAttackResult.HitStyle)
-                        {
-                            List<GameObject> extraTargets = new();
-                            List<GameObject> listAvailableTargets = new();
-                            DbInventoryItem attackWeapon = owner.ActiveWeapon;
-                            DbInventoryItem leftWeapon = owner.ActiveLeftWeapon;
-
-                            bool IsShieldSwipe = style.ID == 600;
-                            int numTargetsCanHit;
-
-                            // Tribal Assault: Hits 1 extra target.
-                            // Clan's Might: Hits 1 extra target.
-                            // Totemic Wrath: Hits 2 extra target.
-                            // Totemic Sacrifice: Hits 3 extra target.
-                            // Shield Swipe: No cap?
-                            if (IsShieldSwipe)
-                                numTargetsCanHit = 255;
-                            else
-                            {
-                                StyleProcInfo styleProcInfo = style.Procs.Where(x => x.Spell.SpellType is eSpellType.MultiTarget).FirstOrDefault();
-                                numTargetsCanHit = styleProcInfo == null ? 0 : (int) styleProcInfo.Spell.Value;
-                            }
-
-                            if (numTargetsCanHit <= 0)
-                                break;
-
-                            // This implementation of Shield Swipe doesn't affect players.
-                            if (!IsShieldSwipe)
-                            {
-                                foreach (GamePlayer playerInRange in owner.GetPlayersInRadius((ushort) AttackRange))
-                                {
-                                    if (GameServer.ServerRules.IsAllowedToAttack(owner, playerInRange, true))
-                                        listAvailableTargets.Add(playerInRange);
-                                }
-                            }
-
-                            foreach (GameNPC npcInRange in owner.GetNPCsInRadius((ushort) AttackRange))
-                            {
-                                if (GameServer.ServerRules.IsAllowedToAttack(owner, npcInRange, true))
-                                    listAvailableTargets.Add(npcInRange);
-                            }
-
-                            // Remove primary target.
-                            listAvailableTargets.Remove(target);
-
-                            if (numTargetsCanHit >= listAvailableTargets.Count)
-                                extraTargets = listAvailableTargets;
-                            else
-                            {
-                                int index;
-                                GameObject availableTarget;
-
-                                for (int i = numTargetsCanHit; i > 0; i--)
-                                {
-                                    index = Util.Random(listAvailableTargets.Count - 1);
-                                    availableTarget = listAvailableTargets[index];
-                                    listAvailableTargets.SwapRemoveAt(index);
-                                    extraTargets.Add(availableTarget);
-                                }
-                            }
-
-                            foreach (GameObject extraTarget in extraTargets)
-                            {
-                                weaponAction = new WeaponAction(playerOwner, extraTarget, attackWeapon, leftWeapon, effectiveness, AttackSpeed(attackWeapon), null);
-                                weaponAction.Execute();
-                            }
-                        }
+                        ApplyMultipleHitStyle(owner, ad, target, style, owner.ActiveWeapon, owner.ActiveLeftWeapon, effectiveness);
 
                         break;
                     }
@@ -1001,6 +934,7 @@ namespace DOL.GS
                 AttackData ad = LivingMakeAttack(action, target, weapon, style, effectiveness, interval, dualWield);
                 ApplyKeepDamage(owner, ad);
                 ApplyVampiirMeleeMana(owner, ad, target);
+                ApplyMultipleHitStyle(owner, ad, target, style, owner.ActiveWeapon, owner.ActiveLeftWeapon, effectiveness);
                 return ad;
             }
         }
@@ -1492,6 +1426,79 @@ namespace DOL.GS
 
             int percent = VampiirMeleeManaPercent(attacker.Level, ad.Damage, ad.CriticalDamage);
             attacker.Mana += Convert.ToInt32(Math.Ceiling((decimal) (percent * attacker.MaxMana) / 100));
+        }
+
+        /// <summary>Number of extra targets a style can hit: Shield Swipe is uncapped, otherwise the MultiTarget proc value.</summary>
+        public static int MultiTargetCount(Style style)
+        {
+            if (style == null)
+                return 0;
+
+            // Tribal Assault: 1 extra target.
+            // Clan's Might: 1 extra target.
+            // Totemic Wrath: 2 extra targets.
+            // Totemic Sacrifice: 3 extra targets.
+            if (style.ID == 600)
+                return 255;
+
+            StyleProcInfo styleProcInfo = style.Procs.FirstOrDefault(x => x.Spell.SpellType is eSpellType.MultiTarget);
+            return styleProcInfo == null ? 0 : (int) styleProcInfo.Spell.Value;
+        }
+
+        /// <summary>Owner 2026-11-30: multi-target styles hit extra targets for players and gamebots alike.</summary>
+        private void ApplyMultipleHitStyle(GameLiving attacker, AttackData ad, GameObject target, Style style,
+            DbInventoryItem attackWeapon, DbInventoryItem leftWeapon, double effectiveness)
+        {
+            if (ad.AttackResult is not eAttackResult.HitStyle)
+                return;
+
+            int numTargetsCanHit = MultiTargetCount(style);
+
+            if (numTargetsCanHit <= 0)
+                return;
+
+            List<GameObject> listAvailableTargets = new();
+
+            // This implementation of Shield Swipe doesn't affect players.
+            if (style.ID != 600)
+            {
+                foreach (GamePlayer playerInRange in attacker.GetPlayersInRadius((ushort) AttackRange))
+                {
+                    if (GameServer.ServerRules.IsAllowedToAttack(attacker, playerInRange, true))
+                        listAvailableTargets.Add(playerInRange);
+                }
+            }
+
+            foreach (GameNPC npcInRange in attacker.GetNPCsInRadius((ushort) AttackRange))
+            {
+                if (GameServer.ServerRules.IsAllowedToAttack(attacker, npcInRange, true))
+                    listAvailableTargets.Add(npcInRange);
+            }
+
+            listAvailableTargets.Remove(target);
+
+            List<GameObject> extraTargets;
+
+            if (numTargetsCanHit >= listAvailableTargets.Count)
+                extraTargets = listAvailableTargets;
+            else
+            {
+                extraTargets = new List<GameObject>(numTargetsCanHit);
+
+                for (int i = numTargetsCanHit; i > 0; i--)
+                {
+                    int index = Util.Random(listAvailableTargets.Count - 1);
+                    GameObject availableTarget = listAvailableTargets[index];
+                    listAvailableTargets.SwapRemoveAt(index);
+                    extraTargets.Add(availableTarget);
+                }
+            }
+
+            foreach (GameObject extraTarget in extraTargets)
+            {
+                WeaponAction extraAction = new(attacker, extraTarget, attackWeapon, leftWeapon, effectiveness, AttackSpeed(attackWeapon), null);
+                extraAction.Execute();
+            }
         }
 
         /// <summary>True for a player, a player-like bot or the training dummy, which gets the extra armor factor per level.</summary>
