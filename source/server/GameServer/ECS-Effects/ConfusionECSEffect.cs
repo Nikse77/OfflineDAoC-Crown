@@ -7,6 +7,9 @@ namespace DOL.GS
 {
     public class ConfusionECSGameEffect : ECSGameSpellEffect
     {
+        /// <summary>True for a real player or a player-like bot, which is interrupted by confusion.</summary>
+        public static bool UsesPlayerConfusion(GameLiving living) => GameLiving.IsPlayerLike(living);
+
         public ConfusionECSGameEffect(in ECSGameEffectInitParams initParams) : base(initParams)
         {
             // Confusion spells don't have a frequency set in the database.
@@ -23,7 +26,7 @@ namespace DOL.GS
                 return;
             }
 
-            if (Owner is GamePlayer)
+            if (UsesPlayerConfusion(Owner))
             {
                 /*
                  * Q: What does the confusion spell do against players?
