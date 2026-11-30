@@ -41,8 +41,8 @@ namespace DOL.GS.PropertyCalc
             int result = itemBonus + buffBonus; // Primary resists.
             result += (int) ((1 - result * 0.01) * abilityBonus); // Secondary resists.
 
-            // Treat NPC resists from constitution buffs as another layer of resists for now.
-            if (living is GameNPC)
+            // Ordinary NPCs keep the constitution-buff resist layer; players and gamebots do not.
+            if (living is GameNPC && !IsPlayerLike(living))
             {
                 double resistanceFromConstitution = StatCalculator.CalculateBuffContributionToAbsorbOrResist(living, eProperty.Constitution) / 8 * 100;
                 result += (int) ((1 - result * 0.01) * resistanceFromConstitution);
@@ -66,14 +66,12 @@ namespace DOL.GS.PropertyCalc
                 livingToCheck = living;
 
             int buff = living.BaseBuffBonusCategory[property] + living.SpecBuffBonusCategory[property];
-            // A bot-owned servant has the same cap as a player-owned servant.
-            // Do not change ordinary NPC or other bot-class calculations here.
-            bool playerOwnedServant = living is NecromancerPet { Owner: GamePlayer or IGamePlayer };
-            buff = livingToCheck is GameNPC && !playerOwnedServant ? buff : Math.Min(buff, BuffBonusCap);
+            // Players and gamebots share the player cap; ordinary NPCs stay uncapped.
+            buff = IsPlayerLike(livingToCheck) ? Math.Min(buff, BuffBonusCap) : buff;
             int debuff = Math.Abs(living.DebuffCategory[property]) + Math.Abs(living.SpecDebuffCategory[property]);
             buff -= debuff;
 
-            if (buff < 0 && living is GamePlayer)
+            if (buff < 0 && IsPlayerLike(living))
                 buff /= 2;
 
             return buff;
@@ -84,6 +82,7 @@ namespace DOL.GS.PropertyCalc
         /// </summary>
         public override int CalcValueFromItems(GameLiving living, eProperty property)
         {
+            // Players and gamebots receive resistances from their items; ordinary NPCs do not.
             // Necromancer pets receive resistances from their owner's items.
             GameLiving livingToCheck;
 
@@ -92,7 +91,7 @@ namespace DOL.GS.PropertyCalc
             else
                 livingToCheck = living;
 
-            if (livingToCheck is GameNPC && living is not NecromancerPet { Owner: GamePlayer or IGamePlayer })
+            if (!IsPlayerLike(livingToCheck))
                 return 0;
 
             int itemBonus = livingToCheck.ItemBonus[property];
@@ -115,6 +114,9 @@ namespace DOL.GS.PropertyCalc
 
             return Math.Min(living.ItemBonus[eProperty.ResCapBonus_First - eProperty.Resist_First + property], 5);
         }
+
+        /// <summary>True for a real player or a player-like bot.</summary>
+        public static bool IsPlayerLike(GameLiving living) => living is GamePlayer or IGamePlayer;
 
         /// <summary>
         /// Cap for player cast resist buffs.
