@@ -114,7 +114,7 @@ namespace DOL.GS.PropertyCalc
 
                 double healthPercent = living.Health / (double) living.MaxHealth;
 
-                if (healthPercent < 0.33)
+                if (healthPercent < 0.33 && UsesNpcLowHealthSpeedPenalty(living))
                     speedIncrease *= 0.2 + healthPercent * (0.8 / 0.33); // 33% HP = full speed, 0% HP = 20% speed
             }
 
@@ -125,6 +125,10 @@ namespace DOL.GS.PropertyCalc
                 speedIncrease = Math.Min(speedIncrease, 1.0);
             return (int) Math.Round(maxSpeedBase * speedIncrease);
         }
+
+        /// <summary>True for ordinary NPCs, not for players or player-like gamebots.</summary>
+        public static bool UsesNpcLowHealthSpeedPenalty(GameLiving living) =>
+            living is GameNPC && !GameLiving.IsPlayerLike(living);
 
         /// <summary>
         /// Stealth movement applies to players and gamebots alike; a GM keeps the old exemption.
