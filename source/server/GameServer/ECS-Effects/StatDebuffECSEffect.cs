@@ -5,6 +5,15 @@ namespace DOL.GS
 {
     public class StatDebuffECSEffect : ECSGameSpellEffect
     {
+        /// <summary>True for a real player or player-like bot of the Champion class.</summary>
+        public static bool UsesChampionValor(GameLiving caster) =>
+            caster switch
+            {
+                GamePlayer player => player.CharacterClass is ClassChampion,
+                IGamePlayer bot => bot.CharacterClass is ClassChampion,
+                _ => false,
+            };
+
         private bool _isForcedToSpecDebuff;
 
         public StatDebuffECSEffect(in ECSGameEffectInitParams initParams) : base(initParams) { }
@@ -17,8 +26,7 @@ namespace DOL.GS
                 TryDebuffInterrupt(SpellHandler.Spell, player, SpellHandler.Caster);
 
             // Force Champion's stat debuffs to be applied as spec debuffs (see `StatCalculator`).
-            if (SpellHandler.Caster is GamePlayer playerCaster &&
-                playerCaster.CharacterClass is ClassChampion &&
+            if (UsesChampionValor(SpellHandler.Caster) &&
                 SpellHandler.SpellLine.KeyName is GlobalSpellsLines.Valor &&
                 (EffectHelper.GetPlayerUpdateFromEffect(EffectType) & EffectHelper.PlayerUpdate.Stats) != 0)
             {
