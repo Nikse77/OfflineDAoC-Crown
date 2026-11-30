@@ -116,6 +116,15 @@ namespace DOL.GS.PropertyCalc
 
                 if (healthPercent < 0.33 && UsesNpcLowHealthSpeedPenalty(living))
                     speedIncrease *= 0.2 + healthPercent * (0.8 / 0.33); // 33% HP = full speed, 0% HP = 20% speed
+
+                if (UsesPveOutOfCombatSpeed(
+                        ServerProperties.Properties.ENABLE_PVE_SPEED,
+                        living,
+                        speedIncrease,
+                        living.InCombat,
+                        living.IsStealthed,
+                        living.CurrentRegion.IsRvR || living.CurrentZone.IsRvR))
+                    speedIncrease *= 1.25;
             }
 
             if (AppliesStealthSpeed(living))
@@ -129,6 +138,11 @@ namespace DOL.GS.PropertyCalc
         /// <summary>True for ordinary NPCs, not for players or player-like gamebots.</summary>
         public static bool UsesNpcLowHealthSpeedPenalty(GameLiving living) =>
             living is GameNPC && !GameLiving.IsPlayerLike(living);
+
+        /// <summary>Owner 2026-11-30: the out-of-combat PvE run speed applies to players and player-like bots, never in RvR.</summary>
+        public static bool UsesPveOutOfCombatSpeed(bool enabled, GameLiving living, double speedIncrease,
+            bool inCombat, bool stealthed, bool inRvR) =>
+            enabled && GameLiving.IsPlayerLike(living) && speedIncrease == 1 && !inCombat && !stealthed && !inRvR;
 
         /// <summary>
         /// Stealth movement applies to players and gamebots alike; a GM keeps the old exemption.
