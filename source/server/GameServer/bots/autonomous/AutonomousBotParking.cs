@@ -278,8 +278,8 @@ public static class AutonomousBotParking
 public sealed class OfflineBotParkingRecord : DataObject
 {
     [PrimaryKey(AutoIncrement = true)] public long Id { get; set; }
-    [DataElement(AllowDbNull = false)] public long BotId { get; set; }
-    [DataElement(AllowDbNull = false)] public string Desired { get; set; } = "active";
+    [DataElement(AllowDbNull = false, Unique = true, Index = true)] public long BotId { get; set; }
+    [DataElement(AllowDbNull = false, Index = true)] public string Desired { get; set; } = "active";
     [DataElement(AllowDbNull = true)] public string DesiredUtc { get; set; } = string.Empty;
     [DataElement(AllowDbNull = true)] public string DesiredReason { get; set; } = string.Empty;
     [DataElement(AllowDbNull = false)] public string Effective { get; set; } = "active";
