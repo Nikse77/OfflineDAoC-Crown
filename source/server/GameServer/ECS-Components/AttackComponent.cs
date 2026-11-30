@@ -497,6 +497,14 @@ namespace DOL.GS
 
         private void StartAttack()
         {
+            if (BlocksAttackWhileDisarmed(owner))
+            {
+                if (owner is GamePlayer player)
+                    player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client.Account.Language, "GamePlayer.StartAttack.CantDisarmed"), eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
+
+                return;
+            }
+
             if (owner is GamePlayer player)
             {
                 if (!player.CharacterClass.StartAttack(_startAttackTarget))
@@ -552,12 +560,6 @@ namespace DOL.GS
                 if (player.Steed is GameSiegeRam)
                 {
                     player.Out.SendMessage("You can't attack while using a ram!", eChatType.CT_YouHit,eChatLoc.CL_SystemWindow);
-                    return;
-                }
-
-                if (player.IsDisarmed)
-                {
-                    player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client.Account.Language, "GamePlayer.StartAttack.CantDisarmed"), eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
                     return;
                 }
 
@@ -1430,6 +1432,9 @@ namespace DOL.GS
             int armorResist = SkillBase.GetArmorResist(armor, damageType);
             return 1 - (targetResist + armorResist) * 0.01;
         }
+
+        /// <summary>True while the living is disarmed and cannot start an attack.</summary>
+        public static bool BlocksAttackWhileDisarmed(GameLiving living) => living.IsDisarmed;
 
         /// <summary>True for a player or bot target whose armor Bonus contributes to miss chance.</summary>
         public static bool UsesPlayerArmorBonus(GameLiving target) => GameLiving.IsPlayerLike(target);
