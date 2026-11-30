@@ -1431,6 +1431,12 @@ namespace DOL.GS
             return 1 - (targetResist + armorResist) * 0.01;
         }
 
+        /// <summary>True for a player or bot target whose armor Bonus contributes to miss chance.</summary>
+        public static bool UsesPlayerArmorBonus(GameLiving target) => GameLiving.IsPlayerLike(target);
+
+        /// <summary>True when the armor Bonus is applied flat as in player-vs-player combat.</summary>
+        public static bool UsesFlatPvpArmorBonus(GameLiving attacker, GameLiving target) => GameLiving.IsPvpPair(attacker, target);
+
         public static double CalculateTargetConversionFactor(GameLiving target)
         {
             if (!GameLiving.IsPlayerLike(target))
@@ -2223,7 +2229,7 @@ namespace DOL.GS
             // Weapon and armor bonuses.
             int armorBonus = 0;
 
-            if (ad.Target is GamePlayer playerTarget)
+            if (UsesPlayerArmorBonus(ad.Target))
             {
                 if (ad.Target.Inventory != null)
                 {
@@ -2233,7 +2239,7 @@ namespace DOL.GS
                         armorBonus = armor.Bonus;
                 }
 
-                int bonusCap = GetBonusCapForLevel(playerTarget.Level);
+                int bonusCap = GetBonusCapForLevel(ad.Target.Level);
 
                 if (armorBonus > bonusCap)
                     armorBonus = bonusCap;
@@ -2250,7 +2256,7 @@ namespace DOL.GS
                 armorBonus -= weaponBonus;
             }
 
-            if (ad.Target is GamePlayer && ad.Attacker is GamePlayer)
+            if (UsesFlatPvpArmorBonus(ad.Attacker, ad.Target))
                 missChance += armorBonus;
             else
                 missChance += missChance * armorBonus / 100;
