@@ -13,6 +13,23 @@ namespace DOL.GS.Spells
         public override string ShortDescription => $"Increases {TargetPronoun} {PropertyToString(Property1)} by {Spell.Value}.";
         public override eBuffBonusCategory BonusCategory1 => eBuffBonusCategory.BaseBuff;
 
+        /// <summary>The living whose specialization drives the effect: the owner for a player/bot servant, else the caster.</summary>
+        public static GameLiving SpecCaster(GameLiving caster) =>
+            caster is NecromancerPet { Owner: GamePlayer or IGamePlayer } pet ? pet.Owner : caster;
+
+        /// <summary>True when the caster is a real player or a player-like bot.</summary>
+        public static bool UsesSpecEffectiveness(GameLiving caster) =>
+            SpecCaster(caster) is GamePlayer or IGamePlayer;
+
+        /// <summary>True for a player or bot list caster; ordinary NPCs are not list casters.</summary>
+        public static bool IsListCaster(GameLiving living) =>
+            living switch
+            {
+                GamePlayer player => player.CharacterClass.ClassType is eClassType.ListCaster,
+                IGamePlayer bot => bot.CharacterClass?.ClassType is eClassType.ListCaster,
+                _ => false,
+            };
+
         protected override void SendUpdates(GameLiving target)
         {
             target.UpdateHealthManaEndu();
@@ -21,24 +38,21 @@ namespace DOL.GS.Spells
         protected override double CalculateBuffDebuffEffectiveness()
         {
             double effectiveness;
-            GamePlayer playerCaster = Caster as GamePlayer;
+            GameLiving specCaster = SpecCaster(Caster);
 
             if (SpellLine.KeyName is GlobalSpellsLines.Potions_Effects or GlobalSpellsLines.Item_Effects or GlobalSpellsLines.Combat_Styles_Effect or GlobalSpellsLines.Realm_Spells || Spell.Level <= 0)
                 effectiveness = 1.0;
             else if ((Spell.IsBuff && BuffReceivesSpecBonus) || Spell.IsDebuff)
             {
-                if (Caster is NecromancerPet necromancerPet && necromancerPet.Owner is GamePlayer playerOwner)
-                    playerCaster = playerOwner;
-
-                if (playerCaster != null)
-                    effectiveness = CalculateEffectivenessFromSpec(playerCaster.GetModifiedSpecLevel(m_spellLine.Spec), Spell.Level);
+                if (UsesSpecEffectiveness(specCaster))
+                    effectiveness = CalculateEffectivenessFromSpec(specCaster.GetModifiedSpecLevel(m_spellLine.Spec), Spell.Level);
                 else
                     effectiveness = 1.0; // NPC (necromancer pet excluded).
             }
             else
                 effectiveness = 1.0; // Neither a potion, item, buff, or debuff.
 
-            if (playerCaster != null && playerCaster.UseDetailedCombatLog && effectiveness != 1)
+            if (specCaster is GamePlayer playerCaster && playerCaster.UseDetailedCombatLog && effectiveness != 1)
                 playerCaster.Out.SendMessage($"Effectiveness (spec): {effectiveness:0.##}", eChatType.CT_DamageAdd, eChatLoc.CL_SystemWindow);
 
             return base.CalculateBuffDebuffEffectiveness() * effectiveness;
@@ -135,7 +149,7 @@ namespace DOL.GS.Spells
     public class BaseArmorFactorBuff(GameLiving caster, Spell spell, SpellLine line) : ArmorFactorBuff(caster, spell, line)
     {
         // List caster AF buffs use their delve value as is.
-        public override bool BuffReceivesSpecBonus => Caster is not GamePlayer player || player.CharacterClass.ClassType is not eClassType.ListCaster;
+        public override bool BuffReceivesSpecBonus => !IsListCaster(Caster);
         public override eBuffBonusCategory BonusCategory1 => eBuffBonusCategory.BaseBuff;
     }
 
