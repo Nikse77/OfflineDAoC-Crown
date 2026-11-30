@@ -1,5 +1,6 @@
 # TODO
 
+- [ ] Popolazione automatica dei bot per fasce: target per fascia, creazione/parcheggio automatico, parametri numerici/percentuali, tetti e piano livello 50 invariato.
 - [ ] Gruppo RvR da 7: decidere se i 45 minuti devono valere sulla dimensione finale, non solo sul numero di candidati (l'ottavo può essere inutilizzabile per i limiti di ruolo)
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
 - [ ] Revisione scelta keep da assaltare
