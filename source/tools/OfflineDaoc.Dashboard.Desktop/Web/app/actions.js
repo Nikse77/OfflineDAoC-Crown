@@ -304,8 +304,34 @@ wrapTab('options', async content => {
 });
 
 wrapTab('goals', async content => {
-  const g = await call('/goals');
+  const [g, p] = await Promise.all([call('/goals'), call('/population-settings')]);
   const locked = await serverRuns();
+  const field = (label, node) => [el('dt', null, label), el('dd', null, node)];
+  const number = (value, min, max, step) => el('input', { type: 'number', value, min, max, step: step || 1, class: 'num' });
+  const enabled = el('input', { type: 'checkbox', checked: p.enabled });
+  const target = number(p.targetPerRealm, 0, 1000), cap36 = number(p.cap36To49, 0, 10000),
+    cap50 = number(p.cap50, 0, 10000), total = number(p.totalCap, 0, 1000000),
+    creation = number(p.creationMinutes, 1, 1440), batch = number(p.creationBatch, 1, 80),
+    capCheck = number(p.capMinutes, 1, 60);
+  const autoSave = el('button', { type: 'button', class: 'primary', onclick: async () => {
+    await runNow('Save auto population', 'PUT', '/population-settings', {
+      enabled: enabled.checked, targetPerRealm: Number(target.value), cap36To49: Number(cap36.value),
+      cap50: Number(cap50.value), totalCap: Number(total.value), creationMinutes: Number(creation.value),
+      creationBatch: Number(batch.value), capMinutes: Number(capCheck.value),
+    });
+  } }, 'SAVE AUTO POPULATION');
+  lockFields(locked, enabled, target, cap36, cap50, total, creation, batch, capCheck);
+  autoSave.disabled = locked;
+  const auto = el('div', null,
+    el('h2', null, 'AUTO POPULATION'),
+    el('dl', { class: 'kv' },
+      field('Enabled', enabled), field('Target normal 1–14 / realm', target), field('Cap 36–49 / realm', cap36),
+      field('Cap 50 / realm', cap50), field('Total database cap', total), field('Creation every (min)', creation),
+      field('Creation batch / realm', batch), field('Cap check (min)', capCheck)),
+    el('div', { class: 'toolbar' }, autoSave),
+    el('p', { class: 'note' }, locked ? 'Locked: stop the server to change auto population.'
+      : 'Dashboard-owned; saved only with the server fully stopped. The 1–14 target counts normal bots; the 3% stealth quota is additional.'));
+
   // Every row is one level band: the four battleground bands have a fixed BG count and a PvE split.
   const rows = [
     ['levels1To14', 'Levels 1–14', { rvr: false, battlegrounds: false }],
@@ -319,10 +345,10 @@ wrapTab('goals', async content => {
   const fields = ['soloPve', 'groupPve', 'rvr', 'battlegrounds'];
   const inputs = {};
   const body = rows.map(([key, label, blocked]) => {
-    inputs[key] = fields.map(field => {
-      const input = el('input', { type: 'number', min: 0, max: 100, value: g[key][field], class: 'num' });
+    inputs[key] = fields.map(fieldName => {
+      const input = el('input', { type: 'number', min: 0, max: 100, value: g[key][fieldName], class: 'num' });
       // A goal the band cannot use stays at 0 and cannot be typed into.
-      if (blocked[field] === false) { input.value = 0; input.readOnly = true; }
+      if (blocked[fieldName] === false) { input.value = 0; input.readOnly = true; }
       return input;
     });
     return el('tr', null, el('td', null, label), inputs[key].map(input => el('td', null, input)));
@@ -338,6 +364,8 @@ wrapTab('goals', async content => {
   lockFields(locked, ...Object.values(inputs).flat());
   save.disabled = locked;
   content.replaceChildren(
+    auto,
+    el('h2', { style: 'margin-top:20px' }, 'BOT GOALS'),
     el('div', { class: 'scroll' }, el('table', null, el('thead', null, el('tr', null,
       ['LEVELS', 'SOLO PVE %', 'GROUP PVE %', 'RVR %', 'BG BOTS'].map(h => el('th', null, h)))), el('tbody', null, body))),
     el('div', { class: 'toolbar', style: 'margin-top:10px' }, save),

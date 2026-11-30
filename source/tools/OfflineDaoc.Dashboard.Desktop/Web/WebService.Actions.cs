@@ -136,6 +136,14 @@ internal sealed partial class WebService
             return outcome.Kind == OutcomeKind.Done ? Json(body) : Reply(outcome);
         });
 
+        admin.MapPut("/population-settings", async (HttpContext http) =>
+        {
+            var body = await Body<PopulationSettingsDto>(http.Request);
+            if (body == null) return Problem(StatusCodes.Status400BadRequest, "invalid", "Send the auto population settings.");
+            ActionOutcome outcome = await _actions.SavePopulationSettingsAsync(Address(http), body);
+            return outcome.Kind == OutcomeKind.Done ? Json(body) : Reply(outcome);
+        });
+
         admin.MapPost("/keeps/reset", async (HttpContext http) =>
         {
             var body = await Body<ConfirmRequest>(http.Request);

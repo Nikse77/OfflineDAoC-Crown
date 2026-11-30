@@ -67,6 +67,19 @@ internal static class WebAdmin
         _ => string.Empty,
     };
 
+    /// <summary>Why an auto-population request is refused, or null. The ranges are the dashboard's own.</summary>
+    public static string? ValidatePopulationSettings(PopulationSettingsDto p)
+    {
+        if (p.TargetPerRealm is < 0 or > 1000) return "The 1–14 target must be 0 to 1000.";
+        if (p.Cap36To49 is < 0 or > 10_000) return "The 36–49 cap must be 0 to 10000.";
+        if (p.Cap50 is < 0 or > 10_000) return "The 50 cap must be 0 to 10000.";
+        if (p.TotalCap is < 0 or > 1_000_000) return "The total database cap must be 0 to 1,000,000.";
+        if (p.CreationMinutes is < 1 or > 1440) return "The creation interval must be 1 to 1440 minutes.";
+        if (p.CreationBatch is < 1 or > 80) return "The creation batch must be 1 to 80.";
+        if (p.CapMinutes is < 1 or > 60) return "The cap check must be 1 to 60 minutes.";
+        return null;
+    }
+
     /// <summary>Why an options request is refused, or null. The ranges are the dashboard's own.</summary>
     public static string? ValidateOptions(OptionsDto o)
     {

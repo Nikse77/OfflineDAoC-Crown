@@ -424,17 +424,33 @@ async function renderOptions() {
 }
 
 async function renderGoals() {
-  const g = await call('/goals');
+  const [g, p] = await Promise.all([call('/goals'), call('/population-settings')]);
   const rows = [
     ['Levels 1–14', g.levels1To14], ['Levels 15–19 (Abermenai)', g.levels15To19],
     ['Levels 20–24 (Thidranki)', g.levels20To24], ['Levels 25–29 (Murdaigean)', g.levels25To29],
     ['Levels 30–35 (Caledonia)', g.levels30To35], ['Levels 36–49', g.levels36To49], ['Level 50', g.level50],
   ];
-  return el('div', null, table([
-    { label: 'LEVELS', get: r => r[0] }, { label: 'SOLO PVE %', get: r => r[1].soloPve, sort: r => r[1].soloPve },
-    { label: 'GROUP PVE %', get: r => r[1].groupPve, sort: r => r[1].groupPve }, { label: 'RVR %', get: r => r[1].rvr, sort: r => r[1].rvr },
-    { label: 'BG BOTS', get: r => r[1].battlegrounds, sort: r => r[1].battlegrounds },
-  ], rows), el('p', { class: 'note' }, 'Read only. The percentages and fixed BG counts are changed in the desktop dashboard.'));
+  const autoRows = [
+    ['Enabled', p.enabled ? 'On' : 'Off'],
+    ['Target normal 1–14 / realm', p.targetPerRealm],
+    ['Cap 36–49 / realm', p.cap36To49],
+    ['Cap 50 / realm', p.cap50],
+    ['Total database cap', p.totalCap],
+    ['Creation every (min)', p.creationMinutes],
+    ['Creation batch / realm', p.creationBatch],
+    ['Cap check (min)', p.capMinutes],
+  ];
+  return el('div', null,
+    el('h2', null, 'AUTO POPULATION'),
+    el('dl', { class: 'kv' }, autoRows.flatMap(([key, value]) => [el('dt', null, key), el('dd', null, String(value))])),
+    el('p', { class: 'note' }, 'Read only. Auto population is dashboard-owned and is saved only with the server fully stopped.'),
+    el('h2', { style: 'margin-top:20px' }, 'BOT GOALS'),
+    table([
+      { label: 'LEVELS', get: r => r[0] }, { label: 'SOLO PVE %', get: r => r[1].soloPve, sort: r => r[1].soloPve },
+      { label: 'GROUP PVE %', get: r => r[1].groupPve, sort: r => r[1].groupPve }, { label: 'RVR %', get: r => r[1].rvr, sort: r => r[1].rvr },
+      { label: 'BG BOTS', get: r => r[1].battlegrounds, sort: r => r[1].battlegrounds },
+    ], rows),
+    el('p', { class: 'note' }, 'Read only. The percentages and fixed BG counts are changed in the desktop dashboard.'));
 }
 
 /* ---------- realm exchange ---------- */

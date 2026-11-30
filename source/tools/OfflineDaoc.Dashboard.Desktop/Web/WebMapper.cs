@@ -71,6 +71,10 @@ internal static class WebMapper
     public static RecordDto Record(RealmEventRecord item) => new(item.Id, item.EventId, item.Name, item.Kind, item.Realm,
         OrNull(item.StartedUtc), OrNull(item.EndedUtc), item.Phase, item.Outcome, item.Details, item.Assigned, item.Present);
 
+    public static PopulationSettingsDto AutoPopulation(PopulationSettings settings) => new(settings.Enabled,
+        settings.TargetPerRealm, settings.Cap36To49, settings.Cap50, settings.TotalCap,
+        settings.CreationMinutes, settings.CreationBatch, settings.CapMinutes);
+
     public static OptionsDto Options(DashboardSnapshot snapshot) => new(snapshot.PlayerXpRate, snapshot.BotXpRate, snapshot.MakeMeGm,
         snapshot.RvrAnnouncements, snapshot.PveAnnouncements, snapshot.LoginMinimumLevel, snapshot.LoginMaximumLevel,
         snapshot.StartupRampMinutes, snapshot.PopulationEnabled, snapshot.AutoFace, snapshot.ManaRegenModifier,

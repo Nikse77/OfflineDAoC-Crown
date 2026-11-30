@@ -557,6 +557,15 @@ public partial class MainWindow
         }
     }
 
+    internal void ReloadPopulationSettings()
+    {
+        _populationSettings = PopulationSettings.Load(_install.Database);
+        _populationManager?.UpdateSettings(_populationSettings);
+        SetPopulationSettings(_populationSettings);
+        UpdatePopulationSettingsState();
+        UpdatePopulationSummary();
+    }
+
     private void SetPopulationSettings(PopulationSettings settings)
     {
         _autoEnabled!.IsChecked = settings.Enabled;

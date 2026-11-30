@@ -93,6 +93,27 @@ namespace DOL.UnitTests
             Assert.That(WebAdmin.ValidateOptions(Valid() with { ManaRegenModifier = double.NaN }), Is.Not.Null);
         }
 
+        private static PopulationSettingsDto ValidPopulation() => new(true, 40, 80, 302, 50_000, 30, 8, 5);
+
+        [Test] public void TheDashboardsOwnAutoPopulationIsAccepted() =>
+            Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation()), Is.Null);
+
+        [Test]
+        public void AutoPopulationOutsideTheDashboardsLimitsIsRefused()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { TargetPerRealm = -1 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { TargetPerRealm = 1001 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { Cap36To49 = 10_001 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { Cap50 = -1 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { TotalCap = 1_000_001 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { CreationMinutes = 0 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { CreationBatch = 81 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidatePopulationSettings(ValidPopulation() with { CapMinutes = 61 }), Is.Not.Null);
+            });
+        }
+
         [Test] public void TheKeyIsMadeOnceAndSurvivesASaveAndALoad()
         {
             var settings = new WebSettings { ServiceEnabled = true, ActionsEnabled = true };

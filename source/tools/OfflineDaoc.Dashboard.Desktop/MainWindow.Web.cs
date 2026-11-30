@@ -176,6 +176,9 @@ public partial class MainWindow
 
         public async Task RefreshAsync() => await await window.Dispatcher.InvokeAsync(() => window.RefreshDashboardAsync());
 
+        public async Task PopulationSettingsChangedAsync() =>
+            await window.Dispatcher.InvokeAsync(window.ReloadPopulationSettings);
+
         public double AvailableMemoryGb() => AvailableMemoryBytes() / 1024d / 1024d / 1024d;
 
         public async Task NoteKeepRelicResetAsync(DateTime resetUtc) => await window.Dispatcher.InvokeAsync(() =>

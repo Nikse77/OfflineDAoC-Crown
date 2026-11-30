@@ -271,6 +271,23 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/ActionsOff" }
         "409": { $ref: "#/components/responses/Refused" }
+  /population-settings:
+    get:
+      tags: [Settings]
+      summary: Auto population parameters (dashboard-owned)
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/PopulationSettings" } } } }
+        "503": { description: The settings could not be read, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+    put:
+      tags: [Admin]
+      summary: Save the auto population parameters (only with the server fully stopped)
+      security: [ { adminKey: [] } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/PopulationSettings" } } } }
+      responses:
+        "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/PopulationSettings" } } } }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
   /server/start:
     post:
       tags: [Server]
@@ -831,6 +848,17 @@ components:
         levels1To19: { $ref: "#/components/schemas/GoalWeights" }
         levels20To49: { $ref: "#/components/schemas/GoalWeights" }
         level50: { $ref: "#/components/schemas/GoalWeights" }
+    PopulationSettings:
+      type: object
+      properties:
+        enabled: { type: boolean }
+        targetPerRealm: { type: integer }
+        cap36To49: { type: integer }
+        cap50: { type: integer }
+        totalCap: { type: integer }
+        creationMinutes: { type: integer }
+        creationBatch: { type: integer }
+        capMinutes: { type: integer }
     Job:
       type: object
       properties:

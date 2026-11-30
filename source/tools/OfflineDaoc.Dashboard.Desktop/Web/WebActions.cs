@@ -19,6 +19,8 @@ internal interface IWebWindow
 
     Task RefreshAsync();
 
+    Task PopulationSettingsChangedAsync();
+
     double AvailableMemoryGb();
 
     /// <summary>After a keeps-and-relics reset the window forgets the older world snapshots too.</summary>
@@ -380,6 +382,32 @@ internal sealed class WebActions
             await Task.Run(() => settings.Save(Path.Combine(_install.ServerDirectory, BotGoalSettings.FileName), _server.IsFullyStopped));
             await _window.RefreshAsync();
             return "The bot goals were saved.";
+        });
+
+    public Task<ActionOutcome> SavePopulationSettingsAsync(string address, PopulationSettingsDto p) =>
+        RunNowAsync("population.save", address, () =>
+        {
+            if (WebAdmin.ValidatePopulationSettings(p) is { } why) return ActionOutcome.Invalid(why);
+            return !_server.IsFullyStopped()
+                ? ActionOutcome.Refused("server-running", "The auto population settings are saved only with the server fully stopped.")
+                : null;
+        }, async () =>
+        {
+            var settings = new PopulationSettings
+            {
+                Enabled = p.Enabled,
+                TargetPerRealm = p.TargetPerRealm,
+                Cap36To49 = p.Cap36To49,
+                Cap50 = p.Cap50,
+                TotalCap = p.TotalCap,
+                CreationMinutes = p.CreationMinutes,
+                CreationBatch = p.CreationBatch,
+                CapMinutes = p.CapMinutes,
+            };
+            await Task.Run(() => settings.Save(_install.Database, _server.IsFullyStopped));
+            await _window.PopulationSettingsChangedAsync();
+            await _window.RefreshAsync();
+            return "The auto population settings were saved.";
         });
 
     public Task<(ActionOutcome? Refusal, Job? Job)> ResetKeepsAsync(string address) =>

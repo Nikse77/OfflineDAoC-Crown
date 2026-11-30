@@ -467,6 +467,19 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
+        api.MapGet("/population-settings", () =>
+        {
+            try
+            {
+                return Json(WebMapper.AutoPopulation(PopulationSettings.Load(_install.Database)));
+            }
+            catch (Exception ex) when (ex is SQLiteException or IOException or UnauthorizedAccessException)
+            {
+                return Problem(StatusCodes.Status503ServiceUnavailable, "population-settings-unavailable",
+                    "The auto population settings could not be read.");
+            }
+        });
+
         MapMaps(api);
         MapActions(api);
 

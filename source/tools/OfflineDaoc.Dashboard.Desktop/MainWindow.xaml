@@ -264,7 +264,6 @@
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
@@ -279,8 +278,7 @@
                       Foreground="{StaticResource Gold2}" Margin="12,0,0,0"
                       ToolTip="Show only bots marked as parked, including those waiting for a safe town-idle pause." />
           </StackPanel>
-          <StackPanel Grid.Row="1" x:Name="PopulationAutoHost" Margin="0,0,0,10" />
-          <DataGrid Grid.Row="2" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
+          <DataGrid Grid.Row="1" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
             <DataGrid.ContextMenu>
               <ContextMenu>
                 <MenuItem x:Name="TeleportItem" Header="Teleport to" ToolTipService.ShowOnDisabled="True" />
@@ -811,6 +809,7 @@
             <TextBlock Text="Bot Goals Setting" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Gold2}" />
             <TextBlock Margin="0,10,0,14" TextWrapping="Wrap" Foreground="{StaticResource Fg}"
                        Text="Choose the goal mix for each level bracket. Solo, Group and RvR are percentages and must total 100%; BG BOTS is a fixed count per realm (0 disables the battleground). Applies to autonomous gamebots in all three realms." />
+            <StackPanel x:Name="PopulationAutoHost" Margin="0,0,0,14" />
             <Grid x:Name="GoalsGrid" HorizontalAlignment="Left" Margin="0,0,0,14">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="150" />
