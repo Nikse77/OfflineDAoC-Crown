@@ -32,10 +32,20 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void AChargeWithNoReuseDoesNotWait()
+        public void AChargeWithNoReuseWaitsAtLeastFiveSeconds()
         {
             const long used = 1_000_000;
-            Assert.That(GamePlayer.CanUseChargedItem(used, used, 0), Is.True);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GamePlayer.ChargedItemReuseSeconds(0), Is.EqualTo(5));
+                Assert.That(GamePlayer.ChargedItemReuseSeconds(3), Is.EqualTo(5));
+                Assert.That(GamePlayer.ChargedItemReuseSeconds(5), Is.EqualTo(5));
+                Assert.That(GamePlayer.ChargedItemReuseSeconds(60), Is.EqualTo(60));
+                Assert.That(GamePlayer.CanUseChargedItem(used, used, 0), Is.False, "immediately after use");
+                Assert.That(GamePlayer.CanUseChargedItem(used + 4_999, used, 0), Is.False, "one millisecond early");
+                Assert.That(GamePlayer.CanUseChargedItem(used + 5_000, used, 0), Is.True, "at five seconds");
+            });
         }
     }
 }

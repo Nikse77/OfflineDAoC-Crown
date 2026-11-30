@@ -6958,7 +6958,7 @@ namespace DOL.GS
                             {
                                 string reuseKey = ChargedItemReuseKey(useItem.Id_nb);
                                 long itemDelay = TempProperties.GetProperty<long>(reuseKey);
-                                long itemReuse = (long)useItem.CanUseEvery * 1000;
+                                long itemReuse = (long)ChargedItemReuseSeconds(useItem.CanUseEvery) * 1000;
 
                                 if (itemDelay == 0)
                                     itemDelay = CurrentRegion.Time - itemReuse;
@@ -7323,12 +7323,19 @@ namespace DOL.GS
         /// </summary>
         public static bool ItemKeepsAfterUse(DbInventoryItem item) => item != null && item.MaxCharges < 0;
 
+        /// <summary>The shortest wait a charged item can have, even when its template says zero.</summary>
+        public const int MinimumChargedItemReuseSeconds = 5;
+
         /// <summary>Key of a charged item's own reuse timestamp; another item never shares it.</summary>
         public static string ChargedItemReuseKey(string itemId) => "ITEMREUSEDELAY" + itemId;
 
-        /// <summary>True when a charged item may be used again; a zero reuse means no wait.</summary>
+        /// <summary>The charged item's reuse, with the five-second floor applied.</summary>
+        public static int ChargedItemReuseSeconds(int canUseEvery) =>
+            Math.Max(MinimumChargedItemReuseSeconds, canUseEvery);
+
+        /// <summary>True when a charged item may be used again; the five-second floor always applies.</summary>
         public static bool CanUseChargedItem(long now, long lastUseTick, int reuseSeconds) =>
-            now - lastUseTick >= (long)reuseSeconds * 1000;
+            now - lastUseTick >= (long)ChargedItemReuseSeconds(reuseSeconds) * 1000;
 
         public static bool CanPoisonWeapon(int objectType)
         {
