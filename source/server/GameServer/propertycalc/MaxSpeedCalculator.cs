@@ -64,31 +64,6 @@ namespace DOL.GS.PropertyCalc
                         speedIncrease = 0;
                 }
 
-                if (player.IsStealthed && player.Client.Account.PrivLevel == 1)
-                {
-                    AtlasOF_MasteryOfStealth mos = player.GetAbility<AtlasOF_MasteryOfStealth>();
-                    //GameSpellEffect bloodrage = SpellHandler.FindEffectOnTarget(player, "BloodRage");
-                    //VanishEffect vanish = player.EffectList.GetOfType<VanishEffect>();
-                    double stealthSpec = player.GetModifiedSpecLevel(Specs.Stealth);
-
-                    if (stealthSpec > player.Level)
-                        stealthSpec = player.Level;
-
-                    speedIncrease *= 0.3 + (stealthSpec + 10) * 0.3 / (player.Level + 10);
-
-                    //if (vanish != null)
-                    //    speed *= vanish.SpeedBonus;
-
-                    if (mos != null)
-                        speedIncrease *= 1 + mos.GetAmountForLevel(mos.Level) / 100.0;
-
-                    //if (bloodrage != null)
-                    //    speed *= 1 + (bloodrage.Spell.Value * 0.01); // 25 * 0.01 = 0.25 (a.k 25%) value should be 25.5
-
-                    if (player.effectListComponent.ContainsEffectForEffectType(eEffect.ShadowRun))
-                        speedIncrease *= 2;
-                }
-
                 if (GameRelic.IsPlayerCarryingRelic(player))
                 {
                     if (speedIncrease > 1.0)
@@ -143,9 +118,56 @@ namespace DOL.GS.PropertyCalc
                     speedIncrease *= 0.2 + healthPercent * (0.8 / 0.33); // 33% HP = full speed, 0% HP = 20% speed
             }
 
+            if (AppliesStealthSpeed(living))
+                speedIncrease *= StealthSpeedMultiplier(living);
+
             if (living is GameBot && GameRelic.IsPlayerCarryingRelic(living))
                 speedIncrease = Math.Min(speedIncrease, 1.0);
             return (int) Math.Round(maxSpeedBase * speedIncrease);
+        }
+
+        /// <summary>
+        /// Stealth movement applies to players and gamebots alike; a GM keeps the old exemption.
+        /// </summary>
+        private static bool AppliesStealthSpeed(GameLiving living)
+        {
+            if (!living.IsStealthed)
+                return false;
+
+            return living is not GamePlayer player || player.Client.Account.PrivLevel == 1;
+        }
+
+        /// <summary>
+        /// The stealth movement penalty, including Mastery of Stealth and Shadow Run.
+        /// </summary>
+        private static double StealthSpeedMultiplier(GameLiving living)
+        {
+            // The ability row is loaded as MasteryOfStealthAbility; look it up by key so
+            // the AtlasOF subclass and the base class both grant the bonus.
+            RAPropertyEnhancer mos = living.GetAbility("AtlasOF_MasteryOfStealth") as RAPropertyEnhancer;
+            double mosPercent = mos?.GetAmountForLevel(mos.Level) ?? 0;
+
+            return StealthSpeedMultiplier(living.Level, living.GetModifiedSpecLevel(Specs.Stealth), mosPercent,
+                living.effectListComponent.ContainsEffectForEffectType(eEffect.ShadowRun));
+        }
+
+        /// <summary>
+        /// The pure stealth speed rule, exposed so the tests can pin the player and gamebot result.
+        /// </summary>
+        public static double StealthSpeedMultiplier(int level, double stealthSpec, double mosPercent, bool shadowRun)
+        {
+            if (stealthSpec > level)
+                stealthSpec = level;
+
+            double multiplier = 0.3 + (stealthSpec + 10) * 0.3 / (level + 10);
+
+            if (mosPercent > 0)
+                multiplier *= 1 + mosPercent / 100.0;
+
+            if (shadowRun)
+                multiplier *= 2;
+
+            return multiplier;
         }
     }
 }
