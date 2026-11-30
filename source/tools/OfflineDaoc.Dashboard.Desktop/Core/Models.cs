@@ -78,6 +78,7 @@ internal sealed class BotRow : INotifyPropertyChanged
     public string ParkingEffectiveUtc { get; init; } = string.Empty;
     public string ParkingResumedUtc { get; init; } = string.Empty;
     public string ParkingReason { get; init; } = string.Empty;
+    public bool IsParked => PopulationPlan.IsParked(ParkingDesired);
 
     public long? AssemblyRemainingMilliseconds => IsOnline &&
         GroupPhase is "Leader staging" or "Meeting up"

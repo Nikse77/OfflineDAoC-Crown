@@ -211,6 +211,18 @@ public sealed class UT_PopulationParking
     }
 
     [Test]
+    public void ParkedFlagUsesTheDesiredState()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(PopulationPlan.IsParked("parked"), Is.True);
+            Assert.That(PopulationPlan.IsParked("PARKED"), Is.True);
+            Assert.That(PopulationPlan.IsParked("active"), Is.False);
+            Assert.That(PopulationPlan.IsParked(null), Is.False);
+        });
+    }
+
+    [Test]
     public void DesiredParkedAndRetiredBotsAreNotActive()
     {
         Assert.Multiple(() =>

@@ -275,6 +275,9 @@
             <CheckBox x:Name="OnlineOnlyCheck" Content="ONLINE ONLY" VerticalAlignment="Center" FontWeight="SemiBold"
                       Foreground="{StaticResource Gold2}"
                       ToolTip="Show only online bots in the current realm and search results. Uncheck to show all bots." />
+            <CheckBox x:Name="ParkedOnlyCheck" Content="PARKED ONLY" VerticalAlignment="Center" FontWeight="SemiBold"
+                      Foreground="{StaticResource Gold2}" Margin="12,0,0,0"
+                      ToolTip="Show only bots marked as parked, including those waiting for a safe town-idle pause." />
           </StackPanel>
           <StackPanel Grid.Row="1" x:Name="PopulationAutoHost" Margin="0,0,0,10" />
           <DataGrid Grid.Row="2" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">

@@ -72,6 +72,7 @@ paths:
         - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
         - { name: q, in: query, description: Name, class, zone or activity contains, schema: { type: string } }
         - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
+        - { name: parkedOnly, in: query, description: Only bots marked as parked (including those waiting for a safe pause), schema: { type: boolean, default: false } }
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
         - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [name, realm, race, gender, class, level, zone, task, activity, state, formation, phase] } }
@@ -592,7 +593,7 @@ components:
         level: { type: integer }
         zoneName: { type: string }
         activity: { type: string }
-        state: { type: string, enum: [Online, Offline, Deleting] }
+        state: { type: string, description: "Online, Offline, Parked, Parking…, Resuming… or Deleting…" }
         canDelete: { type: boolean }
         group: { $ref: "#/components/schemas/GroupRef" }
         objective:

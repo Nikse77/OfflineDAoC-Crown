@@ -29,6 +29,7 @@ public partial class MainWindow
         RealmFilter.SelectionChanged += (_, _) => ApplyFilter();
         SearchBox.TextChanged += (_, _) => ApplyFilter();
         OnlineOnlyCheck.Click += (_, _) => ApplyFilter();
+        ParkedOnlyCheck.Click += (_, _) => ApplyFilter();
         DeleteBotButton.Click += async (_, _) => await DeleteSelectedBotAsync();
         BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
 
@@ -89,11 +90,13 @@ public partial class MainWindow
         string realm = RealmFilter.SelectedItem?.ToString() ?? "All realms";
         string search = SearchBox.Text.Trim();
         bool onlineOnly = OnlineOnlyCheck.IsChecked == true;
+        bool parkedOnly = ParkedOnlyCheck.IsChecked == true;
         long? selectedId = SelectedBot()?.BotId;
         string? selectedName = SelectedBot()?.Name;
 
         _shownBots = _bots
             .Where(bot => (!onlineOnly || bot.IsOnline) &&
+                          (!parkedOnly || bot.IsParked) &&
                           (realm == "All realms" || bot.Realm == realm) &&
                           (search.Length == 0 ||
                            $"{bot.Name} {bot.Realm} {bot.RaceName} {bot.Gender} {bot.ClassName} {bot.ZoneName} {bot.Activity}"

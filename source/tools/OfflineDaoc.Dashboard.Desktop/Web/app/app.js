@@ -199,8 +199,8 @@ function activityCell(text) {
 /* ---------- population ---------- */
 
 async function renderPopulation() {
-  const f = filters('population', { realm: '', q: '', onlineOnly: false, page: 1, sort: '', desc: false });
-  const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
+  const f = filters('population', { realm: '', q: '', onlineOnly: false, parkedOnly: false, page: 1, sort: '', desc: false });
+  const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, parkedOnly: f.parkedOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
   const redraw = () => show();
   const search = searchBox('Search name, class, zone, activity', f.q, text => { f.q = text; f.page = 1; redraw(); });
   const columns = [
@@ -219,6 +219,7 @@ async function renderPopulation() {
     el('div', { class: 'toolbar' },
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }),
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
+      el('label', null, el('input', { type: 'checkbox', checked: f.parkedOnly, onchange: e => { f.parkedOnly = e.target.checked; f.page = 1; redraw(); } }), 'Parked only'),
       search),
     table(columns, data.bots, { rowClass: b => realmClass(b.realm), actions: window.botActions, server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; redraw(); } } }),
     pager(data.page, data.pageSize, data.total, p => { f.page = p; redraw(); }));
