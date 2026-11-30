@@ -477,10 +477,17 @@ namespace DOL.GS
 
         public virtual int CalculateMaxMana(int level, int manaStat)
         {
-            if (CharacterClass == null || CharacterClass.ManaStat == eStat.UNDEFINED)
+            if (CharacterClass == null)
                 return 0;
 
-            return Math.Max(5, level * 5 + (manaStat - 50));
+            if (CharacterClass.ManaStat is not eStat.UNDEFINED ||
+                (eCharacterClass) CharacterClass.ID is eCharacterClass.Vampiir)
+                return Math.Max(5, level * 5 + (manaStat - 50));
+
+            if (Champion && ChampionLevel > 0)
+                return 100;
+
+            return 0;
         }
 
         #endregion

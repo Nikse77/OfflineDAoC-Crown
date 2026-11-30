@@ -18,41 +18,77 @@ namespace DOL.GS.PropertyCalc
 
         public override int CalcValue(GameLiving living, eProperty property)
         {
-            // NPC-backed playerbots use the same modified stat and capped
-            // equipment/ability bonuses as human characters, not a bare pool.
-            if (living is not GamePlayer player)
-            {
-                if (living is IGamePlayer bot && bot.CharacterClass?.ManaStat is eStat stat && stat != eStat.UNDEFINED)
-                    return ApplyBonuses(living, bot.CalculateMaxMana(bot.Level, living.GetModified((eProperty)stat)));
-                return 0;
-            }
+            ICharacterClass characterClass;
+            bool champion;
+            int championLevel;
 
-            eStat manaStat;
-
-            if (player.CharacterClass.ManaStat is not eStat.UNDEFINED)
-                manaStat = player.CharacterClass.ManaStat;
-            else
+            switch (living)
             {
-                // Special handling for Vampiirs:
-                /* There is no stat that affects the Vampiir's power pool or the damage done by its power based spells.
-                 * The Vampiir is not a focus based class like, say, an Enchanter.
-                 * The Vampiir is a lot more cut and dried than the typical casting class.
-                 * EDIT, 12/13/04 - I was told today that this answer is not entirely accurate.
-                 * While there is no stat that affects the damage dealt (in the way that intelligence or piety affects how much damage a more traditional caster can do),
-                 * the Vampiir's power pool capacity is intended to be increased as the Vampiir's strength increases.
-                 *
-                 * This means that strength ONLY affects a Vampiir's mana pool
-                 */
-                if ((eCharacterClass) player.CharacterClass.ID is eCharacterClass.Vampiir)
-                    manaStat = eStat.STR;
-                else if (player.Champion && player.ChampionLevel > 0)
-                    return player.CalculateMaxMana(player.Level, 0);
-                else
+                case GamePlayer player:
+                    characterClass = player.CharacterClass;
+                    champion = player.Champion;
+                    championLevel = player.ChampionLevel;
+                    break;
+                case IGamePlayer bot:
+                    characterClass = bot.CharacterClass;
+                    champion = bot.Champion;
+                    championLevel = bot.ChampionLevel;
+                    break;
+                default:
                     return 0;
             }
 
-            int manaBase = player.CalculateMaxMana(player.Level, player.GetModified((eProperty) manaStat));
+            // NPC-backed playerbots use the same modified stat and capped
+            // equipment/ability bonuses as human characters, not a bare pool.
+            if (!TryGetManaRule(characterClass, champion, championLevel, out eStat manaStat, out bool championBaseMana))
+                return 0;
+
+            int manaBase = living switch
+            {
+                GamePlayer player => championBaseMana
+                    ? player.CalculateMaxMana(player.Level, 0)
+                    : player.CalculateMaxMana(player.Level, player.GetModified((eProperty) manaStat)),
+                IGamePlayer bot => championBaseMana
+                    ? bot.CalculateMaxMana(bot.Level, 0)
+                    : bot.CalculateMaxMana(bot.Level, living.GetModified((eProperty) manaStat)),
+                _ => 0,
+            };
+
             return ApplyBonuses(living, manaBase);
+        }
+
+        /// <summary>
+        /// Same mana-pool rule for players and gamebots: the class mana stat, the Vampiir's
+        /// strength (its class has no mana stat), or the flat champion pool.
+        /// </summary>
+        public static bool TryGetManaRule(ICharacterClass characterClass, bool champion, int championLevel,
+            out eStat manaStat, out bool championBaseMana)
+        {
+            manaStat = eStat.UNDEFINED;
+            championBaseMana = false;
+
+            if (characterClass == null)
+                return false;
+
+            if (characterClass.ManaStat is not eStat.UNDEFINED)
+            {
+                manaStat = characterClass.ManaStat;
+                return true;
+            }
+
+            if ((eCharacterClass) characterClass.ID is eCharacterClass.Vampiir)
+            {
+                manaStat = eStat.STR;
+                return true;
+            }
+
+            if (champion && championLevel > 0)
+            {
+                championBaseMana = true;
+                return true;
+            }
+
+            return false;
         }
 
         private static int ApplyBonuses(GameLiving living, int manaBase)
