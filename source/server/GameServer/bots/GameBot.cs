@@ -5299,16 +5299,18 @@ namespace DOL.GS
 
         #region Effectiveness
 
+        private double _effectiveness = 1.0;
+
         public override double Effectiveness
         {
-            get => 1.0;
-            set { }
+            get => _effectiveness;
+            set => _effectiveness = value;
         }
 
         double IGamePlayer.Effectiveness
         {
-            get => Effectiveness;
-            set { }
+            get => _effectiveness;
+            set => _effectiveness = value;
         }
 
         #endregion
