@@ -155,7 +155,7 @@ namespace DOL.GS.RealmAbilities
         public AtlasOF_MasteryOfStealth(DbAbility dba, int level) : base(dba, level) { }
         protected override string ValueUnit { get { return "%"; } }
         public override bool CheckRequirement(GamePlayer player) { return AtlasRAHelpers.GetAugQuiLevel(player) >= 2; }
-        public override int GetAmountForLevel(int level) { return AtlasRAHelpers.GetPropertyEnhancer5AmountForLevel(level); }
+        public override int GetAmountForLevel(int level) { return base.GetAmountForLevel(level); }
         public override int CostForUpgrade(int level) { return AtlasRAHelpers.GetCommonUpgradeCostFor3LevelsRA(level); }
     }
     

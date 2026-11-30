@@ -145,24 +145,24 @@ namespace DOL.GS.PropertyCalc
             // The ability row is loaded as MasteryOfStealthAbility; look it up by key so
             // the AtlasOF subclass and the base class both grant the bonus.
             RAPropertyEnhancer mos = living.GetAbility("AtlasOF_MasteryOfStealth") as RAPropertyEnhancer;
-            double mosPercent = mos?.GetAmountForLevel(mos.Level) ?? 0;
+            double mosPoints = mos?.GetAmountForLevel(mos.Level) ?? 0;
 
-            return StealthSpeedMultiplier(living.Level, living.GetModifiedSpecLevel(Specs.Stealth), mosPercent,
+            return StealthSpeedMultiplier(living.Level, living.GetModifiedSpecLevel(Specs.Stealth), mosPoints,
                 living.effectListComponent.ContainsEffectForEffectType(eEffect.ShadowRun));
         }
 
         /// <summary>
         /// The pure stealth speed rule, exposed so the tests can pin the player and gamebot result.
+        /// The base is 50% at Stealth 0 and 82% at full Stealth; Mastery of Stealth adds
+        /// 6, 12 or 18 percentage points, so level 3 reaches 100% at full Stealth.
         /// </summary>
-        public static double StealthSpeedMultiplier(int level, double stealthSpec, double mosPercent, bool shadowRun)
+        public static double StealthSpeedMultiplier(int level, double stealthSpec, double mosPoints, bool shadowRun)
         {
             if (stealthSpec > level)
                 stealthSpec = level;
 
-            double multiplier = 0.3 + (stealthSpec + 10) * 0.3 / (level + 10);
-
-            if (mosPercent > 0)
-                multiplier *= 1 + mosPercent / 100.0;
+            double multiplier = 0.50 + 0.32 * stealthSpec / level;
+            multiplier += mosPoints / 100.0;
 
             if (shadowRun)
                 multiplier *= 2;

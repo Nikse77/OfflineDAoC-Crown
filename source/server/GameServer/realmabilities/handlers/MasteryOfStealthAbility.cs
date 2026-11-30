@@ -14,9 +14,9 @@ namespace DOL.GS.RealmAbilities
 		{
 			return level switch
 			{
-				1 => 5,
-				2 => 10,
-				3 => 15,
+				1 => 6,
+				2 => 12,
+				3 => 18,
 				_ => 0
 			};
 		}
