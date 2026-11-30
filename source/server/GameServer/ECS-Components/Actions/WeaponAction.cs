@@ -262,7 +262,7 @@ namespace DOL.GS
             if (leftWeapon == null || (eObjectType) leftWeapon.Object_Type is eObjectType.Shield)
                 return false;
 
-            if (attacker is GamePlayer)
+            if (GameLiving.IsPlayerLike(attacker))
             {
                 // The two handed checks shouldn't be necessary.
                 return (eObjectType) mainWeapon.Object_Type is not eObjectType.HandToHand &&
