@@ -27,6 +27,20 @@ namespace DOL.UnitTests
                 buffBonus), Is.EqualTo(expected));
 
         [Test]
+        public void SeeHiddenMatchesThePlayerFormula()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 30, false, false, false, false, 0, true, false), Is.EqualTo(1_620));
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 30, false, false, false, false, 0, true, true), Is.EqualTo(525));
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 30, false, false, true, false, 0, true, false), Is.EqualTo(525));
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 30, false, false, false, false, 100, true, false), Is.EqualTo(1_720));
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 50, false, false, false, false, 0, true, false), Is.EqualTo(900));
+                Assert.That(BotRvrAmbush.HiddenSightRange(50, 0, false, false, false, false, 0, true, false), Is.EqualTo(1_900));
+            });
+        }
+
+        [Test]
         public void UnknownSpecsAreNotNegative()
         {
             Assert.That(BotRvrAmbush.HiddenSightRange(50, -5, false, false, false, false), Is.EqualTo(1_125));

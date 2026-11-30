@@ -53,7 +53,8 @@ namespace DOL.GS
         /// <see cref="HiddenSightMaximumRange"/>.
         /// </summary>
         public static int HiddenSightRange(int viewerLevel, int targetStealthSpec, bool viewerDetectHidden, bool targetDetectHidden,
-            bool targetCamouflage, bool targetVanished, int stealthBuffBonus = 0)
+            bool targetCamouflage, bool targetVanished, int stealthBuffBonus = 0,
+            bool viewerSeeHidden = false, bool targetIsAssassin = false)
         {
             if (targetVanished)
                 return 0;
@@ -62,6 +63,10 @@ namespace DOL.GS
             int range = viewerDetectHidden && !targetDetectHidden && !targetCamouflage
                 ? levelDifference * 50 + 250
                 : levelDifference * 20 + 125;
+
+            if (viewerSeeHidden && !targetIsAssassin && !targetCamouflage)
+                range = System.Math.Max(range, 2700 - 36 * stealth);
+
             range += stealthBuffBonus;
             return System.Math.Min(range, HiddenSightMaximumRange);
         }
@@ -80,7 +85,10 @@ namespace DOL.GS
                 viewer.HasAbility(Abilities.DetectHidden), target.HasAbility(Abilities.DetectHidden),
                 target.effectListComponent.ContainsEffectForEffectType(eEffect.Camouflage),
                 target.effectListComponent.ContainsEffectForEffectType(eEffect.Vanish),
-                viewer is IGamePlayer player ? player.BaseBuffBonusCategory[eProperty.Skill_Stealth] : 0);
+                viewer is IGamePlayer player ? player.BaseBuffBonusCategory[eProperty.Skill_Stealth] : 0,
+                viewer.HasAbilityType(typeof(DOL.GS.RealmAbilities.AtlasOF_SeeHidden)),
+                target is GamePlayer enemyPlayer ? enemyPlayer.CharacterClass.IsAssassin :
+                    target is IGamePlayer enemyBot && enemyBot.CharacterClass?.IsAssassin == true);
             return SeesHidden(true, range, distance, angleDegrees);
         }
 
