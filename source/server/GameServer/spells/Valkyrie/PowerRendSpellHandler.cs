@@ -15,6 +15,16 @@ namespace DOL.GS.spells
 
 		public PowerRendSpellHandler(GameLiving caster, Spell spell, SpellLine line) : base(caster, spell, line) { }
 
+		/// <summary>True for a player or player-like bot, which loses mana to Power Rend.</summary>
+		public static bool UsesPlayerPowerRend(GameLiving target) => GameLiving.IsPlayerLike(target);
+
+		/// <summary>Power removed by Power Rend, capped by the current mana.</summary>
+		public static int PowerRendValue(int maxMana, int currentMana, double spellValue, double variance)
+		{
+			int value = (int) (maxMana * spellValue * variance);
+			return Math.Max(0, Math.Min(value, currentMana));
+		}
+
 				
 		public override void OnDirectEffect(GameLiving target)
 		{
@@ -32,26 +42,22 @@ namespace DOL.GS.spells
 				speedDecreaseEffect.Cancel(false);*/
 
 						
-			bool targetIsGameplayer = target is GamePlayer;
+			bool playerLike = UsesPlayerPowerRend(target);
 			var necroPet = target as NecromancerPet;
 			
-			if (targetIsGameplayer || necroPet != null)
+			if (playerLike || necroPet != null)
 			{
 				int powerRendValue;
 
-				if (targetIsGameplayer)
+				if (playerLike)
 				{
-					powerRendValue = (int)(target.MaxMana * Spell.Value * GetVariance());
-					if (powerRendValue > target.Mana)
-						powerRendValue = target.Mana;
+					powerRendValue = PowerRendValue(target.MaxMana, target.Mana, Spell.Value, GetVariance());
 					target.Mana -= powerRendValue;
 					target.MessageToSelf(string.Format(m_spell.Message2, powerRendValue), eChatType.CT_Spell);
 				}
 				else
 				{
-					powerRendValue = (int)(necroPet.Owner.MaxMana * Spell.Value * GetVariance());
-					if (powerRendValue > necroPet.Owner.Mana)
-						powerRendValue = necroPet.Owner.Mana;
+					powerRendValue = PowerRendValue(necroPet.Owner.MaxMana, necroPet.Owner.Mana, Spell.Value, GetVariance());
 					necroPet.Owner.Mana -= powerRendValue;
 					necroPet.Owner.MessageToSelf(string.Format(m_spell.Message2, powerRendValue), eChatType.CT_Spell);
 				}
