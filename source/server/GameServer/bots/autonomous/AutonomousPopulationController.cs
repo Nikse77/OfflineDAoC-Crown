@@ -23,6 +23,8 @@ namespace DOL.GS;
 public static class AutonomousPopulationController
 {
     public const string TeleportToBotCommandType = "TeleportToBot";
+    public const string ParkCommandType = "Park";
+    public const string ResumeCommandType = "Resume";
     public const int MaximumSpawnEnqueuePerPoll = 16;
     private const float MaximumStartupGroundDelta = 96f;
     private static readonly Logger Log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
@@ -38,6 +40,7 @@ public static class AutonomousPopulationController
     // in run 22's allocation trace); a retired bot's history only gains a pending delete, which the command poll runs.
     private static readonly HashSet<long> OrphanChecked = new();
     private static volatile OfflineWorldBotRecord[] _cachedRoster = Array.Empty<OfflineWorldBotRecord>();
+    private static volatile HashSet<long> _cachedDesiredParked = new();
     private static bool _cachedEnabled;
     private static int _cachedRampMinutes = 15;
     private static int _polling;
@@ -62,6 +65,7 @@ public static class AutonomousPopulationController
             lock (AutonomousBotStatusPersistence.DatabaseWriteLock)
                 GameServer.Database.SaveObject(previouslyOnline.Cast<DataObject>());
         }
+        AutonomousBotParking.ResetOnServerStart();
         RefreshControlPlane(force: true);
         int minimumLevel = AutonomousPopulationProperties.LOGIN_MINIMUM_LEVEL, maximumLevel = AutonomousPopulationProperties.LOGIN_MAXIMUM_LEVEL;
         if (minimumLevel > 1 || maximumLevel > 0)
@@ -107,12 +111,14 @@ public static class AutonomousPopulationController
             }
 
             OfflineWorldBotRecord[] roster = _cachedRoster;
+            HashSet<long> desiredParked = _cachedDesiredParked;
             int minimumLevel = AutonomousPopulationProperties.LOGIN_MINIMUM_LEVEL, maximumLevel = AutonomousPopulationProperties.LOGIN_MAXIMUM_LEVEL;
             // Owner 2026-11-03: only the characters inside the configured level range enter the world; the target is the part of
-            // the roster that may log in, so the population counts as complete once they are all online.
+            // the roster that may log in, so the population counts as complete once they are all online. Desired parked bots
+            // are not part of the eligible population at all.
             int eligible = minimumLevel > 1 || maximumLevel > 0
-                ? roster.Count(record => MayLogin(record.Level, minimumLevel, maximumLevel))
-                : roster.Length;
+                ? roster.Count(record => MayLogin(record.Level, minimumLevel, maximumLevel) && !desiredParked.Contains(record.BotId))
+                : roster.Count(record => !desiredParked.Contains(record.BotId));
             int desired = AutonomousPopulationRamp.DesiredActiveCount(_cachedEnabled, eligible,
                 AutonomousPopulationRamp.ScaledRampMinutes(_cachedRampMinutes, eligible), nowUtc - _startedUtc);
             int missing = desired - AutonomousBotRegistry.Count - PendingSpawns.Count;
@@ -129,6 +135,7 @@ public static class AutonomousPopulationController
 
             List<OfflineWorldBotRecord> available = roster
                 .Where(record => !record.IsOnline && !AutonomousBotRegistry.Contains(record.BotId) && !PendingSpawns.ContainsKey(record.BotId) &&
+                                 !desiredParked.Contains(record.BotId) &&
                                  MayLogin(record.Level, minimumLevel, maximumLevel))
                 .ToList();
 
@@ -195,6 +202,7 @@ public static class AutonomousPopulationController
             if (prepared.Generation != Volatile.Read(ref _loginGeneration) || _timer == null) return;
             OfflineWorldBotRecord record = _cachedRoster.FirstOrDefault(candidate => candidate.BotId == botId);
             if (record == null || record.IsRetired || record.IsOnline || AutonomousBotRegistry.Contains(botId) ||
+                AutonomousBotParking.IsDesiredParked(botId) ||
                 !MayLogin(record.Level, AutonomousPopulationProperties.LOGIN_MINIMUM_LEVEL, AutonomousPopulationProperties.LOGIN_MAXIMUM_LEVEL))
                 return;
 
@@ -270,6 +278,7 @@ public static class AutonomousPopulationController
             record.Activity = "Choosing first live goal";
             record.CurrentGoal = "Waiting for its first assignment of the session";
             record.ObjectiveProgress = "Entered world through staggered login queue";
+            AutonomousBotParking.OnBotEnteredWorld(bot);
             // Owner 2026-11-12: a level-50 bot that has trained nothing goes to its trainer first. Done here, at login, and not only at
             // the one-minute allocation pass: 87 of 660 bots joined a party within 45 seconds and were never sent.
             AutonomousObjectiveAssignments.TryBeginFirstTraining(bot, ignoreAssignment: true);
@@ -386,6 +395,7 @@ public static class AutonomousPopulationController
             .SelectObjects(DB.Column("IsRetired").IsEqualTo(false))
             .OrderBy(record => record.BotId)
             .ToArray();
+        _cachedDesiredParked = AutonomousBotParking.DesiredParked();
         // A gamebot taken off the roster (launcher removal, retirement, test-roster rollback) leaves its guild.
         long[] rosterIds = _cachedRoster.Select(record => record.BotId).ToArray();
         NpcService.Instance.Post<long[]>(ids => AutonomousBotGuilds.Reconcile(ids), rosterIds);
@@ -471,6 +481,14 @@ public static class AutonomousPopulationController
             {
                 DeleteBot(command.BotId);
             }
+            else if (string.Equals(command.CommandType, ParkCommandType, StringComparison.OrdinalIgnoreCase))
+            {
+                AutonomousBotParking.Park(command.BotId);
+            }
+            else if (string.Equals(command.CommandType, ResumeCommandType, StringComparison.OrdinalIgnoreCase))
+            {
+                AutonomousBotParking.Resume(command.BotId);
+            }
             else
             {
                 throw new InvalidOperationException($"Unknown autonomous bot command: {command.CommandType}");
@@ -551,6 +569,7 @@ public static class AutonomousPopulationController
                 throw new InvalidOperationException($"Autonomous character record {botId} still exists after deletion");
         }
 
+        AutonomousBotParking.Forget(botId);
         Log.Warn($"Owner permanently deleted autonomous character {botId} after safe world removal.");
     }
 

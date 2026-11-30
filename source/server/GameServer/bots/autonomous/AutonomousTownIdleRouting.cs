@@ -230,6 +230,7 @@ namespace DOL.GS
             SetStatus(bot, TownIdlePhase, $"Idle in {_townIdleDestination.Town.Name}",
                 $"Town break ends {_townIdleUntilUtc.Value:HH:mm:ss} UTC; original maintenance deadline {deadline:HH:mm:ss} UTC",
                 string.Empty, _townIdleDestination.Town.Name);
+            AutonomousBotParking.SetPausable(bot, true);
         }
 
         private bool FinishTownIdle(GameBot bot, string reason)
@@ -240,6 +241,7 @@ namespace DOL.GS
             bot.StopMovingOnPath();
             bot.StopMoving();
             bot.PersistentRecord.ObjectivePhase = "Between tasks";
+            AutonomousBotParking.SetPausable(bot, false);
             Log.Info($"AUTONOMOUS_TOWN_IDLE_ENDED bot=\"{bot.Name}\" id={bot.DatabaseID} reason=\"{reason}\"");
             return false;
         }

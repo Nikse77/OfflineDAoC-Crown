@@ -3293,6 +3293,7 @@ namespace DOL.GS
             {
                 AutonomousStuckWatchdog.Unregister(this);
                 AutonomousBotRegistry.Unregister(this);
+                AutonomousBotParking.OnBotLeftWorld(this);
                 if (PersistentRecord != null)
                 {
                     PersistentRecord.IsOnline = false;

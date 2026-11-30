@@ -363,6 +363,7 @@ namespace DOL.GS
                     _observedObjectiveAssignmentId = assignmentId;
                     _keepPlanning = null; _keepTravelPoints = null; _keepTravelKey = null;
                     _keepTravelLastPosition = null;
+                    AutonomousBotParking.SetPausable(bot, false);
                     ResetTownIdle();
                     _camp = null;
                     _rvrDestination = null;
