@@ -1134,6 +1134,15 @@ namespace DOL.GS
 		/// <summary>True for real players and player-like gamebots, which resolve offensive weapon procs.</summary>
 		public static bool CanUseWeaponProcs(GameLiving living) => living is GamePlayer or IGamePlayer;
 
+		/// <summary>The armor hit location: players and gamebots use their own calculation; NPCs have none.</summary>
+		public static eArmorSlot CalculateArmorHitLocation(GameLiving target, AttackData ad) =>
+			target switch
+			{
+				GamePlayer player => player.CalculateArmorHitLocation(ad),
+				IGamePlayer bot => bot.CalculateArmorHitLocation(ad),
+				_ => eArmorSlot.NOTSET,
+			};
+
 		/// <summary>The player parry weapon rule: any melee weapon, never a bow or crossbow.</summary>
 		public static bool CanParryWith(DbInventoryItem weapon) =>
 			weapon != null &&

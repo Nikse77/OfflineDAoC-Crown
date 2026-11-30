@@ -221,8 +221,7 @@ namespace DOL.GS.Spells
 					// now calculate the magical part of arrow damage (similar to bolt calculation).  Part 1 Physical, Part 2 Magical
 
 					double damage = m_handler.Spell.Damage / 2; // another half is physical damage
-					if (target is GamePlayer)
-						ad.ArmorHitLocation = ((GamePlayer)target).CalculateArmorHitLocation(ad);
+					ad.ArmorHitLocation = GameLiving.CalculateArmorHitLocation(target, ad);
 
 					DbInventoryItem armor = null;
 					if (target.Inventory != null)

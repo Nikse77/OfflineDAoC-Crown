@@ -1763,8 +1763,7 @@ namespace DOL.GS
             GamePlayer playerTarget = ad.Target as GamePlayer;
 
             // Must be set before calling `GetMissChance`.
-            if (playerTarget != null)
-                ad.ArmorHitLocation = playerTarget.CalculateArmorHitLocation(ad);
+            ad.ArmorHitLocation = GameLiving.CalculateArmorHitLocation(ad.Target, ad);
 
             double missChance = Math.Min(1, GetMissChance(action, ad, lastAttackData, attackerWeapon) * 0.01);
             double fumbleChance = ad.IsMeleeAttack ? Math.Min(1, ad.Attacker.GetModified(eProperty.FumbleChance) * 0.001) : 0;

@@ -577,8 +577,7 @@ namespace DOL.GS.Spells
             {
                 double damage = player.attackComponent.WeaponDamage(weapon, null, effectiveness, out _);
 
-                if (target is GamePlayer)
-                    ad.ArmorHitLocation = ((GamePlayer)target).CalculateArmorHitLocation(ad);
+                ad.ArmorHitLocation = GameLiving.CalculateArmorHitLocation(target, ad);
 
                 DbInventoryItem armor = null;
                 if (target.Inventory != null)
