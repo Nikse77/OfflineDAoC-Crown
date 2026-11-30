@@ -11,6 +11,9 @@ namespace DOL.GS.Spells
 	/// </summary>
 	public class ArrowSpellHandler : SpellHandler
 	{
+		/// <summary>True for a real player or a player-like bot, which can block arrows with a shield.</summary>
+		public static bool UsesPlayerShieldBlock(GameLiving target) => GameLiving.IsPlayerLike(target);
+
 		/// <summary>
 		/// Does this spell break stealth on start?
 		/// </summary>
@@ -158,9 +161,9 @@ namespace DOL.GS.Spells
 
 				bool arrowBlock = false;
 
-				if (target is GamePlayer && !target.IsCrowdControlled && !target.IsSitting && m_handler.Spell.LifeDrainReturn != (int)Archery.eShotType.Critical)
+				if (UsesPlayerShieldBlock(target) && !target.IsCrowdControlled && !target.IsSitting && m_handler.Spell.LifeDrainReturn != (int)Archery.eShotType.Critical)
 				{
-					GamePlayer player = (GamePlayer)target;
+					GameLiving player = target;
 					DbInventoryItem lefthand = player.ActiveLeftWeapon;
 					if (lefthand != null && (player.ActiveWeapon == null || player.ActiveWeapon.Item_Type == Slot.RIGHTHAND || player.ActiveWeapon.Item_Type == Slot.LEFTHAND))
 					{

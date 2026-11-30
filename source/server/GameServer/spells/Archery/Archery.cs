@@ -9,6 +9,9 @@ namespace DOL.GS.Spells
 	[SpellHandler(eSpellType.Archery)]
 	public class Archery : ArrowSpellHandler
 	{
+		/// <summary>True for a real player or a player-like bot, whose bladeturn absorbs arrows.</summary>
+		public static bool UsesPlayerBladeturn(GameLiving target) => GameLiving.IsPlayerLike(target);
+
 		public enum eShotType
 		{
 			Other = 0,
@@ -95,7 +98,6 @@ namespace DOL.GS.Spells
 		public override AttackData CalculateDamageToTarget(GameLiving target)
 		{
 			AttackData ad = base.CalculateDamageToTarget(target);
-			GamePlayer player;
 			//GameSpellEffect bladeturn = FindEffectOnTarget(target, "Bladeturn");
 			ECSGameEffect bladeturn = EffectListService.GetEffectOnTarget(target, eEffect.Bladeturn);
 			if (bladeturn != null)
@@ -104,18 +106,17 @@ namespace DOL.GS.Spells
 				{
 					case (int)eShotType.Critical:
 					{
-						if (target is GamePlayer)
-						{
-							player = target as GamePlayer;
-							player.Out.SendMessage("A shot penetrated your magic barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
-						}
+						if (target is GamePlayer targetPlayer)
+							targetPlayer.Out.SendMessage("A shot penetrated your magic barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+
 						ad.AttackResult = eAttackResult.HitUnstyled;
 						break;
 					}
 					case (int)eShotType.Power:
 					{
-						player = target as GamePlayer;
-						player.Out.SendMessage("A shot penetrated your magic barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+						if (target is GamePlayer targetPlayer)
+							targetPlayer.Out.SendMessage("A shot penetrated your magic barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+
 						ad.AttackResult = eAttackResult.HitUnstyled;
 						bladeturn.End();
 						break;
@@ -123,15 +124,14 @@ namespace DOL.GS.Spells
 					case (int)eShotType.Other:
 					default:
 					{
-						if (Caster is GamePlayer)
+						if (Caster is GamePlayer casterPlayer)
+							casterPlayer.Out.SendMessage("Your strike was absorbed by a magical barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+
+						if (UsesPlayerBladeturn(target))
 						{
-							player = Caster as GamePlayer;
-							player.Out.SendMessage("Your strike was absorbed by a magical barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
-						}
-						if (target is GamePlayer)
-						{
-							player = target as GamePlayer;
-							player.Out.SendMessage("The blow was absorbed by a magical barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+							if (target is GamePlayer targetPlayer)
+								targetPlayer.Out.SendMessage("The blow was absorbed by a magical barrier!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
+
 							ad.AttackResult = eAttackResult.Missed;
 							bladeturn.End();
 						}
