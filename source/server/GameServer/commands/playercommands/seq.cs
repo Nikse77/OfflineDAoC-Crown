@@ -6,8 +6,8 @@ using DOL.GS.PacketHandler;
 namespace DOL.GS.Commands
 {
     [CmdAttribute("&seq", ePrivLevel.Player,
-        "Manage persistent style sequences.",
-        "/seq <1-10> | set <n> <style>,<style> | setid <n> <id>,<id> | list | clear <n> | sync | stop")]
+        "Manage persistent style and spell sequences.",
+        "/seq <1-10> | set <n> <style|spell>,... | setid <n> <id|pId>,... | list | clear <n> | sync | stop")]
     public class SeqCommandHandler : AbstractCommandHandler, ICommandHandler
     {
         public void OnCommand(GameClient client, string[] args)
@@ -63,7 +63,7 @@ namespace DOL.GS.Commands
         {
             if (args.Length < 4)
             {
-                Send(player, "/seq set <1-10> <style>, <style>");
+                Send(player, "/seq set <1-10> <style|spell>, ...");
                 return;
             }
 
@@ -90,7 +90,7 @@ namespace DOL.GS.Commands
         {
             if (args.Length < 4)
             {
-                Send(player, "/seq setid <1-10> <id>,<id>");
+                Send(player, "/seq setid <1-10> <id|pId>, ...");
                 return;
             }
 
@@ -160,10 +160,10 @@ namespace DOL.GS.Commands
 
         private static void ShowHelp(GamePlayer player)
         {
-            Send(player, "Style sequences:");
+            Send(player, "Style and spell sequences:");
             Send(player, "/seq <1-10> - start a sequence against your current target.");
-            Send(player, "/seq set <1-10> <style>, <style> - define by name (max 6).");
-            Send(player, "/seq setid <1-10> <id>,<id> - define by style-list ID (max 6).");
+            Send(player, "/seq set <1-10> <style|spell>, ... - define by name (max 6 steps).");
+            Send(player, "/seq setid <1-10> <id|pId>, ... - define by style ID or p spell ID (max 6 steps).");
             Send(player, "/seq list - list your sequences.");
             Send(player, "/seq clear <1-10> - clear a sequence.");
             Send(player, "/seq sync - resend the @@SEQ line.");

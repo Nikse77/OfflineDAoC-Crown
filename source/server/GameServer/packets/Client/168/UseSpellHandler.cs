@@ -87,7 +87,10 @@ namespace DOL.GS.PacketHandler.Client.v168
             GetSkill(player, spellLineIndex, spellLevel, out Skill sk, out SpellLine sl);
 
             if (sk is Spell spell && sl != null)
+            {
+                player.StyleSequence.StopManualSpell(spell.Name);
                 player.CastSpell(spell, sl);
+            }
             else if (sk is Styles.Style style)
             {
                 player.StyleSequence.StopManualStyle(style.Name);

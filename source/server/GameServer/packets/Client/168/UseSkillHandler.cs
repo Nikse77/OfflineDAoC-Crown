@@ -85,7 +85,10 @@ namespace DOL.GS.PacketHandler.Client.v168
             else if (sk is Spell spell)
             {
                 if (sksib is SpellLine spellLine)
+                {
+                    player.StyleSequence.StopManualSpell(spell.Name);
                     player.CastSpell(spell, spellLine);
+                }
             }
             else if (sk is Style style)
             {

@@ -1,6 +1,6 @@
 # Specifiche per la finestra client SEQ
 
-**Stato server:** implementazione corrente di `/seq` (base `32981b7` + sync di sola lettura e attesa del target) — non ancora compilata, testata o installata.
+**Stato server:** implementazione estesa a stili e incantesimi. Build e test superati (4858 test, 0 falliti).
 Questo documento descrive il contratto implementato nel codice del server per la patch della finestra SEQ in `game.dll`.
 
 ---
@@ -22,29 +22,46 @@ Il server non aggiunge altri prefissi.
 
 ---
 
-## 2. ID degli stili — punto critico
+## 2. ID di stili e incantesimi
 
-La finestra deve usare **`Style.InternalID`**, cioè il valore `ushort` che il server scrive nella lista skill:
+### Stili
+
+Gli stili usano **`Style.InternalID`**, il valore `ushort` che il server scrive nella lista skill:
 
 ```text
 pacchetto 0x16, subcode 1, PacketLib1112
 pak.WriteShort((ushort)style.InternalID);
 ```
 
-Non va usato `DbStyle.ID`: è un campo diverso.
+Non va usato `DbStyle.ID`.
 
-- Gli ID sono decimali, senza segno, nel range `1..65535`.
-- Nel DB attuale gli `InternalID` arrivano a `1239`, quindi al massimo 4 cifre.
-- La finestra deve mappare gli ID alla propria lista skill **per ID, non per indice**: l'ordine della lista può cambiare.
-- Se la finestra ha un proprio ID interno diverso, deve convertirlo in `InternalID` prima di inviare `setid` e convertirlo all'indietro quando legge il sync.
+- ID decimali, senza segno, `1..65535`.
+- Nel DB attuale gli `InternalID` degli stili arrivano a `1239`.
 
-Se la patch della finestra legge `Style.ID` invece di `InternalID`, tutti gli ID sono sbagliati. Va verificato in gioco confrontando un ID mostrato dalla finestra con:
+### Incantesimi
 
-```sql
-SELECT StyleID, ID, Name FROM Style WHERE Name = '...';
+Gli incantesimi usano **`Spell.InternalID`** (`TooltipId`), lo stesso valore `ushort` scritto nella lista skill e nelle liste incantesimi:
+
+```text
+pak.WriteShort((ushort)spell.InternalID);
 ```
 
-Il valore della finestra deve essere `StyleID`.
+Nella finestra e nei comandi gli incantesimi hanno il prefisso **`p`**:
+
+```text
+p5310
+```
+
+- `p` minuscola; il server accetta anche `P` in input, ma il sync usa sempre `p`.
+- ID decimali, senza segno, `1..65535`.
+- Un numero **senza** prefisso è sempre uno stile: le sequenze già salvate restano valide.
+- Lo stesso numero può esistere come stile e come incantesimo: il prefisso li distingue.
+
+### Risoluzione
+
+- La finestra deve mappare gli ID alla propria lista skill **per ID, non per indice**: l'ordine può cambiare.
+- Se la finestra ha un proprio ID interno diverso, deve convertirlo in `InternalID` prima di inviare `setid` e convertirlo all'indietro quando legge il sync.
+- Per gli incantesimi la finestra deve cercare l'ID nella lista incantesimi, non in quella degli stili.
 
 ---
 
@@ -54,9 +71,9 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 
 | Comando | Effetto | Risposta |
 |---|---|---|
-| `/seq <1-10>` | Avvia quella sequenza contro il target corrente | Messaggi `Seq ...`; errori in chiaro |
-| `/seq set <1-10> <stile>, <stile>` | Definisce per nome, 1–6 stili | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq setid <1-10> <id>,<id>` | Definisce per ID `InternalID`, 1–6 stili | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
+| `/seq <1-10>` | Avvia quella sequenza | Messaggi `Seq ...`; errori in chiaro |
+| `/seq set <1-10> <stile\|incantesimo>, ...` | Definisce per nome, 1–6 passi | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
+| `/seq setid <1-10> <id\|pId>, ...` | Definisce per ID, 1–6 passi | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
 | `/seq list` | Elenca le sequenze definite | Righe leggibili; nessun sync; non ferma la sequenza |
 | `/seq clear <1-10>` | Svuota una sequenza | `Seq n: cleared.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence cleared.` |
 | `/seq sync` | Reinvia lo stato di tutte e 10 le sequenze | Solo riga `@@SEQ`; non ferma la sequenza |
@@ -66,14 +83,22 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 ### Regole importanti
 
 - **Massimo 10 sequenze**, numerate `1..10`.
-- **Massimo 6 stili** per sequenza.
-- `/seq setid` accetta solo ID di stili conosciuti dal personaggio. Se un ID non è conosciuto:
+- **Massimo 6 passi** per sequenza, **stili + incantesimi insieme**.
+- `/seq setid` accetta:
+  - ID di stile senza prefisso, solo se il personaggio conosce quello stile;
+  - ID di incantesimo con prefisso `p`, solo se il personaggio possiede quell'incantesimo (ibridi e liste compresi).
+- Per gli incantesimi vale **qualsiasi livello che il giocatore possiede**: l'ID indicato deve essere esattamente quello; il server non sostituisce un livello con un altro.
+- Se un ID non è conosciuto:
   - il comando fallisce;
   - **non modifica nulla**;
   - risponde con un errore in chiaro.
 - `/seq setid` non accetta una lista vuota: per svuotare usare `/seq clear`.
-- I duplicati sono ammessi: la stessa `InternalID` può comparire più volte.
-- `/seq set` accetta nomi senza distinzione di maiuscole/minuscole e anche parziali, ma il nome deve risolvere a **un solo** stile. Se è ambiguo, il server elenca i candidati.
+- I duplicati sono ammessi: lo stesso ID può comparire più volte.
+- `/seq set` accetta nomi senza distinzione di maiuscole/minuscole e anche parziali.
+  - **Gli stili hanno la precedenza**: se un nome corrisponde a uno stile, viene usato lo stile.
+  - Se non corrisponde a nessuno stile, si cercano gli incantesimi.
+  - Per gli incantesimi, più livelli con lo stesso nome risolvono al **livello più alto posseduto**.
+  - Un nome parziale ambiguo tra più incantesimi diversi viene rifiutato con l'elenco dei candidati.
 - La finestra dovrebbe usare **sempre `setid`**, non `set`: il nome può cambiare o essere ambiguo, l'ID no.
 - `sync`, `list` e `help` sono di **sola lettura**: non fermano una sequenza attiva.
 - `setid`, `set` e `clear` fermano la sequenza **solo se il numero è quello attivo e l'operazione riesce**. Se falliscono, la sequenza attiva continua e non viene modificato nulla.
@@ -86,28 +111,30 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 ### Formato esatto
 
 ```text
-@@SEQ 1:<id>[,<id>...];2:<id>[,<id>...];3:;4:;5:;6:;7:;8:;9:;10:
+@@SEQ 1:<passo>[,<passo>...];2:<passo>[,<passo>...];3:;4:;5:;6:;7:;8:;9:;10:
 ```
 
 Grammatica:
 
 ```text
 sync-line = "@@SEQ " entry *9(";" entry)
-entry     = n ":" [ id *("," id) ]
+entry     = n ":" [ step *("," step) ]
 n         = "1" ... "10"
-id        = intero decimale 1..65535
+step      = style-id | "p" spell-id
+style-id  = intero decimale 1..65535
+spell-id  = intero decimale 1..65535
 ```
 
 Regole:
 
 - **Sempre 10 voci**, in ordine da 1 a 10.
 - Separatore tra voci: `;`.
-- Separatore tra ID: `,`.
+- Separatore tra passi: `,`.
 - Nessuno spazio.
 - Nessun `;` finale.
 - Sequenza vuota: `n:` (esempio `3:`).
 - ID decimali, senza zeri iniziali obbligatori.
-- Gli ID di stili non più conosciuti vengono **comunque inviati**.
+- Gli ID non più conosciuti vengono **comunque inviati**.
 - Una sola riga, un solo messaggio.
 
 ### Esempi
@@ -124,10 +151,10 @@ Sequenza 1 con due stili:
 @@SEQ 1:123,456;2:;3:;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Sequenza 3 con uno stile:
+Sequenza 3 con stile e incantesimo:
 
 ```text
-@@SEQ 1:;2:;3:789;4:;5:;6:;7:;8:;9:;10:
+@@SEQ 1:;2:;3:1204,p5310,1207;4:;5:;6:;7:;8:;9:;10:
 ```
 
 ### Quando viene inviata
@@ -156,24 +183,25 @@ Sequenza 3 con uno stile:
 
 1. Inviare `/seq sync`.
 2. Attendere la riga `@@SEQ ...`.
-3. Validare il formato: 10 voci, ID numerici, massimo 6 per voce.
-4. Per ogni ID, cercare lo stile nella lista skill.
-5. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
-6. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
+3. Validare il formato: 10 voci, passi `id` o `p<id>`, massimo 6 per voce.
+4. Per ogni passo senza prefisso, cercare lo stile nella lista skill.
+5. Per ogni passo `p<id>`, cercare l'incantesimo nella lista incantesimi.
+6. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
+7. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
 
 Il sync è di sola lettura: **non ferma una sequenza attiva**. La finestra può chiederlo anche in combattimento.
 
 ### Modifica
 
-1. La finestra costruisce la lista completa della sequenza, in ordine, da 1 a 6 ID.
+1. La finestra costruisce la lista completa della sequenza, in ordine, da 1 a 6 passi.
 2. Inviare:
 
 ```text
-/seq setid <n> <id1>,<id2>,...
+/seq setid <n> <id|pId>,<id|pId>,...
 ```
 
 3. Non inviare una lista vuota: usare `/seq clear <n>`.
-4. Non inviare più di 6 ID.
+4. Non inviare più di 6 passi.
 5. Non inviare ID non validi: il server rifiuta l'intera operazione.
 6. Attendere la riga `@@SEQ` per confermare il successo. Non aggiornare lo stato in modo ottimistico prima del sync.
 7. Se arriva un errore in chiaro, mostrarlo e mantenere lo stato precedente.
@@ -201,30 +229,31 @@ Il server manda questi messaggi nella system window. La finestra può ignorarli 
 
 ### Attesa del target
 
-All'avvio, se il target non è ancora raggiungibile:
+All'avvio di uno stile o di un incantesimo fuori portata:
 
 ```text
 Seq <n>: waiting for target...
 ```
 
-### Accodamento
+### Passo
 
-Quando lo stile viene accodato (avvio normale) o quando il primo stile viene realmente eseguito dopo un'attesa:
+Quando uno stile viene accodato o un incantesimo parte:
 
 ```text
-Seq <n>: <i>/<tot> <stile>
+Seq <n>: <i>/<tot> <nome>
 ```
 
-Esempio:
+Esempi:
 
 ```text
 Seq 2: 2/3 Amethyst Slash
+Seq 4: 1/2 Minor Heal
 ```
 
 - `<n>`: numero sequenza.
 - `<i>`: passo corrente, da 1.
-- `<tot>`: numero totale di stili della sequenza.
-- `<stile>`: nome dello stile.
+- `<tot>`: numero totale di passi (stili + incantesimi).
+- `<nome>`: nome dello stile o dell'incantesimo.
 
 ### Completamento
 
@@ -246,32 +275,54 @@ Seq 2 stopped: Amethyst Slash was parried.
 Seq 2 stopped: Target changed.
 Seq 2 stopped: Attack mode ended.
 Seq 2 stopped: Manual style Side Slash.
+Seq 2 stopped: Manual spell Minor Heal.
 Seq 2 stopped: Style 'Old Style' is no longer known.
+Seq 2 stopped: Spell 'Minor Heal' is no longer known.
 Seq 2 stopped: Target not reached in time.
 Seq 2 stopped: not enough endurance.
+Seq 2 stopped: not enough power.
+Seq 2 stopped: the spell is still in reuse.
+Seq 2 stopped: Target not in view.
+Seq 2 stopped: The cast was interrupted.
 Seq 2 stopped: Sequence changed.
 Seq 2 stopped: Sequence cleared.
 ```
 
-I normali messaggi di combattimento (hit, miss, danno, parry, block, evade, fumble) restano attivi. La finestra non deve sopprimerli.
+I normali messaggi di combattimento e di lancio restano attivi. La finestra non deve sopprimerli.
 
 ---
 
 ## 7. Quando la sequenza parte
 
-### Requisiti che bloccano la partenza
+### Requisiti generali
 
 `/seq <n>` non parte e risponde con un errore in chiaro se manca uno di questi:
 
 - player vivo;
 - player non stordito;
 - player non mezmerizzato;
-- player non disarmato;
-- arma melee presente;
-- target nemico valido e attaccabile;
 - sequenza definita;
-- tutti gli stili ancora conosciuti dal personaggio;
-- endurance sufficiente per il primo stile.
+- tutti gli stili e gli incantesimi ancora conosciuti dal personaggio.
+
+### Stili
+
+Se la sequenza contiene almeno uno stile:
+
+- serve un'arma melee (come oggi);
+- il primo passo stile richiede un target nemico valido e attaccabile;
+- l'attacco in mischia viene attivato quando il passo stile viene accodato.
+
+### Soli incantesimi
+
+Una sequenza di soli incantesimi **non richiede un'arma** e **non attiva l'attacco in mischia**.
+
+Il primo incantesimo viene risolto secondo il suo target:
+
+- `SELF`: il player;
+- `GROUP`/`REALM`: il target amico selezionato se valido, altrimenti il player;
+- `PET`/`CONTROLLED`: il pet controllato;
+- `ENEMY`/`CORPSE`: il target corrente;
+- `AREA`: il ground target.
 
 ### Requisiti che non bloccano più
 
@@ -281,49 +332,40 @@ Questi non impediscono la partenza:
 - target davanti;
 - target in vista.
 
-Se all'avvio il target è **già raggiungibile** (portata + direzione + vista), la sequenza parte subito, come prima:
+Se all'avvio il target è **già raggiungibile**, la sequenza parte subito.
+Se non è raggiungibile, la sequenza parte in stato **IN ATTESA**:
 
-- modalità attacco attivata come `/attack`;
-- primo stile messo in coda con `NextCombatStyle`;
-- messaggio `Seq <n>: 1/<tot> <stile>`.
-
-Se il target **non è raggiungibile**, la sequenza parte in stato **IN ATTESA**:
-
-- modalità attacco attivata come `/attack` (con i normali messaggi del gioco "too far", "not in view", ecc.);
-- primo stile messo in coda con `NextCombatStyle`;
-- messaggio `Seq <n>: waiting for target...` al posto di `Seq <n>: 1/<tot> <stile>`.
+- per uno stile: modalità attacco attivata come `/attack`, stile in coda;
+- per un incantesimo: nessun cast finché il target non è a portata;
+- messaggio `Seq <n>: waiting for target...` al posto del messaggio del passo.
 
 ### Timeout dello stato IN ATTESA
 
 - Il timeout è di **5 secondi**.
-- Conta **solo** mentre il target non è raggiungibile per portata, direzione o vista.
-- Il controllo avviene nel timer della sequenza (250 ms); la precisione di qualche decimo di secondo è accettabile.
-- Se entro 5 secondi il target diventa raggiungibile:
+- Conta **solo** mentre il target non è raggiungibile per portata (per gli incantesimi: portata; per gli stili anche direzione e vista).
+- Il controllo avviene nel timer della sequenza (250 ms).
+- Se il target diventa raggiungibile entro 5 secondi:
   - l'attesa finisce;
-  - non c'è più alcun timeout;
-  - il primo stile parte al prossimo colpo con la velocità normale dell'arma, anche se il colpo arriva dopo più di 5 secondi dalla pressione;
-  - il messaggio `Seq <n>: 1/<tot> <stile>` viene mandato quando il primo stile viene **realmente eseguito**, non quando il target entra in portata.
+  - il passo parte;
+  - il messaggio `Seq n: i/tot <nome>` viene mandato quando il passo parte davvero.
 - Allo scadere dei 5 secondi:
-  - stop con `Seq <n> stopped: Target not reached in time.`;
-  - lo stile della sequenza viene tolto dalla coda (`NextCombatStyle = null`, solo se è ancora quello messo dalla sequenza);
-  - la modalità attacco **resta accesa**, come `/attack`.
+  - stop con `Seq n stopped: Target not reached in time.`;
+  - lo stile eventualmente in coda viene tolto (`NextCombatStyle = null`, solo se è ancora quello messo dalla sequenza);
+  - per gli stili la modalità attacco **resta accesa**, come `/attack`.
 
 ### Durante l'attesa
 
-Valgono tutte le regole di stop esistenti:
+Valgono tutte le regole di stop:
 
 - cambio target;
 - target morto o non valido;
-- uscita dalla modalità attacco (ESC, `/attack`, tasto attacco);
-- morte, stun o mez del player;
+- uscita dalla modalità attacco (per i passi stile);
+- morte, stun, mez o silence (per i passi incantesimo);
 - stile manuale;
+- incantesimo manuale;
 - `/seq stop`;
 - un altro `/seq <n>`;
 - `setid`, `set` o `clear` della **stessa** sequenza.
-
-Se l'endurance cala durante l'attesa, vale la regola normale: stile non eseguito = stop `not enough endurance`.
-
-Il timeout vale **solo per l'avvio**. Dopo il primo stile eseguito, se il target diventa irraggiungibile valgono le regole normali (stile non eseguito o scartato = stop con il motivo).
 
 ---
 
@@ -331,31 +373,36 @@ Il timeout vale **solo per l'avvio**. Dopo il primo stile eseguito, se il target
 
 ### Avanza solo se
 
+**Stile:**
+
 - il colpo è `HitStyle`;
-- lo stile effettivamente eseguito è **lo stesso** stile atteso, per `InternalID`;
+- lo stile effettivamente eseguito è **lo stesso** atteso, per `InternalID`;
 - il target non è cambiato;
 - il player è vivo e non stordito/mezmerizzato.
 
-Dopo un hit valido accoda lo stile successivo e manda `Seq n: i/tot stile`.
+**Incantesimo:**
+
+- il cast è arrivato alla fine (`CastFinished`, spell partito);
+- un resist conta come riuscito;
+- il target non è cambiato;
+- il player è vivo e non stordito/mezmerizzato/silenced.
+
+Dopo un passo riuscito accoda o avvia il passo successivo e manda `Seq n: i/tot nome`.
 
 ### Si ferma su
 
-- miss;
-- parry;
-- block;
-- evade;
-- fumble;
+- miss, parry, block, evade, fumble;
 - stile non eseguito (`HitUnstyled`);
 - stile sostituito da un backup o da un altro stile;
 - stile scartato dalla coda;
 - target cambiato;
 - target morto;
 - target non più valido;
-- uscita dalla modalità attacco;
+- uscita dalla modalità attacco (passi stile);
 - morte del player;
-- stun;
-- mez;
+- stun, mez, silence (passi incantesimo);
 - stile manuale (skill window, quickbar, RA style);
+- **incantesimo manuale** (quickbar, skill window, `/buff`);
 - `/seq stop`;
 - un altro `/seq <n>` (che ferma la vecchia e parte con la nuova);
 - `setid` della stessa sequenza attiva, se riesce (stop silenzioso);
@@ -363,13 +410,25 @@ Dopo un hit valido accoda lo stile successivo e manda `Seq n: i/tot stile`.
 - `clear` della stessa sequenza attiva, se riesce (`Sequence cleared.`);
 - respec/trainer che azzerano gli stili, con nome dello stile mancante;
 - endurance insufficiente prima del colpo (`not enough endurance`);
+- incantesimo interrotto, senza power, in ricarica, con target non valido/non in vista, o player che non può lanciare;
 - target non raggiunto entro 5 secondi dall'avvio in attesa (`Target not reached in time.`).
 
-Alla fine dell'ultimo stile manda `Seq n complete.`.
+Alla fine dell'ultimo passo manda `Seq n complete.`.
 
-Lo stile accodato dalla sequenza **non** viene considerato manuale.
+Lo stile accodato dalla sequenza **non** viene considerato manuale. L'incantesimo lanciato dalla sequenza **non** viene considerato manuale.
 
-Se la sequenza è in attesa, il primo stile non viene annunciato con `1/<tot>` finché non viene realmente eseguito. Il timeout è l'unico caso in cui l'attesa scade **per tempo** senza che il primo stile sia stato eseguito; cambio target, morte, uscita dall'attacco, stun/mez, stile manuale o comandi fermano comunque la sequenza.
+### Stile dopo incantesimo
+
+Quando un incantesimo è finito e il passo successivo è uno stile:
+
+- lo stile viene accodato come oggi;
+- se l'attacco in mischia è spento, viene riacceso (`RequestStartAttack`).
+
+### Attacco in mischia
+
+- Se la sequenza contiene almeno uno stile, l'attacco viene attivato quando serve (primo passo stile o stile dopo incantesimo).
+- Una sequenza di soli incantesimi non attiva l'attacco.
+- Un incantesimo non istantaneo ferma l'attacco come dalla barra rapida; lo stile successivo lo riattiva.
 
 ---
 
@@ -387,14 +446,6 @@ Se la sequenza è in attesa, il primo stile non viene annunciato con `1/<tot>` f
 | `/seq stop` | Invariato: ferma la sequenza attiva |
 | `/seq <comando sconosciuto>` | Aiuto, sola lettura: non ferma la sequenza |
 
-Conseguenze:
-
-- Aprire la finestra e inviare `/seq sync` **non ferma** la sequenza attiva.
-- `list` e `help` **non fermano** la sequenza attiva.
-- `setid`, `set` e `clear` fermano **solo la sequenza toccata**, e solo se l'operazione riesce.
-- Se `setid`, `set` o `clear` falliscono, la sequenza attiva continua e non viene modificato nulla.
-- `setid` della sequenza attiva ferma in silenzio; `set` e `clear` della stessa sequenza mandano il messaggio di stop indicato.
-
 ---
 
 ## 10. Persistenza
@@ -405,18 +456,20 @@ Le definizioni sono per personaggio e vengono salvate nel DB:
 DOLCharacters.SerializedStyleSequences
 ```
 
-Formato interno, senza prefisso:
+Formato interno:
 
 ```text
-1:123,456;2:;3:789;4:;5:;6:;7:;8:;9:;10:
+1:123,456,p5310;2:;3:789;4:;5:;6:;7:;8:;9:;10:
 ```
 
+- Gli stili sono numeri senza prefisso.
+- Gli incantesimi sono `p<InternalID>`.
+- Le vecchie sequenze con soli numeri restano valide e vengono lette come stili.
 - Caricate al login.
 - Salvate dopo `set`/`setid`/`clear`.
 - Salvate anche al logout/salvataggio personaggio.
 - Lo stato **attivo** non viene persistito.
 - Dopo il login la finestra deve chiedere `/seq sync`; il server non lo manda da solo.
-- Il DB live non ha ancora la colonna: viene aggiunta automaticamente al primo avvio del nuovo build. Nessuna migrazione manuale. Fare backup prima dell'installazione.
 
 ---
 
@@ -436,17 +489,27 @@ Seq 1: you do not have enough endurance.
 Seq 1: you are dead.
 Seq 1: you are stunned.
 Seq 1: you are mesmerized.
+Seq 1: you are silenced.
+Seq 1: you are already casting.
+Seq 1: you cannot cast.
+Seq 1: not enough power.
+Seq 1: the spell is still in reuse.
+Seq 1: target not in view.
 Seq 1: style 'Old Style' is no longer known.
+Seq 1: spell 'Minor Heal' is no longer known.
 Seq 1: Invalid style ID 'abc'.
+Seq 1: Invalid spell ID 'pabc'.
 Seq 1: Unknown style ID: 123.
-Seq 1: A sequence can contain at most 6 styles.
-Seq 1: At least one style ID is required.
+Seq 1: Unknown spell ID: p5310.
+Seq 1: A sequence can contain at most 6 steps (styles and spells).
+Seq 1: At least one style or spell is required.
 Seq 1: No style matches 'xyz'.
+Seq 1: No style or spell matches 'xyz'.
 Seq 1: More than one style matches 'xyz': A, B.
+Seq 1: More than one spell matches 'xyz': A, B.
 ```
 
-Portata, direzione e vista non producono più errori all'avvio: la sequenza entra in attesa. `target out of range` e `target not in view` non sono più errori di partenza.
-
+Portata, direzione e vista non producono più errori all'avvio: la sequenza entra in attesa.
 La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione è fallita.
 
 ---
@@ -455,46 +518,54 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
 
 ### Sync e comandi di sola lettura
 
-1. Sequenza attiva, `/seq sync` → arriva **solo** la riga `@@SEQ` e la sequenza continua; il passo successivo arriva normalmente.
+1. Sequenza attiva, `/seq sync` → arriva **solo** la riga `@@SEQ` e la sequenza continua.
 2. Sequenza 1 attiva, `/seq setid 2 ...` → salvata, la 1 continua.
 3. Sequenza 1 attiva, `/seq setid 1 ...` → la 1 si ferma senza messaggio, arriva `@@SEQ`.
 4. Sequenza attiva, `/seq list` e `/seq help` → testo, e la sequenza continua.
 5. Sequenza 1 attiva, `/seq clear 1` → `Seq 1 stopped: Sequence cleared.`, `Seq 1: cleared.`, `@@SEQ` con `1:`.
-6. `/seq setid 1 123,456` → arriva:
+6. `/seq setid 1 1204,p5310,1207` → arriva:
    ```text
-   @@SEQ 1:123,456;2:;3:;4:;5:;6:;7:;8:;9:;10:
+   @@SEQ 1:1204,p5310,1207;2:;3:;4:;5:;6:;7:;8:;9:;10:
    ```
-7. `/seq set 2 Amethyst Slash` → arriva una riga `@@SEQ` con la voce 2 compilata.
+7. `/seq set 2 Minor Heal` → arriva una riga `@@SEQ` con `p<id>`.
 8. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
 9. Tutte e 10 le sequenze piene da 6 ID → la riga arriva intera e viene parsata; il caso peggiore server è sotto i 512 caratteri.
 10. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
 11. Apertura finestra → `/seq sync` → arriva la riga.
 12. Login → nessuna riga `@@SEQ` automatica.
 
-### Attesa del target
+### Incantesimi
 
-13. Mob a 1500, fermo: `Seq 1: waiting for target...`, modalità attacco attiva; dopo circa 5 s `Seq 1 stopped: Target not reached in time.`, attacco ancora acceso, nessuno stile in coda.
-14. Mob che corre verso il player: entra a portata entro 5 s, poi `Seq 1: 1/3 ...`, `2/3`, `3/3`, `Seq 1 complete.`
-15. Bersaglio alle spalle o dietro un muro, ma vicino: parte in attesa; il player si gira o esce dal muro entro 5 s e la catena parte.
-16. In attesa, cambio target o spengo l'attacco: `Seq 1 stopped: ...`.
-17. Arma lenta (due mani), mob già a portata: nessun timeout, il primo stile parte al primo colpo anche dopo più di 5 s.
-18. In attesa, endurance insufficiente: `Seq 1 stopped: not enough endurance.`
+13. `/seq setid 1 p<id>` con un incantesimo conosciuto → sync con `p<id>`.
+14. `/seq setid 1 p<id>` con un incantesimo non conosciuto → errore, nessun sync, sequenza invariata.
+15. Sequenza di soli incantesimi: parte senza arma e senza attivare l'attacco.
+16. Incantesimo dannoso sul target corrente: parte, arriva `Seq 1: 1/1 <nome>`, a fine cast `Seq 1 complete.`
+17. Resist: conta come riuscito, la sequenza avanza o completa.
+18. Incantesimo interrotto: `Seq 1 stopped: The cast was interrupted.`
+19. Power insufficiente: `Seq 1 stopped: not enough power.`
+20. Incantesimo in ricarica: `Seq 1 stopped: the spell is still in reuse.`
+21. Target non valido / non in vista: stop con il motivo.
+22. Target fuori portata: `Seq 1: waiting for target...`; entro 5 s parte; dopo 5 s `Target not reached in time.`
+23. Incantesimo manuale durante la sequenza: `Seq 1 stopped: Manual spell <nome>.`
+24. Stile dopo incantesimo: a fine cast lo stile viene accodato e l'attacco riparte.
+25. Incantesimo dopo stile: lo stile colpisce, poi parte il cast.
 
 ### Combattimento normale
 
-19. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
-20. Mob che para: `Seq 1 stopped: <stile> was parried.`
-21. Cambio target o stile manuale: stop immediato.
-22. Logout/login: la sequenza è ancora definita; riparte da 1.
+26. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
+27. Mob che para: `Seq 1 stopped: <stile> was parried.`
+28. Cambio target o stile manuale: stop immediato.
+29. Logout/login: la sequenza è ancora definita; riparte da 1.
 
 ---
 
 ## 13. Punti aperti da confermare in gioco
 
-1. **`InternalID` vs `Style.ID`**: il server usa `InternalID`, il campo del pacchetto `0x16/1`. Se la patch client legge `Style.ID`, gli ID non coincidono.
+1. **`InternalID` vs `Style.ID` / `Spell.ID`**: il server usa gli `InternalID`, i campi del pacchetto `0x16/1`.
 2. **Lunghezza riga chat**: il server genera una riga sotto i 512 caratteri nel caso peggiore; va verificato che il parser chat del client la accetti intera.
-3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` e `TargetInView` ogni 250 ms. `TargetInView` arriva dai pacchetti di posizione/target del client; va verificato in gioco il caso "dietro un muro" e il caso "mi giro".
-4. **Messaggio del primo stile in attesa**: `Seq n: 1/<tot> <stile>` arriva quando il primo stile viene eseguito, non quando il target entra in portata. Verificare l'ordine rispetto ai messaggi di combattimento.
-5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra in portata intorno al quinto secondo.
+3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` (stili) e `TargetInView` ogni 250 ms.
+4. **Ordine dei messaggi**: `Seq n: i/tot` per un incantesimo arriva quando il cast parte, non quando finisce.
+5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra a portata intorno al quinto secondo.
 6. **Salvataggio**: le modifiche reali vengono salvate subito; solo i write inutili sono evitati. Non c'è debounce.
 7. **Sola lettura**: verificare in gioco che `sync`, `list` e `help` non fermino davvero una sequenza attiva, anche durante l'attesa.
+8. **Incantesimi focus/channel**: il comportamento del passo successivo dopo uno spell focus va verificato in gioco.

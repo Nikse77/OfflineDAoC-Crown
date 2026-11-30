@@ -3,52 +3,85 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using DOL.AI.Brain;
+using DOL.Events;
 using DOL.GS.PacketHandler;
+using DOL.GS.Spells;
 using DOL.GS.Styles;
 
 namespace DOL.GS
 {
     /// <summary>
-    /// Stores the ten persistent style chains of one player and runs one chain at a time.
+    /// One step of a saved sequence: a melee style (bare ID) or a spell (p-prefixed ID).
+    /// </summary>
+    public readonly record struct StyleSequenceStep(bool IsSpell, int Id)
+    {
+        public static StyleSequenceStep Style(int id) => new(false, id);
+        public static StyleSequenceStep Spell(int id) => new(true, id);
+
+        public override string ToString() =>
+            IsSpell ? "p" + Id.ToString(CultureInfo.InvariantCulture) : Id.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
+    /// Stores the ten persistent style/spell chains of one player and runs one chain at a time.
     /// Only real players use it; bots and their style components are untouched.
-    /// The stored values are <see cref="Style.InternalID"/> values, the same IDs the
-    /// client receives in the skill list (0x16, subcode 1).
+    /// Styles store <see cref="Style.InternalID"/>; spells store <see cref="Spell.InternalID"/>,
+    /// the same IDs the client receives in the skill list (0x16, subcode 1).
     /// </summary>
     public sealed class PlayerStyleSequence
     {
         public const int MaxSequences = 10;
-        public const int MaxStylesPerSequence = 6;
+        public const int MaxStepsPerSequence = 6;
+        // Kept for source compatibility with the original style-only code and tests.
+        public const int MaxStylesPerSequence = MaxStepsPerSequence;
         private const int TimerInterval = 250;
         private const int WaitingTimeout = 5000;
+        private const int SpellStartGraceMilliseconds = 1000;
+        private const int StepAdvanceDelayMilliseconds = 100;
 
         private readonly GamePlayer _player;
-        private readonly List<int>[] _definitions = StyleSequenceCodec.CreateEmpty();
+        private readonly List<StyleSequenceStep>[] _definitions = StyleSequenceCodec.CreateEmpty();
 
-        private List<int> _activeStyleIds;
+        private List<StyleSequenceStep> _activeSteps;
         private int _activeNumber;
         private int _index;
         private Style _expectedStyle;
+        private Spell _expectedSpell;
+        private SpellLine _expectedSpellLine;
         private GameLiving _target;
         private ECSGameTimer _timer;
         private bool _waitingForTarget;
         private long _waitingDeadline;
-        private bool _firstStyleAnnounced;
+        private bool _stepAnnounced;
+        private bool _castingSpell;
+        private int _pendingSpellId;
+        private long _castRequestedTick;
+        private bool _castHandlerSeen;
+        private bool _spellCastSucceeded;
+        private bool _spellWaitForRange;
+        private string _spellFailureReason;
+        private long _advanceAtTick;
+        private bool _spellEventsHooked;
 
         public PlayerStyleSequence(GamePlayer player)
         {
             _player = player ?? throw new ArgumentNullException(nameof(player));
         }
 
-        public bool IsActive => _activeStyleIds != null;
+        public bool IsActive => _activeSteps != null;
 
         public int ActiveNumber => _activeNumber;
+
+        private bool CurrentStepIsSpell =>
+            _activeSteps != null && _index >= 0 && _index < _activeSteps.Count && _activeSteps[_index].IsSpell;
 
         public void LoadFromDatabase()
         {
             if (_player.DBCharacter == null)
                 return;
 
-            List<int>[] loaded = StyleSequenceCodec.Deserialize(_player.DBCharacter.SerializedStyleSequences);
+            List<StyleSequenceStep>[] loaded = StyleSequenceCodec.Deserialize(_player.DBCharacter.SerializedStyleSequences);
 
             for (int i = 0; i < _definitions.Length; i++)
             {
@@ -86,25 +119,30 @@ namespace DOL.GS
                 return false;
 
             List<Style> knownStyles = GetKnownStyles();
-            List<int> ids = new(names.Count);
+            List<KnownSpell> knownSpells = GetKnownSpells();
+            List<StyleSequenceStep> steps = new(names.Count);
 
             foreach (string name in names)
             {
-                if (!StyleSequenceMatcher.TryResolve(knownStyles, name, out Style style, out error))
+                if (!StyleSequenceResolver.TryResolve(knownStyles, knownSpells.Select(known => known.Spell),
+                        name, out StyleSequenceStep step, out error))
+                {
                     return false;
+                }
 
-                ids.Add(style.InternalID);
+                steps.Add(step);
             }
 
             _definitions[number - 1].Clear();
-            _definitions[number - 1].AddRange(ids);
+            _definitions[number - 1].AddRange(steps);
             PersistChanges();
             return true;
         }
 
         /// <summary>
-        /// Defines a sequence by <see cref="Style.InternalID"/>. Every ID must belong
-        /// to a style this character currently knows; otherwise nothing is changed.
+        /// Defines a sequence by <see cref="Style.InternalID"/> (bare) or
+        /// <see cref="Spell.InternalID"/> (p-prefixed). Every ID must belong to a style
+        /// or spell this character currently knows; otherwise nothing is changed.
         /// </summary>
         public bool SetSequenceById(int number, string idList, out string error)
         {
@@ -113,13 +151,17 @@ namespace DOL.GS
             if (!CheckNumber(number, out error))
                 return false;
 
-            HashSet<int> knownIds = new(GetKnownStyles().Select(style => style.InternalID));
+            HashSet<int> knownStyleIds = new(GetKnownStyles().Select(style => style.InternalID));
+            HashSet<int> knownSpellIds = new(GetKnownSpells().Select(known => known.Spell.InternalID));
 
-            if (!StyleSequenceParser.TryParseIds(idList, knownIds, out List<int> ids, out error))
+            if (!StyleSequenceParser.TryParseIds(idList, knownStyleIds, knownSpellIds,
+                    out List<StyleSequenceStep> steps, out error))
+            {
                 return false;
+            }
 
             _definitions[number - 1].Clear();
-            _definitions[number - 1].AddRange(ids);
+            _definitions[number - 1].AddRange(steps);
             PersistChanges();
             return true;
         }
@@ -140,6 +182,7 @@ namespace DOL.GS
         {
             List<string> lines = new();
             List<Style> knownStyles = GetKnownStyles();
+            List<KnownSpell> knownSpells = GetKnownSpells();
 
             for (int i = 0; i < _definitions.Length; i++)
             {
@@ -148,10 +191,18 @@ namespace DOL.GS
 
                 List<string> names = new(_definitions[i].Count);
 
-                foreach (int internalId in _definitions[i])
+                foreach (StyleSequenceStep step in _definitions[i])
                 {
-                    string name = ResolveStyleName(internalId, knownStyles);
-                    names.Add(name == $"#{internalId}" ? name : $"{name} ({internalId})");
+                    if (step.IsSpell)
+                    {
+                        string spellName = ResolveSpellName(step.Id, knownSpells);
+                        names.Add(spellName == $"p{step.Id}" ? spellName : $"{spellName} (p{step.Id})");
+                    }
+                    else
+                    {
+                        string styleName = ResolveStyleName(step.Id, knownStyles);
+                        names.Add(styleName == $"#{step.Id}" ? styleName : $"{styleName} ({step.Id})");
+                    }
                 }
 
                 lines.Add($"{i + 1}: {string.Join(" > ", names)}");
@@ -167,10 +218,15 @@ namespace DOL.GS
             if (!CheckNumber(number, out error))
                 return false;
 
+            bool wasCasting = _castingSpell;
+
             if (IsActive)
                 StopInternal($"New sequence {number}.");
 
-            List<int> definition = _definitions[number - 1];
+            if (wasCasting)
+                _player.StopCurrentSpellcast();
+
+            List<StyleSequenceStep> definition = _definitions[number - 1];
 
             if (definition.Count == 0)
             {
@@ -179,13 +235,23 @@ namespace DOL.GS
             }
 
             List<Style> knownStyles = GetKnownStyles();
+            List<KnownSpell> knownSpells = GetKnownSpells();
 
-            foreach (int internalId in definition)
+            foreach (StyleSequenceStep step in definition)
             {
-                if (knownStyles.Any(style => style.InternalID == internalId))
+                if (step.IsSpell)
+                {
+                    if (FindKnownSpell(knownSpells, step.Id) != null)
+                        continue;
+
+                    error = $"spell '{ResolveSpellName(step.Id, knownSpells)}' is no longer known.";
+                    return false;
+                }
+
+                if (knownStyles.Any(style => style.InternalID == step.Id))
                     continue;
 
-                error = $"style '{ResolveStyleName(internalId, knownStyles)}' is no longer known.";
+                error = $"style '{ResolveStyleName(step.Id, knownStyles)}' is no longer known.";
                 return false;
             }
 
@@ -207,33 +273,35 @@ namespace DOL.GS
                 return false;
             }
 
-            GameLiving target = _player.TargetObject as GameLiving;
+            bool hasStyle = definition.Any(step => !step.IsSpell);
 
-            if (!IsValidTarget(target))
-            {
-                error = "no valid target.";
-                return false;
-            }
-
-            if (_player.ActiveWeapon == null && _player.ActiveLeftWeapon == null)
+            if (hasStyle && _player.ActiveWeapon == null && _player.ActiveLeftWeapon == null)
             {
                 error = "you do not have a weapon.";
                 return false;
             }
 
-            Style firstStyle = knownStyles.FirstOrDefault(style => style.InternalID == definition[0]);
-            bool reachable = IsTargetReachable(target, firstStyle);
-
-            _activeStyleIds = new List<int>(definition);
+            _activeSteps = new List<StyleSequenceStep>(definition);
             _activeNumber = number;
             _index = 0;
             _expectedStyle = null;
-            _target = target;
+            _expectedSpell = null;
+            _expectedSpellLine = null;
+            _target = null;
             _waitingForTarget = false;
             _waitingDeadline = 0;
-            _firstStyleAnnounced = false;
+            _stepAnnounced = false;
+            _castingSpell = false;
+            _pendingSpellId = 0;
+            _castRequestedTick = 0;
+            _castHandlerSeen = false;
+            _spellCastSucceeded = false;
+            _spellWaitForRange = false;
+            _spellFailureReason = null;
+            _advanceAtTick = 0;
+            AddSpellEventHandlers();
 
-            if (!QueueCurrent(out error, waitingForTarget: !reachable))
+            if (!StartCurrentStep(out error))
             {
                 StopInternal(null, silent: true);
                 error = EnsurePeriod(error);
@@ -259,12 +327,21 @@ namespace DOL.GS
         }
 
         /// <summary>
+        /// A spell the player cast by hand from the quickbar or the skill window.
+        /// </summary>
+        public void StopManualSpell(string spellName)
+        {
+            if (IsActive)
+                StopInternal($"Manual spell {spellName}.");
+        }
+
+        /// <summary>
         /// Called by <see cref="PlayerAttackAction"/> when the queued style can no longer
         /// be paid for. The normal unstyled swing still happens; the sequence stops.
         /// </summary>
         public void OnStyleEnduranceFailure(Style style)
         {
-            if (!IsActive || style == null || _expectedStyle == null)
+            if (!IsActive || CurrentStepIsSpell || style == null || _expectedStyle == null)
                 return;
 
             if (style.InternalID != _expectedStyle.InternalID)
@@ -275,11 +352,11 @@ namespace DOL.GS
 
         /// <summary>
         /// Called when the player's style list is cleared (respec, trainer, class change).
-        /// The requirement is to stop and name the style that is no longer known.
+        /// A spell-only sequence is unaffected.
         /// </summary>
         public void StopForMissingStyle()
         {
-            if (!IsActive)
+            if (!IsActive || !_activeSteps.Any(step => !step.IsSpell))
                 return;
 
             string reason = _expectedStyle == null
@@ -311,7 +388,7 @@ namespace DOL.GS
         /// </summary>
         public void OnAttackFinalized(Style usedStyle, AttackData attackData)
         {
-            if (!IsActive)
+            if (!IsActive || CurrentStepIsSpell)
                 return;
 
             Style expected = _expectedStyle;
@@ -369,7 +446,7 @@ namespace DOL.GS
                 or eAttackResult.Phaseshift
                 or eAttackResult.Grappled;
 
-            if (_index == 0 && !_firstStyleAnnounced)
+            if (_index == 0 && !_stepAnnounced)
             {
                 if (result is eAttackResult.OutOfRange or eAttackResult.TargetNotVisible)
                 {
@@ -380,8 +457,8 @@ namespace DOL.GS
                 {
                     _waitingForTarget = false;
                     _player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
-                    _firstStyleAnnounced = true;
-                    _player.Out.SendMessage($"Seq {_activeNumber}: 1/{_activeStyleIds.Count} {expected.Name}",
+                    _stepAnnounced = true;
+                    _player.Out.SendMessage($"Seq {_activeNumber}: 1/{_activeSteps.Count} {expected.Name}",
                         eChatType.CT_System, eChatLoc.CL_SystemWindow);
                 }
             }
@@ -398,7 +475,7 @@ namespace DOL.GS
                 return;
             }
 
-            if (_index + 1 >= _activeStyleIds.Count)
+            if (_index + 1 >= _activeSteps.Count)
             {
                 StopInternal(null);
                 return;
@@ -413,14 +490,28 @@ namespace DOL.GS
 
             _index++;
 
-            if (!QueueCurrent(out string error))
+            if (!StartCurrentStep(out string error))
                 StopInternal(error);
         }
 
-        private bool QueueCurrent(out string error, bool waitingForTarget = false)
+        /// <summary>Starts the current style or spell step. Returns false only when it cannot start.</summary>
+        private bool StartCurrentStep(out string error)
+        {
+            if (_activeSteps == null || _index < 0 || _index >= _activeSteps.Count)
+            {
+                error = "the sequence ended.";
+                return false;
+            }
+
+            return _activeSteps[_index].IsSpell
+                ? StartSpellCurrent(out error)
+                : StartStyleCurrent(out error);
+        }
+
+        private bool StartStyleCurrent(out string error)
         {
             error = null;
-            int internalId = _activeStyleIds[_index];
+            int internalId = _activeSteps[_index].Id;
             List<Style> knownStyles = GetKnownStyles();
             Style style = knownStyles.FirstOrDefault(candidate => candidate.InternalID == internalId);
 
@@ -430,7 +521,123 @@ namespace DOL.GS
                 return false;
             }
 
+            GameLiving target = _player.TargetObject as GameLiving;
+
+            if (!IsValidTarget(target))
+            {
+                error = "no valid target.";
+                return false;
+            }
+
             _expectedStyle = style;
+            _expectedSpell = null;
+            _expectedSpellLine = null;
+            _target = target;
+
+            bool reachable = IsTargetReachable(target, style);
+            return QueueStyleCurrent(style, waitingForTarget: !reachable, out error);
+        }
+
+        private bool StartSpellCurrent(out string error)
+        {
+            error = null;
+            int internalId = _activeSteps[_index].Id;
+            List<KnownSpell> knownSpells = GetKnownSpells();
+            KnownSpell? known = FindKnownSpell(knownSpells, internalId);
+
+            if (known == null)
+            {
+                error = $"Spell '{ResolveSpellName(internalId, knownSpells)}' is no longer known.";
+                return false;
+            }
+
+            _expectedStyle = null;
+            _expectedSpell = known.Value.Spell;
+            _expectedSpellLine = known.Value.Line;
+            _target = null;
+
+            if (!_player.IsAlive)
+            {
+                error = "you are dead.";
+                return false;
+            }
+
+            if (_player.IsStunned)
+            {
+                error = "you are stunned.";
+                return false;
+            }
+
+            if (_player.IsMezzed)
+            {
+                error = "you are mesmerized.";
+                return false;
+            }
+
+            if (_player.IsSilenced)
+            {
+                error = "you are silenced.";
+                return false;
+            }
+
+            if (_player.IsCasting)
+            {
+                error = "you are already casting.";
+                return false;
+            }
+
+            if (!TryResolveSpellTarget(_expectedSpell, out GameLiving target, out bool requiresTarget, out error))
+                return false;
+
+            _target = target;
+
+            if (requiresTarget && !IsValidSpellTarget(_expectedSpell, target))
+            {
+                error = "no valid target.";
+                return false;
+            }
+
+            if (requiresTarget && target != _player && !SpellTargetVisible(_expectedSpell, target))
+            {
+                error = "target not in view.";
+                return false;
+            }
+
+            if (_expectedSpell.Target is eSpellTarget.AREA)
+            {
+                if (!_player.GroundTargetInView)
+                {
+                    error = "target not in view.";
+                    return false;
+                }
+            }
+
+            if (!HasEnoughPower(_expectedSpell, _expectedSpellLine))
+            {
+                error = "not enough power.";
+                return false;
+            }
+
+            if (_player.GetSkillDisabledDuration(_expectedSpell) > 0)
+            {
+                error = "the spell is still in reuse.";
+                return false;
+            }
+
+            if (!SpellTargetReachable(_expectedSpell, target))
+            {
+                BeginSpellWaiting(resetDeadline: true);
+                return true;
+            }
+
+            return StartSpellCast(out error);
+        }
+
+        private bool QueueStyleCurrent(Style style, bool waitingForTarget, out string error)
+        {
+            error = null;
+            _expectedSpell = null;
+            _expectedSpellLine = null;
 
             if (!StyleProcessor.TryToUseStyleForSequence(_player, style, out string queueError))
             {
@@ -449,7 +656,7 @@ namespace DOL.GS
             {
                 _waitingForTarget = true;
                 _waitingDeadline = GameLoop.GameLoopTime + WaitingTimeout;
-                _firstStyleAnnounced = false;
+                _stepAnnounced = false;
                 // Keep the style alive beyond the timeout so the timer, not the
                 // attack component's 250 ms old-style cleanup, reports the timeout.
                 _player.styleComponent.NextCombatStyleTime = _waitingDeadline + WaitingTimeout;
@@ -459,13 +666,103 @@ namespace DOL.GS
             else
             {
                 _waitingForTarget = false;
-                _firstStyleAnnounced = true;
-                _player.Out.SendMessage($"Seq {_activeNumber}: {_index + 1}/{_activeStyleIds.Count} {style.Name}",
+                _stepAnnounced = true;
+                _player.Out.SendMessage($"Seq {_activeNumber}: {_index + 1}/{_activeSteps.Count} {style.Name}",
                     eChatType.CT_System, eChatLoc.CL_SystemWindow);
             }
 
             StartTimer();
             return true;
+        }
+
+        private bool StartSpellCast(out string error)
+        {
+            error = null;
+            Spell spell = _expectedSpell;
+            SpellLine line = _expectedSpellLine;
+
+            if (spell == null || line == null)
+            {
+                error = "the spell is no longer known.";
+                return false;
+            }
+
+            if (_player.IsCrowdControlled)
+            {
+                error = _player.IsStunned ? "you are stunned."
+                    : _player.IsMezzed ? "you are mesmerized."
+                    : "you cannot cast.";
+                return false;
+            }
+
+            if (_player.IsSilenced)
+            {
+                error = "you are silenced.";
+                return false;
+            }
+
+            if (_player.IsCasting)
+            {
+                error = "you are already casting.";
+                return false;
+            }
+
+            if (!HasEnoughPower(spell, line))
+            {
+                error = "not enough power.";
+                return false;
+            }
+
+            if (_player.GetSkillDisabledDuration(spell) > 0)
+            {
+                error = "the spell is still in reuse.";
+                return false;
+            }
+
+            if (!ValidateSpellTarget(spell, out error))
+                return false;
+
+            if (!SpellTargetReachable(spell, _target))
+            {
+                BeginSpellWaiting(resetDeadline: false);
+                return true;
+            }
+
+            _castingSpell = true;
+            _pendingSpellId = spell.ID;
+            _castRequestedTick = GameLoop.GameLoopTime;
+            _castHandlerSeen = false;
+            _spellCastSucceeded = false;
+            _spellWaitForRange = false;
+            _spellFailureReason = null;
+
+            if (!_player.CastSpell(spell, line))
+            {
+                _castingSpell = false;
+                error = "the spell did not start.";
+                return false;
+            }
+
+            _waitingForTarget = false;
+            _stepAnnounced = true;
+            _player.Out.SendMessage($"Seq {_activeNumber}: {_index + 1}/{_activeSteps.Count} {spell.Name}",
+                eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            StartTimer();
+            return true;
+        }
+
+        private void BeginSpellWaiting(bool resetDeadline)
+        {
+            if (!_waitingForTarget || resetDeadline)
+            {
+                _waitingForTarget = true;
+                _waitingDeadline = GameLoop.GameLoopTime + WaitingTimeout;
+                _stepAnnounced = false;
+                _player.Out.SendMessage($"Seq {_activeNumber}: waiting for target...",
+                    eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            }
+
+            StartTimer();
         }
 
         private void StartTimer()
@@ -512,6 +809,42 @@ namespace DOL.GS
                 return 0;
             }
 
+            if (_player.IsSilenced && (CurrentStepIsSpell || _castingSpell))
+            {
+                StopInternal("You are silenced.");
+                return 0;
+            }
+
+            if (_castingSpell)
+                return ProcessSpellCast();
+
+            if (_advanceAtTick != 0)
+            {
+                if (GameLoop.GameLoopTime < _advanceAtTick)
+                    return TimerInterval;
+
+                if (CurrentStepIsSpell && _player.castingComponent.SpellHandler != null)
+                {
+                    _advanceAtTick = GameLoop.GameLoopTime + StepAdvanceDelayMilliseconds;
+                    return TimerInterval;
+                }
+
+                _advanceAtTick = 0;
+
+                if (!StartCurrentStep(out string error))
+                {
+                    StopInternal(error);
+                    return 0;
+                }
+
+                return TimerInterval;
+            }
+
+            return CurrentStepIsSpell ? ProcessSpellStep() : ProcessStyleStep();
+        }
+
+        private int ProcessStyleStep()
+        {
             if (!_player.attackComponent.AttackState)
             {
                 StopInternal("Attack mode ended.");
@@ -578,7 +911,7 @@ namespace DOL.GS
                 }
             }
 
-            if (!_waitingForTarget && !_firstStyleAnnounced)
+            if (!_waitingForTarget && !_stepAnnounced)
             {
                 // Waiting is over but the first swing has not happened yet (slow weapon,
                 // casting, target moving). Keep the style alive until it really swings.
@@ -586,6 +919,141 @@ namespace DOL.GS
             }
 
             return TimerInterval;
+        }
+
+        private int ProcessSpellStep()
+        {
+            if (_expectedSpell == null)
+            {
+                StopInternal("The spell is no longer known.");
+                return 0;
+            }
+
+            if (_target != null && _target != _player)
+            {
+                if (_player.TargetObject != _target)
+                {
+                    StopInternal("Target changed.");
+                    return 0;
+                }
+
+                if (!ValidateSpellTarget(_expectedSpell, out string targetError))
+                {
+                    StopInternal(targetError);
+                    return 0;
+                }
+            }
+            else if (_expectedSpell.Target is eSpellTarget.AREA && !_player.GroundTargetInView)
+            {
+                StopInternal("Target not in view.");
+                return 0;
+            }
+
+            if (_waitingForTarget)
+            {
+                if (!SpellTargetReachable(_expectedSpell, _target))
+                {
+                    if (GameLoop.GameLoopTime >= _waitingDeadline)
+                    {
+                        StopInternal("Target not reached in time.");
+                        return 0;
+                    }
+
+                    return TimerInterval;
+                }
+
+                _waitingForTarget = false;
+
+                if (!StartSpellCast(out string error))
+                {
+                    StopInternal(error);
+                    return 0;
+                }
+            }
+
+            return TimerInterval;
+        }
+
+        private int ProcessSpellCast()
+        {
+            if (_target != null && _target != _player && _player.TargetObject != _target)
+            {
+                _castingSpell = false;
+                StopInternal("Target changed.");
+                return 0;
+            }
+
+            if (_spellCastSucceeded)
+            {
+                _spellCastSucceeded = false;
+                _castingSpell = false;
+                AdvanceAfterSpell();
+                return TimerInterval;
+            }
+
+            if (_spellFailureReason != null)
+            {
+                string reason = _spellFailureReason;
+                _spellFailureReason = null;
+                _castingSpell = false;
+                StopInternal(reason);
+                return 0;
+            }
+
+            if (_spellWaitForRange)
+            {
+                _spellWaitForRange = false;
+                _castingSpell = false;
+                BeginSpellWaiting(resetDeadline: true);
+                return TimerInterval;
+            }
+
+            SpellHandler handler = _player.castingComponent.SpellHandler as SpellHandler;
+
+            if (handler != null && handler.Spell.ID == _pendingSpellId)
+            {
+                _castHandlerSeen = true;
+
+                if (handler.CastState is eCastState.Interrupted or eCastState.Cleanup)
+                {
+                    _castingSpell = false;
+                    StopInternal("The cast was interrupted.");
+                    return 0;
+                }
+
+                return TimerInterval;
+            }
+
+            if (_castHandlerSeen)
+            {
+                _castingSpell = false;
+                StopInternal("The cast was interrupted.");
+                return 0;
+            }
+
+            if (GameLoop.GameLoopTime - _castRequestedTick > SpellStartGraceMilliseconds)
+            {
+                _castingSpell = false;
+                StopInternal("The spell did not start.");
+                return 0;
+            }
+
+            return TimerInterval;
+        }
+
+        private void AdvanceAfterSpell()
+        {
+            _expectedSpell = null;
+            _expectedSpellLine = null;
+
+            if (_index + 1 >= _activeSteps.Count)
+            {
+                StopInternal(null);
+                return;
+            }
+
+            _index++;
+            _advanceAtTick = GameLoop.GameLoopTime + StepAdvanceDelayMilliseconds;
         }
 
         private void StopInternal(string reason, bool silent = false)
@@ -596,15 +1064,26 @@ namespace DOL.GS
             int number = _activeNumber;
             Style pending = _expectedStyle;
 
-            _activeStyleIds = null;
+            _activeSteps = null;
             _activeNumber = 0;
             _index = 0;
             _expectedStyle = null;
+            _expectedSpell = null;
+            _expectedSpellLine = null;
             _target = null;
             _waitingForTarget = false;
             _waitingDeadline = 0;
-            _firstStyleAnnounced = false;
+            _stepAnnounced = false;
+            _castingSpell = false;
+            _pendingSpellId = 0;
+            _castRequestedTick = 0;
+            _castHandlerSeen = false;
+            _spellCastSucceeded = false;
+            _spellWaitForRange = false;
+            _spellFailureReason = null;
+            _advanceAtTick = 0;
             StopTimer();
+            RemoveSpellEventHandlers();
 
             if (pending != null &&
                 _player.styleComponent.NextCombatStyle?.InternalID == pending.InternalID)
@@ -656,6 +1135,339 @@ namespace DOL.GS
             return _player.IsWithinRadius(target, attackRange) &&
                 _player.IsObjectInFront(target, 120) &&
                 _player.TargetInView;
+        }
+
+        private readonly record struct KnownSpell(Spell Spell, SpellLine Line);
+
+        private List<KnownSpell> GetKnownSpells()
+        {
+            List<KnownSpell> spells = new();
+            HashSet<int> seen = new();
+
+            foreach ((Skill skill, Skill related) in _player.GetAllUsableSkills())
+            {
+                if (skill is Spell spell && related is SpellLine line)
+                    Add(spell, line);
+            }
+
+            foreach ((SpellLine line, List<Skill> skills) in _player.GetAllUsableListSpells())
+            {
+                foreach (Skill skill in skills)
+                {
+                    if (skill is Spell spell)
+                        Add(spell, line);
+                }
+            }
+
+            return spells;
+
+            void Add(Spell spell, SpellLine line)
+            {
+                if (spell == null || line == null || spell.InternalID <= 0 || !seen.Add(spell.ID))
+                    return;
+
+                spells.Add(new KnownSpell(spell, line));
+            }
+        }
+
+        private static KnownSpell? FindKnownSpell(IReadOnlyList<KnownSpell> knownSpells, int internalId)
+        {
+            KnownSpell? best = null;
+
+            foreach (KnownSpell candidate in knownSpells)
+            {
+                if (candidate.Spell.InternalID != internalId)
+                    continue;
+
+                if (best == null ||
+                    candidate.Spell.Level > best.Value.Spell.Level ||
+                    candidate.Spell.Level == best.Value.Spell.Level && candidate.Spell.ID < best.Value.Spell.ID)
+                {
+                    best = candidate;
+                }
+            }
+
+            return best;
+        }
+
+        private static string ResolveSpellName(int internalId, IReadOnlyList<KnownSpell> knownSpells)
+        {
+            KnownSpell? known = FindKnownSpell(knownSpells, internalId);
+
+            if (known.HasValue && !string.IsNullOrWhiteSpace(known.Value.Spell.Name))
+                return known.Value.Spell.Name;
+
+            return $"p{internalId}";
+        }
+
+        private bool TryResolveSpellTarget(Spell spell, out GameLiving target, out bool requiresTarget, out string error)
+        {
+            target = null;
+            requiresTarget = false;
+            error = null;
+
+            if (spell == null)
+            {
+                error = "the spell is no longer known.";
+                return false;
+            }
+
+            GameLiving selected = _player.TargetObject as GameLiving;
+
+            switch (spell.Target)
+            {
+                case eSpellTarget.SELF:
+                case eSpellTarget.CONE:
+                    target = _player;
+                    return true;
+
+                case eSpellTarget.PET:
+                case eSpellTarget.CONTROLLED:
+                    target = _player.ControlledBrain?.Body as GameLiving ?? selected;
+                    requiresTarget = true;
+
+                    if (target == null)
+                    {
+                        error = "you must cast this spell on a creature you are controlling.";
+                        return false;
+                    }
+
+                    return true;
+
+                case eSpellTarget.GROUP:
+                case eSpellTarget.REALM:
+                    if (selected != null && selected != _player && IsFriendlySpellTarget(selected))
+                    {
+                        target = selected;
+                        requiresTarget = true;
+                    }
+                    else
+                    {
+                        target = _player;
+                    }
+
+                    return true;
+
+                case eSpellTarget.AREA:
+                    target = _player;
+                    return true;
+
+                case eSpellTarget.ENEMY:
+                case eSpellTarget.CORPSE:
+                default:
+                    target = selected;
+                    requiresTarget = true;
+
+                    if (target == null)
+                    {
+                        error = "no valid target.";
+                        return false;
+                    }
+
+                    return true;
+            }
+        }
+
+        private bool IsFriendlySpellTarget(GameLiving target) =>
+            target != null && target.IsAlive && target.ObjectState == GameObject.eObjectState.Active &&
+            target.CurrentRegionID == _player.CurrentRegionID &&
+            GameServer.ServerRules.IsSameRealm(_player, target, true);
+
+        private bool IsValidSpellTarget(Spell spell, GameLiving target)
+        {
+            if (spell == null || target == null ||
+                target.ObjectState != GameObject.eObjectState.Active ||
+                target.CurrentRegionID != _player.CurrentRegionID)
+            {
+                return false;
+            }
+
+            switch (spell.Target)
+            {
+                case eSpellTarget.SELF:
+                    return target == _player;
+
+                case eSpellTarget.GROUP:
+                case eSpellTarget.REALM:
+                    return target == _player || IsFriendlySpellTarget(target);
+
+                case eSpellTarget.ENEMY:
+                    return target.IsAlive && GameServer.ServerRules.IsAllowedToAttack(_player, target, true);
+
+                case eSpellTarget.CORPSE:
+                    return !target.IsAlive && GameServer.ServerRules.IsSameRealm(_player, target, true);
+
+                case eSpellTarget.PET:
+                case eSpellTarget.CONTROLLED:
+                    return target is GameNPC npc && npc.Brain is IControlledBrain brain &&
+                        (brain.GetLivingOwner() == _player || brain.GetPlayerOwner() == _player);
+
+                case eSpellTarget.AREA:
+                    return true;
+
+                default:
+                    return target.IsAlive && GameServer.ServerRules.IsSameRealm(_player, target, true);
+            }
+        }
+
+        private bool SpellTargetVisible(Spell spell, GameLiving target)
+        {
+            if (spell == null)
+                return false;
+
+            if (spell.Target is eSpellTarget.AREA)
+                return _player.GroundTargetInView;
+
+            if (!spell.RequiresLosCheck())
+                return true;
+
+            if (target == null || target == _player)
+                return true;
+
+            return _player.TargetInView;
+        }
+
+        private bool SpellTargetReachable(Spell spell, GameLiving target)
+        {
+            if (spell == null)
+                return false;
+
+            if (spell.Target is eSpellTarget.AREA)
+            {
+                return _player.GroundTargetInView &&
+                    _player.IsWithinRadius(_player.GroundTarget, spell.CalculateEffectiveRange(_player));
+            }
+
+            if (spell.Range <= 0 || target == null || target == _player)
+                return true;
+
+            if (spell.Target is eSpellTarget.SELF or eSpellTarget.GROUP or eSpellTarget.PET or
+                eSpellTarget.CONTROLLED or eSpellTarget.CONE)
+            {
+                return true;
+            }
+
+            return _player.IsWithinRadius(target, spell.CalculateEffectiveRange(_player));
+        }
+
+        private bool ValidateSpellTarget(Spell spell, out string error)
+        {
+            error = null;
+
+            if (spell == null)
+            {
+                error = "the spell is no longer known.";
+                return false;
+            }
+
+            if (spell.Target is eSpellTarget.AREA)
+            {
+                if (_player.GroundTarget == null)
+                {
+                    error = "no valid target.";
+                    return false;
+                }
+
+                if (!_player.GroundTargetInView)
+                {
+                    error = "target not in view.";
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (_target == null)
+            {
+                error = "no valid target.";
+                return false;
+            }
+
+            if (!IsValidSpellTarget(spell, _target))
+            {
+                error = "no valid target.";
+                return false;
+            }
+
+            if (_target != _player && !SpellTargetVisible(spell, _target))
+            {
+                error = "target not in view.";
+                return false;
+            }
+
+            return true;
+        }
+
+        private bool HasEnoughPower(Spell spell, SpellLine line)
+        {
+            if (spell == null || line == null)
+                return false;
+
+            if (spell.Power == 0)
+                return true;
+
+            SpellHandler handler = ScriptMgr.CreateSpellHandler(_player, spell, line) as SpellHandler;
+
+            return handler == null || _player.Mana >= handler.PowerCost(_player);
+        }
+
+        private void AddSpellEventHandlers()
+        {
+            if (_spellEventsHooked)
+                return;
+
+            GameEventMgr.AddHandler(_player, GameLivingEvent.CastFinished, OnSpellCastFinished);
+            GameEventMgr.AddHandler(_player, GameLivingEvent.CastFailed, OnSpellCastFailed);
+            _spellEventsHooked = true;
+        }
+
+        private void RemoveSpellEventHandlers()
+        {
+            if (!_spellEventsHooked)
+                return;
+
+            GameEventMgr.RemoveHandler(_player, GameLivingEvent.CastFinished, OnSpellCastFinished);
+            GameEventMgr.RemoveHandler(_player, GameLivingEvent.CastFailed, OnSpellCastFailed);
+            _spellEventsHooked = false;
+        }
+
+        private void OnSpellCastFinished(DOLEvent e, object sender, EventArgs args)
+        {
+            if (!IsActive || !_castingSpell || args is not CastingEventArgs cast)
+                return;
+
+            if (cast.SpellHandler?.Caster != _player || cast.SpellHandler.Spell?.ID != _pendingSpellId)
+                return;
+
+            _spellCastSucceeded = true;
+        }
+
+        private void OnSpellCastFailed(DOLEvent e, object sender, EventArgs args)
+        {
+            if (!IsActive || !_castingSpell || args is not CastFailedEventArgs failed)
+                return;
+
+            if (failed.SpellHandler?.Caster != _player || failed.SpellHandler.Spell?.ID != _pendingSpellId)
+                return;
+
+            switch (failed.Reason)
+            {
+                case CastFailedEventArgs.Reasons.TargetTooFarAway:
+                    _spellWaitForRange = true;
+                    break;
+                case CastFailedEventArgs.Reasons.TargetNotInView:
+                    _spellFailureReason = "Target not in view.";
+                    break;
+                case CastFailedEventArgs.Reasons.NotEnoughPower:
+                    _spellFailureReason = "not enough power.";
+                    break;
+                case CastFailedEventArgs.Reasons.CrowdControlled:
+                    _spellFailureReason = "you cannot cast.";
+                    break;
+                case CastFailedEventArgs.Reasons.AlreadyCasting:
+                    _spellFailureReason = "you are already casting.";
+                    break;
+            }
         }
 
         private List<Style> GetKnownStyles()
@@ -737,19 +1549,19 @@ namespace DOL.GS
     /// </summary>
     public static class StyleSequenceCodec
     {
-        public static List<int>[] CreateEmpty()
+        public static List<StyleSequenceStep>[] CreateEmpty()
         {
-            List<int>[] result = new List<int>[PlayerStyleSequence.MaxSequences];
+            List<StyleSequenceStep>[] result = new List<StyleSequenceStep>[PlayerStyleSequence.MaxSequences];
 
             for (int i = 0; i < result.Length; i++)
-                result[i] = new List<int>();
+                result[i] = new List<StyleSequenceStep>();
 
             return result;
         }
 
-        public static List<int>[] Deserialize(string serialized)
+        public static List<StyleSequenceStep>[] Deserialize(string serialized)
         {
-            List<int>[] result = CreateEmpty();
+            List<StyleSequenceStep>[] result = CreateEmpty();
 
             if (string.IsNullOrWhiteSpace(serialized))
                 return result;
@@ -766,26 +1578,31 @@ namespace DOL.GS
                     continue;
                 }
 
-                List<int> list = result[number - 1];
+                List<StyleSequenceStep> list = result[number - 1];
 
                 foreach (string raw in entry[(colon + 1)..].Split(',',
                              StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    if (list.Count >= PlayerStyleSequence.MaxStylesPerSequence)
+                    if (list.Count >= PlayerStyleSequence.MaxStepsPerSequence)
                         break;
 
-                    if (int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) &&
-                        internalId > 0)
+                    bool isSpell = raw.StartsWith("p", StringComparison.OrdinalIgnoreCase);
+                    string numberText = isSpell ? raw[1..] : raw;
+
+                    if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
+                        internalId <= 0 || internalId > ushort.MaxValue)
                     {
-                        list.Add(internalId);
+                        continue;
                     }
+
+                    list.Add(isSpell ? StyleSequenceStep.Spell(internalId) : StyleSequenceStep.Style(internalId));
                 }
             }
 
             return result;
         }
 
-        public static string Serialize(IReadOnlyList<List<int>> sequences)
+        public static string Serialize(IReadOnlyList<List<StyleSequenceStep>> sequences)
         {
             StringBuilder builder = new();
 
@@ -799,21 +1616,21 @@ namespace DOL.GS
                 if (sequences == null || i >= sequences.Count || sequences[i] == null)
                     continue;
 
-                List<int> list = sequences[i];
+                List<StyleSequenceStep> list = sequences[i];
 
-                for (int j = 0; j < list.Count && j < PlayerStyleSequence.MaxStylesPerSequence; j++)
+                for (int j = 0; j < list.Count && j < PlayerStyleSequence.MaxStepsPerSequence; j++)
                 {
                     if (j > 0)
                         builder.Append(',');
 
-                    builder.Append(list[j].ToString(CultureInfo.InvariantCulture));
+                    builder.Append(list[j].ToString());
                 }
             }
 
             return builder.ToString();
         }
 
-        public static string FormatSyncLine(IReadOnlyList<List<int>> sequences) =>
+        public static string FormatSyncLine(IReadOnlyList<List<StyleSequenceStep>> sequences) =>
             "@@SEQ " + Serialize(sequences);
     }
 
@@ -831,13 +1648,13 @@ namespace DOL.GS
 
             if (parts.Length == 0)
             {
-                error = "At least one style is required.";
+                error = "At least one style or spell is required.";
                 return false;
             }
 
-            if (parts.Length > PlayerStyleSequence.MaxStylesPerSequence)
+            if (parts.Length > PlayerStyleSequence.MaxStepsPerSequence)
             {
-                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStylesPerSequence} styles.";
+                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStepsPerSequence} steps (styles and spells).";
                 return false;
             }
 
@@ -845,48 +1662,78 @@ namespace DOL.GS
             return true;
         }
 
-        public static bool TryParseIds(string text, ISet<int> knownIds, out List<int> ids, out string error)
+        public static bool TryParseIds(string text, ISet<int> knownStyleIds, ISet<int> knownSpellIds,
+            out List<StyleSequenceStep> steps, out string error)
         {
-            ids = new List<int>();
+            steps = new List<StyleSequenceStep>();
             error = null;
 
             string[] parts = Split(text);
 
             if (parts.Length == 0)
             {
-                error = "At least one style ID is required.";
+                error = "At least one style or spell ID is required.";
                 return false;
             }
 
-            if (parts.Length > PlayerStyleSequence.MaxStylesPerSequence)
+            if (parts.Length > PlayerStyleSequence.MaxStepsPerSequence)
             {
-                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStylesPerSequence} styles.";
+                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStepsPerSequence} steps (styles and spells).";
                 return false;
             }
+
+            List<int> unknownStyles = new();
+            List<int> unknownSpells = new();
 
             foreach (string part in parts)
             {
-                if (!int.TryParse(part, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
-                    internalId <= 0)
+                bool isSpell = part.StartsWith("p", StringComparison.OrdinalIgnoreCase);
+                string numberText = isSpell ? part[1..] : part;
+
+                if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
+                    internalId <= 0 || internalId > ushort.MaxValue)
                 {
-                    error = $"Invalid style ID '{part}'.";
-                    ids.Clear();
+                    error = isSpell
+                        ? $"Invalid spell ID '{part}'."
+                        : $"Invalid style ID '{part}'.";
+                    steps.Clear();
                     return false;
                 }
 
-                ids.Add(internalId);
+                if (isSpell)
+                {
+                    if (knownSpellIds == null || !knownSpellIds.Contains(internalId))
+                        unknownSpells.Add(internalId);
+
+                    steps.Add(StyleSequenceStep.Spell(internalId));
+                }
+                else
+                {
+                    if (knownStyleIds == null || !knownStyleIds.Contains(internalId))
+                        unknownStyles.Add(internalId);
+
+                    steps.Add(StyleSequenceStep.Style(internalId));
+                }
             }
 
-            List<int> unknown = ids
-                .Where(internalId => knownIds == null || !knownIds.Contains(internalId))
-                .Distinct()
-                .ToList();
-
-            if (unknown.Count > 0)
+            if (unknownStyles.Count > 0 || unknownSpells.Count > 0)
             {
-                error = $"Unknown style ID{(unknown.Count > 1 ? "s" : string.Empty)}: " +
-                    string.Join(", ", unknown) + ".";
-                ids.Clear();
+                List<string> messages = new();
+
+                if (unknownStyles.Count > 0)
+                {
+                    messages.Add($"Unknown style ID{(unknownStyles.Count > 1 ? "s" : string.Empty)}: " +
+                        string.Join(", ", unknownStyles.Distinct()) + ".");
+                }
+
+                if (unknownSpells.Count > 0)
+                {
+                    messages.Add($"Unknown spell ID{(unknownSpells.Count > 1 ? "s" : string.Empty)}: " +
+                        string.Join(", ", unknownSpells.Distinct().Select(id => "p" + id)) + ".");
+                }
+
+                error = string.Join(" ", messages);
+                steps.Clear();
                 return false;
             }
 
@@ -963,6 +1810,104 @@ namespace DOL.GS
                 .Distinct(StringComparer.OrdinalIgnoreCase)
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .Take(8)) + ".";
+    }
+
+    /// <summary>
+    /// Resolves a spell name the way the command line does: exact match first, then a
+    /// partial match. Ranks of the same name resolve to the highest one the player has.
+    /// </summary>
+    public static class StyleSequenceSpellMatcher
+    {
+        public static bool TryResolve(IEnumerable<Spell> knownSpells, string query, out Spell spell, out string error)
+        {
+            spell = null;
+            error = null;
+            string text = query?.Trim() ?? string.Empty;
+
+            if (text.Length == 0)
+            {
+                error = "Specify a style or spell name.";
+                return false;
+            }
+
+            List<Spell> spells = knownSpells?
+                .Where(candidate => candidate != null && !string.IsNullOrWhiteSpace(candidate.Name))
+                .ToList() ?? new List<Spell>();
+
+            List<Spell> exact = spells
+                .Where(candidate => candidate.Name.Equals(text, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+
+            if (exact.Count > 0)
+            {
+                spell = ChooseHighest(exact);
+                return true;
+            }
+
+            List<Spell> partial = spells
+                .Where(candidate => candidate.Name.IndexOf(text, StringComparison.OrdinalIgnoreCase) >= 0)
+                .ToList();
+
+            if (partial.Count == 0)
+            {
+                error = $"No style or spell matches '{text}'.";
+                return false;
+            }
+
+            List<string> names = partial
+                .Select(candidate => candidate.Name)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToList();
+
+            if (names.Count == 1)
+            {
+                spell = ChooseHighest(partial);
+                return true;
+            }
+
+            error = $"More than one spell matches '{text}': " +
+                string.Join(", ", names
+                    .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
+                    .Take(8)) + ".";
+            return false;
+        }
+
+        private static Spell ChooseHighest(IEnumerable<Spell> spells) =>
+            spells.OrderByDescending(candidate => candidate.Level)
+                .ThenBy(candidate => candidate.ID)
+                .First();
+    }
+
+    /// <summary>
+    /// Style names win when a style matches the query; a spell is considered only when
+    /// no style matches at all.
+    /// </summary>
+    public static class StyleSequenceResolver
+    {
+        public static bool TryResolve(IEnumerable<Style> knownStyles, IEnumerable<Spell> knownSpells,
+            string query, out StyleSequenceStep step, out string error)
+        {
+            step = default;
+            error = null;
+
+            if (StyleSequenceMatcher.TryResolve(knownStyles, query, out Style style, out string styleError))
+            {
+                step = StyleSequenceStep.Style(style.InternalID);
+                return true;
+            }
+
+            if (!styleError.StartsWith("No style matches", StringComparison.Ordinal))
+            {
+                error = styleError;
+                return false;
+            }
+
+            if (!StyleSequenceSpellMatcher.TryResolve(knownSpells, query, out Spell spell, out error))
+                return false;
+
+            step = StyleSequenceStep.Spell(spell.InternalID);
+            return true;
+        }
     }
 
     public static class StyleSequenceOutcome
