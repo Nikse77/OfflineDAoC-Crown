@@ -921,11 +921,11 @@ namespace DOL.GS
                         if (weapon is GameInventoryItem weaponItem)
                             weaponItem.OnStrikeTarget(playerOwner, target);
 
-                        // Camouflage will be disabled only when attacking a GamePlayer or ControlledNPC of a GamePlayer.
+                        // Camouflage is disabled when attacking a player-like target or a player's controlled NPC.
                         // It should also be disabled even if Camouflage isn't active.
                         if (playerOwner.HasAbility(Abilities.Camouflage))
                         {
-                            if (target is GamePlayer || (target is GameNPC targetNpc && targetNpc.Brain is IControlledBrain targetNpcBrain && targetNpcBrain.GetPlayerOwner() != null))
+                            if (DisablesCamouflageOnTarget(target))
                                 playerOwner.DisableSkill(SkillBase.GetAbility(Abilities.Camouflage), CamouflageSpecHandler.DISABLE_DURATION);
                         }
 
@@ -1440,6 +1440,11 @@ namespace DOL.GS
         public static bool UsesPlayerDamageModifier(GameLiving attacker) =>
             GameLiving.IsPlayerLike(attacker) ||
             (attacker is GameNPC npc && npc.Brain is IControlledBrain && attacker.Realm != 0);
+
+        /// <summary>True for a player-like target or a controlled NPC with a player owner, which disables Camouflage on attack.</summary>
+        public static bool DisablesCamouflageOnTarget(GameLiving target) =>
+            GameLiving.IsPlayerLike(target) ||
+            (target is GameNPC npc && npc.Brain is IControlledBrain brain && brain.GetPlayerOwner() != null);
 
         /// <summary>True for a player, a player-like bot or the training dummy, which gets the extra armor factor per level.</summary>
         public static bool UsesPlayerExtraArmorFactor(GameLiving target) =>
