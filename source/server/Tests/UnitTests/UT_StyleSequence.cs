@@ -29,6 +29,23 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheFullSyncLineStaysWithinAReasonableChatPacket()
+        {
+            List<int>[] sequences = StyleSequenceCodec.CreateEmpty();
+
+            for (int i = 0; i < PlayerStyleSequence.MaxSequences; i++)
+            {
+                for (int j = 0; j < PlayerStyleSequence.MaxStylesPerSequence; j++)
+                    sequences[i].Add(65535 - j);
+            }
+
+            string line = StyleSequenceCodec.FormatSyncLine(sequences);
+
+            Assert.That(line.Length, Is.LessThan(512));
+            Assert.That(line, Does.StartWith("@@SEQ 1:65535,"));
+        }
+
+        [Test]
         public void ASavedStyleTheCharacterNoLongerKnowsIsStillSent()
         {
             List<int>[] sequences = StyleSequenceCodec.CreateEmpty();

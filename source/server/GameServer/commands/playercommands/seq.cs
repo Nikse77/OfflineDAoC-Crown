@@ -24,6 +24,8 @@ namespace DOL.GS.Commands
             {
                 if (subcommand == "stop")
                     player.StyleSequence.Stop("Command /seq stop.");
+                else if (subcommand == "setid" || subcommand == "sync")
+                    player.StyleSequence.StopSilently();
                 else
                     player.StyleSequence.StopForNewCommand(string.IsNullOrEmpty(subcommand) ? "/seq" : $"/seq {subcommand}");
             }

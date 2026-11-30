@@ -53,15 +53,18 @@ namespace DOL.GS
             }
         }
 
-        public void SaveIntoDatabase()
+        public bool SaveIntoDatabase()
         {
             if (_player.DBCharacter == null)
-                return;
+                return false;
 
             string serialized = StyleSequenceCodec.Serialize(_definitions);
 
-            if (!string.Equals(_player.DBCharacter.SerializedStyleSequences, serialized, StringComparison.Ordinal))
-                _player.DBCharacter.SerializedStyleSequences = serialized;
+            if (string.Equals(_player.DBCharacter.SerializedStyleSequences, serialized, StringComparison.Ordinal))
+                return false;
+
+            _player.DBCharacter.SerializedStyleSequences = serialized;
+            return true;
         }
 
         /// <summary>
@@ -205,6 +208,31 @@ namespace DOL.GS
             if (!IsValidTarget(target))
             {
                 error = "no valid target.";
+                return false;
+            }
+
+            if (_player.ActiveWeapon == null && _player.ActiveLeftWeapon == null)
+            {
+                error = "you do not have a weapon.";
+                return false;
+            }
+
+            Style firstStyle = knownStyles.FirstOrDefault(style => style.InternalID == definition[0]);
+            int attackRange = _player.attackComponent.AttackRange;
+            StyleProcInfo styleRange = firstStyle?.Procs.FirstOrDefault(proc => proc.Spell.SpellType is eSpellType.StyleRange);
+
+            if (styleRange != null)
+                attackRange = (int) styleRange.Spell.Value;
+
+            if (!_player.IsWithinRadius(target, attackRange))
+            {
+                error = "target out of range.";
+                return false;
+            }
+
+            if (!_player.IsObjectInFront(target, 120) || !_player.TargetInView)
+            {
+                error = "target not in view.";
                 return false;
             }
 
@@ -531,13 +559,35 @@ namespace DOL.GS
             if (target.CurrentRegionID != _player.CurrentRegionID)
                 return false;
 
-            return GameServer.ServerRules.IsAllowedToAttack(_player, target, false);
+            return GameServer.ServerRules.IsAllowedToAttack(_player, target, true);
         }
 
-        private List<Style> GetKnownStyles() =>
-            _player.styleComponent.GetStyleList().Cast<Style>()
-                .Where(style => style != null)
-                .ToList();
+        private List<Style> GetKnownStyles()
+        {
+            // The SEQ window receives IDs from the skill list (GetAllUsableSkills),
+            // while execution normally uses the learned styles. Accept both so a style
+            // shown by the window is never rejected just because the two caches differ.
+            List<Style> styles = new();
+            HashSet<int> seen = new();
+
+            foreach (Style style in _player.styleComponent.GetStyleList().Cast<Style>())
+                Add(style);
+
+            foreach (Style style in _player.GetAllUsableSkills()
+                         .Select(entry => entry.Item1)
+                         .OfType<Style>())
+            {
+                Add(style);
+            }
+
+            return styles;
+
+            void Add(Style style)
+            {
+                if (style != null && seen.Add(style.InternalID))
+                    styles.Add(style);
+            }
+        }
 
         private string ResolveStyleName(int internalId, IReadOnlyList<Style> knownStyles)
         {
@@ -553,7 +603,8 @@ namespace DOL.GS
 
         private void PersistChanges()
         {
-            SaveIntoDatabase();
+            if (!SaveIntoDatabase())
+                return;
 
             if (_player.DBCharacter != null && GameServer.Instance != null)
                 GameServer.Database.SaveObject(_player.DBCharacter);

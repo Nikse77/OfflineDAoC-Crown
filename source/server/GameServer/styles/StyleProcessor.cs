@@ -322,7 +322,7 @@ namespace DOL.GS.Styles
 				!target.IsAlive ||
 				target.ObjectState != GameObject.eObjectState.Active ||
 				target.CurrentRegionID != player.CurrentRegionID ||
-				!GameServer.ServerRules.IsAllowedToAttack(player, target, false))
+				!GameServer.ServerRules.IsAllowedToAttack(player, target, true))
 			{
 				error = "no valid target.";
 				return false;
@@ -335,7 +335,7 @@ namespace DOL.GS.Styles
 				if (style.WeaponTypeRequirement == Style.SpecialWeaponType.DualWield)
 					error = "you are not dual wielding.";
 				else
-					error = $"you do not have the right weapon ({style.GetRequiredWeaponName()}).";
+					error = "you do not have the right weapon for this style.";
 
 				return false;
 			}
