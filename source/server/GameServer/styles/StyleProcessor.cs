@@ -14,6 +14,9 @@ namespace DOL.GS.Styles
 	/// </summary>
 	public class StyleProcessor
 	{
+		/// <summary>True for a real player or a player-like bot, which uses StyleAbsorb.</summary>
+		public static bool UsesStyleAbsorb(GameLiving target) => GameLiving.IsPlayerLike(target);
+
 		/// <summary>
 		/// Returns whether this player can use a particular style
 		/// right now. Tests for all preconditions like prerequired
@@ -447,7 +450,7 @@ namespace DOL.GS.Styles
 				}
 
 				// Style absorb bonus.
-				if (target is GamePlayer)
+				if (UsesStyleAbsorb(target))
 				{
 					int absorb = target.GetModified(eProperty.StyleAbsorb);
 
