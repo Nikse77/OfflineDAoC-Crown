@@ -11,6 +11,22 @@ namespace DOL.GS.Spells
 	{
 		// constructor
 		public PowerHealSpellHandler(GameLiving caster, Spell spell, SpellLine line) : base(caster, spell, line) { }
+
+		/// <summary>True for a player or player-like bot whose class cannot receive power heals.</summary>
+		public static bool PowerHealHasNoEffect(GameLiving target) =>
+			target switch
+			{
+				GamePlayer player => PowerHealHasNoEffect(player.CharacterClass),
+				IGamePlayer bot => PowerHealHasNoEffect(bot.CharacterClass),
+				_ => false,
+			};
+
+		private static bool PowerHealHasNoEffect(ICharacterClass characterClass) =>
+			characterClass is PlayerClass.ClassVampiir or
+				PlayerClass.ClassMaulerAlb or
+				PlayerClass.ClassMaulerHib or
+				PlayerClass.ClassMaulerMid;
+
 		/// <summary>
 		/// Execute heal spell
 		/// </summary>
@@ -29,12 +45,7 @@ namespace DOL.GS.Spells
 
 			foreach (GameLiving healTarget in targets)
 			{
-				if (healTarget is GamePlayer 
-				    && (
-				    ((GamePlayer)healTarget).CharacterClass is PlayerClass.ClassVampiir
-					|| ((GamePlayer)healTarget).CharacterClass is PlayerClass.ClassMaulerAlb
-					|| ((GamePlayer)healTarget).CharacterClass is PlayerClass.ClassMaulerHib
-					|| ((GamePlayer)healTarget).CharacterClass is PlayerClass.ClassMaulerMid))
+				if (PowerHealHasNoEffect(healTarget))
 					continue;
 
 				if (Spell.Value < 0)
