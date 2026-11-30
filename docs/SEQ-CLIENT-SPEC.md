@@ -1,6 +1,6 @@
 # Specifiche per la finestra client SEQ
 
-**Stato server:** commit `32981b7` — non ancora compilato, testato o installato.
+**Stato server:** implementazione corrente di `/seq` (base `32981b7` + sync di sola lettura e attesa del target) — non ancora compilata, testata o installata.
 Questo documento descrive il contratto implementato nel codice del server per la patch della finestra SEQ in `game.dll`.
 
 ---
@@ -55,13 +55,13 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 | Comando | Effetto | Risposta |
 |---|---|---|
 | `/seq <1-10>` | Avvia quella sequenza contro il target corrente | Messaggi `Seq ...`; errori in chiaro |
-| `/seq set <1-10> <stile>, <stile>` | Definisce per nome, 1–6 stili | `Seq n: saved.` + riga `@@SEQ` |
-| `/seq setid <1-10> <id>,<id>` | Definisce per ID `InternalID`, 1–6 stili | Solo riga `@@SEQ` |
-| `/seq list` | Elenca le sequenze definite | Righe leggibili; nessun sync |
-| `/seq clear <1-10>` | Svuota una sequenza | `Seq n: cleared.` + riga `@@SEQ` |
-| `/seq sync` | Reinvia lo stato di tutte e 10 le sequenze | Solo riga `@@SEQ` |
+| `/seq set <1-10> <stile>, <stile>` | Definisce per nome, 1–6 stili | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
+| `/seq setid <1-10> <id>,<id>` | Definisce per ID `InternalID`, 1–6 stili | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
+| `/seq list` | Elenca le sequenze definite | Righe leggibili; nessun sync; non ferma la sequenza |
+| `/seq clear <1-10>` | Svuota una sequenza | `Seq n: cleared.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence cleared.` |
+| `/seq sync` | Reinvia lo stato di tutte e 10 le sequenze | Solo riga `@@SEQ`; non ferma la sequenza |
 | `/seq stop` | Ferma la sequenza attiva | Messaggio di stop, oppure `No sequence is running.` |
-| `/seq` o `/seq help` | Aiuto | Testo di aiuto |
+| `/seq` o `/seq help` | Aiuto | Testo di aiuto; non ferma la sequenza |
 
 ### Regole importanti
 
@@ -75,6 +75,9 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 - I duplicati sono ammessi: la stessa `InternalID` può comparire più volte.
 - `/seq set` accetta nomi senza distinzione di maiuscole/minuscole e anche parziali, ma il nome deve risolvere a **un solo** stile. Se è ambiguo, il server elenca i candidati.
 - La finestra dovrebbe usare **sempre `setid`**, non `set`: il nome può cambiare o essere ambiguo, l'ID no.
+- `sync`, `list` e `help` sono di **sola lettura**: non fermano una sequenza attiva.
+- `setid`, `set` e `clear` fermano la sequenza **solo se il numero è quello attivo e l'operazione riesce**. Se falliscono, la sequenza attiva continua e non viene modificato nulla.
+- `setid`, `set` e `clear` su un'altra sequenza non toccano quella attiva.
 
 ---
 
@@ -143,6 +146,7 @@ Sequenza 3 con uno stile:
 - Errori: nessun sync, solo testo in chiaro.
 - `/seq setid` fallito: nessun sync e nessuna modifica.
 - `/seq set` fallito: nessun sync e nessuna modifica.
+- `/seq clear` fallito: nessun sync e nessuna modifica.
 
 ---
 
@@ -156,6 +160,8 @@ Sequenza 3 con uno stile:
 4. Per ogni ID, cercare lo stile nella lista skill.
 5. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
 6. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
+
+Il sync è di sola lettura: **non ferma una sequenza attiva**. La finestra può chiederlo anche in combattimento.
 
 ### Modifica
 
@@ -171,12 +177,14 @@ Sequenza 3 con uno stile:
 5. Non inviare ID non validi: il server rifiuta l'intera operazione.
 6. Attendere la riga `@@SEQ` per confermare il successo. Non aggiornare lo stato in modo ottimistico prima del sync.
 7. Se arriva un errore in chiaro, mostrarlo e mantenere lo stato precedente.
+8. Se la sequenza modificata è quella attiva, il server la ferma: in silenzio per `setid`, con un messaggio per `set` e `clear`.
 
 ### Cancellazione
 
 1. Inviare `/seq clear <n>`.
 2. Attendere `Seq n: cleared.` e la riga `@@SEQ`.
 3. La voce `n` deve risultare vuota (`n:`).
+4. Se la sequenza cancellata è quella attiva, prima arriva `Seq n stopped: Sequence cleared.`
 
 ### Sequenze con ID non validi
 
@@ -191,7 +199,17 @@ Sequenza 3 con uno stile:
 
 Il server manda questi messaggi nella system window. La finestra può ignorarli o usarli per lo stato attivo.
 
+### Attesa del target
+
+All'avvio, se il target non è ancora raggiungibile:
+
+```text
+Seq <n>: waiting for target...
+```
+
 ### Accodamento
+
+Quando lo stile viene accodato (avvio normale) o quando il primo stile viene realmente eseguito dopo un'attesa:
 
 ```text
 Seq <n>: <i>/<tot> <stile>
@@ -229,6 +247,10 @@ Seq 2 stopped: Target changed.
 Seq 2 stopped: Attack mode ended.
 Seq 2 stopped: Manual style Side Slash.
 Seq 2 stopped: Style 'Old Style' is no longer known.
+Seq 2 stopped: Target not reached in time.
+Seq 2 stopped: not enough endurance.
+Seq 2 stopped: Sequence changed.
+Seq 2 stopped: Sequence cleared.
 ```
 
 I normali messaggi di combattimento (hit, miss, danno, parry, block, evade, fumble) restano attivi. La finestra non deve sopprimerli.
@@ -237,31 +259,71 @@ I normali messaggi di combattimento (hit, miss, danno, parry, block, evade, fumb
 
 ## 7. Quando la sequenza parte
 
-`/seq <n>` richiede:
+### Requisiti che bloccano la partenza
+
+`/seq <n>` non parte e risponde con un errore in chiaro se manca uno di questi:
 
 - player vivo;
-- non stordito;
-- non mezmerizzato;
-- non disarmato;
+- player non stordito;
+- player non mezmerizzato;
+- player non disarmato;
 - arma melee presente;
 - target nemico valido e attaccabile;
-- target **in portata** (inclusa l'eventuale portata speciale dello stile);
-- target **davanti** e **in vista**;
+- sequenza definita;
+- tutti gli stili ancora conosciuti dal personaggio;
 - endurance sufficiente per il primo stile.
 
-Se i requisiti sono soddisfatti:
+### Requisiti che non bloccano più
 
-- il server avvia la modalità attacco come `/attack`;
-- accoda il primo stile tramite il normale `NextCombatStyle`;
-- manda `Seq <n>: 1/<tot> <stile>`.
+Questi non impediscono la partenza:
 
-Se il target è fuori portata, il comando **non parte** e risponde:
+- portata del target (anche quella speciale dello stile);
+- target davanti;
+- target in vista.
 
-```text
-Seq <n>: target out of range.
-```
+Se all'avvio il target è **già raggiungibile** (portata + direzione + vista), la sequenza parte subito, come prima:
 
-Non aspetta che il target entri in portata. Se la finestra vuole un comportamento "aspetta come `/attack`", è una modifica server separata.
+- modalità attacco attivata come `/attack`;
+- primo stile messo in coda con `NextCombatStyle`;
+- messaggio `Seq <n>: 1/<tot> <stile>`.
+
+Se il target **non è raggiungibile**, la sequenza parte in stato **IN ATTESA**:
+
+- modalità attacco attivata come `/attack` (con i normali messaggi del gioco "too far", "not in view", ecc.);
+- primo stile messo in coda con `NextCombatStyle`;
+- messaggio `Seq <n>: waiting for target...` al posto di `Seq <n>: 1/<tot> <stile>`.
+
+### Timeout dello stato IN ATTESA
+
+- Il timeout è di **5 secondi**.
+- Conta **solo** mentre il target non è raggiungibile per portata, direzione o vista.
+- Il controllo avviene nel timer della sequenza (250 ms); la precisione di qualche decimo di secondo è accettabile.
+- Se entro 5 secondi il target diventa raggiungibile:
+  - l'attesa finisce;
+  - non c'è più alcun timeout;
+  - il primo stile parte al prossimo colpo con la velocità normale dell'arma, anche se il colpo arriva dopo più di 5 secondi dalla pressione;
+  - il messaggio `Seq <n>: 1/<tot> <stile>` viene mandato quando il primo stile viene **realmente eseguito**, non quando il target entra in portata.
+- Allo scadere dei 5 secondi:
+  - stop con `Seq <n> stopped: Target not reached in time.`;
+  - lo stile della sequenza viene tolto dalla coda (`NextCombatStyle = null`, solo se è ancora quello messo dalla sequenza);
+  - la modalità attacco **resta accesa**, come `/attack`.
+
+### Durante l'attesa
+
+Valgono tutte le regole di stop esistenti:
+
+- cambio target;
+- target morto o non valido;
+- uscita dalla modalità attacco (ESC, `/attack`, tasto attacco);
+- morte, stun o mez del player;
+- stile manuale;
+- `/seq stop`;
+- un altro `/seq <n>`;
+- `setid`, `set` o `clear` della **stessa** sequenza.
+
+Se l'endurance cala durante l'attesa, vale la regola normale: stile non eseguito = stop `not enough endurance`.
+
+Il timeout vale **solo per l'avvio**. Dopo il primo stile eseguito, se il target diventa irraggiungibile valgono le regole normali (stile non eseguito o scartato = stop con il motivo).
 
 ---
 
@@ -274,7 +336,7 @@ Non aspetta che il target entri in portata. Se la finestra vuole un comportament
 - il target non è cambiato;
 - il player è vivo e non stordito/mezmerizzato.
 
-Dopo un hit valido accoda lo stile successivo e manda il messaggio `Seq n: i/tot stile`.
+Dopo un hit valido accoda lo stile successivo e manda `Seq n: i/tot stile`.
 
 ### Si ferma su
 
@@ -295,31 +357,43 @@ Dopo un hit valido accoda lo stile successivo e manda il messaggio `Seq n: i/tot
 - mez;
 - stile manuale (skill window, quickbar, RA style);
 - `/seq stop`;
-- qualsiasi altro `/seq` mentre è attiva;
-- respec/trainer che azzerano gli stili, con nome dello stile mancante.
+- un altro `/seq <n>` (che ferma la vecchia e parte con la nuova);
+- `setid` della stessa sequenza attiva, se riesce (stop silenzioso);
+- `set` della stessa sequenza attiva, se riesce (`Sequence changed.`);
+- `clear` della stessa sequenza attiva, se riesce (`Sequence cleared.`);
+- respec/trainer che azzerano gli stili, con nome dello stile mancante;
+- endurance insufficiente prima del colpo (`not enough endurance`);
+- target non raggiunto entro 5 secondi dall'avvio in attesa (`Target not reached in time.`).
 
 Alla fine dell'ultimo stile manda `Seq n complete.`.
 
 Lo stile accodato dalla sequenza **non** viene considerato manuale.
 
+Se la sequenza è in attesa, il primo stile non viene annunciato con `1/<tot>` finché non viene realmente eseguito. Il timeout è l'unico caso in cui l'attesa scade **per tempo** senza che il primo stile sia stato eseguito; cambio target, morte, uscita dall'attacco, stun/mez, stile manuale o comandi fermano comunque la sequenza.
+
 ---
 
 ## 9. Interazione con gli altri comandi `/seq`
 
-Se una sequenza è attiva e arriva un nuovo `/seq`:
-
-| Comando | Comportamento |
+| Comando | Comportamento con una sequenza attiva |
 |---|---|
-| `/seq <n>` | Ferma la vecchia, poi parte dalla 1 con la nuova |
-| `/seq set ...` | Ferma la vecchia con messaggio, poi salva |
-| `/seq clear n` | Ferma la vecchia con messaggio, poi pulisce |
-| `/seq list` | Ferma la vecchia con messaggio, poi elenca |
-| `/seq help` | Ferma la vecchia con messaggio, poi aiuto |
-| `/seq stop` | Ferma con messaggio |
-| `/seq setid ...` | **Ferma in silenzio**, poi esegue |
-| `/seq sync` | **Ferma in silenzio**, poi manda il sync |
+| `/seq sync` | **Sola lettura**: non ferma la sequenza, manda solo `@@SEQ` |
+| `/seq list` | **Sola lettura**: non ferma la sequenza, elenca |
+| `/seq help` o `/seq` | **Sola lettura**: non ferma la sequenza, aiuto |
+| `/seq setid <n>` | Se n è la sequenza attiva e l'operazione riesce: stop silenzioso. Se n è un'altra: salva senza toccare l'attiva. Se fallisce: nessuna modifica e l'attiva continua. Poi `@@SEQ` |
+| `/seq set <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ` |
+| `/seq clear <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence cleared.`, poi `cleared` + `@@SEQ` |
+| `/seq <n>` | Invariato: ferma la vecchia e parte dalla 1 con la nuova |
+| `/seq stop` | Invariato: ferma la sequenza attiva |
+| `/seq <comando sconosciuto>` | Aiuto, sola lettura: non ferma la sequenza |
 
-Conseguenza importante: **aprire la finestra e inviare `/seq sync` mentre una sequenza è attiva la ferma senza messaggio di stop**. Se la finestra viene aperta in combattimento, la sequenza si interrompe. La finestra dovrebbe evitare sync automatici mentre il player è in combattimento, oppure mostrare un avviso locale.
+Conseguenze:
+
+- Aprire la finestra e inviare `/seq sync` **non ferma** la sequenza attiva.
+- `list` e `help` **non fermano** la sequenza attiva.
+- `setid`, `set` e `clear` fermano **solo la sequenza toccata**, e solo se l'operazione riesce.
+- Se `setid`, `set` o `clear` falliscono, la sequenza attiva continua e non viene modificato nulla.
+- `setid` della sequenza attiva ferma in silenzio; `set` e `clear` della stessa sequenza mandano il messaggio di stop indicato.
 
 ---
 
@@ -356,8 +430,6 @@ Esempi:
 Sequence number must be between 1 and 10.
 Seq 1: not defined.
 Seq 1: no valid target.
-Seq 1: target out of range.
-Seq 1: target not in view.
 Seq 1: you do not have a weapon.
 Seq 1: you do not have the right weapon for this style.
 Seq 1: you do not have enough endurance.
@@ -373,27 +445,47 @@ Seq 1: No style matches 'xyz'.
 Seq 1: More than one style matches 'xyz': A, B.
 ```
 
+Portata, direzione e vista non producono più errori all'avvio: la sequenza entra in attesa. `target out of range` e `target not in view` non sono più errori di partenza.
+
 La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione è fallita.
 
 ---
 
 ## 12. Test di accettazione lato client
 
-1. `/seq setid 1 123,456` → arriva:
+### Sync e comandi di sola lettura
+
+1. Sequenza attiva, `/seq sync` → arriva **solo** la riga `@@SEQ` e la sequenza continua; il passo successivo arriva normalmente.
+2. Sequenza 1 attiva, `/seq setid 2 ...` → salvata, la 1 continua.
+3. Sequenza 1 attiva, `/seq setid 1 ...` → la 1 si ferma senza messaggio, arriva `@@SEQ`.
+4. Sequenza attiva, `/seq list` e `/seq help` → testo, e la sequenza continua.
+5. Sequenza 1 attiva, `/seq clear 1` → `Seq 1 stopped: Sequence cleared.`, `Seq 1: cleared.`, `@@SEQ` con `1:`.
+6. `/seq setid 1 123,456` → arriva:
    ```text
    @@SEQ 1:123,456;2:;3:;4:;5:;6:;7:;8:;9:;10:
    ```
-2. `/seq set 2 Amethyst Slash` → arriva una riga `@@SEQ` con la voce 2 compilata.
-3. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
-4. Tutte e 10 le sequenze piene da 6 ID → la riga arriva intera e viene parsata; il caso peggiore server è sotto i 512 caratteri.
-5. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
-6. Apertura finestra → `/seq sync` → arriva la riga.
-7. Login → nessuna riga `@@SEQ` automatica.
-8. `/seq sync` e `/seq setid` mentre una sequenza è attiva → nessun messaggio di stop, solo la riga `@@SEQ`.
-9. Combattimento: opener + due follow-up → `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
-10. Mob che para → `Seq 1 stopped: <stile> was parried.`
-11. Cambio target o stile manuale → stop immediato.
-12. Logout/login → la sequenza è ancora definita; riparte da 1.
+7. `/seq set 2 Amethyst Slash` → arriva una riga `@@SEQ` con la voce 2 compilata.
+8. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
+9. Tutte e 10 le sequenze piene da 6 ID → la riga arriva intera e viene parsata; il caso peggiore server è sotto i 512 caratteri.
+10. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
+11. Apertura finestra → `/seq sync` → arriva la riga.
+12. Login → nessuna riga `@@SEQ` automatica.
+
+### Attesa del target
+
+13. Mob a 1500, fermo: `Seq 1: waiting for target...`, modalità attacco attiva; dopo circa 5 s `Seq 1 stopped: Target not reached in time.`, attacco ancora acceso, nessuno stile in coda.
+14. Mob che corre verso il player: entra a portata entro 5 s, poi `Seq 1: 1/3 ...`, `2/3`, `3/3`, `Seq 1 complete.`
+15. Bersaglio alle spalle o dietro un muro, ma vicino: parte in attesa; il player si gira o esce dal muro entro 5 s e la catena parte.
+16. In attesa, cambio target o spengo l'attacco: `Seq 1 stopped: ...`.
+17. Arma lenta (due mani), mob già a portata: nessun timeout, il primo stile parte al primo colpo anche dopo più di 5 s.
+18. In attesa, endurance insufficiente: `Seq 1 stopped: not enough endurance.`
+
+### Combattimento normale
+
+19. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
+20. Mob che para: `Seq 1 stopped: <stile> was parried.`
+21. Cambio target o stile manuale: stop immediato.
+22. Logout/login: la sequenza è ancora definita; riparte da 1.
 
 ---
 
@@ -401,6 +493,8 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
 
 1. **`InternalID` vs `Style.ID`**: il server usa `InternalID`, il campo del pacchetto `0x16/1`. Se la patch client legge `Style.ID`, gli ID non coincidono.
 2. **Lunghezza riga chat**: il server genera una riga sotto i 512 caratteri nel caso peggiore; va verificato che il parser chat del client la accetti intera.
-3. **Apertura finestra in combattimento**: `/seq sync` ferma silenziosamente la sequenza attiva. Se non è desiderato, serve una modifica server (es. comando di sola lettura) o la finestra deve evitare il sync automatico.
-4. **Partenza fuori portata**: il server rifiuta con errore; non aspetta come `/attack`. Se serve l'attesa, è una modifica server separata.
-5. **Salvataggio**: le modifiche reali vengono salvate subito; solo i write inutili sono evitati. Non c'è debounce.
+3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` e `TargetInView` ogni 250 ms. `TargetInView` arriva dai pacchetti di posizione/target del client; va verificato in gioco il caso "dietro un muro" e il caso "mi giro".
+4. **Messaggio del primo stile in attesa**: `Seq n: 1/<tot> <stile>` arriva quando il primo stile viene eseguito, non quando il target entra in portata. Verificare l'ordine rispetto ai messaggi di combattimento.
+5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra in portata intorno al quinto secondo.
+6. **Salvataggio**: le modifiche reali vengono salvate subito; solo i write inutili sono evitati. Non c'è debounce.
+7. **Sola lettura**: verificare in gioco che `sync`, `list` e `help` non fermino davvero una sequenza attiva, anche durante l'attesa.

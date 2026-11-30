@@ -39,7 +39,10 @@ namespace DOL.GS
                 DbInventoryItem styleWeapon = (eObjectType) _combatStyle.WeaponTypeRequirement is eObjectType.Shield ? _leftWeapon : _weapon;
 
                 if (styleWeapon != null && !StyleProcessor.CheckEnduranceCost(_playerOwner, styleWeapon, _combatStyle))
+                {
+                    _playerOwner.StyleSequence.OnStyleEnduranceFailure(_combatStyle);
                     _combatStyle = null;
+                }
                 else
                     _weapon = styleWeapon;
             }

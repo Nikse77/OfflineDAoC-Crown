@@ -18,17 +18,6 @@ namespace DOL.GS.Commands
                 return;
 
             string subcommand = args.Length > 1 ? args[1].ToLowerInvariant() : null;
-            bool wasActive = player.StyleSequence.IsActive;
-
-            if (wasActive)
-            {
-                if (subcommand == "stop")
-                    player.StyleSequence.Stop("Command /seq stop.");
-                else if (subcommand == "setid" || subcommand == "sync")
-                    player.StyleSequence.StopSilently();
-                else
-                    player.StyleSequence.StopForNewCommand(string.IsNullOrEmpty(subcommand) ? "/seq" : $"/seq {subcommand}");
-            }
 
             if (subcommand == null || subcommand == "help")
             {
@@ -59,7 +48,7 @@ namespace DOL.GS.Commands
                     return;
 
                 case "stop":
-                    if (!wasActive)
+                    if (!player.StyleSequence.Stop("Command /seq stop."))
                         Send(player, "No sequence is running.");
                     return;
             }
@@ -82,12 +71,16 @@ namespace DOL.GS.Commands
                 return;
 
             string styleList = string.Join(" ", args, 3, args.Length - 3);
+            int activeNumber = player.StyleSequence.ActiveNumber;
 
             if (!player.StyleSequence.SetSequence(number, styleList, out string error))
             {
                 Send(player, $"Seq {number}: {error}");
                 return;
             }
+
+            if (activeNumber == number)
+                player.StyleSequence.Stop("Sequence changed.");
 
             Send(player, $"Seq {number}: saved.");
             player.StyleSequence.SendSync();
@@ -105,12 +98,16 @@ namespace DOL.GS.Commands
                 return;
 
             string idList = string.Join(" ", args, 3, args.Length - 3);
+            int activeNumber = player.StyleSequence.ActiveNumber;
 
             if (!player.StyleSequence.SetSequenceById(number, idList, out string error))
             {
                 Send(player, $"Seq {number}: {error}");
                 return;
             }
+
+            if (activeNumber == number)
+                player.StyleSequence.StopSilently();
 
             player.StyleSequence.SendSync();
         }
@@ -126,11 +123,16 @@ namespace DOL.GS.Commands
             if (!TryParseNumber(player, args[2], out int number))
                 return;
 
+            int activeNumber = player.StyleSequence.ActiveNumber;
+
             if (!player.StyleSequence.ClearSequence(number, out string error))
             {
                 Send(player, $"Seq {number}: {error}");
                 return;
             }
+
+            if (activeNumber == number)
+                player.StyleSequence.Stop("Sequence cleared.");
 
             Send(player, $"Seq {number}: cleared.");
             player.StyleSequence.SendSync();

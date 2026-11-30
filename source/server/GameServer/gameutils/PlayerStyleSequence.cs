@@ -19,6 +19,7 @@ namespace DOL.GS
         public const int MaxSequences = 10;
         public const int MaxStylesPerSequence = 6;
         private const int TimerInterval = 250;
+        private const int WaitingTimeout = 5000;
 
         private readonly GamePlayer _player;
         private readonly List<int>[] _definitions = StyleSequenceCodec.CreateEmpty();
@@ -29,6 +30,9 @@ namespace DOL.GS
         private Style _expectedStyle;
         private GameLiving _target;
         private ECSGameTimer _timer;
+        private bool _waitingForTarget;
+        private long _waitingDeadline;
+        private bool _firstStyleAnnounced;
 
         public PlayerStyleSequence(GamePlayer player)
         {
@@ -218,31 +222,18 @@ namespace DOL.GS
             }
 
             Style firstStyle = knownStyles.FirstOrDefault(style => style.InternalID == definition[0]);
-            int attackRange = _player.attackComponent.AttackRange;
-            StyleProcInfo styleRange = firstStyle?.Procs.FirstOrDefault(proc => proc.Spell.SpellType is eSpellType.StyleRange);
-
-            if (styleRange != null)
-                attackRange = (int) styleRange.Spell.Value;
-
-            if (!_player.IsWithinRadius(target, attackRange))
-            {
-                error = "target out of range.";
-                return false;
-            }
-
-            if (!_player.IsObjectInFront(target, 120) || !_player.TargetInView)
-            {
-                error = "target not in view.";
-                return false;
-            }
+            bool reachable = IsTargetReachable(target, firstStyle);
 
             _activeStyleIds = new List<int>(definition);
             _activeNumber = number;
             _index = 0;
             _expectedStyle = null;
             _target = target;
+            _waitingForTarget = false;
+            _waitingDeadline = 0;
+            _firstStyleAnnounced = false;
 
-            if (!QueueCurrent(out error))
+            if (!QueueCurrent(out error, waitingForTarget: !reachable))
             {
                 StopInternal(null, silent: true);
                 error = EnsurePeriod(error);
@@ -261,16 +252,25 @@ namespace DOL.GS
             return true;
         }
 
-        public void StopForNewCommand(string command)
-        {
-            if (IsActive)
-                StopInternal($"New command {command}.");
-        }
-
         public void StopManualStyle(string styleName)
         {
             if (IsActive)
                 StopInternal($"Manual style {styleName}.");
+        }
+
+        /// <summary>
+        /// Called by <see cref="PlayerAttackAction"/> when the queued style can no longer
+        /// be paid for. The normal unstyled swing still happens; the sequence stops.
+        /// </summary>
+        public void OnStyleEnduranceFailure(Style style)
+        {
+            if (!IsActive || style == null || _expectedStyle == null)
+                return;
+
+            if (style.InternalID != _expectedStyle.InternalID)
+                return;
+
+            StopInternal("not enough endurance.");
         }
 
         /// <summary>
@@ -340,12 +340,6 @@ namespace DOL.GS
                 return;
             }
 
-            if (attackData.AttackResult != eAttackResult.HitStyle)
-            {
-                StopInternal($"{expected.Name} {StyleSequenceOutcome.Describe(attackData.AttackResult)}.");
-                return;
-            }
-
             if (!_player.IsAlive)
             {
                 StopInternal("You died.");
@@ -361,6 +355,46 @@ namespace DOL.GS
             if (_player.IsMezzed)
             {
                 StopInternal("You are mesmerized.");
+                return;
+            }
+
+            eAttackResult result = attackData.AttackResult;
+            bool attempted = result is eAttackResult.HitStyle
+                or eAttackResult.Missed
+                or eAttackResult.Parried
+                or eAttackResult.Blocked
+                or eAttackResult.Evaded
+                or eAttackResult.Fumbled
+                or eAttackResult.Bodyguarded
+                or eAttackResult.Phaseshift
+                or eAttackResult.Grappled;
+
+            if (_index == 0 && !_firstStyleAnnounced)
+            {
+                if (result is eAttackResult.OutOfRange or eAttackResult.TargetNotVisible)
+                {
+                    if (_waitingForTarget)
+                        return;
+                }
+                else if (attempted)
+                {
+                    _waitingForTarget = false;
+                    _player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
+                    _firstStyleAnnounced = true;
+                    _player.Out.SendMessage($"Seq {_activeNumber}: 1/{_activeStyleIds.Count} {expected.Name}",
+                        eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                }
+            }
+
+            if (_waitingForTarget && attempted)
+            {
+                _waitingForTarget = false;
+                _player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
+            }
+
+            if (result != eAttackResult.HitStyle)
+            {
+                StopInternal($"{expected.Name} {StyleSequenceOutcome.Describe(result)}.");
                 return;
             }
 
@@ -383,7 +417,7 @@ namespace DOL.GS
                 StopInternal(error);
         }
 
-        private bool QueueCurrent(out string error)
+        private bool QueueCurrent(out string error, bool waitingForTarget = false)
         {
             error = null;
             int internalId = _activeStyleIds[_index];
@@ -411,8 +445,25 @@ namespace DOL.GS
                 return false;
             }
 
-            _player.Out.SendMessage($"Seq {_activeNumber}: {_index + 1}/{_activeStyleIds.Count} {style.Name}",
-                eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            if (waitingForTarget)
+            {
+                _waitingForTarget = true;
+                _waitingDeadline = GameLoop.GameLoopTime + WaitingTimeout;
+                _firstStyleAnnounced = false;
+                // Keep the style alive beyond the timeout so the timer, not the
+                // attack component's 250 ms old-style cleanup, reports the timeout.
+                _player.styleComponent.NextCombatStyleTime = _waitingDeadline + WaitingTimeout;
+                _player.Out.SendMessage($"Seq {_activeNumber}: waiting for target...",
+                    eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            }
+            else
+            {
+                _waitingForTarget = false;
+                _firstStyleAnnounced = true;
+                _player.Out.SendMessage($"Seq {_activeNumber}: {_index + 1}/{_activeStyleIds.Count} {style.Name}",
+                    eChatType.CT_System, eChatLoc.CL_SystemWindow);
+            }
+
             StartTimer();
             return true;
         }
@@ -512,6 +563,28 @@ namespace DOL.GS
                 return 0;
             }
 
+            if (_waitingForTarget)
+            {
+                if (IsTargetReachable(_target, _expectedStyle))
+                {
+                    // Keep NextCombatStyleTime in the future until the first style
+                    // actually swings, so the attack component cannot discard it.
+                    _waitingForTarget = false;
+                }
+                else if (GameLoop.GameLoopTime >= _waitingDeadline)
+                {
+                    StopInternal("Target not reached in time.");
+                    return 0;
+                }
+            }
+
+            if (!_waitingForTarget && !_firstStyleAnnounced)
+            {
+                // Waiting is over but the first swing has not happened yet (slow weapon,
+                // casting, target moving). Keep the style alive until it really swings.
+                _player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime + 2000;
+            }
+
             return TimerInterval;
         }
 
@@ -528,6 +601,9 @@ namespace DOL.GS
             _index = 0;
             _expectedStyle = null;
             _target = null;
+            _waitingForTarget = false;
+            _waitingDeadline = 0;
+            _firstStyleAnnounced = false;
             StopTimer();
 
             if (pending != null &&
@@ -560,6 +636,26 @@ namespace DOL.GS
                 return false;
 
             return GameServer.ServerRules.IsAllowedToAttack(_player, target, true);
+        }
+
+        private bool IsTargetReachable(GameLiving target, Style style)
+        {
+            if (target == null || !target.IsAlive ||
+                target.ObjectState != GameObject.eObjectState.Active ||
+                target.CurrentRegionID != _player.CurrentRegionID)
+            {
+                return false;
+            }
+
+            int attackRange = _player.attackComponent.AttackRange;
+            StyleProcInfo styleRange = style?.Procs.FirstOrDefault(proc => proc.Spell.SpellType is eSpellType.StyleRange);
+
+            if (styleRange != null)
+                attackRange = (int) styleRange.Spell.Value;
+
+            return _player.IsWithinRadius(target, attackRange) &&
+                _player.IsObjectInFront(target, 120) &&
+                _player.TargetInView;
         }
 
         private List<Style> GetKnownStyles()
