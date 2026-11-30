@@ -2500,7 +2500,7 @@ namespace DOL.GS.Spells
 				hitChance += Math.Max(0, target.attackComponent.AttackerTracker.Count - 1) * Properties.MISSRATE_REDUCTION_PER_ATTACKERS;
 			}
 
-			GameLiving casterToUse = playerCaster ?? m_caster;
+			GameLiving casterToUse = specCaster;
 			List<ECSGameEffect> effects = casterToUse.effectListComponent.GetEffects();
 			ECSGameEffect piercingMagic = effects.FirstOrDefault(e => e.EffectType is eEffect.PiercingMagic);
 

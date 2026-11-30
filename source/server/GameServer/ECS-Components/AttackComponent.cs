@@ -499,8 +499,8 @@ namespace DOL.GS
         {
             if (BlocksAttackWhileDisarmed(owner))
             {
-                if (owner is GamePlayer player)
-                    player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client.Account.Language, "GamePlayer.StartAttack.CantDisarmed"), eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
+                if (owner is GamePlayer disarmedPlayer)
+                    disarmedPlayer.Out.SendMessage(LanguageMgr.GetTranslation(disarmedPlayer.Client.Account.Language, "GamePlayer.StartAttack.CantDisarmed"), eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
 
                 return;
             }
@@ -1078,7 +1078,7 @@ namespace DOL.GS
                     // Player-like targets use the PvP modifier; pets and ordinary NPCs use the PvE one.
                     if (UsesPlayerDamageModifier(owner))
                     {
-                        if (GameLiving.IsPlayerLike(target))
+                        if (GameLiving.IsPlayerLike(ad.Target))
                             damageMod *= Properties.PVP_MELEE_DAMAGE;
                         else if (target is GameNPC)
                             damageMod *= Properties.PVE_MELEE_DAMAGE;
@@ -1357,9 +1357,10 @@ namespace DOL.GS
             (attacker is GameNPC npc && npc.Brain is IControlledBrain && attacker.Realm != 0);
 
         /// <summary>True for a player-like target or a controlled NPC with a player owner, which disables Camouflage on attack.</summary>
-        public static bool DisablesCamouflageOnTarget(GameLiving target) =>
-            GameLiving.IsPlayerLike(target) ||
-            (target is GameNPC npc && npc.Brain is IControlledBrain brain && brain.GetPlayerOwner() != null);
+        public static bool DisablesCamouflageOnTarget(GameObject target) =>
+            target is GameLiving living &&
+            (GameLiving.IsPlayerLike(living) ||
+             (living is GameNPC npc && npc.Brain is IControlledBrain brain && brain.GetPlayerOwner() != null));
 
         /// <summary>True for a player or player-like bot, which receives the keep damage bonus.</summary>
         public static bool AppliesKeepDamage(GameLiving attacker) => GameLiving.IsPlayerLike(attacker);

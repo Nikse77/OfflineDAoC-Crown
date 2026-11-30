@@ -171,7 +171,7 @@ namespace DOL.GS.Spells
 						{
 							// TODO: shield size vs number of attackers not calculated
 							double shield = 0.5 * player.GetModifiedSpecLevel(Specs.Shields);
-							double blockchance = ((player.Dexterity * 2) - 100) / 40.0 + shield + (0 * 3) + 5;
+							double blockchance = ((player.GetModified(eProperty.Dexterity) * 2) - 100) / 40.0 + shield + (0 * 3) + 5;
 							blockchance += 30;
 							if (blockchance >= 100) blockchance = 99;
 							if (blockchance <= 0) blockchance = 1;
