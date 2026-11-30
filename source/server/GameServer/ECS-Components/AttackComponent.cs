@@ -1410,7 +1410,7 @@ namespace DOL.GS
 
             armorFactor = target.GetArmorAF(armorSlot);
 
-            if (target is GamePlayer or GameTrainingDummy)
+            if (UsesPlayerExtraArmorFactor(target))
                 armorFactor += target.Level * PLAYER_EXTRA_AF_PER_LEVEL;
 
             double absorbFactor = CalculateTargetAbsorbFactor(target, armorSlot);
@@ -1435,6 +1435,10 @@ namespace DOL.GS
 
         /// <summary>True while the living is disarmed and cannot start an attack.</summary>
         public static bool BlocksAttackWhileDisarmed(GameLiving living) => living.IsDisarmed;
+
+        /// <summary>True for a player, a player-like bot or the training dummy, which gets the extra armor factor per level.</summary>
+        public static bool UsesPlayerExtraArmorFactor(GameLiving target) =>
+            GameLiving.IsPlayerLike(target) || target is GameTrainingDummy;
 
         /// <summary>True for a player or bot target whose armor Bonus contributes to miss chance.</summary>
         public static bool UsesPlayerArmorBonus(GameLiving target) => GameLiving.IsPlayerLike(target);
