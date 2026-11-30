@@ -1160,10 +1160,10 @@ namespace DOL.GS
                     double damageMod = weaponSkill / armorMod;
                     damageMod *= RelicMgr.GetRelicBonusModifier(owner, eRelicType.Strength);
 
-                    // If the target is another player's pet, shouldn't 'PVP_MELEE_DAMAGE' be used?
-                    if (owner is GamePlayer || (owner is GameNPC npcOwner && npcOwner.Brain is IControlledBrain && owner.Realm != 0))
+                    // Player-like targets use the PvP modifier; pets and ordinary NPCs use the PvE one.
+                    if (UsesPlayerDamageModifier(owner))
                     {
-                        if (target is GamePlayer)
+                        if (GameLiving.IsPlayerLike(target))
                             damageMod *= Properties.PVP_MELEE_DAMAGE;
                         else if (target is GameNPC)
                             damageMod *= Properties.PVE_MELEE_DAMAGE;
@@ -1435,6 +1435,11 @@ namespace DOL.GS
 
         /// <summary>True while the living is disarmed and cannot start an attack.</summary>
         public static bool BlocksAttackWhileDisarmed(GameLiving living) => living.IsDisarmed;
+
+        /// <summary>True for a player, a player-like bot or a controlled realm NPC, which uses the player damage modifiers.</summary>
+        public static bool UsesPlayerDamageModifier(GameLiving attacker) =>
+            GameLiving.IsPlayerLike(attacker) ||
+            (attacker is GameNPC npc && npc.Brain is IControlledBrain && attacker.Realm != 0);
 
         /// <summary>True for a player, a player-like bot or the training dummy, which gets the extra armor factor per level.</summary>
         public static bool UsesPlayerExtraArmorFactor(GameLiving target) =>

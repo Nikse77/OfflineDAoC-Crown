@@ -3206,9 +3206,9 @@ namespace DOL.GS.Spells
 
 			GamePlayer playerCaster = Caster as GamePlayer;
 
-			if (playerCaster != null || (Caster is GameNPC casterNpc && casterNpc.Brain is IControlledBrain && Caster.Realm != 0))
+			if (AttackComponent.UsesPlayerDamageModifier(Caster))
 			{
-				if (target is GamePlayer)
+				if (GameLiving.IsPlayerLike(target))
 					finalDamage *= Properties.PVP_SPELL_DAMAGE;
 				else if (target is GameNPC)
 					finalDamage *= Properties.PVE_SPELL_DAMAGE;
