@@ -26,6 +26,16 @@ namespace DOL.GS.Spells
 	[SpellHandler(eSpellType.VampiirEffectivenessDeBuff)]
 	public class VampiirEffectivenessDeBuff : SpellHandler
 	{
+		/// <summary>True for a real player or a player-like bot, which suffers the effectiveness debuff.</summary>
+		public static bool AppliesEffectivenessDebuff(GameLiving target) => GameLiving.IsPlayerLike(target);
+
+		/// <summary>Effectiveness left after the debuff, never below zero.</summary>
+		public static double DebuffedEffectiveness(double effectiveness, double spellValue)
+		{
+			double remaining = effectiveness - (spellValue * effectiveness) / 100;
+			return remaining > 0 ? remaining : 0;
+		}
+
 		public override void FinishSpellCast(GameLiving target)
 		{
 			m_caster.Mana -= PowerCost(target);
@@ -35,53 +45,44 @@ namespace DOL.GS.Spells
 		
 		public override void OnEffectStart(GameSpellEffect effect)
 		{
+			if (!AppliesEffectivenessDebuff(effect.Owner))
+				return;
 
-			if (effect.Owner is GamePlayer)
+			base.OnEffectStart(effect);
+
+			GameLiving owner = effect.Owner;
+			owner.TempProperties.SetProperty("PreEffectivenessDebuff", owner.Effectiveness);
+			owner.Effectiveness = DebuffedEffectiveness(owner.Effectiveness, Spell.Value);
+
+			MessageToLiving(owner, Spell.Message1, eChatType.CT_Spell);
+			Message.SystemToArea(owner, Util.MakeSentence(Spell.Message2, owner.GetName(0, true)), eChatType.CT_Spell, owner);
+
+			if (owner is GamePlayer player)
 			{
-				base.OnEffectStart(effect);
-				GamePlayer player = effect.Owner as GamePlayer;
-				player.TempProperties.SetProperty("PreEffectivenessDebuff", player.Effectiveness);
-
-
-				double effectiveness =  player.Effectiveness;
-				double valueToAdd = (Spell.Value * effectiveness)/100;
-				valueToAdd = effectiveness - valueToAdd;
-
-				if ((valueToAdd) > 0)
-				{
-					player.Effectiveness = valueToAdd;
-				}
-				else
-				{
-					player.Effectiveness = 0;
-				}
-			
-
-				MessageToLiving(effect.Owner, Spell.Message1, eChatType.CT_Spell);
-				Message.SystemToArea(effect.Owner, Util.MakeSentence(Spell.Message2, effect.Owner.GetName(0, true)), eChatType.CT_Spell, effect.Owner);
-
-				// Added to fix?
 				player.Out.SendUpdateWeaponAndArmorStats();
 				player.Out.SendStatusUpdate();
 			}
-			
 		}
 
 		
 		public override int OnEffectExpires(GameSpellEffect effect, bool noMessages)
 		{
-			if (effect.Owner is GamePlayer)
+			if (AppliesEffectivenessDebuff(effect.Owner))
 			{
-				GamePlayer player = effect.Owner as GamePlayer;
-				player.Effectiveness = player.TempProperties.GetProperty<double>("PreEffectivenessDebuff");
-				player.TempProperties.RemoveProperty("PreEffectivenessDebuff");
-				MessageToLiving(effect.Owner, Spell.Message3, eChatType.CT_Spell);
-				Message.SystemToArea(effect.Owner, Util.MakeSentence(Spell.Message4, effect.Owner.GetName(0, true)), eChatType.CT_Spell, effect.Owner);
+				GameLiving owner = effect.Owner;
+				owner.Effectiveness = owner.TempProperties.GetProperty<double>("PreEffectivenessDebuff");
+				owner.TempProperties.RemoveProperty("PreEffectivenessDebuff");
 
-				// Added to fix?
-				player.Out.SendUpdateWeaponAndArmorStats();
-				player.Out.SendStatusUpdate();
+				MessageToLiving(owner, Spell.Message3, eChatType.CT_Spell);
+				Message.SystemToArea(owner, Util.MakeSentence(Spell.Message4, owner.GetName(0, true)), eChatType.CT_Spell, owner);
+
+				if (owner is GamePlayer player)
+				{
+					player.Out.SendUpdateWeaponAndArmorStats();
+					player.Out.SendStatusUpdate();
+				}
 			}
+
 			return 0;
 		}
 
