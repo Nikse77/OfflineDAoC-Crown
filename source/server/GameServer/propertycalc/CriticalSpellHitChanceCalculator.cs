@@ -27,6 +27,11 @@ namespace DOL.GS.PropertyCalc
                 if (player.CharacterClass.ClassType is eClassType.ListCaster)
                     chance += 10;
             }
+            else if (living is IGamePlayer bot)
+            {
+                if (bot.CharacterClass?.ClassType is eClassType.ListCaster)
+                    chance += 10;
+            }
             else if (living is NecromancerPet necroPet)
             {
                 chance += 10;
