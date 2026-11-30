@@ -6351,10 +6351,8 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Property that holds tick when charged item was used last time
+        /// Properties that hold the next potion use time and the spell availability after a potion.
         /// </summary>
-        public const string LAST_CHARGED_ITEM_USE_TICK = "LastChargedItemUsedTick";
-        public const string ITEM_USE_DELAY = "ItemUseDelay";
         public const string NEXT_POTION_AVAIL_TIME = "LastPotionItemUsedTick";
         public const string NEXT_SPELL_AVAIL_TIME_BECAUSE_USE_POTION = "SpellAvailableTime";
 
@@ -6958,10 +6956,8 @@ namespace DOL.GS
                                 Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.UseSlot.CantUseFromBackpack"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
                             else
                             {
-                                long lastChargedItemUseTick = TempProperties.GetProperty<long>(LAST_CHARGED_ITEM_USE_TICK);
-                                long changeTime = CurrentRegion.Time - lastChargedItemUseTick;
-                                long delay = TempProperties.GetProperty<long>(ITEM_USE_DELAY);
-                                long itemDelay = TempProperties.GetProperty<long>("ITEMREUSEDELAY" + useItem.Id_nb);
+                                string reuseKey = ChargedItemReuseKey(useItem.Id_nb);
+                                long itemDelay = TempProperties.GetProperty<long>(reuseKey);
                                 long itemReuse = (long)useItem.CanUseEvery * 1000;
 
                                 if (itemDelay == 0)
@@ -6971,12 +6967,9 @@ namespace DOL.GS
                                     Out.SendMessage("In your state you can't discharge any object.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
                                 else if ((type == 1 && SelfBuffChargeIDs.Contains(useItem.SpellID)) || (type == 2 && SelfBuffChargeIDs.Contains(useItem.SpellID1)))
                                     UseItemCharge(useItem, type);
-                                else if (Client.Account.PrivLevel == 1 && (changeTime < delay || (CurrentRegion.Time - itemDelay) < itemReuse)) //2 minutes reuse timer
+                                else if (Client.Account.PrivLevel == 1 && !CanUseChargedItem(CurrentRegion.Time, itemDelay, useItem.CanUseEvery))
                                 {
-                                    if ((CurrentRegion.Time - itemDelay) < itemReuse)
-                                        Out.SendMessage($"You must wait {(itemReuse - (CurrentRegion.Time - itemDelay)) / 1000} more second before discharge {useItem.Name}!", eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                                    else
-                                        Out.SendMessage($"You must wait {(delay - changeTime) / 1000} more second before discharge another object!", eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                                    Out.SendMessage($"You must wait {(itemReuse - (CurrentRegion.Time - itemDelay)) / 1000} more second before discharge {useItem.Name}!", eChatType.CT_System, eChatLoc.CL_SystemWindow);
 
                                     return;
                                 }
@@ -7218,11 +7211,7 @@ namespace DOL.GS
                         }
 
                         if (castOk)
-                        {
-                            TempProperties.SetProperty(LAST_CHARGED_ITEM_USE_TICK, CurrentRegion.Time);
-                            TempProperties.SetProperty(ITEM_USE_DELAY, (long)(60000 * 2));
-                            TempProperties.SetProperty("ITEMREUSEDELAY" + useItem.Id_nb, CurrentRegion.Time);
-                        }
+                            TempProperties.SetProperty(ChargedItemReuseKey(useItem.Id_nb), CurrentRegion.Time);
                     }
                 }
                 else
@@ -7333,6 +7322,13 @@ namespace DOL.GS
         /// siege kits use it so they can take the ordinary charged-item path, the one that works on a keep door.
         /// </summary>
         public static bool ItemKeepsAfterUse(DbInventoryItem item) => item != null && item.MaxCharges < 0;
+
+        /// <summary>Key of a charged item's own reuse timestamp; another item never shares it.</summary>
+        public static string ChargedItemReuseKey(string itemId) => "ITEMREUSEDELAY" + itemId;
+
+        /// <summary>True when a charged item may be used again; a zero reuse means no wait.</summary>
+        public static bool CanUseChargedItem(long now, long lastUseTick, int reuseSeconds) =>
+            now - lastUseTick >= (long)reuseSeconds * 1000;
 
         public static bool CanPoisonWeapon(int objectType)
         {

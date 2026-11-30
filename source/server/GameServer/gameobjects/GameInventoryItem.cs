@@ -833,11 +833,6 @@ namespace DOL.GS
                                     output.Add(LanguageMgr.GetTranslation(client.Account.Language, "DetailDisplayHandler.WriteMagicalBonuses.UseItem1", Util.FormatTime(spl.RecastDelay / 1000)));
                                 else
                                     output.Add(LanguageMgr.GetTranslation(client.Account.Language, "DetailDisplayHandler.WriteMagicalBonuses.UseItem2"));
-                                long lastChargedItemUseTick = client.Player.TempProperties.GetProperty<long>(GamePlayer.LAST_CHARGED_ITEM_USE_TICK);
-                                long changeTime = client.Player.CurrentRegion.Time - lastChargedItemUseTick;
-                                long recastDelay = (spl.RecastDelay > 0) ? spl.RecastDelay : 60000 * 3;
-                                if (changeTime < recastDelay) //3 minutes reuse timer
-                                    output.Add(LanguageMgr.GetTranslation(client.Account.Language, "DetailDisplayHandler.WriteMagicalBonuses.UseItem3", Util.FormatTime((recastDelay - changeTime) / 1000)));
                                 return;
                             }
                         }
