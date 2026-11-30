@@ -580,7 +580,7 @@ namespace DOL.GS
                 return false;
             }
 
-            if (_player.IsCasting)
+            if (IsCastingNonFocusSpell())
             {
                 error = "you are already casting.";
                 return false;
@@ -701,7 +701,7 @@ namespace DOL.GS
                 return false;
             }
 
-            if (_player.IsCasting)
+            if (IsCastingNonFocusSpell())
             {
                 error = "you are already casting.";
                 return false;
@@ -823,7 +823,9 @@ namespace DOL.GS
                 if (GameLoop.GameLoopTime < _advanceAtTick)
                     return TimerInterval;
 
-                if (CurrentStepIsSpell && _player.castingComponent.SpellHandler != null)
+                SpellHandler currentHandler = _player.castingComponent.SpellHandler as SpellHandler;
+
+                if (CurrentStepIsSpell && currentHandler != null && !currentHandler.Spell.IsFocus)
                 {
                     _advanceAtTick = GameLoop.GameLoopTime + StepAdvanceDelayMilliseconds;
                     return TimerInterval;
@@ -1408,7 +1410,19 @@ namespace DOL.GS
 
             SpellHandler handler = ScriptMgr.CreateSpellHandler(_player, spell, line) as SpellHandler;
 
-            return handler == null || _player.Mana >= handler.PowerCost(_player);
+            if (handler == null || handler.CostType is not SpellCostType.Power)
+                return true;
+
+            return _player.Mana >= handler.PowerCost(_player);
+        }
+
+        private bool IsCastingNonFocusSpell()
+        {
+            if (!_player.IsCasting)
+                return false;
+
+            SpellHandler handler = _player.castingComponent.SpellHandler as SpellHandler;
+            return handler?.Spell?.IsFocus != true;
         }
 
         private void AddSpellEventHandlers()
