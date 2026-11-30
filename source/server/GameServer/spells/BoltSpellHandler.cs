@@ -87,7 +87,7 @@ namespace DOL.GS.Spells
         {
             double hitChance = base.CalculateToHitChance(target);
 
-            if (Caster is GamePlayer && target is GamePlayer && target.InCombat)
+            if (GameLiving.IsPvpPair(Caster, target) && target.InCombat)
             {
                 // 200 unit range restriction added in 1.84.
                 // Kept for OpenDAoC to make bolts a little friendlier.

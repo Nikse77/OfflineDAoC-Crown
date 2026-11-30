@@ -2210,7 +2210,7 @@ namespace DOL.GS
             double missChance = 18;
             missChance -= ad.Attacker.GetModified(eProperty.ToHitBonus);
 
-            if (owner is not GamePlayer || ad.Attacker is not GamePlayer)
+            if (!GameLiving.IsPvpPair(ad.Attacker, owner))
             {
                 // 1.33 per level difference.
                 missChance -= (ad.Attacker.EffectiveLevel - owner.EffectiveLevel) * (1 + 1 / 3.0);

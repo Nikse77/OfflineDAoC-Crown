@@ -2494,7 +2494,7 @@ namespace DOL.GS.Spells
 			hitChance += (spellLevel - target.Level) / 2.0;
 			hitChance += m_caster.GetModified(eProperty.ToHitBonus);
 
-			if (playerCaster == null || target is not GamePlayer)
+			if (!GameLiving.IsPvpPair(m_caster, target))
 			{
 				// 1 per level difference.
 				hitChance += m_caster.EffectiveLevel - target.EffectiveLevel;

@@ -71,7 +71,7 @@ namespace DOL.GS.Spells
 			// miss rate is 0 on same level opponent
 			double hitChance = 100 + Caster.GetModified(eProperty.ToHitBonus);
 
-			if (Caster is not GamePlayer || target is not GamePlayer)
+			if (!GameLiving.IsPvpPair(Caster, target))
 			{
 				// 1.33 per level difference.
 				hitChance += (Caster.EffectiveLevel - target.EffectiveLevel) * (1 + 1 / 3.0);

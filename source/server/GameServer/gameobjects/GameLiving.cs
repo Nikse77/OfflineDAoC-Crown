@@ -1193,6 +1193,13 @@ namespace DOL.GS
 		/// <summary>True for real players and player-like gamebots, which resolve offensive weapon procs.</summary>
 		public static bool CanUseWeaponProcs(GameLiving living) => living is GamePlayer or IGamePlayer;
 
+		/// <summary>True for a real player or a player-like bot.</summary>
+		public static bool IsPlayerLike(GameLiving living) => living is GamePlayer or IGamePlayer;
+
+		/// <summary>True when both sides use the player-vs-player to-hit rules.</summary>
+		public static bool IsPvpPair(GameLiving attacker, GameLiving target) =>
+			IsPlayerLike(attacker) && IsPlayerLike(target);
+
 		/// <summary>The armor hit location: players and gamebots use their own calculation; NPCs have none.</summary>
 		public static eArmorSlot CalculateArmorHitLocation(GameLiving target, AttackData ad) =>
 			target switch
