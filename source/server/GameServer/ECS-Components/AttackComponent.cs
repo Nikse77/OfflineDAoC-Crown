@@ -894,13 +894,7 @@ namespace DOL.GS
                         }
 
                         // Vampiir.
-                        if (playerOwner.CharacterClass is PlayerClass.ClassVampiir &&
-                            target is not GameKeepComponent and not GameKeepDoor and not GameSiegeWeapon)
-                        {
-                            int perc = Convert.ToInt32((double) (ad.Damage + ad.CriticalDamage) / 100 * (55 - playerOwner.Level));
-                            perc = (perc < 1) ? 1 : ((perc > 15) ? 15 : perc);
-                            playerOwner.Mana += Convert.ToInt32(Math.Ceiling((decimal) (perc * playerOwner.MaxMana) / 100));
-                        }
+                        ApplyVampiirMeleeMana(owner, ad, target);
 
                         break;
                     }
@@ -1011,7 +1005,9 @@ namespace DOL.GS
                 else
                     effectiveness = 1;
 
-                return LivingMakeAttack(action, target, weapon, style, effectiveness, interval, dualWield);
+                AttackData ad = LivingMakeAttack(action, target, weapon, style, effectiveness, interval, dualWield);
+                ApplyVampiirMeleeMana(owner, ad, target);
+                return ad;
             }
         }
 
@@ -1445,6 +1441,38 @@ namespace DOL.GS
         public static bool DisablesCamouflageOnTarget(GameLiving target) =>
             GameLiving.IsPlayerLike(target) ||
             (target is GameNPC npc && npc.Brain is IControlledBrain brain && brain.GetPlayerOwner() != null);
+
+        /// <summary>True for a player or player-like bot of the Vampiir class, which returns mana on melee hits.</summary>
+        public static bool AppliesVampiirMeleeMana(GameLiving attacker) =>
+            attacker switch
+            {
+                GamePlayer player => player.CharacterClass is PlayerClass.ClassVampiir,
+                IGamePlayer bot => bot.CharacterClass is PlayerClass.ClassVampiir,
+                _ => false,
+            };
+
+        /// <summary>Percentage of maximum mana returned by a Vampiir melee hit, clamped between 1 and 15.</summary>
+        public static int VampiirMeleeManaPercent(int level, int damage, int criticalDamage)
+        {
+            int percent = Convert.ToInt32((double) (damage + criticalDamage) / 100 * (55 - level));
+            return percent < 1 ? 1 : percent > 15 ? 15 : percent;
+        }
+
+        /// <summary>Owner 2026-11-30: Vampiir melee hits return mana for players and gamebots alike.</summary>
+        public static void ApplyVampiirMeleeMana(GameLiving attacker, AttackData ad, GameObject target)
+        {
+            if (ad.AttackResult is not eAttackResult.HitStyle and not eAttackResult.HitUnstyled)
+                return;
+
+            if (target is GameKeepComponent or GameKeepDoor or GameSiegeWeapon)
+                return;
+
+            if (!AppliesVampiirMeleeMana(attacker))
+                return;
+
+            int percent = VampiirMeleeManaPercent(attacker.Level, ad.Damage, ad.CriticalDamage);
+            attacker.Mana += Convert.ToInt32(Math.Ceiling((decimal) (percent * attacker.MaxMana) / 100));
+        }
 
         /// <summary>True for a player, a player-like bot or the training dummy, which gets the extra armor factor per level.</summary>
         public static bool UsesPlayerExtraArmorFactor(GameLiving target) =>
