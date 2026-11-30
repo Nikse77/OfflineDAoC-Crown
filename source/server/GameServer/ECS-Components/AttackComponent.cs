@@ -1433,7 +1433,7 @@ namespace DOL.GS
 
         public static double CalculateTargetConversionFactor(GameLiving target)
         {
-            if (target is not GamePlayer)
+            if (!GameLiving.IsPlayerLike(target))
                 return 1.0;
 
             double conversionMod = 1 - target.GetModified(eProperty.Conversion) * 0.01;
@@ -1442,7 +1442,7 @@ namespace DOL.GS
 
         public static void ApplyTargetConversionRegen(GameLiving target, int conversionAmount)
         {
-            if (target is not GamePlayer playerTarget)
+            if (!GameLiving.IsPlayerLike(target))
                 return;
 
             int powerConversion = conversionAmount;
@@ -1454,11 +1454,14 @@ namespace DOL.GS
             if (target.Endurance + conversionAmount > target.MaxEndurance)
                 enduranceConversion = target.MaxEndurance - target.Endurance;
 
-            if (powerConversion > 0)
-                playerTarget.Out.SendMessage(string.Format(LanguageMgr.GetTranslation(playerTarget.Client.Account.Language, "GameLiving.AttackData.GainPowerPoints"), powerConversion), eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
+            if (target is GamePlayer playerTarget)
+            {
+                if (powerConversion > 0)
+                    playerTarget.Out.SendMessage(string.Format(LanguageMgr.GetTranslation(playerTarget.Client.Account.Language, "GameLiving.AttackData.GainPowerPoints"), powerConversion), eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
 
-            if (enduranceConversion > 0)
-                playerTarget.Out.SendMessage(string.Format(LanguageMgr.GetTranslation(playerTarget.Client.Account.Language, "GameLiving.AttackData.GainEndurancePoints"), enduranceConversion), eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
+                if (enduranceConversion > 0)
+                    playerTarget.Out.SendMessage(string.Format(LanguageMgr.GetTranslation(playerTarget.Client.Account.Language, "GameLiving.AttackData.GainEndurancePoints"), enduranceConversion), eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
+            }
 
             target.Mana = Math.Min(target.MaxMana, target.Mana + powerConversion);
             target.Endurance = Math.Min(target.MaxEndurance, target.Endurance + enduranceConversion);
