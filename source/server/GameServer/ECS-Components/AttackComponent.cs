@@ -884,14 +884,7 @@ namespace DOL.GS
                     case eAttackResult.HitUnstyled:
                     {
                         // Keep component.
-                        if ((ad.Target is GameKeepComponent || ad.Target is GameKeepDoor || ad.Target is GameSiegeWeapon) &&
-                            ad.Attacker is GamePlayer && ad.Attacker.GetModified(eProperty.KeepDamage) > 0)
-                        {
-                            int keepdamage = (int) Math.Floor(ad.Damage * ((double) ad.Attacker.GetModified(eProperty.KeepDamage) / 100));
-                            int keepstyle = (int) Math.Floor(ad.StyleDamage * ((double) ad.Attacker.GetModified(eProperty.KeepDamage) / 100));
-                            ad.Damage += keepdamage;
-                            ad.StyleDamage += keepstyle;
-                        }
+                        ApplyKeepDamage(owner, ad);
 
                         // Vampiir.
                         ApplyVampiirMeleeMana(owner, ad, target);
@@ -1006,6 +999,7 @@ namespace DOL.GS
                     effectiveness = 1;
 
                 AttackData ad = LivingMakeAttack(action, target, weapon, style, effectiveness, interval, dualWield);
+                ApplyKeepDamage(owner, ad);
                 ApplyVampiirMeleeMana(owner, ad, target);
                 return ad;
             }
@@ -1441,6 +1435,32 @@ namespace DOL.GS
         public static bool DisablesCamouflageOnTarget(GameLiving target) =>
             GameLiving.IsPlayerLike(target) ||
             (target is GameNPC npc && npc.Brain is IControlledBrain brain && brain.GetPlayerOwner() != null);
+
+        /// <summary>True for a player or player-like bot, which receives the keep damage bonus.</summary>
+        public static bool AppliesKeepDamage(GameLiving attacker) => GameLiving.IsPlayerLike(attacker);
+
+        /// <summary>Owner 2026-11-30: apply the keep damage bonus to a melee hit for players and gamebots alike.</summary>
+        public static void ApplyKeepDamage(GameLiving attacker, AttackData ad)
+        {
+            if (ad.AttackResult is not eAttackResult.HitStyle and not eAttackResult.HitUnstyled)
+                return;
+
+            if (ad.Target is not (GameKeepComponent or GameKeepDoor or GameSiegeWeapon))
+                return;
+
+            if (!AppliesKeepDamage(attacker))
+                return;
+
+            int keepDamagePercent = attacker.GetModified(eProperty.KeepDamage);
+
+            if (keepDamagePercent <= 0)
+                return;
+
+            int keepDamage = (int) Math.Floor(ad.Damage * ((double) keepDamagePercent / 100));
+            int keepStyle = (int) Math.Floor(ad.StyleDamage * ((double) keepDamagePercent / 100));
+            ad.Damage += keepDamage;
+            ad.StyleDamage += keepStyle;
+        }
 
         /// <summary>True for a player or player-like bot of the Vampiir class, which returns mana on melee hits.</summary>
         public static bool AppliesVampiirMeleeMana(GameLiving attacker) =>
