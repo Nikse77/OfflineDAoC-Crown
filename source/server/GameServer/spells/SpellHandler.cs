@@ -2426,6 +2426,10 @@ namespace DOL.GS.Spells
 			return 0;
 		}
 
+		/// <summary>Resolves the player-like caster whose specialization drives spell hit chance; a player/bot servant uses its owner.</summary>
+		public static GameLiving ResolveSpecCaster(GameLiving caster) =>
+			caster is NecromancerPet { Owner: GamePlayer or IGamePlayer } pet ? pet.Owner : caster;
+
 		/// <summary>
 		/// Calculates the chance that the spell lands on target
 		/// can be negative or above 100%
@@ -2435,29 +2439,24 @@ namespace DOL.GS.Spells
 		public virtual double CalculateToHitChance(GameLiving target)
 		{
 			int spellLevel;
-			GamePlayer playerCaster;
-
-			if (m_caster is NecromancerPet necromancerPet && necromancerPet.Brain is IControlledBrain brain)
-				playerCaster = brain.GetPlayerOwner();
-			else
-				playerCaster = m_caster as GamePlayer;
+			GameLiving specCaster = ResolveSpecCaster(m_caster);
 
 			if (m_spellLine.KeyName is GlobalSpellsLines.Item_Effects && m_spellItem != null)
 				spellLevel = m_spellItem.Template.LevelRequirement > 0 ? m_spellItem.Template.LevelRequirement : m_spellItem.Level;
-			else if (m_spellLine.KeyName is GlobalSpellsLines.Realm_Spells or GlobalSpellsLines.Reserved_Spells || playerCaster == null)
+			else if (m_spellLine.KeyName is GlobalSpellsLines.Realm_Spells or GlobalSpellsLines.Reserved_Spells || !GameLiving.IsPlayerLike(specCaster))
 				spellLevel = m_caster.EffectiveLevel; // NPCs go there too.
 			else
 			{
 				if (m_spellLine.KeyName is GlobalSpellsLines.Combat_Styles_Effect || m_spellLine.KeyName.StartsWith(GlobalSpellsLines.Champion_Lines_StartWith))
 				{
-					Style style = playerCaster.attackComponent.attackAction.LastAttackData?.Style;
+					Style style = specCaster.attackComponent.attackAction.LastAttackData?.Style;
 
 					if (style == null)
 					{
 						if (log.IsDebugEnabled)
-							log.Debug($"Style is null for {playerCaster.Name} while calculating ToHitChance for spell {Spell.Name}.");
+							log.Debug($"Style is null for {specCaster.Name} while calculating ToHitChance for spell {Spell.Name}.");
 
-						spellLevel = playerCaster.Level; // Fallback to caster's level.
+						spellLevel = specCaster.Level; // Fallback to caster's level.
 					}
 					else
 						spellLevel = style.Level;
@@ -2465,7 +2464,7 @@ namespace DOL.GS.Spells
 				else
 					spellLevel = Spell.Level;
 
-				spellLevel = Math.Min(GamePlayer.MAX_LEVEL, spellLevel + playerCaster.GetModified(eProperty.SpellLevel));
+				spellLevel = Math.Min(GamePlayer.MAX_LEVEL, spellLevel + specCaster.GetModified(eProperty.SpellLevel));
 			}
 
 			/*
