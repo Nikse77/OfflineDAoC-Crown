@@ -1,6 +1,6 @@
 # Specifiche per la finestra client SEQ
 
-**Stato server:** implementazione estesa a stili e incantesimi. Build e test superati (4858 test, 0 falliti).
+**Stato server:** implementazione estesa a stili e incantesimi.
 Questo documento descrive il contratto implementato nel codice del server per la patch della finestra SEQ in `game.dll`.
 
 ---
@@ -359,9 +359,9 @@ Valgono tutte le regole di stop:
 
 - cambio target;
 - target morto o non valido;
-- uscita dalla modalità attacco (per i passi stile);
+- uscita dalla modalità attacco (solo sequenze con almeno uno stile);
 - morte, stun, mez o silence (per i passi incantesimo);
-- stile manuale;
+- stile manuale (solo sequenze con almeno uno stile);
 - incantesimo manuale;
 - `/seq stop`;
 - un altro `/seq <n>`;
@@ -398,10 +398,10 @@ Dopo un passo riuscito accoda o avvia il passo successivo e manda `Seq n: i/tot 
 - target cambiato;
 - target morto;
 - target non più valido;
-- uscita dalla modalità attacco (passi stile);
+- uscita dalla modalità attacco (solo sequenze con almeno uno stile);
 - morte del player;
 - stun, mez, silence (passi incantesimo);
-- stile manuale (skill window, quickbar, RA style);
+- stile manuale (solo sequenze con almeno uno stile; skill window, quickbar, RA style);
 - **incantesimo manuale** (quickbar, skill window, `/buff`);
 - `/seq stop`;
 - un altro `/seq <n>` (che ferma la vecchia e parte con la nuova);
@@ -429,6 +429,20 @@ Quando un incantesimo è finito e il passo successivo è uno stile:
 - Se la sequenza contiene almeno uno stile, l'attacco viene attivato quando serve (primo passo stile o stile dopo incantesimo).
 - Una sequenza di soli incantesimi non attiva l'attacco.
 - Un incantesimo non istantaneo ferma l'attacco come dalla barra rapida; lo stile successivo lo riattiva.
+
+### Azioni di mischia nelle sequenze di soli incantesimi
+
+Una sequenza **senza stili d'arma** (tutti i passi `p<id>`) non viene interrotta dalle azioni di mischia:
+
+- uno stile d'arma usato a mano (quickbar, finestra stili, `/style` o altro) viene eseguito normalmente;
+- la sequenza continua dal passo in cui era;
+- entrare o uscire dalla modalità di attacco in mischia non ferma la sequenza.
+
+Restano invece valide tutte le altre interruzioni: incantesimo manuale, cambio bersaglio, morte/stun/mez/silence, `/seq` di nuovo, `/seq stop`, interruzione del cast, power insufficiente, ecc.
+
+Se lo stile manuale e l'incantesimo della sequenza si sovrappongono, valgono le normali regole del gioco (un cast non istantaneo ferma l'attacco come dalla quickbar). La sequenza si ferma solo se il cast del suo passo fallisce o viene interrotto, con il messaggio di stop normale.
+
+Una sequenza **con almeno uno stile** mantiene il comportamento precedente: stile manuale e uscita dalla modalità attacco la fermano.
 
 ---
 
@@ -549,13 +563,17 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
 23. Incantesimo manuale durante la sequenza: `Seq 1 stopped: Manual spell <nome>.`
 24. Stile dopo incantesimo: a fine cast lo stile viene accodato e l'attacco riparte.
 25. Incantesimo dopo stile: lo stile colpisce, poi parte il cast.
+26. Sequenza di soli incantesimi attiva, stile usato a mano: lo stile viene eseguito, la sequenza **non** si ferma e continua dal passo corrente.
+27. Sequenza di soli incantesimi attiva, entrata o uscita dalla modalità attacco: la sequenza **non** si ferma.
+28. Sequenza con almeno uno stile attiva, stile manuale o uscita dall'attacco: stop come prima.
+29. Sequenza di soli incantesimi attiva, incantesimo manuale: stop `Manual spell <nome>.`
 
 ### Combattimento normale
 
-26. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
-27. Mob che para: `Seq 1 stopped: <stile> was parried.`
-28. Cambio target o stile manuale: stop immediato.
-29. Logout/login: la sequenza è ancora definita; riparte da 1.
+30. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
+31. Mob che para: `Seq 1 stopped: <stile> was parried.`
+32. Cambio target o stile manuale in una sequenza con stili: stop immediato.
+33. Logout/login: la sequenza è ancora definita; riparte da 1.
 
 ---
 

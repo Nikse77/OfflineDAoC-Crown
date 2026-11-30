@@ -189,6 +189,36 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void MeleeActionsOnlyStopSequencesWithAStyle()
+        {
+            List<StyleSequenceStep> spellsOnly = new()
+            {
+                StyleSequenceStep.Spell(5310),
+                StyleSequenceStep.Spell(5311),
+            };
+            List<StyleSequenceStep> mixed = new()
+            {
+                StyleSequenceStep.Spell(5310),
+                StyleSequenceStep.Style(1204),
+            };
+            List<StyleSequenceStep> stylesOnly = new()
+            {
+                StyleSequenceStep.Style(1204),
+                StyleSequenceStep.Style(1207),
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(StyleSequenceRules.ManualStyleStopsSequence(spellsOnly), Is.False);
+                Assert.That(StyleSequenceRules.AttackModeStopsSequence(spellsOnly), Is.False);
+                Assert.That(StyleSequenceRules.ManualStyleStopsSequence(mixed), Is.True);
+                Assert.That(StyleSequenceRules.AttackModeStopsSequence(mixed), Is.True);
+                Assert.That(StyleSequenceRules.ManualStyleStopsSequence(stylesOnly), Is.True);
+                Assert.That(StyleSequenceRules.AttackModeStopsSequence(stylesOnly), Is.True);
+            });
+        }
+
+        [Test]
         public void TheNameParserKeepsNamesWithSpaces()
         {
             Assert.That(StyleSequenceParser.TryParseNames("Amethyst Slash, Minor Heal",

@@ -24,6 +24,20 @@ namespace DOL.GS
     }
 
     /// <summary>
+    /// Melee actions only interrupt a sequence that contains at least one weapon style.
+    /// A spell-only sequence keeps running through manual styles and attack mode changes.
+    /// </summary>
+    public static class StyleSequenceRules
+    {
+        public static bool HasStyle(IReadOnlyList<StyleSequenceStep> steps) =>
+            steps != null && steps.Any(step => !step.IsSpell);
+
+        public static bool ManualStyleStopsSequence(IReadOnlyList<StyleSequenceStep> steps) => HasStyle(steps);
+
+        public static bool AttackModeStopsSequence(IReadOnlyList<StyleSequenceStep> steps) => HasStyle(steps);
+    }
+
+    /// <summary>
     /// Stores the ten persistent style/spell chains of one player and runs one chain at a time.
     /// Only real players use it; bots and their style components are untouched.
     /// Styles store <see cref="Style.InternalID"/>; spells store <see cref="Spell.InternalID"/>,
@@ -322,7 +336,7 @@ namespace DOL.GS
 
         public void StopManualStyle(string styleName)
         {
-            if (IsActive)
+            if (IsActive && StyleSequenceRules.ManualStyleStopsSequence(_activeSteps))
                 StopInternal($"Manual style {styleName}.");
         }
 
@@ -847,7 +861,8 @@ namespace DOL.GS
 
         private int ProcessStyleStep()
         {
-            if (!_player.attackComponent.AttackState)
+            if (StyleSequenceRules.AttackModeStopsSequence(_activeSteps) &&
+                !_player.attackComponent.AttackState)
             {
                 StopInternal("Attack mode ended.");
                 return 0;
