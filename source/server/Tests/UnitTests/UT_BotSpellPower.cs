@@ -378,6 +378,23 @@ namespace DOL.UnitTests
             Assert.That(bot.Mana - cost, Is.EqualTo(53));
         }
 
+        [Test]
+        public void ItemEffectSpellsNeverCostPower()
+        {
+            Player player = Actor<Player>();
+            player.Class = new ClassWizard();
+            player.Level = 50;
+            Spell spell = S(30, 2, 50);
+            var itemLine = new SpellLine(GlobalSpellsLines.Item_Effects, "Item Effects", "", false);
+            var normalLine = new SpellLine("test", "test", "", true);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(new SpellHandler(player, spell, itemLine).PowerCost(player), Is.Zero, "a charge costs no power");
+                Assert.That(new SpellHandler(player, spell, normalLine).PowerCost(player), Is.GreaterThan(0), "an ordinary spell still does");
+            });
+        }
+
         [TestCase(typeof(ClassShaman))] [TestCase(typeof(ClassWarden))]
         [TestCase(typeof(ClassSpiritmaster))] [TestCase(typeof(ClassCabalist))]
         public void ConcentrationCapacityMatchesPlayerRatherThanNpcInfinity(Type cls)

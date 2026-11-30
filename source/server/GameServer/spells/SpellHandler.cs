@@ -786,7 +786,8 @@ namespace DOL.GS.Spells
 			if (CostType == SpellCostType.Power && Spell.Power != 0 &&
 				m_caster.Mana < PowerCost(Target) &&
 				!IsQuickCasting &&
-				Spell.SpellType is not eSpellType.Archery)
+				Spell.SpellType is not eSpellType.Archery &&
+				!IsItemEffectSpell)
 			{
 				if (!quiet && Caster is not GameBot)
 					MessageToCaster("You don't have enough power to cast that!", eChatType.CT_SpellResisted);
@@ -993,7 +994,7 @@ namespace DOL.GS.Spells
 			}
 
 			if (CostType == SpellCostType.Power && m_caster.Mana <= 0 && Spell.Power > 0 &&
-				Spell.SpellType is not eSpellType.Archery)
+				Spell.SpellType is not eSpellType.Archery && !IsItemEffectSpell)
 			{
 				if (verbose && Caster is not GameBot)
 					MessageToCaster("You have exhausted all of your power and cannot cast spells!", eChatType.CT_SpellResisted);
@@ -1002,7 +1003,7 @@ namespace DOL.GS.Spells
 			}
 
 			if (CostType == SpellCostType.Power && (Spell.Power > 0 || Caster is GameBot && Spell.Power < 0) &&
-				m_caster.Mana < PowerCost(target) && !IsQuickCasting && Spell.SpellType is not eSpellType.Archery)
+				m_caster.Mana < PowerCost(target) && !IsQuickCasting && Spell.SpellType is not eSpellType.Archery && !IsItemEffectSpell)
 			{
 				if (verbose && Caster is not GameBot)
 					MessageToCaster("You don't have enough power to cast that!", eChatType.CT_SpellResisted);
@@ -1205,11 +1206,17 @@ namespace DOL.GS.Spells
 			}
 		}
 
+		/// <summary>True for a spell cast from an item (a charge or a proc), which never costs power.</summary>
+		public bool IsItemEffectSpell => SpellLine?.KeyName is GlobalSpellsLines.Item_Effects;
+
 		/// <summary>
 		/// Calculates the power to cast the spell
 		/// </summary>
 		public virtual int PowerCost(GameLiving target)
 		{
+			if (IsItemEffectSpell)
+				return 0;
+
 			// Warlock.
 			/* GameSpellEffect effect = SpellHandler.FindEffectOnTarget(m_caster, "Powerless");
 			if (effect != null && !m_spell.IsPrimary)
@@ -2803,7 +2810,7 @@ namespace DOL.GS.Spells
 			if (spell.Frequency != 0)
 				list.Add(player != null ? LanguageMgr.GetTranslation(player.Client, "DelveInfo.Frequency", (spell.Frequency * 0.001).ToString("0.0")) : LanguageMgr.GetTranslation(Properties.SERV_LANGUAGE, "DelveInfo.Frequency", (spell.Frequency * 0.001).ToString("0.0")));
 
-			if (spell.Power != 0)
+			if (spell.Power != 0 && spellHandler?.SpellLine?.KeyName is not GlobalSpellsLines.Item_Effects)
 				list.Add(player != null ? LanguageMgr.GetTranslation(player.Client, "DelveInfo.PowerCost", spell.Power.ToString("0;0'%'")) : LanguageMgr.GetTranslation(Properties.SERV_LANGUAGE, "DelveInfo.PowerCost", spell.Power.ToString("0;0'%'")));
 
 			list.Add(player != null ? LanguageMgr.GetTranslation(player.Client, "DelveInfo.CastingTime", (spell.CastTime * 0.001).ToString("0.0## sec;-0.0## sec;'instant'")) : LanguageMgr.GetTranslation(Properties.SERV_LANGUAGE, "DelveInfo.CastingTime", (spell.CastTime * 0.001).ToString("0.0## sec;-0.0## sec;'instant'")));
