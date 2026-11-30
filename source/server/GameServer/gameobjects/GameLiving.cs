@@ -786,7 +786,7 @@ namespace DOL.GS
             //Error protection and log for Item Proc's
             Spell procSpell = null;
             Spell procSpell1 = null;
-            if (this is GamePlayer)
+            if (CanUseWeaponProcs(this))
             {
                 SpellLine line = SkillBase.GetSpellLine(GlobalSpellsLines.Item_Effects);
                 if (line != null)
@@ -1130,6 +1130,9 @@ namespace DOL.GS
 		/// <summary>The critical damage cap: players and gamebots use 50%, other livings 100%.</summary>
 		public static double CriticalDamageCap(GameLiving target) =>
 			target is GamePlayer or IGamePlayer ? 0.5 : 1.0;
+
+		/// <summary>True for real players and player-like gamebots, which resolve offensive weapon procs.</summary>
+		public static bool CanUseWeaponProcs(GameLiving living) => living is GamePlayer or IGamePlayer;
 
 		/// <summary>The player parry weapon rule: any melee weapon, never a bow or crossbow.</summary>
 		public static bool CanParryWith(DbInventoryItem weapon) =>
