@@ -173,17 +173,6 @@ public sealed class PopulationManager
             }
         }
 
-        var departures = new List<(int Realm, PopulationBand Band, BotCharacterGenerator.Role Role)>();
-        if (!firstSnapshot)
-        {
-            foreach ((long botId, BandMember previous) in _lastBandMembers)
-            {
-                if (!previous.WasActive || !current.TryGetValue(botId, out BandMember? nowMember)) continue;
-                if (nowMember.Band == previous.Band) continue;
-                departures.Add((previous.Realm, previous.Band, previous.Role));
-            }
-        }
-
         var actions = new List<PopulationAction>();
         var slips = new List<string>();
         foreach (int realm in new[] { 1, 2, 3 })
@@ -221,41 +210,16 @@ public sealed class PopulationManager
                             actions.Add(action);
                         }
                     }
-
-                    if (!slipped)
-                        while (active > cap)
-                        {
-                            PopulationBotState? candidate = PopulationPlan.ChooseBacklogCandidate(
-                                BandBots(), nowUtc, Random.Shared);
-                            if (candidate == null)
-                            {
-                                slipped = true;
-                                slips.Add($"{label}: cap slips (no pausable candidate)");
-                                break;
-                            }
-
-                            var action = new PopulationAction(candidate.BotId, PopulationActionKind.Park,
-                                candidate.PrimaryRole, label);
-                            if (!ApplyAction(action, desired, current, ref active)) break;
-                            actions.Add(action);
-                        }
                 }
-                else if (active < cap)
+
+                if (!slipped)
                 {
-                    foreach ((int departureRealm, PopulationBand departureBand,
-                                 BotCharacterGenerator.Role role) in departures)
-                    {
-                        if (departureRealm != realm || departureBand != band) continue;
-                        while (active < cap)
-                        {
-                            PopulationBotState? candidate = PopulationPlan.ChooseOldestParked(role, BandBots());
-                            if (candidate == null) break;
-                            var action = new PopulationAction(candidate.BotId, PopulationActionKind.Resume,
-                                role, "Auto resume");
-                            if (!ApplyAction(action, desired, current, ref active)) break;
+                    PopulationBandResult result = PopulationPlan.ReconcileBand(realm, band, cap,
+                        BandBots().ToList(), nowUtc, Random.Shared, label);
+                    foreach (PopulationAction action in result.Actions)
+                        if (ApplyAction(action, desired, current, ref active))
                             actions.Add(action);
-                        }
-                    }
+                    if (result.Slip != null) slips.Add($"{label}: {result.Slip}");
                 }
             }
 

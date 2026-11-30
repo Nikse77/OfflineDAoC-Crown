@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using OfflineDaoc.Launcher;
 
@@ -85,19 +87,91 @@ public sealed class UT_PopulationParking
     }
 
     [Test]
-    public void BacklogParksTheLeastImportantRoleFirst()
+    public void PartyQuotasKeepStealthInsideTheCap()
     {
-        PopulationBotState speed = Bot(10, classId: Minstrel, pausable: true);
-        PopulationBotState healer = Bot(11, pausable: true);
-        PopulationBotState attacker = Bot(12, classId: Wizard, pausable: true);
-        PopulationBotState stealth = Bot(13, classId: Scout, pausable: true);
+        IReadOnlyDictionary<BotCharacterGenerator.Role, int> albion = PopulationPlan.RoleTargets(1, 80);
+        IReadOnlyDictionary<BotCharacterGenerator.Role, int> midgard = PopulationPlan.RoleTargets(2, 80);
+        IReadOnlyDictionary<BotCharacterGenerator.Role, int> level50 = PopulationPlan.RoleTargets(1, 302);
+        Assert.Multiple(() =>
+        {
+            Assert.That(albion.Values.Sum(), Is.EqualTo(80));
+            Assert.That(albion[BotCharacterGenerator.Role.Speed], Is.EqualTo(10));
+            Assert.That(albion[BotCharacterGenerator.Role.Healer], Is.EqualTo(19));
+            Assert.That(albion[BotCharacterGenerator.Role.Control], Is.EqualTo(10));
+            Assert.That(albion[BotCharacterGenerator.Role.Tank], Is.EqualTo(9));
+            Assert.That(albion[BotCharacterGenerator.Role.Attacker], Is.EqualTo(29));
+            Assert.That(albion[BotCharacterGenerator.Role.Stealth], Is.EqualTo(3));
 
-        PopulationBotState? choice = PopulationPlan.ChooseBacklogCandidate(
-            new[] { speed, healer, attacker, stealth }, DateTime.UtcNow, new Random(1));
+            Assert.That(midgard.Values.Sum(), Is.EqualTo(80));
+            Assert.That(midgard[BotCharacterGenerator.Role.Speed], Is.EqualTo(10));
+            Assert.That(midgard[BotCharacterGenerator.Role.Healer], Is.EqualTo(19));
+            Assert.That(midgard[BotCharacterGenerator.Role.Control], Is.EqualTo(19));
+            Assert.That(midgard[BotCharacterGenerator.Role.Tank], Is.EqualTo(10));
+            Assert.That(midgard[BotCharacterGenerator.Role.Attacker], Is.EqualTo(19));
+            Assert.That(midgard[BotCharacterGenerator.Role.Stealth], Is.EqualTo(3));
 
-        Assert.That(choice, Is.Not.Null);
-        Assert.That(choice!.BotId, Is.EqualTo(stealth.BotId));
-        Assert.That(choice.PrimaryRole, Is.EqualTo(BotCharacterGenerator.Role.Stealth));
+            Assert.That(level50.Values.Sum(), Is.EqualTo(302));
+            Assert.That(level50[BotCharacterGenerator.Role.Speed], Is.EqualTo(37));
+            Assert.That(level50[BotCharacterGenerator.Role.Healer], Is.EqualTo(73));
+            Assert.That(level50[BotCharacterGenerator.Role.Control], Is.EqualTo(37));
+            Assert.That(level50[BotCharacterGenerator.Role.Tank], Is.EqualTo(36));
+            Assert.That(level50[BotCharacterGenerator.Role.Attacker], Is.EqualTo(110));
+            Assert.That(level50[BotCharacterGenerator.Role.Stealth], Is.EqualTo(9));
+        });
+    }
+
+    [Test]
+    public void RebalanceMovesTheCurrentThirtySixToFortyNineToThePartyQuotas()
+    {
+        var states = new List<PopulationBotState>();
+        long id = 1;
+        Add(states, ref id, 1, Minstrel, 14);
+        Add(states, ref id, 1, Cleric, 28);
+        Add(states, ref id, 1, Sorcerer, 12);
+        Add(states, ref id, 1, Paladin, 14);
+        Add(states, ref id, 1, Wizard, 12);
+        Add(states, ref id, 1, Wizard, 28, desired: "parked");
+        Add(states, ref id, 1, Scout, 3, desired: "parked");
+
+        PopulationBandResult result = PopulationPlan.ReconcileBand(1, PopulationBand.Levels36To49, 80,
+            states, DateTime.UtcNow, new Random(1), "cap");
+
+        Assert.That(result.Slip, Is.Null);
+        Assert.That(result.Actions.Count, Is.EqualTo(40));
+        foreach (PopulationAction action in result.Actions) Apply(states, action);
+        Dictionary<BotCharacterGenerator.Role, int> active = states.Where(PopulationPlan.IsActive)
+            .GroupBy(bot => bot.PrimaryRole).ToDictionary(group => group.Key, group => group.Count());
+        Assert.Multiple(() =>
+        {
+            Assert.That(active[BotCharacterGenerator.Role.Speed], Is.EqualTo(10));
+            Assert.That(active[BotCharacterGenerator.Role.Healer], Is.EqualTo(19));
+            Assert.That(active[BotCharacterGenerator.Role.Control], Is.EqualTo(10));
+            Assert.That(active[BotCharacterGenerator.Role.Tank], Is.EqualTo(9));
+            Assert.That(active[BotCharacterGenerator.Role.Attacker], Is.EqualTo(29));
+            Assert.That(active[BotCharacterGenerator.Role.Stealth], Is.EqualTo(3));
+        });
+    }
+
+    [Test]
+    public void QuotaSwapNeedsAParkedReplacement()
+    {
+        var states = new List<PopulationBotState>();
+        long id = 1;
+        Add(states, ref id, 1, Minstrel, 36, level: 50);
+        Add(states, ref id, 1, Cleric, 73, level: 50);
+        Add(states, ref id, 1, Sorcerer, 36, level: 50);
+        Add(states, ref id, 1, Paladin, 36, level: 50);
+        Add(states, ref id, 1, Wizard, 107, level: 50);
+        Add(states, ref id, 1, Scout, 14, level: 50);
+
+        PopulationBandResult result = PopulationPlan.ReconcileBand(1, PopulationBand.Level50, 302,
+            states, DateTime.UtcNow, new Random(1), "cap");
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(result.Slip, Is.Null);
+            Assert.That(result.Actions, Is.Empty, "no 50 is parked, so a quota swap would leave a hole");
+        });
     }
 
     [Test]
@@ -145,5 +219,27 @@ public sealed class UT_PopulationParking
             Assert.That(PopulationPlan.IsActive(Bot(11, retired: true)), Is.False);
             Assert.That(PopulationPlan.IsActive(Bot(12)), Is.True);
         });
+    }
+
+    private static void Add(List<PopulationBotState> states, ref long id, int realm, int classId,
+        int count, string desired = "active", int level = 36)
+    {
+        bool parked = string.Equals(desired, "parked", StringComparison.OrdinalIgnoreCase);
+        for (int index = 0; index < count; index++)
+            states.Add(Bot(id++, classId: classId, level: level, online: false, desired: desired,
+                effective: parked ? "parked" : "active",
+                effectiveUtc: parked ? new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc).ToString("O") : "",
+                realm: realm));
+    }
+
+    private static void Apply(List<PopulationBotState> states, PopulationAction action)
+    {
+        int index = states.FindIndex(state => state.BotId == action.BotId);
+        bool park = action.Kind == PopulationActionKind.Park;
+        states[index] = states[index] with
+        {
+            Desired = park ? "parked" : "active",
+            Effective = park ? "parked" : "active",
+        };
     }
 }
