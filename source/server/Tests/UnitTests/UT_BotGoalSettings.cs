@@ -21,22 +21,27 @@ public class UT_BotGoalSettings
     {
         (BotGoalSettings.Defaults with
         {
-            Levels20To24 = weights, Levels25To29 = weights, Levels30To35 = weights, Levels36To49 = weights,
-            Level50 = weights,
+            Levels20To24 = new(10, 90, 0, 32),
+            Levels25To29 = new(10, 90, 0, 32),
+            Levels30To35 = new(10, 90, 0, 32),
+            Levels36To49 = weights with { Battlegrounds = 0 },
+            Level50 = weights with { Battlegrounds = 0 },
         }).Save(PathName, () => true);
         AutonomousBotGoalPolicy.Initialize(_directory);
     }
 
-    [TestCase(1, 60, 40, 0)] [TestCase(19, 60, 40, 0)]
-    [TestCase(20, 40, 40, 20)] [TestCase(49, 40, 40, 20)] [TestCase(50, 20, 40, 40)]
-    public void DefaultsAndBrackets(int level, int solo, int group, int rvr) =>
-        Assert.That(BotGoalSettings.Defaults.ForLevel(level), Is.EqualTo(new BotGoalWeights(solo, group, rvr)));
+    [TestCase(1, 0, 100, 0, 0)] [TestCase(19, 10, 90, 0, 32)]
+    [TestCase(20, 10, 90, 0, 32)] [TestCase(49, 10, 90, 0, 0)] [TestCase(50, 0, 0, 100, 0)]
+    public void DefaultsAndBrackets(int level, int solo, int group, int rvr, int battlegrounds) =>
+        Assert.That(BotGoalSettings.Defaults.ForLevel(level), Is.EqualTo(new BotGoalWeights(solo, group, rvr, battlegrounds)));
 
     [TestCase(100, 0, 0, 0)] [TestCase(0, 100, 0, 1)] [TestCase(0, 0, 100, 2)]
     public void ExclusivePoliciesApplyToAllocationRollsRecoveryAndOldEligibility(int solo, int group, int rvr, int kind)
     {
         Apply(new(solo, group, rvr));
-        foreach (int level in new[] { 20, 49, 50 })
+        // Levels 20–35 are battleground bands and cannot choose RvR; the exclusive policies are
+        // tested on the non-battleground 36–49 and 50 bands.
+        foreach (int level in new[] { 49, 50 })
         {
             for (int seed = 0; seed < 300; seed++)
                 Assert.That((int)AutonomousBotGoalPolicy.Choose(level, new Random(seed)), Is.EqualTo(kind));
@@ -45,7 +50,7 @@ public class UT_BotGoalSettings
             var record = new OfflineWorldBotRecord { Level = level, ObjectiveRvrEligibleUtc = AutonomousObjectiveAssignments.PveCompletionRequired };
             Assert.That(AutonomousObjectiveAssignments.IsRvrEligible(record, DateTime.UtcNow), Is.EqualTo(rvr > 0));
         }
-        foreach (int band in new[] { 20, 50 })
+        foreach (int band in new[] { 36, 50 })
         {
             var allocation = AutonomousObjectiveAssignments.TargetForPopulation(101, band);
             Assert.That(allocation, Is.EqualTo(new AutonomousObjectiveAssignments.Allocation(solo > 0 ? 101 : 0, group > 0 ? 101 : 0, rvr > 0 ? 101 : 0)));

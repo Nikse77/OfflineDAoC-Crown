@@ -166,14 +166,13 @@ public class UT_PhysicalSiegeRally
     }
     private sealed class FixedRoll(double value) : Random { public override double NextDouble() => value; }
     [Test]
-    public void LevelFiftyTaskSplitIsUnchanged()
+    public void LevelFiftyTaskSplitIsAllRvr()
     {
-        // Owner 2026-11-02: the ChooseIntent relic-share assertion went with ChooseIntent; the menu offers the five
-        // entries at random instead of rolling for an intent.
+        // Owner 2026-11-30: the level-50 pool is the RvR pool; the v3 bot goals set 0 / 0 / 100.
         var rolls = Enumerable.Range(0, 100).Select(i => AutonomousObjectiveAssignments.RollLevelFiftyObjective(new FixedRoll(i / 100d))).ToArray();
-        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.RvR), Is.EqualTo(40));
-        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.GroupPve), Is.EqualTo(40));
-        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.SoloPve), Is.EqualTo(20));
+        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.RvR), Is.EqualTo(100));
+        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.GroupPve), Is.EqualTo(0));
+        Assert.That(rolls.Count(k => k == eAutonomousObjectiveKind.SoloPve), Is.EqualTo(0));
         var record = new OfflineWorldBotRecord { Level = 50, ObjectiveRvrEligibleUtc = AutonomousObjectiveAssignments.PveCompletionRequired };
         Assert.That(AutonomousObjectiveAssignments.IsRvrEligible(record, DateTime.UtcNow), Is.False);
     }

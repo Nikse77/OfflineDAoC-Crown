@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using DOL.Database;
+using DOL.Database.Attributes;
 using DOL.Logging;
 
 namespace DOL.GS;
@@ -207,7 +208,9 @@ public static class AutonomousBotParking
         try
         {
             Pausable.Clear();
-            OfflineBotParkingRecord[] rows = DOLDB<OfflineBotParkingRecord>.SelectObjects().ToArray();
+            OfflineBotParkingRecord[] rows = DOLDB<OfflineBotParkingRecord>
+                .SelectObjects(DB.Column("BotId").IsGreaterThan(0L))
+                .ToArray();
             if (rows.Length == 0) return;
             DateTime now = DateTime.UtcNow;
             foreach (OfflineBotParkingRecord row in rows)

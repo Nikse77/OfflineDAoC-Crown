@@ -260,13 +260,13 @@ public sealed class UT_AutonomousGroupRecoveryState
         public override double NextDouble() => roll;
     }
 
-    [TestCase(0, eAutonomousObjectiveKind.SoloPve)]
-    [TestCase(.199999, eAutonomousObjectiveKind.SoloPve)]
-    [TestCase(.20, eAutonomousObjectiveKind.GroupPve)]
-    [TestCase(.599999, eAutonomousObjectiveKind.GroupPve)]
+    [TestCase(0, eAutonomousObjectiveKind.RvR)]
+    [TestCase(.199999, eAutonomousObjectiveKind.RvR)]
+    [TestCase(.20, eAutonomousObjectiveKind.RvR)]
+    [TestCase(.599999, eAutonomousObjectiveKind.RvR)]
     [TestCase(.60, eAutonomousObjectiveKind.RvR)]
     [TestCase(.999999, eAutonomousObjectiveKind.RvR)]
-    public void LevelFiftyRollUsesTwentyFortyForty(double roll, eAutonomousObjectiveKind expected) =>
+    public void LevelFiftyRollUsesTheDefaultAllRvr(double roll, eAutonomousObjectiveKind expected) =>
         Assert.That(AutonomousObjectiveAssignments.RollLevelFiftyObjective(new FixedRoll(roll)), Is.EqualTo(expected));
 
     // Owner 2026-11-14: Linaenisbeth stood alone at the rendezvous for twenty minutes while her seven comrades waited at the keep for her.
