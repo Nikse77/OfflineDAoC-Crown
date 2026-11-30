@@ -7,8 +7,9 @@ using System.Text.Json.Serialization;
 namespace OfflineDaoc.Configuration;
 
 // Linked into the launcher: validation, defaults and disk format have one owner.
-// Version 2 (owner 2026-11-24) gives every battleground bracket its own row, so each battleground's
-// percentage is independent; version 1 files (three rows) still load and keep the same odds.
+// Version 3 (owner 2026-11-30) makes the battleground value a fixed count per realm and band
+// (default 32); Solo, Group and RvR remain percentages that must total 100. Version 2 and
+// version 1 files still load and are migrated.
 public sealed record BotGoalWeights(int SoloPve, int GroupPve, int RvR, int Battlegrounds = 0)
 {
     /// <summary>The three percentage goals; the battleground value is a fixed count, not part of the 100%.</summary>
@@ -131,7 +132,7 @@ public sealed record BotGoalSettings
         return version;
     }
 
-    /// <summary>The three-row format used before 2026-11-24; its rows become the seven level bands.</summary>
+    /// <summary>The three-row version-1 format; its rows become the seven level bands.</summary>
     private sealed record LegacyBotGoalSettings
     {
         public int Version { get; init; }
@@ -164,6 +165,7 @@ public sealed record BotGoalSettings
         };
     }
 
+    /// <summary>Version 2 used battleground percentages; version 3 fixes the count and keeps the non-battleground PvE odds.</summary>
     private static BotGoalSettings MigrateV2(BotGoalSettings legacy)
     {
         if (legacy.Version != 2) throw new InvalidDataException("Unsupported legacy Bot Goals Setting version.");
@@ -201,8 +203,8 @@ public sealed record BotGoalSettings
             throw new InvalidDataException(name + ": legacy percentages must be 0–100 and add up to exactly 100%.");
     }
 
-    /// <summary>Version 1 could give a battleground share to a band with no bracket; the old policy dropped it and
-    /// spread the PvE goals over their own total. Keep the same odds after the split.</summary>
+    /// <summary>Versions 1 and 2 could give a battleground share to a band with no bracket; the old policy dropped it
+    /// and spread the PvE goals over their own total. Keep the same odds after the split.</summary>
     private static BotGoalWeights WithoutBattlegrounds(BotGoalWeights row)
     {
         if (row.Battlegrounds == 0) return row;
