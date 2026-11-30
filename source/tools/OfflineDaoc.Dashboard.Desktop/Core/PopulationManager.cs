@@ -76,20 +76,22 @@ public sealed class PopulationManager
         int created = 0;
         for (int realm = 1; realm <= 3; realm++)
         {
-            int current = CountBand(realm);
+            (int current, int stealth) = CountBand(realm);
             int batch = NextCreation(current, settings.TargetPerRealm, settings.CreationBatch, total, settings.TotalCap);
             if (batch <= 0)
             {
                 _status?.Invoke(current >= settings.TargetPerRealm
-                    ? $"{RealmName(realm)} 1–14: {current}/{settings.TargetPerRealm}, nothing to create."
+                    ? $"{RealmName(realm)} 1–14 normal: {current}/{settings.TargetPerRealm} (+{stealth} stealth), nothing to create."
                     : $"Auto population: the total database cap of {settings.TotalCap:N0} bots was reached.");
                 continue;
             }
 
             IReadOnlyList<BotCharacterGenerator.Identity> identities = _roster.GenerateBalancedBatch(realm, batch, 1);
+            int addedStealth = identities.Count - batch;
             created += identities.Count;
             total += identities.Count;
-            _status?.Invoke($"{RealmName(realm)} 1–14: {current}/{settings.TargetPerRealm}, created {identities.Count}.");
+            _status?.Invoke($"{RealmName(realm)} 1–14 normal: {current}/{settings.TargetPerRealm} (+{stealth} stealth), " +
+                            $"created {batch} normal and {addedStealth} stealth.");
         }
 
         if (created > 0) _created?.Invoke();
@@ -99,13 +101,20 @@ public sealed class PopulationManager
     public static int NextCreation(int current, int target, int batch, int total, int totalCap) =>
         PopulationPlan.NextCreation(current, target, batch, total, totalCap);
 
-    private int CountBand(int realm)
+    private (int Normal, int Stealth) CountBand(int realm)
     {
         using SQLiteConnection connection = Sql.OpenReadOnly(_install.Database);
         using var command = connection.CreateCommand();
-        command.CommandText = "SELECT COUNT(*) FROM offline_world_bots WHERE IsRetired=0 AND Realm=@realm AND Level BETWEEN 1 AND 14";
+        command.CommandText = "SELECT ClassId, COUNT(*) FROM offline_world_bots " +
+                              "WHERE IsRetired=0 AND Realm=@realm AND Level BETWEEN 1 AND 14 GROUP BY ClassId";
         command.Parameters.AddWithValue("@realm", realm);
-        return Convert.ToInt32(command.ExecuteScalar());
+        var counts = new List<(int ClassId, int Count)>();
+        using (var reader = command.ExecuteReader())
+        {
+            while (reader.Read()) counts.Add((reader.GetInt32(0), reader.GetInt32(1)));
+        }
+
+        return PopulationPlan.SplitBand(counts);
     }
 
     private int Count(string sql)

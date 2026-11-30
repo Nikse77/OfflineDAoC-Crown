@@ -122,4 +122,21 @@ public sealed class UT_PopulationSettings
             Assert.That(PopulationPlan.NextCreation(0, 40, 8, 900_000, 0), Is.EqualTo(8));
         });
     }
+
+    [Test]
+    public void StealthBotsDoNotFillTheNormalTarget()
+    {
+        (int normal, int stealth) = PopulationPlan.SplitBand(new[]
+        {
+            (ClassId: 1, Count: 39),
+            (ClassId: 3, Count: 2),
+        });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(normal, Is.EqualTo(39));
+            Assert.That(stealth, Is.EqualTo(2));
+            Assert.That(PopulationPlan.NextCreation(normal, 40, 8, 1_700, 50_000), Is.EqualTo(1));
+        });
+    }
 }

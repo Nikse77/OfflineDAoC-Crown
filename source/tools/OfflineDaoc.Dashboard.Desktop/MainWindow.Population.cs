@@ -430,13 +430,13 @@ public partial class MainWindow
         };
         var description = new TextBlock
         {
-            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. Parameters are saved only while the server is stopped.",
+            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. The target counts normal bots; the 3% stealth quota is additional. Parameters are saved only while the server is stopped.",
             Style = (Style)FindResource("MutedText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6),
         };
         var fields = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
-        _autoTarget = AddAutoSetting(fields, "Target 1–14 / realm", _populationSettings.TargetPerRealm);
+        _autoTarget = AddAutoSetting(fields, "Target normal 1–14", _populationSettings.TargetPerRealm);
         _autoCap36To49 = AddAutoSetting(fields, "Cap 36–49 / realm", _populationSettings.Cap36To49);
         _autoCap50 = AddAutoSetting(fields, "Cap 50 / realm", _populationSettings.Cap50);
         _autoTotal = AddAutoSetting(fields, "Total DB cap", _populationSettings.TotalCap);
