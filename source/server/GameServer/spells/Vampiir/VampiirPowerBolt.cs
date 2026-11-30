@@ -6,6 +6,16 @@ namespace DOL.GS.Spells
 	[SpellHandler(eSpellType.VampiirBolt)]
 	public class VampiirBoltSpellHandler : SpellHandler
 	{
+		/// <summary>True for a real player or a player-like bot, which loses mana to the bolt.</summary>
+		public static bool UsesPlayerPowerRules(GameLiving target) => GameLiving.IsPlayerLike(target);
+
+		/// <summary>Mana taken from a player-like target, based on its maximum mana and capped by its current mana.</summary>
+		public static int PowerDrained(int maxMana, int currentMana, double spellValue)
+		{
+			int power = (int) Math.Round(maxMana * (spellValue / 250));
+			return Math.Max(0, Math.Min(power, currentMana));
+		}
+
 		public override bool CheckBeginCast(GameLiving selectedTarget)
 		{
 			if (Caster.InCombat == true)
@@ -60,36 +70,40 @@ namespace DOL.GS.Spells
 				if (target == null || target.CurrentRegionID != caster.CurrentRegionID || target.ObjectState != GameObject.eObjectState.Active || !target.IsAlive)
 					return 0;
 
-				int power ;
+				bool playerLike = UsesPlayerPowerRules(target);
 
-				if (target is GameNPC || target.Mana > 0)
+				if (target.Mana > 0 || (target is GameNPC && !playerLike))
 				{
-					if (target is GameNPC)
-						power = (int) Math.Round(target.Level * (double) m_handler.Spell.Value * 2 / 100);
-					else 
-						power = (int) Math.Round(target.MaxMana * ((double) m_handler.Spell.Value / 250));
+					int power;
 
-					if (target.Mana < power)
-						power = target.Mana;
+					if (playerLike)
+						power = PowerDrained(target.MaxMana, target.Mana, m_handler.Spell.Value);
+					else
+					{
+						power = (int) Math.Round(target.Level * (double) m_handler.Spell.Value * 2 / 100);
+
+						if (target.Mana < power)
+							power = target.Mana;
+					}
 
 					caster.Mana += power;
 
-					if (target is GamePlayer)
+					if (playerLike)
 					{
 						target.Mana -= power;
-						((GamePlayer)target).Out.SendMessage(caster.Name + " takes " + power + " power!", eChatType.CT_YouWereHit, eChatLoc.CL_SystemWindow);
+
+						if (target is GamePlayer playerTarget)
+							playerTarget.Out.SendMessage(caster.Name + " takes " + power + " power!", eChatType.CT_YouWereHit, eChatLoc.CL_SystemWindow);
 					}
 
-					if (caster is GamePlayer)
-					{
-						((GamePlayer)caster).Out.SendMessage("You receive " + power + " power from " + target.Name + "!", eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
-					}
+					if (caster is GamePlayer playerCaster)
+						playerCaster.Out.SendMessage("You receive " + power + " power from " + target.Name + "!", eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
 				}
-				else
-					((GamePlayer)caster).Out.SendMessage("You did not receive any power from " + target.Name + "!", eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
+				else if (caster is GamePlayer playerCaster)
+					playerCaster.Out.SendMessage("You did not receive any power from " + target.Name + "!", eChatType.CT_Spell, eChatLoc.CL_SystemWindow);
 
 				//Place the caster in combat
-				if (target is GamePlayer)
+				if (playerLike)
 					caster.LastAttackTickPvP = caster.CurrentRegion.Time;
 				else
 					caster.LastAttackTickPvE = caster.CurrentRegion.Time;
