@@ -27,6 +27,18 @@ namespace DOL.GS.Spells
 				PlayerClass.ClassMaulerHib or
 				PlayerClass.ClassMaulerMid;
 
+		/// <summary>True for a player or player-like bot, whose percentage power heal uses its own pool.</summary>
+		public static bool UsesCasterPowerHealAmount(GameLiving caster) => GameLiving.IsPlayerLike(caster);
+
+		/// <summary>Power restored by a fixed or percentage power heal.</summary>
+		public static int PowerHealAmount(double spellValue, int maxMana)
+		{
+			if (spellValue >= 0)
+				return (int) Math.Round(spellValue);
+
+			return (int) Math.Round((spellValue * -0.01) * maxMana);
+		}
+
 		/// <summary>
 		/// Execute heal spell
 		/// </summary>
@@ -37,20 +49,16 @@ namespace DOL.GS.Spells
 			if (targets.Count <= 0) return false;
 
 			bool healed = false;
-
-			if (Spell.Value < 0 && m_caster is GamePlayer player)
-				Spell.Value = (Spell.Value * -0.01) * player.MaxMana;
-
-			int spellValue = (int)Math.Round(Spell.Value);
+			int casterSpellValue = PowerHealAmount(Spell.Value, m_caster.MaxMana);
 
 			foreach (GameLiving healTarget in targets)
 			{
 				if (PowerHealHasNoEffect(healTarget))
 					continue;
 
-				if (Spell.Value < 0)
-					// Restore a percentage of the target's mana
-					spellValue = (int)Math.Round((Spell.Value * -0.01) * healTarget.MaxMana);
+				int spellValue = UsesCasterPowerHealAmount(m_caster)
+					? casterSpellValue
+					: PowerHealAmount(Spell.Value, healTarget.MaxMana);
 
 				healed |= HealTarget(healTarget, spellValue);
 			}
