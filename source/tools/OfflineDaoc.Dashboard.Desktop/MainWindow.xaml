@@ -385,7 +385,7 @@
             <TextBlock Grid.Row="2" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,14,0,8">
               <TextBlock.ToolTip>
                 <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="520"
-                           Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set how many bots do this in the battleground's own row on the Bot Goals Setting tab (0% by default). Players reach the same battlegrounds from any realm teleporter." />
+                           Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set the fixed number of bots per realm in the battleground's own row on the Bot Goals Setting tab (default 32); the rest stay in PvE. Players reach the same battlegrounds from any realm teleporter." />
               </TextBlock.ToolTip>
             </TextBlock>
             <DataGrid Grid.Row="3" x:Name="BattlegroundGrid" RowHeight="28" MaxHeight="190" RowStyle="{StaticResource HolderRowStyle}">
@@ -805,7 +805,7 @@
           <StackPanel Margin="4,0,0,0" MaxWidth="980" HorizontalAlignment="Left">
             <TextBlock Text="Bot Goals Setting" FontSize="17" FontWeight="Bold" Foreground="{StaticResource Gold2}" />
             <TextBlock Margin="0,10,0,14" TextWrapping="Wrap" Foreground="{StaticResource Fg}"
-                       Text="Choose the goal mix for each level bracket. Each row must total 100%.&#x0a;0% disables a goal; 100% selects only that goal. Applies to autonomous gamebots in all three realms." />
+                       Text="Choose the goal mix for each level bracket. Solo, Group and RvR are percentages and must total 100%; BG BOTS is a fixed count per realm (0 disables the battleground). Applies to autonomous gamebots in all three realms." />
             <Grid x:Name="GoalsGrid" HorizontalAlignment="Left" Margin="0,0,0,14">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="150" />
@@ -827,7 +827,7 @@
               </Grid.RowDefinitions>
             </Grid>
             <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
-                       Text="Each row is one level band and must total 100%. Levels 1–14 cannot do RvR or battlegrounds; levels 15–19 cannot do RvR.&#x0a;Every battleground has its own row, so its percentage is independent: Abermenai 15–19, Thidranki 20–24, Murdaigean 25–29, Caledonia 30–35.&#x0a;Levels 36–49 and level 50 have no battleground bracket. Saved settings replace forced PvE after RvR, allowing back-to-back RvR.&#x0a;Percentages are population targets, not exact head counts at every moment. Existing allowed tasks finish normally.&#x0a;Group-only bots wait for a complete eight-member role roster; they never fall back to a 0% goal.&#x0a;Normal training, selling, recovery and town breaks remain. Player characters and /spawn companions are unchanged." />
+                       Text="Each row is one level band. Solo, Group and RvR are percentages and must total 100%. The BG BOTS column is a fixed count per realm (default 32), not a percentage: the first 32 bots of the band are assigned to the battleground, the others follow the Solo/Group/RvR split.&#x0a;Levels 1–14 cannot do RvR or battlegrounds; levels 15–35 cannot do RvR; levels 36–49 and level 50 have no battleground bracket.&#x0a;Every battleground has its own row: Abermenai 15–19, Thidranki 20–24, Murdaigean 25–29, Caledonia 30–35.&#x0a;Saved settings apply on the next server start. Percentages are population targets, not exact head counts at every moment. Existing allowed tasks finish normally.&#x0a;Group-only bots wait for a complete eight-member role roster; they never fall back to a 0% goal.&#x0a;Normal training, selling, recovery and town breaks remain. Player characters and /spawn companions are unchanged." />
             <StackPanel Orientation="Horizontal" Margin="0,16,0,10">
               <Button x:Name="GoalsSave" Content="Save settings" Style="{StaticResource GoldButton}" Margin="0,0,8,0" />
               <Button x:Name="GoalsUndo" Content="Undo edits" Style="{StaticResource FlatButton}" Margin="0,0,8,0" />

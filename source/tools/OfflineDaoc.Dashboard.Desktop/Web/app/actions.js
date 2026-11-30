@@ -306,13 +306,13 @@ wrapTab('options', async content => {
 wrapTab('goals', async content => {
   const g = await call('/goals');
   const locked = await serverRuns();
-  // Every row is one level band: the four battleground bands have an independent percentage.
+  // Every row is one level band: the four battleground bands have a fixed BG count and a PvE split.
   const rows = [
     ['levels1To14', 'Levels 1–14', { rvr: false, battlegrounds: false }],
     ['levels15To19', 'Levels 15–19 (Abermenai)', { rvr: false }],
-    ['levels20To24', 'Levels 20–24 (Thidranki)', {}],
-    ['levels25To29', 'Levels 25–29 (Murdaigean)', {}],
-    ['levels30To35', 'Levels 30–35 (Caledonia)', {}],
+    ['levels20To24', 'Levels 20–24 (Thidranki)', { rvr: false }],
+    ['levels25To29', 'Levels 25–29 (Murdaigean)', { rvr: false }],
+    ['levels30To35', 'Levels 30–35 (Caledonia)', { rvr: false }],
     ['levels36To49', 'Levels 36–49', { battlegrounds: false }],
     ['level50', 'Level 50', { battlegrounds: false }],
   ];
@@ -339,9 +339,9 @@ wrapTab('goals', async content => {
   save.disabled = locked;
   content.replaceChildren(
     el('div', { class: 'scroll' }, el('table', null, el('thead', null, el('tr', null,
-      ['LEVELS', 'SOLO PVE %', 'GROUP PVE %', 'RVR %', 'BATTLEGROUNDS %'].map(h => el('th', null, h)))), el('tbody', null, body))),
+      ['LEVELS', 'SOLO PVE %', 'GROUP PVE %', 'RVR %', 'BG BOTS'].map(h => el('th', null, h)))), el('tbody', null, body))),
     el('div', { class: 'toolbar', style: 'margin-top:10px' }, save),
-    el('p', { class: 'note' }, 'Each row adds up to exactly 100. Levels 1–14 cannot do RvR or battlegrounds; levels 15–19 cannot do RvR; levels 36–49 and 50 cannot do battlegrounds. Saved only with the server fully stopped.' + (locked ? ' Locked now: the server is running.' : '')));
+    el('p', { class: 'note' }, 'Solo + Group + RvR must total 100; BG BOTS is a fixed count per realm (default 32). Levels 1–14 cannot do RvR or battlegrounds; levels 15–35 cannot do RvR; levels 36–49 and 50 cannot do battlegrounds. Saved only with the server fully stopped.' + (locked ? ' Locked now: the server is running.' : '')));
 });
 
 drawActionsBar();

@@ -8,8 +8,8 @@ namespace OfflineDaoc.Dashboard.Desktop;
 
 /// <summary>
 /// The "Bot Goals Setting" tab. Validation, defaults and the file format belong to the server's
-/// <see cref="BotGoalSettings"/>, which the launcher uses as well; this tab only edits the twenty-eight percentages.
-/// Every row is one level band, so each battleground has its own independent percentage.
+/// <see cref="BotGoalSettings"/>, which the launcher uses as well; this tab edits the fixed battleground
+/// count and the solo/group/RvR percentages of every level band.
 /// </summary>
 public partial class MainWindow
 {
@@ -37,7 +37,7 @@ public partial class MainWindow
 
     private void SetUpGoals()
     {
-        string[] headings = ["LEVEL BRACKET", "SOLO PVE %", "GROUP PVE %", "RVR %", "BATTLEGROUNDS %", "ROW TOTAL"];
+        string[] headings = ["LEVEL BRACKET", "SOLO PVE %", "GROUP PVE %", "RVR %", "BG BOTS", "ROW TOTAL"];
         for (int column = 0; column < headings.Length; column++)
         {
             var heading = new TextBlock { Text = headings[column], Style = (Style)FindResource("CardCaption"), Margin = new Thickness(0, 4, 0, 8) };
@@ -86,7 +86,7 @@ public partial class MainWindow
         GoalsDefaults.Click += (_, _) =>
         {
             SetGoalValues(BotGoalSettings.Defaults);
-            _goalsNotice = "Default percentages loaded. Click Save settings to apply.";
+            _goalsNotice = "Default goals loaded (fixed BG count + percentages). Click Save settings to apply.";
             UpdateGoalsState();
         };
         LoadGoals();
@@ -161,9 +161,10 @@ public partial class MainWindow
         UpdateGoalsState();
     }
 
-    // 1–14 cannot do RvR or battlegrounds; 15–19 cannot do RvR; 36–49 and 50 have no battleground bracket.
+    // 1–14 cannot do RvR or battlegrounds; the four battleground bands cannot do RvR;
+    // 36–49 and 50 have no battleground bracket.
     private static bool GoalColumnAllowed(int row, int column) =>
-        !((row == 0 && column >= 2) || (row == 1 && column == 2) || (row >= 5 && column == 3));
+        !((row == 0 && column >= 2) || (row is >= 1 and <= 4 && column == 2) || (row >= 5 && column == 3));
 
     private void UpdateGoalsState()
     {
@@ -183,10 +184,10 @@ public partial class MainWindow
         GoalsSave.IsEnabled = stopped && valid;
         GoalsDefaults.IsEnabled = GoalsUndo.IsEnabled = stopped;
         GoalsStatus.Text = !stopped ? "Locked: stop the server to change bot goals." :
-            _goalsNotice.Length > 0 ? _goalsNotice : !valid ? "Not saved. Adjust each row to exactly 100%." :
+            _goalsNotice.Length > 0 ? _goalsNotice : !valid ? "Not saved. Solo + Group + RvR must total 100%; the BG column is a fixed count." :
             GoalsHaveUnsavedChanges ? "Unsaved changes — click Save settings before starting the server." :
             _goalsSavedFile ? "Saved settings ready. Start the server when ready." :
-            "Current default percentages shown. Click Save settings to enable this goal policy (including back-to-back RvR).";
+            "Current default goals shown (fixed BG count + percentages). Click Save settings to enable this goal policy.";
         GoalsStatus.Foreground = stopped && valid && !_goalsLoadFailed ? Res("Gold2") : Res("Bad");
     }
 }

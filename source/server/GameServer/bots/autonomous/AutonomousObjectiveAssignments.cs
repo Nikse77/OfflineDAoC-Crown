@@ -170,11 +170,17 @@ public static class AutonomousObjectiveAssignments
         return random.Next(soloNeeded + groupNeeded) < soloNeeded ? eAutonomousObjectiveKind.SoloPve : eAutonomousObjectiveKind.GroupPve;
     }
 
-    /// <summary>Returns exact integer targets for one goal band (0 for levels 1–14, then 15, 20, 25, 30, 36, 50).</summary>
+    /// <summary>
+    /// Returns exact integer targets for one goal band (0 for levels 1–14, then 15, 20, 25, 30, 36, 50).
+    /// The battleground value is a fixed count (bounded by the band population), not a percentage.
+    /// </summary>
     public static Allocation TargetForPopulation(int count, int band)
     {
         var weights = AutonomousBotGoalPolicy.Settings.ForBand(band);
-        return Allocate(count, weights.SoloPve / 100d, weights.GroupPve / 100d, weights.RvR / 100d, weights.Battlegrounds / 100d);
+        count = Math.Max(0, count);
+        int battlegrounds = Math.Clamp(weights.Battlegrounds, 0, count);
+        Allocation pve = Allocate(count - battlegrounds, weights.SoloPve / 100d, weights.GroupPve / 100d, weights.RvR / 100d);
+        return pve with { Battlegrounds = battlegrounds };
     }
 
     /// <summary>

@@ -21,14 +21,21 @@ namespace DOL.UnitTests
             Assert.That(BattlegroundBrackets.ForLevel(level)?.Name, Is.EqualTo(expected));
 
         [Test]
-        public void DefaultsKeepBattlegroundsOff()
+        public void DefaultsSetTheFixedBattlegroundCount()
         {
             BotGoalSettings defaults = BotGoalSettings.Defaults;
-            Assert.That(new[]
+            Assert.Multiple(() =>
             {
-                defaults.Levels1To14, defaults.Levels15To19, defaults.Levels20To24, defaults.Levels25To29,
-                defaults.Levels30To35, defaults.Levels36To49, defaults.Level50,
-            }.Select(row => row.Battlegrounds), Has.All.EqualTo(0));
+                Assert.That(defaults.Levels1To14.Battlegrounds, Is.EqualTo(0));
+                Assert.That(defaults.Levels15To19.Battlegrounds, Is.EqualTo(32));
+                Assert.That(defaults.Levels20To24.Battlegrounds, Is.EqualTo(32));
+                Assert.That(defaults.Levels25To29.Battlegrounds, Is.EqualTo(32));
+                Assert.That(defaults.Levels30To35.Battlegrounds, Is.EqualTo(32));
+                Assert.That(defaults.Levels36To49.Battlegrounds, Is.EqualTo(0));
+                Assert.That(defaults.Level50.Battlegrounds, Is.EqualTo(0));
+                Assert.That(defaults.Levels15To19.SoloPve, Is.EqualTo(10));
+                Assert.That(defaults.Levels15To19.GroupPve, Is.EqualTo(90));
+            });
         }
 
         [Test]
@@ -44,9 +51,10 @@ namespace DOL.UnitTests
                 BotGoalSettings loaded = BotGoalSettings.Load(path);
                 Assert.Multiple(() =>
                 {
-                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
-                    Assert.That(loaded.Levels25To29, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
-                    Assert.That(loaded.Levels30To35, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
+                    Assert.That(loaded.Levels15To19, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
+                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
+                    Assert.That(loaded.Levels25To29, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
+                    Assert.That(loaded.Levels30To35, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
                     Assert.That(loaded.Levels36To49, Is.EqualTo(new BotGoalWeights(60, 40, 0, 0)));
                 });
             }
@@ -66,19 +74,19 @@ namespace DOL.UnitTests
                 BotGoalSettings loaded = BotGoalSettings.Load(path);
                 Assert.Multiple(() =>
                 {
-                    // 15-19 keeps the battleground share; the old 1-19 row renormalized 1-14 to 67/33.
-                    Assert.That(loaded.Levels15To19, Is.EqualTo(new BotGoalWeights(60, 30, 0, 10)));
+                    // The 15–35 bands take the v3 fixed 32 / 10 / 90; the old PvE odds of 1–14 and 36–49
+                    // are preserved normalized because those bands have no battleground.
+                    Assert.That(loaded.Levels15To19, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
                     Assert.That(loaded.Levels1To14, Is.EqualTo(new BotGoalWeights(67, 33, 0, 0)));
-                    // Levels 36-49 had no bracket: the old 10/70 and 60/70 become 14/86.
                     Assert.That(loaded.Levels36To49, Is.EqualTo(new BotGoalWeights(14, 86, 0, 0)));
-                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(10, 60, 0, 30)));
+                    Assert.That(loaded.Levels20To24, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
                 });
             }
             finally { Directory.Delete(directory, true); }
         }
 
         [Test]
-        public void EveryBattlegroundHasItsOwnPercentage()
+        public void EveryBattlegroundHasItsOwnFixedCount()
         {
             string directory = Path.Combine(Path.GetTempPath(), "bg-goal-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -87,19 +95,17 @@ namespace DOL.UnitTests
                 string path = Path.Combine(directory, BotGoalSettings.FileName);
                 (BotGoalSettings.Defaults with
                 {
-                    Levels20To24 = new(0, 0, 0, 100),
-                    Levels25To29 = new(100, 0, 0, 0),
-                    Levels30To35 = new(0, 100, 0, 0),
+                    Levels20To24 = new(10, 90, 0, 32),
+                    Levels25To29 = new(10, 90, 0, 12),
+                    Levels30To35 = new(10, 90, 0, 40),
                 }).Save(path, () => true);
                 AutonomousBotGoalPolicy.Initialize(directory);
                 Assert.Multiple(() =>
                 {
-                    for (int seed = 0; seed < 100; seed++)
-                    {
-                        Assert.That(AutonomousBotGoalPolicy.Choose(22, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.Battleground));
-                        Assert.That(AutonomousBotGoalPolicy.Choose(27, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.SoloPve));
-                        Assert.That(AutonomousBotGoalPolicy.Choose(32, new Random(seed)), Is.EqualTo(eAutonomousObjectiveKind.GroupPve));
-                    }
+                    Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 20).Battlegrounds, Is.EqualTo(32));
+                    Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 25).Battlegrounds, Is.EqualTo(12));
+                    Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 30).Battlegrounds, Is.EqualTo(40));
+                    Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(20, 30).Battlegrounds, Is.EqualTo(20));
                 });
             }
             finally
@@ -112,29 +118,29 @@ namespace DOL.UnitTests
         [Test]
         public void LevelFiftyCannotHaveBattlegrounds() =>
             Assert.Throws<InvalidDataException>(() =>
-                (BotGoalSettings.Defaults with { Level50 = new BotGoalWeights(20, 40, 30, 10) }).Validate());
+                (BotGoalSettings.Defaults with { Level50 = new BotGoalWeights(20, 40, 40, 10) }).Validate());
 
         [Test]
-        public void ChooseSplitsAllFourGoals()
+        public void ChooseSplitsTheThreePercentageGoals()
         {
-            var weights = new BotGoalWeights(40, 20, 10, 30);
+            var weights = new BotGoalWeights(40, 20, 40, 32);
             int[] choices = Enumerable.Range(0, 10000).Select(i => weights.Choose(i / 10000d)).ToArray();
             Assert.Multiple(() =>
             {
                 Assert.That(choices.Count(i => i == 0), Is.EqualTo(4000));
                 Assert.That(choices.Count(i => i == 1), Is.EqualTo(2000));
-                Assert.That(choices.Count(i => i == 2), Is.EqualTo(1000));
-                Assert.That(choices.Count(i => i == 3), Is.EqualTo(3000));
+                Assert.That(choices.Count(i => i == 2), Is.EqualTo(4000));
+                Assert.That(choices, Has.None.EqualTo(3));
             });
         }
 
         [Test]
-        public void OutOfBracketBotsNeverRollBattlegrounds()
+        public void ChooseNeverRollsBattlegrounds()
         {
-            var weights = new BotGoalWeights(40, 20, 10, 30);
+            var weights = new BotGoalWeights(40, 20, 40, 32);
             Assert.That(Enumerable.Range(0, 1000).Select(i => weights.Choose(i / 1000d, excludeBattlegrounds: true)), Has.None.EqualTo(3));
-            // A battleground-only row grinds solo while no bracket fits.
-            Assert.That(new BotGoalWeights(0, 0, 0, 100).Choose(0.5, excludeBattlegrounds: true), Is.EqualTo(0));
+            // The battleground count is a target, not a random goal; a row with no percentage goals falls back to group PvE.
+            Assert.That(new BotGoalWeights(0, 0, 0, 100).Choose(0.5, excludeBattlegrounds: true), Is.EqualTo(1));
         }
 
         [TestCase(10, 20, 30, 40, 100, 40)]

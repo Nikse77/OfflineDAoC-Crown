@@ -432,8 +432,8 @@ async function renderGoals() {
   return el('div', null, table([
     { label: 'LEVELS', get: r => r[0] }, { label: 'SOLO PVE %', get: r => r[1].soloPve, sort: r => r[1].soloPve },
     { label: 'GROUP PVE %', get: r => r[1].groupPve, sort: r => r[1].groupPve }, { label: 'RVR %', get: r => r[1].rvr, sort: r => r[1].rvr },
-    { label: 'BATTLEGROUNDS %', get: r => r[1].battlegrounds, sort: r => r[1].battlegrounds },
-  ], rows), el('p', { class: 'note' }, 'Read only. The percentages are changed in the desktop dashboard.'));
+    { label: 'BG BOTS', get: r => r[1].battlegrounds, sort: r => r[1].battlegrounds },
+  ], rows), el('p', { class: 'note' }, 'Read only. The percentages and fixed BG counts are changed in the desktop dashboard.'));
 }
 
 /* ---------- realm exchange ---------- */
