@@ -25,14 +25,26 @@ namespace DOL.GS.Spells
 
         public PowerRegenSpellHandler(GameLiving caster, Spell spell, SpellLine spellLine) : base(caster, spell, spellLine) { }
 
-        public override void ApplyEffectOnTarget(GameLiving target)
-        {
-            if (target is GamePlayer playerTarget &&
-                ((eCharacterClass) playerTarget.CharacterClass.ID is
+        /// <summary>True for a player or player-like bot whose class cannot receive power regeneration.</summary>
+        public static bool PowerRegenHasNoEffect(GameLiving target) =>
+            target switch
+            {
+                GamePlayer player => PowerRegenHasNoEffect(player.CharacterClass),
+                IGamePlayer bot => PowerRegenHasNoEffect(bot.CharacterClass),
+                _ => false,
+            };
+
+        private static bool PowerRegenHasNoEffect(ICharacterClass characterClass) =>
+            characterClass != null &&
+            (eCharacterClass) characterClass.ID is
                 eCharacterClass.Vampiir or
                 eCharacterClass.MaulerAlb or
                 eCharacterClass.MaulerMid or
-                eCharacterClass.MaulerHib))
+                eCharacterClass.MaulerHib;
+
+        public override void ApplyEffectOnTarget(GameLiving target)
+        {
+            if (PowerRegenHasNoEffect(target))
             {
                 MessageToCaster("This spell has no effect on this class!", eChatType.CT_Spell);
                 return;
