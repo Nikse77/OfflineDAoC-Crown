@@ -264,6 +264,7 @@
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
@@ -275,7 +276,8 @@
                       Foreground="{StaticResource Gold2}"
                       ToolTip="Show only online bots in the current realm and search results. Uncheck to show all bots." />
           </StackPanel>
-          <DataGrid Grid.Row="1" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
+          <StackPanel Grid.Row="1" x:Name="PopulationAutoHost" Margin="0,0,0,10" />
+          <DataGrid Grid.Row="2" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
             <DataGrid.ContextMenu>
               <ContextMenu>
                 <MenuItem x:Name="TeleportItem" Header="Teleport to" ToolTipService.ShowOnDisabled="True" />

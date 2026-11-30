@@ -21,10 +21,14 @@
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.0.1" />
     <PackageReference Include="NUnit" Version="4.5.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.1.0" />
+    <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
   </ItemGroup>
 
   <!-- The dashboard's pure files, compiled into this assembly (their types are internal) -->
   <ItemGroup>
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\PopulationSettings.cs" Link="Dashboard\PopulationSettings.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\Sql.cs" Link="Dashboard\Sql.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\PopulationPlan.cs" Link="Dashboard\PopulationPlan.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameClientUpdate.cs" Link="Dashboard\GameClientUpdate.cs" />

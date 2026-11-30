@@ -10,6 +10,12 @@ namespace OfflineDaoc.Dashboard.Desktop;
 public partial class MainWindow
 {
     private List<BotRow> _shownBots = [];
+    private PopulationManager? _populationManager;
+    private PopulationSettings _populationSettings = new();
+    private TextBox? _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes;
+    private CheckBox? _autoEnabled;
+    private Button? _autoSave;
+    private TextBlock? _autoStatus;
     private sealed record BotClassChoice(int? Realm, int? ClassId, string DisplayName)
     {
         public override string ToString() => DisplayName;
@@ -60,6 +66,7 @@ public partial class MainWindow
         Wire(GrowMidgard50, 2, "Midgard", 50);
         Wire(GrowHibernia1, 3, "Hibernia", 1);
         Wire(GrowHibernia50, 3, "Hibernia", 50);
+        SetUpPopulationSettings();
     }
 
     private static T? FindAncestor<T>(DependencyObject? element) where T : DependencyObject
@@ -409,4 +416,164 @@ public partial class MainWindow
             MessageBox.Show(this, exception.Message, "Unable to teleport", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
+
+    private void SetUpPopulationSettings()
+    {
+        _populationSettings = PopulationSettings.Load(_install.Database);
+        PopulationAutoHost.Children.Clear();
+
+        var heading = new TextBlock
+        {
+            Text = "AUTO POPULATION",
+            Style = (Style)FindResource("CardCaption"),
+            Margin = new Thickness(0, 0, 0, 2),
+        };
+        var description = new TextBlock
+        {
+            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. Parameters are saved only while the server is stopped.",
+            Style = (Style)FindResource("MutedText"),
+            TextWrapping = TextWrapping.Wrap,
+            Margin = new Thickness(0, 0, 0, 6),
+        };
+        var fields = new WrapPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        _autoTarget = AddAutoSetting(fields, "Target 1–14 / realm", _populationSettings.TargetPerRealm);
+        _autoCap36To49 = AddAutoSetting(fields, "Cap 36–49 / realm", _populationSettings.Cap36To49);
+        _autoCap50 = AddAutoSetting(fields, "Cap 50 / realm", _populationSettings.Cap50);
+        _autoTotal = AddAutoSetting(fields, "Total DB cap", _populationSettings.TotalCap);
+        _autoMinutes = AddAutoSetting(fields, "Creation every (min)", _populationSettings.CreationMinutes);
+        _autoBatch = AddAutoSetting(fields, "Batch / realm", _populationSettings.CreationBatch);
+        _autoCapMinutes = AddAutoSetting(fields, "Cap check (min)", _populationSettings.CapMinutes);
+
+        _autoEnabled = new CheckBox
+        {
+            Content = "ENABLED",
+            IsChecked = _populationSettings.Enabled,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 12, 0),
+            FontWeight = FontWeights.SemiBold,
+            Foreground = Res("Gold2"),
+        };
+        _autoSave = new Button
+        {
+            Content = "SAVE AUTO POPULATION",
+            Style = (Style)FindResource("GoldButton"),
+            Padding = new Thickness(14, 4, 14, 4),
+        };
+        _autoSave.Click += (_, _) => SavePopulationSettings();
+        var controls = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        controls.Children.Add(_autoEnabled);
+        controls.Children.Add(_autoSave);
+        _autoStatus = new TextBlock
+        {
+            Text = "Dashboard creates level-1 bots; the server picks them up without restart.",
+            Style = (Style)FindResource("MutedText"),
+            TextWrapping = TextWrapping.Wrap,
+        };
+        PopulationAutoHost.Children.Add(heading);
+        PopulationAutoHost.Children.Add(description);
+        PopulationAutoHost.Children.Add(fields);
+        PopulationAutoHost.Children.Add(controls);
+        PopulationAutoHost.Children.Add(_autoStatus);
+
+        _populationManager = new PopulationManager(_install, _roster, _populationSettings, ReportPopulation, ReportPopulationCreated);
+        _populationManager.Start();
+        UpdatePopulationSettingsState();
+    }
+
+    private TextBox AddAutoSetting(WrapPanel panel, string label, int value)
+    {
+        var field = new StackPanel { Width = 125, Margin = new Thickness(0, 0, 10, 4) };
+        field.Children.Add(new TextBlock
+        {
+            Text = label,
+            Style = (Style)FindResource("MutedText"),
+            Margin = new Thickness(0, 0, 0, 2),
+        });
+        var box = new TextBox
+        {
+            Text = value.ToString(),
+            Style = (Style)FindResource("SearchBox"),
+            Width = 110,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            TextAlignment = TextAlignment.Center,
+        };
+        field.Children.Add(box);
+        panel.Children.Add(field);
+        return box;
+    }
+
+    private static int AutoNumber(TextBox? box, int fallback) =>
+        box != null && int.TryParse(box.Text.Trim(), out int value) ? value : fallback;
+
+    private PopulationSettings ReadPopulationSettings() => new PopulationSettings
+    {
+        Enabled = _autoEnabled?.IsChecked == true,
+        TargetPerRealm = AutoNumber(_autoTarget, PopulationSettings.DefaultTargetPerRealm),
+        Cap36To49 = AutoNumber(_autoCap36To49, PopulationSettings.DefaultCap36To49),
+        Cap50 = AutoNumber(_autoCap50, PopulationSettings.DefaultCap50),
+        TotalCap = AutoNumber(_autoTotal, PopulationSettings.DefaultTotalCap),
+        CreationMinutes = AutoNumber(_autoMinutes, PopulationSettings.DefaultCreationMinutes),
+        CreationBatch = AutoNumber(_autoBatch, PopulationSettings.DefaultCreationBatch),
+        CapMinutes = AutoNumber(_autoCapMinutes, PopulationSettings.DefaultCapMinutes),
+    }.Clamped();
+
+    private void SavePopulationSettings()
+    {
+        try
+        {
+            PopulationSettings values = ReadPopulationSettings();
+            values.Save(_install.Database, _server.IsFullyStopped);
+            _populationSettings = values;
+            _populationManager?.UpdateSettings(values);
+            SetPopulationSettings(values);
+            if (_autoStatus != null)
+                _autoStatus.Text = "Saved. The dashboard applies these settings on its next cycle.";
+            UpdatePopulationSettingsState();
+            _ = RefreshDashboardAsync();
+        }
+        catch (Exception exception)
+        {
+            if (_autoStatus != null) _autoStatus.Text = "Not saved: " + exception.Message;
+        }
+    }
+
+    private void SetPopulationSettings(PopulationSettings settings)
+    {
+        _autoEnabled!.IsChecked = settings.Enabled;
+        _autoTarget!.Text = settings.TargetPerRealm.ToString();
+        _autoCap36To49!.Text = settings.Cap36To49.ToString();
+        _autoCap50!.Text = settings.Cap50.ToString();
+        _autoTotal!.Text = settings.TotalCap.ToString();
+        _autoMinutes!.Text = settings.CreationMinutes.ToString();
+        _autoBatch!.Text = settings.CreationBatch.ToString();
+        _autoCapMinutes!.Text = settings.CapMinutes.ToString();
+    }
+
+    private void UpdatePopulationSettingsState()
+    {
+        if (_autoSave == null) return;
+        bool stopped = _server.IsFullyStopped();
+        foreach (TextBox? box in new[] { _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes })
+            if (box != null) box.IsEnabled = stopped;
+        if (_autoEnabled != null) _autoEnabled.IsEnabled = stopped;
+        _autoSave.IsEnabled = stopped;
+        if (!stopped)
+        {
+            if (_autoStatus != null) _autoStatus.Text = "Locked: stop the server to change auto population.";
+        }
+        else if (_autoStatus != null && (_autoStatus.Text.Length == 0 || _autoStatus.Text.StartsWith("Locked", StringComparison.Ordinal)))
+        {
+            _autoStatus.Text = "Dashboard creates level-1 bots; the server picks them up without restart.";
+        }
+    }
+
+    private void ReportPopulation(string message) =>
+        Dispatcher.InvokeAsync(() =>
+        {
+            SetFooter(message);
+            if (_autoStatus != null) _autoStatus.Text = message;
+        });
+
+    private void ReportPopulationCreated() =>
+        Dispatcher.InvokeAsync(async () => await RefreshDashboardAsync());
 }

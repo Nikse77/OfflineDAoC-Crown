@@ -28,11 +28,20 @@ internal sealed class RosterAdmin
 
     public IReadOnlyList<BotCharacterGenerator.Identity> Generate(int realm, int count, int level)
     {
-        if (!File.Exists(_install.Database))
-            throw new InvalidOperationException("The prepared world database is missing.");
         if (count is not (8 or 80))
             throw new ArgumentOutOfRangeException(nameof(count));
         if (level is not (1 or 50)) throw new ArgumentOutOfRangeException(nameof(level));
+        return GenerateBalancedBatch(realm, count, level);
+    }
+
+    /// <summary>Creates 1–80 balanced characters at the requested level; the server loads them without a restart.</summary>
+    public IReadOnlyList<BotCharacterGenerator.Identity> GenerateBalancedBatch(int realm, int count, int level = 1)
+    {
+        if (!File.Exists(_install.Database))
+            throw new InvalidOperationException("The prepared world database is missing.");
+        if (count is < 1 or > 80)
+            throw new ArgumentOutOfRangeException(nameof(count), "The number of bots must be between 1 and 80.");
+        if (level is < 1 or > 50) throw new ArgumentOutOfRangeException(nameof(level), "The level must be between 1 and 50.");
 
         using var connection = Sql.OpenWritable(_install.Database);
         using (var busy = connection.CreateCommand())

@@ -1,3 +1,4 @@
+using System;
 using System.Data.SQLite;
 
 namespace OfflineDaoc.Dashboard.Desktop;

@@ -122,6 +122,7 @@ public partial class MainWindow : Window
             // installation closes the dashboard to replace it while the server keeps running.
             _serverReadinessPoll.Stop();
             _displayClock.Stop();
+            _populationManager?.Stop();
             _server.Dispose();
         };
     }
@@ -220,6 +221,7 @@ public partial class MainWindow : Window
 
             UpdateOptionControls(snapshot);
             UpdateGoalsState();
+            UpdatePopulationSettingsState();
             ApplyFilter();
             UpdateDeleteButtons();
             RenderActiveGroups();
