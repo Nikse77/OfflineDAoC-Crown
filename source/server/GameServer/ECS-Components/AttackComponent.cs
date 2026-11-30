@@ -1057,15 +1057,6 @@ namespace DOL.GS
 
             GamePlayer playerOwner = owner as GamePlayer;
 
-            // Strafing miss.
-            if (playerOwner != null && playerOwner.IsStrafing && ad.IsMeleeAttack && ad.Target is GamePlayer && Util.Chance(30))
-            {
-                // Used to tell the difference between a normal miss and a strafing miss.
-                // Ugly, but we shouldn't add a new field to 'AttackData' just for that purpose.
-                ad.MissChance = -1;
-                ad.AttackResult = eAttackResult.Missed;
-            }
-
             switch (ad.AttackResult)
             {
                 // Calculate damage only if we hit the target.
