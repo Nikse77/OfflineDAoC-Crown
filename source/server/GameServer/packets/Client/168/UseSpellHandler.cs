@@ -89,7 +89,10 @@ namespace DOL.GS.PacketHandler.Client.v168
             if (sk is Spell spell && sl != null)
                 player.CastSpell(spell, sl);
             else if (sk is Styles.Style style)
+            {
+                player.StyleSequence.StopManualStyle(style.Name);
                 player.styleComponent.ExecuteWeaponStyle(style);
+            }
             else if (sk is Ability ability)
                 player.castingComponent.RequestUseAbility(ability);
             else

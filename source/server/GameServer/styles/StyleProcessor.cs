@@ -285,6 +285,86 @@ namespace DOL.GS.Styles
 			}
 		}
 
+		/// <summary>
+		/// Queues one exact style for a player style sequence. Unlike <see cref="TryToUseStyle"/>,
+		/// it never substitutes an opening or backup style: the sequence must either execute the
+		/// style it announced or stop.
+		/// </summary>
+		public static bool TryToUseStyleForSequence(GamePlayer player, Style style, out string error)
+		{
+			error = null;
+
+			if (player == null || style == null)
+			{
+				error = "invalid style.";
+				return false;
+			}
+
+			if (!player.IsAlive)
+			{
+				error = "you are dead.";
+				return false;
+			}
+
+			if (player.IsDisarmed)
+			{
+				error = "you are disarmed.";
+				return false;
+			}
+
+			if (player.ActiveWeaponSlot == eActiveWeaponSlot.Distance)
+			{
+				error = "a ranged weapon is equipped.";
+				return false;
+			}
+
+			if (player.TargetObject is not GameLiving target ||
+				!target.IsAlive ||
+				target.ObjectState != GameObject.eObjectState.Active ||
+				target.CurrentRegionID != player.CurrentRegionID ||
+				!GameServer.ServerRules.IsAllowedToAttack(player, target, false))
+			{
+				error = "no valid target.";
+				return false;
+			}
+
+			DbInventoryItem weapon = (eObjectType) style.WeaponTypeRequirement is eObjectType.Shield ? player.ActiveLeftWeapon : player.ActiveWeapon;
+
+			if (!CheckWeaponType(style, player, weapon))
+			{
+				if (style.WeaponTypeRequirement == Style.SpecialWeaponType.DualWield)
+					error = "you are not dual wielding.";
+				else
+					error = $"you do not have the right weapon ({style.GetRequiredWeaponName()}).";
+
+				return false;
+			}
+
+			if (!CheckEnduranceCost(player, weapon, style))
+			{
+				error = "you do not have enough endurance.";
+				return false;
+			}
+
+			if (!player.attackComponent.AttackState)
+				player.attackComponent.RequestStartAttack(target);
+
+			player.styleComponent.NextCombatStyle = style;
+			player.styleComponent.NextCombatBackupStyle = null;
+			player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
+
+			if (player.IsEngaging)
+			{
+				EngageECSGameEffect effect = (EngageECSGameEffect) EffectListService.GetEffectOnTarget(player, eEffect.Engage);
+				effect?.Cancel(false, true);
+			}
+
+			if (!style.StealthRequirement)
+				player.Stealth(false);
+
+			return true;
+		}
+
 		public static bool ExecuteStyle(AttackData attackData, double unstyledDamage, double unstyledDamageCap, out double styleDamage, out double styleDamageCap, out int animationId)
 		{
 			styleDamage = 0;

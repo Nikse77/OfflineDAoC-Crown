@@ -72,17 +72,20 @@ namespace DOL.GS
 
         protected override bool FinalizeMeleeAttack()
         {
-            if (base.FinalizeMeleeAttack())
+            bool finalized = base.FinalizeMeleeAttack();
+
+            if (finalized)
             {
                 if (_playerOwner.UseDetailedCombatLog)
                     _playerOwner.Out.SendMessage($"Attack Speed: {_interval / 1000.0}s", eChatType.CT_DamageAdd, eChatLoc.CL_SystemWindow);
 
                 StyleComponent.NextCombatStyle = null;
                 StyleComponent.NextCombatBackupStyle = null;
-                return true;
             }
 
-            return false;
+            // Must run after the normal clear so the sequence can queue its next style.
+            _playerOwner.StyleSequence.OnAttackFinalized(_combatStyle, LastAttackData);
+            return finalized;
         }
 
         protected override bool FinalizeRangedAttack()

@@ -1,0 +1,186 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using DOL.GS.PacketHandler;
+
+namespace DOL.GS.Commands
+{
+    [CmdAttribute("&seq", ePrivLevel.Player,
+        "Manage persistent style sequences.",
+        "/seq <1-10> | set <n> <style>,<style> | setid <n> <id>,<id> | list | clear <n> | sync | stop")]
+    public class SeqCommandHandler : AbstractCommandHandler, ICommandHandler
+    {
+        public void OnCommand(GameClient client, string[] args)
+        {
+            GamePlayer player = client?.Player;
+
+            if (player == null)
+                return;
+
+            string subcommand = args.Length > 1 ? args[1].ToLowerInvariant() : null;
+            bool wasActive = player.StyleSequence.IsActive;
+
+            if (wasActive)
+            {
+                if (subcommand == "stop")
+                    player.StyleSequence.Stop("Command /seq stop.");
+                else
+                    player.StyleSequence.StopForNewCommand(string.IsNullOrEmpty(subcommand) ? "/seq" : $"/seq {subcommand}");
+            }
+
+            if (subcommand == null || subcommand == "help")
+            {
+                ShowHelp(player);
+                return;
+            }
+
+            switch (subcommand)
+            {
+                case "set":
+                    SetByName(player, args);
+                    return;
+
+                case "setid":
+                    SetById(player, args);
+                    return;
+
+                case "list":
+                    ShowList(player);
+                    return;
+
+                case "clear":
+                    Clear(player, args);
+                    return;
+
+                case "sync":
+                    player.StyleSequence.SendSync();
+                    return;
+
+                case "stop":
+                    if (!wasActive)
+                        Send(player, "No sequence is running.");
+                    return;
+            }
+
+            if (int.TryParse(subcommand, NumberStyles.Integer, CultureInfo.InvariantCulture, out int number))
+                Execute(player, number);
+            else
+                ShowHelp(player);
+        }
+
+        private static void SetByName(GamePlayer player, string[] args)
+        {
+            if (args.Length < 4)
+            {
+                Send(player, "/seq set <1-10> <style>, <style>");
+                return;
+            }
+
+            if (!TryParseNumber(player, args[2], out int number))
+                return;
+
+            string styleList = string.Join(" ", args, 3, args.Length - 3);
+
+            if (!player.StyleSequence.SetSequence(number, styleList, out string error))
+            {
+                Send(player, $"Seq {number}: {error}");
+                return;
+            }
+
+            Send(player, $"Seq {number}: saved.");
+            player.StyleSequence.SendSync();
+        }
+
+        private static void SetById(GamePlayer player, string[] args)
+        {
+            if (args.Length < 4)
+            {
+                Send(player, "/seq setid <1-10> <id>,<id>");
+                return;
+            }
+
+            if (!TryParseNumber(player, args[2], out int number))
+                return;
+
+            string idList = string.Join(" ", args, 3, args.Length - 3);
+
+            if (!player.StyleSequence.SetSequenceById(number, idList, out string error))
+            {
+                Send(player, $"Seq {number}: {error}");
+                return;
+            }
+
+            player.StyleSequence.SendSync();
+        }
+
+        private static void Clear(GamePlayer player, string[] args)
+        {
+            if (args.Length < 3)
+            {
+                Send(player, "/seq clear <1-10>");
+                return;
+            }
+
+            if (!TryParseNumber(player, args[2], out int number))
+                return;
+
+            if (!player.StyleSequence.ClearSequence(number, out string error))
+            {
+                Send(player, $"Seq {number}: {error}");
+                return;
+            }
+
+            Send(player, $"Seq {number}: cleared.");
+            player.StyleSequence.SendSync();
+        }
+
+        private static void Execute(GamePlayer player, int number)
+        {
+            if (!player.StyleSequence.Execute(number, out string error))
+                Send(player, $"Seq {number}: {error}");
+        }
+
+        private static void ShowList(GamePlayer player)
+        {
+            IReadOnlyList<string> lines = player.StyleSequence.DescribeAll();
+
+            if (lines.Count == 0)
+            {
+                Send(player, "No sequences defined.");
+                return;
+            }
+
+            foreach (string line in lines)
+                Send(player, line);
+        }
+
+        private static void ShowHelp(GamePlayer player)
+        {
+            Send(player, "Style sequences:");
+            Send(player, "/seq <1-10> - start a sequence against your current target.");
+            Send(player, "/seq set <1-10> <style>, <style> - define by name (max 6).");
+            Send(player, "/seq setid <1-10> <id>,<id> - define by style-list ID (max 6).");
+            Send(player, "/seq list - list your sequences.");
+            Send(player, "/seq clear <1-10> - clear a sequence.");
+            Send(player, "/seq sync - resend the @@SEQ line.");
+            Send(player, "/seq stop - stop the active sequence.");
+        }
+
+        private static bool TryParseNumber(GamePlayer player, string text, out int number)
+        {
+            if (!int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out number) ||
+                number < 1 || number > PlayerStyleSequence.MaxSequences)
+            {
+                Send(player, $"Sequence number must be between 1 and {PlayerStyleSequence.MaxSequences}.");
+                return false;
+            }
+
+            return true;
+        }
+
+        private static void Send(GamePlayer player, string message)
+        {
+            player.Out.SendMessage(message, eChatType.CT_System, eChatLoc.CL_SystemWindow);
+        }
+    }
+}

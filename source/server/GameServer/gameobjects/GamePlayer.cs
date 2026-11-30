@@ -45,6 +45,11 @@ namespace DOL.GS
         public new PlayerMovementComponent movementComponent;
         public new PlayerStyleComponent styleComponent;
 
+        /// <summary>
+        /// Persistent style chains and their runtime execution. Player-only.
+        /// </summary>
+        public PlayerStyleSequence StyleSequence { get; }
+
         public override eGameObjectType GameObjectType => eGameObjectType.PLAYER;
         public double SpecLock { get; set; }
         public long NextWorldUpdate { get; set; }
@@ -823,6 +828,7 @@ namespace DOL.GS
 
                 _owner.Out.SendPlayerQuit(false);
                 _owner.Quit(true);
+                _owner.StyleSequence.StopSilently();
                 CraftingProgressMgr.FlushAndSaveInstance(_owner);
                 _owner.SaveIntoDatabase();
                 _onQuitTimerEnd();
@@ -10279,6 +10285,7 @@ namespace DOL.GS
             VerifySpecPoints();
             GuildMgr.AddPlayerToGuildMemberViews(this); // Needed for starter guilds since they are forced onto the `DBCharacter`.
             styleComponent.OnPlayerLoadFromDatabase(); // Sets `AutomaticBackupStyle`.
+            StyleSequence.LoadFromDatabase();
 
             async Task<DataQuest[]> LoadDataQuestsAsync()
             {
@@ -10814,6 +10821,7 @@ namespace DOL.GS
                 DBCharacter.ActiveWeaponSlot = (byte)((byte)ActiveWeaponSlot | (byte)rangeAttackComponent.ActiveQuiverSlot);
 
                 styleComponent.OnPlayerSaveIntoDatabase();
+                StyleSequence.SaveIntoDatabase();
                 GameServer.Database.SaveObject(DBCharacter);
                 Inventory.SaveIntoDatabase(InternalID);
 
@@ -13634,6 +13642,7 @@ namespace DOL.GS
         private GamePlayer(ICharacterClass charClass) : base()
         {
             m_characterClass = charClass;
+            StyleSequence = new PlayerStyleSequence(this);
         }
 
         /// <summary>
@@ -13645,6 +13654,7 @@ namespace DOL.GS
         {
             movementComponent ??= base.movementComponent as PlayerMovementComponent;
             styleComponent ??= base.styleComponent as PlayerStyleComponent;
+            StyleSequence = new PlayerStyleSequence(this);
 
             m_steed = new WeakRef(null);
             m_client = client;

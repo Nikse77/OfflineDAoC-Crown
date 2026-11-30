@@ -187,6 +187,7 @@ namespace DOL.Database
 
         // Controls automation
         private ushort _automaticBackupStyleId;
+        private string _serializedStyleSequences = string.Empty;
 
         /// <summary>
         /// Create the character row in table
@@ -2249,6 +2250,20 @@ namespace DOL.Database
 			{
 				Dirty = true;
 				_automaticBackupStyleId = value;
+			}
+		}
+
+		/// <summary>
+		/// The ten player style sequences, serialized as internal style IDs.
+		/// </summary>
+		[DataElement(AllowDbNull = true)]
+		public string SerializedStyleSequences
+		{
+			get => _serializedStyleSequences;
+			set
+			{
+				Dirty = true;
+				_serializedStyleSequences = value;
 			}
 		}
 

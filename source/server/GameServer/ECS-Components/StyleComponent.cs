@@ -83,6 +83,9 @@ namespace DOL.GS
             {
                 _styles.Clear();
             }
+
+            if (Owner is GamePlayer player)
+                player.StyleSequence.StopForMissingStyle();
         }
 
         public virtual void AddStyle(Style style, bool notify)

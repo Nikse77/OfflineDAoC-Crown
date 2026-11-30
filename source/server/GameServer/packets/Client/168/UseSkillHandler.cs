@@ -104,6 +104,7 @@ namespace DOL.GS.PacketHandler.Client.v168
                     return;
                 }
 
+                player.StyleSequence.StopManualStyle(style.Name);
                 player.styleComponent.ExecuteWeaponStyle(style);
             }
         }

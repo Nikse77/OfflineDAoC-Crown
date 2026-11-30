@@ -387,6 +387,9 @@ namespace DOL.GS.RealmAbilities
 
 		public override void Execute(GameLiving living)
 		{
+			if (living is GamePlayer player)
+				player.StyleSequence.StopManualStyle(StyleToUse?.Name ?? "realm ability");
+
 			StyleProcessor.TryToUseStyle(living, StyleToUse);
 			base.Execute(living);
 		}
