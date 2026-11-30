@@ -2192,10 +2192,10 @@ namespace DOL.GS
                     max = Math.Min(1.0, level * 0.25);
                 }
                 else
-                    max = ad.Target is GamePlayer ? 0.5 : 1.0;
+                    max = GameLiving.CriticalDamageCap(ad.Target);
             }
             else
-                max = ad.Target is GamePlayer ? 0.5 : 1.0;
+                max = GameLiving.CriticalDamageCap(ad.Target);
 
             double criticalMod = min + owner.GetPseudoDoubleIncl(RandomDeckEvent.CriticalVariance) * (max - min);
             return (int) (ad.Damage * criticalMod);

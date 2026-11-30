@@ -1127,6 +1127,10 @@ namespace DOL.GS
 			return parryChance;
 		}
 
+		/// <summary>The critical damage cap: players and gamebots use 50%, other livings 100%.</summary>
+		public static double CriticalDamageCap(GameLiving target) =>
+			target is GamePlayer or IGamePlayer ? 0.5 : 1.0;
+
 		/// <summary>The player parry weapon rule: any melee weapon, never a bow or crossbow.</summary>
 		public static bool CanParryWith(DbInventoryItem weapon) =>
 			weapon != null &&

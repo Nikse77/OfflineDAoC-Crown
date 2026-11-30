@@ -276,7 +276,7 @@ namespace DOL.GS.Spells
 						}
 						else
 						{
-							int critMax = (target is GamePlayer) ? ad.Damage / 2 : ad.Damage;
+							int critMax = (int)(ad.Damage * GameLiving.CriticalDamageCap(target));
 							ad.CriticalDamage = Util.Random(critMax / 10, critMax);
 						}
 					}
