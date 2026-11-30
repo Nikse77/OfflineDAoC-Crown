@@ -18,9 +18,11 @@ namespace DOL.GS.PropertyCalc
     {
         public override int CalcValue(GameLiving living, eProperty property)
         {
+            if (living is GamePlayer or IGamePlayer)
+                return CalculatePlayerArmorFactor(living, property);
+
             switch (living)
             {
-                case GamePlayer:
                 case GameTrainingDummy:
                     return CalculatePlayerArmorFactor(living, property);
                 case GameKeepDoor:

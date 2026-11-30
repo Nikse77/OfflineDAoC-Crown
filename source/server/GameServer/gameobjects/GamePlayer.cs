@@ -5660,69 +5660,18 @@ namespace DOL.GS
             return GetModified(eProperty.Strength);
         }
 
-        public int GetArmorFactorCap(eObjectType type, out int itemArmorFactorCap)
-        {
-            if (!GlobalConstants.IsArmor((int) type))
-                throw new ArgumentException($"{nameof(type)} must be an armor type");
-
-            int modifiedCharacterLevel = Level;
-
-            if (RealmLevel > 39)
-                modifiedCharacterLevel++;
-
-            // Returns two caps:
-            // * One for player AF, which is twice the modified character level and is meant to be applied after base AF buffs.
-            // * One for the item AF, which depends on the armor type and is meant to be applied first.
-            int playerArmorFactorCap = modifiedCharacterLevel * 2;
-            itemArmorFactorCap = type is eObjectType.Cloth ? modifiedCharacterLevel : playerArmorFactorCap;
-            return playerArmorFactorCap;
-        }
+        public int GetArmorFactorCap(eObjectType type, out int itemArmorFactorCap) =>
+            GameLiving.PlayerArmorFactorCap(this, type, out itemArmorFactorCap);
 
         /// <summary>
         /// calculate item armor factor influenced by quality, con and duration
         /// </summary>
-        public override double GetArmorAF(eArmorSlot slot)
-        {
-            if (slot is eArmorSlot.NOTSET)
-                return 0;
-
-            DbInventoryItem item = Inventory.GetItem((eInventorySlot) slot);
-
-            if (item == null)
-                return 0;
-
-            int armorFactorCap = GetArmorFactorCap((eObjectType) item.Object_Type, out int itemArmorFactorCap);
-            double armorFactor = Math.Min(item.DPS_AF, itemArmorFactorCap); // Cap item AF first.
-            armorFactor += BaseBuffBonusCategory[eProperty.ArmorFactor] / 5.0; // Base AF buffs need to be applied manually for players.
-            armorFactor *= item.Quality * 0.01 * item.ConditionPercent * 0.01; // Apply condition and quality before the second cap. Maybe incorrect, but it makes base AF buffs a little more useful.
-            armorFactor = Math.Min(armorFactor, armorFactorCap);
-            armorFactor += GetModified(eProperty.ArmorFactor) / 5.0; // Don't call base here.
-
-            /*GameSpellEffect effect = SpellHandler.FindEffectOnTarget(this, typeof(VampiirArmorDebuff));
-            if (effect != null && slot == (effect.SpellHandler as VampiirArmorDebuff).Slot)
-                armorFactor -= (int) (effect.SpellHandler as VampiirArmorDebuff).Spell.Value;*/
-
-            return Math.Max(0, armorFactor);
-        }
+        public override double GetArmorAF(eArmorSlot slot) => GameLiving.PlayerArmorFactor(this, slot);
 
         /// <summary>
         /// Calculates armor absorb level
         /// </summary>
-        public override double GetArmorAbsorb(eArmorSlot slot)
-        {
-            if (slot is eArmorSlot.NOTSET)
-                return 0;
-
-            DbInventoryItem item = Inventory.GetItem((eInventorySlot)slot);
-
-            if (item == null)
-                return 0;
-
-            // Debuffs can't lower absorb below 0%: https://darkageofcamelot.com/article/friday-grab-bag-08302019
-            // ABS debuffs can either be multiplicative (if appended with a minus sign) or flat. In 1.65, all debuffs are believed to be multiplicative.
-            double absorb = item.SPD_ABS * 0.01 * (1 + GetModified(eProperty.ArmorAbsorption) * 0.01);
-            return Math.Clamp(absorb, 0, 1);
-        }
+        public override double GetArmorAbsorb(eArmorSlot slot) => GameLiving.PlayerArmorAbsorb(this, slot);
 
         public int GetDisplayedWeaponSkill()
         {

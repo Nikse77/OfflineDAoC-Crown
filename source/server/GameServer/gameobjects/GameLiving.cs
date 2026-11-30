@@ -315,17 +315,76 @@ namespace DOL.GS
 
 		public virtual double GetArmorAF(eArmorSlot slot)
 		{
+			if (this is GamePlayer or IGamePlayer)
+				return PlayerArmorFactor(this, slot);
+
 			return Math.Max(0, GetModified(eProperty.ArmorFactor) / 5.0);
 		}
 
 		public virtual double GetArmorAbsorb(eArmorSlot slot)
 		{
+			if (this is GamePlayer or IGamePlayer)
+				return PlayerArmorAbsorb(this, slot);
+
 			// Combine base and stats using multiplicative stacking for diminishing returns.
 			// This doesn't apply to eProperty.ArmorAbsorption (normally used as debuffs).
 			// This method doesn't handle eProperty.PhysicalAbsorption (handled by AttackComponent),
 			// and thus doesn't reflect the final absorb.
 			double absorb = 1 - (1 - GetBaseAbsorb()) * (1 - GetStatContributionToArmorAbsorb());
 			absorb *= 1 + GetModified(eProperty.ArmorAbsorption) * 0.01;
+			return Math.Clamp(absorb, 0, 1);
+		}
+
+		/// <summary>The player armor-factor caps: item AF first, then twice the modified level.</summary>
+		public static int PlayerArmorFactorCap(GameLiving living, eObjectType type, out int itemArmorFactorCap)
+		{
+			if (!GlobalConstants.IsArmor((int) type))
+				throw new ArgumentException($"{nameof(type)} must be an armor type");
+
+			int modifiedCharacterLevel = living.Level;
+
+			if (living is GamePlayer player && player.RealmLevel > 39)
+				modifiedCharacterLevel++;
+			else if (living is IGamePlayer bot && bot.RealmLevel > 39)
+				modifiedCharacterLevel++;
+
+			int playerArmorFactorCap = modifiedCharacterLevel * 2;
+			itemArmorFactorCap = type is eObjectType.Cloth ? modifiedCharacterLevel : playerArmorFactorCap;
+			return playerArmorFactorCap;
+		}
+
+		/// <summary>The player per-slot armor factor, including item AF, quality, condition and buffs.</summary>
+		public static double PlayerArmorFactor(GameLiving living, eArmorSlot slot)
+		{
+			if (slot is eArmorSlot.NOTSET || living.Inventory == null)
+				return 0;
+
+			DbInventoryItem item = living.Inventory.GetItem((eInventorySlot) slot);
+
+			if (item == null)
+				return 0;
+
+			int armorFactorCap = PlayerArmorFactorCap(living, (eObjectType) item.Object_Type, out int itemArmorFactorCap);
+			double armorFactor = Math.Min(item.DPS_AF, itemArmorFactorCap);
+			armorFactor += living.BaseBuffBonusCategory[eProperty.ArmorFactor] / 5.0;
+			armorFactor *= item.Quality * 0.01 * item.ConditionPercent * 0.01;
+			armorFactor = Math.Min(armorFactor, armorFactorCap);
+			armorFactor += living.GetModified(eProperty.ArmorFactor) / 5.0;
+			return Math.Max(0, armorFactor);
+		}
+
+		/// <summary>The player per-slot armor absorb, from the item's SPD_ABS and armor-absorption bonuses.</summary>
+		public static double PlayerArmorAbsorb(GameLiving living, eArmorSlot slot)
+		{
+			if (slot is eArmorSlot.NOTSET || living.Inventory == null)
+				return 0;
+
+			DbInventoryItem item = living.Inventory.GetItem((eInventorySlot) slot);
+
+			if (item == null)
+				return 0;
+
+			double absorb = item.SPD_ABS * 0.01 * (1 + living.GetModified(eProperty.ArmorAbsorption) * 0.01);
 			return Math.Clamp(absorb, 0, 1);
 		}
 
