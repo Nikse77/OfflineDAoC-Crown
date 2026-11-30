@@ -70,6 +70,14 @@ internal sealed class BotRow : INotifyPropertyChanged
     public string GroupRendezvousName { get; init; } = string.Empty;
     public string GroupPullerName { get; init; } = string.Empty;
     public string GroupRole { get; init; } = string.Empty;
+    public string ParkingDesired { get; init; } = "active";
+    public string ParkingEffective { get; init; } = "active";
+    public bool ParkingPausable { get; init; }
+    public bool ParkingInGroup { get; init; }
+    public string ParkingDesiredUtc { get; init; } = string.Empty;
+    public string ParkingEffectiveUtc { get; init; } = string.Empty;
+    public string ParkingResumedUtc { get; init; } = string.Empty;
+    public string ParkingReason { get; init; } = string.Empty;
 
     public long? AssemblyRemainingMilliseconds => IsOnline &&
         GroupPhase is "Leader staging" or "Meeting up"
@@ -80,7 +88,8 @@ internal sealed class BotRow : INotifyPropertyChanged
             ? TaskRemainingMilliseconds
             : TaskTimerDisplay.Remaining(HasGroupTaskClock ? GroupTaskExpiresUtc : ObjectiveExpiresUtc, DateTime.UtcNow));
 
-    public string TaskRemaining => !IsOnline ? "Offline" : GroupPhase == "Player-led" ? "Player-led" :
+    public string TaskRemaining => string.Equals(ParkingDesired, "parked", StringComparison.OrdinalIgnoreCase) ? "Parked" :
+        !IsOnline ? "Offline" : GroupPhase == "Player-led" ? "Player-led" :
         GroupPhase == "Leader staging" && AssemblyRemainingMilliseconds is long staging
             ? TaskTimerDisplay.Format(staging) + " (staging)" :
         GroupPhase == "Meeting up" && AssemblyRemainingMilliseconds is long meetup
@@ -104,7 +113,13 @@ internal sealed class BotRow : INotifyPropertyChanged
         TaskTimerDisplay.Remaining(MeetUpDeadlineUtc, DateTime.UtcNow) is long remaining
             ? $"{Name} ({TaskTimerDisplay.Format(remaining)})" : Name;
 
-    public string State => DeletionQueued ? "Deleting…" : IsOnline ? "Online" : "Offline";
+    public string State => DeletionQueued ? "Deleting…" :
+        string.Equals(ParkingDesired, "parked", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(ParkingEffective, "parked", StringComparison.OrdinalIgnoreCase) ? "Parked" :
+        string.Equals(ParkingDesired, "parked", StringComparison.OrdinalIgnoreCase) ? "Parking…" :
+        string.Equals(ParkingDesired, "active", StringComparison.OrdinalIgnoreCase) &&
+        string.Equals(ParkingEffective, "pending", StringComparison.OrdinalIgnoreCase) ? "Resuming…" :
+        IsOnline ? "Online" : "Offline";
     public string RvrFormation => GroupId.Length > 0 ? $"Warband {GroupId}" : "Solo roamer";
 
     /// <summary>Tells the grids that the clocks moved. Cells that are not on screen have no listener.</summary>
@@ -135,6 +150,9 @@ internal sealed class GroupMetadata
     public string PullerName { get; set; } = string.Empty;
     public string MemberRole { get; set; } = string.Empty;
 }
+
+internal sealed record ParkingStateRow(string Desired, string Effective, bool Pausable, bool InGroup,
+    string DesiredUtc, string EffectiveUtc, string ResumedUtc, string Reason);
 
 internal sealed record LiveBotStatus(long BotId, int Level, string ZoneName, string Activity,
     string CurrentGoal, string TargetName, string TravelDestination, string ObjectiveProgress,

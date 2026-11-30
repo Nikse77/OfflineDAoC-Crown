@@ -49,6 +49,7 @@ internal sealed class SnapshotReader
             : null;
 
         using var connection = Sql.OpenReadOnly(_install.Database);
+        Dictionary<long, ParkingStateRow> parking = ReadParking(connection);
         double playerXpRate = Sql.ReadServerRate(connection, "xp_rate", 1);
         double botXpRate = Sql.ReadServerRate(connection, "bot_xp_rate", 1);
         int loginMinimumLevel = (int)Sql.ReadServerRate(connection, "login_minimum_level", 1);
@@ -93,6 +94,7 @@ internal sealed class SnapshotReader
                         : "Deletion pending — Delete is available while the server is stopped"
                     : Text.FormatBotActivity(rawActivity, currentGoal, targetName, destination, progress, isOnline);
                 GroupMetadata? group = isOnline ? ParseGroupMetadata(itinerary) : null;
+                parking.TryGetValue(botId, out ParkingStateRow? parkingState);
                 bots.Add(new BotRow(botId, reader.GetString(1), Text.RealmName(reader.GetInt32(2)), reader.GetString(3),
                     Text.GenderName(reader.GetInt32(4)), reader.GetString(5), level, zoneName, activity, isOnline, true, deletionQueued,
                     group?.GroupId ?? string.Empty, group?.Phase ?? string.Empty, group?.SharedGoal ?? string.Empty, group?.Status ?? string.Empty,
@@ -108,6 +110,14 @@ internal sealed class SnapshotReader
                     GroupRendezvousName = group?.RendezvousName ?? string.Empty,
                     GroupPullerName = group?.PullerName ?? string.Empty,
                     GroupRole = group?.MemberRole ?? string.Empty,
+                    ParkingDesired = parkingState?.Desired ?? "active",
+                    ParkingEffective = parkingState?.Effective ?? "active",
+                    ParkingPausable = parkingState?.Pausable == true,
+                    ParkingInGroup = parkingState?.InGroup == true,
+                    ParkingDesiredUtc = parkingState?.DesiredUtc ?? string.Empty,
+                    ParkingEffectiveUtc = parkingState?.EffectiveUtc ?? string.Empty,
+                    ParkingResumedUtc = parkingState?.ResumedUtc ?? string.Empty,
+                    ParkingReason = parkingState?.Reason ?? string.Empty,
                 });
                 if (isOnline && hasLiveStatus && live!.RegionId > 0)
                     mapPoints.Add(new MapPoint("bot", reader.GetString(1), Text.RealmName(reader.GetInt32(2)), reader.GetString(5), level,
@@ -179,6 +189,33 @@ internal sealed class SnapshotReader
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
             Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots);
+    }
+
+    /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>
+    private static Dictionary<long, ParkingStateRow> ReadParking(SQLiteConnection connection)
+    {
+        var parking = new Dictionary<long, ParkingStateRow>();
+        if (!Sql.TableExists(connection, "offline_bot_parking")) return parking;
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT BotId, COALESCE(Desired,'active'), COALESCE(Effective,'active'), " +
+                              "COALESCE(Pausable,0), COALESCE(InGroup,0), COALESCE(DesiredUtc,''), " +
+                              "COALESCE(EffectiveUtc,''), COALESCE(ResumedUtc,''), COALESCE(DesiredReason,'') " +
+                              "FROM offline_bot_parking";
+        using var reader = command.ExecuteReader();
+        while (reader.Read())
+        {
+            parking[reader.GetInt64(0)] = new ParkingStateRow(
+                reader.GetString(1),
+                reader.GetString(2),
+                reader.GetInt64(3) != 0,
+                reader.GetInt64(4) != 0,
+                reader.GetString(5),
+                reader.GetString(6),
+                reader.GetString(7),
+                reader.GetString(8));
+        }
+
+        return parking;
     }
 
     /* ---------------- frontiers: keeps and realm points ---------------- */

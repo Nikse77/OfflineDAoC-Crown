@@ -16,6 +16,7 @@ public partial class MainWindow
     private CheckBox? _autoEnabled;
     private Button? _autoSave;
     private TextBlock? _autoStatus;
+    private TextBlock? _autoSummary;
     private sealed record BotClassChoice(int? Realm, int? ClassId, string DisplayName)
     {
         public override string ToString() => DisplayName;
@@ -430,7 +431,7 @@ public partial class MainWindow
         };
         var description = new TextBlock
         {
-            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. The target counts normal bots; the 3% stealth quota is additional. Parameters are saved only while the server is stopped.",
+            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. The target counts normal bots; the 3% stealth quota is additional. Caps count every bot that is not parked, including those still logging in. Parameters are saved only while the server is stopped.",
             Style = (Style)FindResource("MutedText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6),
@@ -469,15 +470,31 @@ public partial class MainWindow
             Style = (Style)FindResource("MutedText"),
             TextWrapping = TextWrapping.Wrap,
         };
+        var capsCaption = new TextBlock
+        {
+            Text = "CAPS PER REALM / BAND",
+            Style = (Style)FindResource("CardCaption"),
+            Margin = new Thickness(0, 4, 0, 2),
+        };
+        _autoSummary = new TextBlock
+        {
+            Text = "Waiting for the first roster refresh.",
+            Style = (Style)FindResource("MutedText"),
+            TextWrapping = TextWrapping.Wrap,
+        };
         PopulationAutoHost.Children.Add(heading);
         PopulationAutoHost.Children.Add(description);
         PopulationAutoHost.Children.Add(fields);
         PopulationAutoHost.Children.Add(controls);
         PopulationAutoHost.Children.Add(_autoStatus);
+        PopulationAutoHost.Children.Add(capsCaption);
+        PopulationAutoHost.Children.Add(_autoSummary);
 
-        _populationManager = new PopulationManager(_install, _roster, _populationSettings, ReportPopulation, ReportPopulationCreated);
+        _populationManager = new PopulationManager(_install, _roster, _populationSettings,
+            () => _server.IsListening(), ReportPopulation, ReportPopulationCreated);
         _populationManager.Start();
         UpdatePopulationSettingsState();
+        UpdatePopulationSummary();
     }
 
     private TextBox AddAutoSetting(WrapPanel panel, string label, int value)
@@ -565,6 +582,34 @@ public partial class MainWindow
         {
             _autoStatus.Text = "Dashboard creates level-1 bots; the server picks them up without restart.";
         }
+    }
+
+    private void UpdatePopulationSummary()
+    {
+        if (_autoSummary == null) return;
+        var lines = new List<string>();
+        foreach (string realm in new[] { "Albion", "Midgard", "Hibernia" })
+            foreach ((int minimum, string label, int cap) in new[]
+                     {
+                         (36, "36–49", _populationSettings.Cap36To49),
+                         (50, "50", _populationSettings.Cap50),
+                     })
+            {
+                List<BotRow> bots = _bots.Where(bot => bot.BotId.HasValue && !bot.DeletionQueued &&
+                        bot.Realm == realm &&
+                        (minimum == 36 ? bot.Level is >= 36 and <= 49 : bot.Level >= 50))
+                    .ToList();
+                int parked = bots.Count(bot => string.Equals(bot.ParkingDesired, "parked",
+                    StringComparison.OrdinalIgnoreCase));
+                int active = bots.Count - parked;
+                int online = bots.Count(bot => bot.IsOnline);
+                int pausable = bots.Count(bot => bot.IsOnline && bot.ParkingPausable && !bot.ParkingInGroup &&
+                    !string.Equals(bot.ParkingDesired, "parked", StringComparison.OrdinalIgnoreCase));
+                lines.Add($"{realm} {label}: {active}/{cap} active · {bots.Count} total · {parked} parked · " +
+                          $"{online} online · {pausable} pausable");
+            }
+
+        _autoSummary.Text = string.Join(Environment.NewLine, lines);
     }
 
     private void ReportPopulation(string message) =>

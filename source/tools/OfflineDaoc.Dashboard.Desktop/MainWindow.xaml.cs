@@ -222,6 +222,7 @@ public partial class MainWindow : Window
             UpdateOptionControls(snapshot);
             UpdateGoalsState();
             UpdatePopulationSettingsState();
+            UpdatePopulationSummary();
             ApplyFilter();
             UpdateDeleteButtons();
             RenderActiveGroups();

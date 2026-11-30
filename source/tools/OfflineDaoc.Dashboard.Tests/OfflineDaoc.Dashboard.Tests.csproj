@@ -27,6 +27,7 @@
   <!-- The dashboard's pure files, compiled into this assembly (their types are internal) -->
   <ItemGroup>
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\PopulationSettings.cs" Link="Dashboard\PopulationSettings.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\PopulationParkingStore.cs" Link="Dashboard\PopulationParkingStore.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\Sql.cs" Link="Dashboard\Sql.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\PopulationPlan.cs" Link="Dashboard\PopulationPlan.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
