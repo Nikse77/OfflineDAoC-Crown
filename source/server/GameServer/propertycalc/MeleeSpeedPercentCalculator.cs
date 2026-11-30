@@ -34,7 +34,8 @@ namespace DOL.GS.PropertyCalc
 	{
 		public override int CalcValue(GameLiving living, eProperty property)
 		{
-			if (living is GameNPC)
+			// Players and gamebots share the player formula; ordinary NPCs keep the NPC branch.
+			if (living is GameNPC && living is not IGamePlayer)
 			{
 				// NPC buffs effects are halved compared to debuffs, so it takes 2% debuff to mitigate 1% buff
 				// See PropertyChangingSpell.ApplyNpcEffect() for details.
