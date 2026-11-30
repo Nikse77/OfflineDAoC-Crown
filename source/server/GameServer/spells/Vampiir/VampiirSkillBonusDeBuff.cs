@@ -27,6 +27,9 @@ namespace DOL.GS.Spells
 	[SpellHandler(eSpellType.VampiirSkillBonusDeBuff)]
 	public class VampiirSkillBonusDeBuff : SpellHandler
 	{
+		/// <summary>True for a real player or a player-like bot, which suffers the skill bonus debuff.</summary>
+		public static bool AppliesSkillBonusDebuff(GameLiving target) => GameLiving.IsPlayerLike(target);
+
 		public override void FinishSpellCast(GameLiving target)
 		{
 			m_caster.Mana -= PowerCost(target);
@@ -38,42 +41,54 @@ namespace DOL.GS.Spells
         {
             base.OnEffectStart(effect);
 
-            if (effect.Owner is GamePlayer)
+            if (!AppliesSkillBonusDebuff(effect.Owner))
+                return;
+
+            GameLiving owner = effect.Owner;
+
+            for (eProperty property = eProperty.Skill_First; property <= eProperty.Skill_Last; property++)
             {
-                GamePlayer player = effect.Owner as GamePlayer;
-
-                for (eProperty property = eProperty.Skill_First; property <= eProperty.Skill_Last; property++)
+                if (owner.GetModifiedSpecLevel(SkillBase.GetPropertyName(property)) != 0)
                 {
-                    if (player.GetModifiedSpecLevel(SkillBase.GetPropertyName(property)) != 0)
-                    {
-                        player.BaseBuffBonusCategory[property] = -player.GetModifiedSpecLevel(SkillBase.GetPropertyName(property));
-                    }
+                    owner.BaseBuffBonusCategory[property] = -owner.GetModifiedSpecLevel(SkillBase.GetPropertyName(property));
                 }
+            }
 
-                player.PropertiesChanged();
+            owner.PropertiesChanged();
+
+            if (owner is GamePlayer player)
+            {
                 player.Out.SendCharStatsUpdate();
                 player.UpdatePlayerStatus();
-                MessageToLiving(effect.Owner, Spell.Message1, eChatType.CT_Spell);
-                Message.SystemToArea(effect.Owner, Util.MakeSentence(Spell.Message2, effect.Owner.GetName(0, true)), eChatType.CT_Spell, effect.Owner);
             }
+
+            MessageToLiving(owner, Spell.Message1, eChatType.CT_Spell);
+            Message.SystemToArea(owner, Util.MakeSentence(Spell.Message2, owner.GetName(0, true)), eChatType.CT_Spell, owner);
         }
 
 		public override int OnEffectExpires(GameSpellEffect effect, bool noMessages)
 		{
-			if (effect.Owner is GamePlayer)
+			if (AppliesSkillBonusDebuff(effect.Owner))
 			{
-				GamePlayer player = effect.Owner as GamePlayer;
+				GameLiving owner = effect.Owner;
+
 				for (eProperty property = eProperty.Skill_First; property <= eProperty.Skill_Last; property++)
 				{
-					player.BaseBuffBonusCategory[property] = 0;
+					owner.BaseBuffBonusCategory[property] = 0;
 				}
-				player.PropertiesChanged();
-                player.Out.SendCharStatsUpdate();
-                player.UpdatePlayerStatus();
-				MessageToLiving(effect.Owner, Spell.Message3, eChatType.CT_Spell);
-				Message.SystemToArea(effect.Owner, Util.MakeSentence(Spell.Message4, effect.Owner.GetName(0, true)), eChatType.CT_Spell, effect.Owner);
-			
+
+				owner.PropertiesChanged();
+
+				if (owner is GamePlayer player)
+				{
+					player.Out.SendCharStatsUpdate();
+					player.UpdatePlayerStatus();
+				}
+
+				MessageToLiving(owner, Spell.Message3, eChatType.CT_Spell);
+				Message.SystemToArea(owner, Util.MakeSentence(Spell.Message4, owner.GetName(0, true)), eChatType.CT_Spell, owner);
 			}
+
 			return 0;
 		}
 
