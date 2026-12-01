@@ -357,8 +357,8 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>
-    /// Owner 2026-11-01: joining the defense of an assault on one of the realm's own keeps. Shared by the rally choice and by a
-    /// force still on patrol, which may break off to defend but not to attack.
+    /// Owner 2026-11-01: joining the defense of an assault on one of the realm's own keeps. Shared by the menu choice and by
+    /// a force still on patrol, which may break off to defend but not to attack.
     /// </summary>
     private static Plan JoinDefense(Force force, ActiveEvent active, long nowTick, double roll)
     {
@@ -1032,7 +1032,7 @@ public static partial class AutonomousRvrEventLayer
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 
     /// <summary>How many gathered attackers a retake waits for before it marches: 80% of the force, at least six.</summary>
-    public static int DefenseWaveSize(int called) => Math.Max(Math.Min(called, 6), called * 80 / 100);
+    public static int RetakeWaveSize(int called) => Math.Max(Math.Min(called, 6), called * 80 / 100);
 
     private static int MusterAttendance(ActiveEvent active, long nowTick) => active.Mustered.Values
         .Count(entry => nowTick - entry.Tick <= AttendanceFreshnessMilliseconds && entry.Bot?.IsAlive == true &&
@@ -1252,7 +1252,7 @@ public static partial class AutonomousRvrEventLayer
             if (inPosition) active.Mustered[botId] = (forceId, nowTick, bot, position);
             else active.Mustered.Remove(botId);
             int assigned = active.Attackers.Values.Sum();
-            if (MusterAttendance(active, nowTick) >= (active.Retake ? DefenseWaveSize(assigned) : MarchThreshold(active.RelicKeep, assigned)) &&
+            if (MusterAttendance(active, nowTick) >= (active.Retake ? RetakeWaveSize(assigned) : MarchThreshold(active.RelicKeep, assigned)) &&
                 OrganizerHasArrived(active))
                 GiveMarchOrder(active, nowTick, "enough attackers mustered at the border keep");
         }
@@ -1268,7 +1268,8 @@ public static partial class AutonomousRvrEventLayer
     /// Where a dead attacker of a running siege releases: its realm's muster for that frontier (the portal outpost the
     /// army gathered at, where its frontier teleporter lands), not the capital. Run 17 (2026-10-17): the Dun Dagda army
     /// fell from 121 at the keep to 39 in an hour; every dead Midgard attacker released in Jordheim and was still on
-    /// the road when the battle was lost. Defenders release at their own realm's bind points nearby as before.
+    /// the road when the battle was lost. Defenders and the third realm use the general frontier release (their border
+    /// keep) instead of this attacker-only path.
     /// </summary>
     public static bool TrySiegeRelease(string forceId, eRealm realm, long nowTick, out ushort region, out Point3D point)
     {

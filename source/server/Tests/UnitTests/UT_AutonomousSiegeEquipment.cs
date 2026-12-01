@@ -32,9 +32,8 @@ namespace DOL.UnitTests
             public override ICharacterClass CharacterClass => new DOL.GS.PlayerClass.ClassArmsman();
         }
 
-        [TestCase(true, 6)]
-        [TestCase(false, 4)]
-        public void RespondersShareDestinationCapacityAndRetainTheirReservedEquipment(bool attacking, int capacity)
+        [TestCase(6)]
+        public void AttackersShareDestinationCapacityAndRetainTheirReservedEquipment(int capacity)
         {
             var bots = new Bot[capacity + 1];
             string keep = "test-siege-" + Guid.NewGuid();
@@ -47,11 +46,11 @@ namespace DOL.UnitTests
                     bot.ObjectState = GameObject.eObjectState.Active;
                     typeof(GameBot).GetField("<IsAutonomousWorldBot>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bot, true);
                     typeof(GameLiving).GetField("<TempProperties>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bot, new PropertyCollection());
-                    bool acquired = AutonomousSiegeJobs.TryAcquire(bot, keep, 64, attacking, true, out var kind, out var slot, 163);
+                    bool acquired = AutonomousSiegeJobs.TryAcquire(bot, keep, 64, true, out var kind, out var slot, 163);
                     Assert.That(acquired, Is.EqualTo(i < capacity));
                     if (!acquired) continue;
                     Assert.That(slot, Is.EqualTo(i));
-                    Assert.That(AutonomousSiegeJobs.TryAcquire(bot, keep, 8, attacking, false, out var retained, out var retainedSlot, 163), Is.True);
+                    Assert.That(AutonomousSiegeJobs.TryAcquire(bot, keep, 8, false, out var retained, out var retainedSlot, 163), Is.True);
                     Assert.That(retained, Is.EqualTo(kind));
                     Assert.That(retainedSlot, Is.EqualTo(slot));
                 }

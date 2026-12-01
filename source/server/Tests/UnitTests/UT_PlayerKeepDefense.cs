@@ -100,10 +100,10 @@ namespace DOL.GS.Tests
         public void RetakeMarchesInNumbersNotATrickle()
         {
             // A huge force over speed (owner): 80% of the force gathers before it marches.
-            Assert.That(AutonomousRvrEventLayer.DefenseWaveSize(240), Is.EqualTo(192));
-            Assert.That(AutonomousRvrEventLayer.DefenseWaveSize(64), Is.EqualTo(51));
-            Assert.That(AutonomousRvrEventLayer.DefenseWaveSize(24), Is.EqualTo(19));
-            Assert.That(AutonomousRvrEventLayer.DefenseWaveSize(4), Is.EqualTo(4));
+            Assert.That(AutonomousRvrEventLayer.RetakeWaveSize(240), Is.EqualTo(192));
+            Assert.That(AutonomousRvrEventLayer.RetakeWaveSize(64), Is.EqualTo(51));
+            Assert.That(AutonomousRvrEventLayer.RetakeWaveSize(24), Is.EqualTo(19));
+            Assert.That(AutonomousRvrEventLayer.RetakeWaveSize(4), Is.EqualTo(4));
         }
 
         [Test]

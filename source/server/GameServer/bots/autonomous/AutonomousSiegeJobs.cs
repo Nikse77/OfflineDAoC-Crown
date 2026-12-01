@@ -22,15 +22,13 @@ namespace DOL.GS
             bot.CharacterClass != null && CanOperate((eCharacterClass)bot.CharacterClass.ID);
 
         /// <summary>Attackers: two rams, the trebuchet (triple damage against doors), a catapult, ballistas.
-        /// Defenders: ballistas against siege, catapults on the attackers; never a trebuchet, whose 2,000 minimum
-        /// range has no spot inside the keep (it logged placement_blocked with no candidate at all).</summary>
-        public static BotSiegeKind SlotKind(int index, bool attacking) => attacking
-            ? index < 2 ? BotSiegeKind.Ram : index == 2 ? BotSiegeKind.Trebuchet : index == 3 ? BotSiegeKind.Catapult : BotSiegeKind.Ballista
-            : index < 2 ? BotSiegeKind.Ballista : index < 4 ? BotSiegeKind.Catapult : BotSiegeKind.Ballista;
+        /// Defense no longer uses siege jobs: defenders patrol the keep with their normal class AI.</summary>
+        public static BotSiegeKind SlotKind(int index) =>
+            index < 2 ? BotSiegeKind.Ram : index == 2 ? BotSiegeKind.Trebuchet : index == 3 ? BotSiegeKind.Catapult : BotSiegeKind.Ballista;
 
         /// <summary>Slot search order: slots matching a kit the bot already carries come first.</summary>
-        public static int[] SlotOrder(int count, bool attacking, BotSiegeKind? carried) =>
-            Enumerable.Range(0, count).OrderBy(index => carried.HasValue && SlotKind(index, attacking) == carried.Value ? 0 : 1)
+        public static int[] SlotOrder(int count, BotSiegeKind? carried) =>
+            Enumerable.Range(0, count).OrderBy(index => carried.HasValue && SlotKind(index) == carried.Value ? 0 : 1)
                 .ThenBy(index => index).ToArray();
 
         /// <summary>
@@ -45,7 +43,7 @@ namespace DOL.GS
         public static bool Holds(GameBot bot) =>
             bot != null && bot.TempProperties.GetProperty<long>("SiegeJobUntil") > GameLoop.GameLoopTime;
 
-        public static bool TryAcquire(GameBot bot, string keep, int present, bool attacking, bool enemyEngines,
+        public static bool TryAcquire(GameBot bot, string keep, int present, bool enemyEngines,
             out BotSiegeKind kind, out int slot, ushort? destinationRegion = null, BotSiegeKind? carried = null)
         {
             kind = default; slot = -1;
@@ -64,11 +62,11 @@ namespace DOL.GS
                     bot.TempProperties.SetProperty("SiegeJobUntil", now + 120_000);
                     kind = existing.Value.Kind; slot = existing.Key.Slot; return true;
                 }
-                foreach (int index in SlotOrder(Math.Min(Slots(present), attacking ? 6 : 4), attacking, carried))
+                foreach (int index in SlotOrder(Math.Min(Slots(present), 6), carried))
                 {
                     var key = (region, keep, bot.Realm, index);
                     if (Jobs.ContainsKey(key)) continue;
-                    kind = SlotKind(index, attacking);
+                    kind = SlotKind(index);
                     if (kind == BotSiegeKind.Ballista && !enemyEngines) continue;
                     Jobs[key] = new(new(bot), now + 120_000, kind);
                     bot.TempProperties.SetProperty("SiegeJobUntil", now + 120_000);

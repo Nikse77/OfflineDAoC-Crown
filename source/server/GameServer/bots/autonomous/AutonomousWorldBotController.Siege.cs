@@ -42,10 +42,9 @@ namespace DOL.GS
                 !AutonomousRvrEventLayer.IsTargetActive(_rvrDestination.Id, now) || SyntheticSiegeEquipment) return false;
             var keep = GameServer.KeepManager.GetKeepsOfRegion(_rvrDestination.RegionId)
                 .FirstOrDefault(k => _rvrDestination.Id == $"rvr-keep-{k.KeepID}" && AutonomousRvrKeepPolicy.IsSiegeObjective(k));
-            if (keep == null) return false;
+            if (keep == null || keep.Realm == bot.Realm) return false;
             if (_siegeJobKeep != null && _siegeJobKeep != _rvrDestination.Id) ReleaseSiegeJob(bot);
-            bool attackingKeep = keep.Realm != bot.Realm;
-            if (!AutonomousSiegeJobs.TryAcquire(bot, _rvrDestination.Id, 64, attackingKeep, !attackingKeep,
+            if (!AutonomousSiegeJobs.TryAcquire(bot, _rvrDestination.Id, 64, false,
                 out var kind, out var slot, _rvrDestination.RegionId, CarriedSiegeKind(bot)))
             { _siegeNextAttempt = now + 10_000; return false; }
             _siegeJobKeep = _siegePreSupplyKeep = _rvrDestination.Id;
@@ -112,7 +111,7 @@ namespace DOL.GS
             bool enemyEngines = engines.Any(w => BotSiegeRuntime.LegalEnemy(bot, w));
             int present = nearby.OfType<GameBot>().Count(b => b.IsAlive && b.Realm == bot.Realm) +
                 bot.GetPlayersInRadius(6000).Count(p => p.IsAlive && p.Realm == bot.Realm);
-            if (!AutonomousSiegeJobs.TryAcquire(bot, _siegeJobKeep, present, attacking && door!=null, enemyEngines, out _siegeKind, out _siegeSlot,
+            if (!AutonomousSiegeJobs.TryAcquire(bot, _siegeJobKeep, present, enemyEngines, out _siegeKind, out _siegeSlot,
                     carried: CarriedSiegeKind(bot) ?? AbandonedSiegeKind(bot, engines)))
             { _siegeNextAttempt = now + 10_000; return false; }
             if (now>=_siegeNextTopup)
