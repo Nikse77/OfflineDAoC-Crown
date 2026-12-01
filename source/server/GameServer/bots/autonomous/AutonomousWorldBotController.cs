@@ -2624,6 +2624,22 @@ namespace DOL.GS
                 {
                     bot.StopMovingOnPath();
                     bot.StopMoving();
+                    // Owner 2026-12-01: during the 45-second pause the ambusher watches the middle of its
+                    // rectangle (the gate in the wall). The heading is worked out once per pause; while
+                    // the pause lasts it only turns when the current heading differs, so an already
+                    // turned bot costs one comparison and no new calculation.
+                    if (_ambushFacingPause != _ambushPauseUntil)
+                    {
+                        _ambushFacingPause = _ambushPauseUntil;
+                        _ambushFacingHeading = null;
+                        // The destination is the ambush point itself, guaranteed inside the rectangle by the
+                        // builder; the bot may stop up to 300 units short of it, outside the end of the area.
+                        if (_rvrDestination != null &&
+                            AutonomousRvrAmbushAreas.At(_rvrDestination.RegionId, _rvrDestination.X, _rvrDestination.Y) is { } ambushArea)
+                            _ambushFacingHeading = bot.GetHeading((int)ambushArea.Gate.X, (int)ambushArea.Gate.Y);
+                    }
+                    if (_ambushFacingHeading is ushort facing && bot.Heading != facing)
+                        bot.TurnTo(facing);
                     return true;
                 }
             }
@@ -3533,6 +3549,8 @@ namespace DOL.GS
         private AutonomousRvrEventLayer.Intent _rvrIntent;
         private long _nextRvrPlanReview;
         private long _ambushPauseUntil;
+        private long _ambushFacingPause;
+        private ushort? _ambushFacingHeading;
         // Removed world objects have ObjectID zero. Realm/type remains unique
         // while two or more relics are simultaneously carried or dropped.
         private static string RelicObjectiveId(GameRelic relic) =>
