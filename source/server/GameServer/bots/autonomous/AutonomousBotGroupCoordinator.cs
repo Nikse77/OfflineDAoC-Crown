@@ -3428,7 +3428,10 @@ public static partial class AutonomousBotGroupCoordinator
             ClearMetadata(member, true);
             if (session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve && session.TaskClock.HasExpired(GameLoop.GameLoopTime))
                 AutonomousObjectiveAssignments.MarkPveTaskCompleted(member);
-            AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, reason + "; choosing independent work");
+            // Owner 2026-12-01: a PvE party task boundary forces a due training/unload/dye service;
+            // RvR and the other sessions keep the old behavior.
+            AutonomousObjectiveAssignments.BeginSoloAfterGroupTask(member, reason + "; choosing independent work",
+                forceDueService: session.ObjectiveKind == eAutonomousObjectiveKind.GroupPve);
         }
     }
 

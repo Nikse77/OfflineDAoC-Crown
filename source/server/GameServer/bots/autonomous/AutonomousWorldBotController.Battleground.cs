@@ -853,7 +853,7 @@ namespace DOL.GS
             _battlegroundPorter = porter;
             if (porter == null)
             {
-                AutonomousObjectiveAssignments.EndBattlegroundTour(bot, "No realm teleporter could be reached for the battlegrounds");
+                AutonomousObjectiveAssignments.EndBattlegroundTour(bot, AutonomousObjectiveAssignments.NoRealmTeleporterReason);
                 return true;
             }
             SetStatus(bot, $"Heading to {porter.Name}", $"Battleground: {bracket.Name}",

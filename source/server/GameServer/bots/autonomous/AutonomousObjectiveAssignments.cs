@@ -38,6 +38,8 @@ public static class AutonomousObjectiveAssignments
     /// <summary>Maximum BG entries one allocation pass may add for one realm/band. The owner chose the slower
     /// two-per-minute ramp so the group removals keep the allocator critical section short.</summary>
     public const int MaximumBattlegroundEntriesPerPass = 2;
+    /// <summary>Shared reason for the no-teleporter fallback: the caller and EndBattlegroundTour must match.</summary>
+    public const string NoRealmTeleporterReason = "No realm teleporter could be reached for the battlegrounds";
     // Owner 2026-10-31: a level-50 bot that does RvR stays in its group for 120 to 180 minutes at random (it was 45 to 120),
     // then it may do other things (the between-task services, up to MaximumBetweenTaskDuration) and must find another group.
     public static readonly TimeSpan MinimumRvrTenure = TimeSpan.FromMinutes(120);
@@ -546,6 +548,10 @@ public static class AutonomousObjectiveAssignments
                                                               !HasActivePveAssignment(bot.PersistentRecord, utcNow) &&
                                                               !IsRvrEligible(bot.PersistentRecord, utcNow)))
                 {
+                    // Owner 2026-12-01: a free bot with a due training/unload/dye service starts it
+                    // now instead of receiving a new PvE task. RvR-eligible bots are not in this loop.
+                    if (NeedsPriorityService(bot) && TryBeginBetweenTaskServices(bot, priorityOnly: true))
+                        continue;
                     eAutonomousObjectiveKind kind = TakesBattleground(bot)
                         ? eAutonomousObjectiveKind.Battleground
                         : ChoosePveObjective(target, assignedSolo, assignedGroup);
@@ -606,10 +612,10 @@ public static class AutonomousObjectiveAssignments
                     Assign(bot, kind, bucket.Key, _epoch);
                 }
 
-                if (battlegroundTarget > 0 && (battlegroundAdded > 0 || battlegroundCount < battlegroundTarget))
+                if (battlegroundTarget > 0 && (battlegroundAdded > 0 || assignedBattleground < battlegroundTarget))
                 {
                     string bgName = BattlegroundBrackets.ForLevel(bucket.Key.Band)?.Name ?? bucket.Key.Band.ToString();
-                    Log.Info($"BG_QUOTA realm={GlobalConstants.RealmToName(bucket.Key.Realm)} bg=\"{bgName}\" band={bucket.Key.Band} cap={battlegroundCap} target={battlegroundTarget} actual={battlegroundCount} added={battlegroundAdded} population={members.Length}");
+                    Log.Info($"BG_QUOTA realm={GlobalConstants.RealmToName(bucket.Key.Realm)} bg=\"{bgName}\" band={bucket.Key.Band} cap={battlegroundCap} target={battlegroundTarget} actual={assignedBattleground} added={battlegroundAdded} population={members.Length}");
                 }
             }
         }
@@ -662,7 +668,7 @@ public static class AutonomousObjectiveAssignments
         AutonomousBotStatusPersistence.Queue(bot);
     }
 
-    public static void BeginSoloAfterGroupTask(GameBot bot, string reason)
+    public static void BeginSoloAfterGroupTask(GameBot bot, string reason, bool forceDueService = false)
     {
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.Group != null || bot.PersistentRecord == null)
             return;
@@ -678,6 +684,10 @@ public static class AutonomousObjectiveAssignments
         bool leavingRvr = Is(bot, eAutonomousObjectiveKind.RvR);
         if (leavingRvr)
             bot.PersistentRecord.ObjectiveRvrEligibleUtc = AutonomousBotGoalPolicy.IsConfigured ? string.Empty : PveCompletionRequired;
+        // Owner 2026-12-01: at a PvE group task boundary a due training/unload/dye service is forced
+        // before a new PvE task. RvR group exits keep the old path (forceDueService stays false).
+        if (forceDueService && TryBeginBetweenTaskServices(bot, priorityOnly: true))
+            return;
         if (TryBeginBetweenTaskServices(bot))
             return;
         Assign(bot, AutonomousBotGoalPolicy.IsConfigured ? AutonomousBotGoalPolicy.Choose(bot.Level) :
@@ -706,7 +716,7 @@ public static class AutonomousObjectiveAssignments
         if (TryBeginBetweenTaskServices(bot, priorityOnly: true))
             return;
         // No teleporter stays a PvE fallback so an unreachable porter cannot loop the tour.
-        bool noTeleporter = reason?.StartsWith("No realm teleporter", StringComparison.Ordinal) == true;
+        bool noTeleporter = reason?.StartsWith(NoRealmTeleporterReason, StringComparison.Ordinal) == true;
         // Owner 2026-12-01: if a higher-level bot is ready for the same realm/band, the veteran
         // yields the slot and goes to PvE; the allocator sends the higher-level bot next pass.
         bool yieldSlot = !noTeleporter && ShouldYieldBattlegroundSlot(bot);
