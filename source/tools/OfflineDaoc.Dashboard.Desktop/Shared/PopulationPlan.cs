@@ -79,19 +79,25 @@ internal static class PopulationPlan
     }
 
     /// <summary>
-    /// The lower of the new entrant and its lowest same-role pausable bot is parked; a null action
-    /// means the cap slips this cycle (grouped or not safely pausable, no candidate).
+    /// The lower of the new entrant and its lowest same-role pausable bot is parked. A strictly
+    /// lower entrant that cannot be parked slips the cap instead of parking a higher bot. Equal
+    /// levels park the entrant when possible, otherwise the candidate.
     /// </summary>
     internal static PopulationAction? DecideNewEntrant(PopulationBotState entrant,
         IEnumerable<PopulationBotState> band, DateTime nowUtc, string reason)
     {
         if (!IsActive(entrant)) return null;
+        PopulationAction Park(PopulationBotState bot) =>
+            new(bot.BotId, PopulationActionKind.Park, bot.PrimaryRole, reason);
         PopulationBotState? candidate = ChooseSameRoleCandidate(entrant, band, nowUtc);
-        if (CanParkEntrant(entrant, nowUtc) && (candidate == null || entrant.Level <= candidate.Level))
-            return new PopulationAction(entrant.BotId, PopulationActionKind.Park, entrant.PrimaryRole, reason);
-        if (candidate != null)
-            return new PopulationAction(candidate.BotId, PopulationActionKind.Park, candidate.PrimaryRole, reason);
-        return null;
+        bool canParkEntrant = CanParkEntrant(entrant, nowUtc);
+        if (candidate == null)
+            return canParkEntrant ? Park(entrant) : null;
+        if (entrant.Level < candidate.Level)
+            return canParkEntrant ? Park(entrant) : null;
+        if (entrant.Level == candidate.Level && canParkEntrant)
+            return Park(entrant);
+        return Park(candidate);
     }
 
     /// <summary>

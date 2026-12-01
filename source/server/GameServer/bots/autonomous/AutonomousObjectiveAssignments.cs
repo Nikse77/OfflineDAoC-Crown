@@ -251,8 +251,8 @@ public static class AutonomousObjectiveAssignments
                         AutonomousBotEconomy.IsBackpackNearlyFull(bot) ||
                         AutonomousBotDyeing.NeedsTrip(bot));
 
-    /// <summary>Owner 2026-12-01: no town downtime below level 50.</summary>
-    public static bool TownDowntimeAllowed(int level) => level >= 50;
+    /// <summary>Owner 2026-12-01: town downtime for the 36–49 PvE band and level 50; none below 36.</summary>
+    public static bool TownDowntimeAllowed(int level) => level >= 36;
 
     /// <summary>
     /// True when a higher-level, ready bot of the same realm/band can take the slot: the ending

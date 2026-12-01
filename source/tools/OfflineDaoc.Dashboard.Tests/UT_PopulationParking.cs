@@ -235,6 +235,31 @@ public sealed class UT_PopulationParking
     }
 
     [Test]
+    public void LowerLevelEntrantWithoutAPauseSlipsTheCap()
+    {
+        PopulationBotState entrant = Bot(10, level: 38);
+        PopulationBotState candidate = Bot(11, level: 45, pausable: true);
+
+        PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
+            new[] { entrant, candidate }, DateTime.UtcNow, "cap");
+
+        Assert.That(action, Is.Null, "the higher candidate stays online and the cap retries next cycle");
+    }
+
+    [Test]
+    public void EqualLevelEntrantIsParkedWhenPausable()
+    {
+        PopulationBotState entrant = Bot(10, level: 40, pausable: true);
+        PopulationBotState candidate = Bot(11, level: 40, pausable: true);
+
+        PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
+            new[] { entrant, candidate }, DateTime.UtcNow, "cap");
+
+        Assert.That(action, Is.Not.Null);
+        Assert.That(action!.BotId, Is.EqualTo(entrant.BotId));
+    }
+
+    [Test]
     public void ResumeProtectionLastsTwentyFourHours()
     {
         DateTime now = new(2026, 11, 30, 12, 0, 0, DateTimeKind.Utc);
