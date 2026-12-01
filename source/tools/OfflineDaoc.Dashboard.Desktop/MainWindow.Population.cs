@@ -94,6 +94,8 @@ public partial class MainWindow
         long? selectedId = SelectedBot()?.BotId;
         string? selectedName = SelectedBot()?.Name;
 
+        UpdatePopulationBreakdown(realm);
+
         _shownBots = _bots
             .Where(bot => (!onlineOnly || bot.IsOnline) &&
                           (!parkedOnly || bot.IsParked) &&
@@ -106,6 +108,16 @@ public partial class MainWindow
         SetGridItems(BotGrid, _shownBots);
         BotRow? again = _shownBots.FirstOrDefault(bot => selectedId != null ? bot.BotId == selectedId : bot.Name == selectedName);
         if (again != null && selectedName != null) BotGrid.SelectedItem = again;
+    }
+
+    private void UpdatePopulationBreakdown(string realm)
+    {
+        if (PopulationBreakdownGrid == null) return;
+        IEnumerable<BotRow> bots = realm == "All realms" ? _bots : _bots.Where(bot => bot.Realm == realm);
+        SetGridItems(PopulationBreakdownGrid, PopulationBreakdown.Build(bots.Select(bot =>
+            new PopulationBot(bot.Level, bot.ObjectiveKind, bot.IsOnline, bot.IsParked, bot.DeletionQueued))));
+        if (PopulationBreakdownSummary != null)
+            PopulationBreakdownSummary.Text = $"POPULATION BY BAND AND GOAL  ·  {realm.ToUpperInvariant()}";
     }
 
     private void UpdateDeleteButtons()

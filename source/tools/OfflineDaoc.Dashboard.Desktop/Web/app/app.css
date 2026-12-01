@@ -54,6 +54,8 @@ td.forces { white-space: pre-line; min-width: 150px; max-width: 300px; }
 tr.alb td:first-child { box-shadow: inset 4px 0 var(--alb); } tr.mid td:first-child { box-shadow: inset 4px 0 var(--mid); }
 tr.hib td:first-child { box-shadow: inset 4px 0 var(--hib); }
 tr.pick { cursor: pointer; } tr.pick:hover td, tr.selected td { background: var(--panel2); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.total td { color: var(--gold2); font-weight: 700; border-top: 1px solid var(--line); }
 .alb-t { color: var(--alb); } .mid-t { color: var(--mid); } .hib-t { color: var(--hib); } .ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--muted); }
 .pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); }
 h2 { font-size: 13px; color: var(--gold2); letter-spacing: .08em; margin: 22px 0 8px; }
@@ -63,6 +65,9 @@ h2:first-child { margin-top: 0; }
 .group h3 { margin: 0 0 4px; font-size: 14px; color: var(--gold2); }
 .group .meta { color: var(--muted); font-size: 12px; margin-bottom: 6px; }
 .group .goal { margin-bottom: 6px; }
+.group .group-toggle { margin-top: 8px; padding: 4px 10px; font-size: 11px; }
+.group-members { margin-top: 8px; }
+.group-members[hidden] { display: none; }
 .kv { display: grid; grid-template-columns: 240px 1fr; gap: 6px 14px; max-width: 760px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
 .kv dt { color: var(--muted); } .kv dd { margin: 0; font-weight: 600; }
 pre.details { white-space: pre-wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; color: var(--muted); }

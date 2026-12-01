@@ -122,22 +122,8 @@ public partial class MainWindow
         string levels = group.Members.Count == 0 ? "—" : group.Members.Min(member => member.Level) == group.Members.Max(member => member.Level)
             ? group.Members[0].Level.ToString()
             : $"{group.Members.Min(member => member.Level)}–{group.Members.Max(member => member.Level)}";
-        var heading = new Border
-        {
-            Background = RealmGroupBrush(group.Realm),
-            Padding = new Thickness(10, 8, 10, 8),
-            Child = new TextBlock
-            {
-                Text = $"GROUP {number}  •  {group.Realm.ToUpperInvariant()}  •  {group.Members.Count} PLAYERBOT{(group.Members.Count == 1 ? string.Empty : "S")}  •  LEVELS {levels}",
-                Foreground = Res("Gold2"),
-                FontWeight = FontWeights.SemiBold,
-                FontSize = 12.5,
-            },
-        };
-        Grid.SetColumnSpan(heading, 2);
-        grid.Children.Add(heading);
 
-        var roster = new StackPanel { Margin = new Thickness(8, 6, 8, 8) };
+        var roster = new StackPanel { Margin = new Thickness(8, 6, 8, 8), Visibility = Visibility.Collapsed };
         foreach (BotRow member in group.Members.OrderBy(member => member.Level).ThenBy(member => member.Name, StringComparer.OrdinalIgnoreCase))
         {
             var memberLabel = new TextBlock
@@ -152,9 +138,6 @@ public partial class MainWindow
             _groupMemberLabels.Add(memberLabel);
             _memberCountdowns.Add((memberLabel, member));
         }
-
-        Grid.SetRow(roster, 1);
-        grid.Children.Add(roster);
 
         var details = new StackPanel { Margin = new Thickness(0), Background = new SolidColorBrush(Color.FromRgb(44, 38, 29)) };
         // Arrived meetup members intentionally have no personal deadline. Do not choose one of those rows as
@@ -187,8 +170,56 @@ public partial class MainWindow
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(13, 10, 10, 10),
         });
-        Grid.SetColumn(details, 1);
+        Grid.SetColumn(details, 0);
         Grid.SetRow(details, 1);
+        Grid.SetColumnSpan(details, 2);
+
+        var toggle = new Button
+        {
+            Content = $"SHOW MEMBERS ({group.Members.Count})",
+            Style = (Style)FindResource("GoldButton"),
+            Padding = new Thickness(8, 3, 8, 3),
+            FontSize = 10.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0),
+        };
+        toggle.Click += (_, _) =>
+        {
+            bool show = roster.Visibility != Visibility.Visible;
+            roster.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+            Grid.SetColumn(details, show ? 1 : 0);
+            Grid.SetColumnSpan(details, show ? 1 : 2);
+            toggle.Content = show ? "HIDE MEMBERS" : $"SHOW MEMBERS ({group.Members.Count})";
+        };
+
+        string leader = string.IsNullOrWhiteSpace(group.LeaderName) ? "—" : group.LeaderName;
+        string headingText = $"GROUP {number}  •  {group.Realm.ToUpperInvariant()}  •  LEADER {leader}  •  {group.LeaderZone}  •  " +
+                             $"{group.Members.Count} PLAYERBOT{(group.Members.Count == 1 ? string.Empty : "S")}  •  LEVELS {levels}";
+        var headingLabel = new TextBlock
+        {
+            Text = headingText,
+            ToolTip = headingText,
+            Foreground = Res("Gold2"),
+            FontWeight = FontWeights.SemiBold,
+            FontSize = 12.5,
+            TextTrimming = TextTrimming.CharacterEllipsis,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+        var headingPanel = new DockPanel();
+        DockPanel.SetDock(toggle, Dock.Right);
+        headingPanel.Children.Add(toggle);
+        headingPanel.Children.Add(headingLabel);
+        var heading = new Border
+        {
+            Background = RealmGroupBrush(group.Realm),
+            Padding = new Thickness(10, 8, 10, 8),
+            Child = headingPanel,
+        };
+        Grid.SetColumnSpan(heading, 2);
+        grid.Children.Add(heading);
+
+        Grid.SetRow(roster, 1);
+        grid.Children.Add(roster);
         grid.Children.Add(details);
 
         return new Border

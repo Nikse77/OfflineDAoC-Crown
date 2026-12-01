@@ -30,6 +30,7 @@
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\PopulationParkingStore.cs" Link="Dashboard\PopulationParkingStore.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Core\Sql.cs" Link="Dashboard\Sql.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\PopulationPlan.cs" Link="Dashboard\PopulationPlan.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\PopulationBreakdown.cs" Link="Dashboard\PopulationBreakdown.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\BotCharacterGenerator.cs" Link="Dashboard\BotCharacterGenerator.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameClientUpdate.cs" Link="Dashboard\GameClientUpdate.cs" />

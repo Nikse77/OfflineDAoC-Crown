@@ -1,4 +1,5 @@
 using OfflineDaoc.Configuration;
+using OfflineDaoc.Launcher;
 using DOL.GS;
 
 namespace OfflineDaoc.Dashboard.Desktop.Web;
@@ -36,10 +37,17 @@ internal static class WebMapper
         group.Members.Any(member => member.ObjectiveKind.Equals("RvR", StringComparison.OrdinalIgnoreCase)) ? "rvr" : "pve";
 
     public static GroupDto Group(GroupRow group) => new(group.GroupId, group.Realm, GroupKind(group), group.Phase, group.SharedGoal,
-        group.Status, group.LeaderName, group.RendezvousName, group.PullerName,
+        group.Status, group.LeaderName, group.LeaderZone, group.RendezvousName, group.PullerName,
         group.Members.Count > 0 ? Task(group.Members[0]) : new TaskDto(null, null, false, false, 0, null),
         group.Members.Select(member => new GroupMemberDto(member.BotId, member.Name, member.ClassName, member.Level, member.GroupRole,
             member.IsOnline, member.ZoneName)).ToList());
+
+    public static PopulationSummaryDto PopulationSummary(IEnumerable<BotRow> bots) => new(
+        PopulationBreakdown.Build(bots.Select(bot =>
+                new PopulationBot(bot.Level, bot.ObjectiveKind, bot.IsOnline, bot.IsParked, bot.DeletionQueued)))
+            .Select(row => new PopulationSummaryRowDto(row.Band, row.SoloPve, row.GroupPve, row.RvR, row.Battleground,
+                row.Parked, row.Offline, row.Other, row.Total, row.IsTotal))
+            .ToList());
 
     public static ObjectiveDto Objective(RvrObjective item) => new(item.Id, item.Kind, item.Name, item.Owner, item.State, item.Phase,
         item.Location, item.Carrier, item.Forces, item.CooldownMilliseconds, item.PhaseRemainingMilliseconds, item.IsCatalogOnly,

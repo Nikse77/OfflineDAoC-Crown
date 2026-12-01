@@ -132,7 +132,12 @@ internal sealed class BotRow : INotifyPropertyChanged
 }
 
 internal sealed record GroupRow(string GroupId, string Realm, string Phase, string SharedGoal, string Status,
-    string LeaderName, string RendezvousName, string PullerName, List<BotRow> Members);
+    string LeaderName, string RendezvousName, string PullerName, List<BotRow> Members)
+{
+    /// <summary>The zone the leader is in, or a dash while the server is re-electing it or it is not in the snapshot.</summary>
+    public string LeaderZone => Members
+        .FirstOrDefault(member => member.Name.Equals(LeaderName, StringComparison.OrdinalIgnoreCase))?.ZoneName ?? "—";
+}
 
 /// <summary>The group description a bot publishes in its itinerary (<c>offline-group-v1:</c> + JSON).</summary>
 internal sealed class GroupMetadata

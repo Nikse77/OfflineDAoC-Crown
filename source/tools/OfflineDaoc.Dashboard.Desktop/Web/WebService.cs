@@ -296,7 +296,9 @@ internal sealed partial class WebService : IAsyncDisposable
                 .Where(bot => parkedOnly != true || bot.IsParked)
                 .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity)).ToList();
             var slice = WebPaging.Slice(WebPaging.Order(rows.Select(WebMapper.Bot), sort, desc == true, WebSorting.Bots, bot => bot.Name), page, pageSize);
-            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize, slice.Items));
+            return Json(new BotPageDto(picture.UpdatedUtc, slice.Total, slice.Page, slice.PageSize, slice.Items,
+                WebMapper.PopulationSummary(picture.Snapshot.Bots.Where(bot =>
+                    string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase)))));
         });
 
         api.MapGet("/bots/{id:long}", (long id) =>

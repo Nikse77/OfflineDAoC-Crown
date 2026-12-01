@@ -109,6 +109,16 @@
       </Style.Triggers>
     </Style>
 
+    <Style x:Key="PopulationSummaryRowStyle" TargetType="DataGridRow">
+      <Style.Triggers>
+        <DataTrigger Binding="{Binding IsTotal}" Value="True">
+          <Setter Property="Background" Value="#2A2318" />
+          <Setter Property="Foreground" Value="{StaticResource Gold2}" />
+          <Setter Property="FontWeight" Value="Bold" />
+        </DataTrigger>
+      </Style.Triggers>
+    </Style>
+
     <Style x:Key="CardCaption" TargetType="TextBlock">
       <Setter Property="FontSize" Value="10" />
       <Setter Property="FontWeight" Value="SemiBold" />
@@ -264,9 +274,28 @@
         <Grid>
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
           </Grid.RowDefinitions>
-          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+          <TextBlock Grid.Row="0" x:Name="PopulationBreakdownSummary" Text="POPULATION BY BAND AND GOAL"
+                     Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,6" />
+          <DataGrid Grid.Row="1" x:Name="PopulationBreakdownGrid" RowHeight="24" MaxHeight="240"
+                    CanUserSortColumns="False" IsReadOnly="True" RowStyle="{StaticResource PopulationSummaryRowStyle}"
+                    Margin="0,0,0,10">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="BAND" Binding="{Binding Band}" Width="90" />
+              <DataGridTextColumn Header="SOLO PVE" Binding="{Binding SoloPve}" Width="*" />
+              <DataGridTextColumn Header="GROUP PVE" Binding="{Binding GroupPve}" Width="*" />
+              <DataGridTextColumn Header="RVR" Binding="{Binding RvR}" Width="*" />
+              <DataGridTextColumn Header="BG" Binding="{Binding Battleground}" Width="*" />
+              <DataGridTextColumn Header="PARKED" Binding="{Binding Parked}" Width="*" />
+              <DataGridTextColumn Header="OFFLINE" Binding="{Binding Offline}" Width="*" />
+              <DataGridTextColumn Header="OTHER" Binding="{Binding Other}" Width="*" />
+              <DataGridTextColumn Header="TOTAL" Binding="{Binding Total}" Width="*" />
+            </DataGrid.Columns>
+          </DataGrid>
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,10">
             <ComboBox x:Name="RealmFilter" Width="130" Margin="0,0,8,0" />
             <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,8,0"
                      ToolTip="Search name, class, zone or activity" />
@@ -278,7 +307,7 @@
                       Foreground="{StaticResource Gold2}" Margin="12,0,0,0"
                       ToolTip="Show only bots marked as parked, including those waiting for a safe town-idle pause." />
           </StackPanel>
-          <DataGrid Grid.Row="1" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
+          <DataGrid Grid.Row="3" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
             <DataGrid.ContextMenu>
               <ContextMenu>
                 <MenuItem x:Name="TeleportItem" Header="Teleport to" ToolTipService.ShowOnDisabled="True" />
@@ -365,17 +394,18 @@
       <!-- FRONTIERS (owner 2026-11-20): the frontier keeps, then the two battleground lists (the battlegrounds and their keeps) -->
       <TabItem Header="FRONTIERS">
         <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <TextBlock Grid.Row="0" Text="FRONTIER KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
-                     FontSize="12.5" Margin="2,0,0,8" />
-          <DataGrid Grid.Row="1" x:Name="KeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="*" />
+          </Grid.ColumnDefinitions>
+          <Grid Grid.Column="0" Margin="0,0,8,0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" Text="FRONTIER KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
+                       FontSize="12.5" Margin="2,0,0,8" />
+            <DataGrid Grid.Row="1" x:Name="KeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="KEEP" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
                 <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="170" />
@@ -384,14 +414,23 @@
                 <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="48" />
                 <DataGridTextColumn Header="CLAIMED BY" Binding="{Binding ClaimedBy}" SortMemberPath="ClaimedBy" Width="260" />
               </DataGrid.Columns>
-          </DataGrid>
-            <TextBlock Grid.Row="2" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,14,0,8">
+            </DataGrid>
+          </Grid>
+          <Grid Grid.Column="1" Margin="8,0,0,0">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Row="0" x:Name="BattlegroundSummary" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,8"
+                       TextWrapping="Wrap">
               <TextBlock.ToolTip>
                 <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap" MaxWidth="520"
                            Text="Bots with a battleground goal take a realm teleporter's [Battlegrounds] choice to the battleground of their level, then roam it and attack or defend its central keep. Set the fixed number of bots per realm in the battleground's own row on the Bot Goals Setting tab (default 32); the rest stay in PvE. Players reach the same battlegrounds from any realm teleporter." />
               </TextBlock.ToolTip>
             </TextBlock>
-            <DataGrid Grid.Row="3" x:Name="BattlegroundGrid" RowHeight="28" MaxHeight="190" RowStyle="{StaticResource HolderRowStyle}">
+            <DataGrid Grid.Row="1" x:Name="BattlegroundGrid" RowHeight="28" RowStyle="{StaticResource HolderRowStyle}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="BATTLEGROUND" Binding="{Binding Battleground}" SortMemberPath="Battleground" Width="125" />
                 <DataGridTextColumn Header="LEVELS" Binding="{Binding Levels}" SortMemberPath="Levels" Width="70" />
@@ -404,9 +443,9 @@
                 <DataGridTextColumn Header="ON THEIR WAY (A / M / H)" Binding="{Binding OnTheirWay}" Width="*" />
               </DataGrid.Columns>
             </DataGrid>
-            <TextBlock Grid.Row="4" Text="BATTLEGROUND KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
+            <TextBlock Grid.Row="2" Text="BATTLEGROUND KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
                        FontSize="12.5" Margin="2,14,0,8" />
-          <DataGrid Grid.Row="5" x:Name="BattlegroundKeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+            <DataGrid Grid.Row="3" x:Name="BattlegroundKeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="KEEP" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
                 <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="170" />
@@ -415,7 +454,8 @@
                 <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="48" />
                 <DataGridTextColumn Header="CLAIMED BY" Binding="{Binding ClaimedBy}" SortMemberPath="ClaimedBy" Width="260" />
               </DataGrid.Columns>
-          </DataGrid>
+            </DataGrid>
+          </Grid>
         </Grid>
       </TabItem>
 
@@ -602,55 +642,71 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
           </Grid.RowDefinitions>
           <DockPanel Grid.Row="0" Margin="0,0,0,8">
             <ComboBox x:Name="WantedRealmFilter" DockPanel.Dock="Right" Width="130" Margin="8,0,0,0" ToolTip="Filter the three lists by realm" />
-            <TextBlock x:Name="WantedSummary" Text="MOST WANTED" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,0"
-                       VerticalAlignment="Center" />
+            <TextBlock Text="Filter the three lists by realm" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
           </DockPanel>
-          <DataGrid Grid.Row="1" x:Name="WantedGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
-              <DataGridTextColumn Header="STREAK" Binding="{Binding Streak}" SortMemberPath="Streak" Width="70" />
-              <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" SortMemberPath="Kind" Width="60" />
-              <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
-              <DataGridTextColumn Header="BOUNTY POINTS" Binding="{Binding Value, StringFormat=N0}" SortMemberPath="Value" Width="120" />
-              <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="80" />
-              <DataGridTextColumn Header="ZONE" Binding="{Binding Zone}" SortMemberPath="Zone" Width="200" />
-            </DataGrid.Columns>
-          </DataGrid>
-          <TextBlock Grid.Row="2" x:Name="StreakRecordSummary" Text="STREAK RECORDS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,14,0,8" />
-          <DataGrid Grid.Row="3" x:Name="StreakRecordGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
-              <DataGridTextColumn Header="STREAK" Binding="{Binding Streak}" SortMemberPath="Streak" Width="70" />
-              <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" SortMemberPath="Kind" Width="60" />
-              <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
-              <DataGridTextColumn Header="FIRST REACHED" Binding="{Binding When}" SortMemberPath="When" Width="140" />
-              <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="80" />
-            </DataGrid.Columns>
-          </DataGrid>
-          <TextBlock Grid.Row="4" x:Name="LeaderSummary" Text="MOST REALM POINTS  ·  TOP 30 BOTS" Style="{StaticResource SectionLabel}"
-                     FontSize="12.5" Margin="2,14,0,8" />
-          <DataGrid Grid.Row="5" x:Name="LeaderGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
-              <DataGridTextColumn Header="RANK" Binding="{Binding RealmRank}" SortMemberPath="RealmPoints" Width="54" />
-              <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
-              <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
-              <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="44" />
-              <DataGridTextColumn Header="REALM POINTS" Binding="{Binding RealmPoints, StringFormat=N0}" SortMemberPath="RealmPoints" Width="120" />
-            </DataGrid.Columns>
-          </DataGrid>
+          <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Grid Grid.Column="0" Margin="0,0,8,0">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <TextBlock Grid.Row="0" x:Name="LeaderSummary" Text="MOST REALM POINTS  ·  TOP 30 BOTS" Style="{StaticResource SectionLabel}"
+                         FontSize="12.5" Margin="2,0,0,8" />
+              <DataGrid Grid.Row="1" x:Name="LeaderGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
+                  <DataGridTextColumn Header="RANK" Binding="{Binding RealmRank}" SortMemberPath="RealmPoints" Width="54" />
+                  <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                  <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
+                  <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
+                  <DataGridTextColumn Header="LVL" Binding="{Binding Level}" SortMemberPath="Level" Width="44" />
+                  <DataGridTextColumn Header="REALM POINTS" Binding="{Binding RealmPoints, StringFormat=N0}" SortMemberPath="RealmPoints" Width="120" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+            <Grid Grid.Column="1" Margin="8,0,0,0">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+              <TextBlock Grid.Row="0" x:Name="WantedSummary" Text="MOST WANTED" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,0,0,8" />
+              <DataGrid Grid.Row="1" x:Name="WantedGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
+                  <DataGridTextColumn Header="STREAK" Binding="{Binding Streak}" SortMemberPath="Streak" Width="70" />
+                  <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                  <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
+                  <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" SortMemberPath="Kind" Width="60" />
+                  <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
+                  <DataGridTextColumn Header="BOUNTY POINTS" Binding="{Binding Value, StringFormat=N0}" SortMemberPath="Value" Width="120" />
+                  <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="80" />
+                  <DataGridTextColumn Header="ZONE" Binding="{Binding Zone}" SortMemberPath="Zone" Width="200" />
+                </DataGrid.Columns>
+              </DataGrid>
+              <TextBlock Grid.Row="2" x:Name="StreakRecordSummary" Text="STREAK RECORDS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,14,0,8" />
+              <DataGrid Grid.Row="3" x:Name="StreakRecordGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+                <DataGrid.Columns>
+                  <DataGridTextColumn Header="#" Binding="{Binding Position}" SortMemberPath="Position" Width="40" />
+                  <DataGridTextColumn Header="STREAK" Binding="{Binding Streak}" SortMemberPath="Streak" Width="70" />
+                  <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                  <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="80" ElementStyle="{StaticResource RealmCell}" />
+                  <DataGridTextColumn Header="TYPE" Binding="{Binding Kind}" SortMemberPath="Kind" Width="60" />
+                  <DataGridTextColumn Header="CLASS" Binding="{Binding ClassName}" SortMemberPath="ClassName" Width="110" />
+                  <DataGridTextColumn Header="FIRST REACHED" Binding="{Binding When}" SortMemberPath="When" Width="140" />
+                  <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="80" />
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </Grid>
         </Grid>
       </TabItem>
       <TabItem Header="OPTIONS">

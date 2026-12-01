@@ -71,7 +71,7 @@ function clockCell(text) {
 // columns: { label, get(row) -> string|Node, sort(row) -> comparable (optional), cls(row) -> class (optional), key (the server's name of the column) }
 // A list the server cuts into pages passes `server` ({ sort, desc, onSort(key, desc) }): the server sorts the whole list, so the table shows the rows as
 // they come and a click on a header asks the server again; sorting here would only reorder the page on screen.
-function table(columns, rows, { rowClass, onPick, selected, actions, server } = {}) {
+function table(columns, rows, { rowClass, onPick, selected, actions, server, sortable = true } = {}) {
   // The ACTIONS column (actions.js) appears only when the actions are unlocked.
   if (actions && typeof canAct === 'function' && canAct()) columns = [...columns, { label: 'ACTIONS', get: actions, sort: () => 0 }];
   let sortIndex = -1, descending = false;
@@ -98,6 +98,7 @@ function table(columns, rows, { rowClass, onPick, selected, actions, server } = 
     [...head.children].forEach((th, i) => th.className = i === sortIndex ? 'sorted' + (descending ? ' desc' : '') : '');
   };
   columns.forEach((col, i) => head.append(el('th', { onclick: () => {
+    if (!sortable) return;
     if (server) { if (col.key) server.onSort(col.key, server.sort === col.key && !server.desc); return; }
     descending = sortIndex === i && !descending; sortIndex = i; draw();
   } }, col.label)));
@@ -215,7 +216,21 @@ async function renderPopulation() {
     { label: 'ACTIVITY', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
     { label: 'STATE', key: 'state', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
   ];
+  const summaryRows = data.summary?.rows || [];
+  const summary = summaryRows.length ? table([
+    { label: 'BAND', get: r => r.band },
+    { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num' },
+    { label: 'GROUP PVE', get: r => r.groupPve, cls: () => 'num' },
+    { label: 'RVR', get: r => r.rvr, cls: () => 'num' },
+    { label: 'BG', get: r => r.battleground, cls: () => 'num' },
+    { label: 'PARKED', get: r => r.parked, cls: () => 'num' },
+    { label: 'OFFLINE', get: r => r.offline, cls: () => 'num' },
+    { label: 'OTHER', get: r => r.other, cls: () => 'num' },
+    { label: 'TOTAL', get: r => r.total, cls: () => 'num' },
+  ], summaryRows, { rowClass: r => r.isTotal ? 'total' : '', sortable: false }) : null;
   return el('div', null,
+    el('h2', null, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}`),
+    summary,
     el('div', { class: 'toolbar' },
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }),
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
@@ -237,16 +252,25 @@ async function renderGroups() {
         : left(group.task.hasGroupClock ? group.task.groupTaskExpiresUtc : group.task.objectiveExpiresUtc);
       return remaining == null ? '—' : 'TASK LEFT: ' + mmss(remaining) + (group.task.paused ? ' (paused)' : '');
     };
+    const leaderZone = group.leaderZone || group.members.find(member => member.name === group.leaderName)?.zoneName || '—';
+    const members = el('div', { class: 'group-members', hidden: true }, table([
+      { label: 'NAME', get: m => m.name }, { label: 'ROLE', get: m => m.role }, { label: 'CLASS', get: m => m.className },
+      { label: 'LVL', get: m => m.level, sort: m => m.level }, { label: 'ZONE', get: m => m.zoneName },
+      { label: 'STATE', get: m => m.isOnline ? 'Online' : 'Offline', cls: m => m.isOnline ? 'ok' : 'muted' },
+    ], group.members));
+    const toggle = el('button', { type: 'button', class: 'group-toggle', onclick: () => {
+      const open = members.hasAttribute('hidden');
+      if (open) members.removeAttribute('hidden'); else members.setAttribute('hidden', '');
+      toggle.textContent = open ? 'HIDE MEMBERS' : `SHOW MEMBERS (${group.members.length})`;
+    } }, `SHOW MEMBERS (${group.members.length})`);
     return el('div', { class: 'group' },
-      el('h3', null, `${group.id} · ${group.kind.toUpperCase()}`, ' ', el('span', { class: realmClass(group.realm) + '-t' }, group.realm)),
-      el('div', { class: 'meta' }, `${group.phase} · leader ${group.leaderName || '—'} · puller ${group.pullerName || '—'} · ${group.rendezvousName || 'no meeting point'} · `, clockCell(clock)),
+      el('h3', null, `${group.id} · ${group.kind.toUpperCase()} · `, el('span', { class: realmClass(group.realm) + '-t' }, group.realm),
+        ` · leader ${group.leaderName || '—'} · ${leaderZone}`),
+      el('div', { class: 'meta' }, `${group.phase} · puller ${group.pullerName || '—'} · ${group.rendezvousName || 'no meeting point'} · `, clockCell(clock)),
       el('div', { class: 'goal' }, group.sharedGoal),
       el('div', { class: 'meta' }, group.status),
-      table([
-        { label: 'NAME', get: m => m.name }, { label: 'ROLE', get: m => m.role }, { label: 'CLASS', get: m => m.className },
-        { label: 'LVL', get: m => m.level, sort: m => m.level }, { label: 'ZONE', get: m => m.zoneName },
-        { label: 'STATE', get: m => m.isOnline ? 'Online' : 'Offline', cls: m => m.isOnline ? 'ok' : 'muted' },
-      ], group.members));
+      toggle,
+      members);
   });
   return el('div', null,
     el('div', { class: 'toolbar' }, select([['', 'PvE and RvR'], ['pve', 'PvE'], ['rvr', 'RvR']], f.kind, v => { f.kind = v; show(); }), search),

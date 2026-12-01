@@ -26,8 +26,8 @@ for its own ENTER REALM; without the file both use `127.0.0.1`.
 
 | Tab | Content |
 |---|---|
-| Active Population | Every character of the roster, online or not: race, gender, class, level, zone, task clock, activity, state. Realm filter, search, "online only", "parked only", create (Lv.1 / Lv.50 per realm, Shift = 10, Control = 100), delete one or all, teleport to a bot |
-| Active Groups | Every playerbot party (PvE and RvR): phase, shared goal, status, leader, puller, town, roles, meet-up and task clocks; search by bot, zone or faction |
+| Active Population | A summary by Bot Goals band and active goal (Solo PvE, Group PvE, RvR, BG, parked, offline, other) for the selected realm, then every character of the roster, online or not: race, gender, class, level, zone, task clock, activity, state. Realm filter, search, "online only", "parked only", create (Lv.1 / Lv.50 per realm, Shift = 10, Control = 100), delete one or all, teleport to a bot |
+| Active Groups | Every playerbot party (PvE and RvR): phase, shared goal, status, leader and leader zone in the title, puller, town, roles, meet-up and task clocks; the member table is hidden behind SHOW MEMBERS; search by bot, zone or faction |
 | Active RvR | Roaming bots and warbands with formation, phase and task clock; **Reset Keeps & Relics** (server stopped, with a row backup) |
 | Battlegrounds | Level bracket, central keep, holder, bots inside and on their way |
 | Realm Events | Keeps, relics, dragons, epic dungeons and neutral raids with readiness, cooldown and stage; the bots assigned to the selected event; START EVENT / RESET COOLDOWN / STOP EVENT through `realm-events.request.json` |

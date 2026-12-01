@@ -30,12 +30,18 @@ internal sealed record ObjectiveRefDto(string Kind, string AssignmentId, string 
 internal sealed record BotDto(long? Id, string Name, string Realm, string RaceName, string Gender, string ClassName, int Level,
     string ZoneName, string Activity, string State, bool CanDelete, GroupRefDto? Group, ObjectiveRefDto Objective, TaskDto Task);
 
-internal sealed record BotPageDto(DateTime UpdatedUtc, int Total, int Page, int PageSize, IReadOnlyList<BotDto> Bots);
+internal sealed record BotPageDto(DateTime UpdatedUtc, int Total, int Page, int PageSize, IReadOnlyList<BotDto> Bots,
+    PopulationSummaryDto? Summary = null);
+
+internal sealed record PopulationSummaryRowDto(string Band, int SoloPve, int GroupPve, int RvR, int Battleground,
+    int Parked, int Offline, int Other, int Total, bool IsTotal);
+
+internal sealed record PopulationSummaryDto(IReadOnlyList<PopulationSummaryRowDto> Rows);
 
 internal sealed record GroupMemberDto(long? Id, string Name, string ClassName, int Level, string Role, bool IsOnline, string ZoneName);
 
 internal sealed record GroupDto(string Id, string Realm, string Kind, string Phase, string SharedGoal, string Status, string LeaderName,
-    string RendezvousName, string PullerName, TaskDto Task, IReadOnlyList<GroupMemberDto> Members);
+    string LeaderZone, string RendezvousName, string PullerName, TaskDto Task, IReadOnlyList<GroupMemberDto> Members);
 
 internal sealed record GroupsDto(DateTime UpdatedUtc, IReadOnlyList<GroupDto> Groups);
 

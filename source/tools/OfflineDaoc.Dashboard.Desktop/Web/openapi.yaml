@@ -625,6 +625,28 @@ components:
         page: { type: integer }
         pageSize: { type: integer }
         bots: { type: array, items: { $ref: "#/components/schemas/Bot" } }
+        summary:
+          allOf:
+            - $ref: "#/components/schemas/PopulationSummary"
+          description: The Active Population summary of the selected realm, on the population endpoint only
+    PopulationSummary:
+      type: object
+      properties:
+        rows:
+          type: array
+          items:
+            type: object
+            properties:
+              band: { type: string, example: "1–14" }
+              soloPve: { type: integer }
+              groupPve: { type: integer }
+              rvr: { type: integer }
+              battleground: { type: integer }
+              parked: { type: integer }
+              offline: { type: integer }
+              other: { type: integer }
+              total: { type: integer }
+              isTotal: { type: boolean }
     Group:
       type: object
       properties:
@@ -635,6 +657,7 @@ components:
         sharedGoal: { type: string }
         status: { type: string }
         leaderName: { type: string }
+        leaderZone: { type: string }
         rendezvousName: { type: string }
         pullerName: { type: string }
         task: { $ref: "#/components/schemas/Task" }
