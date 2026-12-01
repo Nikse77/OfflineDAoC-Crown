@@ -3516,12 +3516,11 @@ namespace DOL.GS
             // Owner 2026-10-31 (step 5 of the RvR plan): a stealth class on its own (not the Minstrel, who gives the group the
             // priority) is an ambusher: it keeps to the roaming reserve, patrolling its ambush rectangle (owner 2026-11-25, see
             // ChooseAmbushDestination) and striking from stealth, and does not go to sieges, defenses or hunts (the brain's
-            // BotRvrAmbush does the striking).
+            // BotRvrAmbush does the striking). Owner 2026-12-01: no fixed 30% group reserve any more; only ambushers stay out.
             bool ambusher = bot.Group == null && AutonomousRvrFormation.IsAmbusher(false, (eCharacterClass)bot.CharacterClass.ID);
             AutonomousRvrEventLayer.Plan plan = AutonomousRvrEventLayer.ChooseOrJoin(
                 new AutonomousRvrEventLayer.Force(_groupDirective?.GroupId ?? $"rvr-{bot.DatabaseID}", bot.Realm,
-                    warband.Length, averageLevel, healers, siegeReady,
-                    ambusher || (unchecked((ulong)(_groupDirective?.Leader?.DatabaseID ?? bot.DatabaseID)) * 2654435761UL % 100) < 30,
+                    warband.Length, averageLevel, healers, siegeReady, ambusher,
                     warband.Select(member => member.DatabaseID).ToArray(), warband.Min(member => member.Level)),
                 objectives, GameLoop.GameLoopTime, Random.Shared.NextDouble(),
                 new AutonomousRvrEventLayer.PatrolPosition(bot.CurrentRegionID, (int)bot.X, (int)bot.Y));
