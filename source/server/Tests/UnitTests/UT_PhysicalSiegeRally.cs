@@ -47,16 +47,16 @@ public class UT_PhysicalSiegeRally
         Assert.That(AutonomousRvrEventLayer.GetRallyOrder(forces[0].GroupId, eRealm.Albion, ready + 1), Is.Null);
         var defender = forces[0] with { GroupId = "defender", Realm = eRealm.Hibernia };
         var third = forces[0] with { GroupId = "third", Realm = eRealm.Midgard };
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(defender, [target], ready + 2, 0)?.TargetId, Is.EqualTo(target.Id));
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, [target], ready + 2, 0)?.TargetId, Is.EqualTo(target.Id));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(defender, [target], ready + 2, 0)?.TargetId, Is.EqualTo($"rvr-roam-{target.Id}"));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, [target], ready + 2, 0)?.TargetId, Is.EqualTo($"rvr-roam-{target.Id}"));
         target = target with { UnderAttack = true };
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(defender, [target], ready + 3, 0)?.TargetId, Is.EqualTo(target.Id));
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, [target], ready + 3, 0)?.TargetId, Is.EqualTo(target.Id));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(defender, [target], ready + 3, 0)?.TargetId, Is.EqualTo($"rvr-roam-{target.Id}"));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, [target], ready + 3, 0)?.TargetId, Is.EqualTo($"rvr-roam-{target.Id}"));
         Assert.That(AutonomousRvrEventLayer.KeepPlan(defender.GroupId, defender.Realm, ready + 3)?.Intent,
             Is.EqualTo(AutonomousRvrEventLayer.Intent.DefendEvent));
         Assert.That(AutonomousRvrEventLayer.KeepPlan(third.GroupId, third.Realm, ready + 3)?.Intent,
-            Is.EqualTo(relic ? AutonomousRvrEventLayer.Intent.AssaultRelicKeep : AutonomousRvrEventLayer.Intent.AssaultKeep),
-            "Third faction independently attacks/captures; it never defends the current owner");
+            Is.EqualTo(AutonomousRvrEventLayer.Intent.DefendEvent),
+            "The third realm patrols the defense at 2,000 units; it never attacks the current owner");
         AutonomousRvrEventLayer.ReportAttendance(target.Id, forces[0].GroupId, eRealm.Albion, 1000, false, ready + 4);
         Assert.That(AutonomousRvrEventLayer.IsBattleForce(forces[0].GroupId, now + AutonomousRvrEventLayer.BattleLifetimeMilliseconds - 1), Is.True);
         Assert.That(AutonomousRvrEventLayer.TryConsumeRelease(forces[0].GroupId, ready + 1 + AutonomousRvrEventLayer.BattleLifetimeMilliseconds, out string reason), Is.True);
@@ -122,7 +122,8 @@ public class UT_PhysicalSiegeRally
         AddDefenders(target, 96, ready);
         var reactors = new[] { eRealm.Midgard, eRealm.Hibernia }.Select(r => forces[0] with { GroupId = target.Id + r, Realm = r }).ToArray();
         foreach (var force in reactors)
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [target with { UnderAttack = true }], ready + 1, 0)?.TargetId, Is.EqualTo(target.Id));
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [target with { UnderAttack = true }], ready + 1, 0)?.TargetId,
+                Is.EqualTo($"rvr-roam-{target.Id}"));
         string carrier = target.Id + "-carrier";
         AutonomousRvrEventLayer.TransferToRelicCarrier(target.Id, carrier, ready + 60_000);
         Assert.That(AutonomousRvrEventLayer.CarrierRemainingMilliseconds(carrier, ready + 60_000), Is.EqualTo(AutonomousRvrEventLayer.BattleLifetimeMilliseconds - (ready - now) - 60_000));
@@ -159,7 +160,9 @@ public class UT_PhysicalSiegeRally
         for (int group = 0; group < (count + 7) / 8; group++)
         {
             var force = new AutonomousRvrEventLayer.Force(target.Id + "-def-" + group, target.OwningRealm, 8, 50, 2);
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [target], now, 0)?.TargetId, Is.EqualTo(target.Id));
+            var plan = AutonomousRvrEventLayer.ChooseOrJoin(force, [target], now, 0);
+            Assert.That(plan, Is.Not.Null);
+            Assert.That(plan?.Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.DefendEvent));
             for (int member = 0; member < 8 && group * 8 + member < count; member++)
                 AutonomousRvrEventLayer.ReportAttendance(target.Id, force.GroupId, force.Realm, 2000 + group * 8 + member, true, now);
         }

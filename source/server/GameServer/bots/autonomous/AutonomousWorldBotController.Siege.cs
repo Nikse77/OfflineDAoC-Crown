@@ -80,7 +80,7 @@ namespace DOL.GS
         private bool TryRunSiegeJob(GameBot bot)
         {
             long now = GameLoop.GameLoopTime;
-            if (_rvrIntent is not (AutonomousRvrEventLayer.Intent.AssaultKeep or AutonomousRvrEventLayer.Intent.AssaultRelicKeep or AutonomousRvrEventLayer.Intent.DefendEvent))
+            if (_rvrIntent is not (AutonomousRvrEventLayer.Intent.AssaultKeep or AutonomousRvrEventLayer.Intent.AssaultRelicKeep))
             { if (_siegeJobKeep!=null) ReleaseSiegeJob(bot); return false; }
             if (_siegeSupplyItem != null)
             {

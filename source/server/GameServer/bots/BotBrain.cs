@@ -3584,27 +3584,6 @@ namespace DOL.AI.Brain
             if (Body.TargetObject is GameNPC tetheredBoss && AutonomousTetherReset.TryHandle(BotBody, tetheredBoss))
                 return;
 
-            if (Body.TargetObject is GameLiving wallTarget && AutonomousRvrDefense.HoldWall(BotBody, wallTarget))
-            {
-                if (BotRangedCombat.IsDedicatedArcher((eCharacterClass)BotBody.CharacterClass.ID) &&
-                    BotBody.Inventory.GetItem(eInventorySlot.DistanceWeapon) != null &&
-                    Body.ActiveWeaponSlot != eActiveWeaponSlot.Distance)
-                    BotBody.SwitchWeapon(eActiveWeaponSlot.Distance);
-                int defenseRange = PrefersCurrentSpellRange() ? OffensiveApproachRange(wallTarget) :
-                    Body.attackComponent.AttackRange;
-                if (!AutonomousRvrDefense.IsCommittedDefender(BotBody) && (!Body.IsWithinRadius(wallTarget, defenseRange) ||
-                    !PathfindingProvider.Instance.HasLineOfSight(Body.CurrentZone, new(Body.X, Body.Y, Body.Z),
-                        new(wallTarget.X, wallTarget.Y, wallTarget.Z), PathfindingProvider.Instance.DefaultFilters)))
-                {
-                    Body.StopAttack();
-                    Body.StopFollowing();
-                    Body.StopMovingOnPath();
-                    Body.StopMoving();
-                    CheckHeals();
-                    return;
-                }
-            }
-
             if (Body.TargetObject != null)
             {
                 if (BotBody.IsAutonomousWorldBot && Body.TargetObject is DOL.GS.Keeps.GuardLord lord &&

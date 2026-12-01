@@ -121,77 +121,7 @@ public class UT_CrauchonResponseRoutes
     }
 
     private sealed record Keep(int Id,string Name,ushort Region,Vector3 Point,eRealm Realm);
-    private sealed class PostLord : GuardLord
-    {
-        public override int X { get; set; } public override int Y { get; set; } public override int Z { get; set; }
-        public override eRealm Realm { get; set; } public override Region CurrentRegion { get; set; }
-    }
-    private sealed class PostArcher : GuardArcher
-    {
-        public override int X { get; set; } public override int Y { get; set; } public override int Z { get; set; }
-        public override eRealm Realm { get; set; } public override Region CurrentRegion { get; set; }
-    }
-    private sealed class PostCommander : GuardCommander
-    {
-        public override int X { get; set; } public override int Y { get; set; } public override int Z { get; set; }
-        public override eRealm Realm { get; set; } public override Region CurrentRegion { get; set; }
-    }
-    private sealed class PostFighter : GuardFighter
-    {
-        public override int X { get; set; } public override int Y { get; set; } public override int Z { get; set; }
-        public override eRealm Realm { get; set; } public override Region CurrentRegion { get; set; }
-    }
-    private sealed class PostDoor : GameKeepDoor
-    {
-        public override int X { get; set; } public override int Y { get; set; } public override int Z { get; set; }
-        public override Region CurrentRegion { get; set; }
-        public override bool IsAttackableDoor => true;
-        public override bool IsAlive => State == eDoorState.Closed;
-        public override eDoorState State { get; set; }
-    }
 
-    private static void VerifyDefensePosts(SQLiteConnection db, Region region, IPathfindingMgr nav, Keep data, Vector3 start, List<Vector3> gates)
-    {
-        var keep = new GameKeep { DBKeep = new DbKeep { KeepID = data.Id, Region = data.Region,
-            X = (int)data.Point.X, Y = (int)data.Point.Y, Z = (int)data.Point.Z, Realm = (byte)data.Realm, Name = data.Name } };
-        foreach(var p in gates)
-        {
-            var d=(PostDoor)RuntimeHelpers.GetUninitializedObject(typeof(PostDoor));
-            d.CurrentRegion=region; d.X=(int)p.X; d.Y=(int)p.Y; d.Z=(int)p.Z; d.State=eDoorState.Closed;
-            keep.Doors.Add(keep.Doors.Count.ToString(),d);
-        }
-        using var q = db.CreateCommand();
-        q.CommandText = "select X,Y,Z,ClassType from Mob where Region=@r and abs(X-@x)<2400 and abs(Y-@y)<2400 and (ClassType like '%GuardLord' or ClassType like '%GuardCommander' or ClassType like '%Archer' or ClassType like '%GuardFighter')";
-        q.Parameters.AddWithValue("@r",data.Region); q.Parameters.AddWithValue("@x",data.Point.X); q.Parameters.AddWithValue("@y",data.Point.Y);
-        using var rows = q.ExecuteReader();
-        while(rows.Read())
-        {
-            string type = rows.GetString(3);
-            Type guardType = type.EndsWith("GuardLord") ? typeof(PostLord) : type.EndsWith("GuardCommander") ? typeof(PostCommander) :
-                type.EndsWith("Archer") ? typeof(PostArcher) : type.EndsWith("GuardFighter") ? typeof(PostFighter) : null;
-            if (guardType == null) continue;
-            GameKeepGuard guard = (GameKeepGuard)RuntimeHelpers.GetUninitializedObject(guardType);
-            guard.CurrentRegion = region; guard.X = rows.GetInt32(0); guard.Y = rows.GetInt32(1); guard.Z = rows.GetInt32(2); guard.Realm = data.Realm;
-            keep.Guards.Add(keep.Guards.Count.ToString(),guard);
-        }
-        if (!keep.Guards.Values.OfType<GuardLord>().Any()) keep.DBKeep.SkinType = 99;
-        var bot=(SiegeBot)RuntimeHelpers.GetUninitializedObject(typeof(SiegeBot));
-        bot.CurrentRegion=region; bot.Realm=data.Realm; bot.X=(int)start.X; bot.Y=(int)start.Y; bot.Z=(int)start.Z;
-        foreach(int phase in new[]{0,1,2})
-        foreach(var cls in new ICharacterClass[]{new ClassHero(),new ClassDruid(),new ClassEldritch()})
-        {
-            if(phase==1) keep.Doors.Values.OrderByDescending(d=>Vector2.DistanceSquared(new(d.X,d.Y),new(keep.X,keep.Y))).First().State=eDoorState.Open;
-            if(phase==2) foreach(var d in keep.Doors.Values) d.State=eDoorState.Open;
-            bot.Class(cls);
-            Vector3 post=default;
-            ResolveInSlices(nav,work => AutonomousRvrRally.TryDefenderPost(bot,keep,137,work,start,out post),
-                $"DEFENDER INTERIOR {data.Name} {cls.ID} phase={phase}");
-            Assert.That(Vector3.DistanceSquared(start,post),Is.GreaterThan(80*80),"Exterior arrival must not be the interior post");
-            if(phase==2)
-                Assert.That(keep.Guards.Values.Where(g=>g is GuardLord or GuardCommander).Any(g=>Vector3.DistanceSquared(new(g.X,g.Y,g.Z),post)<160*160),
-                    Is.True,"Every class protects the lord/commander once both gates are breached");
-        }
-    }
     private static void ResolveInSlices(IPathfindingMgr nav,Func<RvrPlanningNavigation,bool> resolve,string label)
     {
         var work=new RvrPlanningNavigation(nav);
@@ -292,8 +222,6 @@ public class UT_CrauchonResponseRoutes
                     }
                 }
             }
-            foreach(var keep in keeps.Where(k=>k.Region==regionId && k.Id>=50))
-                VerifyDefensePosts(db,region,new AutonomousKeepApproachNavigation(nav,friendly[keep.Realm].ToArray()),keep,attackStarts[keep.Id],gates[keep.Id]);
             foreach(var keep in keeps.Where(k=>k.Region==regionId && k.Id>=50 && gates[k.Id].Count>1))
             {
                 var outer=gates[keep.Id].OrderByDescending(p=>Vector2.DistanceSquared(new(p.X,p.Y),new(keep.Point.X,keep.Point.Y))).First();

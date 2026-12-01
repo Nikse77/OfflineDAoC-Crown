@@ -165,7 +165,7 @@ public static class AutonomousRvrDashboard
                         "", forces, $"rvr-keep-{keep.KeepID}",
                         AutonomousRvrEventLayer.CooldownRemaining($"rvr-keep-{keep.KeepID}", GameLoop.GameLoopTime),
                         battle?.RemainingMilliseconds ?? 0,
-                        battle == null ? "" : battle.BattleStarted ? "Battle" : battle.Marching || battle.DefenseMarching ? "Marching" : "Muster",
+                        battle == null ? "" : battle.BattleStarted ? "Battle" : battle.Marching ? "Marching" : "Muster",
                         // Owner 2026-11-20: the realm that attacks, for the OWNER column of an active event.
                         battle == null ? "" : GlobalConstants.RealmToName(battle.Attacker));
                 });
@@ -240,8 +240,8 @@ public static class AutonomousRvrDashboard
     }
 
     /// <summary>Owner 2026-11-20: the numbers only, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0").
-    /// Before the battle, present is the mustered count at the realm's muster (or the count that marched, while the army
-    /// is on the road); once the battle has started it is the attendance at the target.</summary>
+    /// Before the battle, attackers show the count at their muster (or the count that marched); once the battle has started
+    /// it is attendance at the target. Defenders and the third realm are always counted at their patrol.</summary>
     private static string FormatForces(AutonomousRvrEventLayer.BattleNotice battle)
     {
         if (battle == null)
@@ -250,9 +250,7 @@ public static class AutonomousRvrDashboard
         int attackerPresent = battle.BattleStarted ? battle.PresentAttackers
             : battle.Marching ? (battle.MarchedAttackers > 0 ? battle.MarchedAttackers : battle.PresentAttackers)
             : (battle.MusteredAttackers > 0 ? battle.MusteredAttackers : battle.PresentAttackers);
-        int defenderPresent = battle.BattleStarted ? battle.PresentDefenders
-            : battle.DefenseMarching ? (battle.MarchedDefenders > 0 ? battle.MarchedDefenders : battle.PresentDefenders)
-            : (battle.MusteredDefenders > 0 ? battle.MusteredDefenders : battle.PresentDefenders);
+        int defenderPresent = battle.PresentDefenders;
         return $"{GlobalConstants.RealmToName(battle.Attacker)} {attackerPresent}/{battle.Attackers} · " +
                $"{GlobalConstants.RealmToName(battle.Defender)} {defenderPresent}/{battle.Defenders} · " +
                $"{GlobalConstants.RealmToName(thirdRealm)} {battle.PresentThirdRealm}/{battle.ThirdRealm}";

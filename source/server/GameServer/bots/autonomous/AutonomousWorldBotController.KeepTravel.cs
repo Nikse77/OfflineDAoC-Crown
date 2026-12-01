@@ -141,7 +141,7 @@ public sealed partial class AutonomousWorldBotController
         }
         // Retain the existing attacker's optional real stable journey. The
         // horse still owns movement exclusively; replan from its real arrival.
-        if (_keepTravelIndex == 0 && _rvrIntent != AutonomousRvrEventLayer.Intent.DefendEvent &&
+        if (_keepTravelIndex == 0 &&
             IsInFrontier(bot) && Vector2.Distance(new(current.X,current.Y),
                 new(_keepTravelPoints[^1].X,_keepTravelPoints[^1].Y)) > 650 &&
             TryBeginFasterStableRoute(bot,_keepTravelPoints[^1],destination.ZoneName))

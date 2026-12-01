@@ -42,7 +42,7 @@ namespace DOL.GS.Tests
 
             Assert.That(plan, Is.Not.Null);
             Assert.That(plan.Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.DefendEvent));
-            Assert.That(plan.TargetId, Is.EqualTo("keep-midgard"));
+            Assert.That(plan.TargetId, Is.EqualTo("rvr-roam-keep-midgard"));
             // The defense interrupted the patrol: the lock is released, and a fresh patrol starts when the defense is over.
             Assert.That(AutonomousRvrPatrolLock.Expired(defenders.GroupId, tick), Is.False, "released, not expired");
             Assert.That(AutonomousRvrPatrolLock.Holds(defenders.GroupId, tick + 120 * 60_000L), Is.True,

@@ -119,7 +119,7 @@ public sealed class UT_RvrExpansion
 
         Assert.Multiple(() =>
         {
-            Assert.That(later?.TargetId, Is.EqualTo(id));
+            Assert.That(later?.TargetId, Is.EqualTo($"rvr-roam-{id}"));
             Assert.That(AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, opened), Is.Null);
             Assert.That(AutonomousRvrEventLayer.IsBattleForce(attacker.GroupId, opened), Is.True);
             Assert.That(AutonomousRvrEventLayer.Snapshot().Any(battle => battle.TargetId == id), Is.True);

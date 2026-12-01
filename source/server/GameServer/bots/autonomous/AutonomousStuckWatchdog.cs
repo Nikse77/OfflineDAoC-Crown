@@ -449,8 +449,8 @@ public static class AutonomousStuckWatchdog
     public const int HoldingLeaderRadius = 400;
 
     /// <summary>
-    /// A leader's activity that is a deliberate stand: "Defending keep" (its verified interior post), "Defending &lt;keep&gt;" (the realm's
-    /// central keep post) and "Siege &lt;state&gt;: ..." (it works a siege weapon). Anything else, a fight included, is not one.
+    /// A leader's activity that is a deliberate stand: "Defending keep" / "Defending &lt;keep&gt;" (a defense patrol at the keep)
+    /// and "Siege &lt;state&gt;: ..." (it works a siege weapon). Anything else, a fight included, is not one.
     /// </summary>
     public static bool IsHoldingActivity(string activity) =>
         activity != null && (activity.StartsWith("Defending ", StringComparison.Ordinal) ||

@@ -99,6 +99,20 @@ public class UT_RvrRoamStandoff
     }
 
     [Test]
+    public void ThirdRealmPatrolAnchorIs2000BeyondTheFrontGateOnTheCentreGateLine()
+    {
+        Vector3 center = new(432591, 403576, 5000);
+        Vector3 gate = new(431150, 403878, 4952);
+        Assert.That(AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, gate, out Vector3 anchor,
+            AutonomousRvrApproach.ThirdRealmGateStandoff), Is.True);
+        Assert.That(Vector2.Distance(new(anchor.X, anchor.Y), new(gate.X, gate.Y)), Is.EqualTo(2000).Within(1),
+            "the third-realm anchor is 2,000 units outside the gate");
+        Vector2 fromGate = new(anchor.X - gate.X, anchor.Y - gate.Y);
+        Vector2 centreToGate = new(gate.X - center.X, gate.Y - center.Y);
+        Assert.That(Vector2.Dot(fromGate, centreToGate), Is.GreaterThan(0), "outside the gate, never inside the keep");
+    }
+
+    [Test]
     public void KeepWithoutAttackableGateHasNoFrontGate()
     {
         var keep = new GameKeep { DBKeep = new DbKeep { KeepID = 999, Region = 200 } };

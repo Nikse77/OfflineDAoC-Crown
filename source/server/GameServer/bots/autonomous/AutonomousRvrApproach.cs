@@ -23,9 +23,10 @@ public static class AutonomousRvrApproach
     // its own gate. The keep database centre is often the inner keep, inside
     // the courtyard, so the 800/1,200 rings above must never be used for a
     // roam objective.
-    private const float EnemyGateStandoff = 1_500f;
-    private const float OwnGateStandoff = 400f;
-    private static readonly ConditionalWeakTable<Region, Dictionary<(int KeepId, bool Own), (long Stamp, Vector3 Point)>> RoamPosts = new();
+    public const float EnemyGateStandoff = 1_500f;
+    public const float OwnGateStandoff = 400f;
+    public const float ThirdRealmGateStandoff = 2_000f;
+    private static readonly ConditionalWeakTable<Region, Dictionary<(int KeepId, bool Own, int Distance), (long Stamp, Vector3 Point)>> RoamPosts = new();
 
     public static bool TryGateApproach(IPathfindingMgr nav, Region region, eRealm realm,
         Vector3 actor, Vector3 center, IEnumerable<Vector3> closedGates, out Vector3 approach, int lateral = 0)
@@ -69,7 +70,11 @@ public static class AutonomousRvrApproach
     /// caller then does not offer the anchor at all.
     /// </summary>
     public static bool TryRoamStandoff(AbstractGameKeep keep, out Vector3 anchor) =>
-        TryRoamPost(keep, false, out anchor);
+        TryRoamStandoff(keep, EnemyGateStandoff, out anchor);
+
+    /// <summary>A third realm's patrol anchor: the given distance beyond the outermost attackable gate, on the centre->gate line.</summary>
+    public static bool TryRoamStandoff(AbstractGameKeep keep, float distance, out Vector3 anchor) =>
+        TryRoamPost(keep, false, distance, out anchor);
 
     /// <summary>
     /// An own-realm keep's patrol anchor: 400 units outside its outermost
@@ -77,16 +82,16 @@ public static class AutonomousRvrApproach
     /// front of its own gate. Returns false when that point is not walkable.
     /// </summary>
     public static bool TryOwnRoamPost(AbstractGameKeep keep, out Vector3 anchor) =>
-        TryRoamPost(keep, true, out anchor);
+        TryRoamPost(keep, true, OwnGateStandoff, out anchor);
 
-    private static bool TryRoamPost(AbstractGameKeep keep, bool ownRealm, out Vector3 anchor)
+    private static bool TryRoamPost(AbstractGameKeep keep, bool ownRealm, float distance, out Vector3 anchor)
     {
         anchor = default;
         Region region = keep?.CurrentRegion;
         if (region == null) return false;
         long stamp = StandoffStamp(keep);
         var cache = RoamPosts.GetOrCreateValue(region);
-        var key = (keep.KeepID, ownRealm);
+        var key = (keep.KeepID, ownRealm, (int)Math.Round(distance));
         lock (cache)
         {
             if (cache.TryGetValue(key, out var known) && known.Stamp == stamp)
@@ -95,7 +100,7 @@ public static class AutonomousRvrApproach
                 return true;
             }
         }
-        if (!ComputeRoamPost(region, keep, ownRealm, out anchor)) return false;
+        if (!ComputeRoamPost(region, keep, distance, out anchor)) return false;
         lock (cache) cache[key] = (stamp, anchor);
         return true;
     }
@@ -108,11 +113,10 @@ public static class AutonomousRvrApproach
         return stamp;
     }
 
-    private static bool ComputeRoamPost(Region region, AbstractGameKeep keep, bool ownRealm, out Vector3 anchor)
+    private static bool ComputeRoamPost(Region region, AbstractGameKeep keep, float distance, out Vector3 anchor)
     {
         anchor = default;
         if (!TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center)) return false;
-        float distance = ownRealm ? OwnGateStandoff : EnemyGateStandoff;
         if (!TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out Vector3 raw, distance))
             return false;
         IPathfindingMgr nav = PathfindingProvider.Instance;
@@ -143,7 +147,7 @@ public static class AutonomousRvrApproach
         return true;
     }
 
-    private static bool TryFrontGate(AbstractGameKeep keep, out GameKeepDoor gate, out Vector3 center)
+    public static bool TryFrontGate(AbstractGameKeep keep, out GameKeepDoor gate, out Vector3 center)
     {
         gate = null;
         center = default;

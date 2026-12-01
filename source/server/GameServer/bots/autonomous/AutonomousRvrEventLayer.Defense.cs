@@ -305,6 +305,11 @@ namespace DOL.GS
                         if (previous != null && (!previous.DefenseReaction || !active.DefenseReaction ||
                             !CanRedirectDefense(previous.DefenderRealm, active.DefenderRealm,
                                 previous.PlayerAccount, active.PlayerAccount, previous.LastPressureTick, active.LastPressureTick))) continue;
+                        // Owner 2026-12-01: the third realm is a patrol too, but it still joins only when it intervenes,
+                        // after the five-minute delay. Before this, every event received its third-realm groups.
+                        bool thirdRealm = force.Realm != active.AttackerRealm && force.Realm != active.DefenderRealm;
+                        if (thirdRealm && (!active.ThirdRealmIntervenes || !active.BattleStarted ||
+                            now - active.BattleStartedTick < RealmEventPolicy.ThirdRealmDelayMilliseconds)) continue;
                         int cap = active.DefenseReaction ? ResponseCap(force.Realm == active.DefenderRealm, active.DefenseScale) : SiegeRealmCap(active, force.Realm);
                         if (!TryJoin(Participants(active, force.Realm), force, cap)) continue;
                         if (previous != null)
@@ -315,9 +320,6 @@ namespace DOL.GS
                         }
                         foreach (GameBot bot in candidate.Members)
                             bot.TempProperties.SetProperty("RvrEventForce", force.GroupId);
-                        // The keep's own realm gathers first and marches in as one wave (allies and third realm do not).
-                        if (active.DefenseReaction && force.Realm == active.DefenderRealm && !active.DefenseMustering && !active.DefenseMarching)
-                            BeginDefenseMuster(active, now, PlayerDefenseMusterMilliseconds);
                     }
                     int assigned = active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum();
                     if (assigned != before)

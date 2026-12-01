@@ -2394,6 +2394,11 @@ namespace DOL.GS
                 _rvrApproachDestination = null;
                 _rvrSharedEvent = false;
                 _nextRvrPlanReview = 0;
+                if (_rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent)
+                {
+                    _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+                    bot.TempProperties.SetProperty("RvrWarbandIntent", (int)_rvrIntent);
+                }
             }
 
             // RvR has no PvE puller. Every cohesive member can acquire a local
@@ -2496,15 +2501,6 @@ namespace DOL.GS
             // warband together around that leader.
             if (!battleActive && dynamicWarband && _groupDirective.Leader != bot && !GameRelic.IsPlayerCarryingRelic(bot))
             {
-                int defendingId = _groupDirective.Leader?.TempProperties.GetProperty<int>("RvrDefendingKeep", -1) ?? -1;
-                AbstractGameKeep wallKeep = defendingId >= 0
-                    ? GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID).FirstOrDefault(keep =>
-                        keep.KeepID == defendingId && keep.Realm == bot.Realm &&
-                        bot.GetDistanceTo(new Point3D(keep.X, keep.Y, keep.Z)) <= 2500) : null;
-                if (wallKeep != null)
-                {
-                    return HoldDefensiveKeepPost(bot, wallKeep);
-                }
                 // The member always goes through the helper; it follows the leader also during the initial rendezvous.
                 return TryRvrGroupTravel(bot, _rvrDestination);
             }
@@ -2739,16 +2735,6 @@ namespace DOL.GS
                 return FollowDynamicGroupLeader(bot, _groupDirective);
 
             Vector3 destination = new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
-            Zone keepZone = bot.CurrentRegion?.GetZone(_rvrDestination.X, _rvrDestination.Y);
-            AbstractGameKeep defendedKeep = _rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent
-                ? GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID).FirstOrDefault(keep =>
-                    $"rvr-keep-{keep.KeepID}" == _rvrDestination.Id && keep.Realm == bot.Realm) : null;
-            if (defendedKeep != null)
-            {
-                if (Vector2.DistanceSquared(new(bot.X,bot.Y),new(defendedKeep.X,defendedKeep.Y))>3500*3500)
-                    return TravelToDefensivePost(bot,defendedKeep,new(defendedKeep.X,defendedKeep.Y,defendedKeep.Z));
-                return HoldDefensiveKeepPost(bot, defendedKeep);
-            }
             if (IsKeepOrKeepPatrolDestination(_rvrDestination))
             {
                 if (FollowKeepTravel(bot, _rvrDestination)) return true;
@@ -2781,7 +2767,10 @@ namespace DOL.GS
                 return true;
             }
             PatrolRvr(bot);
-            if (GameLoop.GameLoopTime - _campStartedTick > 90_000)
+            // A defense or third-realm patrol stays at its keep until the event ends; only free patrols refresh.
+            bool defensePatrol = _rvrSharedEvent && _rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent &&
+                _rvrDestination != null && _rvrDestination.Id.StartsWith("rvr-roam-", StringComparison.Ordinal);
+            if (!defensePatrol && GameLoop.GameLoopTime - _campStartedTick > 90_000)
             {
                 _rvrDestination = null;
                 _rvrApproachDestination = null;
@@ -3524,9 +3513,6 @@ namespace DOL.GS
             _rvrSharedEvent = plan?.IsSharedEvent == true;
             _rvrIntent = plan?.Intent ?? AutonomousRvrEventLayer.Intent.Roam;
             bot.TempProperties.SetProperty("RvrWarbandIntent", (int)_rvrIntent);
-            bot.TempProperties.SetProperty("RvrDefendingKeep",
-                _rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent && plan.TargetId.StartsWith("rvr-keep-") &&
-                int.TryParse(plan.TargetId.Substring(9), out int defendingKeep) ? defendingKeep : -1);
             CampDestination chosen = choices.FirstOrDefault(destination => destination.Id == plan?.TargetId) ??
                 (plan == null ? null : new CampDestination(plan.TargetId, plan.Name, plan.Name,
                     plan.RegionId, plan.X, plan.Y, plan.Z, 1, false, true));

@@ -150,9 +150,9 @@ public sealed partial class AutonomousWorldBotController
 
     private bool HandleSiegeMuster(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
-        AutonomousRvrStaging.BorderKeep home;
-        if (bot.Realm == order.Attacker ? !AutonomousRvrStaging.TryGetSiegeMuster(bot.Realm, _rvrDestination.RegionId, out home)
-                : !TryGetDefenseMuster(bot, order.TargetId, out home)) return false;
+        if (bot.Realm != order.Attacker) return false;
+        if (!AutonomousRvrStaging.TryGetSiegeMuster(bot.Realm, _rvrDestination.RegionId, out AutonomousRvrStaging.BorderKeep home))
+            return false;
         var members = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().OrderBy(member => member.DatabaseID).ToArray() ?? [bot];
         int memberIndex = Array.IndexOf(members, bot);
         if (memberIndex < 0 || memberIndex >= order.Slots.Length) return true;
@@ -292,47 +292,17 @@ public sealed partial class AutonomousWorldBotController
         return true;
     }
 
-    /// <summary>
-    /// The defense rally gathers at the friendly keep or tower nearest the attacked keep (at least 3,000 units
-    /// away, same region), else the realm's border keep, then marches in together.
-    /// </summary>
-    private bool TryGetDefenseMuster(GameBot bot, string targetId, out AutonomousRvrStaging.BorderKeep muster)
-    {
-        muster = default;
-        var keeps = GameServer.KeepManager.GetKeepsOfRegion(_rvrDestination.RegionId);
-        var target = keeps.FirstOrDefault(keep => $"rvr-keep-{keep.KeepID}" == targetId);
-        if (target == null) return false;
-        var friendly = keeps.Where(keep => keep != target && keep.Realm == bot.Realm &&
-                Vector2.DistanceSquared(new(keep.X, keep.Y), new(target.X, target.Y)) >= 3_000f * 3_000f)
-            .OrderBy(keep => Vector2.DistanceSquared(new(keep.X, keep.Y), new(target.X, target.Y))).FirstOrDefault();
-        if (friendly != null)
-        {
-            muster = new(friendly.Region, new(friendly.X, friendly.Y, friendly.Z), friendly.Name);
-            return true;
-        }
-        return AutonomousRvrStaging.TryGetBorderKeepNear(bot.Realm, target.Region, new(target.X, target.Y), out muster);
-    }
-
     private bool HandleSiegeRally(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
+        // Only an attacking army receives a rally order; defenders and the third realm are patrol plans now.
+        if (bot.Realm != order.Attacker) return true;
         // The muster is the realm's portal outpost inside the target's frontier, so roamers already
         // there gather with the army too (see AutonomousRvrStaging.TryGetSiegeMuster).
-        // Attackers muster at their portal outpost; defenders gather as one quick rally at a nearby friendly keep.
         if (order.HomeMuster && HandleSiegeMuster(bot, forceId, order)) return true;
         var keep = GameServer.KeepManager.GetKeepsOfRegion(_rvrDestination.RegionId)
             .FirstOrDefault(candidate => $"rvr-keep-{candidate.KeepID}" == order.TargetId);
         if (keep == null) return true;
-        if (bot.Realm == order.Attacker && TryMarchWithArmy(bot, keep, order.TargetId)) return true;
-        // Owner 2026-11-26: while a defending or third-realm party is still meeting up (a new objective, a frontier change, a
-        // replacement leader), its members follow the leader; they never plan the keep route alone.
-        if (bot.Realm != order.Attacker && _groupDirective?.IsDynamic == true &&
-            _groupDirective.Leader is { IsAlive: true } assemblingLeader && assemblingLeader != bot &&
-            (AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot)))
-            return FollowDynamicGroupLeader(bot, _groupDirective);
-        // Owner 2026-11-25: defense and the third realm have no march leader; their group leader is the head. The keep approach
-        // passes through the single group-travel helper, which holds the leader and makes the members follow.
-        if (bot.Realm != order.Attacker && _rvrDestination != null &&
-            TryRvrKeepGroupTravel(bot, _rvrDestination, AutonomousRvrRally.CampRadius + 2500)) return true;
+        if (TryMarchWithArmy(bot, keep, order.TargetId)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
         if (bot.CurrentRegionID == keep.Region &&
@@ -416,24 +386,15 @@ public sealed partial class AutonomousWorldBotController
         {
             AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Objective);
             SetRvrStatus(bot, "Holding siege rally", keep.Name,
-                $"{(bot.Realm == order.Defender ? "Holding an interior defensive post" : "Holding the realm's separated defensive camp")}; " +
-                $"attackers advance when their recruited force is ready after at least three minutes; no enemy attendance requirement; " +
-                $"preparation deadline in {Math.Max(0, (int)Math.Ceiling(TimeSpan.FromMilliseconds(order.RemainingMilliseconds).TotalMinutes))}m " +
+                $"Holding the realm's separated defensive camp; attackers advance when their recruited force is ready after at least three minutes; " +
+                $"no enemy attendance requirement; preparation deadline in {Math.Max(0, (int)Math.Ceiling(TimeSpan.FromMilliseconds(order.RemainingMilliseconds).TotalMinutes))}m " +
                 $"({(keep.IsRelic ? 192 : 128)} cap per realm; actual fighting can start the battle earlier)");
             return true;
         }
 
         var destination = _rvrDestination with { X = (int)post.X, Y = (int)post.Y, Z = (int)post.Z };
-        // Owner 2026-11-26: a defending or third-realm follower still meeting up, or still behind its leader, follows it; the
-        // final post is the only point where the party spreads out.
-        if (bot.Realm != order.Attacker && _groupDirective?.IsDynamic == true &&
-            _groupDirective.Leader is { IsAlive: true } postLeader && postLeader != bot &&
-            (AutonomousBotGroupCoordinator.IsAssembling(bot) || bot.GetDistanceTo(postLeader) > AutonomousGroupPace.CompactTrailRadius))
-            return FollowDynamicGroupLeader(bot, _groupDirective);
         if (bot.CurrentRegionID != keep.Region)
             TravelRvrObjective(bot, destination);
-        else if (bot.Realm == order.Defender)
-            TravelToDefensivePost(bot, keep, post);
         else
         {
             // Keep the outbound warband around its leader until close to the
@@ -444,8 +405,7 @@ public sealed partial class AutonomousWorldBotController
             else IssueVariedRvrPath(bot, post);
         }
         SetRvrStatus(bot, "Traveling to siege rally", keep.Name,
-            bot.Realm == order.Defender ? "Entering the friendly keep to take a defensive post" :
-                "Joining this realm's separate rally camp outside the keep");
+            "Joining this realm's separate rally camp outside the keep");
         return true;
     }
 
@@ -1086,40 +1046,4 @@ public sealed partial class AutonomousWorldBotController
 
     /// <summary>Distance between the march leader and the formation centre of each other group of the army.</summary>
     public const int ArmyGroupSpacing = 450;
-
-    private bool TravelToDefensivePost(GameBot bot, AbstractGameKeep keep, Vector3 post)
-    {
-        var nav = PathfindingProvider.Instance;
-        // Do not route across a whole frontier to an interior wall component.
-        // Reach the connected exterior first, then use the native friendly door.
-        if (Vector2.DistanceSquared(new(bot.X, bot.Y), new(keep.X, keep.Y)) > 3500 * 3500)
-        {
-            FollowKeepTravel(bot, _rvrDestination with { X = keep.X, Y = keep.Y, Z = keep.Z });
-            return true;
-        }
-        Zone zone = bot.CurrentRegion.GetZone((int)post.X, (int)post.Y);
-        if (bot.CurrentZone == zone && AutonomousZoneItinerary.HasCompleteCorridor(nav, zone,
-                new(bot.X, bot.Y, bot.Z), post))
-            return IssuePath(bot, post);
-        // Closed friendly doors split mesh components. Walk to the actual
-        // doorway and use the native door operation, never a wall shortcut.
-        foreach (var door in keep.Doors.Values.OrderBy(bot.GetDistanceTo))
-        {
-            if (door.Realm != bot.Realm || Math.Abs(door.Z - bot.Z) > 500) continue;
-            if (bot.IsWithinRadius(door, WorldMgr.INTERACT_DISTANCE))
-            {
-                if (AutonomousRvrTravel.TraverseFriendlyDoor(bot, post)) return true;
-                continue;
-            }
-            if (door.CurrentZone == bot.CurrentZone && AutonomousZoneItinerary.HasCompleteCorridor(nav, bot.CurrentZone,
-                    new(bot.X, bot.Y, bot.Z), new(door.X, door.Y, door.Z)))
-                return IssuePath(bot, new(door.X, door.Y, door.Z));
-        }
-        // A local floor is not proof of a usable interior route. Hold outside
-        // and retry instead of issuing a known-disconnected wall/rampart goal.
-        _rvrApproachDestination=null;
-        bot.StopMovingOnPath();bot.StopMoving();
-        SetRvrStatus(bot,"Defending outside keep",keep.Name,"No usable interior corridor yet; watching for enemies outside the gate");
-        return true;
-    }
 }

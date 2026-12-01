@@ -56,8 +56,6 @@ public static class AutonomousRvrRally
         int memberIndex, out Vector3 point)
     {
         int slot = order.Slots[memberIndex];
-        if (bot.Realm == order.Defender)
-            return TryDefenderPost(bot, keep, slot, out point);
         point = default;
         var nav = PathfindingProvider.Instance;
         Vector3 center = new(keep.X, keep.Y, keep.Z);
@@ -175,73 +173,5 @@ public static class AutonomousRvrRally
     }
 
     public static int OrientationFor(int pair, bool primary) => primary ? pair & 7 : (pair >> 3) & 7;
-
-    public static bool TryDefenderPost(GameBot bot, AbstractGameKeep keep, int slot, out Vector3 point)
-        => TryDefenderPost(bot, keep, slot, PathfindingProvider.Instance, null, out point);
-
-    public static bool TryDefenderPost(GameBot bot, AbstractGameKeep keep, int slot, IPathfindingMgr nav,
-        Vector3? routeStart, out Vector3 point)
-    {
-        point = default;
-        GameKeepGuard lord = keep.Guards.Values.OfType<GuardLord>().FirstOrDefault();
-        // Classic relic keeps have commanders and a shrine, not a keep lord.
-        lord ??= keep.IsRelic ? keep.Guards.Values.OfType<GuardCommander>()
-            .OrderBy(guard=>Vector2.DistanceSquared(new(guard.X,guard.Y),new(keep.X,keep.Y))).FirstOrDefault() : null;
-        if (lord == null || !nav.IsAvailable) return false;
-        bool protectObjective = routeStart.HasValue && AutonomousRvrDefense.ObjectiveExposed(keep);
-        bool ranged = AutonomousRvrDefense.IsRangedDefender(bot);
-        bool support = bot.CharacterClass != null &&
-            (BotPartyRoles.For((eCharacterClass)bot.CharacterClass.ID) == BotPartyRole.Support ||
-             (eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Shaman);
-        int gateHeight = keep.Doors.Values.Where(door => door.IsAttackableDoor).Select(door => door.Z).DefaultIfEmpty(keep.Z).Min();
-        var entry = keep.Doors.Values.Where(door => door.IsAttackableDoor).OrderByDescending(door => door.GetDistanceTo(lord)).FirstOrDefault();
-        int insideRadius = entry == null ? 1800 : entry.GetDistanceTo(lord);
-        var guards = keep.Guards.Values.Where(guard => guard.Realm == bot.Realm &&
-            guard.GetDistanceTo(lord) < 2400 && (protectObjective ? guard == lord : ranged ? guard is GuardArcher && guard.Z > gateHeight + 100 :
-                support ? guard == lord : guard == lord ||
-                    guard is GuardFighter or GuardFighterRK && guard.GetDistanceTo(lord) < insideRadius - 100))
-            .OrderBy(guard => !ranged && !support && entry != null ? guard.GetDistanceTo(entry) : 0)
-            .ThenBy(guard => guard.ObjectID).ToArray();
-        if (guards.Length == 0) return false;
-        // Use the authored wall-archer floors for ranged defenders. Other
-        // defenders spread through the interior around the lord; no doorway
-        // fallback can be mistaken for being inside and ready.
-        for (int attempt = 0; attempt < guards.Length; attempt++)
-        {
-            var guard = guards[(slot + attempt) % guards.Length];
-            int local = slot / guards.Length;
-            for (int turn = 0; turn < 8; turn++)
-            {
-                // Slots are global across the realm, not a count of healers
-                // at this anchor. A late support slot must not spiral 1,500
-                // units away from the lord's small floor and become invalid.
-                double angle = (local % 8 + turn) * Math.PI / 4 + local / 24 * 0.137;
-                int radius = 48 + local / 8 % 3 * 24;
-                Vector3 raw = new(guard.X + (float)Math.Cos(angle) * radius,
-                    guard.Y + (float)Math.Sin(angle) * radius, guard.Z);
-                if (!nav.HasNavmesh(guard.CurrentZone)) continue;
-                Vector3? floor = nav.GetClosestPoint(guard.CurrentZone, raw, 24, 24, 64, nav.DefaultFilters);
-                // For active defenders the real actor-to-post route is the
-                // proof. Some authored guard coordinates sit just outside the
-                // mesh despite their adjacent floor being fully reachable.
-                if (!floor.HasValue || Math.Abs(floor.Value.Z - guard.Z) > 64 ||
-                    !(routeStart.HasValue ? HasRoute(bot.CurrentRegion, nav, bot.Realm, routeStart.Value, floor.Value) :
-                        AutonomousZoneItinerary.HasCompleteCorridor(nav, guard.CurrentZone,
-                            new(guard.X, guard.Y, guard.Z), floor.Value))) continue;
-                point = floor.Value;
-                return true;
-            }
-            Vector3 anchor = new(guard.X,guard.Y,guard.Z);
-            Vector3? anchorFloor = nav.GetClosestPoint(guard.CurrentZone,anchor,24,24,64,nav.DefaultFilters);
-            if(anchorFloor.HasValue && Math.Abs(anchorFloor.Value.Z-guard.Z)<=64 &&
-                (routeStart.HasValue ? HasRoute(bot.CurrentRegion,nav,bot.Realm,routeStart.Value,anchorFloor.Value) :
-                    AutonomousZoneItinerary.HasCompleteCorridor(nav,guard.CurrentZone,anchor,anchorFloor.Value)))
-            {
-                point=anchorFloor.Value;
-                return true;
-            }
-        }
-        return false;
-    }
 
 }

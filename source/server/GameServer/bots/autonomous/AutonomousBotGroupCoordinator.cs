@@ -4280,9 +4280,6 @@ public static partial class AutonomousBotGroupCoordinator
             int intent = lost.TempProperties.GetProperty<int>("RvrWarbandIntent", -1);
             if (intent >= 0)
                 successor.TempProperties.SetProperty("RvrWarbandIntent", intent);
-            int defended = lost.TempProperties.GetProperty<int>("RvrDefendingKeep", -1);
-            if (defended >= 0)
-                successor.TempProperties.SetProperty("RvrDefendingKeep", defended);
         }
         session.Leader = successor;
         if (session.Group != null && session.Group.LivingLeader != successor)
@@ -4319,9 +4316,6 @@ public static partial class AutonomousBotGroupCoordinator
                 int intent = previous.TempProperties.GetProperty<int>("RvrWarbandIntent", -1);
                 if (intent >= 0)
                     carrier.TempProperties.SetProperty("RvrWarbandIntent", intent);
-                int defended = previous.TempProperties.GetProperty<int>("RvrDefendingKeep", -1);
-                if (defended >= 0)
-                    carrier.TempProperties.SetProperty("RvrDefendingKeep", defended);
             }
             session.Leader = carrier;
         }
@@ -4380,9 +4374,6 @@ public static partial class AutonomousBotGroupCoordinator
                 int intent = session.Leader.TempProperties.GetProperty<int>("RvrWarbandIntent", -1);
                 if (intent >= 0)
                     replacement.TempProperties.SetProperty("RvrWarbandIntent", intent);
-                int defended = session.Leader.TempProperties.GetProperty<int>("RvrDefendingKeep", -1);
-                if (defended >= 0)
-                    replacement.TempProperties.SetProperty("RvrDefendingKeep", defended);
             }
             session.Leader = replacement;
         }

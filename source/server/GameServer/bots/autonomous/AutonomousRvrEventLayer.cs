@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Threading;
 using DOL.AI.Brain;
+using DOL.GS.Keeps;
 
 namespace DOL.GS;
 
@@ -84,18 +85,12 @@ public static partial class AutonomousRvrEventLayer
         /// automatic siege by the same realm that has not begun fighting yet.</summary>
         public bool Forced;
         public bool ThirdRealmIntervenes = Random.Shared.NextDouble() < RealmEventPolicy.ThirdRealmChance;
-        public bool DefenseMustering, DefenseMarching;
-        public long DefenseMusterDeadlineTick, DefenseMusterStartTick;
         /// <summary>The losing realm's one counterattack after a player took its keep (StartRetake).</summary>
         public bool Retake;
         public int RetakeCap;
-        public bool DefenseMusterExtended;
-        public readonly Dictionary<long, (string Force, long Tick, GameBot Bot)> DefenseMustered = new();
         public long BattleStartedTick;
         /// <summary>Attackers gathered when the army marched (sizes the defense, DefenderCapFor).</summary>
         public int MarchedAttackers;
-        /// <summary>Defenders gathered when the defense marched.</summary>
-        public int MarchedDefenders;
         /// <summary>Last time any attacker was present at the target after the battle began (RepelMilliseconds).</summary>
         public long AttackersLastSeenTick;
         public bool DefenseReaction;
@@ -181,8 +176,6 @@ public static partial class AutonomousRvrEventLayer
                 active.Present.Remove(id);
             foreach (long id in active.Mustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
                 active.Mustered.Remove(id);
-            foreach (long id in active.DefenseMustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
-                active.DefenseMustered.Remove(id);
             // Owner 2026-11-22: a force removed here is no longer in the event, so EndEvent will not
             // release it when the keep falls. Queue its release now; otherwise the group keeps the
             // "Siege in progress" phase with an open regroup and holds forever.
@@ -334,20 +327,27 @@ public static partial class AutonomousRvrEventLayer
                 AutonomousRvrPatrolLock.ChoiceMade(force.GroupId, nowTick, sharedEvent: true);
             if (force != null)
             {
+                // Owner 2026-12-01: defense and the third realm are patrol plans (rvr-roam-), but they remain
+                // participants of the event. Do not wipe that reservation just because the plan names the patrol anchor.
+                bool defensePatrol = plan is { IsSharedEvent: true, Intent: Intent.DefendEvent } &&
+                    plan.TargetId.StartsWith("rvr-roam-", StringComparison.Ordinal);
                 if (plan?.IsSharedEvent == true && force.MemberIds != null && Events.TryGetValue(plan.TargetId, out var joined))
                     foreach (long id in force.MemberIds)
                         joined.Travel.TryAdd(id, (force.GroupId, nowTick, double.PositiveInfinity, default, 0));
                 // A warband occupies exactly one event reservation, including
                 // when switching from the siege to a moving relic carrier.
-                foreach (ActiveEvent active in Events.Values.Where(active => active.TargetId != plan?.TargetId || plan?.IsSharedEvent != true))
+                if (!defensePatrol)
                 {
-                    active.Attackers.Remove(force.GroupId);
-                    active.Defenders.Remove(force.GroupId);
-                    active.ThirdRealm.Remove(force.GroupId);
-                    active.Slots.Remove(force.GroupId);
+                    foreach (ActiveEvent active in Events.Values.Where(active => active.TargetId != plan?.TargetId || plan?.IsSharedEvent != true))
+                    {
+                        active.Attackers.Remove(force.GroupId);
+                        active.Defenders.Remove(force.GroupId);
+                        active.ThirdRealm.Remove(force.GroupId);
+                        active.Slots.Remove(force.GroupId);
+                    }
+                    foreach (var entry in CarrierEvents.Where(entry => entry.Key != plan?.TargetId || plan?.IsSharedEvent != true))
+                        foreach (var realm in entry.Value.Participants.Values) realm.Remove(force.GroupId);
                 }
-                foreach (var entry in CarrierEvents.Where(entry => entry.Key != plan?.TargetId || plan?.IsSharedEvent != true))
-                    foreach (var realm in entry.Value.Participants.Values) realm.Remove(force.GroupId);
             }
             return plan;
         }
@@ -370,9 +370,8 @@ public static partial class AutonomousRvrEventLayer
             !ShouldJoinActiveEvent(force, active.Defenders.Values.Sum(), Capacity(active), active.RelicKeep, true, roll))
             return null;
         if (!TryJoin(active.Defenders, force, DefenderCapFor(active))) return null;
-        if (SiegeScheduling && !active.DefenseMustering) BeginDefenseMuster(active, nowTick);
-        return ToPlan(Intent.DefendEvent, target, true,
-            "Choosing to converge to defend the live opposing-realm assault; participation is capped.");
+        return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+            "Defending as a patrol around the keep; participation is capped.");
     }
 
     /// <summary>
@@ -552,13 +551,12 @@ public static partial class AutonomousRvrEventLayer
                     if (defense != null) return defense;
                     continue;
                 }
-                // The third realm contests the same event under its own cap;
-                // it must never overwrite the first attacker's registration.
+                // The third realm patrols the same defense at 2,000 units from the gate; it never enters the keep.
                 if (force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) && (!active.BattleStarted || active.ThirdRealm.ContainsKey(force.GroupId) ||
                     ShouldJoinActiveEvent(force, active.ThirdRealm.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
                     TryJoin(active.ThirdRealm, force, SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active)))
-                    return ToPlan(active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep,
-                        target, true, "Third-realm force contesting the siege under its own participation cap.");
+                    return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                        "Third-realm patrol moving to the besieged keep under its own participation cap.");
             }
             return null;
             }
@@ -672,6 +670,36 @@ public static partial class AutonomousRvrEventLayer
 
     private static Plan ToPlan(Intent Intent, LiveObjective target, bool shared, string reason) =>
         new(Intent, target.Id, target.Name, target.RegionId, target.X, target.Y, target.Z, shared, reason);
+
+    /// <summary>
+    /// Owner 2026-12-01: defense and the third realm are patrols at the keep, not fixed posts. The plan keeps the
+    /// DefendEvent marker (teleporter priority and announcements) but points at the existing rvr-roam- anchor: 400
+    /// units outside an own gate and 2,000 outside for the third realm.
+    /// </summary>
+    private static LiveObjective DefensePatrolTarget(LiveObjective target, eRealm realm)
+    {
+        int keepId = KeepIdFromObjective(target.Id);
+        AbstractGameKeep keep = keepId > 0
+            ? GameServer.KeepManager?.GetKeepsOfRegion(target.RegionId)?.FirstOrDefault(candidate => candidate.KeepID == keepId)
+            : null;
+        Vector3 post = new(target.X, target.Y, target.Z);
+        if (keep != null)
+        {
+            bool own = realm == keep.Realm;
+            bool found = own
+                ? AutonomousRvrApproach.TryOwnRoamPost(keep, out post)
+                : AutonomousRvrApproach.TryRoamStandoff(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
+            if (!found && AutonomousRvrApproach.TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center))
+                AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out post,
+                    own ? AutonomousRvrApproach.OwnGateStandoff : AutonomousRvrApproach.ThirdRealmGateStandoff);
+        }
+        string id = keepId > 0 ? $"rvr-roam-{keepId}" : $"rvr-roam-{target.Id}";
+        return target with { Id = id, Kind = Intent.Roam, X = (int)post.X, Y = (int)post.Y, Z = (int)post.Z };
+    }
+
+    private static int KeepIdFromObjective(string id) =>
+        id != null && id.StartsWith("rvr-keep-", StringComparison.Ordinal) &&
+        int.TryParse(id.AsSpan("rvr-keep-".Length), out int keepId) ? keepId : 0;
 
     /// <summary>
     /// Owner 2026-10-31 (step 3 of the RvR plan): a force patrols the zone it was given (Emain Macha, Odin's Gate or Hadrian's Wall,
@@ -807,14 +835,14 @@ public static partial class AutonomousRvrEventLayer
             if (active.Defenders.ContainsKey(force.GroupId))
             {
                 TryJoin(active.Defenders, force, DefenderCapFor(active));
-                return ToPlan(Intent.DefendEvent, target, true,
-                    "This force remains committed to defending the siege through defeat and regrouping.");
+                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                    "This force remains committed to the defense patrol through defeat and regrouping.");
             }
             if (active.ThirdRealm.ContainsKey(force.GroupId))
             {
                 TryJoin(active.ThirdRealm, force, SiegeRealmCap(active, OtherRealm(active)));
-                return ToPlan(active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep, target, true,
-                    "This third-realm force remains committed to the siege through defeat and regrouping.");
+                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                    "This third-realm patrol remains committed to the besieged keep through defeat and regrouping.");
             }
         }
 
@@ -838,8 +866,7 @@ public static partial class AutonomousRvrEventLayer
     public sealed record BattleNotice(string TargetId, string Kind, eRealm Attacker, eRealm Defender,
         int Attackers, int Defenders, int ThirdRealm, int CapPerRealm, long RemainingMilliseconds,
         bool BattleStarted = false, int PresentAttackers = 0, int PresentDefenders = 0, int PresentThirdRealm = 0,
-        bool Marching = false, int MusteredAttackers = 0, int MarchedAttackers = 0,
-        bool DefenseMarching = false, int MusteredDefenders = 0, int MarchedDefenders = 0);
+        bool Marching = false, int MusteredAttackers = 0, int MarchedAttackers = 0);
 
     public static BattleNotice[] Snapshot()
     {
@@ -856,10 +883,7 @@ public static partial class AutonomousRvrEventLayer
                     PresentThirdRealm: Attendance(entry, OtherRealm(entry), GameLoop.GameLoopTime),
                     Marching: entry.Marching,
                     MusteredAttackers: MusterAttendance(entry, GameLoop.GameLoopTime),
-                    MarchedAttackers: entry.MarchedAttackers,
-                    DefenseMarching: entry.DefenseMarching,
-                    MusteredDefenders: DefenseMusterAttendance(entry, GameLoop.GameLoopTime),
-                    MarchedDefenders: entry.MarchedDefenders)).ToArray();
+                    MarchedAttackers: entry.MarchedAttackers)).ToArray();
         }
     }
 
@@ -972,12 +996,6 @@ public static partial class AutonomousRvrEventLayer
         active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + Math.Max(milliseconds, HomeMusterMilliseconds) + RealmEventPolicy.RecruitmentMilliseconds);
     }
 
-    // The defense gathers as one quick rally (nearest friendly keep) and goes in together: it marches at
-    // 85% of its cap or after six minutes. Trickling defenders were picked off one at a time.
-    public const long DefenseMusterMilliseconds = 6 * 60_000;
-    public const long DefenseMusterExtensionMilliseconds = 4 * 60_000;
-    /// <summary>A player's attack: the defenders gather (80% of the force, at most ten minutes), then march in together.</summary>
-    public const long PlayerDefenseMusterMilliseconds = 10 * 60_000;
     /// <summary>The losing realm musters (80% of its army; owner 2026-11-10: 5 minutes plus up to five extensions of 5) for its one retake attempt, then fights for 30.</summary>
     public const long RetakeMusterMilliseconds = 5 * 60_000;
     /// <summary>Owner 2026-11-10: the muster of a retake is 5 minutes and, while it is still thin, up to five extensions of 5 minutes (30 in all).</summary>
@@ -985,37 +1003,8 @@ public static partial class AutonomousRvrEventLayer
     public const int RetakeMusterExtensions = 5;
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 
-    /// <summary>
-    /// How many gathered defenders a player-triggered defense (and the retake that follows a lost keep) waits for
-    /// before it marches (owner 2026-10-07: a huge force matters more than speed): 80% of the force, or the
-    /// 10-minute muster runs out, whichever comes first. The third realm never musters (it stays chaotic).
-    /// </summary>
+    /// <summary>How many gathered attackers a retake waits for before it marches: 80% of the force, at least six.</summary>
     public static int DefenseWaveSize(int called) => Math.Max(Math.Min(called, 6), called * 80 / 100);
-
-    private static void BeginDefenseMuster(ActiveEvent active, long nowTick, long milliseconds = DefenseMusterMilliseconds)
-    {
-        active.DefenseMustering = true;
-        active.DefenseMarching = false;
-        active.DefenseMusterDeadlineTick = nowTick + milliseconds;
-        active.DefenseMusterStartTick = nowTick;
-        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-        if (log.IsInfoEnabled) log.Info($"RVR_DEFENSE_MUSTER target={active.TargetId} defenders={GlobalConstants.RealmToName(active.DefenderRealm)} " +
-            $"cap={(active.DefenseReaction ? ResponseCap(true, active.DefenseScale) : DefenderCapFor(active))} minutes={milliseconds / 60_000}");
-    }
-
-    private static int DefenseMusterAttendance(ActiveEvent active, long nowTick) => active.DefenseMustered.Values
-        .Count(entry => nowTick - entry.Tick <= AttendanceFreshnessMilliseconds && entry.Bot?.IsAlive == true &&
-            entry.Bot.ObjectState == GameObject.eObjectState.Active && active.Defenders.ContainsKey(entry.Force));
-
-    private static void GiveDefenseMarch(ActiveEvent active, long nowTick, string reason)
-    {
-        if (active.DefenseMarching) return;
-        active.DefenseMarching = true;
-        active.MarchedDefenders = DefenseMusterAttendance(active, nowTick);
-        RealmEventNotices.Queue(active.TargetId, active.DefenderRealm, $"The defense rally marches to relieve {Place(active.Target.Name)}!");
-        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-        if (log.IsInfoEnabled) log.Info($"RVR_DEFENSE_MARCH target={active.TargetId} mustered={active.MarchedDefenders} reason=\"{reason}\"");
-    }
 
     private static int MusterAttendance(ActiveEvent active, long nowTick) => active.Mustered.Values
         .Count(entry => nowTick - entry.Tick <= AttendanceFreshnessMilliseconds && entry.Bot?.IsAlive == true &&
@@ -1231,17 +1220,6 @@ public static partial class AutonomousRvrEventLayer
         lock (Sync)
         {
             if (!Events.TryGetValue(targetId, out var active)) return;
-            if (active.DefenseMustering && !active.DefenseMarching && active.Defenders.ContainsKey(forceId))
-            {
-                if (inPosition) active.DefenseMustered[botId] = (forceId, nowTick, bot);
-                else active.DefenseMustered.Remove(botId);
-                int needed = active.DefenseReaction
-                    ? DefenseWaveSize(active.Defenders.Values.Sum())
-                    : Math.Max(4, DefenderCapFor(active) * 85 / 100);
-                if (DefenseMusterAttendance(active, nowTick) >= needed)
-                    GiveDefenseMarch(active, nowTick, "the defense rally has gathered");
-                return;
-            }
             if (active.Marching || !active.Attackers.ContainsKey(forceId)) return;
             if (inPosition) active.Mustered[botId] = (forceId, nowTick, bot, position);
             else active.Mustered.Remove(botId);
@@ -1287,14 +1265,11 @@ public static partial class AutonomousRvrEventLayer
         lock (Sync)
         {
             Expire(nowTick);
-            // Owner 2026-10-07: a player-triggered defense must answer as one organised wave, not a trickle (run 24:
-            // 240 Midgard defenders came in a few at a time and 109 died before forming a line). Its defenders get
-            // muster orders although the battle is already on; allied helpers and the third realm stay chaotic.
-            var active = Events.Values.FirstOrDefault(entry => (!entry.BattleStarted ||
-                    entry.DefenseReaction && realm == entry.DefenderRealm && entry.DefenseMustering && !entry.DefenseMarching) &&
-                Participants(entry, realm).ContainsKey(forceId));
+            // Only an attacking army musters. Defenders and the third realm are patrols at the keep now (owner 2026-12-01).
+            var active = Events.Values.FirstOrDefault(entry => !entry.BattleStarted && entry.AttackerRealm == realm &&
+                entry.Attackers.ContainsKey(forceId));
             if (active == null) return null;
-            var participants = Participants(active, realm);
+            var participants = active.Attackers;
             int count = participants[forceId];
             // Reuse freed posts even when differently sized warbands leave
             // gaps. Exact 128 attendance must not depend on divisibility by eight.
@@ -1302,14 +1277,13 @@ public static partial class AutonomousRvrEventLayer
             {
                 var used = participants.Keys.Where(id => id != forceId && active.Slots.ContainsKey(id))
                     .SelectMany(id => active.Slots[id]).ToHashSet();
-                slots = realm == active.AttackerRealm && count >= AutonomousRvrCoalition.MinimumGroupMembers
+                slots = count >= AutonomousRvrCoalition.MinimumGroupMembers
                     ? AutonomousRvrRally.BlockAlignedSlots(used, count, Capacity(active)) : null;
                 slots ??= Enumerable.Range(0, Capacity(active)).Where(slot => !used.Contains(slot)).Take(count).ToArray();
                 active.Slots[forceId] = slots;
             }
             return new(active.TargetId, active.AttackerRealm, active.DefenderRealm, slots, active.ExpiresTick - nowTick,
-                !active.Marching && realm == active.AttackerRealm ||
-                (SiegeScheduling || active.DefenseReaction) && realm == active.DefenderRealm && active.DefenseMustering && !active.DefenseMarching);
+                !active.Marching);
         }
     }
 
@@ -1356,8 +1330,11 @@ public static partial class AutonomousRvrEventLayer
         lock (Sync)
         {
             var active = Events.Values.FirstOrDefault(entry => entry.ExpiresTick > nowTick && Participants(entry, realm).ContainsKey(forceId));
-            return active == null ? null : ToPlan(realm == active.DefenderRealm ? Intent.DefendEvent :
-                active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep, active.Target, true,
+            if (active == null) return null;
+            if (active.Defenders.ContainsKey(forceId) || active.ThirdRealm.ContainsKey(forceId))
+                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(active.Target, realm), true,
+                    "Return to the defense patrol at the keep");
+            return ToPlan(active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep, active.Target, true,
                 active.BattleStarted ? "Return to the ongoing siege" : "Assemble at the physical siege rally");
         }
     }
@@ -1567,8 +1544,6 @@ public static partial class AutonomousRvrEventLayer
                     active.Present.Remove(id);
                 foreach (long id in active.Mustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
                     active.Mustered.Remove(id);
-                foreach (long id in active.DefenseMustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
-                    active.DefenseMustered.Remove(id);
                 SyncCoalition(active);
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
                 if (log.IsInfoEnabled) log.Info($"RVR_FORCE_WIPED_WITHDRAWN force={forceId} target={active.TargetId} " +
@@ -1730,25 +1705,6 @@ public static partial class AutonomousRvrEventLayer
                 continue;
             }
             GiveMarchOrder(active, nowTick, "muster deadline reached; marching with the attackers gathered");
-        }
-        foreach (var active in Events.Values.Where(entry => entry.DefenseMustering && !entry.DefenseMarching &&
-                     nowTick >= entry.DefenseMusterDeadlineTick).ToArray())
-        {
-            // Run 16: the 6-minute defense muster marched 4 of 32 to Nottmoor; the owner wants one quick rally
-            // that goes in together, not a trickle. A muster under half strong waits once more (4 minutes).
-            // Run 25: a 3-minute player-defense muster marched with 1 of 175 (the rest were still walking in from 60k
-            // away). A player's attack now musters until 80% have gathered or ten minutes pass (owner: a huge force
-            // matters more than speed); there is no further extension.
-            if (!active.DefenseReaction && !active.DefenseMusterExtended && active.DefenseMustered.Count < DefenderCapFor(active) / 2)
-            {
-                active.DefenseMusterExtended = true;
-                active.DefenseMusterDeadlineTick = nowTick + DefenseMusterExtensionMilliseconds;
-                var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-                if (log.IsInfoEnabled) log.Info($"RVR_DEFENSE_MUSTER_EXTENDED target={active.TargetId} mustered={active.DefenseMustered.Count} " +
-                    $"cap={DefenderCapFor(active)} minutes={DefenseMusterExtensionMilliseconds / 60_000}");
-                continue;
-            }
-            GiveDefenseMarch(active, nowTick, "defense muster deadline reached; marching with the defenders gathered");
         }
         foreach (var active in Events.Values.Where(entry => entry.BattleStarted && !entry.DefenseReaction).ToArray())
         {
@@ -1992,9 +1948,13 @@ public static partial class AutonomousRvrEventLayer
     {
         if (string.IsNullOrWhiteSpace(targetId))
             return false;
+        // Defense and the third realm patrol an rvr-roam- anchor while their event lives under rvr-keep-.
+        string eventTarget = targetId.StartsWith("rvr-roam-", StringComparison.Ordinal)
+            ? $"rvr-keep-{targetId.Substring("rvr-roam-".Length)}"
+            : targetId;
         lock (Sync)
-            return (Events.TryGetValue(targetId, out ActiveEvent active) && active.ExpiresTick > nowTick) ||
-                   (CarrierEvents.TryGetValue(targetId, out var carrier) && carrier.ExpiresTick > nowTick);
+            return (Events.TryGetValue(eventTarget, out ActiveEvent active) && active.ExpiresTick > nowTick) ||
+                   (CarrierEvents.TryGetValue(eventTarget, out var carrier) && carrier.ExpiresTick > nowTick);
     }
 
     public static void EndTarget(string targetId, long nowTick, eRealm winner = eRealm.None)
