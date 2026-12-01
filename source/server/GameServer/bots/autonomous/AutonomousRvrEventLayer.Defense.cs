@@ -135,8 +135,6 @@ namespace DOL.GS
             DefenseScale.Standard => defending ? 48 : 16,
             _ => defending ? 24 : 8,
         });
-        public static bool ResponseReserve(long id) => unchecked((ulong)id * 2654435761UL) % 100 < 30;
-
         public static bool CanRedirectDefense(eRealm previousDefender, eRealm nextDefender,
             string previousPlayer, string nextPlayer, long previousPressure, long nextPressure) =>
             previousDefender == nextDefender && previousDefender != eRealm.None &&
@@ -290,9 +288,6 @@ namespace DOL.GS
                         if (!MayJoinEventAsForce(force.MemberCount)) continue;
                         if (ReleasedForces.ContainsKey(force.GroupId) ||
                             CarrierEvents.Values.Any(c => c.Participants.Values.Any(r => r.ContainsKey(force.GroupId)))) continue;
-                        // Keep a deterministic 30% reserve of whole warbands;
-                        // incidental nearby combat remains handled by normal AI.
-                        if (ResponseReserve(candidate.Members.Min(b => b.DatabaseID))) continue;
                         if (returningToBorderKeep.Contains(force.GroupId)) continue;
                         if (candidate.Members.Any(b => b.InCombat || b.IsAttacking || b.IsStunned || b.IsMezzed ||
                             (b.Brain as BotBrain)?.HasAggro == true || GameRelic.IsPlayerCarryingRelic(b))) continue;

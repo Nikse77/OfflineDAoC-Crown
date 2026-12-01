@@ -117,11 +117,10 @@ namespace DOL.GS.Tests
         }
 
         [Test]
-        public void ResponseHasLargeDefenseAndBoundedHelpersWithStableReserve()
+        public void ResponseHasLargeDefenseAndBoundedHelpers()
         {
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true), Is.EqualTo(240));
             Assert.That(AutonomousRvrEventLayer.ResponseCap(false), Is.EqualTo(96));
-            Assert.That(Enumerable.Range(1, 100).Count(id => AutonomousRvrEventLayer.ResponseReserve(id)), Is.EqualTo(30));
             Assert.That(AutonomousRvrEventLayer.PlayerInstigator(null), Is.Null);
         }
 
