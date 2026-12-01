@@ -1,4 +1,6 @@
 using System.Data.SQLite;
+using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Net;
 using System.Net.NetworkInformation;
@@ -146,6 +148,36 @@ internal sealed partial class WebService : IAsyncDisposable
 
     private string ClientPackageFolder() => Path.Combine(_install.Runtime, "dashboard-client");
 
+    /// <summary>The version of the client-only program the server offers, read from its main library.</summary>
+    private (string Version, string Commit, string BuildTime) ClientBuildInfo()
+    {
+        string dll = Path.Combine(ClientPackageFolder(), ClientManifest.ProgramLibrary);
+        try
+        {
+            string product = FileVersionInfo.GetVersionInfo(dll).ProductVersion ?? string.Empty;
+            string version = product;
+            string commit = "?";
+            int plus = product.IndexOf('+');
+            if (plus >= 0)
+            {
+                version = product[..plus];
+                commit = product[(plus + 1)..];
+                if (commit.Length > 8)
+                    commit = commit[..8];
+            }
+
+            string build = File.Exists(dll)
+                ? File.GetLastWriteTimeUtc(dll).ToLocalTime().ToString("g", CultureInfo.CurrentCulture)
+                : "?";
+            return (string.IsNullOrWhiteSpace(version) ? "?" : version,
+                string.IsNullOrWhiteSpace(commit) ? "?" : commit, build);
+        }
+        catch (Exception)
+        {
+            return ("?", "?", "?");
+        }
+    }
+
     private static readonly (int Id, string Name)[] ClassRealms = [(1, "Albion"), (2, "Midgard"), (3, "Hibernia")];
 
     private static IResult Json(object value, int status = StatusCodes.Status200OK) => Results.Json(value, statusCode: status);
@@ -181,8 +213,10 @@ internal sealed partial class WebService : IAsyncDisposable
         api.MapGet("/capabilities", () =>
         {
             ServerBuild server = ServerBuildInfo.Read(_install.ServerDirectory);
+            (string clientVersion, string clientCommit, string clientBuildTime) = ClientBuildInfo();
             return Json(new CapabilitiesDto(ContractVersion, AppVersion.Current, AppVersion.Commit, AppVersion.BuildTime,
-                server.Version, server.Commit, server.BuildTime, true, ActionsOn(), _picture.Current != null,
+                server.Version, server.Commit, server.BuildTime, clientVersion, clientCommit, clientBuildTime,
+                true, ActionsOn(), _picture.Current != null,
                 WebPaging.MaximumPageSize, Directory.Exists(ClientPackageFolder())));
         });
 

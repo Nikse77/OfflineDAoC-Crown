@@ -10,6 +10,7 @@ internal sealed record ProblemDto(string Code, string Message);
 
 internal sealed record CapabilitiesDto(string Contract, string Version, string Commit, string BuildTime,
     string ServerVersion, string ServerCommit, string ServerBuildTime,
+    string ClientVersion, string ClientCommit, string ClientBuildTime,
     bool ReadEnabled, bool ActionsEnabled, bool HasPicture, int MaxPageSize, bool HasClientPackage);
 
 internal sealed record RealmCountDto(int Online, int Total);

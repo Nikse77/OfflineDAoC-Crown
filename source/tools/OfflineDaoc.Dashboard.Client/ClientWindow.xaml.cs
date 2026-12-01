@@ -1,5 +1,8 @@
+using System.Net.Http;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Windows;
+using OfflineDaoc.Dashboard.Desktop.Web;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
@@ -26,13 +29,16 @@ public partial class ClientWindow : Window
         InitializeComponent();
         _install = install;
         _client = new ClientLauncher(install);
-        VersionText.Text = $"VERSION {OfflineDaoc.Launcher.AppVersion.Current}";
+        ClientVersionText.Text = FormatVersion(OfflineDaoc.Launcher.AppVersion.Current,
+            OfflineDaoc.Launcher.AppVersion.Commit, OfflineDaoc.Launcher.AppVersion.BuildTime);
 
         AddressBox.Text = ServerAddress.Read(install.Runtime);
         (string account, string password) = ClientCredentials.Read(install.Runtime);
         AccountBox.Text = account;
         PasswordBox.Password = password;
+        SetConnectionPanelVisible(string.IsNullOrWhiteSpace(account) || string.IsNullOrEmpty(password));
 
+        ConnectionToggle.Click += (_, _) => SetConnectionPanelVisible(ConnectionPanel.Visibility != Visibility.Visible);
         CheckButton.Click += async (_, _) => await CheckServerAsync();
         UpdateButton.Click += async (_, _) => await UpdateAsync();
         EnterButton.Click += async (_, _) => await EnterRealmAsync();
@@ -41,9 +47,64 @@ public partial class ClientWindow : Window
             ShowGameState();
             await RefreshGameClientStatusAsync();
         };
-        Loaded += async (_, _) => await RefreshGameClientStatusAsync(force: true);
+        Loaded += async (_, _) =>
+        {
+            _ = RefreshServerVersionsAsync();
+            await RefreshGameClientStatusAsync(force: true);
+        };
         ShowGameState();
     }
+
+    /// <summary>The server address, account and password are only shown when the person asks for them.</summary>
+    private void SetConnectionPanelVisible(bool visible)
+    {
+        ConnectionPanel.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        ConnectionToggle.Content = visible ? "HIDE SERVER CONNECTION" : "SERVER CONNECTION";
+    }
+
+    /// <summary>
+    /// The dashboard and server builds are read from the running dashboard's capabilities. The client-only
+    /// program may be on another computer, so there is no server file to read here.
+    /// </summary>
+    private async Task RefreshServerVersionsAsync()
+    {
+        string address = AddressBox.Text.Trim();
+        if (!ServerAddress.IsValid(address))
+        {
+            ClearServerVersions();
+            return;
+        }
+
+        DashboardVersionText.Text = "checking…";
+        ServerVersionText.Text = "checking…";
+        try
+        {
+            using var http = new HttpClient
+            {
+                BaseAddress = new Uri($"http://{address}:{ClientUpdate.WebPort}"),
+                Timeout = TimeSpan.FromSeconds(4),
+            };
+            DashboardCapabilities? capabilities = await http.GetFromJsonAsync<DashboardCapabilities>("/api/v1/capabilities");
+            DashboardVersionText.Text = capabilities == null
+                ? "not available" : FormatVersion(capabilities.Version, capabilities.Commit, capabilities.BuildTime);
+            ServerVersionText.Text = capabilities == null
+                ? "not available" : FormatVersion(capabilities.ServerVersion, capabilities.ServerCommit, capabilities.ServerBuildTime);
+        }
+        catch (Exception)
+        {
+            DashboardVersionText.Text = "not available";
+            ServerVersionText.Text = "not available";
+        }
+    }
+
+    private void ClearServerVersions()
+    {
+        DashboardVersionText.Text = "—";
+        ServerVersionText.Text = "—";
+    }
+
+    private static string FormatVersion(string? version, string? commit, string? build) =>
+        $"{version ?? "—"}  ·  commit {commit ?? "—"}  ·  build {build ?? "—"}";
 
     private async Task<bool> CheckServerAsync()
     {
@@ -66,6 +127,10 @@ public partial class ClientWindow : Window
         catch (Exception) { /* unreachable, refused, timed out or unknown host: all the same answer */ }
 
         SetServer(reachable ? "SERVER REACHABLE" : "SERVER NOT REACHABLE", reachable ? "Ok" : "Bad");
+        if (reachable)
+            _ = RefreshServerVersionsAsync();
+        else
+            ClearServerVersions();
         return reachable;
     }
 
@@ -202,6 +267,7 @@ public partial class ClientWindow : Window
             ServerAddress.Write(_install.Runtime, address);
             ClientCredentials.WriteIfChanged(_install.Runtime, account, password);
             _client.LaunchClassic();
+            SetConnectionPanelVisible(false);
             ShowGameState();
         }
         catch (Exception exception)
@@ -221,3 +287,7 @@ public partial class ClientWindow : Window
     /// <summary>The bootstrap (connect.exe) or the game process of this installation's client folder.</summary>
     private bool GameIsRunning() => GameClientUpdater.IsGameRunning(_client.ClassicDirectory);
 }
+
+/// <summary>The fields of the dashboard's /api/v1/capabilities that the client window shows.</summary>
+internal sealed record DashboardCapabilities(string? Version, string? Commit, string? BuildTime,
+    string? ServerVersion, string? ServerCommit, string? ServerBuildTime);

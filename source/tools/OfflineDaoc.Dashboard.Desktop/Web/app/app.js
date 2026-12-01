@@ -527,11 +527,13 @@ function drawStatus(status) {
     card('', 'BOT AI DELAY', delay));
   document.getElementById('updated').textContent = status.updatedUtc ? 'Picture of ' + new Date(status.updatedUtc).toLocaleTimeString() : 'No picture yet';
   if (typeof drawActionsBar === 'function') drawActionsBar();
-  const build = capabilities
-    ? ` · version ${capabilities.version ?? '?'} · commit ${capabilities.commit ?? '?'} · build ${capabilities.buildTime ?? '?'}` +
-      ` · server ${capabilities.serverVersion ?? '?'} · server commit ${capabilities.serverCommit ?? '?'} · server build ${capabilities.serverBuildTime ?? '?'}`
+  const versions = capabilities
+    ? `\nDASHBOARD  ${capabilities.version ?? '?'}  ·  commit ${capabilities.commit ?? '?'}  ·  build ${capabilities.buildTime ?? '?'}` +
+      `\nSERVER     ${capabilities.serverVersion ?? '?'}  ·  commit ${capabilities.serverCommit ?? '?'}  ·  build ${capabilities.serverBuildTime ?? '?'}` +
+      `\nCLIENT-ONLY ${capabilities.clientVersion ?? '?'}  ·  commit ${capabilities.clientCommit ?? '?'}  ·  build ${capabilities.clientBuildTime ?? '?'}`
     : '';
-  document.getElementById('footer').textContent = `Offline DAoC web dashboard${build} · contract ${capabilities?.contract ?? ''} · nothing refreshes by itself`;
+  document.getElementById('footer').textContent =
+    `Offline DAoC web dashboard${versions}\ncontract ${capabilities?.contract ?? ''}  ·  nothing refreshes by itself`;
 }
 
 let capabilities = null;

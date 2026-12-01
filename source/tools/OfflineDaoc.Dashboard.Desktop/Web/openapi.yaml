@@ -554,6 +554,9 @@ components:
         serverVersion: { type: string, example: "0.1", description: The running server build's product version }
         serverCommit: { type: string, example: "8f495fc", description: The running server build's short source revision }
         serverBuildTime: { type: string, example: "23/11/2026 14:14", description: The running server build's local date and time }
+        clientVersion: { type: string, example: "0.1", description: The client-only program's product version }
+        clientCommit: { type: string, example: "9fe1f73", description: The client-only program's short source revision }
+        clientBuildTime: { type: string, example: "23/11/2026 12:34", description: The client-only program's local build date and time }
         readEnabled: { type: boolean }
         actionsEnabled: { type: boolean }
         hasClientPackage: { type: boolean, description: The client-only program can be downloaded }

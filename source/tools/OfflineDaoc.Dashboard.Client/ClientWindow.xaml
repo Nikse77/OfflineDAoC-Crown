@@ -7,19 +7,58 @@
         Background="{StaticResource WindowBrush}"
         FontFamily="Segoe UI">
   <StackPanel Margin="20">
-    <TextBlock Text="OFFLINE DAOC" Foreground="{StaticResource Gold2}" FontSize="18" FontWeight="SemiBold" />
-    <TextBlock x:Name="VersionText" Foreground="{StaticResource Muted}" FontSize="11.5" Margin="0,2,0,16" />
+    <Grid>
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Image Grid.Column="0" Source="logo.png" Width="64" Height="64" Stretch="Uniform"
+             VerticalAlignment="Top" Margin="0,0,14,0" />
+      <StackPanel Grid.Column="1" VerticalAlignment="Center">
+        <TextBlock Text="OFFLINE DAOC" Foreground="{StaticResource Gold2}" FontSize="18" FontWeight="SemiBold" />
+        <TextBlock Text="CROWN" Foreground="{StaticResource Gold}" FontSize="12" FontWeight="SemiBold" Margin="0,1,0,0" />
+      </StackPanel>
+    </Grid>
 
-    <TextBlock Text="SERVER ADDRESS" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,4" />
-    <TextBox x:Name="AddressBox" Style="{StaticResource SearchBox}" MaxLength="253" />
+    <Grid Margin="0,12,0,0">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="88" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+      <Grid.RowDefinitions>
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+        <RowDefinition Height="Auto" />
+      </Grid.RowDefinitions>
+      <TextBlock Grid.Row="0" Text="CLIENT" Foreground="{StaticResource Muted}" FontSize="10.5"
+                 FontWeight="SemiBold" Margin="0,0,0,4" />
+      <TextBlock Grid.Row="0" Grid.Column="1" x:Name="ClientVersionText" Foreground="{StaticResource Fg}"
+                 FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,4" />
+      <TextBlock Grid.Row="1" Text="DASHBOARD" Foreground="{StaticResource Muted}" FontSize="10.5"
+                 FontWeight="SemiBold" Margin="0,0,0,4" />
+      <TextBlock Grid.Row="1" Grid.Column="1" x:Name="DashboardVersionText" Text="—"
+                 Foreground="{StaticResource Fg}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,4" />
+      <TextBlock Grid.Row="2" Text="SERVER" Foreground="{StaticResource Muted}" FontSize="10.5"
+                 FontWeight="SemiBold" Margin="0,0,0,4" />
+      <TextBlock Grid.Row="2" Grid.Column="1" x:Name="ServerVersionText" Text="—"
+                 Foreground="{StaticResource Fg}" FontSize="11.5" TextWrapping="Wrap" Margin="0,0,0,4" />
+    </Grid>
 
-    <TextBlock Text="ACCOUNT" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
-    <TextBox x:Name="AccountBox" Style="{StaticResource SearchBox}" MaxLength="20" />
+    <Button x:Name="ConnectionToggle" Content="SERVER CONNECTION" Style="{StaticResource FlatButton}"
+            HorizontalAlignment="Left" Margin="0,14,0,0"
+            ToolTip="Show or hide the server address, account and password." />
+    <StackPanel x:Name="ConnectionPanel" Visibility="Collapsed" Margin="0,10,0,0">
+      <TextBlock Text="SERVER ADDRESS" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,0,0,4" />
+      <TextBox x:Name="AddressBox" Style="{StaticResource SearchBox}" MaxLength="253" />
 
-    <TextBlock Text="PASSWORD" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
-    <PasswordBox x:Name="PasswordBox" MaxLength="20" Padding="8,6" FontSize="13"
-                 Background="{StaticResource Panel}" Foreground="{StaticResource Fg}"
-                 BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Gold2}" />
+      <TextBlock Text="ACCOUNT" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
+      <TextBox x:Name="AccountBox" Style="{StaticResource SearchBox}" MaxLength="20" />
+
+      <TextBlock Text="PASSWORD" Foreground="{StaticResource Muted}" FontSize="11" Margin="0,12,0,4" />
+      <PasswordBox x:Name="PasswordBox" MaxLength="20" Padding="8,6" FontSize="13"
+                   Background="{StaticResource Panel}" Foreground="{StaticResource Fg}"
+                   BorderBrush="{StaticResource Line}" CaretBrush="{StaticResource Gold2}" />
+    </StackPanel>
 
     <Grid Margin="0,16,0,0">
       <Grid.ColumnDefinitions>
