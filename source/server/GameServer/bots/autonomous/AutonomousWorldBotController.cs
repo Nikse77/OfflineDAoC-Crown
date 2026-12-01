@@ -5798,10 +5798,26 @@ namespace DOL.GS
                 if (!_resolvedBoundaryStep.HasValue || _resolvedBoundaryZone != currentZone)
                 {
                     IPathfindingMgr nav = PathfindingProvider.Instance;
+                    AutonomousZoneItinerary.ZoneStepBudget stepBudget = new();
                     if (!AutonomousZoneItinerary.TryNextStep(bot.CurrentRegion, currentZone, destinationZone,
                             current, destination, nav, out var resolved,
-                            zone => AutonomousRealmBoundary.Allows(bot.Realm, bot.CurrentRegionID, zone.ID)))
+                            zone => AutonomousRealmBoundary.Allows(bot.Realm, bot.CurrentRegionID, zone.ID),
+                            budget: stepBudget))
                     {
+                        if (stepBudget.Deferred)
+                        {
+                            // The border search is only partly done. Keep the order and retry on the
+                            // next AI turn; the corridor proofs already made are cached, so the rest
+                            // of the search resumes without blocking this game tick. A planning bot
+                            // may think only every 5-12 s, so wake it at 500 ms while it plans: short
+                            // slices still finish in tens of seconds, and several bots planning at
+                            // once stay below the AI budget instead of filling every tick.
+                            _nextMoveOrderTick = now + 250;
+                            _lastRoutePosition = current;
+                            _lastRouteProgressTick = now;
+                            if (bot.Brain is BotBrain planningBrain) planningBrain.ThinkInterval = 500;
+                            return true;
+                        }
                         if (TryPlanCapitalTransit(bot, destination))
                             return HandleCapitalTransit(bot);
                         // Four live-audited Hibernian source components have no

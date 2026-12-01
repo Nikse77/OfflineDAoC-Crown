@@ -73,6 +73,66 @@ namespace DOL.GS
 
         private static readonly ConditionalWeakTable<Region, Topology> Topologies = new();
 
+        /// <summary>
+        /// Owner 2026-12-01: a zone-step search stops after this much corridor-candidate work and the
+        /// caller keeps its route order for the next AI turn. The corridor proofs already made are
+        /// cached, so the retry resumes cheaply instead of blocking one game tick for the whole border
+        /// search. A null budget keeps the original unbounded behavior for probes and other callers.
+        /// Kept small on purpose: a group can hit the same hard border together, and several
+        /// such slices landing in one game tick would otherwise add up to a stall of their own.
+        /// </summary>
+        public sealed class ZoneStepBudget
+        {
+            public const int DefaultMilliseconds = 50;
+            private readonly int _milliseconds;
+            private readonly Func<long> _clock;
+            private long _deadline;
+            private bool _started;
+
+            public ZoneStepBudget(int milliseconds = DefaultMilliseconds, Func<long> clock = null)
+            {
+                _milliseconds = Math.Max(1, milliseconds);
+                _clock = clock ?? (() => Environment.TickCount64);
+            }
+
+            public bool Deferred { get; private set; }
+
+            /// <summary>
+            /// Starts the clock at the first corridor candidate, so map and route preparation (and a
+            /// GC pause during it) can never use the slice up before the search has tried anything:
+            /// every slice that reaches a candidate tests at least one before it can defer.
+            /// </summary>
+            public void StartClock()
+            {
+                if (_started) return;
+                _started = true;
+                _deadline = _clock() + _milliseconds;
+            }
+
+            /// <summary>True once the budget is spent; every later call stays true.</summary>
+            public bool ShouldStop()
+            {
+                if (Deferred) return true;
+                if (!_started) return false;
+                if (_clock() < _deadline) return false;
+                Deferred = true;
+                return true;
+            }
+        }
+
+        // A seam crossing that already worked for the same border, planned route, goal area and
+        // mesh revision. Another bot only has to prove its own start -> Inside (and Outside -> goal
+        // on the final border); the 20+ alternative corridor proofs are not repeated. Only a
+        // crossing in the preferred middle half, on allowed ground, is remembered
+        // (owner rules, 2026-11-21 and 2026-11-22).
+        private readonly record struct SolvedBorderKey(ushort Region, ushort From, ushort To, uint RouteHash,
+            int GoalArea, int GoalCellX, int GoalCellY, bool Final, long RouteRevisionHash);
+
+        private readonly record struct SolvedBorder(AutonomousZoneBoundaryRouting.Step Step, bool Listed);
+
+        private const int SolvedBorderCacheLimit = 4096;
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<SolvedBorderKey, SolvedBorder> SolvedBorders = new();
+
         public static bool TryGetSharedEdge(Zone from, Zone to, out Edge edge)
         {
             edge = default;
@@ -218,7 +278,8 @@ namespace DOL.GS
         public static bool TryNextStep(Region region, Zone from, Zone to, Vector3 start, Vector3 goal,
             IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed = null,
             [System.Runtime.CompilerServices.CallerMemberName] string caller = "",
-            [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "")
+            [System.Runtime.CompilerServices.CallerFilePath] string callerFile = "",
+            ZoneStepBudget budget = null)
         {
             long profiled = NavQueryProfile.Start();
             string previousScope = NavQueryProfile.Enter("ZoneStep<-" + caller);
@@ -229,6 +290,7 @@ namespace DOL.GS
                 // spot, zone pair, goal area and allowed zones fail the same way for a while.
                 step = default;
                 if (region == null || from == null || to == null) return false;
+                if (budget?.ShouldStop() == true) return false;
                 int allowedMask = 0;
                 if (allowed != null)
                     foreach (Zone zone in region.Zones) allowedMask = allowedMask * 31 + (allowed(zone) ? zone.ID : 0);
@@ -250,13 +312,15 @@ namespace DOL.GS
                 bool hasBorderKey = TryBorderFailureKey(topology, from, to, start, goal, allowedMask, out BorderFailureKey borderKey);
                 if (hasBorderKey && FailedBorders.TryGetValue(borderKey, out long borderUntil) && now < borderUntil)
                     return false;
-                if (TryNextStepCore(region, from, to, start, goal, nav, out step, allowed))
+                if (TryNextStepCore(region, from, to, start, goal, nav, out step, allowed, budget))
                 {
                     if (SolvedSteps.Count > 50_000) SolvedSteps.Clear();
                     SolvedSteps[key] = (step, now + SolvedStepMemoryMilliseconds);
                     if (hasBorderKey) FailedBorders.TryRemove(borderKey, out _);
                     return true;
                 }
+                if (budget?.Deferred == true)
+                    return false;
                 if (FailedSteps.Count > 50_000) FailedSteps.Clear();
                 FailedSteps[key] = now + FailedStepMemoryMilliseconds;
                 if (hasBorderKey)
@@ -317,10 +381,12 @@ namespace DOL.GS
         }
 
         private static bool TryNextStepCore(Region region, Zone from, Zone to, Vector3 start, Vector3 goal,
-            IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed)
+            IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed,
+            ZoneStepBudget budget)
         {
             step = default;
             if (region == null || from == null || to == null || from == to || !nav.HasNavmesh(from)) return false;
+            if (budget?.ShouldStop() == true) return false;
             // The direct Shannon/Silvermine -> Koalinth topology chooses a
             // high Lough Derg/Connacht seam near (319584,483264,11299).
             // Although each individual border is walkable, that Connacht
@@ -333,14 +399,14 @@ namespace DOL.GS
                 Vector3 road = new(342015, 498967, 4980);
                 Zone via = region.GetZone((int)road.X, (int)road.Y);
                 if (via != null && via != from && via != to && allowed?.Invoke(via) != false &&
-                    TryNextStep(region, from, via, start, road, nav, out step, allowed)) return true;
+                    TryNextStep(region, from, via, start, road, nav, out step, allowed, budget: budget)) return true;
             }
             // Same-XY altitude correction for planning only. The mover repairs
             // the actor on a failed raw path; never substitute another XY island.
             Vector3 raw = start;
             AutonomousNavigationSurface.TryFloor(nav, from, start, out start);
             Topology topology = Topologies.GetValue(region, key => new Topology(key.Zones));
-            if (TryNextStep(topology, from, to, start, goal, nav, out step, allowed)) return true;
+            if (TryNextStep(topology, from, to, start, goal, nav, out step, allowed, budget)) return true;
             // Lough Gur's direct eastern seam reaches a Sheeroe cliff pocket; the main ground joins through the west end
             // of Bog of Cullen's northern border. The seam-area route above finds that crossing and goes straight there.
             // It used to be forced through a road point far south in Bog of Cullen first: the Cuuldurach raid walked
@@ -351,7 +417,7 @@ namespace DOL.GS
                 Vector3 road = new(361354, 750434, 4944);
                 Zone via = region.GetZone((int)road.X, (int)road.Y);
                 if (via != null && via != from && via != to && allowed?.Invoke(via) != false &&
-                    TryNextStep(region, from, via, raw, road, nav, out step, allowed)) return true;
+                    TryNextStep(region, from, via, raw, road, nav, out step, allowed, budget: budget)) return true;
             }
             return false;
         }
@@ -369,27 +435,31 @@ namespace DOL.GS
             try
             {
                 AutonomousNavigationSurface.TryFloor(nav, from, start, out start);
-                return TryNextStep(new Topology(zones, regionId), from, to, start, goal, nav, out step, allowed);
+                return TryNextStep(new Topology(zones, regionId), from, to, start, goal, nav, out step, allowed, budget: null);
             }
             finally { _probeTrace = null; }
         }
 
         private static bool TryNextStep(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal, IPathfindingMgr nav,
-            out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed)
+            out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed, ZoneStepBudget budget)
         {
             // A zone chain over borders where real ground meets (seam file) comes first; the full
             // border graph remains the fallback, so a border missing from the file never strands a bot.
             // A first border that failed in the seam pass for the same zone chain fails the same way
             // in the full pass (same start, goal, crossings and chain): it is skipped there.
             var failed = new HashSet<string>();
-            if (topology.SeamEdges != null && TryRoutes(topology, from, to, start, goal, nav, allowed, true, failed, out step)) return true;
-            return TryRoutes(topology, from, to, start, goal, nav, allowed, false, failed, out step);
+            if (budget?.ShouldStop() == true) return false;
+            if (topology.SeamEdges != null && TryRoutes(topology, from, to, start, goal, nav, allowed, true, failed, out step, budget)) return true;
+            if (budget?.Deferred == true) return false;
+            return TryRoutes(topology, from, to, start, goal, nav, allowed, false, failed, out step, budget);
         }
 
         private static bool TryRoutes(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal, IPathfindingMgr nav,
-            Func<Zone, bool> allowed, bool seamsOnly, HashSet<string> failed, out AutonomousZoneBoundaryRouting.Step step)
+            Func<Zone, bool> allowed, bool seamsOnly, HashSet<string> failed, out AutonomousZoneBoundaryRouting.Step step,
+            ZoneStepBudget budget)
         {
             step = default;
+            if (budget?.ShouldStop() == true) return false;
             // First the zone chain over connected ground (seam file area ids; the bot's and the goal's
             // ground from the zone road anchors). The zone-only search below excludes a failed first
             // border for good, so a chain whose first border is shared with a dead-end chain was never
@@ -408,8 +478,10 @@ namespace DOL.GS
                     deferredLoop = grounded;
                 else if (grounded.Length >= 2 && grounded.Length <= 32 && TryGetSharedEdge(from, grounded[1], out Edge first))
                 {
+                    if (budget?.ShouldStop() == true) return false;
                     string chain = string.Join(">", grounded.Select(z => z.ID));
-                    if (nav.HasNavmesh(first.To) && TryEdgeStep(topology, first, grounded, start, goal, nav, out step)) return true;
+                    if (nav.HasNavmesh(first.To) && TryEdgeStep(topology, first, grounded, start, goal, nav, out step, budget)) return true;
+                    if (budget?.Deferred == true) return false;
                     failed.Add(chain);
                 }
             }
@@ -418,29 +490,47 @@ namespace DOL.GS
                 topology.Edges.TryGetValue(from, out Edge[] firstEdges) ? firstEdges.Length : 0);
             for (int alternative = 0; alternative < maximumAlternatives; alternative++)
             {
+                if (budget?.ShouldStop() == true) return false;
                 Zone[] route = FindZoneRoute(topology, from, to, excluded, allowed, seamsOnly);
                 _probeTrace?.Add($"route seamsOnly={seamsOnly} [{string.Join(">", route.Select(z => z.ID))}]");
                 if (route.Length < 2 || route.Length > 32) break;
                 TryGetSharedEdge(from, route[1], out Edge edge);
                 string chain = string.Join(">", route.Select(z => z.ID));
-                if (!failed.Contains(chain) && nav.HasNavmesh(edge.To) && TryEdgeStep(topology, edge, route, start, goal, nav, out step)) return true;
+                if (!failed.Contains(chain) && nav.HasNavmesh(edge.To) && TryEdgeStep(topology, edge, route, start, goal, nav, out step, budget)) return true;
+                if (budget?.Deferred == true) return false;
                 excluded.Add(edge);
                 failed.Add(chain);
             }
             if (deferredLoop != null && TryGetSharedEdge(from, deferredLoop[1], out Edge loopEdge))
             {
+                if (budget?.ShouldStop() == true) return false;
                 _probeTrace?.Add($"deferred loop [{string.Join(">", deferredLoop.Select(z => z.ID))}]");
                 string chain = string.Join(">", deferredLoop.Select(z => z.ID));
-                if (nav.HasNavmesh(loopEdge.To) && TryEdgeStep(topology, loopEdge, deferredLoop, start, goal, nav, out step)) return true;
+                if (nav.HasNavmesh(loopEdge.To) && TryEdgeStep(topology, loopEdge, deferredLoop, start, goal, nav, out step, budget)) return true;
+                if (budget?.Deferred == true) return false;
                 failed.Add(chain);
             }
             return false;
         }
 
         private static bool TryEdgeStep(Topology topology, Edge edge, Zone[] route, Vector3 start, Vector3 goal,
-            IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step)
+            IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, ZoneStepBudget budget)
         {
             step = default;
+            if (budget?.ShouldStop() == true) return false;
+            int goalArea = AutonomousZoneRoads.AreaAt(edge.To, goal) ??
+                AutonomousZoneSeams.MainArea(topology.RegionId, edge.To.ID) ?? 0;
+            var solvedKey = new SolvedBorderKey(topology.RegionId, edge.From.ID, edge.To.ID, RouteHash(route),
+                goalArea, (int)goal.X >> 11, (int)goal.Y >> 11, Contains(edge.To, goal), RouteRevisionHash(route));
+            if (SolvedBorders.TryGetValue(solvedKey, out SolvedBorder remembered))
+            {
+                if (ValidateSolvedBorder(nav, edge, start, goal, remembered))
+                {
+                    step = remembered.Step;
+                    return true;
+                }
+                SolvedBorders.TryRemove(solvedKey, out _);
+            }
             // Prefer the direct intersection when it is legal. Unlike the old
             // chord, clamp it to the actual shared edge (never an empty map gap).
             float delta = edge.Vertical ? goal.X - start.X : goal.Y - start.Y;
@@ -458,6 +548,7 @@ namespace DOL.GS
             // direct crossing and the usual border samples remain as the fallback.
             // Only crossings whose far-side ground continues, area by area, along the planned zone
             // chain (seam file area ids; several separate real networks share some borders).
+            if (budget?.ShouldStop() == true) return false;
             SeamStep[][] areas = SeamAreas(topology, edge, nav);
             List<AutonomousZoneBoundaryRouting.Step> fallbackSeams = null;
             if (areas != null)
@@ -529,10 +620,12 @@ namespace DOL.GS
                 }
             }
             AutonomousZoneBoundaryRouting.Step? lastResort = null;
+            if (budget?.ShouldStop() == true) return false;
             if (Resolve(edge.AtCentral(coordinate, start.Z), out var centralDirect))
                 candidates.Add((centralDirect, false));
             if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) && !edge.IsCentral(outerDirect.Inside))
                 candidates.Add((outerDirect, false));
+            if (budget?.ShouldStop() == true) return false;
             foreach (var sample in Samples(topology, edge, start.Z, nav))
                 candidates.Add((sample, false));
             _probeTrace?.Add($" edge {edge.From.ID}>{edge.To.ID} start={start} seams={candidates.Count(c => c.Listed)} candidates={candidates.Count}");
@@ -553,8 +646,12 @@ namespace DOL.GS
                         AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
                         Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
             ordered.Sort(CompareCandidates);
+            budget?.StartClock();
+            bool firstCandidate = true;
             foreach (EdgeCandidate entry in ordered)
             {
+                if (!firstCandidate && budget?.ShouldStop() == true) return false;
+                firstCandidate = false;
                 AutonomousZoneBoundaryRouting.Step candidate = entry.Step;
                 bool listed = entry.Listed;
                 // With seam data an unlisted crossing takes the area of the listed point at the same
@@ -606,6 +703,11 @@ namespace DOL.GS
                     continue;
                 }
                 _probeTrace?.Add($"  {edge.From.ID}>{edge.To.ID} {(listed ? "seam" : "sample")} chosen {candidate.Inside} > {candidate.Outside}");
+                if (entry.Listed && !entry.Fallback && entry.Central && entry.OnMargin)
+                {
+                    if (SolvedBorders.Count >= SolvedBorderCacheLimit) SolvedBorders.Clear();
+                    SolvedBorders[solvedKey] = new SolvedBorder(candidate, true);
+                }
                 step = candidate;
                 return true;
             }
@@ -636,6 +738,45 @@ namespace DOL.GS
             if (compare != 0) return compare;
             compare = (a.Listed ? 0 : 1).CompareTo(b.Listed ? 0 : 1);
             return compare != 0 ? compare : a.Score.CompareTo(b.Score);
+        }
+
+        /// <summary>
+        /// Owner 2026-12-01: reuse a crossing another bot already proved for the same border,
+        /// planned route, goal area and mesh revision. The current bot still proves its own
+        /// start-to-seam corridor and, on the final border, the seam-to-goal corridor; an invalid
+        /// cached crossing is discarded and the ordinary search runs.
+        /// </summary>
+        private static bool ValidateSolvedBorder(IPathfindingMgr nav, Edge edge, Vector3 start, Vector3 goal,
+            SolvedBorder remembered)
+        {
+            if (!HasCompleteCorridor(nav, edge.From, start, remembered.Step.Inside, remembered.Listed))
+                return false;
+            return !Contains(edge.To, goal) ||
+                   HasCompleteCorridor(nav, edge.To, remembered.Step.Outside, goal, remembered.Listed);
+        }
+
+        private static uint RouteHash(Zone[] route)
+        {
+            uint hash = 2166136261;
+            foreach (Zone zone in route)
+            {
+                hash ^= zone.ID;
+                hash *= 16777619;
+            }
+            return hash;
+        }
+
+        // A door or mesh change in ANY zone of the planned chain invalidates the remembered crossing,
+        // so its continuation checks (which use the following zones) are re-run rather than bypassed.
+        private static long RouteRevisionHash(Zone[] route)
+        {
+            ulong hash = 14695981039346656037UL;
+            foreach (Zone zone in route)
+            {
+                hash ^= (ulong)NavigationGeometryRevision.Read(zone);
+                hash *= 1099511628211UL;
+            }
+            return unchecked((long)hash);
         }
 
         private static bool Resolve(Edge edge, IPathfindingMgr nav, AutonomousZoneBoundaryRouting.Step raw,
