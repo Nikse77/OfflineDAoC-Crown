@@ -95,13 +95,21 @@ function table(columns, rows, { rowClass, onPick, selected, actions, server, sor
       if (onPick) tr.addEventListener('click', () => onPick(row));
       return tr;
     }));
-    [...head.children].forEach((th, i) => th.className = i === sortIndex ? 'sorted' + (descending ? ' desc' : '') : '');
+    [...head.children].forEach((th, i) => {
+      const base = th.dataset.headerClass || '';
+      const sorted = i === sortIndex ? 'sorted' + (descending ? ' desc' : '') : '';
+      th.className = [base, sorted].filter(Boolean).join(' ');
+    });
   };
-  columns.forEach((col, i) => head.append(el('th', { onclick: () => {
-    if (!sortable) return;
-    if (server) { if (col.key) server.onSort(col.key, server.sort === col.key && !server.desc); return; }
-    descending = sortIndex === i && !descending; sortIndex = i; draw();
-  } }, col.label)));
+  columns.forEach((col, i) => head.append(el('th', {
+    class: col.headerClass || '',
+    'data-header-class': col.headerClass || '',
+    onclick: () => {
+      if (!sortable) return;
+      if (server) { if (col.key) server.onSort(col.key, server.sort === col.key && !server.desc); return; }
+      descending = sortIndex === i && !descending; sortIndex = i; draw();
+    }
+  }, col.label)));
   draw();
   return el('div', { class: 'scroll' }, el('table', null, el('thead', null, head), body));
 }
@@ -219,20 +227,23 @@ async function renderPopulation() {
   const summaryRows = data.summary?.rows || [];
   const summary = summaryRows.length ? table([
     { label: 'BAND', get: r => r.band },
-    { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num' },
-    { label: 'GROUP PVE', get: r => r.groupPve, cls: () => 'num' },
-    { label: 'RVR', get: r => r.rvr, cls: () => 'num' },
-    { label: 'BG', get: r => r.battleground, cls: () => 'num' },
-    { label: 'PARKED', get: r => r.parked, cls: () => 'num' },
-    { label: 'OFFLINE', get: r => r.offline, cls: () => 'num' },
-    { label: 'OTHER', get: r => r.other, cls: () => 'num' },
-    { label: 'TOTAL', get: r => r.total, cls: () => 'num' },
+    { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num', headerClass: 'num' },
+    { label: 'GROUP PVE', get: r => r.groupPve, cls: () => 'num', headerClass: 'num' },
+    { label: 'RVR', get: r => r.rvr, cls: () => 'num', headerClass: 'num' },
+    { label: 'BG', get: r => r.battleground, cls: () => 'num', headerClass: 'num' },
+    { label: 'PARKED', get: r => r.parked, cls: () => 'num', headerClass: 'num' },
+    { label: 'OFFLINE', get: r => r.offline, cls: () => 'num', headerClass: 'num' },
+    { label: 'OTHER', get: r => r.other, cls: () => 'num', headerClass: 'num' },
+    { label: 'TOTAL', get: r => r.total, cls: () => 'num', headerClass: 'num' },
   ], summaryRows, { rowClass: r => r.isTotal ? 'total' : '', sortable: false }) : null;
+  const realmSelect = el('div', { class: 'population-realm' },
+    el('span', null, 'REALM'),
+    select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }));
   return el('div', null,
-    el('h2', null, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}`),
-    summary,
-    el('div', { class: 'toolbar' },
-      select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }),
+    realmSelect,
+    el('h2', { class: 'population-title' }, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}`),
+    summary ? el('div', { class: 'population-summary' }, summary) : null,
+    el('div', { class: 'toolbar detail-toolbar' },
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
       el('label', null, el('input', { type: 'checkbox', checked: f.parkedOnly, onchange: e => { f.parkedOnly = e.target.checked; f.page = 1; redraw(); } }), 'Parked only'),
       search),

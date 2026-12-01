@@ -55,11 +55,16 @@ tr.alb td:first-child { box-shadow: inset 4px 0 var(--alb); } tr.mid td:first-ch
 tr.hib td:first-child { box-shadow: inset 4px 0 var(--hib); }
 tr.pick { cursor: pointer; } tr.pick:hover td, tr.selected td { background: var(--panel2); }
 td.num { text-align: right; font-variant-numeric: tabular-nums; }
+th.num { text-align: right; }
 tr.total td { color: var(--gold2); font-weight: 700; border-top: 1px solid var(--line); }
 .alb-t { color: var(--alb); } .mid-t { color: var(--mid); } .hib-t { color: var(--hib); } .ok { color: var(--ok); } .bad { color: var(--bad); } .muted { color: var(--muted); }
 .pager { display: flex; gap: 8px; align-items: center; margin-top: 10px; color: var(--muted); }
 h2 { font-size: 13px; color: var(--gold2); letter-spacing: .08em; margin: 22px 0 8px; }
 h2:first-child { margin-top: 0; }
+.population-realm { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; color: var(--muted); font-size: 12px; letter-spacing: .06em; }
+.population-realm select { min-width: 140px; }
+h2.population-title { margin: 0 0 8px; }
+.population-summary { margin-bottom: 14px; }
 .groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 12px; }
 .group { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
 .group h3 { margin: 0 0 4px; font-size: 14px; color: var(--gold2); }
