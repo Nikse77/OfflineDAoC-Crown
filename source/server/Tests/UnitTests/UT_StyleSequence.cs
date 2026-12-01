@@ -72,17 +72,21 @@ namespace DOL.UnitTests
 
             for (int i = 0; i < PlayerStyleSequence.MaxSequences; i++)
             {
-                for (int j = 0; j < PlayerStyleSequence.MaxStepsPerSequence; j++)
+                // At least one style step is required for a backup. The other five
+                // steps use the longest spell tokens to measure the worst valid line.
+                sequences[i].Add(StyleSequenceStep.Style(65529));
+
+                for (int j = 0; j < PlayerStyleSequence.MaxStepsPerSequence - 1; j++)
                     sequences[i].Add(StyleSequenceStep.Spell(65535 - j));
 
-                sequences[i].Add(StyleSequenceStep.Backup(65529));
+                sequences[i].Add(StyleSequenceStep.Backup(65530));
             }
 
             string line = StyleSequenceCodec.FormatSyncLine(sequences);
 
-            Assert.That(line.Length, Is.LessThan(520));
-            Assert.That(line, Does.StartWith("@@SEQ 1:p65535,"));
-            Assert.That(line, Does.Contain(",b65529;2:"));
+            Assert.That(line.Length, Is.LessThan(512));
+            Assert.That(line, Does.StartWith("@@SEQ 1:65529,"));
+            Assert.That(line, Does.Contain(",b65530;2:"));
         }
 
         [Test]

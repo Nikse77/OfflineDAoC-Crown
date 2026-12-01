@@ -627,7 +627,7 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
    ```
 7. `/seq set 2 Minor Heal` → arriva una riga `@@SEQ` con `p<id>`.
 8. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
-9. Tutte e 10 le sequenze piene da 6 ID, con backup, → la riga arriva intera e viene parsata; il caso peggiore server è di circa **516 caratteri** (vedi punto aperto 2).
+9. Tutte e 10 le sequenze piene da 6 ID, con backup, → la riga arriva intera e viene parsata; il caso peggiore valido (almeno uno stile) è di circa **506 caratteri**, sotto i 512 (vedi punto aperto 2).
 10. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
 11. Apertura finestra → `/seq sync` → arriva la riga.
 12. Login → nessuna riga `@@SEQ` automatica.
@@ -681,7 +681,7 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
 ## 13. Punti aperti da confermare in gioco
 
 1. **`InternalID` vs `Style.ID` / `Spell.ID`**: il server usa gli `InternalID`, i campi del pacchetto `0x16/1`.
-2. **Lunghezza riga chat**: con 10 sequenze piene (6 passi + backup) il server genera una riga di circa **516 caratteri**; va verificato che il parser chat del client la accetti intera.
+2. **Lunghezza riga chat**: con 10 sequenze piene (6 passi + backup) il server genera una riga di circa **506 caratteri** nel caso valido peggiore (almeno uno stile, che è obbligatorio per il backup); resta sotto i 512. Va comunque verificato che il parser chat del client la accetti intera.
 3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` (stili) e `TargetInView` ogni 250 ms.
 4. **Ordine dei messaggi**: `Seq n: i/tot` per un incantesimo arriva quando il cast parte, non quando finisce.
 5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra a portata intorno al quinto secondo.
