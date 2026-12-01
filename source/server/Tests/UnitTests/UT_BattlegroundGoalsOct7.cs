@@ -157,5 +157,21 @@ namespace DOL.UnitTests
                 Assert.That(limited.SoloPve + limited.GroupPve + limited.RvR + limited.Battlegrounds, Is.EqualTo(solo + group + rvr + battlegrounds));
             });
         }
+
+        [TestCase(32, 0, 4)]
+        [TestCase(32, 28, 4)]
+        [TestCase(32, 29, 3)]
+        [TestCase(32, 32, 0)]
+        [TestCase(19, 18, 1)]
+        [TestCase(10, 20, 0)]
+        public void BattlegroundFillRoomIsRamped(int target, int current, int expected) =>
+            Assert.That(AutonomousObjectiveAssignments.BattlegroundFillRoom(target, current), Is.EqualTo(expected));
+
+        [TestCase(31, 32, true)]
+        [TestCase(32, 32, false)]
+        [TestCase(0, 0, false)]
+        [TestCase(20, 19, false)]
+        public void BattlegroundReentryStopsAtTheCap(int current, int target, bool expected) =>
+            Assert.That(AutonomousObjectiveAssignments.ShouldReenterBattleground(current, target), Is.EqualTo(expected));
     }
 }

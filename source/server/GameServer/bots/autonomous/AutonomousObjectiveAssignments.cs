@@ -35,6 +35,8 @@ public static class AutonomousObjectiveAssignments
     private const long MatchmakingDiagnosticWindowMilliseconds = 60 * 60_000;
     private const long BetweenTaskDiagnosticWindowMilliseconds = 10 * 60_000;
     private const long RebalanceIntervalMilliseconds = 60_000;
+    /// <summary>Maximum BG entries one allocation pass may add for one realm/band. Keeps the ramp bounded.</summary>
+    public const int MaximumBattlegroundEntriesPerPass = 4;
     // Owner 2026-10-31: a level-50 bot that does RvR stays in its group for 120 to 180 minutes at random (it was 45 to 120),
     // then it may do other things (the between-task services, up to MaximumBetweenTaskDuration) and must find another group.
     public static readonly TimeSpan MinimumRvrTenure = TimeSpan.FromMinutes(120);
@@ -197,8 +199,45 @@ public static class AutonomousObjectiveAssignments
             Battlegrounds = target.Battlegrounds - surplus };
     }
 
+    /// <summary>How many BG slots one pass may fill, bounded by the entry ramp.</summary>
+    public static int BattlegroundFillRoom(int target, int current) =>
+        Math.Clamp(target - current, 0, MaximumBattlegroundEntriesPerPass);
+
+    /// <summary>True while a realm/band is below its fixed battleground cap.</summary>
+    public static bool ShouldReenterBattleground(int current, int target) => current < target;
+
     public static bool CanTakeBattleground(GameBot bot) =>
         bot != null && AutonomousBotGoalPolicy.Allows(bot.Level, eAutonomousObjectiveKind.Battleground);
+
+    /// <summary>
+    /// True when the bot's realm/band still has room under the fixed battleground cap.
+    /// Used when a tour ends: the bot starts another BG tour instead of going to PvE.
+    /// </summary>
+    public static bool BattlegroundBelowCap(GameBot bot)
+    {
+        if (bot?.PersistentRecord == null || !CanTakeBattleground(bot))
+            return false;
+
+        int band = BotGoalSettings.BandForLevel(bot.Level);
+        // The whole live band counts, including bots in a between-task service: they are
+        // still population and will return to the allocator. The ending bot is included too.
+        GameBot[] sameBand = AutonomousBotRegistry.Snapshot()
+            .Where(candidate => candidate != null && candidate.IsAutonomousWorldBot &&
+                !candidate.IsTemporaryGroupHelper && !candidate.IsPlayerLedGroup &&
+                candidate.PersistentRecord != null && candidate.Realm == bot.Realm &&
+                BotGoalSettings.BandForLevel(candidate.Level) == band)
+            .ToArray();
+
+        if (sameBand.Length == 0)
+            return false;
+
+        // The cap is the Bot Goals parameter, bounded by the band population.
+        int target = Math.Min(AutonomousBotGoalPolicy.Settings.ForBand(band).Battlegrounds, sameBand.Length);
+        // The ending bot is still counted as Battleground here; excluding it answers the real
+        // question: after it leaves, is there a slot for it to start another tour?
+        int current = sameBand.Count(candidate => candidate != bot && Is(candidate, eAutonomousObjectiveKind.Battleground));
+        return ShouldReenterBattleground(current, target);
+    }
 
     private static Allocation Allocate(int count, double soloWeight, double groupWeight, double rvrWeight, double battlegroundWeight = 0)
     {
@@ -302,6 +341,70 @@ public static class AutonomousObjectiveAssignments
 
                 Allocation target = TargetForPopulation(members.Length, bucket.Key.Band);
                 target = LimitBattlegrounds(target, members.Count(CanTakeBattleground));
+
+                // Owner 2026-12-01: the cap comes from Bot Goals (a count per realm in every
+                // battleground), not from a probability. Fill it before PvE; the ramp bounds
+                // the churn. The effective target is also bounded by the band population.
+                int battlegroundCap = AutonomousBotGoalPolicy.Settings.ForBand(bucket.Key.Band).Battlegrounds;
+                int battlegroundTarget = target.Battlegrounds;
+                int battlegroundCount = members.Count(bot => Is(bot, eAutonomousObjectiveKind.Battleground));
+                int battlegroundAdded = 0;
+                int battlegroundRoom = BattlegroundFillRoom(battlegroundTarget, battlegroundCount);
+
+                if (battlegroundTarget > battlegroundCount && battlegroundRoom > 0)
+                {
+                    GameBot[] candidates = members
+                        .Where(bot => !Is(bot, eAutonomousObjectiveKind.Battleground) &&
+                                      // Never take a live RvR tour or an RvR party member.
+                                      !Is(bot, eAutonomousObjectiveKind.RvR) &&
+                                      !HasActiveRvrTenure(bot.PersistentRecord, utcNow) &&
+                                      CanTakeBattleground(bot) &&
+                                      !bot.IsTemporaryGroupHelper &&
+                                      !bot.IsPlayerLedGroup &&
+                                      // A group with a player is never touched: only autonomous groups yield a member.
+                                      (bot.Group == null || groupOwned.Contains(bot)))
+                        .OrderBy(bot => bot.InCombat ? 1 : 0)
+                        .ThenBy(bot => bot.IsAlive ? 0 : 1)
+                        // Owner 2026-12-01: inside the band the higher levels enter the battleground
+                        // first; the lower levels stay in PvE and catch up.
+                        .ThenByDescending(bot => bot.Level)
+                        // A bot with no live task leaves nothing unfinished; active PvE comes after it.
+                        .ThenBy(bot => HasActivePveAssignment(bot.PersistentRecord, utcNow) ? 1 : 0)
+                        .ThenBy(bot => IsPartyCore(bot) ? 1 : 0)
+                        .ThenBy(bot => bot.Group == null ? 0 : 1)
+                        .ThenBy(bot => Is(bot, eAutonomousObjectiveKind.SoloPve) ? 0 : 1)
+                        .ThenBy(bot => bot.DatabaseID)
+                        .Take(battlegroundRoom)
+                        .ToArray();
+
+                    foreach (GameBot bot in candidates)
+                    {
+                        // Autonomous PvE groups yield a member for the BG; player groups never do.
+                        bot.Group?.RemoveMember(bot);
+                        bot.StopMovingOnPath();
+                        bot.StopMoving();
+                        bot.StopCurrentSpellcast();
+                        bot.attackComponent.StopAttack();
+                        bot.TargetObject = null;
+
+                        Assign(bot, eAutonomousObjectiveKind.Battleground, bucket.Key, ++_epoch);
+                        bot.PersistentRecord.CurrentCampId = string.Empty;
+                        bot.PersistentRecord.TargetName = string.Empty;
+                        bot.PersistentRecord.TravelDestination = string.Empty;
+                        bot.MarkAutonomousStateDirty();
+
+                        battlegroundCount++;
+                        battlegroundAdded++;
+                        battlegroundRoom--;
+                    }
+                }
+
+                if (battlegroundTarget > 0 && (battlegroundAdded > 0 || battlegroundCount < battlegroundTarget))
+                {
+                    string bgName = BattlegroundBrackets.ForLevel(bucket.Key.Band)?.Name ?? bucket.Key.Band.ToString();
+                    Log.Info($"BG_QUOTA realm={GlobalConstants.RealmToName(bucket.Key.Realm)} bg=\"{bgName}\" band={bucket.Key.Band} cap={battlegroundCap} target={battlegroundTarget} actual={battlegroundCount} added={battlegroundAdded} population={members.Length}");
+                }
+
                 int currentRvr = members.Count(bot => Is(bot, eAutonomousObjectiveKind.RvR));
                 int groupInQueue = members.Count(bot => Is(bot, eAutonomousObjectiveKind.GroupPve));
                 int coreInQueue = members.Count(bot => Is(bot, eAutonomousObjectiveKind.GroupPve) && IsPartyCore(bot));
@@ -371,24 +474,24 @@ public static class AutonomousObjectiveAssignments
                      AutonomousBotGoalPolicy.Settings.ForLevel(bot.Level).Allows((int)eAutonomousObjectiveKind.GroupPve)) &&
                     ShouldKeepCoreOutOfSolo(target.GroupPve - assignedGroup, assignedCoreInGroup, target.GroupPve)
                         ? eAutonomousObjectiveKind.GroupPve : kind;
-                // A battleground slot is drawn with the same odds as the remaining solo/group need.
-                bool TakesBattleground(GameBot bot, int otherNeeded)
-                {
-                    int needed = Math.Max(0, target.Battlegrounds - assignedBattleground);
-                    return needed > 0 && CanTakeBattleground(bot) && Random.Shared.Next(needed + Math.Max(0, otherNeeded)) < needed;
-                }
+                // The battleground has first claim: fill its cap before any PvE roll.
+                // battlegroundRoom carries the ramp left by the pre-fill into this loop.
+                bool TakesBattleground(GameBot bot) =>
+                    battlegroundRoom > 0 && assignedBattleground < target.Battlegrounds && CanTakeBattleground(bot);
                 foreach (GameBot bot in members.Where(bot => !groupOwned.Contains(bot) && !HasActiveRvrTenure(bot.PersistentRecord, utcNow) &&
                                                               !HasActivePveAssignment(bot.PersistentRecord, utcNow) &&
                                                               !IsRvrEligible(bot.PersistentRecord, utcNow)))
                 {
-                    eAutonomousObjectiveKind kind = TakesBattleground(bot,
-                        Math.Max(0, target.SoloPve - assignedSolo) + Math.Max(0, target.GroupPve - assignedGroup))
+                    eAutonomousObjectiveKind kind = TakesBattleground(bot)
                         ? eAutonomousObjectiveKind.Battleground
                         : ChoosePveObjective(target, assignedSolo, assignedGroup);
                     kind = SoloBelowGroupLevel(bot, kind);
                     kind = KeepCoreOutOfSolo(bot, kind);
                     if (kind == eAutonomousObjectiveKind.Battleground)
+                    {
                         assignedBattleground++;
+                        battlegroundRoom--;
+                    }
                     else if (kind == eAutonomousObjectiveKind.SoloPve)
                         assignedSolo++;
                     else
@@ -409,7 +512,7 @@ public static class AutonomousObjectiveAssignments
                     int groupNeeded = Math.Max(0, target.GroupPve - assignedGroup);
                     if (rvrNeeded > 0 && Random.Shared.Next(rvrNeeded + soloNeeded + groupNeeded) < rvrNeeded)
                         kind = eAutonomousObjectiveKind.RvR;
-                    else if (TakesBattleground(bot, soloNeeded + groupNeeded))
+                    else if (TakesBattleground(bot))
                         kind = eAutonomousObjectiveKind.Battleground;
                     else if (AutonomousBotGoalPolicy.IsConfigured && rvrNeeded + soloNeeded + groupNeeded == 0)
                         kind = AutonomousBotGoalPolicy.Choose(bot.Level);
@@ -426,7 +529,10 @@ public static class AutonomousObjectiveAssignments
                             if (IsPartyCore(bot)) assignedCoreInGroup++;
                             break;
                         case eAutonomousObjectiveKind.RvR: assignedRvr++; break;
-                        case eAutonomousObjectiveKind.Battleground: assignedBattleground++; break;
+                        case eAutonomousObjectiveKind.Battleground:
+                            assignedBattleground++;
+                            battlegroundRoom--;
+                            break;
                     }
                     Assign(bot, kind, bucket.Key, _epoch);
                 }
@@ -510,7 +616,7 @@ public static class AutonomousObjectiveAssignments
         AutonomousBotStatusPersistence.Queue(bot);
     }
 
-    /// <summary>Ends a battleground tour early (out-levelled, or no teleporter reachable) with a new non-battleground goal.</summary>
+    /// <summary>Ends a battleground tour and starts another one while the realm/band is below its cap.</summary>
     public static void EndBattlegroundTour(GameBot bot, string reason)
     {
         if (bot?.PersistentRecord == null || !Is(bot, eAutonomousObjectiveKind.Battleground)) return;
@@ -518,9 +624,13 @@ public static class AutonomousObjectiveAssignments
         AutonomousBattlegroundSquads.Leave(bot, reason);
         // A disbanded party can leave the wait flag behind: the exiting bot must not keep waiting at the portal.
         bot.CompleteBattlegroundPickup("duty-changed");
-        eAutonomousObjectiveKind next = AutonomousBotGoalPolicy.IsConfigured
-            ? AutonomousBotGoalPolicy.Choose(bot.Level, excludeBattlegrounds: true)
-            : eAutonomousObjectiveKind.SoloPve;
+        // No teleporter stays a PvE fallback so an unreachable porter cannot loop the tour.
+        bool noTeleporter = reason?.StartsWith("No realm teleporter", StringComparison.Ordinal) == true;
+        eAutonomousObjectiveKind next = !noTeleporter && BattlegroundBelowCap(bot)
+            ? eAutonomousObjectiveKind.Battleground
+            : AutonomousBotGoalPolicy.IsConfigured
+                ? AutonomousBotGoalPolicy.Choose(bot.Level, excludeBattlegrounds: true)
+                : eAutonomousObjectiveKind.SoloPve;
         Assign(bot, next, (bot.Realm, BotGoalSettings.BandForLevel(bot.Level)), GameLoop.GameLoopTime);
         bot.PersistentRecord.CurrentCampId = bot.PersistentRecord.TargetName = bot.PersistentRecord.TravelDestination = string.Empty;
         bot.PersistentRecord.ObjectivePhase = reason;
