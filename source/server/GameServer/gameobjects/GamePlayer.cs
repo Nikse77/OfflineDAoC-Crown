@@ -988,7 +988,8 @@ namespace DOL.GS
             DbBattleground battleground = GameServer.KeepManager.GetBattleground(CurrentRegionID);
             if (battleground != null && (ePrivLevel) Client.Account.PrivLevel is ePrivLevel.Player)
             {
-                // Level is the only battleground limit on this server (owner, 2026-10-07): no realm rank cap.
+                // Level is the only entry/exit battleground limit (owner 2026-10-07); realm point
+                // earning stops at the battleground's total cap (owner 2026-12-01, BattlegroundRealmPointCap).
                 if (Level > battleground.MaxLevel)
                     GameServer.KeepManager.ExitBattleground(this);
             }
@@ -3723,6 +3724,10 @@ namespace DOL.GS
         public virtual void GainRealmPoints(long amount, bool modify, bool sendMessage, bool notify)
         {
             if (!GainRP)
+                return;
+
+            // Owner 2026-12-01: the battlegrounds stop paying realm points at their total realm level cap.
+            if (BattlegroundRealmPointCap.IsAtCap(CurrentRegionID, RealmLevel))
                 return;
 
             if (modify)

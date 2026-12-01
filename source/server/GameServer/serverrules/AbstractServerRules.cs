@@ -2098,13 +2098,16 @@ namespace DOL.GS.ServerRules
 
             void RewardRealmPoints(out int realmPointsEarned)
             {
-                int realmPoints = (int) (baseRpReward * damagePercent);
+                realmPointsEarned = 0;
                 DbBattleground battleground = GameServer.KeepManager.GetBattleground(playerToAward.CurrentRegionID);
 
-                // Only award RPs if the player is under the battleground's cap.
-                if (battleground == null || (playerToAward.RealmLevel < battleground.MaxRealmLevel))
-                    realmPoints = (int) (realmPoints * (1.0 + 2.0 * (killedPlayer.RealmLevel - playerToAward.RealmLevel) / 900.0));
+                // Owner 2026-12-01: the battlegrounds stop paying realm points at their total realm
+                // level cap (RR3L0 up to Murdaigean, RR4L0 up to level 49).
+                if (BattlegroundRealmPointCap.IsAtCap(battleground, playerToAward.RealmLevel))
+                    return;
 
+                int realmPoints = (int) (baseRpReward * damagePercent);
+                realmPoints = (int) (realmPoints * (1.0 + 2.0 * (killedPlayer.RealmLevel - playerToAward.RealmLevel) / 900.0));
                 realmPoints += CalculateGroupBonus();
 
                 if (realmPoints > 0)

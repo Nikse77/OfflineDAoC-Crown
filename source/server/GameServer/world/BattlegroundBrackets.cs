@@ -5,9 +5,9 @@ namespace DOL.GS
 {
     /// <summary>
     /// The four classic battlegrounds and their level brackets (patch 1.60 values; the Battleground table
-    /// wins where it has a row). One owner for teleporters, bot goals and camp access, so a player and a
-    /// bot see exactly the same rule. Level is the only limit (owner, 2026-10-07): the period realm point
-    /// caps are deliberately not applied to players or bots.
+    /// wins where it has a row). Level is the only entry/exit limit (owner 2026-10-07); realm point earning
+    /// stops at the battleground's total cap (owner 2026-12-01): RR3L0 up to Murdaigean, RR4L0 up to level 49
+    /// (<see cref="BattlegroundRealmPointCap"/>).
     /// </summary>
     public static class BattlegroundBrackets
     {

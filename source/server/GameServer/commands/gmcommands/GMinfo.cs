@@ -562,7 +562,8 @@ namespace DOL.GS.Commands
 					{
 						info.Add(" + Keep Manager : " + GameServer.KeepManager.GetType().FullName);
 						DbBattleground bg = GameServer.KeepManager.GetBattleground(client.Player.CurrentRegionID);
-						info.Add(" + Battleground (" + bg.MinLevel + " to " + bg.MaxLevel + ", max RL: " + bg.MaxRealmLevel + ")");
+						info.Add(" + Battleground (" + bg.MinLevel + " to " + bg.MaxLevel + ", max RL: " +
+							(BattlegroundRealmPointCap.CapRealmLevel(bg)?.ToString() ?? "none") + ")");
 					}
 					else
 					{
@@ -679,7 +680,8 @@ namespace DOL.GS.Commands
 					{
 						info.Add(" Keep Manager: " + GameServer.KeepManager.GetType().FullName);
 						DbBattleground bg = GameServer.KeepManager.GetBattleground(client.Player.CurrentRegionID);
-						info.Add(" Battleground (" + bg.MinLevel + " to " + bg.MaxLevel + ", max RL: " + bg.MaxRealmLevel + ")");
+						info.Add(" Battleground (" + bg.MinLevel + " to " + bg.MaxLevel + ", max RL: " +
+							(BattlegroundRealmPointCap.CapRealmLevel(bg)?.ToString() ?? "none") + ")");
 					}
 					else
 					{

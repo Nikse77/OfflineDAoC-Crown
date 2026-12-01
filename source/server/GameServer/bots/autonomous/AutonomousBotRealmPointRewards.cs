@@ -213,15 +213,20 @@ public static class AutonomousBotRealmPointRewards
                 if (isWorthRealmPoints)
                 {
                     DbBattleground battleground = GameServer.KeepManager.GetBattleground(player.CurrentRegionID);
-                    bool applyRankAdjustment = battleground == null || player.RealmLevel < battleground.MaxRealmLevel;
-                    realmPointsEarned = CalculateRealmPointReward(victimValue, killedBot.RealmLevel,
-                        player.RealmPointsValue, player.RealmLevel, contributorCount,
-                        groupContributorCount, damagePercent, applyRankAdjustment);
 
-                    if (realmPointsEarned > 0)
+                    // Owner 2026-12-01: the battlegrounds stop paying realm points at their total
+                    // realm level cap (BattlegroundRealmPointCap).
+                    if (!BattlegroundRealmPointCap.IsAtCap(battleground, player.RealmLevel))
                     {
-                        player.GainRealmPoints(realmPointsEarned, true);
-                        player.AddMoney(CopperFor(realmPointsEarned), "You also receive {0} for the realm points.");
+                        realmPointsEarned = CalculateRealmPointReward(victimValue, killedBot.RealmLevel,
+                            player.RealmPointsValue, player.RealmLevel, contributorCount,
+                            groupContributorCount, damagePercent, true);
+
+                        if (realmPointsEarned > 0)
+                        {
+                            player.GainRealmPoints(realmPointsEarned, true);
+                            player.AddMoney(CopperFor(realmPointsEarned), "You also receive {0} for the realm points.");
+                        }
                     }
                 }
                 else
@@ -253,6 +258,12 @@ public static class AutonomousBotRealmPointRewards
             .Select(pair => (Bot: (GameBot)pair.Key, Damage: pair.Value)).ToArray();
         foreach (var (bot, damage) in bots)
         {
+            DbBattleground battleground = GameServer.KeepManager.GetBattleground(bot.CurrentRegionID);
+
+            // Owner 2026-12-01: the battlegrounds stop paying realm points at their total realm level cap.
+            if (BattlegroundRealmPointCap.IsAtCap(battleground, bot.RealmLevel))
+                continue;
+
             int groupCount = bot.Group == null ? 1 : Math.Max(1, bots.Count(other => other.Bot.Group == bot.Group));
             double groupDamage = bot.Group == null ? damage : bots.Where(other => other.Bot.Group == bot.Group).Sum(other => other.Damage);
             int points = CalculateRealmPointReward(victimRealmPointValue, victimRealmLevel,

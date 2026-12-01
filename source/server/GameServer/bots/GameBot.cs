@@ -2037,6 +2037,11 @@ namespace DOL.GS
         {
             if (!IsAutonomousWorldBot || amount <= 0)
                 return;
+
+            // Owner 2026-12-01: the battlegrounds stop paying realm points at their total realm level cap.
+            if (BattlegroundRealmPointCap.IsAtCap(CurrentRegionID, RealmLevel))
+                return;
+
             AutonomousRealmPoints += amount;
             RealmLevel = Math.Max(RealmLevel, AutonomousBotRealmPointRewards.RealmLevelFor(AutonomousRealmPoints));
             AutonomousStuckWatchdog.MarkProgress(this, eAutonomousProgressKind.RealmPoints);
