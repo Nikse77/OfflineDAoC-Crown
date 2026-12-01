@@ -6,8 +6,8 @@ using DOL.GS.PacketHandler;
 namespace DOL.GS.Commands
 {
     [CmdAttribute("&seq", ePrivLevel.Player,
-        "Manage persistent style and spell sequences.",
-        "/seq <1-10> | set <n> <style|spell>,... | setid <n> <id|pId>,... | list | clear <n> | sync | stop")]
+        "Manage persistent style and spell sequences with an optional backup style.",
+        "/seq <1-10> | set <n> <style|spell>,... | setid <n> <id|pId>,... | backup <n> <style|clear> | list | clear <n> | sync | stop")]
     public class SeqCommandHandler : AbstractCommandHandler, ICommandHandler
     {
         public void OnCommand(GameClient client, string[] args)
@@ -33,6 +33,10 @@ namespace DOL.GS.Commands
 
                 case "setid":
                     SetById(player, args);
+                    return;
+
+                case "backup":
+                    SetBackup(player, args);
                     return;
 
                 case "list":
@@ -138,6 +142,44 @@ namespace DOL.GS.Commands
             player.StyleSequence.SendSync();
         }
 
+        private static void SetBackup(GamePlayer player, string[] args)
+        {
+            if (args.Length < 4)
+            {
+                Send(player, "/seq backup <1-10> <style|clear>");
+                return;
+            }
+
+            if (!TryParseNumber(player, args[2], out int number))
+                return;
+
+            int activeNumber = player.StyleSequence.ActiveNumber;
+            bool changed;
+            string error;
+
+            if (args.Length == 4 && args[3].Equals("clear", StringComparison.OrdinalIgnoreCase))
+            {
+                changed = player.StyleSequence.ClearBackup(number, out error);
+            }
+            else
+            {
+                string styleName = string.Join(" ", args, 3, args.Length - 3);
+                changed = player.StyleSequence.SetBackup(number, styleName, out error);
+            }
+
+            if (!changed)
+            {
+                Send(player, $"Seq {number}: {error}");
+                return;
+            }
+
+            if (activeNumber == number)
+                player.StyleSequence.Stop("Sequence changed.");
+
+            Send(player, $"Seq {number}: saved.");
+            player.StyleSequence.SendSync();
+        }
+
         private static void Execute(GamePlayer player, int number)
         {
             if (!player.StyleSequence.Execute(number, out string error))
@@ -160,10 +202,12 @@ namespace DOL.GS.Commands
 
         private static void ShowHelp(GamePlayer player)
         {
-            Send(player, "Style and spell sequences:");
+            Send(player, "Style and spell sequences (optional backup):");
             Send(player, "/seq <1-10> - start a sequence against your current target.");
             Send(player, "/seq set <1-10> <style|spell>, ... - define by name (max 6 steps).");
             Send(player, "/seq setid <1-10> <id|pId>, ... - define by style ID or p spell ID (max 6 steps).");
+            Send(player, "/seq backup <1-10> <style> - set the backup style (weapon styles only).");
+            Send(player, "/seq backup <1-10> clear - remove the backup style.");
             Send(player, "/seq list - list your sequences.");
             Send(player, "/seq clear <1-10> - clear a sequence.");
             Send(player, "/seq sync - resend the @@SEQ line.");

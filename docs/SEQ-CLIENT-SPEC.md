@@ -1,6 +1,6 @@
 # Specifiche per la finestra client SEQ
 
-**Stato server:** implementazione estesa a stili e incantesimi.
+**Stato server:** implementazione estesa a stili, incantesimi e stile di backup.
 Questo documento descrive il contratto implementato nel codice del server per la patch della finestra SEQ in `game.dll`.
 
 ---
@@ -57,6 +57,21 @@ p5310
 - Un numero **senza** prefisso è sempre uno stile: le sequenze già salvate restano valide.
 - Lo stesso numero può esistere come stile e come incantesimo: il prefisso li distingue.
 
+### Stile di backup
+
+Uno stile d'arma può essere marcato come **backup** della sequenza, con il prefisso **`b`**:
+
+```text
+b1300
+```
+
+- Il backup usa **`Style.InternalID`**, non `Style.ID`, come gli stili normali.
+- Solo stili d'arma: un incantesimo (`p...`) non può essere backup.
+- Al massimo **uno** per sequenza; non conta nei **6 passi**.
+- È ammesso solo in una sequenza che contiene almeno un passo stile.
+- In input può stare in qualsiasi posizione; il server lo scrive **sempre in fondo** alla voce.
+- Il backup non cambia i passi incantesimo: non viene mai accodato durante un cast.
+
 ### Risoluzione
 
 - La finestra deve mappare gli ID alla propria lista skill **per ID, non per indice**: l'ordine può cambiare.
@@ -73,8 +88,10 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 |---|---|---|
 | `/seq <1-10>` | Avvia quella sequenza | Messaggi `Seq ...`; errori in chiaro |
 | `/seq set <1-10> <stile\|incantesimo>, ...` | Definisce per nome, 1–6 passi | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq setid <1-10> <id\|pId>, ...` | Definisce per ID, 1–6 passi | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
-| `/seq list` | Elenca le sequenze definite | Righe leggibili; nessun sync; non ferma la sequenza |
+| `/seq setid <1-10> <id\|pId\|bId>, ...` | Definisce per ID, 1–6 passi + backup opzionale | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
+| `/seq backup <1-10> <stile>` | Imposta lo stile di backup (solo stili d'arma) | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
+| `/seq backup <1-10> clear` | Toglie lo stile di backup | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
+| `/seq list` | Elenca le sequenze definite | Righe leggibili, incluso il backup; nessun sync; non ferma la sequenza |
 | `/seq clear <1-10>` | Svuota una sequenza | `Seq n: cleared.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence cleared.` |
 | `/seq sync` | Reinvia lo stato di tutte e 10 le sequenze | Solo riga `@@SEQ`; non ferma la sequenza |
 | `/seq stop` | Ferma la sequenza attiva | Messaggio di stop, oppure `No sequence is running.` |
@@ -83,26 +100,31 @@ Tutti i comandi sono comandi chat normali, accessibili ai player.
 ### Regole importanti
 
 - **Massimo 10 sequenze**, numerate `1..10`.
-- **Massimo 6 passi** per sequenza, **stili + incantesimi insieme**.
+- **Massimo 6 passi** per sequenza, **stili + incantesimi insieme**. Il backup non conta in questi 6.
+- **Massimo un backup** per sequenza, solo stile d'arma; non è ammesso in una sequenza di soli incantesimi.
 - `/seq setid` accetta:
   - ID di stile senza prefisso, solo se il personaggio conosce quello stile;
-  - ID di incantesimo con prefisso `p`, solo se il personaggio possiede quell'incantesimo (ibridi e liste compresi).
+  - ID di incantesimo con prefisso `p`, solo se il personaggio possiede quell'incantesimo (ibridi e liste compresi);
+  - ID di stile di backup con prefisso `b`, solo se il personaggio conosce quello stile e la sequenza contiene almeno un passo stile.
 - Per gli incantesimi vale **qualsiasi livello che il giocatore possiede**: l'ID indicato deve essere esattamente quello; il server non sostituisce un livello con un altro.
 - Se un ID non è conosciuto:
   - il comando fallisce;
   - **non modifica nulla**;
   - risponde con un errore in chiaro.
 - `/seq setid` non accetta una lista vuota: per svuotare usare `/seq clear`.
-- I duplicati sono ammessi: lo stesso ID può comparire più volte.
+- I duplicati di stili e incantesimi sono ammessi: lo stesso ID può comparire più volte. Il backup invece può comparire **una sola volta**.
 - `/seq set` accetta nomi senza distinzione di maiuscole/minuscole e anche parziali.
   - **Gli stili hanno la precedenza**: se un nome corrisponde a uno stile, viene usato lo stile.
   - Se non corrisponde a nessuno stile, si cercano gli incantesimi.
   - Per gli incantesimi, più livelli con lo stesso nome risolvono al **livello più alto posseduto**.
   - Un nome parziale ambiguo tra più incantesimi diversi viene rifiutato con l'elenco dei candidati.
+  - `set` **non** imposta il backup: conserva quello già presente solo se la nuova sequenza contiene ancora almeno uno stile; se diventa di soli incantesimi, il backup viene tolto.
+- `/seq backup <n> <stile>` risolve il nome come `set`, ma **solo tra gli stili** (mai gli incantesimi). Un nome ambiguo o sconosciuto viene rifiutato senza modifiche.
+- `/seq backup <n> clear` toglie il backup e lascia intatti i passi.
 - La finestra dovrebbe usare **sempre `setid`**, non `set`: il nome può cambiare o essere ambiguo, l'ID no.
 - `sync`, `list` e `help` sono di **sola lettura**: non fermano una sequenza attiva.
-- `setid`, `set` e `clear` fermano la sequenza **solo se il numero è quello attivo e l'operazione riesce**. Se falliscono, la sequenza attiva continua e non viene modificato nulla.
-- `setid`, `set` e `clear` su un'altra sequenza non toccano quella attiva.
+- `setid`, `set`, `clear` e `backup` fermano la sequenza **solo se il numero è quello attivo e l'operazione riesce**. Se falliscono, la sequenza attiva continua e non viene modificato nulla.
+- `setid`, `set` e `clear` su un'altra sequenza non toccano quella attiva. `backup` su un'altra sequenza salva il backup senza toccare quella attiva.
 
 ---
 
@@ -118,11 +140,12 @@ Grammatica:
 
 ```text
 sync-line = "@@SEQ " entry *9(";" entry)
-entry     = n ":" [ step *("," step) ]
+entry     = n ":" [ step *("," step) [ "," "b" backup-style-id ] ]
 n         = "1" ... "10"
 step      = style-id | "p" spell-id
 style-id  = intero decimale 1..65535
 spell-id  = intero decimale 1..65535
+backup-style-id = intero decimale 1..65535
 ```
 
 Regole:
@@ -136,6 +159,9 @@ Regole:
 - ID decimali, senza zeri iniziali obbligatori.
 - Gli ID non più conosciuti vengono **comunque inviati**.
 - Una sola riga, un solo messaggio.
+- **Massimo 6 passi** per voce; il backup non conta e può essere al massimo uno.
+- Il backup compare **sempre in fondo** alla voce, anche se in input era in un'altra posizione.
+- Il backup compare solo se la voce contiene almeno un passo stile; una voce di soli incantesimi non ha backup.
 
 ### Esempi
 
@@ -157,11 +183,24 @@ Sequenza 3 con stile e incantesimo:
 @@SEQ 1:;2:;3:1204,p5310,1207;4:;5:;6:;7:;8:;9:;10:
 ```
 
+Sequenza 3 con stile, incantesimo e backup:
+
+```text
+@@SEQ 1:;2:;3:1204,p5310,1207,b1300;4:;5:;6:;7:;8:;9:;10:
+```
+
+Lo stesso risultato si ottiene con il backup in qualsiasi posizione:
+
+```text
+/seq setid 3 1204,b1300,p5310,1207
+```
+
 ### Quando viene inviata
 
 - In risposta a `/seq sync`.
 - Automaticamente dopo `/seq set` riuscito.
 - Automaticamente dopo `/seq setid` riuscito.
+- Automaticamente dopo `/seq backup` riuscito.
 - Automaticamente dopo `/seq clear` riuscito.
 - **Mai al login.**
 - La finestra la richiede quando si apre.
@@ -173,6 +212,7 @@ Sequenza 3 con stile e incantesimo:
 - Errori: nessun sync, solo testo in chiaro.
 - `/seq setid` fallito: nessun sync e nessuna modifica.
 - `/seq set` fallito: nessun sync e nessuna modifica.
+- `/seq backup` fallito: nessun sync e nessuna modifica.
 - `/seq clear` fallito: nessun sync e nessuna modifica.
 
 ---
@@ -183,40 +223,52 @@ Sequenza 3 con stile e incantesimo:
 
 1. Inviare `/seq sync`.
 2. Attendere la riga `@@SEQ ...`.
-3. Validare il formato: 10 voci, passi `id` o `p<id>`, massimo 6 per voce.
+3. Validare il formato: 10 voci, passi `id`, `p<id>` o `b<id>`, massimo 6 passi normali per voce e al massimo un backup.
 4. Per ogni passo senza prefisso, cercare lo stile nella lista skill.
 5. Per ogni passo `p<id>`, cercare l'incantesimo nella lista incantesimi.
-6. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
-7. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
+6. Per ogni passo `b<id>`, cercare lo stile di backup nella lista skill; mostrarlo separato dai passi (es. `backup: <nome>`), non come 7º passo.
+7. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
+8. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
 
 Il sync è di sola lettura: **non ferma una sequenza attiva**. La finestra può chiederlo anche in combattimento.
 
 ### Modifica
 
-1. La finestra costruisce la lista completa della sequenza, in ordine, da 1 a 6 passi.
+1. La finestra costruisce la lista completa della sequenza, in ordine, da 1 a 6 passi normali, più l'eventuale backup **in fondo**.
 2. Inviare:
 
 ```text
-/seq setid <n> <id|pId>,<id|pId>,...
+/seq setid <n> <id|pId>,[<id|pId>...],b<id>
 ```
 
 3. Non inviare una lista vuota: usare `/seq clear <n>`.
-4. Non inviare più di 6 passi.
-5. Non inviare ID non validi: il server rifiuta l'intera operazione.
-6. Attendere la riga `@@SEQ` per confermare il successo. Non aggiornare lo stato in modo ottimistico prima del sync.
-7. Se arriva un errore in chiaro, mostrarlo e mantenere lo stato precedente.
-8. Se la sequenza modificata è quella attiva, il server la ferma: in silenzio per `setid`, con un messaggio per `set` e `clear`.
+4. Non inviare più di 6 passi normali; il backup non conta.
+5. Non inviare più di un `b`.
+6. Non inviare `b` in una sequenza che non contiene almeno un passo stile.
+7. Non inviare ID non validi: il server rifiuta l'intera operazione.
+8. Attendere la riga `@@SEQ` per confermare il successo. Non aggiornare lo stato in modo ottimistico prima del sync.
+9. Se arriva un errore in chiaro, mostrarlo e mantenere lo stato precedente.
+10. Se la sequenza modificata è quella attiva, il server la ferma: in silenzio per `setid`, con un messaggio per `set`, `clear` e `backup`.
+
+### Backup
+
+1. Per impostarlo: `/seq backup <n> <stile>`; per toglierlo: `/seq backup <n> clear`.
+2. Il nome è risolto solo tra gli stili d'arma, con la stessa logica di `set` (esatto, poi parziale; ambiguo rifiutato).
+3. La risposta è `Seq n: saved.` + riga `@@SEQ`; se la sequenza era attiva, prima arriva `Seq n stopped: Sequence changed.`
+4. La finestra può anche includere il backup direttamente in `setid`; in quel caso non serve un comando separato.
+5. Se il backup viene tolto, la voce `@@SEQ` non contiene più `b<id>`; i passi restano invariati.
+6. `/seq list` mostra il backup nella riga della sequenza, nella forma `backup: <nome>`.
 
 ### Cancellazione
 
 1. Inviare `/seq clear <n>`.
 2. Attendere `Seq n: cleared.` e la riga `@@SEQ`.
-3. La voce `n` deve risultare vuota (`n:`).
+3. La voce `n` deve risultare vuota (`n:`), senza passi e senza backup.
 4. Se la sequenza cancellata è quella attiva, prima arriva `Seq n stopped: Sequence cleared.`
 
 ### Sequenze con ID non validi
 
-- Il sync continua a includerli.
+- Il sync continua a includerli, anche se il backup non è più conosciuto.
 - La finestra li mostra come non validi.
 - Se l'utente modifica **quella** sequenza, deve rimuovere o sostituire gli ID non validi prima di inviare `setid`; altrimenti il server rifiuta tutta la lista.
 - Modificare un'altra sequenza non richiede di sistemare quella invalida.
@@ -272,6 +324,7 @@ Esempi:
 ```text
 Seq 2 stopped: Amethyst Slash missed.
 Seq 2 stopped: Amethyst Slash was parried.
+Seq 2 stopped: Amethyst Slash not usable, backup Taunt used.
 Seq 2 stopped: Target changed.
 Seq 2 stopped: Attack mode ended.
 Seq 2 stopped: Manual style Side Slash.
@@ -288,7 +341,7 @@ Seq 2 stopped: Sequence changed.
 Seq 2 stopped: Sequence cleared.
 ```
 
-I normali messaggi di combattimento e di lancio restano attivi. La finestra non deve sopprimerli.
+Il messaggio `... not usable, backup ... used.` arriva **dopo** il colpo del backup: il colpo viene eseguito, poi la sequenza si ferma. I normali messaggi di combattimento e di lancio restano attivi. La finestra non deve sopprimerli.
 
 ---
 
@@ -302,7 +355,8 @@ I normali messaggi di combattimento e di lancio restano attivi. La finestra non 
 - player non stordito;
 - player non mezmerizzato;
 - sequenza definita;
-- tutti gli stili e gli incantesimi ancora conosciuti dal personaggio.
+- tutti gli stili e gli incantesimi ancora conosciuti dal personaggio;
+- se presente, lo stile di backup ancora conosciuto dal personaggio.
 
 ### Stili
 
@@ -312,9 +366,19 @@ Se la sequenza contiene almeno uno stile:
 - il primo passo stile richiede un target nemico valido e attaccabile;
 - l'attacco in mischia viene attivato quando il passo stile viene accodato.
 
+### Stile di backup
+
+Se la sequenza ha un backup:
+
+- a **ogni passo stile**, il server accoda lo stile del passo come stile principale e il backup come stile di riserva, usando la stessa doppia coda del gioco (`NextCombatStyle` + `NextCombatBackupStyle`);
+- il backup viene considerato solo quando, al momento del colpo, lo stile del passo non soddisfa i prerequisiti (apertura, posizione, reazione, catena, ecc.);
+- se il backup viene scelto e il colpo parte, la sequenza si ferma **dopo quel colpo** con il messaggio `Seq n stopped: <stile> not usable, backup <backup> used.`;
+- se nemmeno il backup riesce a partire (prerequisiti, endurance, portata, ecc.), vale lo stop normale dello stile del passo;
+- i passi incantesimo non accodano e non usano mai il backup.
+
 ### Soli incantesimi
 
-Una sequenza di soli incantesimi **non richiede un'arma** e **non attiva l'attacco in mischia**.
+Una sequenza di soli incantesimi **non richiede un'arma**, **non attiva l'attacco in mischia** e **non può avere un backup**.
 
 Il primo incantesimo viene risolto secondo il suo target:
 
@@ -365,7 +429,7 @@ Valgono tutte le regole di stop:
 - incantesimo manuale;
 - `/seq stop`;
 - un altro `/seq <n>`;
-- `setid`, `set` o `clear` della **stessa** sequenza.
+- `setid`, `set`, `backup` o `clear` della **stessa** sequenza.
 
 ---
 
@@ -393,7 +457,9 @@ Dopo un passo riuscito accoda o avvia il passo successivo e manda `Seq n: i/tot 
 
 - miss, parry, block, evade, fumble;
 - stile non eseguito (`HitUnstyled`);
-- stile sostituito da un backup o da un altro stile;
+- **backup usato** perché lo stile del passo non aveva i prerequisiti: stop **dopo il colpo** con `Seq n stopped: <stile> not usable, backup <backup> used.`;
+- backup scelto ma non eseguibile (prerequisiti, endurance, portata): stop normale dello stile del passo;
+- stile sostituito da un altro stile;
 - stile scartato dalla coda;
 - target cambiato;
 - target morto;
@@ -407,6 +473,7 @@ Dopo un passo riuscito accoda o avvia il passo successivo e manda `Seq n: i/tot 
 - un altro `/seq <n>` (che ferma la vecchia e parte con la nuova);
 - `setid` della stessa sequenza attiva, se riesce (stop silenzioso);
 - `set` della stessa sequenza attiva, se riesce (`Sequence changed.`);
+- `backup` della stessa sequenza attiva, se riesce (`Sequence changed.`);
 - `clear` della stessa sequenza attiva, se riesce (`Sequence cleared.`);
 - respec/trainer che azzerano gli stili, con nome dello stile mancante;
 - endurance insufficiente prima del colpo (`not enough endurance`);
@@ -417,11 +484,18 @@ Alla fine dell'ultimo passo manda `Seq n complete.`.
 
 Lo stile accodato dalla sequenza **non** viene considerato manuale. L'incantesimo lanciato dalla sequenza **non** viene considerato manuale.
 
+### Esito del backup
+
+- Se lo stile del passo è eseguibile, il backup resta in coda ma **non viene usato**: il passo avanza come oggi.
+- Se lo stile del passo non è eseguibile e il backup viene scelto, il colpo usa il backup. Se il colpo parte (anche se poi viene parato, bloccato, evaso o mancato), la sequenza si ferma con `Seq n stopped: <stile> not usable, backup <backup> used.`
+- Se nemmeno il backup è eseguibile (`HitUnstyled`) o non parte per endurance/portata, vale lo stop normale dello stile del passo (`<stile> was not executed.` oppure `not enough endurance.`).
+- Il backup **non** viene mai accodato nei passi incantesimo e non cambia il loro esito.
+
 ### Stile dopo incantesimo
 
 Quando un incantesimo è finito e il passo successivo è uno stile:
 
-- lo stile viene accodato come oggi;
+- lo stile viene accodato come oggi, insieme al backup della sequenza;
 - se l'attacco in mischia è spento, viene riacceso (`RequestStartAttack`).
 
 ### Attacco in mischia
@@ -453,9 +527,10 @@ Una sequenza **con almeno uno stile** mantiene il comportamento precedente: stil
 | `/seq sync` | **Sola lettura**: non ferma la sequenza, manda solo `@@SEQ` |
 | `/seq list` | **Sola lettura**: non ferma la sequenza, elenca |
 | `/seq help` o `/seq` | **Sola lettura**: non ferma la sequenza, aiuto |
-| `/seq setid <n>` | Se n è la sequenza attiva e l'operazione riesce: stop silenzioso. Se n è un'altra: salva senza toccare l'attiva. Se fallisce: nessuna modifica e l'attiva continua. Poi `@@SEQ` |
-| `/seq set <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ` |
-| `/seq clear <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence cleared.`, poi `cleared` + `@@SEQ` |
+| `/seq setid <n>` | Se n è la sequenza attiva e l'operazione riesce: stop silenzioso. Se n è un'altra: salva senza toccare l'attiva. Se fallisce: nessuna modifica e l'attiva continua. Poi `@@SEQ`. Accetta `b<id>`. |
+| `/seq set <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ`. Conserva il backup solo se la nuova sequenza contiene almeno uno stile. |
+| `/seq backup <n> <stile>` o `clear` | Come `set`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ`. |
+| `/seq clear <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence cleared.`, poi `cleared` + `@@SEQ`. Toglie anche il backup. |
 | `/seq <n>` | Invariato: ferma la vecchia e parte dalla 1 con la nuova |
 | `/seq stop` | Invariato: ferma la sequenza attiva |
 | `/seq <comando sconosciuto>` | Aiuto, sola lettura: non ferma la sequenza |
@@ -473,14 +548,18 @@ DOLCharacters.SerializedStyleSequences
 Formato interno:
 
 ```text
-1:123,456,p5310;2:;3:789;4:;5:;6:;7:;8:;9:;10:
+1:123,456,p5310,b1300;2:;3:789;4:;5:;6:;7:;8:;9:;10:
 ```
 
 - Gli stili sono numeri senza prefisso.
 - Gli incantesimi sono `p<InternalID>`.
+- Il backup è `b<InternalID>`, al massimo uno per voce e **sempre in fondo** quando il server scrive.
 - Le vecchie sequenze con soli numeri restano valide e vengono lette come stili.
+- Le vecchie sequenze senza `b` restano valide e hanno semplicemente nessun backup.
+- Un `b` senza almeno un passo stile viene ignorato in lettura e non viene mai scritto.
+- Il backup non conta nei 6 passi.
 - Caricate al login.
-- Salvate dopo `set`/`setid`/`clear`.
+- Salvate dopo `set`/`setid`/`backup`/`clear`.
 - Salvate anche al logout/salvataggio personaggio.
 - Lo stato **attivo** non viene persistito.
 - Dopo il login la finestra deve chiedere `/seq sync`; il server non lo manda da solo.
@@ -511,11 +590,16 @@ Seq 1: the spell is still in reuse.
 Seq 1: target not in view.
 Seq 1: style 'Old Style' is no longer known.
 Seq 1: spell 'Minor Heal' is no longer known.
+Seq 1: backup style 'Old Style' is no longer known.
 Seq 1: Invalid style ID 'abc'.
 Seq 1: Invalid spell ID 'pabc'.
+Seq 1: Invalid backup style ID 'babc'.
 Seq 1: Unknown style ID: 123.
 Seq 1: Unknown spell ID: p5310.
+Seq 1: Unknown backup style ID: 1300.
 Seq 1: A sequence can contain at most 6 steps (styles and spells).
+Seq 1: A sequence can contain at most one backup style.
+Seq 1: A backup style requires at least one style step.
 Seq 1: At least one style or spell is required.
 Seq 1: No style matches 'xyz'.
 Seq 1: No style or spell matches 'xyz'.
@@ -543,7 +627,7 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
    ```
 7. `/seq set 2 Minor Heal` → arriva una riga `@@SEQ` con `p<id>`.
 8. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
-9. Tutte e 10 le sequenze piene da 6 ID → la riga arriva intera e viene parsata; il caso peggiore server è sotto i 512 caratteri.
+9. Tutte e 10 le sequenze piene da 6 ID, con backup, → la riga arriva intera e viene parsata; il caso peggiore server è di circa **516 caratteri** (vedi punto aperto 2).
 10. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
 11. Apertura finestra → `/seq sync` → arriva la riga.
 12. Login → nessuna riga `@@SEQ` automatica.
@@ -575,15 +659,33 @@ La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione
 32. Cambio target o stile manuale in una sequenza con stili: stop immediato.
 33. Logout/login: la sequenza è ancora definita; riparte da 1.
 
+### Stile di backup
+
+34. `/seq setid 3 1204,p5310,1207,b1300` → la riga `@@SEQ` contiene `3:1204,p5310,1207,b1300`.
+35. `/seq setid 3 1204,b1300,p5310,1207` → la riga `@@SEQ` scrive il backup in fondo: `3:1204,p5310,1207,b1300`.
+36. `/seq setid 3 1204,b1300,b1400` → errore, nessun sync, sequenza invariata.
+37. `/seq setid 3 p5310,b1300` → errore (`A backup style requires at least one style step.`), nessun sync.
+38. `/seq setid 3 1204,b9999` con `b9999` sconosciuto → errore, nessun sync.
+39. 6 passi + `b<id>` → accettato; 7 passi + `b<id>` → errore "at most 6".
+40. Vecchia sequenza senza `b` → resta valida, nessun backup.
+41. `/seq backup 3 Taunt` → `Seq 3: saved.` + `@@SEQ` con `3:...,b<id>`; `/seq list` mostra `backup: Taunt`.
+42. `/seq backup 3 clear` → `Seq 3: saved.` + `@@SEQ` senza `b`; i passi restano.
+43. `/seq set 3 <stile>` dopo un backup → il backup resta; `/seq set 3 <solo incantesimi>` → il backup sparisce.
+44. Passo stile senza prerequisiti, backup che parte → il colpo del backup viene eseguito, poi `Seq n stopped: <stile> not usable, backup <backup> used.`
+45. Passo stile eseguito → il backup non viene usato, la sequenza avanza.
+46. Passo stile senza prerequisiti e backup anch'esso non eseguibile → stop normale dello stile del passo.
+47. Passo incantesimo → il backup non viene accodato e non cambia l'esito.
+
 ---
 
 ## 13. Punti aperti da confermare in gioco
 
 1. **`InternalID` vs `Style.ID` / `Spell.ID`**: il server usa gli `InternalID`, i campi del pacchetto `0x16/1`.
-2. **Lunghezza riga chat**: il server genera una riga sotto i 512 caratteri nel caso peggiore; va verificato che il parser chat del client la accetti intera.
+2. **Lunghezza riga chat**: con 10 sequenze piene (6 passi + backup) il server genera una riga di circa **516 caratteri**; va verificato che il parser chat del client la accetti intera.
 3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` (stili) e `TargetInView` ogni 250 ms.
 4. **Ordine dei messaggi**: `Seq n: i/tot` per un incantesimo arriva quando il cast parte, non quando finisce.
 5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra a portata intorno al quinto secondo.
 6. **Salvataggio**: le modifiche reali vengono salvate subito; solo i write inutili sono evitati. Non c'è debounce.
 7. **Sola lettura**: verificare in gioco che `sync`, `list` e `help` non fermino davvero una sequenza attiva, anche durante l'attesa.
 8. **Incantesimi focus/channel**: il comportamento del passo successivo dopo uno spell focus va verificato in gioco.
+9. **Backup in combattimento**: verificare in gioco che il backup scelto dal gioco compaia davvero quando lo stile del passo non ha prerequisiti, che la sequenza si fermi dopo quel colpo e che un backup parato/bloccato/evaso produca il messaggio `not usable, backup ... used.`. Verificare anche il caso in cui nemmeno il backup è eseguibile.

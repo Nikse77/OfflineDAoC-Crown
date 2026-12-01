@@ -12,15 +12,19 @@ using DOL.GS.Styles;
 namespace DOL.GS
 {
     /// <summary>
-    /// One step of a saved sequence: a melee style (bare ID) or a spell (p-prefixed ID).
+    /// One step of a saved sequence: a melee style (bare ID), a spell (p-prefixed ID)
+    /// or the sequence backup style (b-prefixed ID, never counted among the six steps).
     /// </summary>
-    public readonly record struct StyleSequenceStep(bool IsSpell, int Id)
+    public readonly record struct StyleSequenceStep(bool IsSpell, int Id, bool IsBackup = false)
     {
         public static StyleSequenceStep Style(int id) => new(false, id);
         public static StyleSequenceStep Spell(int id) => new(true, id);
+        public static StyleSequenceStep Backup(int id) => new(false, id, true);
 
         public override string ToString() =>
-            IsSpell ? "p" + Id.ToString(CultureInfo.InvariantCulture) : Id.ToString(CultureInfo.InvariantCulture);
+            IsSpell ? "p" + Id.ToString(CultureInfo.InvariantCulture)
+            : IsBackup ? "b" + Id.ToString(CultureInfo.InvariantCulture)
+            : Id.ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -30,7 +34,74 @@ namespace DOL.GS
     public static class StyleSequenceRules
     {
         public static bool HasStyle(IReadOnlyList<StyleSequenceStep> steps) =>
-            steps != null && steps.Any(step => !step.IsSpell);
+            steps != null && steps.Any(step => !step.IsSpell && !step.IsBackup);
+
+        public static bool TryGetBackup(IReadOnlyList<StyleSequenceStep> steps, out StyleSequenceStep backup)
+        {
+            backup = default;
+
+            if (steps == null)
+                return false;
+
+            foreach (StyleSequenceStep step in steps)
+            {
+                if (!step.IsBackup)
+                    continue;
+
+                backup = step;
+                return true;
+            }
+
+            return false;
+        }
+
+        public static List<StyleSequenceStep> WithoutBackup(IReadOnlyList<StyleSequenceStep> steps) =>
+            steps == null
+                ? new List<StyleSequenceStep>()
+                : steps.Where(step => !step.IsBackup).ToList();
+
+        /// <summary>
+        /// True when the swing was made with the sequence backup because the step style
+        /// could not be used. A defended or missed backup swing still counts: the backup
+        /// was selected and left, only an unexecuted style (bad prerequisites, endurance,
+        /// out of range) does not.
+        /// </summary>
+        public static bool BackupWasUsed(Style expected, Style backup, Style used, eAttackResult result) =>
+            backup != null && used != null &&
+            used.InternalID == backup.InternalID &&
+            (expected == null || used.InternalID != expected.InternalID) &&
+            IsAttempted(result);
+
+        public static bool BackupWasSelected(Style backup, Style used) =>
+            backup != null && used != null && used.InternalID == backup.InternalID;
+
+        public static bool IsAttempted(eAttackResult result) =>
+            result is eAttackResult.HitStyle
+                or eAttackResult.Missed
+                or eAttackResult.Parried
+                or eAttackResult.Blocked
+                or eAttackResult.Evaded
+                or eAttackResult.Fumbled
+                or eAttackResult.Bodyguarded
+                or eAttackResult.Phaseshift
+                or eAttackResult.Grappled;
+
+        public static string BackupUsedStopReason(Style expected, Style backup)
+        {
+            string expectedName = expected?.Name ?? "The style";
+            string backupName = backup?.Name ?? "backup";
+            return $"{expectedName} not usable, backup {backupName} used.";
+        }
+
+        /// <summary>
+        /// A non-null style different from the one the sequence queued. A cleared backup is
+        /// tolerated: the step simply swings with its main style.
+        /// </summary>
+        public static bool BackupWasReplaced(Style expected, Style actual) =>
+            actual != null && (expected == null || actual.InternalID != expected.InternalID);
+
+        public static bool BackupMatches(Style expected, Style actual) =>
+            expected == null ? actual == null : actual != null && actual.InternalID == expected.InternalID;
 
         public static bool ManualStyleStopsSequence(IReadOnlyList<StyleSequenceStep> steps) => HasStyle(steps);
 
@@ -61,6 +132,7 @@ namespace DOL.GS
         private int _activeNumber;
         private int _index;
         private Style _expectedStyle;
+        private Style _activeBackupStyle;
         private Spell _expectedSpell;
         private SpellLine _expectedSpellLine;
         private GameLiving _target;
@@ -147,8 +219,17 @@ namespace DOL.GS
                 steps.Add(step);
             }
 
+            bool hasBackup = StyleSequenceRules.TryGetBackup(_definitions[number - 1],
+                out StyleSequenceStep backup);
+
             _definitions[number - 1].Clear();
             _definitions[number - 1].AddRange(steps);
+
+            // `set` does not name the backup: keep the old one only while the new
+            // sequence still contains at least one style step.
+            if (hasBackup && StyleSequenceRules.HasStyle(steps))
+                _definitions[number - 1].Add(backup);
+
             PersistChanges();
             return true;
         }
@@ -192,6 +273,55 @@ namespace DOL.GS
             return true;
         }
 
+        public bool SetBackup(int number, string styleName, out string error)
+        {
+            error = null;
+
+            if (!CheckNumber(number, out error))
+                return false;
+
+            List<StyleSequenceStep> definition = _definitions[number - 1];
+            List<StyleSequenceStep> steps = StyleSequenceRules.WithoutBackup(definition);
+
+            if (steps.Count == 0)
+            {
+                error = "not defined.";
+                return false;
+            }
+
+            if (!StyleSequenceRules.HasStyle(steps))
+            {
+                error = "A backup style requires at least one style step.";
+                return false;
+            }
+
+            if (!StyleSequenceMatcher.TryResolve(GetKnownStyles(), styleName, out Style style, out error))
+                return false;
+
+            definition.RemoveAll(step => step.IsBackup);
+            definition.Add(StyleSequenceStep.Backup(style.InternalID));
+            PersistChanges();
+            return true;
+        }
+
+        public bool ClearBackup(int number, out string error)
+        {
+            error = null;
+
+            if (!CheckNumber(number, out error))
+                return false;
+
+            if (_definitions[number - 1].Count == 0)
+            {
+                error = "not defined.";
+                return false;
+            }
+
+            _definitions[number - 1].RemoveAll(step => step.IsBackup);
+            PersistChanges();
+            return true;
+        }
+
         public IReadOnlyList<string> DescribeAll()
         {
             List<string> lines = new();
@@ -207,6 +337,9 @@ namespace DOL.GS
 
                 foreach (StyleSequenceStep step in _definitions[i])
                 {
+                    if (step.IsBackup)
+                        continue;
+
                     if (step.IsSpell)
                     {
                         string spellName = ResolveSpellName(step.Id, knownSpells);
@@ -219,7 +352,15 @@ namespace DOL.GS
                     }
                 }
 
-                lines.Add($"{i + 1}: {string.Join(" > ", names)}");
+                if (names.Count == 0)
+                    continue;
+
+                string line = $"{i + 1}: {string.Join(" > ", names)}";
+
+                if (StyleSequenceRules.TryGetBackup(_definitions[i], out StyleSequenceStep backup))
+                    line += $"; backup: {ResolveStyleName(backup.Id, knownStyles)} ({backup.Id})";
+
+                lines.Add(line);
             }
 
             return lines;
@@ -241,8 +382,9 @@ namespace DOL.GS
                 _player.StopCurrentSpellcast();
 
             List<StyleSequenceStep> definition = _definitions[number - 1];
+            List<StyleSequenceStep> steps = StyleSequenceRules.WithoutBackup(definition);
 
-            if (definition.Count == 0)
+            if (steps.Count == 0)
             {
                 error = "not defined.";
                 return false;
@@ -251,7 +393,7 @@ namespace DOL.GS
             List<Style> knownStyles = GetKnownStyles();
             List<KnownSpell> knownSpells = GetKnownSpells();
 
-            foreach (StyleSequenceStep step in definition)
+            foreach (StyleSequenceStep step in steps)
             {
                 if (step.IsSpell)
                 {
@@ -267,6 +409,20 @@ namespace DOL.GS
 
                 error = $"style '{ResolveStyleName(step.Id, knownStyles)}' is no longer known.";
                 return false;
+            }
+
+            bool hasStyle = steps.Any(step => !step.IsSpell);
+            Style backupStyle = null;
+
+            if (hasStyle && StyleSequenceRules.TryGetBackup(definition, out StyleSequenceStep backupStep))
+            {
+                backupStyle = knownStyles.FirstOrDefault(style => style.InternalID == backupStep.Id);
+
+                if (backupStyle == null)
+                {
+                    error = $"backup style '{ResolveStyleName(backupStep.Id, knownStyles)}' is no longer known.";
+                    return false;
+                }
             }
 
             if (!_player.IsAlive)
@@ -287,15 +443,14 @@ namespace DOL.GS
                 return false;
             }
 
-            bool hasStyle = definition.Any(step => !step.IsSpell);
-
             if (hasStyle && _player.ActiveWeapon == null && _player.ActiveLeftWeapon == null)
             {
                 error = "you do not have a weapon.";
                 return false;
             }
 
-            _activeSteps = new List<StyleSequenceStep>(definition);
+            _activeSteps = steps;
+            _activeBackupStyle = backupStyle;
             _activeNumber = number;
             _index = 0;
             _expectedStyle = null;
@@ -358,10 +513,11 @@ namespace DOL.GS
             if (!IsActive || CurrentStepIsSpell || style == null || _expectedStyle == null)
                 return;
 
-            if (style.InternalID != _expectedStyle.InternalID)
-                return;
-
-            StopInternal("not enough endurance.");
+            if (style.InternalID == _expectedStyle.InternalID ||
+                style.InternalID == _activeBackupStyle?.InternalID)
+            {
+                StopInternal("not enough endurance.");
+            }
         }
 
         /// <summary>
@@ -416,6 +572,22 @@ namespace DOL.GS
             if (expected == null || attackData.Style == null ||
                 attackData.Style.InternalID != expected.InternalID)
             {
+                if (expected != null && StyleSequenceRules.BackupWasUsed(expected, _activeBackupStyle,
+                        attackData.Style, attackData.AttackResult))
+                {
+                    StopInternal(StyleSequenceRules.BackupUsedStopReason(expected, _activeBackupStyle));
+                    return;
+                }
+
+                if (expected != null &&
+                    StyleSequenceRules.BackupWasSelected(_activeBackupStyle, attackData.Style))
+                {
+                    // The backup was selected but could not execute (prerequisites, endurance,
+                    // a failed swing): keep today's stop for the step style.
+                    StopInternal($"{expected.Name} {StyleSequenceOutcome.Describe(attackData.AttackResult)}.");
+                    return;
+                }
+
                 string actual = attackData.Style?.Name ?? usedStyle?.Name;
 
                 StopInternal(actual == null
@@ -653,14 +825,16 @@ namespace DOL.GS
             _expectedSpell = null;
             _expectedSpellLine = null;
 
-            if (!StyleProcessor.TryToUseStyleForSequence(_player, style, out string queueError))
+            if (!StyleProcessor.TryToUseStyleForSequence(_player, style, _activeBackupStyle,
+                    out string queueError))
             {
                 error = EnsurePeriod(queueError);
                 return false;
             }
 
             if (_player.styleComponent.NextCombatStyle?.InternalID != style.InternalID ||
-                _player.styleComponent.NextCombatBackupStyle != null)
+                !StyleSequenceRules.BackupMatches(_activeBackupStyle,
+                    _player.styleComponent.NextCombatBackupStyle))
             {
                 error = "The style was replaced while being queued.";
                 return false;
@@ -907,7 +1081,8 @@ namespace DOL.GS
                 return 0;
             }
 
-            if (_player.styleComponent.NextCombatBackupStyle != null)
+            if (StyleSequenceRules.BackupWasReplaced(_activeBackupStyle,
+                    _player.styleComponent.NextCombatBackupStyle))
             {
                 StopInternal("The style was replaced.");
                 return 0;
@@ -1080,11 +1255,13 @@ namespace DOL.GS
 
             int number = _activeNumber;
             Style pending = _expectedStyle;
+            Style backup = _activeBackupStyle;
 
             _activeSteps = null;
             _activeNumber = 0;
             _index = 0;
             _expectedStyle = null;
+            _activeBackupStyle = null;
             _expectedSpell = null;
             _expectedSpellLine = null;
             _target = null;
@@ -1106,6 +1283,11 @@ namespace DOL.GS
                 _player.styleComponent.NextCombatStyle?.InternalID == pending.InternalID)
             {
                 _player.styleComponent.NextCombatStyle = null;
+                _player.styleComponent.NextCombatBackupStyle = null;
+            }
+            else if (backup != null &&
+                _player.styleComponent.NextCombatBackupStyle?.InternalID == backup.InternalID)
+            {
                 _player.styleComponent.NextCombatBackupStyle = null;
             }
 
@@ -1574,7 +1756,8 @@ namespace DOL.GS
 
     /// <summary>
     /// Persists and formats the ten chains. The format is also the client's sync format:
-    /// <c>1:12,34;2:;...;10:</c>. Empty sequences are always written explicitly.
+    /// <c>1:12,34,b56;2:;...;10:</c>. Empty sequences are always written explicitly and
+    /// the optional backup style is always written last.
     /// </summary>
     public static class StyleSequenceCodec
     {
@@ -1608,15 +1791,16 @@ namespace DOL.GS
                 }
 
                 List<StyleSequenceStep> list = result[number - 1];
+                StyleSequenceStep? backup = null;
+                bool hasStyle = false;
+                int stepCount = 0;
 
                 foreach (string raw in entry[(colon + 1)..].Split(',',
                              StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                 {
-                    if (list.Count >= PlayerStyleSequence.MaxStepsPerSequence)
-                        break;
-
                     bool isSpell = raw.StartsWith("p", StringComparison.OrdinalIgnoreCase);
-                    string numberText = isSpell ? raw[1..] : raw;
+                    bool isBackup = !isSpell && raw.StartsWith("b", StringComparison.OrdinalIgnoreCase);
+                    string numberText = isSpell || isBackup ? raw[1..] : raw;
 
                     if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
                         internalId <= 0 || internalId > ushort.MaxValue)
@@ -1624,8 +1808,28 @@ namespace DOL.GS
                         continue;
                     }
 
+                    if (isBackup)
+                    {
+                        if (backup == null)
+                            backup = StyleSequenceStep.Backup(internalId);
+
+                        continue;
+                    }
+
+                    if (stepCount >= PlayerStyleSequence.MaxStepsPerSequence)
+                        continue;
+
                     list.Add(isSpell ? StyleSequenceStep.Spell(internalId) : StyleSequenceStep.Style(internalId));
+                    stepCount++;
+
+                    if (!isSpell)
+                        hasStyle = true;
                 }
+
+                // The backup is always stored last, even if it appeared inside the entry.
+                // A backup without at least one style step is ignored (older or corrupt data).
+                if (backup != null && hasStyle)
+                    list.Add(backup.Value);
             }
 
             return result;
@@ -1646,13 +1850,31 @@ namespace DOL.GS
                     continue;
 
                 List<StyleSequenceStep> list = sequences[i];
+                int stepCount = 0;
+                bool wroteStyle = false;
 
-                for (int j = 0; j < list.Count && j < PlayerStyleSequence.MaxStepsPerSequence; j++)
+                for (int j = 0; j < list.Count && stepCount < PlayerStyleSequence.MaxStepsPerSequence; j++)
                 {
-                    if (j > 0)
+                    if (list[j].IsBackup)
+                        continue;
+
+                    if (stepCount > 0)
                         builder.Append(',');
 
                     builder.Append(list[j].ToString());
+                    stepCount++;
+
+                    if (!list[j].IsSpell)
+                        wroteStyle = true;
+                }
+
+                // The server always writes the backup at the end of its entry.
+                if (wroteStyle && StyleSequenceRules.TryGetBackup(list, out StyleSequenceStep backup))
+                {
+                    if (stepCount > 0)
+                        builder.Append(',');
+
+                    builder.Append(backup.ToString());
                 }
             }
 
@@ -1705,29 +1927,48 @@ namespace DOL.GS
                 return false;
             }
 
-            if (parts.Length > PlayerStyleSequence.MaxStepsPerSequence)
-            {
-                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStepsPerSequence} steps (styles and spells).";
-                return false;
-            }
-
             List<int> unknownStyles = new();
             List<int> unknownSpells = new();
+            List<int> unknownBackups = new();
+            StyleSequenceStep? backup = null;
+            bool hasStyle = false;
+            int stepCount = 0;
 
             foreach (string part in parts)
             {
                 bool isSpell = part.StartsWith("p", StringComparison.OrdinalIgnoreCase);
-                string numberText = isSpell ? part[1..] : part;
+                bool isBackup = !isSpell && part.StartsWith("b", StringComparison.OrdinalIgnoreCase);
+                string numberText = isSpell || isBackup ? part[1..] : part;
 
                 if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
                     internalId <= 0 || internalId > ushort.MaxValue)
                 {
                     error = isSpell
                         ? $"Invalid spell ID '{part}'."
-                        : $"Invalid style ID '{part}'.";
+                        : isBackup
+                            ? $"Invalid backup style ID '{part}'."
+                            : $"Invalid style ID '{part}'.";
                     steps.Clear();
                     return false;
                 }
+
+                if (isBackup)
+                {
+                    if (backup != null)
+                    {
+                        error = "A sequence can contain at most one backup style.";
+                        steps.Clear();
+                        return false;
+                    }
+
+                    if (knownStyleIds == null || !knownStyleIds.Contains(internalId))
+                        unknownBackups.Add(internalId);
+
+                    backup = StyleSequenceStep.Backup(internalId);
+                    continue;
+                }
+
+                stepCount++;
 
                 if (isSpell)
                 {
@@ -1738,6 +1979,8 @@ namespace DOL.GS
                 }
                 else
                 {
+                    hasStyle = true;
+
                     if (knownStyleIds == null || !knownStyleIds.Contains(internalId))
                         unknownStyles.Add(internalId);
 
@@ -1745,7 +1988,14 @@ namespace DOL.GS
                 }
             }
 
-            if (unknownStyles.Count > 0 || unknownSpells.Count > 0)
+            if (stepCount > PlayerStyleSequence.MaxStepsPerSequence)
+            {
+                error = $"A sequence can contain at most {PlayerStyleSequence.MaxStepsPerSequence} steps (styles and spells).";
+                steps.Clear();
+                return false;
+            }
+
+            if (unknownStyles.Count > 0 || unknownSpells.Count > 0 || unknownBackups.Count > 0)
             {
                 List<string> messages = new();
 
@@ -1761,10 +2011,26 @@ namespace DOL.GS
                         string.Join(", ", unknownSpells.Distinct().Select(id => "p" + id)) + ".");
                 }
 
+                if (unknownBackups.Count > 0)
+                {
+                    messages.Add($"Unknown backup style ID{(unknownBackups.Count > 1 ? "s" : string.Empty)}: " +
+                        string.Join(", ", unknownBackups.Distinct()) + ".");
+                }
+
                 error = string.Join(" ", messages);
                 steps.Clear();
                 return false;
             }
+
+            if (backup != null && !hasStyle)
+            {
+                error = "A backup style requires at least one style step.";
+                steps.Clear();
+                return false;
+            }
+
+            if (backup != null)
+                steps.Add(backup.Value);
 
             return true;
         }

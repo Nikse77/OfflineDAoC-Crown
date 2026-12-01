@@ -290,10 +290,15 @@ namespace DOL.GS.Styles
 
 		/// <summary>
 		/// Queues one exact style for a player style sequence. Unlike <see cref="TryToUseStyle"/>,
-		/// it never substitutes an opening or backup style: the sequence must either execute the
-		/// style it announced or stop.
+		/// it never substitutes an opening style: the sequence must either execute the style it
+		/// announced or stop. <paramref name="backupStyle"/>, when not null, is queued as the
+		/// game's backup style for the same swing.
 		/// </summary>
-		public static bool TryToUseStyleForSequence(GamePlayer player, Style style, out string error)
+		public static bool TryToUseStyleForSequence(GamePlayer player, Style style, out string error) =>
+			TryToUseStyleForSequence(player, style, null, out error);
+
+		public static bool TryToUseStyleForSequence(GamePlayer player, Style style, Style backupStyle,
+			out string error)
 		{
 			error = null;
 
@@ -353,7 +358,7 @@ namespace DOL.GS.Styles
 				player.attackComponent.RequestStartAttack(target);
 
 			player.styleComponent.NextCombatStyle = style;
-			player.styleComponent.NextCombatBackupStyle = null;
+			player.styleComponent.NextCombatBackupStyle = backupStyle;
 			player.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
 
 			if (player.IsEngaging)

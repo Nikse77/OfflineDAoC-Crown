@@ -10,8 +10,9 @@ namespace DOL.UnitTests
     /// <summary>
     /// Owner 2026-11-30: the SEQ window talks to the server with the style and spell
     /// InternalIDs sent in the 0x16 skill list, not with names. Styles use bare IDs,
-    /// spells use the p prefix. These tests pin the sync/persistence format, the
-    /// six-step limit and the name/ID parsing rules.
+    /// spells use the p prefix and the optional backup uses the b prefix. These tests pin
+    /// the sync/persistence format, the six-step limit, the name/ID parsing rules and the
+    /// backup selection rule.
     /// The live combat behaviour is checked in the game.
     /// </summary>
     [TestFixture]
@@ -65,6 +66,26 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheFullSyncLineWithBackupsStaysWithinAReasonableChatPacket()
+        {
+            List<StyleSequenceStep>[] sequences = StyleSequenceCodec.CreateEmpty();
+
+            for (int i = 0; i < PlayerStyleSequence.MaxSequences; i++)
+            {
+                for (int j = 0; j < PlayerStyleSequence.MaxStepsPerSequence; j++)
+                    sequences[i].Add(StyleSequenceStep.Spell(65535 - j));
+
+                sequences[i].Add(StyleSequenceStep.Backup(65529));
+            }
+
+            string line = StyleSequenceCodec.FormatSyncLine(sequences);
+
+            Assert.That(line.Length, Is.LessThan(520));
+            Assert.That(line, Does.StartWith("@@SEQ 1:p65535,"));
+            Assert.That(line, Does.Contain(",b65529;2:"));
+        }
+
+        [Test]
         public void ASavedIdTheCharacterNoLongerKnowsIsStillSent()
         {
             List<StyleSequenceStep>[] sequences = StyleSequenceCodec.CreateEmpty();
@@ -96,6 +117,60 @@ namespace DOL.UnitTests
                 StyleSequenceStep.Spell(40),
                 StyleSequenceStep.Style(50),
                 StyleSequenceStep.Style(60),
+            }));
+        }
+
+        [Test]
+        public void TheSyncLineWritesTheBackupLast()
+        {
+            List<StyleSequenceStep>[] sequences = StyleSequenceCodec.CreateEmpty();
+            sequences[0].AddRange(new[]
+            {
+                StyleSequenceStep.Backup(1300),
+                StyleSequenceStep.Style(1204),
+                StyleSequenceStep.Spell(5310),
+                StyleSequenceStep.Style(1207),
+            });
+
+            Assert.That(StyleSequenceCodec.Serialize(sequences),
+                Is.EqualTo("1:1204,p5310,1207,b1300;2:;3:;4:;5:;6:;7:;8:;9:;10:"));
+            Assert.That(StyleSequenceCodec.FormatSyncLine(sequences),
+                Is.EqualTo("@@SEQ 1:1204,p5310,1207,b1300;2:;3:;4:;5:;6:;7:;8:;9:;10:"));
+        }
+
+        [Test]
+        public void DeserializeReadsTheBackupFromAnyPositionAndWritesItLast()
+        {
+            List<StyleSequenceStep>[] sequences = StyleSequenceCodec.Deserialize(
+                "1:b1300,1204,p5310;2:1204,1300;3:p5310,b1300;4:;5:;6:;7:;8:;9:;10:");
+
+            Assert.That(sequences[0], Is.EqualTo(new[]
+            {
+                StyleSequenceStep.Style(1204),
+                StyleSequenceStep.Spell(5310),
+                StyleSequenceStep.Backup(1300),
+            }));
+            Assert.That(sequences[1], Is.EqualTo(Styles(1204, 1300)),
+                "old sequences without a backup stay valid");
+            Assert.That(sequences[2], Is.EqualTo(new[] { StyleSequenceStep.Spell(5310) }),
+                "a backup without a style step is ignored");
+        }
+
+        [Test]
+        public void DeserializeCapsTheSixStepsButKeepsTheBackup()
+        {
+            List<StyleSequenceStep>[] sequences = StyleSequenceCodec.Deserialize(
+                "1:10,20,30,40,50,60,70,b80;2:;3:;4:;5:;6:;7:;8:;9:;10:");
+
+            Assert.That(sequences[0], Is.EqualTo(new[]
+            {
+                StyleSequenceStep.Style(10),
+                StyleSequenceStep.Style(20),
+                StyleSequenceStep.Style(30),
+                StyleSequenceStep.Style(40),
+                StyleSequenceStep.Style(50),
+                StyleSequenceStep.Style(60),
+                StyleSequenceStep.Backup(80),
             }));
         }
 
@@ -162,6 +237,76 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheIdParserAcceptsOneBackupStyleAndWritesItLast()
+        {
+            HashSet<int> knownStyles = new() { 100, 200, 1300 };
+            HashSet<int> knownSpells = new() { 5310 };
+
+            Assert.That(StyleSequenceParser.TryParseIds("100, b1300, p5310, 200", knownStyles, knownSpells,
+                out List<StyleSequenceStep> steps, out string error), Is.True, error);
+            Assert.That(steps, Is.EqualTo(new[]
+            {
+                StyleSequenceStep.Style(100),
+                StyleSequenceStep.Spell(5310),
+                StyleSequenceStep.Style(200),
+                StyleSequenceStep.Backup(1300),
+            }));
+        }
+
+        [Test]
+        public void TheBackupDoesNotCountAmongTheSixSteps()
+        {
+            HashSet<int> knownStyles = new() { 1, 2, 3, 4, 5, 6, 7, 1300 };
+            HashSet<int> knownSpells = new();
+
+            Assert.That(StyleSequenceParser.TryParseIds("1,2,3,4,5,6,b1300", knownStyles, knownSpells,
+                out List<StyleSequenceStep> steps, out string error), Is.True, error);
+            Assert.That(steps.Count, Is.EqualTo(7));
+            Assert.That(steps[^1], Is.EqualTo(StyleSequenceStep.Backup(1300)));
+
+            Assert.That(StyleSequenceParser.TryParseIds("1,2,3,4,5,6,7,b1300", knownStyles, knownSpells,
+                out _, out string limitError), Is.False);
+            Assert.That(limitError, Does.Contain("at most 6"));
+        }
+
+        [Test]
+        public void TheIdParserRejectsMoreThanOneBackup()
+        {
+            HashSet<int> knownStyles = new() { 100, 1300, 1400 };
+            HashSet<int> knownSpells = new();
+
+            Assert.That(StyleSequenceParser.TryParseIds("100, b1300, b1400", knownStyles, knownSpells,
+                out _, out string error), Is.False);
+            Assert.That(error, Does.Contain("at most one backup"));
+        }
+
+        [Test]
+        public void TheIdParserRejectsABackupInASpellOnlySequence()
+        {
+            HashSet<int> knownStyles = new() { 1300 };
+            HashSet<int> knownSpells = new() { 5310 };
+
+            Assert.That(StyleSequenceParser.TryParseIds("p5310, b1300", knownStyles, knownSpells,
+                out _, out string spellsError), Is.False);
+            Assert.That(spellsError, Does.Contain("requires at least one style"));
+
+            Assert.That(StyleSequenceParser.TryParseIds("b1300", knownStyles, knownSpells,
+                out _, out string backupOnlyError), Is.False);
+            Assert.That(backupOnlyError, Does.Contain("requires at least one style"));
+        }
+
+        [Test]
+        public void TheIdParserRejectsAnUnknownBackupStyle()
+        {
+            HashSet<int> knownStyles = new() { 100 };
+            HashSet<int> knownSpells = new();
+
+            Assert.That(StyleSequenceParser.TryParseIds("100, b9999", knownStyles, knownSpells,
+                out _, out string error), Is.False);
+            Assert.That(error, Does.Contain("Unknown backup style ID").And.Contain("9999"));
+        }
+
+        [Test]
         public void TheIdParserRejectsMalformedIds()
         {
             HashSet<int> knownStyles = new() { 1, 2 };
@@ -215,6 +360,52 @@ namespace DOL.UnitTests
                 Assert.That(StyleSequenceRules.AttackModeStopsSequence(mixed), Is.True);
                 Assert.That(StyleSequenceRules.ManualStyleStopsSequence(stylesOnly), Is.True);
                 Assert.That(StyleSequenceRules.AttackModeStopsSequence(stylesOnly), Is.True);
+            });
+        }
+
+        [Test]
+        public void TheBackupIsUsedOnlyWhenTheStepStyleCannotBeUsed()
+        {
+            Style primary = MakeStyle(1, 101, "Side Slash");
+            Style backup = MakeStyle(2, 102, "Taunt");
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(StyleSequenceRules.BackupWasUsed(primary, backup, backup,
+                    eAttackResult.HitStyle), Is.True);
+                Assert.That(StyleSequenceRules.BackupWasUsed(primary, backup, backup,
+                    eAttackResult.Parried), Is.True);
+                Assert.That(StyleSequenceRules.BackupWasUsed(primary, backup, primary,
+                    eAttackResult.HitStyle), Is.False, "the step style succeeded");
+                Assert.That(StyleSequenceRules.BackupWasUsed(primary, backup, backup,
+                    eAttackResult.HitUnstyled), Is.False, "the backup could not execute");
+                Assert.That(StyleSequenceRules.BackupWasUsed(primary, null, backup,
+                    eAttackResult.HitStyle), Is.False, "no sequence backup is configured");
+            });
+        }
+
+        [Test]
+        public void TheBackupStopMessageNamesTheStepStyleAndTheBackup() =>
+            Assert.That(StyleSequenceRules.BackupUsedStopReason(
+                    MakeStyle(1, 101, "Side Slash"), MakeStyle(2, 102, "Taunt")),
+                Is.EqualTo("Side Slash not usable, backup Taunt used."));
+
+        [Test]
+        public void ABackupIsNeverAStyleStep()
+        {
+            List<StyleSequenceStep> backupOnly = new() { StyleSequenceStep.Backup(102) };
+            List<StyleSequenceStep> stylesAndBackup = new()
+            {
+                StyleSequenceStep.Style(101),
+                StyleSequenceStep.Backup(102),
+            };
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(StyleSequenceRules.HasStyle(backupOnly), Is.False);
+                Assert.That(StyleSequenceRules.HasStyle(stylesAndBackup), Is.True);
+                Assert.That(StyleSequenceRules.WithoutBackup(stylesAndBackup),
+                    Is.EqualTo(new[] { StyleSequenceStep.Style(101) }));
             });
         }
 
