@@ -2356,6 +2356,21 @@ namespace DOL.GS
             bot.TempProperties.SetProperty("RvrEventForce", forceId);
             bool battleActive = AutonomousRvrEventLayer.IsBattleForce(forceId, GameLoop.GameLoopTime);
             var committedPlan = AutonomousRvrEventLayer.KeepPlan(forceId, bot.Realm, GameLoop.GameLoopTime);
+            // Owner 2026-12-01: a wipe or withdrawal removes the force from the event, but the rvr-roam- destination
+            // still maps to the live keep event. Clear it explicitly instead of patrolling a fight the force has left.
+            if (committedPlan == null && _rvrDestination != null && _rvrSharedEvent &&
+                !AutonomousRvrEventLayer.IsForceCommitted(forceId, GameLoop.GameLoopTime))
+            {
+                _rvrDestination = null;
+                _rvrApproachDestination = null;
+                _rvrSharedEvent = false;
+                _nextRvrPlanReview = 0;
+                if (_rvrIntent == AutonomousRvrEventLayer.Intent.DefendEvent)
+                {
+                    _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+                    bot.TempProperties.SetProperty("RvrWarbandIntent", (int)_rvrIntent);
+                }
+            }
             if (committedPlan != null)
             {
                 if (bot.TempProperties.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey) is { } oldPassage &&

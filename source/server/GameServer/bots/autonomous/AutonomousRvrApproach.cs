@@ -105,6 +105,32 @@ public static class AutonomousRvrApproach
         return true;
     }
 
+    /// <summary>
+    /// A safe exterior standoff when a keep has no usable front gate: try eight compass directions from the keep centre.
+    /// Used by the third realm, which must never be anchored inside the keep.
+    /// </summary>
+    public static bool TryRoamStandoffFallback(AbstractGameKeep keep, float distance, out Vector3 anchor)
+    {
+        anchor = default;
+        Region region = keep?.CurrentRegion;
+        if (region == null) return false;
+        IPathfindingMgr nav = PathfindingProvider.Instance;
+        Vector3 center = new(keep.X, keep.Y, keep.Z);
+        for (int step = 0; step < 8; step++)
+        {
+            float angle = step * MathF.PI / 4f;
+            Vector3 raw = new(center.X + MathF.Cos(angle) * distance, center.Y + MathF.Sin(angle) * distance, center.Z);
+            Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
+            if (zone == null || !nav.HasNavmesh(zone)) continue;
+            Vector3? floor = nav.GetClosestPoint(zone, raw, 96, 96, 600, nav.DefaultFilters);
+            if (!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value)) continue;
+            if (Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y)) < distance - 200f) continue;
+            anchor = floor.Value;
+            return true;
+        }
+        return false;
+    }
+
     private static long StandoffStamp(AbstractGameKeep keep)
     {
         long stamp = (int)keep.Realm;

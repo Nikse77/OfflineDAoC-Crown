@@ -72,6 +72,9 @@ public static partial class AutonomousRvrEventLayer
         public required LiveObjective Target;
         public required eRealm AttackerRealm;
         public required eRealm DefenderRealm;
+        // Owner 2026-12-01: the defense/third-realm patrol anchors are computed once per event, not on every KeepPlan tick.
+        public LiveObjective DefenderPatrol;
+        public LiveObjective ThirdRealmPatrol;
         public required bool RelicKeep;
         public required long ExpiresTick;
         public bool BattleStarted;
@@ -357,9 +360,9 @@ public static partial class AutonomousRvrEventLayer
     /// Owner 2026-11-01: joining the defense of an assault on one of the realm's own keeps. Shared by the rally choice and by a
     /// force still on patrol, which may break off to defend but not to attack.
     /// </summary>
-    private static Plan JoinDefense(Force force, ActiveEvent active, LiveObjective target, long nowTick, double roll)
+    private static Plan JoinDefense(Force force, ActiveEvent active, long nowTick, double roll)
     {
-        if (force?.Realm != active.DefenderRealm || target == null || force.AverageLevel < 50 || !MayJoinEventAsForce(force.MemberCount)) return null;
+        if (force?.Realm != active.DefenderRealm || force.AverageLevel < 50 || !MayJoinEventAsForce(force.MemberCount)) return null;
         bool canRespond = SiegeScheduling
             ? RealmEventPolicy.CanRespond(true, active.AttackObserved, active.BattleStarted, active.ThirdRealmIntervenes,
                 nowTick - active.BattleStartedTick)
@@ -369,8 +372,10 @@ public static partial class AutonomousRvrEventLayer
         if (active.BattleStarted && !active.Defenders.ContainsKey(force.GroupId) &&
             !ShouldJoinActiveEvent(force, active.Defenders.Values.Sum(), Capacity(active), active.RelicKeep, true, roll))
             return null;
+        LiveObjective patrol = DefensePatrolTarget(active, force.Realm);
+        if (patrol == null) return null;
         if (!TryJoin(active.Defenders, force, DefenderCapFor(active))) return null;
-        return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+        return ToPlan(Intent.DefendEvent, patrol, true,
             "Defending as a patrol around the keep; participation is capped.");
     }
 
@@ -547,15 +552,17 @@ public static partial class AutonomousRvrEventLayer
                 }
                 if (force.Realm == active.DefenderRealm)
                 {
-                    Plan defense = JoinDefense(force, active, target, nowTick, roll);
+                    Plan defense = JoinDefense(force, active, nowTick, roll);
                     if (defense != null) return defense;
                     continue;
                 }
                 // The third realm patrols the same defense at 2,000 units from the gate; it never enters the keep.
+                LiveObjective thirdPatrol = DefensePatrolTarget(active, force.Realm);
+                if (thirdPatrol == null) continue;
                 if (force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) && (!active.BattleStarted || active.ThirdRealm.ContainsKey(force.GroupId) ||
                     ShouldJoinActiveEvent(force, active.ThirdRealm.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
                     TryJoin(active.ThirdRealm, force, SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active)))
-                    return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                    return ToPlan(Intent.DefendEvent, thirdPatrol, true,
                         "Third-realm patrol moving to the besieged keep under its own participation cap.");
             }
             return null;
@@ -674,27 +681,44 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Owner 2026-12-01: defense and the third realm are patrols at the keep, not fixed posts. The plan keeps the
     /// DefendEvent marker (teleporter priority and announcements) but points at the existing rvr-roam- anchor: 400
-    /// units outside an own gate and 2,000 outside for the third realm.
+    /// units outside an own gate and 2,000 outside for the third realm. The target is cached for the event's life.
     /// </summary>
-    private static LiveObjective DefensePatrolTarget(LiveObjective target, eRealm realm)
+    private static LiveObjective DefensePatrolTarget(ActiveEvent active, eRealm realm)
+    {
+        bool defender = realm == active.DefenderRealm;
+        LiveObjective cached = defender ? active.DefenderPatrol : active.ThirdRealmPatrol;
+        if (cached != null) return cached;
+        LiveObjective patrol = BuildDefensePatrolTarget(active.Target, realm);
+        if (patrol != null)
+        {
+            if (defender) active.DefenderPatrol = patrol;
+            else active.ThirdRealmPatrol = patrol;
+        }
+        return patrol;
+    }
+
+    private static LiveObjective BuildDefensePatrolTarget(LiveObjective target, eRealm realm)
     {
         int keepId = KeepIdFromObjective(target.Id);
-        AbstractGameKeep keep = keepId > 0
-            ? GameServer.KeepManager?.GetKeepsOfRegion(target.RegionId)?.FirstOrDefault(candidate => candidate.KeepID == keepId)
-            : null;
+        // Synthetic objectives in the event tests have no keep row; they only exercise the plan wiring.
+        if (keepId <= 0) return target with { Id = $"rvr-roam-{target.Id}", Kind = Intent.Roam };
+        AbstractGameKeep keep = GameServer.KeepManager?.GetKeepsOfRegion(target.RegionId)?.FirstOrDefault(candidate => candidate.KeepID == keepId);
+        if (keep == null) return null;
+        bool own = realm == keep.Realm;
         Vector3 post = new(target.X, target.Y, target.Z);
-        if (keep != null)
-        {
-            bool own = realm == keep.Realm;
-            bool found = own
-                ? AutonomousRvrApproach.TryOwnRoamPost(keep, out post)
-                : AutonomousRvrApproach.TryRoamStandoff(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
-            if (!found && AutonomousRvrApproach.TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center))
-                AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out post,
-                    own ? AutonomousRvrApproach.OwnGateStandoff : AutonomousRvrApproach.ThirdRealmGateStandoff);
-        }
-        string id = keepId > 0 ? $"rvr-roam-{keepId}" : $"rvr-roam-{target.Id}";
-        return target with { Id = id, Kind = Intent.Roam, X = (int)post.X, Y = (int)post.Y, Z = (int)post.Z };
+        bool found = own
+            ? AutonomousRvrApproach.TryOwnRoamPost(keep, out post)
+            : AutonomousRvrApproach.TryRoamStandoff(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
+        if (!found && AutonomousRvrApproach.TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center))
+            found = AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out post,
+                own ? AutonomousRvrApproach.OwnGateStandoff : AutonomousRvrApproach.ThirdRealmGateStandoff);
+        // The third realm must never be anchored at the keep centre. Without a usable gate, fall back to a walkable
+        // point 2,000 units away in one of eight directions; if there is none, it gets no defense plan at all.
+        if (!found && !own)
+            found = AutonomousRvrApproach.TryRoamStandoffFallback(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
+        if (!found && !own) return null;
+        // An own keep may fall back to the centre: it is the defended keep, not the third realm's entry.
+        return target with { Id = $"rvr-roam-{keepId}", Kind = Intent.Roam, X = (int)post.X, Y = (int)post.Y, Z = (int)post.Z };
     }
 
     private static int KeepIdFromObjective(string id) =>
@@ -834,14 +858,18 @@ public static partial class AutonomousRvrEventLayer
             }
             if (active.Defenders.ContainsKey(force.GroupId))
             {
+                LiveObjective defensePatrol = DefensePatrolTarget(active, force.Realm);
+                if (defensePatrol == null) continue;
                 TryJoin(active.Defenders, force, DefenderCapFor(active));
-                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                return ToPlan(Intent.DefendEvent, defensePatrol, true,
                     "This force remains committed to the defense patrol through defeat and regrouping.");
             }
             if (active.ThirdRealm.ContainsKey(force.GroupId))
             {
+                LiveObjective thirdPatrol = DefensePatrolTarget(active, force.Realm);
+                if (thirdPatrol == null) continue;
                 TryJoin(active.ThirdRealm, force, SiegeRealmCap(active, OtherRealm(active)));
-                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(target, force.Realm), true,
+                return ToPlan(Intent.DefendEvent, thirdPatrol, true,
                     "This third-realm patrol remains committed to the besieged keep through defeat and regrouping.");
             }
         }
@@ -1332,8 +1360,11 @@ public static partial class AutonomousRvrEventLayer
             var active = Events.Values.FirstOrDefault(entry => entry.ExpiresTick > nowTick && Participants(entry, realm).ContainsKey(forceId));
             if (active == null) return null;
             if (active.Defenders.ContainsKey(forceId) || active.ThirdRealm.ContainsKey(forceId))
-                return ToPlan(Intent.DefendEvent, DefensePatrolTarget(active.Target, realm), true,
-                    "Return to the defense patrol at the keep");
+            {
+                LiveObjective patrol = DefensePatrolTarget(active, realm);
+                if (patrol == null) return null;
+                return ToPlan(Intent.DefendEvent, patrol, true, "Return to the defense patrol at the keep");
+            }
             return ToPlan(active.RelicKeep ? Intent.AssaultRelicKeep : Intent.AssaultKeep, active.Target, true,
                 active.BattleStarted ? "Return to the ongoing siege" : "Assemble at the physical siege rally");
         }
