@@ -1,9 +1,8 @@
 # TODO
 
-- [ ] Popolazione automatica dei bot per fasce: target per fascia, creazione/parcheggio automatico, parametri numerici/percentuali, tetti e piano livello 50 invariato.
-- [ ] Gruppo RvR da 7: decidere se i 45 minuti devono valere sulla dimensione finale, non solo sul numero di candidati (l'ottavo può essere inutilizzabile per i limiti di ruolo)
+- [x] Popolazione automatica dei bot per fasce: target per fascia, creazione/parcheggio automatico, parametri numerici/percentuali, tetti e piano livello 50 invariato.
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
-- [ ] Revisione scelta keep da assaltare
+- [x] Revisione scelta keep da assaltare
 - [ ] Revisione assedi: job d'assedio per gruppo, non per bot. Oggi ogni membro idoneo prende uno slot individuale (ram/trebuchet/catapulta/ballista) e il gruppo si divide; il gruppo deve restare unito con le funzioni condivise.
   - [ ] Decidere A (un engine/post per gruppo, leader o crew leader designato, membri a supporto) oppure B (cap attuale, slot assegnati ai gruppi).
   - [ ] Decidere se i solo bot mantengono il job individuale.
