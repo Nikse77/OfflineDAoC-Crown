@@ -195,7 +195,7 @@ public sealed class PopulationManager
                             if (!desired.TryGetValue(snapshot.BotId, out PopulationBotState? entrant) ||
                                 !PopulationPlan.IsActive(entrant)) continue;
                             PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant, BandBots(),
-                                nowUtc, Random.Shared, label);
+                                nowUtc, label);
                             if (action == null || !ApplyAction(action, desired, current, ref active))
                             {
                                 slipped = true;
@@ -215,7 +215,7 @@ public sealed class PopulationManager
                 if (!slipped)
                 {
                     PopulationBandResult result = PopulationPlan.ReconcileBand(realm, band, cap,
-                        BandBots().ToList(), nowUtc, Random.Shared, label);
+                        BandBots().ToList(), nowUtc, label);
                     foreach (PopulationAction action in result.Actions)
                         if (ApplyAction(action, desired, current, ref active))
                             actions.Add(action);

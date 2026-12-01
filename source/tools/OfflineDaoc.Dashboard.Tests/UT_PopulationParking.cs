@@ -40,7 +40,7 @@ public sealed class UT_PopulationParking
         PopulationBotState otherRole = Bot(12, classId: Paladin, pausable: true);
 
         PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
-            new[] { entrant, healer, otherRole }, DateTime.UtcNow, new Random(1), "cap");
+            new[] { entrant, healer, otherRole }, DateTime.UtcNow, "cap");
 
         Assert.That(action, Is.Not.Null);
         Assert.That(action!.BotId, Is.EqualTo(healer.BotId));
@@ -56,7 +56,7 @@ public sealed class UT_PopulationParking
         PopulationBotState otherRole = Bot(12, classId: Paladin, pausable: true);
 
         PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
-            new[] { entrant, busyHealer, otherRole }, DateTime.UtcNow, new Random(1), "cap");
+            new[] { entrant, busyHealer, otherRole }, DateTime.UtcNow, "cap");
 
         Assert.That(action, Is.Not.Null);
         Assert.That(action!.BotId, Is.EqualTo(entrant.BotId));
@@ -69,7 +69,7 @@ public sealed class UT_PopulationParking
         PopulationBotState entrant = Bot(10, inGroup: true);
 
         PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
-            new[] { entrant }, DateTime.UtcNow, new Random(1), "cap");
+            new[] { entrant }, DateTime.UtcNow, "cap");
 
         Assert.That(action, Is.Null);
     }
@@ -80,7 +80,7 @@ public sealed class UT_PopulationParking
         PopulationBotState entrant = Bot(10, online: false);
 
         PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
-            new[] { entrant }, DateTime.UtcNow, new Random(1), "cap");
+            new[] { entrant }, DateTime.UtcNow, "cap");
 
         Assert.That(action, Is.Not.Null);
         Assert.That(action!.BotId, Is.EqualTo(entrant.BotId));
@@ -134,7 +134,7 @@ public sealed class UT_PopulationParking
         Add(states, ref id, 1, Scout, 3, desired: "parked");
 
         PopulationBandResult result = PopulationPlan.ReconcileBand(1, PopulationBand.Levels36To49, 80,
-            states, DateTime.UtcNow, new Random(1), "cap");
+            states, DateTime.UtcNow, "cap");
 
         Assert.That(result.Slip, Is.Null);
         Assert.That(result.Actions.Count, Is.EqualTo(40));
@@ -165,7 +165,7 @@ public sealed class UT_PopulationParking
         Add(states, ref id, 1, Scout, 14, level: 50);
 
         PopulationBandResult result = PopulationPlan.ReconcileBand(1, PopulationBand.Level50, 302,
-            states, DateTime.UtcNow, new Random(1), "cap");
+            states, DateTime.UtcNow, "cap");
 
         Assert.Multiple(() =>
         {
@@ -175,20 +175,63 @@ public sealed class UT_PopulationParking
     }
 
     [Test]
-    public void OldestParkedBotOfTheSameRoleIsResumed()
+    public void HighestParkedBotOfTheSameRoleIsResumed()
     {
-        PopulationBotState oldHealer = Bot(10, desired: "parked", effective: "parked",
+        PopulationBotState oldLowHealer = Bot(10, level: 40, desired: "parked", effective: "parked",
             effectiveUtc: new DateTime(2026, 1, 1, 10, 0, 0, DateTimeKind.Utc).ToString("O"));
-        PopulationBotState newHealer = Bot(11, desired: "parked", effective: "parked",
+        PopulationBotState newHighHealer = Bot(11, level: 45, desired: "parked", effective: "parked",
             effectiveUtc: new DateTime(2026, 1, 2, 10, 0, 0, DateTimeKind.Utc).ToString("O"));
-        PopulationBotState tank = Bot(12, classId: Paladin, desired: "parked", effective: "parked",
+        PopulationBotState tank = Bot(12, classId: Paladin, level: 50, desired: "parked", effective: "parked",
             effectiveUtc: new DateTime(2025, 12, 1, 10, 0, 0, DateTimeKind.Utc).ToString("O"));
 
-        PopulationBotState? choice = PopulationPlan.ChooseOldestParked(
-            BotCharacterGenerator.Role.Healer, new[] { newHealer, tank, oldHealer });
+        PopulationBotState? choice = PopulationPlan.ChooseHighestParked(
+            BotCharacterGenerator.Role.Healer, new[] { newHighHealer, tank, oldLowHealer });
 
         Assert.That(choice, Is.Not.Null);
-        Assert.That(choice!.BotId, Is.EqualTo(oldHealer.BotId));
+        Assert.That(choice!.BotId, Is.EqualTo(newHighHealer.BotId));
+    }
+
+    [Test]
+    public void MostExcessRoleParksItsLowestPausableLevel()
+    {
+        PopulationBotState low = Bot(10, classId: Wizard, level: 38, pausable: true);
+        PopulationBotState high = Bot(11, classId: Wizard, level: 45, pausable: true);
+        var targets = new Dictionary<BotCharacterGenerator.Role, int>
+        {
+            [BotCharacterGenerator.Role.Attacker] = 1,
+        };
+
+        PopulationBotState? choice = PopulationPlan.ChooseQuotaParkCandidate(
+            new[] { high, low }, targets, DateTime.UtcNow);
+
+        Assert.That(choice, Is.Not.Null);
+        Assert.That(choice!.BotId, Is.EqualTo(low.BotId));
+    }
+
+    [Test]
+    public void LowerLevelEntrantIsParkedBeforeAHigherSameRoleCandidate()
+    {
+        PopulationBotState entrant = Bot(10, level: 38, pausable: true);
+        PopulationBotState candidate = Bot(11, level: 45, pausable: true);
+
+        PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
+            new[] { entrant, candidate }, DateTime.UtcNow, "cap");
+
+        Assert.That(action, Is.Not.Null);
+        Assert.That(action!.BotId, Is.EqualTo(entrant.BotId));
+    }
+
+    [Test]
+    public void HigherLevelEntrantLeavesTheLowerSameRoleCandidateParked()
+    {
+        PopulationBotState entrant = Bot(10, level: 48, pausable: true);
+        PopulationBotState candidate = Bot(11, level: 40, pausable: true);
+
+        PopulationAction? action = PopulationPlan.DecideNewEntrant(entrant,
+            new[] { entrant, candidate }, DateTime.UtcNow, "cap");
+
+        Assert.That(action, Is.Not.Null);
+        Assert.That(action!.BotId, Is.EqualTo(candidate.BotId));
     }
 
     [Test]

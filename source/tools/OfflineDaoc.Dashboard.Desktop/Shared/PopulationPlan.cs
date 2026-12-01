@@ -66,29 +66,32 @@ internal static class PopulationPlan
         IsActive(entrant) && !IsProtectedFromParking(entrant, nowUtc) &&
         (!entrant.IsOnline || (!entrant.InGroup && IsPausable(entrant)));
 
-    /// <summary>A random pausable bot of the entrant's own primary role, excluding the entrant itself.</summary>
+    /// <summary>The lowest-level pausable bot of the entrant's own primary role, excluding the entrant itself.</summary>
     internal static PopulationBotState? ChooseSameRoleCandidate(PopulationBotState entrant,
-        IEnumerable<PopulationBotState> band, DateTime nowUtc, Random random)
+        IEnumerable<PopulationBotState> band, DateTime nowUtc)
     {
         BotCharacterGenerator.Role role = entrant.PrimaryRole;
         var candidates = band.Where(bot => bot.BotId != entrant.BotId && IsActive(bot) && bot.PrimaryRole == role &&
             IsPausable(bot) && !IsProtectedFromParking(bot, nowUtc)).ToList();
-        return candidates.Count == 0 ? null : candidates[random.Next(candidates.Count)];
+        return candidates.Count == 0
+            ? null
+            : candidates.OrderBy(bot => bot.Level).ThenBy(bot => bot.BotId).First();
     }
 
     /// <summary>
-    /// The new entrant replaces a pausable bot of its own role; when none exists it is parked itself.
-    /// A null action means the cap slips this cycle (grouped or not safely pausable, no candidate).
+    /// The lower of the new entrant and its lowest same-role pausable bot is parked; a null action
+    /// means the cap slips this cycle (grouped or not safely pausable, no candidate).
     /// </summary>
     internal static PopulationAction? DecideNewEntrant(PopulationBotState entrant,
-        IEnumerable<PopulationBotState> band, DateTime nowUtc, Random random, string reason)
+        IEnumerable<PopulationBotState> band, DateTime nowUtc, string reason)
     {
         if (!IsActive(entrant)) return null;
-        PopulationBotState? candidate = ChooseSameRoleCandidate(entrant, band, nowUtc, random);
+        PopulationBotState? candidate = ChooseSameRoleCandidate(entrant, band, nowUtc);
+        if (CanParkEntrant(entrant, nowUtc) && (candidate == null || entrant.Level <= candidate.Level))
+            return new PopulationAction(entrant.BotId, PopulationActionKind.Park, entrant.PrimaryRole, reason);
         if (candidate != null)
             return new PopulationAction(candidate.BotId, PopulationActionKind.Park, candidate.PrimaryRole, reason);
-        if (!CanParkEntrant(entrant, nowUtc)) return null;
-        return new PopulationAction(entrant.BotId, PopulationActionKind.Park, entrant.PrimaryRole, reason);
+        return null;
     }
 
     /// <summary>
@@ -133,9 +136,9 @@ internal static class PopulationPlan
         return targets;
     }
 
-    /// <summary>A random parkable bot from a role above its quota; never a role at or below it.</summary>
+    /// <summary>The lowest-level parkable bot from a role above its quota; never a role at or below it.</summary>
     internal static PopulationBotState? ChooseQuotaParkCandidate(IEnumerable<PopulationBotState> band,
-        IReadOnlyDictionary<BotCharacterGenerator.Role, int> targets, DateTime nowUtc, Random random)
+        IReadOnlyDictionary<BotCharacterGenerator.Role, int> targets, DateTime nowUtc)
     {
         var active = band.Where(IsActive).ToList();
         var excess = targets
@@ -147,13 +150,14 @@ internal static class PopulationPlan
         foreach ((BotCharacterGenerator.Role role, _) in excess)
         {
             var candidates = active.Where(bot => bot.PrimaryRole == role && CanParkEntrant(bot, nowUtc)).ToList();
-            if (candidates.Count > 0) return candidates[random.Next(candidates.Count)];
+            if (candidates.Count > 0)
+                return candidates.OrderBy(bot => bot.Level).ThenBy(bot => bot.BotId).First();
         }
 
         return null;
     }
 
-    /// <summary>The oldest parked bot of a role below its quota; a role with no parked bot is skipped.</summary>
+    /// <summary>The highest-level parked bot of a role below its quota; a role with no parked bot is skipped.</summary>
     internal static PopulationBotState? ChooseQuotaResumeCandidate(IEnumerable<PopulationBotState> band,
         IReadOnlyDictionary<BotCharacterGenerator.Role, int> targets)
     {
@@ -167,7 +171,7 @@ internal static class PopulationPlan
             .ToList();
         foreach ((BotCharacterGenerator.Role role, _) in deficits)
         {
-            PopulationBotState? candidate = ChooseOldestParked(role, states);
+            PopulationBotState? candidate = ChooseHighestParked(role, states);
             if (candidate != null) return candidate;
         }
 
@@ -180,7 +184,7 @@ internal static class PopulationPlan
     /// A swap never parks a bot unless a parked replacement exists, so it cannot leave a hole.
     /// </summary>
     internal static PopulationBandResult ReconcileBand(int realm, PopulationBand band, int cap,
-        IReadOnlyList<PopulationBotState> states, DateTime nowUtc, Random random, string reason)
+        IReadOnlyList<PopulationBotState> states, DateTime nowUtc, string reason)
     {
         var working = states.Where(state => state.Realm == realm && state.Band == band).ToList();
         IReadOnlyDictionary<BotCharacterGenerator.Role, int> targets = RoleTargets(realm, cap);
@@ -190,7 +194,7 @@ internal static class PopulationPlan
 
         while (active > cap)
         {
-            PopulationBotState? candidate = ChooseQuotaParkCandidate(working, targets, nowUtc, random);
+            PopulationBotState? candidate = ChooseQuotaParkCandidate(working, targets, nowUtc);
             if (candidate == null)
             {
                 slip = "cap slips (no parkable role above its quota)";
@@ -214,7 +218,7 @@ internal static class PopulationPlan
 
         while (active == cap)
         {
-            PopulationBotState? park = ChooseQuotaParkCandidate(working, targets, nowUtc, random);
+            PopulationBotState? park = ChooseQuotaParkCandidate(working, targets, nowUtc);
             if (park == null) break;
             PopulationBotState? resume = ChooseQuotaResumeCandidate(working, targets);
             if (resume == null) break;
@@ -242,15 +246,16 @@ internal static class PopulationPlan
         return index >= 0 ? index : RolePriority.Length;
     }
 
-    /// <summary>The oldest parked bot of the same primary role; null leaves the slot empty.</summary>
-    internal static PopulationBotState? ChooseOldestParked(BotCharacterGenerator.Role role,
+    /// <summary>The highest-level parked bot of the same primary role; ties go to the oldest; null leaves the slot empty.</summary>
+    internal static PopulationBotState? ChooseHighestParked(BotCharacterGenerator.Role role,
         IEnumerable<PopulationBotState> band)
     {
         var candidates = band.Where(bot => bot.PrimaryRole == role && !bot.IsRetired &&
             IsParked(bot.Desired) && string.Equals(bot.Effective, ParkedState, StringComparison.OrdinalIgnoreCase))
             .ToList();
         return candidates.Count == 0 ? null : candidates
-            .OrderBy(bot => ParkedAtUtc(bot) ?? DateTime.MaxValue)
+            .OrderByDescending(bot => bot.Level)
+            .ThenBy(bot => ParkedAtUtc(bot) ?? DateTime.MaxValue)
             .ThenBy(bot => bot.BotId)
             .First();
     }
