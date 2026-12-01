@@ -33,7 +33,7 @@ internal sealed record BotDto(long? Id, string Name, string Realm, string RaceNa
 internal sealed record BotPageDto(DateTime UpdatedUtc, int Total, int Page, int PageSize, IReadOnlyList<BotDto> Bots,
     PopulationSummaryDto? Summary = null);
 
-internal sealed record PopulationSummaryRowDto(string Band, int SoloPve, int GroupPve, int RvR, int Battleground,
+internal sealed record PopulationSummaryRowDto(string Band, int SoloPve, int GroupPve, int Rvr, int Battleground,
     int Parked, int Offline, int Other, int Total, bool IsTotal);
 
 internal sealed record PopulationSummaryDto(IReadOnlyList<PopulationSummaryRowDto> Rows);
