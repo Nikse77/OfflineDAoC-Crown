@@ -158,9 +158,9 @@ namespace DOL.UnitTests
             });
         }
 
-        [TestCase(32, 0, 2)]
-        [TestCase(32, 30, 2)]
-        [TestCase(32, 31, 1)]
+        [TestCase(32, 0, 8)]
+        [TestCase(32, 24, 8)]
+        [TestCase(32, 25, 7)]
         [TestCase(32, 32, 0)]
         [TestCase(19, 18, 1)]
         [TestCase(10, 20, 0)]

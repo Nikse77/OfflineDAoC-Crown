@@ -9,6 +9,7 @@ using System.Threading;
 using DOL.Logging;
 using DOL.AI.Brain;
 using DOL.Database;
+using OfflineDaoc.Configuration;
 
 namespace DOL.GS;
 
@@ -1985,9 +1986,24 @@ public static partial class AutonomousBotGroupCoordinator
                 BeginDisbanding(expired, BotMembers(expired.Group));
         }
 
-        GameBot[] activeRoster = AutonomousBotRegistry.Snapshot()
+        GameBot[] snapshot = AutonomousBotRegistry.Snapshot();
+        GameBot[] activeRoster = snapshot
             .Where(bot => !bot.IsTemporaryGroupHelper && AutonomousObjectiveAssignments.Is(bot, objectiveKind))
             .ToArray();
+        // Owner 2026-12-01: free BG-eligible bots wait for the battleground allocator instead of
+        // entering a PvE party while their realm/band still has a free slot. RvR is untouched.
+        IReadOnlyDictionary<(eRealm Realm, int Band), int> battlegroundCounts = null;
+        if (pve)
+        {
+            var counts = new Dictionary<(eRealm, int), int>();
+            foreach (GameBot bot in snapshot)
+                if (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground))
+                {
+                    (eRealm, int) key = (bot.Realm, BotGoalSettings.BandForLevel(bot.Level));
+                    counts[key] = counts.GetValueOrDefault(key) + 1;
+                }
+            battlegroundCounts = counts;
+        }
         int groupedCount = activeRoster.Count(bot => bot.Group != null);
         // Allocation has already capped the GroupPve cohort at its population
         // target. Applying the legacy 40% cap again here would reduce it to 16%
@@ -2007,6 +2023,8 @@ public static partial class AutonomousBotGroupCoordinator
         GameBot[] available = activeRoster
             .Where(bot => bot.IsAlive && !bot.IsTemporaryGroupHelper && !bot.IsPlayerLedGroup && bot.Group == null && bot.CurrentRegion != null &&
                           !AutonomousRealmRaid.IsReserved(bot) &&
+                          (objectiveKind != eAutonomousObjectiveKind.GroupPve ||
+                           !AutonomousObjectiveAssignments.ShouldHoldFreeBotForAllocator(bot, battlegroundCounts)) &&
                           (objectiveKind != eAutonomousObjectiveKind.GroupPve ||
                            AutonomousBotGoalPolicy.GroupsAllowed(bot.Level) &&
                            CanRecruitPveMember(bot.IsOnStableMasterRoute, bot.IsReturningAfterRelease,
