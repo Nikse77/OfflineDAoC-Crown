@@ -12,7 +12,7 @@
         <ColumnDefinition Width="Auto" />
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
-      <Image Grid.Column="0" Source="logo.png" Width="64" Height="64" Stretch="Uniform"
+      <Image Grid.Column="0" Source="logo.png" Width="96" Height="96" Stretch="Uniform"
              VerticalAlignment="Top" Margin="0,0,14,0" />
       <StackPanel Grid.Column="1" VerticalAlignment="Center">
         <TextBlock Text="OFFLINE DAOC" Foreground="{StaticResource Gold2}" FontSize="18" FontWeight="SemiBold" />
