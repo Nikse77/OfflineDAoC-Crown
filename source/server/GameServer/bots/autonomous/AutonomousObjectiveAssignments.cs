@@ -38,6 +38,8 @@ public static class AutonomousObjectiveAssignments
     /// <summary>Maximum free-bot BG entries one allocation pass may add for one realm/band.
     /// The battleground no longer pulls from PvE groups; the cap only limits the travel burst.</summary>
     public const int MaximumBattlegroundEntriesPerPass = 8;
+    /// <summary>Maximum free bots whose due service may start in one allocation pass.</summary>
+    public const int MaximumPriorityServicesPerPass = 8;
     /// <summary>Shared reason for the no-teleporter fallback: the caller and EndBattlegroundTour must match.</summary>
     public const string NoRealmTeleporterReason = "No realm teleporter could be reached for the battlegrounds";
     // Owner 2026-10-31: a level-50 bot that does RvR stays in its group for 120 to 180 minutes at random (it was 45 to 120),
@@ -249,6 +251,9 @@ public static class AutonomousObjectiveAssignments
                         AutonomousBotEconomy.IsBackpackNearlyFull(bot) ||
                         AutonomousBotDyeing.NeedsTrip(bot));
 
+    /// <summary>Owner 2026-12-01: no town downtime below level 50.</summary>
+    public static bool TownDowntimeAllowed(int level) => level >= 50;
+
     /// <summary>
     /// True when a higher-level, ready bot of the same realm/band can take the slot: the ending
     /// veteran yields instead of re-entering. "Ready" means the same free-only availability rules
@@ -394,6 +399,8 @@ public static class AutonomousObjectiveAssignments
             foreach (GameBot bot in completedPve)
             {
                 MarkPveTaskCompleted(bot);
+                if (TryBeginBetweenTaskServices(bot, priorityOnly: true))
+                    continue;
                 if (TryBeginBetweenTaskServices(bot))
                     continue;
                 bot.PersistentRecord.ObjectiveAssignmentId = string.Empty;
@@ -403,15 +410,22 @@ public static class AutonomousObjectiveAssignments
                 bot.MarkAutonomousStateDirty();
             }
             // Owner 2026-12-01: a free bot with a due training/unload/dye service starts it
-            // now, even mid-solo-task. Grouped bots keep the group task boundary; an ongoing
-            // battleground tour and RvR are untouched.
-            foreach (GameBot bot in roster.Where(bot => bot.Group == null &&
-                         NeedsPriorityService(bot) &&
-                         !Is(bot, eAutonomousObjectiveKind.Battleground) &&
-                         !Is(bot, eAutonomousObjectiveKind.RvR) &&
-                         !IsRvrEligible(bot.PersistentRecord, utcNow) &&
-                         !HasActiveRvrTenure(bot.PersistentRecord, utcNow)))
-                TryBeginBetweenTaskServices(bot, priorityOnly: true);
+            // now, even mid-solo-task. Combat waits for the next pass; at most eight services
+            // start per pass. Grouped bots keep the group task boundary; BG and RvR are untouched.
+            int priorityServicesStarted = 0;
+            foreach (GameBot bot in roster)
+            {
+                if (priorityServicesStarted >= MaximumPriorityServicesPerPass)
+                    break;
+                if (bot.Group != null || bot.InCombat || !NeedsPriorityService(bot) ||
+                    Is(bot, eAutonomousObjectiveKind.Battleground) ||
+                    Is(bot, eAutonomousObjectiveKind.RvR) ||
+                    IsRvrEligible(bot.PersistentRecord, utcNow) ||
+                    HasActiveRvrTenure(bot.PersistentRecord, utcNow))
+                    continue;
+                if (TryBeginBetweenTaskServices(bot, priorityOnly: true))
+                    priorityServicesStarted++;
+            }
             _epoch++;
             Interlocked.Exchange(ref _nextRebalanceTick, nowTick + RebalanceIntervalMilliseconds);
             foreach (IGrouping<(eRealm Realm, int Band), GameBot> bucket in roster.GroupBy(bot =>
@@ -704,7 +718,7 @@ public static class AutonomousObjectiveAssignments
         AutonomousBotStatusPersistence.Queue(bot);
     }
 
-    public static void BeginSoloAfterGroupTask(GameBot bot, string reason, bool forceDueService = false)
+    public static void BeginSoloAfterGroupTask(GameBot bot, string reason)
     {
         if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.Group != null || bot.PersistentRecord == null)
             return;
@@ -720,9 +734,9 @@ public static class AutonomousObjectiveAssignments
         bool leavingRvr = Is(bot, eAutonomousObjectiveKind.RvR);
         if (leavingRvr)
             bot.PersistentRecord.ObjectiveRvrEligibleUtc = AutonomousBotGoalPolicy.IsConfigured ? string.Empty : PveCompletionRequired;
-        // Owner 2026-12-01: at a PvE group task boundary a due training/unload/dye service is forced
-        // before a new PvE task. RvR group exits keep the old path (forceDueService stays false).
-        if (forceDueService && TryBeginBetweenTaskServices(bot, priorityOnly: true))
+        // Owner 2026-12-01: every PvE group exit forces a due training/unload/dye service
+        // before a new PvE task. RvR group exits keep the old path.
+        if (!leavingRvr && TryBeginBetweenTaskServices(bot, priorityOnly: true))
             return;
         if (TryBeginBetweenTaskServices(bot))
             return;
@@ -1010,7 +1024,9 @@ public static class AutonomousObjectiveAssignments
             if (dye)
                 plan = plan with { Unload = true };
             // The first visit to the trainer is not a break: no town idling on top of it.
-            downtime = !forceTraining && AutonomousTownDowntime.RollAtTaskBoundary(Random.Shared.NextDouble());
+            // Owner 2026-12-01: no town downtime below level 50.
+            downtime = TownDowntimeAllowed(bot.Level) && !forceTraining &&
+                AutonomousTownDowntime.RollAtTaskBoundary(Random.Shared.NextDouble());
             if (!plan.Train && !plan.Unload && !downtime) return false;
         }
         OfflineWorldBotRecord record = bot.PersistentRecord;

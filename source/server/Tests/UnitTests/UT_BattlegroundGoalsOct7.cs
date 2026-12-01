@@ -173,5 +173,11 @@ namespace DOL.UnitTests
         [TestCase(20, 19, false)]
         public void BattlegroundReentryStopsAtTheCap(int current, int target, bool expected) =>
             Assert.That(AutonomousObjectiveAssignments.ShouldReenterBattleground(current, target), Is.EqualTo(expected));
+
+        [TestCase(15, false)]
+        [TestCase(49, false)]
+        [TestCase(50, true)]
+        public void TownDowntimeIsOnlyForLevelFiftyOrAbove(int level, bool expected) =>
+            Assert.That(AutonomousObjectiveAssignments.TownDowntimeAllowed(level), Is.EqualTo(expected));
     }
 }
