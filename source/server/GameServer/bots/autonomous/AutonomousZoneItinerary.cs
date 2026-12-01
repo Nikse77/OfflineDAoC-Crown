@@ -443,6 +443,7 @@ namespace DOL.GS
         private static bool TryNextStep(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal, IPathfindingMgr nav,
             out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed, ZoneStepBudget budget)
         {
+            step = default;
             // A zone chain over borders where real ground meets (seam file) comes first; the full
             // border graph remains the fallback, so a border missing from the file never strands a bot.
             // A first border that failed in the seam pass for the same zone chain fails the same way
