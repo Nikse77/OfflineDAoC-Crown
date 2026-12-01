@@ -1031,7 +1031,7 @@ public static partial class AutonomousRvrEventLayer
     public const int RetakeMusterExtensions = 5;
     public const long RetakeBattleMilliseconds = 30 * 60_000;
 
-    /// <summary>How many gathered attackers a retake waits for before it marches: 80% of the force, at least six.</summary>
+    /// <summary>How many gathered attackers a retake waits for before it marches: 80% of the force, capped at six.</summary>
     public static int RetakeWaveSize(int called) => Math.Max(Math.Min(called, 6), called * 80 / 100);
 
     private static int MusterAttendance(ActiveEvent active, long nowTick) => active.Mustered.Values

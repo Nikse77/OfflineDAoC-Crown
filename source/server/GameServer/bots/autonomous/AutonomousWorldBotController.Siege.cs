@@ -97,7 +97,12 @@ namespace DOL.GS
                 _rvrDestination.Id == $"rvr-keep-{k.KeepID}" && AutonomousRvrKeepPolicy.IsSiegeObjective(k));
             if (keep == null || bot.GetDistanceTo(new Point3D(keep.X, keep.Y, keep.Z)) > 6000) return false;
             bool attacking = keep.Realm != bot.Realm;
-            GameKeepDoor door = attacking ? SiegeDoor(bot, keep) : null;
+            if (!attacking)
+            {
+                if (_siegeJobKeep != null) ReleaseSiegeJob(bot);
+                return false;
+            }
+            GameKeepDoor door = SiegeDoor(bot, keep);
             if (_siegeJobKeep != _rvrDestination.Id)
             {
                 ReleaseSiegeJob(bot);
