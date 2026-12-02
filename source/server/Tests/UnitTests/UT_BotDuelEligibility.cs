@@ -18,5 +18,14 @@ namespace DOL.UnitTests
             bool ownedByChallenger, bool sameGroup, int groupMembers, bool expected) =>
             Assert.That(BotDuelEligibility.IsCompanionDuo(autonomous, ownedByChallenger,
                 sameGroup, groupMembers), Is.EqualTo(expected));
+
+        [TestCase(false, false, false, false)]
+        [TestCase(true, false, false, true)]
+        [TestCase(false, true, false, true)]
+        [TestCase(false, false, true, true)]
+        public void RvRBattlegroundAndSiegeAreNotDuelAreas(bool regionRvR, bool zoneRvR,
+            bool battleground, bool expected) =>
+            Assert.That(BotDuelEligibility.IsForbiddenDuelArea(regionRvR, zoneRvR,
+                battleground), Is.EqualTo(expected));
     }
 }

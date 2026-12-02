@@ -52,6 +52,14 @@ public static class BotDuelEligibility
             return false;
         }
 
+        // Owner 2026-12-02: no duel in RvR, battlegrounds or sieges, for a
+        // companion as well as an autonomous bot.
+        if (IsForbiddenDuelArea(bot) || IsForbiddenDuelArea(challenger))
+        {
+            reason = "duty";
+            return false;
+        }
+
         if (bot.IsAutonomousWorldBot)
         {
             if (AutonomousObjectiveAssignments.KindFor(bot) is
@@ -75,6 +83,17 @@ public static class BotDuelEligibility
 
         return true;
     }
+
+    /// <summary>Pure rule: RvR, battlegrounds and sieges are not duel areas.</summary>
+    public static bool IsForbiddenDuelArea(bool regionRvR, bool zoneRvR, bool battleground) =>
+        regionRvR || zoneRvR || battleground;
+
+    private static bool IsForbiddenDuelArea(GameLiving living) =>
+        living != null &&
+        IsForbiddenDuelArea(
+            living.CurrentRegion?.IsRvR == true,
+            living.CurrentZone?.IsRvR == true,
+            BattlegroundBrackets.IsBattlegroundRegion(living.CurrentRegionID));
 
     /// <summary>Owner 2026-12-02: a player may duel their own companion while the group holds
     /// exactly the player and that companion. Any other group keeps the old refusal.</summary>
