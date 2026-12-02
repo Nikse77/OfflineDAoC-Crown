@@ -339,6 +339,12 @@ namespace DOL.GS
             if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
                 return false;
 
+            // Owner 2026-12-03: a duelling bot stays standing for the whole
+            // duel. Rest can be re-evaluated between attack pulses, but neither
+            // the recovery lock nor the client sit bit may appear mid-fight.
+            if (Duel != null || DuelPartner != null)
+                return false;
+
             // Owner 2026-12-03: a bot at full health and power has nothing to
             // recover for the seated visual. Endurance is deliberately excluded:
             // walking and sprinting keep it below maximum, and that must not make
@@ -3131,7 +3137,9 @@ namespace DOL.GS
 
         public bool BeginRecoveryRest()
         {
-            if (!IsAlive || IsOnStableMasterRoute)
+            // A duel owns the bot until it ends: no rest lock, so StartAttack
+            // cannot reject the next duel pulse as "resting".
+            if (!IsAlive || IsOnStableMasterRoute || Duel != null)
                 return false;
 
             if (_recoveryRestLocked)
