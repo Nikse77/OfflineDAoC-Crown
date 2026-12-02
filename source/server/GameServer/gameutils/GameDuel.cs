@@ -42,6 +42,15 @@ namespace DOL.GS
             return living;
         }
 
+        /// <summary>Owner 2026-12-02: real players do not implement IGamePlayer (only GameBot
+        /// does), so duel code must look at both types explicitly.</summary>
+        public static GameLiving DuelPartnerOf(GameLiving living) => living switch
+        {
+            GamePlayer player => player.DuelPartner,
+            IGamePlayer bot => bot.DuelPartner,
+            _ => null
+        };
+
         /// <summary>True when the two actors are the two sides of the same duel, in either direction.
         /// Used by the server rules so a player and a bot may hit each other despite the same realm,
         /// and so their pets fight for their own side.</summary>
@@ -50,8 +59,8 @@ namespace DOL.GS
             GameLiving firstSide = SideOf(first);
             GameLiving secondSide = SideOf(second);
 
-            return firstSide is IGamePlayer a && a.DuelPartner == secondSide ||
-                   secondSide is IGamePlayer b && b.DuelPartner == firstSide;
+            return DuelPartnerOf(firstSide) == secondSide ||
+                   DuelPartnerOf(secondSide) == firstSide;
         }
 
         /// <summary>The other participant, also when <paramref name="living"/> is a controlled pet.</summary>
@@ -73,8 +82,10 @@ namespace DOL.GS
                 living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKTICKPVP, living.LastAttackTickPvP);
                 living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP, living.LastAttackedByEnemyTickPvP);
 
-                if (living is IGamePlayer player)
-                    player.OnDuelStart(duel);
+                if (living is GamePlayer gamePlayer)
+                    gamePlayer.OnDuelStart(duel);
+                else if (living is IGamePlayer botPlayer)
+                    botPlayer.OnDuelStart(duel);
             }
         }
 
@@ -90,8 +101,10 @@ namespace DOL.GS
 
             static void HandlePlayer(GameLiving living, GameLiving partner)
             {
-                if (living is IGamePlayer player)
-                    player.OnDuelStop();
+                if (living is GamePlayer gamePlayer)
+                    gamePlayer.OnDuelStop();
+                else if (living is IGamePlayer botPlayer)
+                    botPlayer.OnDuelStop();
 
                 DisengageDuelPet(living, partner);
 
@@ -103,11 +116,7 @@ namespace DOL.GS
                     living.XPGainers.Clear();
                 }
 
-                if (living is IGamePlayer player)
-                {
-                    string language = player.Client?.Account?.Language ?? "EN";
-                    player.Out.SendMessage(LanguageMgr.GetTranslation(language, "GamePlayer.DuelStop.DuelEnds"), eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
-                }
+                SendDuelEndMessage(living);
 
                 StopEffects(living, partner);
             }
@@ -138,6 +147,28 @@ namespace DOL.GS
 
                 foreach (IControlledBrain minion in controlled.Body.ControlledNpcList)
                     DisengageTree(minion, depth + 1);
+            }
+
+            static void SendDuelEndMessage(GameLiving living)
+            {
+                IPacketLib output;
+                string language;
+
+                switch (living)
+                {
+                    case GamePlayer player:
+                        output = player.Out;
+                        language = player.Client?.Account?.Language ?? "EN";
+                        break;
+                    case IGamePlayer bot:
+                        output = bot.Out;
+                        language = bot.Client?.Account?.Language ?? "EN";
+                        break;
+                    default:
+                        return;
+                }
+
+                output?.SendMessage(LanguageMgr.GetTranslation(language, "GamePlayer.DuelStop.DuelEnds"), eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
             }
 
             static void StopEffects(GameLiving living, GameLiving caster)

@@ -251,21 +251,33 @@ namespace DOL.GS.Commands
 		}
 
 		private static bool InDuel(GameLiving living) =>
-			living is IGamePlayer player && player.DuelPartner != null;
+			GameDuel.DuelPartnerOf(living) != null;
 
 		private static void DuelMessage(GameLiving living, string key, params object[] args)
 		{
-			if (living is not IGamePlayer player)
-				return;
+			// Real players do not implement IGamePlayer (only GameBot does).
+			GameClient client;
 
-			string language = player.Client?.Account?.Language ?? "EN";
+			switch (living)
+			{
+				case GamePlayer player:
+					client = player.Client;
+					break;
+				case IGamePlayer bot:
+					client = bot.Client;
+					break;
+				default:
+					return;
+			}
+
+			string language = client?.Account?.Language ?? "EN";
 			string text = args.Length switch
 			{
 				0 => LanguageMgr.GetTranslation(language, key),
 				1 => LanguageMgr.GetTranslation(language, key, args[0]),
 				_ => LanguageMgr.GetTranslation(language, key, args[0], args[1])
 			};
-			player.Out.SendMessage(text, eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
+			client?.Out.SendMessage(text, eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
 		}
 	}
 }
