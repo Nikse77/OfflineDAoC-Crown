@@ -339,11 +339,14 @@ namespace DOL.GS
             if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
                 return false;
 
-            // Owner 2026-12-03: a bot at full health, power and endurance has
-            // nothing to recover. Do not seat it just because a recovery state
-            // lingers while the party waits or regroups.
-            if (!BotRestRecovery.HasAnyResourceDeficit(
-                    Health, MaxHealth, Mana, MaxMana, Endurance, MaxEndurance))
+            // Owner 2026-12-03: a bot at full health and power has nothing to
+            // recover for the seated visual. Endurance is deliberately excluded:
+            // walking and sprinting keep it below maximum, and that must not make
+            // the bot sit down at every stop. Do not seat it just because a
+            // recovery state lingers while the party waits or regroups.
+            bool missingHealthOrPower = Health < MaxHealth || (MaxMana > 0 && Mana < MaxMana);
+
+            if (!missingHealthOrPower)
                 return false;
 
             if (!IsAlive || InCombat || IsMoving || IsAttacking || IsCasting ||
