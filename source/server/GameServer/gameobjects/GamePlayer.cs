@@ -6182,13 +6182,7 @@ namespace DOL.GS
             if (partner == null)
                 return false;
 
-            if (partner == living)
-                return true;
-
-            if (living is GameNPC npc && npc is not GameBot && npc.Brain is IControlledBrain brain)
-                living = brain.GetLivingOwner();
-
-            return partner == living;
+            return partner == GameDuel.SideOf(living);
         }
 
         #endregion

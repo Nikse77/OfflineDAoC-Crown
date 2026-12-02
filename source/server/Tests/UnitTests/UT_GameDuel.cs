@@ -1,12 +1,15 @@
+using System.Collections;
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using DOL.AI.Brain;
 using DOL.GS;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-12-02: the duel system now accepts a bot as a participant. A GameBot
-    /// implements IControlledBrain for its native pet surface, but it is itself a duel partner and
-    /// must not be resolved to its owner.</summary>
+    /// <summary>Owner 2026-12-02: the duel system accepts a bot as a participant. A GameBot is
+    /// itself a duel partner and must not be resolved to its human owner; its pets, however, stay
+    /// on the bot's side.</summary>
     [TestFixture]
     public class UT_GameDuel
     {
@@ -54,6 +57,55 @@ namespace DOL.UnitTests
                 Assert.That(GameDuel.SideOf(player), Is.SameAs(player));
                 Assert.That(GameDuel.SideOf(bot), Is.SameAs(bot));
             });
+        }
+
+        [Test]
+        public void DuelSideKeepsACompanionsPetOnTheCompanionSide()
+        {
+            GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GameBot bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+            GameNPC botPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            GameNPC playerPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+
+            SetBrains(bot, null);
+            SetBrains(botPet, new ControlledMobBrain(bot) { Body = botPet });
+            SetBrains(playerPet, new ControlledMobBrain(player) { Body = playerPet });
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameDuel.SideOf(botPet), Is.SameAs(bot));
+                Assert.That(GameDuel.SideOf(playerPet), Is.SameAs(player));
+            });
+        }
+
+        [Test]
+        public void ACompanionsPetIsThePlayersDuelPartner()
+        {
+            GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GameBot bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+            GameNPC botPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            GameNPC playerPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+
+            SetBrains(bot, null);
+            SetBrains(botPet, new ControlledMobBrain(bot) { Body = botPet });
+            SetBrains(playerPet, new ControlledMobBrain(player) { Body = playerPet });
+
+            GameDuel duel = new(player, bot);
+            player.OnDuelStart(duel);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(player.IsDuelPartner(botPet), Is.True);
+                Assert.That(player.IsDuelPartner(playerPet), Is.False);
+            });
+        }
+
+        private static void SetBrains(GameNPC npc, object brain)
+        {
+            typeof(GameNPC).GetField("m_brains", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(npc, new ArrayList());
+            typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .SetValue(npc, brain);
         }
 
         [Test]
