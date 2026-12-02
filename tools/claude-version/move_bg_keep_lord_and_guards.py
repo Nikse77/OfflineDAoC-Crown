@@ -1,23 +1,25 @@
-"""Move the battleground king and his two healers from the keep's upper floor to the courtyard centre (owner 2026-12-02).
+"""Move the four central battleground keep lords and the guards on their floor to the courtyard (owner 2026-12-02).
 
-The four central battleground keeps share the same `KeepPosition` rows: the lord at 386/-903/+577 and the two
-GuardHealer rows at 757/-894/+578.  The +577/+578 height is the upper floor; it is why the stormers reach the keep
-centre while the lord stays out of reach.  The new rows put the lord at the component centre, on the courtyard floor
-(Z offset 0), and the two healers 150 units to either side.  Every other keep component, frontier keep and player
-position is untouched.
+The live battleground lords and guards are rows of the `Mob` table, not `KeepPosition`: the four keeps are built from
+`Mob` rows named like `caledon-guard-19` or with a GUID.  The lord and the guards standing with him are on the upper
+floor (Z 4592-4937); the `KeepPosition` rows with the same names are not used for the battleground keeps and are only
+restored by this script to their original values.
 
-The installed navmesh was probed around the centre (33089,38271,3722): the centre and the +/-300 area are walkable.
+The lord moves to the keep centre, on the courtyard floor (33089,38271,3722; Abermenai's centre floor is 3734).  The
+guards of his floor move to a 220-unit ring at safe angles around him.  The installed navmesh was probed on the centre
+and the ring; the nearest other guard is at least 100 units from every new spot.
 
     python move_bg_keep_lord_and_guards.py --dry-run   # read-only, can run with the server up
     python move_bg_keep_lord_and_guards.py             # server stopped; backs up the DB and applies
-    python move_bg_keep_lord_and_guards.py rollback    # server stopped; puts the three rows back
+    python move_bg_keep_lord_and_guards.py rollback    # server stopped; restores the Mob rows from the snapshot
 
-The script refuses to run while CoreServer is up unless --dry-run is used.  The backup is a consistent SQLite backup
-under playable/runtime/backups.
+The script refuses to run while CoreServer is up unless --dry-run is used.
 """
 
 import argparse
 import datetime
+import json
+import math
 import sqlite3
 import subprocess
 import sys
@@ -28,15 +30,26 @@ PLAYABLE = REPO.parent / "playable"
 DB = PLAYABLE / "runtime" / "data" / "opendaoc.sqlite3.db"
 BACKUPS = PLAYABLE / "runtime" / "backups"
 
-# (KeepPosition_ID, label, old (XOff,YOff,ZOff), new (XOff,YOff,ZOff))
-MOVES = [
-    ("62c7a904-d3fd-46d1-91d4-3c3e05c37e2a", "GuardLord", (386, -903, 577), (0, 0, 0)),
-    ("a4116103-c052-4589-9c7d-21c2d52b1640", "GuardHealer 1", (757, -894, 578), (-150, 0, 0)),
-    ("57f54aa5-a5bd-4040-90c2-77af2130f6b4", "GuardHealer 2", (757, -894, 578), (150, 0, 0)),
+# region: (keep, lord target, four safe ring slots on the courtyard floor)
+KEEPS = {
+    250: ("Caer Caledon", (33089, 38271, 3722), [
+        (33089, 38491, 3722), (32898, 38381, 3722), (32979, 38080, 3722), (33199, 38080, 3722)]),
+    251: ("Dun Murdaigean", (33089, 38271, 3722), [
+        (33089, 38491, 3722), (32898, 38381, 3722), (32979, 38080, 3722), (33199, 38080, 3722)]),
+    252: ("Thidranki Faste", (33089, 38271, 3722), [
+        (33089, 38491, 3722), (32898, 38381, 3722), (32979, 38080, 3722), (33199, 38080, 3722)]),
+    253: ("Dun Abermenai", (33089, 38271, 3734), [
+        (33089, 38491, 3723), (32898, 38381, 3724), (32963, 38085, 3722), (33199, 38080, 3724)]),
+}
+MIN_OTHER_GUARD_DISTANCE = 100
+
+# The previous attempt changed these shared KeepPosition rows; the battleground keeps do not read them.  Restore them
+# to their original values when applying this script.
+KEEP_POSITION_CLEANUP = [
+    ("62c7a904-d3fd-46d1-91d4-3c3e05c37e2a", (0, 0, 0), (386, -903, 577)),
+    ("a4116103-c052-4589-9c7d-21c2d52b1640", (-150, 0, 0), (757, -894, 578)),
+    ("57f54aa5-a5bd-4040-90c2-77af2130f6b4", (150, 0, 0), (757, -894, 578)),
 ]
-KEEP_COMPONENT_SKIN = 30
-KEEP_COMPONENT_ROTATION = 0
-MIN_OTHER_GUARD_DISTANCE = 300
 
 
 def server_running():
@@ -46,7 +59,8 @@ def server_running():
 
 def backup_database():
     BACKUPS.mkdir(parents=True, exist_ok=True)
-    target = BACKUPS / f"opendaoc-before-bg-courtyard-{datetime.datetime.now():%Y%m%d-%H%M%S}.db"
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    target = BACKUPS / f"opendaoc-before-bg-courtyard-{stamp}.db"
     source = sqlite3.connect(DB)
     destination = sqlite3.connect(target)
     try:
@@ -55,59 +69,126 @@ def backup_database():
         destination.close()
         source.close()
     print("backup", target)
-    return target
+    return stamp
 
 
-def check_other_positions(con):
-    """The new spots must be clear of every other Guard/Patrol row on the same keep component."""
-    moved_ids = {move[0] for move in MOVES}
+def dist2(a, b):
+    return math.hypot(a[0] - b[0], a[1] - b[1])
+
+
+def group_rows(con, region):
     rows = con.execute(
-        "SELECT KeepPosition_ID, ClassType, XOff, YOff FROM KeepPosition "
-        "WHERE ComponentSkin=? AND ComponentRotation=?",
-        (KEEP_COMPONENT_SKIN, KEEP_COMPONENT_ROTATION),
+        "SELECT Mob_ID,Name,ClassType,X,Y,Z,Level FROM Mob "
+        "WHERE Region=? AND (ClassType LIKE '%Guard%' OR ClassType LIKE '%Lord%')",
+        (region,),
     ).fetchall()
-    for row_id, class_type, x, y in rows:
-        if row_id in moved_ids:
-            continue
-        if "guard" not in (class_type or "").lower() and "patrol" not in (class_type or "").lower():
-            continue
-        for _, label, _, (nx, ny, _) in MOVES:
-            distance = ((x - nx) ** 2 + (y - ny) ** 2) ** 0.5
-            if distance < MIN_OTHER_GUARD_DISTANCE:
-                raise SystemExit(
-                    f"refusing: {class_type} {row_id} at {x},{y} is {distance:.0f} units from the new {label} spot"
-                )
-    print("other Guard/Patrol positions: clear (at least", MIN_OTHER_GUARD_DISTANCE, "units)")
+    lords = [row for row in rows if row[2].endswith("GuardLord")]
+    if len(lords) != 1:
+        raise SystemExit(f"region {region}: expected one GuardLord, found {len(lords)}")
+    lord = lords[0]
+    floor = [row for row in rows if row[0] != lord[0]
+             and abs(row[5] - lord[5]) <= 200
+             and dist2(row[3:5], lord[3:5]) <= 600]
+    floor.sort(key=lambda row: row[0])
+    if not 1 <= len(floor) <= 4:
+        raise SystemExit(f"region {region}: expected 1-4 guards on the lord's floor, found {len(floor)}")
+    return rows, lord, floor
 
 
-def read_rows(con):
-    result = {}
-    for row_id, label, old, new in MOVES:
-        row = con.execute(
-            "SELECT ClassType, XOff, YOff, ZOff FROM KeepPosition WHERE KeepPosition_ID=?", (row_id,)
+def clearance(con, region, selected_ids, targets):
+    rows = con.execute(
+        "SELECT Mob_ID,Name,ClassType,X,Y,Z FROM Mob "
+        "WHERE Region=? AND (ClassType LIKE '%Guard%' OR ClassType LIKE '%Lord%')",
+        (region,),
+    ).fetchall()
+    other = [row for row in rows if row[0] not in selected_ids]
+    for target in targets:
+        nearest = min((dist2(target, (row[3], row[4])), row) for row in other)
+        if nearest[0] < MIN_OTHER_GUARD_DISTANCE:
+            raise SystemExit(
+                f"region {region}: target {target} is {nearest[0]:.0f} units from {nearest[1][1]} ({nearest[1][0]})"
+            )
+        print(f"  target {target}: nearest other {nearest[1][1]} {nearest[0]:.0f} units")
+    for index, first in enumerate(targets):
+        for second in targets[index + 1:]:
+            if dist2(first, second) < MIN_OTHER_GUARD_DISTANCE:
+                raise SystemExit(f"region {region}: targets {first} and {second} are too close")
+
+
+def restore_keep_positions(con):
+    for row_id, expected_new, original in KEEP_POSITION_CLEANUP:
+        current = con.execute(
+            "SELECT XOff,YOff,ZOff FROM KeepPosition WHERE KeepPosition_ID=?", (row_id,)
         ).fetchone()
-        if row is None:
-            raise SystemExit(f"missing KeepPosition row {row_id} ({label})")
-        result[row_id] = row
-    return result
+        if current is None:
+            raise SystemExit(f"missing KeepPosition row {row_id}")
+        if tuple(current) == original:
+            continue
+        if tuple(current) != expected_new:
+            raise SystemExit(f"unexpected KeepPosition row {row_id}: {current}")
+        con.execute(
+            "UPDATE KeepPosition SET XOff=?,YOff=?,ZOff=? WHERE KeepPosition_ID=?",
+            (*original, row_id),
+        )
+        print(f"restored unused KeepPosition {row_id}: {expected_new} -> {original}")
 
 
-def apply(con, rollback):
-    for row_id, label, old, new in MOVES:
-        source, target = (new, old) if rollback else (old, new)
-        row = con.execute(
-            "SELECT ClassType, XOff, YOff, ZOff FROM KeepPosition WHERE KeepPosition_ID=?", (row_id,)
+def build_moves(con):
+    moves = []
+    for region, (keep, lord_target, slots) in KEEPS.items():
+        rows, lord, floor = group_rows(con, region)
+        targets = [lord_target] + slots[:len(floor)]
+        selected_ids = {lord[0]} | {row[0] for row in floor}
+        print(f"\nregion {region} {keep}: lord={lord[1]} at={lord[3]},{lord[4]},{lord[5]}")
+        for row in floor:
+            print(f"  floor guard {row[1]} ({row[2]}) at={row[3]},{row[4]},{row[5]}")
+        clearance(con, region, selected_ids, targets)
+        moves.append((lord, lord_target))
+        for row, target in zip(floor, slots):
+            moves.append((row, target))
+    return moves
+
+
+def apply(con, moves, stamp):
+    snapshot = {"created": datetime.datetime.now().isoformat(), "rows": []}
+    for row, target in moves:
+        old = (row[3], row[4], row[5])
+        snapshot["rows"].append({
+            "Mob_ID": row[0], "Name": row[1], "ClassType": row[2],
+            "old": list(old), "new": list(target),
+        })
+        cursor = con.execute("UPDATE Mob SET X=?,Y=?,Z=? WHERE Mob_ID=?", (*target, row[0]))
+        if cursor.rowcount != 1:
+            raise SystemExit(f"Mob {row[0]} updated {cursor.rowcount} times")
+        print(f"{row[1]} ({row[2]}): {old} -> {target}")
+    restore_keep_positions(con)
+    path = BACKUPS / f"bg-courtyard-{stamp}.json"
+    path.write_text(json.dumps(snapshot, indent=2), encoding="utf-8")
+    print("snapshot", path)
+    con.commit()
+
+
+def rollback(con):
+    snapshots = sorted(BACKUPS.glob("bg-courtyard-*.json"))
+    if not snapshots:
+        raise SystemExit("no bg-courtyard snapshot found")
+    path = snapshots[-1]
+    snapshot = json.loads(path.read_text(encoding="utf-8"))
+    print("snapshot", path)
+    for row in snapshot["rows"]:
+        current = con.execute(
+            "SELECT X,Y,Z FROM Mob WHERE Mob_ID=?", (row["Mob_ID"],)
         ).fetchone()
-        expected_class = "DOL.GS.Keeps.GuardLord" if label == "GuardLord" else "DOL.GS.Keeps.GuardHealer"
-        if row is None or row[0] != expected_class or tuple(row[1:]) != source:
-            raise SystemExit(f"unexpected row {row_id} ({label}): {row}")
+        expected = tuple(row["new"])
+        if current is None or tuple(current) != expected:
+            raise SystemExit(f"unexpected Mob {row['Mob_ID']}: {current}, expected {expected}")
         cursor = con.execute(
-            "UPDATE KeepPosition SET XOff=?, YOff=?, ZOff=? WHERE KeepPosition_ID=?",
-            (*target, row_id),
+            "UPDATE Mob SET X=?,Y=?,Z=? WHERE Mob_ID=?", (*row["old"], row["Mob_ID"])
         )
         if cursor.rowcount != 1:
-            raise SystemExit(f"row {row_id} ({label}) updated {cursor.rowcount} times")
-        print(f"{label}: {source} -> {target}")
+            raise SystemExit(f"Mob {row['Mob_ID']} updated {cursor.rowcount} times")
+        print(f"{row['Name']}: {expected} -> {tuple(row['old'])}")
+    con.commit()
 
 
 def main():
@@ -121,25 +202,22 @@ def main():
     if not args.dry_run and server_running():
         raise SystemExit("CoreServer is running; stop the server first (or use --dry-run)")
 
-    rollback = args.mode == "rollback"
     if args.dry_run:
         con = sqlite3.connect(f"file:{DB.as_posix()}?mode=ro", uri=True)
     else:
-        backup_database()
+        stamp = backup_database()
         con = sqlite3.connect(DB)
     try:
-        check_other_positions(con)
-        print("before:")
-        for row_id, label, old, new in MOVES:
-            print(f"  {label}: {read_rows(con)[row_id]}")
-        if not args.dry_run:
-            apply(con, rollback)
-            con.commit()
-            print("after:")
-            for row_id, label, old, new in MOVES:
-                print(f"  {label}: {read_rows(con)[row_id]}")
-        else:
-            print("dry run: no rows changed")
+        if args.mode == "rollback":
+            if args.dry_run:
+                raise SystemExit("rollback cannot be combined with --dry-run")
+            rollback(con)
+            return
+        moves = build_moves(con)
+        if args.dry_run:
+            print("\ndry run: no rows changed")
+            return
+        apply(con, moves, stamp)
     finally:
         con.close()
 

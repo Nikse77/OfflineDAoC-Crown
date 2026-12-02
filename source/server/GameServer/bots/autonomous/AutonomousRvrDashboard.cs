@@ -156,17 +156,18 @@ public static class AutonomousRvrDashboard
     }
 
     /// <summary>Owner 2026-12-02: one line per battleground keep after start-up, so the courtyard move of the lord and
-    /// his two healers can be checked without looking at the game: positions, distance to the keep centre, and any
-    /// other guard close enough to overlap.</summary>
+    /// the guards on his floor can be checked without looking at the game: positions, distance to the keep centre, and
+    /// any other guard close enough to overlap.</summary>
     private static void LogBattlegroundCourtyard(AbstractGameKeep central, GameKeepGuard[] guards, GameKeepGuard lord)
     {
         var center = new Point3D(central.X, central.Y, central.Z);
-        GameKeepGuard[] healers = guards.Where(guard => guard is GuardHealer && guard.IsWithinRadius(lord, 600)).ToArray();
-        GameKeepGuard[] others = guards.Where(guard => guard != lord && guard is not GuardHealer && guard.IsAlive).ToArray();
+        GameKeepGuard[] floorGuards = guards.Where(guard => guard != lord && guard.IsWithinRadius(lord, 600) &&
+            Math.Abs(guard.Z - lord.Z) <= 200).ToArray();
+        GameKeepGuard[] others = guards.Where(guard => guard != lord && !floorGuards.Contains(guard) && guard.IsAlive).ToArray();
         var anchors = new List<(string Label, GameKeepGuard Guard)> { ("lord", lord) };
-        anchors.AddRange(healers.Select(healer => ($"healer:{healer.Name}", healer)));
-        string healerText = string.Join("; ", healers.Select(healer =>
-            $"{healer.Name}@{healer.X},{healer.Y},{healer.Z}:toCenter={(int)healer.GetDistanceTo(center)}:toLord={(int)healer.GetDistanceTo(lord)}"));
+        anchors.AddRange(floorGuards.Select(guard => ($"floor:{guard.Name}", guard)));
+        string floorText = string.Join("; ", floorGuards.Select(guard =>
+            $"{guard.GetType().Name}:{guard.Name}@{guard.X},{guard.Y},{guard.Z}:toCenter={(int)guard.GetDistanceTo(center)}:toLord={(int)guard.GetDistanceTo(lord)}"));
         double nearest = double.MaxValue;
         GameKeepGuard nearestGuard = null;
         string nearestTo = "none";
@@ -187,11 +188,11 @@ public static class AutonomousRvrDashboard
         var logger = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrDashboard));
         logger.Info($"BG_KEEP_COURTYARD keep=\"{central.Name}\" center={central.X},{central.Y},{central.Z} " +
                     $"lord=\"{lord.Name}\" lordAt={lord.X},{lord.Y},{lord.Z} lordToCenter={lordToCenter} " +
-                    $"healers=\"{healerText}\" guardsWithin300={within300} nearestGuard=\"{nearestText}\"");
+                    $"floorGuards=\"{floorText}\" guardsWithin300={within300} nearestGuard=\"{nearestText}\"");
         if (lordToCenter > 200)
             logger.Warn($"BG_KEEP_COURTYARD_OFF_CENTER keep=\"{central.Name}\" lord=\"{lord.Name}\" " +
                         $"at={lord.X},{lord.Y},{lord.Z} distance={lordToCenter}");
-        if (nearestGuard != null && nearest < 150)
+        if (nearestGuard != null && nearest < 100)
             logger.Warn($"BG_KEEP_COURTYARD_OVERLAP keep=\"{central.Name}\" guard=\"{nearestGuard.GetType().Name}:{nearestGuard.Name}\" " +
                         $"at={nearestGuard.X},{nearestGuard.Y},{nearestGuard.Z} target={nearestTo} distance={(int)nearest}");
     }

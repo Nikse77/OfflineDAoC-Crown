@@ -6,9 +6,9 @@ The newest version is first. The history of the original project, up to its rele
 ## 0.1 (not released yet)
 
 **Battleground lords in the courtyard** (owner 2026-12-02)
-- The lord and the two healers of the four central battleground keeps move from the keep's upper floor to the courtyard centre: the lord at the component centre, the healers 150 units either side, all at the courtyard floor height. The four keeps share the same `KeepPosition` rows; frontier keeps and players are untouched.
-- `tools/claude-version/move_bg_keep_lord_and_guards.py` applies the change with a consistent SQLite backup and a `rollback` command; it refuses to run while CoreServer is up unless `--dry-run` is used, and checks that no other Guard/Patrol position is within 300 units of the new spots.
-- A new `BG_KEEP_COURTYARD` log gives the centre, the lord's position and distance to the centre, the two healers' positions and distances, and any other guard within 300 units. `BG_KEEP_STATUS` gains `lordToCenter`, and `BG_KEEP_COURTYARD_OFF_CENTER` / `BG_KEEP_COURTYARD_OVERLAP` warnings name a misplaced lord or a guard within 150 units.
+- The four central battleground lords and the guards on their floor (two at Caer Caledon, four at Dun Murdaigean, three at Thidranki Faste and four at Dun Abermenai) move from the upper floor to the courtyard: the lord at the keep centre, the guards on a 220-unit ring around him, all at courtyard floor height. These are `Mob` rows, not `KeepPosition`; frontier keeps and players are untouched.
+- `tools/claude-version/move_bg_keep_lord_and_guards.py` applies the change with a consistent SQLite backup and a `rollback` command; it refuses to run while CoreServer is up unless `--dry-run` is used, and checks that no other guard is within 100 units of the new spots. It also restores the unused `KeepPosition` rows changed by the first attempt.
+- A new `BG_KEEP_COURTYARD` log gives the centre, the lord's position and distance to the centre, the guards on his floor with their positions and distances, and any other guard within 300 units. `BG_KEEP_STATUS` gains `lordToCenter`, and `BG_KEEP_COURTYARD_OFF_CENTER` / `BG_KEEP_COURTYARD_OVERLAP` warnings name a misplaced lord or a guard within 100 units.
 
 **Frontier bot rams** (owner 2026-12-02)
 - Bot-operated siege rams in the frontier now fight with four crew places: 600 damage every 14,667 ms instead of 1,400 every 8,000 ms. Player rams and battleground bot rams keep the full twelve places.
