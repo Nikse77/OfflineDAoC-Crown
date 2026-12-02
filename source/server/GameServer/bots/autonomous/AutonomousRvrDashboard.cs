@@ -161,12 +161,11 @@ public static class AutonomousRvrDashboard
     private static void LogBattlegroundCourtyard(AbstractGameKeep central, GameKeepGuard[] guards, GameKeepGuard lord)
     {
         var center = new Point3D(central.X, central.Y, central.Z);
-        GameKeepGuard[] floorGuards = guards.Where(guard => guard != lord && guard.IsWithinRadius(lord, 600) &&
+        GameKeepGuard[] nearLord = guards.Where(guard => guard != lord && guard.IsWithinRadius(lord, 600) &&
             Math.Abs(guard.Z - lord.Z) <= 200).ToArray();
-        GameKeepGuard[] others = guards.Where(guard => guard != lord && !floorGuards.Contains(guard) && guard.IsAlive).ToArray();
+        GameKeepGuard[] others = guards.Where(guard => guard != lord && guard.IsAlive).ToArray();
         var anchors = new List<(string Label, GameKeepGuard Guard)> { ("lord", lord) };
-        anchors.AddRange(floorGuards.Select(guard => ($"floor:{guard.Name}", guard)));
-        string floorText = string.Join("; ", floorGuards.Select(guard =>
+        string nearLordText = string.Join("; ", nearLord.Select(guard =>
             $"{guard.GetType().Name}:{guard.Name}@{guard.X},{guard.Y},{guard.Z}:toCenter={(int)guard.GetDistanceTo(center)}:toLord={(int)guard.GetDistanceTo(lord)}"));
         double nearest = double.MaxValue;
         GameKeepGuard nearestGuard = null;
@@ -188,7 +187,7 @@ public static class AutonomousRvrDashboard
         var logger = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrDashboard));
         logger.Info($"BG_KEEP_COURTYARD keep=\"{central.Name}\" center={central.X},{central.Y},{central.Z} " +
                     $"lord=\"{lord.Name}\" lordAt={lord.X},{lord.Y},{lord.Z} lordToCenter={lordToCenter} " +
-                    $"floorGuards=\"{floorText}\" guardsWithin300={within300} nearestGuard=\"{nearestText}\"");
+                    $"guardsNearLord=\"{nearLordText}\" guardsWithin300={within300} nearestGuard=\"{nearestText}\"");
         if (lordToCenter > 200)
             logger.Warn($"BG_KEEP_COURTYARD_OFF_CENTER keep=\"{central.Name}\" lord=\"{lord.Name}\" " +
                         $"at={lord.X},{lord.Y},{lord.Z} distance={lordToCenter}");
