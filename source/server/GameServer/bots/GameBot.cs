@@ -339,10 +339,10 @@ namespace DOL.GS
             if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
                 return false;
 
-            // Owner 2026-12-03: a duelling bot stays standing for the whole
-            // duel. Rest can be re-evaluated between attack pulses, but neither
-            // the recovery lock nor the client sit bit may appear mid-fight.
-            if (Duel != null || DuelPartner != null)
+            // Owner 2026-12-03: any target or aggro keeps the bot standing,
+            // duel, PvE or RvR alike. A duel is not a special case: between
+            // attacks the partner is still the target/aggro holder.
+            if (TargetObject != null || Brain is BotBrain { HasAggro: true })
                 return false;
 
             // Owner 2026-12-03: a bot at full health and power has nothing to
@@ -3137,9 +3137,10 @@ namespace DOL.GS
 
         public bool BeginRecoveryRest()
         {
-            // A duel owns the bot until it ends: no rest lock, so StartAttack
-            // cannot reject the next duel pulse as "resting".
-            if (!IsAlive || IsOnStableMasterRoute || Duel != null)
+            // A bot with a target or aggro is acting, not resting; this also
+            // keeps a duelling companion from re-entering rest between attacks.
+            if (!IsAlive || IsOnStableMasterRoute || TargetObject != null ||
+                Brain is BotBrain { HasAggro: true })
                 return false;
 
             if (_recoveryRestLocked)
