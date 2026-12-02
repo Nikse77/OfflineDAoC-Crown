@@ -2,8 +2,9 @@ namespace DOL.GS;
 
 /// <summary>Owner 2026-12-02: which bots accept a player's duel. Companion bots obey their owner;
 /// a companion may also accept while the group holds exactly the player and that companion.
-/// Autonomous bots accept only while idle, solo and outside RvR, battlegrounds and sieges, so the
-/// duel never pulls them away from a realm objective. Both must be at full health and out of combat.</summary>
+/// No bot accepts in RvR, battlegrounds or sieges. Autonomous bots also accept only while idle
+/// and solo, so the duel never pulls them away from a realm objective. Both must be at full
+/// health and out of combat.</summary>
 public static class BotDuelEligibility
 {
     public static bool CanAccept(GameBot bot, GamePlayer challenger, out string reason)
