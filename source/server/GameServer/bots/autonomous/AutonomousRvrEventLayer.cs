@@ -1656,8 +1656,10 @@ public static partial class AutonomousRvrEventLayer
         RealmEventNotices.QueueScreen(active.TargetId, OtherRealm(active),
             $"{attacker} has laid siege to {GlobalConstants.RealmToName(active.DefenderRealm)}'s {(active.RelicKeep ? "relic keep " : "")}{Place(active.Target.Name)}.", AnnouncementKind.RvrBattleground);
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+        // Owner 2026-12-02: the defender/third-realm attendance at the instant the battle starts is not a useful
+        // signal (defense is recruited after it), so keep only the attackers' presence here.
         if (log.IsInfoEnabled) log.Info($"RVR_SIEGE_STARTED target={active.TargetId} reason=\"{reason}\" " +
-            $"present={Attendance(active, active.AttackerRealm, nowTick)}/{Attendance(active, active.DefenderRealm, nowTick)}/{Attendance(active, OtherRealm(active), nowTick)}");
+            $"presentAttackers={Attendance(active, active.AttackerRealm, nowTick)}");
     }
 
     // Expire runs from many places on every bot's turn; deadlines are minutes long, so twice a second is plenty
