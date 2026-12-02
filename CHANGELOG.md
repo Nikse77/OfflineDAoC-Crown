@@ -5,8 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
-**Line of sight for bots, pets and mobs** (owner 2026-12-02)
-- The keep lord's door-based immunity (`ShieldedFromBots`) is gone, together with the special ignores in the bot brains. A bot, pet or mob now needs a server-side line of sight for a harmful spell or a ranged attack, against a player or anything else: a wall or a closed door refuses the shot. Player casts keep the client line-of-sight check, which already refuses a shot through a wall. The shared `CombatLineOfSight` is used by `BotLineOfSight`, `SpellHandler` (non-player casters) and `NpcAttackAction` (NPCs with no player to answer the client check).
+**Line of sight and closed keep doors** (owner 2026-12-02)
+- The keep lord's door-based immunity (`ShieldedFromBots`) is gone, together with the special ignores in the bot brains. A bot, pet or mob now needs a server-side line of sight for a harmful spell or a ranged attack, against a player or anything else: a wall or a closed door refuses the shot. Players keep the client line-of-sight check. A closed, standing door blocks sight for every bot, pet and mob, whatever the realm or region (`DoorBlocksSight`); an open or destroyed door passes. The shared `CombatLineOfSight` is used by `BotLineOfSight`, `SpellHandler` and `NpcAttackAction`; NPC ranged attacks check the line on every shot, not only when the target changes.
 - A lord in the courtyard now takes damage normally once the attackers are in line, instead of staying at 100% behind an upper door that the bots cannot reach.
 
 **Battleground lords in the courtyard** (owner 2026-12-02)

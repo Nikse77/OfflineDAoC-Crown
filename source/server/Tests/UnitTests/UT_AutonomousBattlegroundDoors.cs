@@ -78,4 +78,13 @@ public class UT_AutonomousBattlegroundDoors
         Assert.That(AutonomousBattlegroundDoors.DoorIsPassable((eRealm)bot, (eRealm)door, attackable, alive, open),
             Is.EqualTo(expected));
     }
+
+    [TestCase(true, false, true, TestName = "Standing closed door blocks sight")]
+    [TestCase(true, true, false, TestName = "Open door lets sight through")]
+    [TestCase(false, false, false, TestName = "Destroyed door lets sight through")]
+    [TestCase(false, true, false, TestName = "Open and destroyed door lets sight through")]
+    public void ClosedDoorBlocksSightUnlessOpenOrDestroyed(bool alive, bool open, bool expected)
+    {
+        Assert.That(AutonomousBattlegroundDoors.DoorBlocksSight(alive, open), Is.EqualTo(expected));
+    }
 }

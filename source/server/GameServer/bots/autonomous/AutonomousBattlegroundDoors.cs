@@ -48,6 +48,10 @@ public static class AutonomousBattlegroundDoors
     public static bool DoorIsPassable(eRealm botRealm, eRealm doorRealm, bool attackable, bool alive, bool open) =>
         doorRealm == botRealm || (attackable && !alive) || open;
 
+    /// <summary>Owner 2026-12-02: a standing closed door blocks a line of sight, whatever its
+    /// realm; an open or destroyed door does not. Movement keeps <see cref="DoorIsPassable"/>.</summary>
+    public static bool DoorBlocksSight(bool alive, bool open) => alive && !open;
+
     /// <summary>
     /// The pathfinding view for this actor. Everywhere except a battleground this is the shared
     /// provider itself, so frontier routes are the same ones they were.
@@ -80,8 +84,9 @@ public static class AutonomousBattlegroundDoors
     /// <summary>
     /// Owner 2026-11-28: an attack or a harmful cast across a closed keep door or a keep wall is
     /// refused. The shared line-of-sight ray with the blocking-door filter is used without the
-    /// 150-unit grazing tolerance: inside a keep the wall is the point. Battleground only; the
-    /// frontier keeps its existing line of sight, and doors are attacked, not crossed.
+    /// 150-unit grazing tolerance: inside a keep the wall is the point. This strict wall ray is
+    /// battleground only; the general closed-door rule for bots, pets and mobs in every region is
+    /// <see cref="ClosedDoorBlocks"/>.
     /// </summary>
     public const int AttackSightEyeHeight = 48;
     public const long AttackSightCacheMilliseconds = 500;
@@ -107,9 +112,9 @@ public static class AutonomousBattlegroundDoors
         Vector3 from = new(actor.X, actor.Y, actor.Z);
         Vector3 to = new(target.X, target.Y, target.Z);
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
-        // A closed enemy gate or postern blocks even when the mesh still flags its polygon as an
-        // openable door. The assault's door policy, not the polygon flag, decides this line.
-        bool blocked = keep != null && DoorLineBlocks(bot, keep, from, to);
+        // A standing closed gate or postern blocks even when the mesh still flags its polygon as an
+        // openable door. The sight policy, not the polygon flag, decides this line.
+        bool blocked = keep != null && DoorLineBlocks(bot, keep, from, to, forSight: true);
         var nav = PathfindingProvider.Instance;
         if (!blocked && nav.IsAvailable && nav.HasNavmesh(zone))
         {
@@ -130,7 +135,7 @@ public static class AutonomousBattlegroundDoors
     }
 
     /// <summary>Just the closed-door part of <see cref="BlocksAttack"/>, for the target scan that
-    /// already casts its own line-of-sight ray.</summary>
+    /// already casts its own line-of-sight ray. Sight-strict: a closed own door blocks too.</summary>
     public static bool BlocksDoorLine(GameLiving actor, GameLiving target)
     {
         if (!Applies(actor) || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
@@ -138,12 +143,13 @@ public static class AutonomousBattlegroundDoors
             target.CurrentZone != actor.CurrentZone) return false;
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
         return keep != null && DoorLineBlocks(actor, keep,
-            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
+            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z),
+            forSight: true);
     }
 
-    /// <summary>Owner 2026-12-02: the closed-door part of the line for any actor, players included.
-    /// A bot, pet or mob has no client line-of-sight check, and a player's shot through a closed door
-    /// is refused server-side too.</summary>
+    /// <summary>Owner 2026-12-02: the closed-door part of the line for bots, pets and mobs. They
+    /// have no client line-of-sight check; a player keeps the client's check. A closed door blocks
+    /// whatever its realm; an open or destroyed door passes.</summary>
     public static bool ClosedDoorBlocks(GameLiving actor, GameLiving target)
     {
         if (actor == null || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
@@ -151,7 +157,8 @@ public static class AutonomousBattlegroundDoors
         AbstractGameKeep keep = (target as GameKeepGuard)?.Component?.Keep;
         keep ??= CentralKeep(actor.CurrentRegionID);
         return keep != null && DoorLineBlocks(actor, keep,
-            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
+            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z),
+            forSight: true);
     }
 
     /// <summary>
@@ -203,12 +210,18 @@ public static class AutonomousBattlegroundDoors
         return nearest;
     }
 
-    private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to)
+    private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
+        bool forSight = false)
     {
         foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
         {
-            if (door == null || DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
-                    door.State == eDoorState.Open))
+            if (door == null)
+                continue;
+            bool passable = forSight
+                ? !DoorBlocksSight(door.IsAlive, door.State == eDoorState.Open)
+                : DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
+                    door.State == eDoorState.Open);
+            if (passable)
                 continue;
             // Only a line that crosses this door's wall line is a through-door attack; two bots on
             // the same side of a closed gate fight outside (or inside), not through it.

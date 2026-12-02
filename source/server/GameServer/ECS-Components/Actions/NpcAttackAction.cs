@@ -160,7 +160,7 @@ namespace DOL.GS
                     _hasLos = false;
                     _checkLosTimer.ChangeTarget(_target);
                 }
-                else if (_hasLos)
+                else if (_hasLos && !CombatLineOfSight.Blocks(_npcOwner, _target))
                 {
                     SwitchToRangedAndTick();
                     return false;
@@ -223,12 +223,22 @@ namespace DOL.GS
             if (Properties.CHECK_LOS_BEFORE_NPC_RANGED_ATTACK)
             {
                 if (_checkLosTimer == null)
+                {
+                    _hasLos = false;
                     _checkLosTimer = new(_npcOwner, _target, this);
+                }
                 else if (_losCheckTarget != _target)
                 {
                     _hasLos = false;
                     _checkLosTimer.ChangeTarget(_target);
                 }
+
+                // Owner 2026-12-02: no checker means no client answer, so the server ray must be
+                // taken on every shot; with a checker the server ray still vetoes a through-wall shot.
+                if (!_checkLosTimer.HasLosChecker || !_checkLosTimer.IsAlive)
+                    ForceLos();
+                else if (CombatLineOfSight.Blocks(_npcOwner, _target))
+                    _hasLos = false;
 
                 if (!_hasLos)
                 {
@@ -328,6 +338,7 @@ namespace DOL.GS
                 if (_target != newTarget)
                 {
                     _target = newTarget;
+                    _losChecker = null;
 
                     if (_npcOwner.Brain is IControlledBrain brain)
                         _losChecker = brain.GetPlayerOwner();
@@ -340,6 +351,7 @@ namespace DOL.GS
                 // Don't bother starting the timer if there's no one to perform the LoS check.
                 if (_losChecker == null)
                 {
+                    Stop();
                     _attackAction.ForceLos();
                     return;
                 }
