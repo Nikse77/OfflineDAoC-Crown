@@ -46,11 +46,13 @@ namespace DOL.GS
 
             static void HandlePlayer(GameLiving living, GameDuel duel)
             {
-                if (living is IGamePlayer player)
-                    player.OnDuelStart(duel);
-
+                // Save before OnDuelStart: a bot starts its attack there and would otherwise
+                // store the first duel tick as the value to restore when the duel ends.
                 living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKTICKPVP, living.LastAttackTickPvP);
                 living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP, living.LastAttackedByEnemyTickPvP);
+
+                if (living is IGamePlayer player)
+                    player.OnDuelStart(duel);
             }
         }
 

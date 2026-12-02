@@ -159,7 +159,9 @@ namespace DOL.AI.Brain
 
         /// <summary>Owner 2026-12-02: a pet's optional fight does not make the bot itself
         /// "has aggro"; the necromancer's servant is the exception.</summary>
-        public virtual bool HasAggro => !AggroList.IsEmpty && !BotPetState.IsPetOnlyFight(BotBody);
+        public virtual bool HasAggro =>
+            BotPetState.NecromancerServantIsFighting(BotBody) ||
+            !AggroList.IsEmpty && !BotPetState.IsPetOnlyFight(BotBody);
 
         private GameLiving _committedDungeonPull;
         private long _committedDungeonPullUntil;

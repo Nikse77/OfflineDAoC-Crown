@@ -15,6 +15,23 @@ public static class BotPetState
     public static bool IsNecromancerServant(GameLiving pet) =>
         pet is GameNPC npc && npc.Brain is NecromancerPetBrain;
 
+    /// <summary>Pure rule: the necromancer's servant is its body, so its fight is the bot's fight.</summary>
+    public static bool NecromancerServantIsFighting(bool necromancerServant, bool petInCombat,
+        bool petAttacking, bool petHasTarget) =>
+        necromancerServant && (petInCombat || petAttacking || petHasTarget);
+
+    public static bool NecromancerServantIsFighting(GameBot bot)
+    {
+        if (bot?.ControlledBrain?.Body is not GameNPC pet || !IsNecromancerServant(pet))
+            return false;
+
+        return NecromancerServantIsFighting(
+            necromancerServant: true,
+            petInCombat: pet.InCombat,
+            petAttacking: pet.IsAttacking,
+            petHasTarget: pet.TargetObject is GameLiving { IsAlive: true });
+    }
+
     public static bool IsPetOnlyFight(GameBot bot)
     {
         if (bot?.ControlledBrain?.Body is not GameNPC pet)

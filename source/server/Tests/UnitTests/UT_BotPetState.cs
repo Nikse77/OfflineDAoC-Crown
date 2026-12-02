@@ -19,5 +19,15 @@ namespace DOL.UnitTests
             bool botHasTarget, bool botInCombat, bool botAttacking, bool expected) =>
             Assert.That(BotPetState.IsPetOnlyFight(hasPet, necromancerServant, petHasTarget,
                 botHasTarget, botInCombat, botAttacking), Is.EqualTo(expected));
+
+        [TestCase(true, true, false, false, true)]
+        [TestCase(true, false, true, false, true)]
+        [TestCase(true, false, false, true, true)]
+        [TestCase(true, false, false, false, false)]
+        [TestCase(false, true, true, true, false)]
+        public void OnlyTheNecromancerServantsFightIsCoupled(bool necromancerServant, bool petInCombat,
+            bool petAttacking, bool petHasTarget, bool expected) =>
+            Assert.That(BotPetState.NecromancerServantIsFighting(necromancerServant, petInCombat,
+                petAttacking, petHasTarget), Is.EqualTo(expected));
     }
 }
