@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Frontier bot rams** (owner 2026-12-02)
+- Bot-operated siege rams in the frontier now fight with four crew places: 600 damage every 14,667 ms instead of 1,400 every 8,000 ms. Player rams and battleground bot rams keep the full twelve places.
+
 **Active Population on a phone** (owner 2026-12-02)
 - The web dashboard's phone menu now includes ACTIVE POPULATION as its first entry. On a phone the tab shows only the realm filter and the first table, the roster by Bot Goals band and active goal; the search, the roster list and the paging stay on the desktop, where the tab is unchanged.
 

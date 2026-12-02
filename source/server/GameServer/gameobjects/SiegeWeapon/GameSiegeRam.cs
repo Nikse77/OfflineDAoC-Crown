@@ -45,6 +45,10 @@ namespace DOL.GS
 			get { return MaxPassengersFor(Level); }
 		}
 
+		/// <summary>Owner 2026-12-02: the crew of a bot-operated ram in the frontier; player rams and battleground
+		/// bot rams keep the ram's full places.</summary>
+		public const int FrontierBotCrew = 4;
+
 		/// <summary>How many people (riders or crew) a ram of this level can carry.</summary>
 		public static int MaxPassengersFor(int level)
 		{
@@ -241,8 +245,10 @@ namespace DOL.GS
 		/// friendly bots standing within 300 units - never filled: a night of sieges ran at 0-3 of 12 places, a third of
 		/// the damage and twice the reload. The count is gone; the ram's full places are the number, and the marker
 		/// SIEGE_RAM_CREW now reports the damage that number produces.
+		/// Owner 2026-12-02: a bot ram in the frontier counts <see cref="FrontierBotCrew"/> places; player rams and
+		/// battleground bot rams keep the full places.
 		/// </summary>
-		public int Crew => MAX_PASSENGERS;
+		public int Crew => CrewFor(Level, Owner is GameBot, AutonomousFrontierRelease.Applies(CurrentRegionID));
 
 		/// <summary>Sanity distance for a companion crewing a player's ram; generous because a party of companions spreads out.</summary>
 		private const int CompanionCrewRadius = 600;
@@ -347,6 +353,11 @@ namespace DOL.GS
 			3 => 200,
 			_ => 0,
 		};
+
+		/// <summary>Owner 2026-12-02: only a bot ram in the frontier uses the smaller crew; players and battleground
+		/// bots keep the ram's full places. Capped to the ram's size for the smaller levels.</summary>
+		public static int CrewFor(int level, bool bot, bool frontier) =>
+			bot && frontier ? System.Math.Min(FrontierBotCrew, MaxPassengersFor(level)) : MaxPassengersFor(level);
 
 		/// <summary>Damage of one hit: the ram's base plus half of it for every crew place.</summary>
 		public static int DamageFor(int level, int crew) => BaseFor(level) + (BaseFor(level) / 2 * crew);
