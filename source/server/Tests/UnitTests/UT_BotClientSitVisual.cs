@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -25,6 +26,25 @@ namespace DOL.UnitTests
         {
             Assert.That(GameBot.ClientHealthByte(200, sitting: false), Is.EqualTo((byte) 100));
             Assert.That(GameBot.ClientHealthByte(-5, sitting: true), Is.EqualTo((byte) 128));
+        }
+
+        [Test]
+        public void ADuelBlocksTheSeatedPoseForTheBotAndItsLeader()
+        {
+            GamePlayer starter = (GamePlayer) RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GamePlayer target = (GamePlayer) RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GamePlayer bystander = (GamePlayer) RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GameDuel duel = new(starter, target);
+            starter.OnDuelStart(duel);
+            target.OnDuelStart(duel);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.DuelBlocksClientSit(starter, null), Is.True);
+                Assert.That(GameBot.DuelBlocksClientSit(null, starter), Is.True);
+                Assert.That(GameBot.DuelBlocksClientSit(bystander, target), Is.True);
+                Assert.That(GameBot.DuelBlocksClientSit(bystander, null), Is.False);
+            });
         }
     }
 }

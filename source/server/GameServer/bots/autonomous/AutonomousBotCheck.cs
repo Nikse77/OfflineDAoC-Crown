@@ -51,7 +51,7 @@ namespace DOL.GS
             info.Add("+ Place and state:");
             info.Add($"Region {bot.CurrentRegionID}  |  zone {bot.CurrentZone?.Description ?? "?"}  |  x {bot.X}  y {bot.Y}  z {bot.Z}");
             info.Add($"Health {Percent(bot)}  |  mana {bot.ManaPercent}%  |  endurance {bot.EndurancePercent}%");
-            info.Add($"Moving:  {bot.IsMoving}  |  speed {bot.movementComponent.CurrentSpeed} / {bot.movementComponent.MaxSpeed}  |  sitting {bot.IsSitting}");
+            info.Add($"Moving:  {bot.IsMoving}  |  speed {bot.movementComponent.CurrentSpeed} / {bot.movementComponent.MaxSpeed}  |  sitting {bot.IsSitting}  |  client seated {bot.IsSittingForClient}");
             var effects = new List<string>();
             if (bot.IsStunned) effects.Add("stunned");
             if (bot.IsMezzed) effects.Add("mezzed");
@@ -63,6 +63,7 @@ namespace DOL.GS
             if (bot.IsReturningAfterRelease) flags.Add("returning after release");
             if (bot.IsOnStableMasterRoute) flags.Add($"on a stable route to {bot.StableRouteDestination}");
             if (bot.IsRecoveryResting) flags.Add("resting to recover");
+            if (bot.DuelPartner != null) flags.Add($"in a duel with {bot.DuelPartner.Name}");
             if (flags.Count > 0) info.Add($"Also:  {string.Join(", ", flags)}");
         }
 

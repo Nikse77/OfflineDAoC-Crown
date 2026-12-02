@@ -757,6 +757,12 @@ namespace DOL.GS
         {
             player.Out.SendNPCCreate(npc);
 
+            // The NPC create packet has no stance. Without this follow-up a
+            // client that saw the bot seated before it left visibility keeps
+            // that cached pose even though the server has already stood up.
+            if (npc is GameBot bot && ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
+                player.Out.SendObjectUpdate(bot, false);
+
             if (NecromancerPetAppearance.HasEquipment(npc))
                 player.Out.SendLivingEquipmentUpdate(npc);
 

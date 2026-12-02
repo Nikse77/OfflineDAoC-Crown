@@ -334,6 +334,12 @@ namespace DOL.GS
             return (byte) ((health & 0x7F) | (sitting ? 0x80 : 0));
         }
 
+        /// <summary>A duelling bot, or a bot whose owner or party leader is duelling,
+        /// must never keep or take the seated client pose.</summary>
+        public static bool DuelBlocksClientSit(GameLiving duellist, GameLiving leader) =>
+            GameDuel.DuelPartnerOf(duellist) != null ||
+            leader != null && GameDuel.DuelPartnerOf(leader) != null;
+
         private bool CanSitForClient()
         {
             if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
@@ -343,6 +349,12 @@ namespace DOL.GS
             // duel, PvE or RvR alike. A duel is not a special case: between
             // attacks the partner is still the target/aggro holder.
             if (TargetObject != null || Brain is BotBrain { HasAggro: true })
+                return false;
+
+            // The duel pulse owns the brain and skips the normal visual refresh;
+            // never let a previous seated pose survive into (or through) a duel.
+            // A companion also stands while its owner/leader is duelling.
+            if (DuelBlocksClientSit(this, PlayerGroupLeader ?? Owner))
                 return false;
 
             // Owner 2026-12-03: a bot at full health and power has nothing to
@@ -401,7 +413,20 @@ namespace DOL.GS
                 return;
 
             _clientSitting = sitting;
+            SendSittingForClient();
+        }
 
+        /// <summary>Re-sends the current pose even when the server flag did not
+        /// change. A client that missed the last update (out of visibility) must
+        /// still be corrected the next time it sees the bot, and a duel must not
+        /// retain a pose cached before it began.</summary>
+        internal void ForceSittingForClientRefresh()
+        {
+            SendSittingForClient();
+        }
+
+        private void SendSittingForClient()
+        {
             // TCP here: the stand update must be ordered before a following
             // movement/action update. The packet writer adds the bit only while
             // BOT_CLIENT_SIT_VISUAL is enabled, so disabling it also clears a
@@ -646,6 +671,9 @@ namespace DOL.GS
             // A duel is an action: wake the recovery lock, not only the visual
             // pose, otherwise StartAttack would reject it as resting.
             WakeRecoveryRest();
+            // The duel pulse skips the ordinary pose refresh, so force one clear
+            // update now: a pose left over from before the duel must not persist.
+            ForceSittingForClientRefresh();
             Duel = duel;
 
             // Owner 2026-12-02: pets fight in the duel. GameDuel.SideOf keeps a companion's
