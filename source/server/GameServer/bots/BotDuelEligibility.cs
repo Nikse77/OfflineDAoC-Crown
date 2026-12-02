@@ -91,7 +91,8 @@ public static class BotDuelEligibility
         return IsCompanionDuo(
             autonomous: bot.IsAutonomousWorldBot,
             ownedByChallenger: bot.Owner == challenger,
-            sameGroup: group != null && bot.Group == group,
+            sameGroup: group != null && bot.Group == group &&
+                group.IsInTheGroup(bot) && group.IsInTheGroup(challenger),
             groupMembers: group?.MemberCount ?? 0);
     }
 }

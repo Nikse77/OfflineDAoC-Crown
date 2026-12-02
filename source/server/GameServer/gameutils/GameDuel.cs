@@ -106,7 +106,7 @@ namespace DOL.GS
                 else if (living is IGamePlayer botPlayer)
                     botPlayer.OnDuelStop();
 
-                DisengageDuelPet(living, partner);
+                DisengageDuelPets(living);
 
                 living.LastAttackTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKTICKPVP);
                 living.LastAttackedByEnemyTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP);
@@ -121,23 +121,17 @@ namespace DOL.GS
                 StopEffects(living, partner);
             }
 
-            static void DisengageDuelPet(GameLiving living, GameLiving partner)
+            static void DisengageDuelPets(GameLiving living)
             {
                 IControlledBrain controlled = living.ControlledBrain;
 
                 if (controlled?.Body == null)
                     return;
 
-                GameLiving partnerSide = SideOf(partner);
-                GameLiving target = controlled.Body.TargetObject as GameLiving;
-                GameLiving ordered = controlled is ControlledMobBrain mob ? mob.OrderedAttackTarget : null;
-
-                bool fightingPartner =
-                    target != null && SideOf(target) == partnerSide ||
-                    ordered != null && SideOf(ordered) == partnerSide;
-
-                if (fightingPartner)
-                    DisengageTree(controlled);
+                // Owner 2026-12-02: a pet that took part in the duel must not keep
+                // attacking or finish a cast after the duel has ended. Disengage the
+                // whole controlled tree, whatever its current target is.
+                DisengageTree(controlled);
             }
 
             static void DisengageTree(IControlledBrain controlled, int depth = 0)

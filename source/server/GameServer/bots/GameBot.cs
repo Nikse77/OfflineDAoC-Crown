@@ -563,7 +563,7 @@ namespace DOL.GS
 
         public bool IsDuelPartner(GameLiving living)
         {
-            return DuelPartner == GameDuel.SideOf(living);
+            return living != null && DuelPartner == GameDuel.SideOf(living);
         }
 
         public bool IsDuelReady { get; set; }

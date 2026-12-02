@@ -30,6 +30,14 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ABotWithoutADuelHasNoPartner()
+        {
+            GameBot bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+
+            Assert.That(bot.IsDuelPartner(null), Is.False);
+        }
+
+        [Test]
         public void DuelPartnerOfHandlesRealPlayers()
         {
             GamePlayer starter = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
