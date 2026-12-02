@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Seated health recovery** (owner 2026-12-02)
+- Sitting out of combat now refills health in at most 30 seconds: the first tick is immediate and each 3-second tick restores 10% maximum health (or the stronger native buff, item or ability regeneration), for every seated character. Disease and bleed still stop it; standing and combat keep the ordinary timing.
+
 **Pets do not hold a bot or its group** (owner 2026-12-02)
 - A pet's optional fight no longer makes its bot or party "in combat": the bot keeps its route, regroup and group decisions, and a pet that keeps an unreachable target while the owner is idle is disengaged and follows again. The necromancer's servant is the exception, because it is the necromancer's body.
 

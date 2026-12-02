@@ -2650,6 +2650,17 @@ namespace DOL.GS
 			m_healthRegenerationTimer.Start(GetHealthRegenerationInterval());
 		}
 
+		/// <summary>Owner 2026-12-02: start the seated recovery at once so the first
+		/// 10% tick is not delayed by the previous standing interval.</summary>
+		public virtual void RestartHealthRegeneration()
+		{
+			if (m_health == 0 || ObjectState is not eObjectState.Active)
+				return;
+
+			m_healthRegenerationTimer.Stop();
+			m_healthRegenerationTimer.Start(1);
+		}
+
 		/// <summary>
 		/// Starts the power regeneration
 		/// </summary>

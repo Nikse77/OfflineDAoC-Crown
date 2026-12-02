@@ -8877,6 +8877,11 @@ namespace DOL.GS
 
             IsSitting = sit;
             UpdatePlayerStatus();
+
+            // Owner 2026-12-02: the first sitting tick is immediate, so a seated
+            // character out of combat refills within the 30-second window.
+            if (sit && !InCombat && Health < MaxHealth)
+                RestartHealthRegeneration();
         }
 
         protected override bool CanSetGroundTarget()
