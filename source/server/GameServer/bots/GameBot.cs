@@ -3144,9 +3144,16 @@ namespace DOL.GS
         {
             // A bot with a target or aggro is acting, not resting; this also
             // keeps a duelling companion from re-entering rest between attacks.
-            if (!IsAlive || IsOnStableMasterRoute || TargetObject != null ||
-                Brain is BotBrain { HasAggro: true })
+            // Clear an existing lock too, otherwise StartAttack would keep
+            // rejecting the target as if the bot were still parked.
+            if (!IsAlive || IsOnStableMasterRoute)
                 return false;
+
+            if (TargetObject != null || Brain is BotBrain { HasAggro: true })
+            {
+                WakeRecoveryRest();
+                return false;
+            }
 
             if (_recoveryRestLocked)
             {
@@ -3285,7 +3292,12 @@ namespace DOL.GS
             // the bot to attack. Reject stale AI/pet work that arrives while a
             // parked party is still recovering.
             if (target != null && IsRecoveryResting)
+            {
+                // A real target is an action: leave the rest state now and let
+                // the next pulse start the attack, instead of staying parked.
+                WakeRecoveryRest();
                 return;
+            }
 
             // An accepted attack is an action: stand before the attack update.
             SetSittingForClient(false);
