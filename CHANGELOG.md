@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Active Population on a phone** (owner 2026-12-02)
+- The web dashboard's phone menu now includes ACTIVE POPULATION as its first entry. On a phone the tab shows only the realm filter and the first table, the roster by Bot Goals band and active goal; the search, the roster list and the paging stay on the desktop, where the tab is unchanged.
+
 **Companion healers and combat mode** (owner 2026-11-29)
 - Drawing the sword in combat mode without a target used to count as fighting, so the healer companions held their position with no enemy around. `CompanionHealerCombatHold` now counts `IsAttacking` only when it is aimed at a living hostile target; a real combat action still counts through `InCombatInLast`, and a fighting pet keeps its own check.
 

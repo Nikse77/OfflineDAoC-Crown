@@ -12,7 +12,7 @@
 - [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
 - [ ] /duel
 - [x] Verificare i cap ai PR (punti reame) nei battleground
-- [ ] Dashboard web, versione mobile: aggiungere la voce di menu "Active Population" mostrando solo la prima tabella e il filtro reame.
+- [x] Dashboard web, versione mobile: aggiungere la voce di menu "Active Population" mostrando solo la prima tabella e il filtro reame.
 - [ ] Aggiornamento del client di gioco (oltre alla dashboard client): gestire le modifiche ai file di `runtime\client-opendaoc\app`
   - [ ] Ambito: aggiornare solo i file gestiti dal progetto (patch, UI/mappe, art) e non il client base da 5 GB, che resta installato una volta; decidere se resta fuori dallo zip
   - [ ] Manifest e hash separati da `runtime\dashboard-client`, con esclusione di file utente, log, configurazioni locali e `paths.dat`; versione/patch set distinto da dashboard e server

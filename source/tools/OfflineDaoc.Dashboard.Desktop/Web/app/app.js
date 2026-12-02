@@ -144,20 +144,21 @@ const saved = {}; // the filters of each tab, kept while the page is open
 function filters(tab, defaults) { return (saved[tab] ??= { ...defaults }); }
 
 const TABS = [
-  { id: 'population', title: 'ACTIVE POPULATION', render: renderPopulation },
+  { id: 'population', title: 'ACTIVE POPULATION', render: renderPopulation, phone: 1 },
   { id: 'groups', title: 'ACTIVE GROUPS', render: renderGroups },
   { id: 'rvr', title: 'ACTIVE RVR', render: renderRvr },
-  { id: 'frontiers', title: 'FRONTIERS', render: renderFrontiers, phone: 2 },
-  { id: 'maps', title: 'MAPS', render: renderMaps, phone: 1 },
-  { id: 'events', title: 'REALM EVENTS', render: renderEvents, phone: 4 },
-  { id: 'records', title: 'REALM RECORDS', render: renderRecords, phone: 5 },
-  { id: 'wanted', title: 'WANTED', render: renderWanted, phone: 3 },
+  { id: 'frontiers', title: 'FRONTIERS', render: renderFrontiers, phone: 3 },
+  { id: 'maps', title: 'MAPS', render: renderMaps, phone: 2 },
+  { id: 'events', title: 'REALM EVENTS', render: renderEvents, phone: 5 },
+  { id: 'records', title: 'REALM RECORDS', render: renderRecords, phone: 6 },
+  { id: 'wanted', title: 'WANTED', render: renderWanted, phone: 4 },
   { id: 'classes', title: 'CLASS SKILLS', render: renderClasses },
   { id: 'options', title: 'OPTIONS', render: renderOptions },
   { id: 'goals', title: 'BOT GOALS', render: renderGoals },
   { id: 'exchange', title: 'REALM EXCHANGE', render: renderExchange },
 ];
 // On a phone (the width where the tabs become a menu) the menu shows only the tabs that have a `phone` position, in that order (owner 2026-11-20).
+// Active Population is first there and shows only its summary: the roster table is too wide for a phone (owner 2026-12-02).
 const phoneScreen = window.matchMedia('(max-width: 700px)');
 const visibleTabs = () => phoneScreen.matches ? TABS.filter(t => t.phone).sort((a, b) => a.phone - b.phone) : TABS;
 // A link such as /#groups opens that tab; otherwise the tab of the last visit.
@@ -207,8 +208,39 @@ function activityCell(text) {
 
 /* ---------- population ---------- */
 
+// The first table of the tab: the roster by Bot Goals band and active goal.
+function populationSummary(rows) {
+  return rows.length ? table([
+    { label: 'BAND', get: r => r.band },
+    { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num', headerClass: 'num' },
+    { label: 'GROUP PVE', get: r => r.groupPve, cls: () => 'num', headerClass: 'num' },
+    { label: 'RVR', get: r => r.rvr, cls: () => 'num', headerClass: 'num' },
+    { label: 'BG', get: r => r.battleground, cls: () => 'num', headerClass: 'num' },
+    { label: 'PARKED', get: r => r.parked, cls: () => 'num', headerClass: 'num' },
+    { label: 'OFFLINE', get: r => r.offline, cls: () => 'num', headerClass: 'num' },
+    { label: 'OTHER', get: r => r.other, cls: () => 'num', headerClass: 'num' },
+    { label: 'TOTAL', get: r => r.total, cls: () => 'num', headerClass: 'num' },
+  ], rows, { rowClass: r => r.isTotal ? 'total' : '', sortable: false }) : null;
+}
+
+function populationRealm(f, redraw) {
+  return el('div', { class: 'population-realm' },
+    el('span', null, 'REALM'),
+    select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }));
+}
+
+// On a phone this tab is the summary only (owner 2026-12-02): the realm filter and the first table, without the roster below it.
+async function renderPopulationSummary(f) {
+  const data = await call('/population' + query({ realm: f.realm, pageSize: 1 }));
+  const summary = populationSummary(data.summary?.rows || []);
+  return el('div', null,
+    populationRealm(f, show),
+    summary ? el('div', { class: 'population-summary' }, summary) : el('p', { class: 'note' }, 'There is no population summary yet. Press REFRESH to read the world.'));
+}
+
 async function renderPopulation() {
   const f = filters('population', { realm: '', q: '', onlineOnly: false, parkedOnly: false, page: 1, sort: '', desc: false });
+  if (phoneScreen.matches) return renderPopulationSummary(f);
   const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, parkedOnly: f.parkedOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
   const redraw = () => show();
   const search = searchBox('Search name, class, zone, activity', f.q, text => { f.q = text; f.page = 1; redraw(); });
@@ -224,21 +256,8 @@ async function renderPopulation() {
     { label: 'ACTIVITY', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
     { label: 'STATE', key: 'state', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
   ];
-  const summaryRows = data.summary?.rows || [];
-  const summary = summaryRows.length ? table([
-    { label: 'BAND', get: r => r.band },
-    { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num', headerClass: 'num' },
-    { label: 'GROUP PVE', get: r => r.groupPve, cls: () => 'num', headerClass: 'num' },
-    { label: 'RVR', get: r => r.rvr, cls: () => 'num', headerClass: 'num' },
-    { label: 'BG', get: r => r.battleground, cls: () => 'num', headerClass: 'num' },
-    { label: 'PARKED', get: r => r.parked, cls: () => 'num', headerClass: 'num' },
-    { label: 'OFFLINE', get: r => r.offline, cls: () => 'num', headerClass: 'num' },
-    { label: 'OTHER', get: r => r.other, cls: () => 'num', headerClass: 'num' },
-    { label: 'TOTAL', get: r => r.total, cls: () => 'num', headerClass: 'num' },
-  ], summaryRows, { rowClass: r => r.isTotal ? 'total' : '', sortable: false }) : null;
-  const realmSelect = el('div', { class: 'population-realm' },
-    el('span', null, 'REALM'),
-    select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; redraw(); }));
+  const summary = populationSummary(data.summary?.rows || []);
+  const realmSelect = populationRealm(f, redraw);
   return el('div', null,
     realmSelect,
     el('h2', { class: 'population-title' }, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}`),
