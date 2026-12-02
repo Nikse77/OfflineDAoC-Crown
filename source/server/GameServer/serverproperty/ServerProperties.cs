@@ -738,6 +738,14 @@ namespace DOL.GS.ServerProperties
 		public static double BOT_XP_RATE;
 
 		/// <summary>
+		/// Owner 2026-12-02: send the client-only seated pose for resting GameBots.
+		/// The state travels in bit 0x80 of the health byte in ObjectUpdate (0xA1).
+		/// Keep this off until every client has the matching sit patch.
+		/// </summary>
+		[ServerProperty("system", "bot_client_sit_visual", "Draw resting GameBots as seated on patched clients: bit 0x80 of the ObjectUpdate (0xA1) health byte. Enable only when every client has the sit patch.", false)]
+		public static bool BOT_CLIENT_SIT_VISUAL;
+
+		/// <summary>
 		/// The CL Experience Rate
 		/// </summary>
 		[ServerProperty("rates", "cl_xp_rate", "The Champion Level Experience Points Rate Modifier - Edit this to change the rate at which you gain CL experience points e.g 1.5 is 50% more 2.0 is twice the amount (100%) 0.5 is half the amount (50%)", 1.0)]

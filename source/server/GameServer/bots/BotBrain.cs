@@ -1435,6 +1435,10 @@ namespace DOL.AI.Brain
             if (TryThinkDuel())
                 return;
 
+            // Refresh the client-only seated pose after mobile songs, movement
+            // and combat have settled; state changes send their own TCP update.
+            BotBody?.UpdateSittingForClient();
+
             BotEmotes.Tick(BotBody);
             LogCompanionState();
             if (!HasAggro && Body != null && !Body.InCombat)

@@ -318,6 +318,87 @@ namespace DOL.GS
             (IsRecoveryResting && !IsMoving && !BotRestRecovery.BlocksRest(this)) ||
             BotRestRecovery.ShouldAutonomousPlayerBotRecover(this, GameLoop.GameLoopTime);
 
+        /// <summary>Owner 2026-12-02: resting bots are drawn seated only by the patched
+        /// client. ObjectUpdate (0xA1) carries the state in bit 0x80 of the health byte;
+        /// GameLiving.IsSitting and all gameplay calculations stay untouched. The
+        /// server property defaults off and is enabled only for patched clients.</summary>
+        public bool IsSittingForClient =>
+            _clientSitting && ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL;
+
+        /// <summary>Protocol helper: health stays 0..100 in the low bits, 0x80 means
+        /// "seated for the patched client". The patched client clears the bit before
+        /// using the health value.</summary>
+        public static byte ClientHealthByte(int healthPercent, bool sitting)
+        {
+            int health = Math.Clamp(healthPercent, 0, 100);
+            return (byte) ((health & 0x7F) | (sitting ? 0x80 : 0));
+        }
+
+        private bool CanSitForClient()
+        {
+            if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
+                return false;
+
+            if (!IsAlive || InCombat || IsMoving || IsAttacking || IsCasting ||
+                IsCrowdControlled)
+                return false;
+
+            // Mobile songs may continue during logical rest, but the client must
+            // not show a seated actor that is still casting or has a cast queued.
+            if (castingComponent?.HasPendingSkillRequests == true ||
+                BotSongTwistPolicy.HasMobileSongCast(this))
+                return false;
+
+            // A GameBot is NPC-backed: it has no GamePlayer Steed field. Its
+            // mounted equivalents are the stable-route mount and IsOnHorse.
+            if (IsOnHorse || StableRouteMountForClient != null)
+                return false;
+
+            if (IsUnderwater || (Flags & GameNPC.eFlags.FLYING) != 0)
+                return false;
+
+            // Includes nearby party combat, aggro, casting and stable travel.
+            return !BotRestRecovery.BlocksRest(this);
+        }
+
+        /// <summary>Refreshes the client-only seated state from the existing recovery
+        /// lock. A true change sends an immediate TCP ObjectUpdate, so the client
+        /// sits or stands without waiting for the periodic NPC update.</summary>
+        internal void UpdateSittingForClient()
+        {
+            // IsEnhancedResting covers the explicit recovery lock and the
+            // autonomous in-place recovery window. CanSitForClient then refuses
+            // moving, casting and combat states, so a seated pose is only sent
+            // when the recovery is actually stationary.
+            if (!IsEnhancedResting || !CanSitForClient())
+            {
+                SetSittingForClient(false);
+                return;
+            }
+
+            SetSittingForClient(true);
+        }
+
+        private void SetSittingForClient(bool sitting)
+        {
+            if (_clientSitting == sitting)
+                return;
+
+            _clientSitting = sitting;
+
+            // TCP here: the stand update must be ordered before a following
+            // movement/action update. The packet writer adds the bit only while
+            // BOT_CLIENT_SIT_VISUAL is enabled, so disabling it also clears a
+            // previously seated client with a plain health byte.
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            {
+                if (player.Client?.ClientState is not GameClient.eClientState.Playing)
+                    continue;
+
+                player.Out.SendObjectUpdate(this, false);
+            }
+        }
+
         /// <summary>
         /// Moves an already-running ordinary regeneration timer onto the
         /// bot-only fast cadence when the two-second quiet window opens. The
@@ -546,6 +627,9 @@ namespace DOL.GS
 
         public void OnDuelStart(GameDuel duel)
         {
+            // A duel is an action: wake the recovery lock, not only the visual
+            // pose, otherwise StartAttack would reject it as resting.
+            WakeRecoveryRest();
             Duel = duel;
 
             // Owner 2026-12-02: pets fight in the duel. GameDuel.SideOf keeps a companion's
@@ -985,6 +1069,10 @@ namespace DOL.GS
 
         public override void ProcessDeath(GameObject killer)
         {
+            // Stand before the death body is shown, so the client does not keep a
+            // seated pose for a corpse.
+            SetSittingForClient(false);
+
             bool duelDeath = Duel != null;
 
             if (duelDeath)
@@ -3017,6 +3105,7 @@ namespace DOL.GS
         }
 
         private bool _recoveryRestLocked;
+        private bool _clientSitting;
         private long _autonomousRecoveryStartTick;
 
         internal long AutonomousRecoveryStartTick => _autonomousRecoveryStartTick;
@@ -3024,7 +3113,8 @@ namespace DOL.GS
         /// <summary>
         /// Temporary companions expose their general recovery lock to the
         /// player-led coordination layer. The underlying recovery state is also
-        /// used by autonomous playerbots and never changes actor presentation.
+        /// used by autonomous playerbots; the optional seated pose is only the
+        /// client visual described by IsSittingForClient and never changes gameplay.
         /// </summary>
         public bool IsTemporaryCompanionRestLocked =>
             IsTemporaryGroupHelper && _recoveryRestLocked;
@@ -3035,7 +3125,10 @@ namespace DOL.GS
                 return false;
 
             if (_recoveryRestLocked)
+            {
+                UpdateSittingForClient();
                 return true;
+            }
 
             // Harmless mobile songs are allowed to continue during logical
             // recovery. Ordinary casts are cancelled so recovery still owns
@@ -3049,8 +3142,10 @@ namespace DOL.GS
             StopMovingOnPath();
             StopMoving();
             _recoveryRestLocked = true;
-            // GameBots remain standing NPC actors. Recovery has no IsSitting,
-            // emote, player packet, model swap, or client-facing stance state.
+            // GameBots have no GameLiving.IsSitting pose. When the client sit
+            // visual is enabled, bit 0x80 of the ObjectUpdate (0xA1) health byte
+            // shows them seated; movement and gameplay calculations are unchanged.
+            UpdateSittingForClient();
             UpdateHealthManaEndu();
             StartEnhancedRecoveryTimers();
             return true;
@@ -3069,6 +3164,10 @@ namespace DOL.GS
 
         public void WakeRecoveryRest()
         {
+            // Stand before clearing the lock: every movement/action path calls
+            // this first, and no movement update may reach the client with the
+            // seated bit still set.
+            SetSittingForClient(false);
             _recoveryRestLocked = false;
         }
 
@@ -3141,6 +3240,9 @@ namespace DOL.GS
             if (IsRecoveryResting && !IsTemporaryGroupHelper &&
                 !BotSongTwistPolicy.IsMobileSong(this, spell))
                 WakeRecoveryRest();
+            // Mobile songs may keep the recovery lock, but the client must not
+            // draw a seated caster; ordinary casts already woke the rest above.
+            SetSittingForClient(false);
             bool started = base.CastSpell(spell, line, spellCastingAbilityHandler, checkLos);
             CabalistRestDiagnostics.Attempt(this, spell, started);
             if (started && CharacterClass?.ID == (int)eCharacterClass.Animist)
@@ -3160,6 +3262,9 @@ namespace DOL.GS
             // parked party is still recovering.
             if (target != null && IsRecoveryResting)
                 return;
+
+            // An accepted attack is an action: stand before the attack update.
+            SetSittingForClient(false);
 
             // Owner 2026-11-28: a battleground bot does not hit through a keep wall or a closed
             // door. The strict line of sight also drops the target so the bot cannot keep chasing it
@@ -3222,8 +3327,21 @@ namespace DOL.GS
         /// The ordinary RemoveFromWorld pet release is retained, allowing the
         /// pet manager to re-summon a legal pet in the destination region.
         /// </summary>
+        /// <summary>Pathfinder, stuck recovery and battleground repositioning move bots
+        /// through MoveInRegion without a movement order; clear the seated bit before
+        /// that teleport update as well.</summary>
+        public override bool MoveInRegion(ushort regionID, int x, int y, int z, ushort heading, bool forceMove)
+        {
+            SetSittingForClient(false);
+            return base.MoveInRegion(regionID, x, y, z, heading, forceMove);
+        }
+
         public override bool MoveTo(ushort regionID, int x, int y, int z, ushort heading)
         {
+            // A teleport, region change or revived move is movement: stand before
+            // the object is removed and re-created for the clients.
+            SetSittingForClient(false);
+
             // Owner 2026-10-07: travelling the old frontiers, the pets of the player's /spawn and /raid companions died
             // on every move (the move removes the bot from the world, which released its pet) and their pet classes kept
             // re-summoning. Within a region a companion's pet now comes along and is placed behind it, as a player's pet
@@ -3320,6 +3438,8 @@ namespace DOL.GS
             if (ObjectState is eObjectState.Deleted)
                 return;
 
+            SetSittingForClient(false);
+
             // Group.RemoveMember owns deletion of temporary helpers after its
             // bookkeeping finishes. If Delete was the entry point, allow that
             // one nested call to finish the object and do not clean it twice.
@@ -3351,6 +3471,10 @@ namespace DOL.GS
 
         public override bool RemoveFromWorld()
         {
+            // Despawn/zone move: clear the client sit bit while the object is still
+            // active, before the removal update is sent.
+            SetSittingForClient(false);
+
             // Capture this before base.RemoveFromWorld stops the brain. The stop
             // path is allowed to invoke virtual methods and must never change how
             // this removal is classified after it has begun.
@@ -5311,6 +5435,8 @@ namespace DOL.GS
             if (speed > 0 && IsRecoveryResting)
                 return;
 
+            SetSittingForClient(false);
+
             // Persistent actors use collision-safe navigation for every ordinary
             // walk order, including combat approaches and service interactions.
             // A tiny cross-zone seam step remains direct because Detour meshes
@@ -5326,6 +5452,7 @@ namespace DOL.GS
         {
             if (speed > 0 && IsRecoveryResting)
                 return;
+            SetSittingForClient(false);
             ReportOrderToOwnPosition(position, speed);
             base.PathTo(position, speed);
         }
@@ -5362,6 +5489,7 @@ namespace DOL.GS
         {
             if (target != null && IsRecoveryResting)
                 return;
+            SetSittingForClient(false);
             base.Follow(target, minDistance, maxDistance);
         }
 

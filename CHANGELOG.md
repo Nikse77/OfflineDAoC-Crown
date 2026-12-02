@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Resting bots seated on patched clients** (owner 2026-12-02)
+- A resting GameBot can be drawn seated on clients with the sit patch. The server sets bit 0x80 of the health byte in ObjectUpdate (0xA1); the low seven bits remain the normal 0..100 health value and NPC create (0xDA) is untouched. The bot stands immediately before movement, follow/path, attack, cast, mount, teleport, death or despawn. The switch `bot_client_sit_visual` defaults to false and must be enabled only when every client has the patch; recovery timing and `GameLiving.IsSitting` are unchanged.
+
 **Seated health recovery** (owner 2026-12-02)
 - Sitting out of combat now refills health in at most 30 seconds: the first tick is immediate and each 3-second tick restores 10% maximum health (or the stronger native buff, item or ability regeneration), for every seated character. Disease and bleed still stop it; standing and combat keep the ordinary timing.
 
