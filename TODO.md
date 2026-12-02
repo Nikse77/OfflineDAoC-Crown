@@ -7,7 +7,7 @@
   - [ ] Decidere A (un engine/post per gruppo, leader o crew leader designato, membri a supporto) oppure B (cap attuale, slot assegnati ai gruppi).
   - [ ] Decidere se i solo bot mantengono il job individuale.
   - [ ] Test: gruppo unito al keep, nessuno slot individuale per i membri, PvE invariato.
-- [ ] Verificare la difesa a pattuglia dei gruppi e il terzo reame: arrivo al keep, combattimento, nessun posto individuale e incidenza sugli assedi.
+- [x] Verificare la difesa a pattuglia dei gruppi e il terzo reame: arrivo al keep, combattimento, nessun posto individuale e incidenza sugli assedi.
 - [ ] Revisione classi stealth
 - [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
 - [ ] /duel
