@@ -117,6 +117,19 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void DuelPartnersAreFalseWhenAnActorIsMissing()
+        {
+            GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameDuel.AreDuelPartners(null, player), Is.False);
+                Assert.That(GameDuel.AreDuelPartners(player, null), Is.False);
+                Assert.That(GameDuel.AreDuelPartners(null, null), Is.False);
+            });
+        }
+
+        [Test]
         public void DuelPartnersAreAllowedInBothDirections()
         {
             GamePlayer starter = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));

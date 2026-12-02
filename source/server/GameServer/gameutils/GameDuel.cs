@@ -56,11 +56,18 @@ namespace DOL.GS
         /// and so their pets fight for their own side.</summary>
         public static bool AreDuelPartners(GameLiving first, GameLiving second)
         {
+            // This runs at the top of every server-rule attack check, so it must be
+            // inert when either actor is missing or neither side has a duel.
+            if (first == null || second == null)
+                return false;
+
             GameLiving firstSide = SideOf(first);
             GameLiving secondSide = SideOf(second);
+            GameLiving firstPartner = DuelPartnerOf(firstSide);
+            GameLiving secondPartner = DuelPartnerOf(secondSide);
 
-            return DuelPartnerOf(firstSide) == secondSide ||
-                   DuelPartnerOf(secondSide) == firstSide;
+            return firstPartner != null && firstPartner == secondSide ||
+                   secondPartner != null && secondPartner == firstSide;
         }
 
         /// <summary>The other participant, also when <paramref name="living"/> is a controlled pet.</summary>
