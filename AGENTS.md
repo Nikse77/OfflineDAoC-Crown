@@ -131,8 +131,9 @@ In a playable folder:
   in `VERSION.SERVER`, `VERSION.DASHBOARD` or `VERSION.CLIENT` (`0.2.<n>`); each installation bumps its component. The client-only program
   is independent of the dashboard and has its own counter. The assembly version stays `1.0.0.0` because `CoreServer.deps.json` binds it.
   Closing a version with `version.ps1 increase` or `set -Next X.Y` tags `v<base>` at the last commit of the closed version and resets all
-  three counters. The desktop and web dashboards show the dashboard build and the server build (the server writes `server-build.json` at
-  start-up); the client shows its own build and those it reaches. Full procedure: `docs/WORKFLOW-AND-COMMANDS.md`, sections 5.1 and 6.
+  three counters. The desktop dashboard shows the dashboard, server and client-only builds; the web dashboard shows them too (the server
+  writes `server-build.json` at start-up); the client shows its own build and those it reaches. Full procedure:
+  `docs/WORKFLOW-AND-COMMANDS.md`, sections 5.1 and 6.
 - **Sluaghbinder discontinued (owner 2026-10-30):** no generator, `/spawn` menu, dashboard batch or character
   creation offers it any more, whatever `ENABLE_SLUAGHBINDER` says, and its quest line does not start
   (`SluaghbinderEpicQuestRuntime.Discontinued`). Its trainer and wisp leave the world with

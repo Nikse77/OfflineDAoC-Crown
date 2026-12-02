@@ -149,7 +149,7 @@ public partial class MainWindow : Window
     private void SetFooter(string text) => FooterText.Text = text;
 
     internal static string VersionLabel(Install install) =>
-        $"{AppVersion.Label}\n{ServerBuildInfo.Label(install.ServerDirectory)}";
+        $"{AppVersion.Label}\n{ServerBuildInfo.Label(install.ServerDirectory)}\n{ClientBuildInfo.Label(install.Runtime)}";
 
     // Mirrors the server's classes/enable_sluaghbinder property; a missing row means enabled (the "b" edition default).
     /* ---------------- refresh ---------------- */

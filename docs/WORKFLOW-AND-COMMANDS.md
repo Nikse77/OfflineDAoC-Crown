@@ -431,8 +431,9 @@ automatically.
 
 After a successful run:
 
-- `server-build.json` in `runtime/server` reports the new `Version` and `Commit`; the desktop dashboard shows `VERSION ...` and
-  `SERVER ...`; the web `/api/v1/capabilities` has `serverVersion`, `serverCommit`, `serverBuildTime`.
+- `server-build.json` in `runtime/server` reports the new `Version` and `Commit`; the desktop dashboard shows `VERSION ...` (dashboard),
+  `SERVER ...` and `CLIENT-ONLY ...`; the web `/api/v1/capabilities` has `serverVersion`, `serverCommit`, `serverBuildTime`,
+  `clientVersion`, `clientCommit`, `clientBuildTime`.
 - The client-only window shows its own `CLIENT ...` version plus the dashboard and server versions; the web client manifest reports the
   product version of `OfflineDaoc.Dashboard.Desktop.Client.dll`.
 - `CoreServer` is running once, port 10300 listens, and the dashboard has one process (a client-only install leaves them as they were).
