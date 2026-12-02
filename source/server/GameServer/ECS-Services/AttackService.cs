@@ -55,7 +55,7 @@ namespace DOL.GS
                 attackComponent.Tick();
                 long stopTick = MonotonicTime.NowMs;
 
-                if (stopTick - startTick > Diagnostics.LongTickThreshold)
+                if (stopTick - startTick > Math.Max(Diagnostics.LongTickThreshold, Diagnostics.LongTickComponentThreshold))
                     log.Warn($"Long {Instance.ServiceName}.{nameof(Tick)} for {attackComponent.owner.Name}({attackComponent.owner.ObjectID}) Time: {stopTick - startTick}ms");
             }
             catch (Exception e)

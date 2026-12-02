@@ -402,7 +402,10 @@ public static partial class AutonomousRvrEventLayer
         AutonomousRvrPatrolLock.Holds(force.GroupId, nowTick) &&
         !AutonomousRvrRoamZones.HasNoPatrol(force.GroupId, force.Realm, nowTick);
 
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> LastMenuDraw = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string Key, long Tick)> LastMenuDraw = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, (string TargetId, long Tick)> LastPatrolPointLog = new();
+    private const long PatrolPointLogMilliseconds = 10 * 60_000;
+    private const long MenuDrawLogMilliseconds = 10 * 60_000;
 
     /// <summary>Where a caller stands, so a patrol point can be recognised as reached.</summary>
     public readonly record struct PatrolPosition(ushort RegionId, int X, int Y);
@@ -425,28 +428,29 @@ public static partial class AutonomousRvrEventLayer
     private static readonly Dictionary<string, (LiveObjective Target, long Since)> PatrolHeld = new();
 
     /// <summary>
-    /// Owner 2026-11-03 (diagnostics only): what the leader's random menu gave a force, written when it differs from the last
-    /// draw of that force. Run of 2026-11-03 06:15: of six Midgard parties free at the same time only two joined an assault and
-    /// the log could not say whether the others drew "patrol" or were refused.
+    /// Owner 2026-11-03 (diagnostics only): what the leader's random menu gave a force. Owner 2026-12-02: only granted
+    /// plans are written, at most once per force every ten minutes; refused draws filled the log.
     /// </summary>
     private static void LogMenuDraw(Force force, bool patrolLocked, List<Choice> tried, Plan plan)
     {
         // A bot on its own ("rvr-<id>") draws a menu of its own at every review; only real parties are worth a line.
-        if (force.GroupId.StartsWith("rvr-", StringComparison.Ordinal)) return;
+        if (plan == null || force.GroupId.StartsWith("rvr-", StringComparison.Ordinal)) return;
         try
         {
             string drawn = string.Join(">", tried);
-            string outcome = plan == null ? "none" : $"{plan.Intent}:{plan.TargetId}";
+            string outcome = $"{plan.Intent}:{plan.TargetId}";
             string key = $"{patrolLocked}|{drawn}|{outcome}";
-            if (LastMenuDraw.TryGetValue(force.GroupId, out string last) && last == key) return;
-            LastMenuDraw[force.GroupId] = key;
+            long now = GameLoop.GameLoopTime;
+            if (LastMenuDraw.TryGetValue(force.GroupId, out var last) &&
+                (last.Key == key || now - last.Tick < MenuDrawLogMilliseconds)) return;
+            LastMenuDraw[force.GroupId] = (key, now);
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
             if (log.IsInfoEnabled)
             {
                 // The menu is shuffled and tried entry by entry until one can be granted: the entries before the last one
                 // found nothing to do (no running event to join, no relic carrier...), they were not chosen.
-                string granted = plan == null || tried.Count == 0 ? "none" : tried[^1].ToString();
-                string refused = tried.Count > (plan == null ? 0 : 1) ? string.Join(">", tried.Take(plan == null ? tried.Count : tried.Count - 1)) : "none";
+                string granted = tried.Count == 0 ? "none" : tried[^1].ToString();
+                string refused = tried.Count > 1 ? string.Join(">", tried.Take(tried.Count - 1)) : "none";
                 log.Info($"RVR_MENU_DRAW force={force.GroupId} realm={force.Realm} members={force.MemberCount} locked={patrolLocked} " +
                          $"granted={granted} refusedBefore={refused} plan={outcome} events={Events.Values.Count(entry => !entry.DefenseReaction)}");
             }
@@ -810,10 +814,13 @@ public static partial class AutonomousRvrEventLayer
                 why = reached ? "reached" : "expired";
         }
         target ??= fresh;
-        // Owner 2026-11-03 (diagnostics only): one line each time a party's patrol point changes, with why. "kept" is not
-        // written (it would be one line per review per party). A bot on its own ("rvr-<id>") is not worth a line.
-        if (why != "kept" && !force.GroupId.StartsWith("rvr-", StringComparison.Ordinal))
+        // Owner 2026-11-03 (diagnostics only): one line when a party's patrol point changes, with why. Owner 2026-12-02:
+        // at most once per force every ten minutes; per-point lines filled the log. A bot on its own ("rvr-<id>") is not worth a line.
+        if (why != "kept" && !force.GroupId.StartsWith("rvr-", StringComparison.Ordinal) &&
+            (!LastPatrolPointLog.TryGetValue(force.GroupId, out var lastPatrol) ||
+             nowTick - lastPatrol.Tick >= PatrolPointLogMilliseconds))
         {
+            LastPatrolPointLog[force.GroupId] = (target.Id, nowTick);
             try
             {
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));

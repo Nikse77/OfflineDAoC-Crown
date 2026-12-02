@@ -114,7 +114,7 @@ namespace DOL.GS
                 TickEffect(effect);
                 long stopTick = MonotonicTime.NowMs;
 
-                if (stopTick - startTick > Diagnostics.LongTickThreshold)
+                if (stopTick - startTick > Math.Max(Diagnostics.LongTickThreshold, Diagnostics.LongTickComponentThreshold))
                     log.Warn($"Long {Instance.ServiceName}.{nameof(TickInternal)} for {effect.Owner.Name}({effect.Owner.ObjectID}) Effect: {effect.EffectType} Time: {stopTick - startTick}ms");
             }
             catch (Exception e)

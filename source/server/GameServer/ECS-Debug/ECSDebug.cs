@@ -40,6 +40,8 @@ namespace ECS.Debug
 
         public static bool CheckServiceObjectCount { get; private set; }
         public static int LongTickThreshold { get; private set; } = 25;
+        /// <summary>Owner 2026-12-02: per-component service warnings below this are noise; the minute summaries keep the totals.</summary>
+        public const int LongTickComponentThreshold = 100;
 
         public static void PrintServiceObjectCount(string serviceName, ref int nonNull, int total)
         {
