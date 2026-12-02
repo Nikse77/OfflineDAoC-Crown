@@ -157,7 +157,9 @@ namespace DOL.AI.Brain
             public long Effective { get; set; }
         }
 
-        public virtual bool HasAggro => !AggroList.IsEmpty;
+        /// <summary>Owner 2026-12-02: a pet's optional fight does not make the bot itself
+        /// "has aggro"; the necromancer's servant is the exception.</summary>
+        public virtual bool HasAggro => !AggroList.IsEmpty && !BotPetState.IsPetOnlyFight(BotBody);
 
         private GameLiving _committedDungeonPull;
         private long _committedDungeonPullUntil;

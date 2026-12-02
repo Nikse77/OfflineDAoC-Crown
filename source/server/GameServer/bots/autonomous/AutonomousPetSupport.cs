@@ -866,6 +866,8 @@ public static class AutonomousPetSupport
              controlled.Body.IsAttacking || controlled.Body.InCombat))
         {
             controlled.Disengage();
+            if (!owner.InCombat && !owner.IsAttacking)
+                ownerBrain.ClearAggroList();
             return;
         }
 
