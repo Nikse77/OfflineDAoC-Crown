@@ -97,7 +97,7 @@ namespace DOL.GS
         private long _stableRouteLastMovementTick;
         private Point3D _stableRouteLastPosition;
         private ECSGameTimer _deathRecoveryTimer;
-        private const int DuelRestoreDelayMilliseconds = 12_000;
+        private const int DuelRestoreDelayMilliseconds = 12_500;
         private ECSGameTimer _duelRestoreTimer;
         private bool _duelDeath;
         private long _deathTick;
@@ -1095,7 +1095,7 @@ namespace DOL.GS
             _deathRecoveryTimer.Start(3000);
         }
 
-        /// <summary>A bot defeated in a duel does not release or drop loot: it lies for twelve seconds and stands
+        /// <summary>A bot defeated in a duel does not release or drop loot: it lies for 12.5 seconds and stands
         /// again where it fell, then its normal brain resumes.</summary>
         private void StartDuelRestoreTimer()
         {
