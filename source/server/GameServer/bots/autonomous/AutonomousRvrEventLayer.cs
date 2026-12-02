@@ -380,6 +380,17 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>
+    /// Owner 2026-12-02: the menu entry must select the matching role. A leader who chose Defense must not be
+    /// handed an assault where its realm happens to be the attacker (and vice versa).
+    /// </summary>
+    public static bool ChoiceAllowsRole(Choice choice, eRealm forceRealm, eRealm attackerRealm) => choice switch
+    {
+        Choice.Assault => forceRealm == attackerRealm,
+        Choice.Defense => forceRealm != attackerRealm,
+        _ => true,
+    };
+
+    /// <summary>
     /// The force is inside its patrol lock. Owner 2026-11-10: a force with no patrol zone (every zone of its realm is full) has nothing
     /// to patrol, so the lock does not hold it: it may open or join assaults and defend at once.
     /// </summary>
@@ -481,7 +492,8 @@ public static partial class AutonomousRvrEventLayer
                 tried.Add(menu[attempt]);
                 Plan granted = menu[attempt] switch
                 {
-                    Choice.Assault or Choice.Defense => JoinRunningEvent(),
+                    Choice.Assault => JoinRunningEvent(Choice.Assault),
+                    Choice.Defense => JoinRunningEvent(Choice.Defense),
                     Choice.Relic => JoinRelic(),
                     Choice.OpenAssault => OpenAssault(),
                     _ => ReservePlan(force, objectives, nowTick, where),
@@ -508,7 +520,7 @@ public static partial class AutonomousRvrEventLayer
                     : null;
             }
 
-            Plan JoinRunningEvent()
+            Plan JoinRunningEvent(Choice choice)
             {
             // Any running event this realm may join: assault as attacker, defense as defender, contest as third realm.
             // Owner 2026-11-02: a player-forced siege keeps its precedence, the others are shuffled because the leader
@@ -522,6 +534,7 @@ public static partial class AutonomousRvrEventLayer
                 if (target == null)
                     continue;
                 if (Avoided.TryGetValue((force.GroupId, active.TargetId), out long avoidUntil) && avoidUntil > nowTick) continue;
+                if (!ChoiceAllowsRole(choice, force.Realm, active.AttackerRealm)) continue;
                 if (!IsLatestDefenseFocus(active)) continue;
                 if (target.UnderAttack) active.AttackObserved = true;
                 // The attacking commitment raises the alarm before combat. Defenders

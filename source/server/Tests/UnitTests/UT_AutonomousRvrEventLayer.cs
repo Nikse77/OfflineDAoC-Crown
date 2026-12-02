@@ -17,6 +17,22 @@ public sealed class UT_AutonomousRvrEventLayer
     }
 
     [Test]
+    public void MenuChoiceNeverCrossesAttackerAndDefenderRoles()
+    {
+        // Owner 2026-12-02: Defense must not become an assault just because the realm is the attacker in another event.
+        Assert.That(AutonomousRvrEventLayer.ChoiceAllowsRole(AutonomousRvrEventLayer.Choice.Assault,
+            eRealm.Hibernia, eRealm.Hibernia), Is.True);
+        Assert.That(AutonomousRvrEventLayer.ChoiceAllowsRole(AutonomousRvrEventLayer.Choice.Assault,
+            eRealm.Midgard, eRealm.Hibernia), Is.False);
+        Assert.That(AutonomousRvrEventLayer.ChoiceAllowsRole(AutonomousRvrEventLayer.Choice.Defense,
+            eRealm.Hibernia, eRealm.Hibernia), Is.False, "the attacker realm cannot be the defense choice");
+        Assert.That(AutonomousRvrEventLayer.ChoiceAllowsRole(AutonomousRvrEventLayer.Choice.Defense,
+            eRealm.Midgard, eRealm.Hibernia), Is.True, "the defender realm can join the defense");
+        Assert.That(AutonomousRvrEventLayer.ChoiceAllowsRole(AutonomousRvrEventLayer.Choice.Defense,
+            eRealm.Albion, eRealm.Hibernia), Is.True, "a third realm can join the defense");
+    }
+
+    [Test]
     public void SoloLowLevelAndUnsuppliedForcesCannotOpenKeepAssaults()
     {
         var solo = new AutonomousRvrEventLayer.Force("solo", eRealm.Albion, 1, 50, 0, true);
