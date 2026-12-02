@@ -128,8 +128,13 @@ namespace DOL.GS
                 if (controlled?.Body == null)
                     return;
 
-                bool fightingPartner = controlled.Body.TargetObject == partner ||
-                    controlled is ControlledMobBrain mob && mob.OrderedAttackTarget == partner;
+                GameLiving partnerSide = SideOf(partner);
+                GameLiving target = controlled.Body.TargetObject as GameLiving;
+                GameLiving ordered = controlled is ControlledMobBrain mob ? mob.OrderedAttackTarget : null;
+
+                bool fightingPartner =
+                    target != null && SideOf(target) == partnerSide ||
+                    ordered != null && SideOf(ordered) == partnerSide;
 
                 if (fightingPartner)
                     DisengageTree(controlled);

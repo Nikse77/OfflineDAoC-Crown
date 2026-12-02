@@ -27,6 +27,23 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void DuelPartnerOfHandlesRealPlayers()
+        {
+            GamePlayer starter = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GamePlayer target = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GameDuel duel = new(starter, target);
+
+            starter.OnDuelStart(duel);
+            target.OnDuelStart(duel);
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameDuel.DuelPartnerOf(starter), Is.SameAs(target));
+                Assert.That(GameDuel.DuelPartnerOf(target), Is.SameAs(starter));
+            });
+        }
+
+        [Test]
         public void DuelSideDoesNotResolveABotToItsOwner()
         {
             GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
