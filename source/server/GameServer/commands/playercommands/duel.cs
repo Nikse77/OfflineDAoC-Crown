@@ -256,28 +256,32 @@ namespace DOL.GS.Commands
 		private static void DuelMessage(GameLiving living, string key, params object[] args)
 		{
 			// Real players do not implement IGamePlayer (only GameBot does).
-			GameClient client;
+			// A bot's dummy GameClient has no Out packet lib; use the living's
+			// Out directly so a challenge to a bot cannot throw.
+			IPacketLib output;
+			string language;
 
 			switch (living)
 			{
 				case GamePlayer player:
-					client = player.Client;
+					output = player.Client?.Out;
+					language = player.Client?.Account?.Language ?? "EN";
 					break;
 				case IGamePlayer bot:
-					client = bot.Client;
+					output = bot.Out;
+					language = bot.Client?.Account?.Language ?? "EN";
 					break;
 				default:
 					return;
 			}
 
-			string language = client?.Account?.Language ?? "EN";
 			string text = args.Length switch
 			{
 				0 => LanguageMgr.GetTranslation(language, key),
 				1 => LanguageMgr.GetTranslation(language, key, args[0]),
 				_ => LanguageMgr.GetTranslation(language, key, args[0], args[1])
 			};
-			client?.Out.SendMessage(text, eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
+			output?.SendMessage(text, eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
 		}
 	}
 }

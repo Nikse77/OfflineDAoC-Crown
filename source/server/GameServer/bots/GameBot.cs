@@ -1200,7 +1200,8 @@ namespace DOL.GS
         }
 
         /// <summary>A bot defeated in a duel does not release or drop loot: it lies for 16.5 seconds and stands
-        /// again where it fell, then its normal brain resumes.</summary>
+        /// again where it fell. A player-led companion returns to FOLLOW (so rest and the seated pose resume);
+        /// other bots resume their normal brain.</summary>
         private void StartDuelRestoreTimer()
         {
             _duelRestoreTimer?.Stop();
@@ -1226,7 +1227,11 @@ namespace DOL.GS
             if (MoveRevived(CurrentRegionID, X, Y, Z, Heading, MaxHealth, MaxMana, MaxEndurance))
             {
                 Brain?.Start();
-                Brain?.FSM?.SetCurrentState(eFSMStateType.IDLE);
+                // A player-led companion must return to FOLLOW, not stay IDLE:
+                // the idle state does not run the party rest preflight, so the
+                // companion would never sit again after a duel defeat.
+                bool hasLeader = PlayerGroupLeader != null || Owner != null;
+                Brain?.FSM?.SetCurrentState(hasLeader ? eFSMStateType.FOLLOW : eFSMStateType.IDLE);
             }
             else
             {
