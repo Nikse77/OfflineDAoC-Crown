@@ -51,7 +51,7 @@ namespace DOL.GS
         public bool IsTemporaryGroupHelper { get; private set; }
         public bool IsEndgameCompanion => TemporaryCompanionBalance.IsEndgame(IsTemporaryGroupHelper, Level);
         private bool _endgameCompanionEquipped;
-        public bool SuppressLootAndProgress => IsTemporaryGroupHelper;
+        public bool SuppressLootAndProgress => IsTemporaryGroupHelper || _duelDeath;
         internal int EquipmentLevelFloor { get; private set; }
         internal int EquipmentLevelCap { get; private set; }
         public OfflineWorldBotRecord PersistentRecord { get; private set; }
@@ -97,6 +97,8 @@ namespace DOL.GS
         private long _stableRouteLastMovementTick;
         private Point3D _stableRouteLastPosition;
         private ECSGameTimer _deathRecoveryTimer;
+        private ECSGameTimer _duelRestoreTimer;
+        private bool _duelDeath;
         private long _deathTick;
         private ushort _deathRegionId;
         private Point3D _deathLocation;
@@ -544,11 +546,22 @@ namespace DOL.GS
         public void OnDuelStart(GameDuel duel)
         {
             Duel = duel;
+
+            // Pets stay out of a duel: a hunter's pet would otherwise make it two against
+            // one. The necromancer's servant is the body itself and is left alone.
+            if (ControlledBrain != null && ControlledBrain.Body is not NecromancerPet)
+                ReleaseControlledPet(PetReleaseReason.Voluntary);
+
+            if (Brain is BotBrain brain && DuelPartner is GameLiving partner)
+                brain.StartDuel(partner);
         }
 
         public void OnDuelStop()
         {
             Duel = null;
+
+            if (Brain is BotBrain brain)
+                brain.EndDuel();
         }
 
         public bool IsDuelPartner(GameLiving living)
@@ -557,6 +570,8 @@ namespace DOL.GS
         }
 
         public bool IsDuelReady { get; set; }
+
+        public void StopDuel() => Duel?.Stop();
 
         #endregion
 
@@ -972,6 +987,14 @@ namespace DOL.GS
 
         public override void ProcessDeath(GameObject killer)
         {
+            bool duelDeath = Duel != null;
+
+            if (duelDeath)
+            {
+                _duelDeath = true;
+                Duel.Stop();
+            }
+
             AutonomousPetSupport.CancelPendingCharm(this);
             _deathTick = GameLoop.GameLoopTime;
             OwnerReleasedSinceDeath = false;
@@ -984,7 +1007,7 @@ namespace DOL.GS
             _stableReturnPlan = null;
             CompleteStableMasterRoute();
 
-            if (IsAutonomousWorldBot && PersistentRecord != null)
+            if (IsAutonomousWorldBot && PersistentRecord != null && !duelDeath)
             {
                 PersistentRecord.DeathCount++;
                 GoalDiagnosticAttempt?.Died();
@@ -997,9 +1020,9 @@ namespace DOL.GS
                 MarkAutonomousStateDirty();
             }
 
-            if (IsAutonomousWorldBot && CurrentRegionID == AutonomousDarknessFallsPolicy.RegionId)
+            if (!duelDeath && IsAutonomousWorldBot && CurrentRegionID == AutonomousDarknessFallsPolicy.RegionId)
                 ReportDeathAround("AUTONOMOUS_DF_DEATH", killer);
-            else if (IsAutonomousWorldBot && Group?.MemberCount >= 3 && !IsTemporaryGroupHelper && !IsPlayerLedGroup &&
+            else if (!duelDeath && IsAutonomousWorldBot && Group?.MemberCount >= 3 && !IsTemporaryGroupHelper && !IsPlayerLedGroup &&
                      !BattlegroundBrackets.IsBattlegroundRegion(CurrentRegionID))
                 ReportPartyDeath(killer);
             base.ProcessDeath(killer);
@@ -1007,6 +1030,13 @@ namespace DOL.GS
             // the health) and leaves the body lying where it fell; a gamebot stays in the world to be raised, so it never got that packet
             // and stood up. The resurrection and the release move the bot (MoveTo), which creates it again for the viewers.
             ClientService.ShowDeadBody(this);
+
+            if (duelDeath)
+            {
+                StartDuelRestoreTimer();
+                return;
+            }
+
             if (IsAutonomousWorldBot)
                 AutonomousBotStatusPersistence.Queue(this);
             StartDeathRecoveryTimer();
@@ -1065,6 +1095,44 @@ namespace DOL.GS
                 Callback = HandleDeathRecovery
             };
             _deathRecoveryTimer.Start(3000);
+        }
+
+        /// <summary>A bot defeated in a duel does not release or drop loot: it lies for a moment and stands
+        /// again where it fell, then its normal brain resumes.</summary>
+        private void StartDuelRestoreTimer()
+        {
+            _duelRestoreTimer?.Stop();
+            _duelRestoreTimer = new ECSGameTimer(this)
+            {
+                Callback = HandleDuelRestore
+            };
+            _duelRestoreTimer.Start(2500);
+        }
+
+        private int HandleDuelRestore(ECSGameTimer timer)
+        {
+            _duelRestoreTimer = null;
+
+            if (!_duelDeath)
+                return 0;
+
+            _duelDeath = false;
+
+            if (ObjectState is not eObjectState.Active || IsAlive)
+                return 0;
+
+            if (MoveRevived(CurrentRegionID, X, Y, Z, Heading, MaxHealth, MaxMana, MaxEndurance))
+            {
+                Brain?.Start();
+                Brain?.FSM?.SetCurrentState(eFSMStateType.IDLE);
+            }
+            else
+            {
+                // Never leave a defeated duellist stuck as a corpse with no recovery.
+                StartDeathRecoveryTimer();
+            }
+
+            return 0;
         }
 
         private long _nextDeathRecoveryErrorTick;
@@ -3267,6 +3335,8 @@ namespace DOL.GS
 
             _deathRecoveryTimer?.Stop();
             _deathRecoveryTimer = null;
+            _duelRestoreTimer?.Stop();
+            _duelRestoreTimer = null;
             AutonomousPetSupport.CancelPendingCharm(this);
             AutonomousPetSupport.ReleaseFieldTurrets(this);
             CompleteStableMasterRoute();

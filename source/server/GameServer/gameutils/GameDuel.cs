@@ -9,20 +9,32 @@ namespace DOL.GS
     public class GameDuel
     {
         private const string DUEL_PREVIOUS_LASTATTACKTICKPVP = "DUEL_PREVIOUS_LASTATTACKTICKPVP";
-        private const string DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP= "DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP";
-        public GamePlayer Starter { get; }
-        public GamePlayer Target { get; }
+        private const string DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP = "DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP";
 
-        public GameDuel(GamePlayer starter, GamePlayer target)
+        public GameLiving Starter { get; }
+        public GameLiving Target { get; }
+
+        private bool _stopped;
+
+        public GameDuel(GameLiving starter, GameLiving target)
         {
             Starter = starter;
             Target = target;
         }
 
-        public GamePlayer GetPartnerOf(GameLiving living)
+        /// <summary>True when the two actors are the two sides of the same duel, in either direction.
+        /// Used by the server rules so a player and a bot may hit each other despite the same realm.</summary>
+        public static bool AreDuelPartners(GameLiving first, GameLiving second) =>
+            first is IGamePlayer a && a.IsDuelPartner(second) ||
+            second is IGamePlayer b && b.IsDuelPartner(first);
+
+        /// <summary>The other participant, also when <paramref name="living"/> is a controlled pet.</summary>
+        public GameLiving GetPartnerOf(GameLiving living)
         {
-            if (living is GameNPC npc && npc.Brain is ControlledMobBrain brain)
-                living = brain.GetPlayerOwner();
+            // A GameBot implements IControlledBrain for the native pet surface, but it is a
+            // duel participant itself: only real pets resolve to their owner here.
+            if (living is GameNPC npc && npc is not GameBot && npc.Brain is IControlledBrain brain)
+                living = brain.GetLivingOwner();
 
             return living == Starter ? Target : Starter;
         }
@@ -32,44 +44,58 @@ namespace DOL.GS
             HandlePlayer(Starter, this);
             HandlePlayer(Target, this);
 
-            static void HandlePlayer(GamePlayer player, GameDuel duel)
+            static void HandlePlayer(GameLiving living, GameDuel duel)
             {
-                player.OnDuelStart(duel);
-                player.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKTICKPVP, player.LastAttackTickPvP);
-                player.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP, player.LastAttackedByEnemyTickPvP);
+                if (living is IGamePlayer player)
+                    player.OnDuelStart(duel);
+
+                living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKTICKPVP, living.LastAttackTickPvP);
+                living.TempProperties.SetProperty(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP, living.LastAttackedByEnemyTickPvP);
             }
         }
 
         public void Stop()
         {
+            if (_stopped)
+                return;
+
+            _stopped = true;
+
             HandlePlayer(Starter, Target);
             HandlePlayer(Target, Starter);
 
-            static void HandlePlayer(GamePlayer player, GamePlayer partner)
+            static void HandlePlayer(GameLiving living, GameLiving partner)
             {
-                player.OnDuelStop();
-                player.LastAttackTickPvP = player.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKTICKPVP);
-                player.LastAttackedByEnemyTickPvP = player.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP);
+                if (living is IGamePlayer player)
+                    player.OnDuelStop();
 
-                lock (player.XpGainersLock)
+                living.LastAttackTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKTICKPVP);
+                living.LastAttackedByEnemyTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP);
+
+                lock (living.XpGainersLock)
                 {
-                    player.XPGainers.Clear();
+                    living.XPGainers.Clear();
                 }
 
-                player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client, "GamePlayer.DuelStop.DuelEnds"), eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
-                StopEffects(player, partner);
+                if (living is IGamePlayer player)
+                {
+                    string language = player.Client?.Account?.Language ?? "EN";
+                    player.Out.SendMessage(LanguageMgr.GetTranslation(language, "GamePlayer.DuelStop.DuelEnds"), eChatType.CT_Emote, eChatLoc.CL_SystemWindow);
+                }
+
+                StopEffects(living, partner);
             }
 
-            static void StopEffects(GamePlayer player, GamePlayer caster)
+            static void StopEffects(GameLiving living, GameLiving caster)
             {
-                Loop(player.effectListComponent.GetEffects(), caster);
+                Loop(living.effectListComponent.GetEffects(), caster);
 
-                IControlledBrain controlledBrain = player.ControlledBrain;
+                IControlledBrain controlledBrain = living.ControlledBrain;
 
                 if (controlledBrain != null)
                     Loop(controlledBrain.Body.effectListComponent.GetEffects(), caster);
 
-                static void Loop(List<ECSGameEffect> effects, GamePlayer caster)
+                static void Loop(List<ECSGameEffect> effects, GameLiving caster)
                 {
                     GameNPC petCaster = caster.ControlledBrain?.Body;
 

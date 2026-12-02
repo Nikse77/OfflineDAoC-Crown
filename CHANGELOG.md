@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Duels with the bots** (owner 2026-12-02)
+- `/duel challenge` now works on a targeted `GameBot`: a companion accepts for its owner, an autonomous bot accepts only while idle, solo and outside RvR, battlegrounds and sieges. The duel is the existing one (no realm points, experience or loot, no realm timer), the bot fights only its partner, and a defeated bot is restored where it fell instead of releasing. Pets stay out of the duel (the necromancer's servant is its body and remains).
+
 **The dashboard client has its own version** (owner 2026-12-02)
 - The client-only program (`OfflineDaoc.Dashboard.Client`) is now a separate versioning and install component: its own `VERSION.CLIENT` counter, `-Components client` for a client-only install and `-Components all` for server, dashboard and client together. A dashboard install no longer replaces it. The web dashboard's update manifest already reads the product version of the client's own DLL, so the client compares itself with its own version; the client window shows its version beside the dashboard and server versions, and the desktop dashboard shows the client-only version too.
 

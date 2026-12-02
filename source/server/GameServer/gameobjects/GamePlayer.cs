@@ -6156,7 +6156,7 @@ namespace DOL.GS
         #region Duel
 
         public GameDuel Duel { get; private set; }
-        public GamePlayer DuelPartner => Duel?.GetPartnerOf(this);
+        public GameLiving DuelPartner => Duel?.GetPartnerOf(this);
 
         public void OnDuelStart(GameDuel duel)
         {
@@ -6177,13 +6177,16 @@ namespace DOL.GS
             if (living == null)
                 return false;
 
-            GamePlayer partner = DuelPartner;
+            GameLiving partner = DuelPartner;
 
             if (partner == null)
                 return false;
 
-            if (living is GameNPC npc && npc.Brain is ControlledMobBrain brain)
-                living = brain.GetPlayerOwner();
+            if (partner == living)
+                return true;
+
+            if (living is GameNPC npc && npc is not GameBot && npc.Brain is IControlledBrain brain)
+                living = brain.GetLivingOwner();
 
             return partner == living;
         }

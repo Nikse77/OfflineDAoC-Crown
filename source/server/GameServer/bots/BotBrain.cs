@@ -198,6 +198,9 @@ namespace DOL.AI.Brain
             if (Body.IsConfused || !Body.IsAlive || living == null)
                 return;
 
+            if (BotBody?.DuelPartner is GameLiving duelPartner && living != duelPartner)
+                return;
+
             ForceAddToAggroList(living, aggroAmount);
         }
 
@@ -209,6 +212,7 @@ namespace DOL.AI.Brain
         public void ForceAddToAggroList(GameLiving living, long aggroAmount)
         {
             if (IsUntargetable(living)) return;
+            if (BotBody?.DuelPartner is GameLiving duelPartner && living != duelPartner) return;
             if (CompanionKeepChase.DropsTarget(BotBody, living)) return;
             if (!CompanionBattlegroundMelee.Allows(BotBody, living)) return;
             if (!CompanionEngagementMode.Allows(Body, living)) return;
@@ -1360,8 +1364,68 @@ namespace DOL.AI.Brain
                 OnOwnerAttacked(attackArgs.AttackData);
         }
 
+        /// <summary>Owner 2026-12-02: a duelling bot fights only its partner and ignores its group,
+        /// objective and normal target selection until the duel ends.</summary>
+        private bool TryThinkDuel()
+        {
+            if (BotBody?.DuelPartner is not GameLiving partner)
+                return false;
+
+            if (!BotBody.IsAlive || !partner.IsAlive)
+            {
+                BotBody.StopDuel();
+                return true;
+            }
+
+            if (Body.TargetObject != partner)
+                Body.TargetObject = partner;
+
+            if (!Body.IsCasting)
+            {
+                if (!Body.IsWithinRadius(partner, Body.attackComponent.AttackRange + 100))
+                    Body.Follow(partner, (short) 100, (short) 3_000);
+                else if (Body.IsMoving)
+                    Body.StopMoving();
+
+                if (!Body.IsAttacking)
+                    Body.StartAttack(partner);
+
+                CheckSpells(eCheckSpellType.Offensive);
+            }
+
+            return true;
+        }
+
+        public void StartDuel(GameLiving partner)
+        {
+            if (partner == null)
+                return;
+
+            ClearAggroList();
+            Body.StopAttack();
+            Body.StopCurrentSpellcast();
+            Body.StopFollowing();
+            Body.TargetObject = partner;
+            AddToAggroList(partner, 1_000);
+            FSM.SetCurrentState(eFSMStateType.AGGRO);
+            Body.StartAttack(partner);
+        }
+
+        public void EndDuel()
+        {
+            Body.StopAttack();
+            Body.StopCurrentSpellcast();
+            Body.StopFollowing();
+            Body.TargetObject = null;
+            ClearAggroList();
+            FSM.SetCurrentState(eFSMStateType.IDLE);
+        }
+
         public override void Think()
         {
+            if (TryThinkDuel())
+                return;
+
             BotEmotes.Tick(BotBody);
             LogCompanionState();
             if (!HasAggro && Body != null && !Body.InCombat)

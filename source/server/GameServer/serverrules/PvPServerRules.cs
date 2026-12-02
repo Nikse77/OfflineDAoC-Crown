@@ -128,6 +128,9 @@ namespace DOL.GS.ServerRules
 
 		public override bool IsAllowedToAttack(GameLiving attacker, GameLiving defender, bool quiet)
 		{
+			// Owner 2026-12-02: a duel partner may be hit even when both sides share a realm.
+			if (GameDuel.AreDuelPartners(attacker, defender)) return true;
+
 			if (!base.IsAllowedToAttack(attacker, defender, quiet))
 				return false;
 
