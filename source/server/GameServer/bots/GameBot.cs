@@ -3292,12 +3292,7 @@ namespace DOL.GS
             // the bot to attack. Reject stale AI/pet work that arrives while a
             // parked party is still recovering.
             if (target != null && IsRecoveryResting)
-            {
-                // A real target is an action: leave the rest state now and let
-                // the next pulse start the attack, instead of staying parked.
-                WakeRecoveryRest();
                 return;
-            }
 
             // An accepted attack is an action: stand before the attack update.
             SetSittingForClient(false);
