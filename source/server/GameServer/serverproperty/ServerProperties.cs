@@ -740,9 +740,10 @@ namespace DOL.GS.ServerProperties
 		/// <summary>
 		/// Owner 2026-12-02: send the client-only seated pose for resting GameBots.
 		/// The state travels in bit 0x80 of the health byte in ObjectUpdate (0xA1).
-		/// Keep this off until every client has the matching sit patch.
+		/// Enabled for this server's patched clients; turn it off only if a client
+		/// without the sit patch connects.
 		/// </summary>
-		[ServerProperty("system", "bot_client_sit_visual", "Draw resting GameBots as seated on patched clients: bit 0x80 of the ObjectUpdate (0xA1) health byte. Enable only when every client has the sit patch.", false)]
+		[ServerProperty("system", "bot_client_sit_visual", "Draw resting GameBots as seated on patched clients: bit 0x80 of the ObjectUpdate (0xA1) health byte. Enabled by default; set false if any client lacks the sit patch.", true)]
 		public static bool BOT_CLIENT_SIT_VISUAL;
 
 		/// <summary>
