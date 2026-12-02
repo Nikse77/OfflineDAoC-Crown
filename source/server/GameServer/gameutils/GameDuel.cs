@@ -22,20 +22,42 @@ namespace DOL.GS
             Target = target;
         }
 
+        /// <summary>Owner 2026-12-02: a duel has two sides. A controlled pet fights for the
+        /// living that controls it, but the walk stops at a GameBot: a companion is itself a
+        /// duel participant and must not be resolved to its human owner, otherwise its pet
+        /// would look like the owner's pet and could not attack the owner in a duel.</summary>
+        public static GameLiving SideOf(GameLiving living)
+        {
+            for (int depth = 0; depth < 8 && living is GameNPC npc && npc is not GameBot &&
+                 npc.Brain is IControlledBrain brain; depth++)
+            {
+                GameLiving owner = brain.Owner;
+
+                if (owner == null)
+                    break;
+
+                living = owner;
+            }
+
+            return living;
+        }
+
         /// <summary>True when the two actors are the two sides of the same duel, in either direction.
-        /// Used by the server rules so a player and a bot may hit each other despite the same realm.</summary>
-        public static bool AreDuelPartners(GameLiving first, GameLiving second) =>
-            first is IGamePlayer a && a.IsDuelPartner(second) ||
-            second is IGamePlayer b && b.IsDuelPartner(first);
+        /// Used by the server rules so a player and a bot may hit each other despite the same realm,
+        /// and so their pets fight for their own side.</summary>
+        public static bool AreDuelPartners(GameLiving first, GameLiving second)
+        {
+            GameLiving firstSide = SideOf(first);
+            GameLiving secondSide = SideOf(second);
+
+            return firstSide is IGamePlayer a && a.DuelPartner == secondSide ||
+                   secondSide is IGamePlayer b && b.DuelPartner == firstSide;
+        }
 
         /// <summary>The other participant, also when <paramref name="living"/> is a controlled pet.</summary>
         public GameLiving GetPartnerOf(GameLiving living)
         {
-            // A GameBot implements IControlledBrain for the native pet surface, but it is a
-            // duel participant itself: only real pets resolve to their owner here.
-            if (living is GameNPC npc && npc is not GameBot && npc.Brain is IControlledBrain brain)
-                living = brain.GetLivingOwner();
-
+            living = SideOf(living);
             return living == Starter ? Target : Starter;
         }
 
@@ -71,6 +93,8 @@ namespace DOL.GS
                 if (living is IGamePlayer player)
                     player.OnDuelStop();
 
+                DisengageDuelPet(living, partner);
+
                 living.LastAttackTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKTICKPVP);
                 living.LastAttackedByEnemyTickPvP = living.TempProperties.GetProperty<long>(DUEL_PREVIOUS_LASTATTACKEDBYENEMYTICKPVP);
 
@@ -86,6 +110,34 @@ namespace DOL.GS
                 }
 
                 StopEffects(living, partner);
+            }
+
+            static void DisengageDuelPet(GameLiving living, GameLiving partner)
+            {
+                IControlledBrain controlled = living.ControlledBrain;
+
+                if (controlled?.Body == null)
+                    return;
+
+                bool fightingPartner = controlled.Body.TargetObject == partner ||
+                    controlled is ControlledMobBrain mob && mob.OrderedAttackTarget == partner;
+
+                if (fightingPartner)
+                    DisengageTree(controlled);
+            }
+
+            static void DisengageTree(IControlledBrain controlled, int depth = 0)
+            {
+                if (controlled?.Body == null || depth > 4)
+                    return;
+
+                controlled.Disengage();
+
+                if (controlled.Body.ControlledNpcList == null)
+                    return;
+
+                foreach (IControlledBrain minion in controlled.Body.ControlledNpcList)
+                    DisengageTree(minion, depth + 1);
             }
 
             static void StopEffects(GameLiving living, GameLiving caster)

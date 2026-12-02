@@ -218,13 +218,18 @@ namespace DOL.GS.Commands
 				return false;
 			}
 
-			if (target.Group != null)
+			// Owner 2026-12-02: a player may duel their own companion when the group is
+			// exactly the two of them. Every other grouped target keeps the old refusal.
+			bool companionDuo = target is GameBot bot && source is GamePlayer player &&
+				BotDuelEligibility.IsCompanionDuo(bot, player);
+
+			if (target.Group != null && !companionDuo)
 			{
 				DuelMessage(source, "Scripts.Players.Duel.TargetInGroup", target.Name);
 				return false;
 			}
 
-			if (source.Group != null)
+			if (source.Group != null && !companionDuo)
 			{
 				DuelMessage(source, "Scripts.Players.Duel.YouInGroup");
 				return false;

@@ -1,7 +1,8 @@
 namespace DOL.GS;
 
 /// <summary>Owner 2026-12-02: which bots accept a player's duel. Companion bots obey their owner;
-/// autonomous bots accept only while idle, solo and outside RvR, battlegrounds and sieges, so the
+/// a companion may also accept while the group holds exactly the player and that companion.
+/// Autonomous bots accept only while idle, solo and outside RvR, battlegrounds and sieges, so the
 /// duel never pulls them away from a realm objective. Both must be at full health and out of combat.</summary>
 public static class BotDuelEligibility
 {
@@ -33,7 +34,7 @@ public static class BotDuelEligibility
             return false;
         }
 
-        if (bot.Group != null)
+        if (bot.Group != null && !IsCompanionDuo(bot, challenger))
         {
             reason = "group";
             return false;
@@ -73,5 +74,24 @@ public static class BotDuelEligibility
         }
 
         return true;
+    }
+
+    /// <summary>Owner 2026-12-02: a player may duel their own companion while the group holds
+    /// exactly the player and that companion. Any other group keeps the old refusal.</summary>
+    public static bool IsCompanionDuo(bool autonomous, bool ownedByChallenger, bool sameGroup, int groupMembers) =>
+        !autonomous && ownedByChallenger && sameGroup && groupMembers == 2;
+
+    public static bool IsCompanionDuo(GameBot bot, GamePlayer challenger)
+    {
+        if (bot == null || challenger == null)
+            return false;
+
+        Group group = challenger.Group;
+
+        return IsCompanionDuo(
+            autonomous: bot.IsAutonomousWorldBot,
+            ownedByChallenger: bot.Owner == challenger,
+            sameGroup: group != null && bot.Group == group,
+            groupMembers: group?.MemberCount ?? 0);
     }
 }

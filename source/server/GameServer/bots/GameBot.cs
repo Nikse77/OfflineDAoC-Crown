@@ -547,11 +547,8 @@ namespace DOL.GS
         {
             Duel = duel;
 
-            // Pets stay out of a duel: a hunter's pet would otherwise make it two against
-            // one. The necromancer's servant is the body itself and is left alone.
-            if (ControlledBrain != null && ControlledBrain.Body is not NecromancerPet)
-                ReleaseControlledPet(PetReleaseReason.Voluntary);
-
+            // Owner 2026-12-02: pets fight in the duel. GameDuel.SideOf keeps a companion's
+            // pet on the companion's side even though the companion belongs to the player.
             if (Brain is BotBrain brain && DuelPartner is GameLiving partner)
                 brain.StartDuel(partner);
         }

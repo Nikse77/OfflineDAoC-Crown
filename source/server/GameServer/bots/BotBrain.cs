@@ -1381,6 +1381,11 @@ namespace DOL.AI.Brain
                 return true;
             }
 
+            // Owner 2026-12-02: pets take part in the duel. Normal upkeep is skipped while
+            // TryThinkDuel owns the pulse, so command the existing pet tree against the
+            // partner here; GameDuel.SideOf lets a companion's pet attack its owner.
+            AutonomousPetSupport.Maintain(BotBody, partner, ref _nextDeployablePetTick, out _);
+
             if (Body.TargetObject != partner)
                 Body.TargetObject = partner;
 

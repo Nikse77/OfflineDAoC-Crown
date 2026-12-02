@@ -27,6 +27,19 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void DuelSideDoesNotResolveABotToItsOwner()
+        {
+            GamePlayer player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            GameBot bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameDuel.SideOf(player), Is.SameAs(player));
+                Assert.That(GameDuel.SideOf(bot), Is.SameAs(bot));
+            });
+        }
+
+        [Test]
         public void DuelPartnersAreAllowedInBothDirections()
         {
             GamePlayer starter = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
