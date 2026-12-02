@@ -24,7 +24,7 @@ internal sealed record ClientManifestDto(string? Version, IReadOnlyList<ClientMa
 /// </summary>
 internal static class ClientManifest
 {
-    /// <summary>The main library of the client-only program: its product version (<c>0.1.n+commit</c>) is the version of the whole folder.</summary>
+    /// <summary>The main library of the client-only program: its product version (<c>0.2.n+commit</c>) is the version of the whole folder.</summary>
     public const string ProgramLibrary = "OfflineDaoc.Dashboard.Desktop.Client.dll";
 
     private static readonly ConcurrentDictionary<string, (long Size, long Ticks, string Hash)> Cache = new(StringComparer.OrdinalIgnoreCase);

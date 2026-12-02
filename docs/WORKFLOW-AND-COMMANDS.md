@@ -37,14 +37,15 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
      running server, deleting, changing the world database).
   8. **"installa"** (2026-11-11; automated 2026-11-23) means: the assistant decides which components changed (`install.ps1 -Detect`),
-     then runs `tools/dev-workflow/install.ps1` with `-Components server`, `-Components dashboard` or `-Components both`. The script bumps
-     the counters and commits the version,
-     stops the server (closing the dashboard when it is installed), builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
+     then runs `tools/dev-workflow/install.ps1` with `-Components server`, `dashboard`, `client`, `both` (server+dashboard) or `all`
+     (server+dashboard+client). The script bumps the counters and commits the version,
+     stops the server when it is installed, closes the dashboard when it is installed (a client-only install leaves both running),
+     builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
      `runtime/server/lib` and `runtime/server/win-x64` (no backup, hashes checked) plus `CoreBase`/`CoreDatabase`/`CoreServer` when their
      source changed (and the four text files of the repository root: quick and full command lists, third-party notices, licence),
-     installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and the client-only program
-     (robocopy /MIR), reopens the dashboard, starts the server (`start_server.ps1`) unless the owner said "non avviare", and pushes.
-     Only in the `playable` folder of the PC where the server runs.
+     installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and/or the client-only program
+     (robocopy /MIR), reopens the dashboard and starts the server for a server/dashboard install (unless the owner said "non avviare"),
+     and pushes. Only in the `playable` folder of the PC where the server runs.
   9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
      start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
      markers, telling known noise from new problems. Report only: no fix, commit or revert until the owner says so. Any check or question
@@ -182,7 +183,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Dashboard tests | `source/tools/OfflineDaoc.Dashboard.Tests/` (NUnit; the web service's pure parts, the client package and self-update, bot class choice, maps). Run: `dotnet test -c Release` in that folder |
 | The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
 | The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |
-| The product version | the `VERSION` base plus the component build counters in `VERSION.SERVER` and `VERSION.DASHBOARD` (read by `Version.props`); never write a version number in the code |
+| The product version | the `VERSION` base plus the component build counters in `VERSION.SERVER`, `VERSION.DASHBOARD` and `VERSION.CLIENT` (read by `Version.props`); never write a version number in the code |
 | Database helper scripts (world changes) | `tools/claude-version/` |
 | Settings stored in the database | tables `offline_population_settings`, `offline_local_options`; file `runtime/server/bot-goals.json` |
 
@@ -269,18 +270,21 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
 
 The version is the base in `VERSION` plus the component's build counter:
 
-- **server**: `VERSION.SERVER` → `0.1.<server counter>`
-- **dashboard**: `VERSION.DASHBOARD` → `0.1.<dashboard counter>`; the web dashboard and the client-only program share it.
+- **server**: `VERSION.SERVER` → `0.2.<server counter>`
+- **dashboard**: `VERSION.DASHBOARD` → `0.2.<dashboard counter>`; the desktop and web dashboard share it.
+- **client**: `VERSION.CLIENT` → `0.2.<client counter>`; the client-only program has its own counter (owner 2026-12-02). The dashboard serves it, but its version is independent and comes from the client's own DLL.
 
 Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation. The normal path is `install.ps1` (section 6), which runs the bump itself: do not bump by hand before it, or the number counts twice. Use `version.ps1 bump` alone only when preparing a build without installing it:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component server
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component client
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component both
+powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/version.ps1" bump -Component all
 ```
 
-`GameServer.dll` writes `server-build.json` at start-up; the desktop dashboard and the web dashboard read it and show the server's version, commit and build time beside their own.
+`GameServer.dll` writes `server-build.json` at start-up; the desktop dashboard and the web dashboard read it and show the server's version, commit and build time beside their own. The client window shows its own version plus the dashboard and server versions it reaches.
 
 **The assembly version stays `1.0.0.0`** (`AssemblyVersion` in `Version.props`); only the product version changes. `CoreServer.deps.json` binds `GameServer, Version=1.0.0.0`, and a `GameServer.dll` with a different assembly version makes `CoreServer.exe` fail at start-up with `System.IO.FileNotFoundException` (2026-11-23). Never remove that pin when changing the version.
 
@@ -293,17 +297,18 @@ When the owner says to increase or set the version to a different number, close 
 ... version.ps1 set -Next 0.3
 ```
 
-The close creates the annotated tag `v<current base>` at HEAD (the last commit of the closed version), resets both counters to 0 and writes the new base. Commit the version change, then push the branch and the tag (`git push origin main --tags`).
+The close creates the annotated tag `v<current base>` at HEAD (the last commit of the closed version), resets all three counters to 0 and writes the new base. Commit the version change, then push the branch and the tag (`git push origin main --tags`).
 
 ---------------------------------------------------------------------------------------------------
 
-## 6. Install a server build into the game
+## 6. Install a build into the game
 
 ### 6.1 The rule
 
-"installa" is the owner's standing permission for the whole sequence: stop the server, build and test, copy the build, reopen the
-dashboard, start the server and push. It allows nothing else. Without that word (or an explicit request to install), do not start,
-stop or copy a build. The change must be committed and the working tree clean; `install.ps1` refuses to run otherwise.
+"installa" is the owner's standing permission for the whole sequence: stop the server when installing it, build and test, copy the build,
+reopen the dashboard for a dashboard install, start the server, and push. It allows nothing else. Without that word (or an explicit
+request to install), do not start, stop or copy a build. The change must be committed and the working tree clean; `install.ps1` refuses
+to run otherwise.
 
 The owner does **not** choose the components. The assistant decides them from what changed, says which ones, then runs one command.
 
@@ -315,21 +320,26 @@ Run the read-only detection first, from the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Detect
 ```
 
-It prints, for the server and the dashboard: installed version, installed commit, source version, and `INSTALL` or `up to date`.
+It prints, for the server, the dashboard and the client: installed version, installed commit, source version, and `INSTALL` or `up to date`.
 Choose with this table:
 
 | What changed since the installed build | Install |
 |---|---|
 | anything under `source/server/` except `source/server/Tests/` and `*.md` (tests and text files are not installed; `-Detect` ignores them) | server |
-| anything under `source/tools/OfflineDaoc.Dashboard.Desktop/` or `.../OfflineDaoc.Dashboard.Client/` (including `Web/app`) | dashboard |
-| `Version.props`, `VERSION`, `VERSION.SERVER`, `VERSION.DASHBOARD` | both |
+| anything under `source/tools/OfflineDaoc.Dashboard.Desktop/` (including `Web/app`) | dashboard |
+| anything under `source/tools/OfflineDaoc.Dashboard.Client/` | client |
+| one of the files of `OfflineDaoc.Dashboard.Desktop/` that the client compiles or embeds (the list is `$ClientSharedDesktopPaths` in `install.ps1`) | dashboard and client |
+| `Version.props`, `VERSION` | all |
+| `VERSION.SERVER` / `VERSION.DASHBOARD` / `VERSION.CLIENT` | server / dashboard / client |
 | only `docs/`, `CHANGELOG.md`, `tools/dev-workflow/` | nothing: tell the owner, do not install |
 | anything else not copied into `playable\` (for example `source/tools/OfflineDaoc.ProgressImport/`) | nothing |
 | installed commit unknown or not in the history | install that component (conservative) |
 
-A server-only install does not touch the dashboard and does not need it closed; the dashboard stays open (or is started if it was
-closed) to start the server. A dashboard-only install does not touch the server: it keeps running while the dashboard is replaced. A dashboard install also installs the web files and the client-only program (they share the dashboard
-version).
+A server-only install does not touch the dashboard or the client and does not need the dashboard closed; the dashboard stays open (or is
+started if it was closed) to start the server. A dashboard-only install does not touch the server or the client: it keeps running while
+the dashboard is replaced. A **client-only** install replaces `runtime/dashboard-client` and leaves the server and the dashboard running;
+the dashboard serves the new files on the next request. A dashboard install no longer installs the client: the two have separate
+versions since 2026-12-02.
 
 ### 6.3 Run it
 
@@ -338,10 +348,12 @@ From the repository root (or give the full path to the script):
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components server
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components client
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components both
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components all
 ```
 
-- `-NoStart` — install and push but leave the server stopped (the owner said "non avviare").
+- `-NoStart` — install and push but leave the server stopped (the owner said "non avviare"); it applies to server, dashboard and all installs.
 - `-NoPush` — do not push (the owner said "non pushare").
 - `-AllTests` — run every server test instead of the ones the changed files can affect (see 6.4.1).
 - `-Playable <path>` — only when the playable folder is not the default `..\playable` beside the repository; normally omit it.
@@ -351,24 +363,27 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 ### 6.4 What the script does, in this exact order
 
 1. Refuses a dirty working tree (exit 10).
-2. Bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1`, and commits the version change.
-3. Server install (`server` or `both`): stops the server with `stop_server.ps1` if it is running. Dashboard install (`dashboard` or `both`):
-   closes the dashboard. Since 2026-11-24 the server is detached from the dashboard (it is stopped through its own control pipe), so a
-   **dashboard-only install leaves a running server alone**: the dashboard closes without asking anything, is replaced and reopened, and
-   finds the server running. (A dashboard older than that change still refuses to close while the server runs: stop the server once.)
+2. Bumps `VERSION.SERVER`, `VERSION.DASHBOARD` and/or `VERSION.CLIENT` with `version.ps1`, and commits the version change.
+3. Server install (`server`, `both` or `all`): stops the server with `stop_server.ps1` if it is running. Dashboard install (`dashboard`,
+   `both` or `all`): closes the dashboard. Since 2026-11-24 the server is detached from the dashboard (it is stopped through its own
+   control pipe), so a **dashboard-only install leaves a running server alone**: the dashboard closes without asking anything, is replaced
+   and reopened, and finds the server running. A **client-only install** does not stop or close anything: it replaces the files under
+   `runtime/dashboard-client`, and the dashboard serves them on the next request.
 4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build` **for the tests the changed files can
-   affect** (owner 2026-11-24, see 6.4.1). Dashboard: builds the dashboard and `OfflineDaoc.Dashboard.Client`.
-5. Checks that the built DLLs report the expected product version (`0.1.<counter>+<commit>`); a mismatch stops before copying.
+   affect** (owner 2026-11-24, see 6.4.1). Dashboard or client: runs the dashboard's own tests first, then builds the dashboard and/or
+   `OfflineDaoc.Dashboard.Client`.
+5. Checks that the built DLLs report the expected product version (`0.2.<counter>+<commit>`); a mismatch stops before copying.
 6. Copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. It also copies `CoreBase.dll`,
    `CoreDatabase.dll` or `CoreServer.dll` (and PDBs) when the source under the matching folder changed since the installed build.
    A server install also copies `QUICK COMMANDS.txt`, `ALL SERVER COMMANDS.txt`, `THIRD_PARTY.md` and `LICENSE` from the repository root to
    the root of `playable` (owner 2026-11-25; the repository copy is the current one). A change to these files alone does not call for an
    install, they travel with the next server install.
    Dashboard: exe, dll, pdb, deps and runtimeconfig, `System.Data.SQLite.dll`, `runtimes/win-x64` and `win-x86`, `Web/app` to `web`,
-   `START DASHBOARD.cmd`. Client: mirror of `bin/Release/net10.0-windows/win-x64`.
+   `START DASHBOARD.cmd`. Client: mirror of `bin/Release/net10.0-windows/win-x64` to `runtime/dashboard-client`.
 7. Verifies SHA-256 of every copy and stops on a mismatch (exit 15).
-8. Starts the dashboard if it is closed and waits for its window; starts the server with `start_server.ps1` unless it is already running
-   (a dashboard-only install) or `-NoStart` is given.
+8. For a server, dashboard or all install: starts the dashboard if it is closed and waits for its window; starts the server with
+   `start_server.ps1` unless it is already running (a dashboard-only install) or `-NoStart` is given. A client-only install leaves both as
+   they are.
 9. When the server is installed, waits for `server-build.json` to report the new server version; then pushes `main` unless `-NoPush`.
 
 #### 6.4.1 Which tests run
@@ -386,8 +401,9 @@ still has to pass).
 
 The mapping is by name, so a behaviour that reaches a test only through a name the changed file does not declare is missed. After a change to
 something that many systems share, or before closing a version, run `-AllTests`. The dashboard's code (`Web/`, `Shared/`) has its own test
-project, `source/tools/OfflineDaoc.Dashboard.Tests` (since 2026-11-24): a dashboard install (`dashboard` or `both`) runs all of it, first,
-before anything is closed, and it needs no stopped server. It is not narrowed by the changed files: it takes seconds.
+project, `source/tools/OfflineDaoc.Dashboard.Tests` (since 2026-11-24): a dashboard or client install (`dashboard`, `client`, `both` or
+`all`) runs all of it, first, before anything is closed, and it needs no stopped server. It is not narrowed by the changed files: it takes
+seconds.
 
 No backups are made (owner decision). The hash check is the safety net. The script never kills a process and never copies over a
 running server.
@@ -417,11 +433,13 @@ After a successful run:
 
 - `server-build.json` in `runtime/server` reports the new `Version` and `Commit`; the desktop dashboard shows `VERSION ...` and
   `SERVER ...`; the web `/api/v1/capabilities` has `serverVersion`, `serverCommit`, `serverBuildTime`.
-- `CoreServer` is running once, port 10300 listens, and the dashboard has one process.
+- The client-only window shows its own `CLIENT ...` version plus the dashboard and server versions; the web client manifest reports the
+  product version of `OfflineDaoc.Dashboard.Desktop.Client.dll`.
+- `CoreServer` is running once, port 10300 listens, and the dashboard has one process (a client-only install leaves them as they were).
 - The log's new errors and warnings are checked against the known ones (section 11): door/navmesh messages and
   `ParthananFarmController` are known start-up noise, not new.
-- The report to the owner includes: the commit, the versions installed, the SHA-256 of `GameServer.dll`, the PIDs, the test result, the
-  push result, and what was not checked. Automated tests are not an in-game check.
+- The report to the owner includes: the commit, the versions installed (server, dashboard and/or client), the SHA-256 of
+  `GameServer.dll`, the PIDs, the test result, the push result, and what was not checked. Automated tests are not an in-game check.
 
 ### 6.7 Manual fallback (only when the script cannot do it)
 
@@ -492,7 +510,8 @@ E
 the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
 the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
 (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from `Version.props`
-(the `VERSION` base plus the `VERSION.DASHBOARD` counter).
+(the `VERSION` base plus the `VERSION.DASHBOARD` counter). The client-only program has its own `VERSION.CLIENT` counter and therefore its
+own version, independent of the dashboard.
 It never refreshes by itself (only its clocks tick): REFRESH reads everything again. The small window of a computer that only
 plays is a program of its own, `source/tools/OfflineDaoc.Dashboard.Client` (server address in `runtime/server-address.txt`, account in `runtime/account.txt`,
 CHECK, ENTER REALM): self-contained, nothing to install, offered by the web dashboard as a zip (DOWNLOAD CLIENT, from `runtime/dashboard-client`). The window has no automated tests; the pure
@@ -678,7 +697,7 @@ cd "$REPO" && git status --short && git log --oneline -5
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
 # install (on "installa"; -Detect is read-only and says what changed)
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Detect
-# then one of: -Components server, -Components dashboard, -Components both
+# then one of: -Components server, dashboard, client, both (server+dashboard), all (server+dashboard+client)
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components server
 # commit (push only on "push" or inside "installa")
 git add <files> && git commit -F - <<'E' ... E

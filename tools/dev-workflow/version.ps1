@@ -1,27 +1,30 @@
 # Version counter helper (owner 2026-11-23).
 #
-# The product version is VERSION (base, e.g. 0.1) plus the component's build counter:
-#   server     -> 0.1.<VERSION.SERVER>
-#   dashboard  -> 0.1.<VERSION.DASHBOARD>   (the web dashboard and the client-only program share it)
+# The product version is VERSION (base, e.g. 0.2) plus the component's build counter:
+#   server     -> 0.2.<VERSION.SERVER>
+#   dashboard  -> 0.2.<VERSION.DASHBOARD>   (the web dashboard)
+#   client     -> 0.2.<VERSION.CLIENT>      (the client-only program, independent since owner 2026-12-02)
 #
 # Every installation bumps the installed component's counter by one:
 #   .\version.ps1 bump -Component server
 #   .\version.ps1 bump -Component dashboard
-#   .\version.ps1 bump -Component both
+#   .\version.ps1 bump -Component client
+#   .\version.ps1 bump -Component both      # server and dashboard
+#   .\version.ps1 bump -Component all       # server, dashboard and client
 #
 # When the owner says to increase or set the version to a new number, close the current version:
 #   .\version.ps1 increase                 # next minor, e.g. 0.1 -> 0.2
 #   .\version.ps1 set -Next 1.0            # explicit new base
 # The close creates the git tag v<current base> at HEAD (the last commit of the closed version),
-# resets both counters to 0 and writes the new base. Commit the version change afterwards and push
-# the branch and the tag.
+# resets all three counters to 0 and writes the new base. Commit the version change afterwards and
+# push the branch and the tag.
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
     [ValidateSet('show', 'bump', 'set', 'increase')]
     [string]$Action = 'show',
 
-    [ValidateSet('server', 'dashboard', 'both')]
+    [ValidateSet('server', 'dashboard', 'client', 'both', 'all')]
     [string]$Component = 'both',
 
     [string]$Next
@@ -32,6 +35,7 @@ $Repo = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
 $VersionFile = Join-Path $Repo 'VERSION'
 $ServerFile = Join-Path $Repo 'VERSION.SERVER'
 $DashboardFile = Join-Path $Repo 'VERSION.DASHBOARD'
+$ClientFile = Join-Path $Repo 'VERSION.CLIENT'
 
 function Read-Text([string]$Path) { [System.IO.File]::ReadAllText($Path).Trim() }
 function Write-Text([string]$Path, [string]$Text) { [System.IO.File]::WriteAllText($Path, $Text + [Environment]::NewLine) }
@@ -49,9 +53,11 @@ function Show-Versions {
     $base = Read-Text $VersionFile
     $server = Read-Counter $ServerFile
     $dashboard = Read-Counter $DashboardFile
+    $client = Read-Counter $ClientFile
     "base        $base"
     "server      $base.$server"
     "dashboard   $base.$dashboard"
+    "client      $base.$client"
 }
 
 function Assert-CleanWorkingTree {
@@ -71,6 +77,10 @@ function Bump-Counter([string]$Name) {
             $value = (Read-Counter $DashboardFile) + 1
             Write-Text $DashboardFile $value
         }
+        'client' {
+            $value = (Read-Counter $ClientFile) + 1
+            Write-Text $ClientFile $value
+        }
         default { throw "Unknown component '$Name'." }
     }
 }
@@ -87,13 +97,14 @@ function Close-Version([string]$NewBase) {
     Assert-CleanWorkingTree
     $server = Read-Counter $ServerFile
     $dashboard = Read-Counter $DashboardFile
+    $client = Read-Counter $ClientFile
     $tag = "v$base"
     $existing = & git -C $Repo tag --list $tag
     if ($existing) {
         throw "Tag $tag already exists."
     }
 
-    & git -C $Repo tag -a $tag -m "Closed version $base (server $base.$server, dashboard $base.$dashboard)"
+    & git -C $Repo tag -a $tag -m "Closed version $base (server $base.$server, dashboard $base.$dashboard, client $base.$client)"
     if ($LASTEXITCODE -ne 0) {
         throw "git tag failed with exit code $LASTEXITCODE."
     }
@@ -101,7 +112,8 @@ function Close-Version([string]$NewBase) {
     Write-Text $VersionFile $NewBase
     Write-Text $ServerFile 0
     Write-Text $DashboardFile 0
-    "Tagged $tag at HEAD (server $base.$server, dashboard $base.$dashboard)."
+    Write-Text $ClientFile 0
+    "Tagged $tag at HEAD (server $base.$server, dashboard $base.$dashboard, client $base.$client)."
     "Base is now $NewBase; build counters reset to 0."
     "Commit the version change, then push the branch and the tag."
 }
@@ -109,12 +121,17 @@ function Close-Version([string]$NewBase) {
 switch ($Action) {
     'show' { Show-Versions }
     'bump' {
-        if ($Component -eq 'both') {
-            Bump-Counter 'server'
-            Bump-Counter 'dashboard'
-        }
-        else {
-            Bump-Counter $Component
+        switch ($Component) {
+            'all' {
+                Bump-Counter 'server'
+                Bump-Counter 'dashboard'
+                Bump-Counter 'client'
+            }
+            'both' {
+                Bump-Counter 'server'
+                Bump-Counter 'dashboard'
+            }
+            default { Bump-Counter $Component }
         }
         Show-Versions
     }

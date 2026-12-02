@@ -1,29 +1,32 @@
-# One installation step for the server and the dashboard (owner 2026-11-23).
+# One installation step for the server, the dashboard and the client-only program (owner 2026-11-23;
+# client component 2026-12-02).
 #
 # The owner says "installa"; the assistant decides which components changed (see -Detect) and runs:
 #   .\install.ps1 -Components server
 #   .\install.ps1 -Components dashboard
-#   .\install.ps1 -Components both
+#   .\install.ps1 -Components client
+#   .\install.ps1 -Components both      # server and dashboard
+#   .\install.ps1 -Components all       # server, dashboard and client
 #
 # What it does, in order:
 #   1. requires a clean working tree (the change being installed is committed);
 #   2. bumps the counters of the components being installed and commits the version;
 #   3. stops the server when the server is being installed, and closes the dashboard when the dashboard is being installed (a dashboard
-#      install leaves a running server alone: the dashboard is not tied to it);
+#      install leaves a running server alone; a client-only install leaves both running, since the dashboard serves the client files);
 #   4. builds the server and runs the tests that the changed files can affect (all of them with -AllTests, or when the mapping from
-#      files to tests cannot be trusted; -Detect prints the choice), or runs the dashboard's own tests (source/tools/OfflineDaoc.Dashboard.Tests, before
-#      anything is closed) and builds the dashboard and the client;
+#      files to tests cannot be trusted; -Detect prints the choice), runs the dashboard's own tests (source/tools/OfflineDaoc.Dashboard.Tests,
+#      before anything is closed) for a dashboard or client install, and builds the dashboard and/or the client;
 #   5. copies the build (server dll/pdb to the three folders, plus CoreBase/CoreDatabase/CoreServer when their source
-#      changed; dashboard and client), never over a running process; a server install also copies the four text files of the
+#      changed; dashboard and/or client), never over a running process; a server install also copies the four text files of the
 #      repository root that the playable folder carries (QUICK COMMANDS.txt, ALL SERVER COMMANDS.txt, THIRD_PARTY.md, LICENSE);
 #   6. checks the product version and the hashes of every copy;
-#   7. reopens the dashboard and starts the server unless it is already running or -NoStart is given;
+#   7. reopens the dashboard and starts the server for a server/dashboard/all install, unless -NoStart is given;
 #   8. pushes main (unless -NoPush).
 #
 # -Detect is read-only: it compares the installed builds with HEAD and prints a recommendation, then exits.
 #
-# The build number is never typed by hand: version.ps1 adds one to VERSION.SERVER / VERSION.DASHBOARD and
-# Version.props turns it into 0.1.<counter>. A failed build keeps the number (owner 2026-11-23): skipped
+# The build number is never typed by hand: version.ps1 adds one to VERSION.SERVER / VERSION.DASHBOARD / VERSION.CLIENT
+# and Version.props turns it into 0.2.<counter>. A failed build keeps the number (owner 2026-11-23): skipped
 # numbers are accepted, simpler than reverting a commit.
 #
 # Exit codes: 0 ok, 2 usage, 10 dirty tree, 11 process state, 12 build, 13 tests, 14 version,
@@ -31,7 +34,7 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('server', 'dashboard', 'both')]
+    [ValidateSet('server', 'dashboard', 'client', 'both', 'all')]
     [string]$Components,
 
     [switch]$Detect,
@@ -55,6 +58,24 @@ $VersionScript = Join-Path $PSScriptRoot 'version.ps1'
 # only a delivery of it, so a server install overwrites them. Account, ruleset and server-address files are not here: they are the
 # player's own settings.
 $PlayableDocuments = @('QUICK COMMANDS.txt', 'ALL SERVER COMMANDS.txt', 'THIRD_PARTY.md', 'LICENSE')
+
+# Files of the dashboard project that the client-only project compiles or embeds (see its .csproj). A change
+# here needs the client rebuilt and installed too, even though it lives under the dashboard folder.
+$ClientSharedDesktopPaths = @(
+    'source/tools/OfflineDaoc.Dashboard.Desktop/app.manifest',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/app.ico',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Theme.xaml',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/logo.png',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Core/Install.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Core/ClientLauncher.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Core/ServerAddress.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Core/ClientCredentials.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/PortableCredentials.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientSessionDiagnostics.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/AppVersion.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientUpdate.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/GameClientUpdate.cs'
+)
 
 function Log([string]$Message) {
     Write-Host ("[{0:HH:mm:ss}] {1}" -f (Get-Date), $Message)
@@ -112,6 +133,7 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
     }
     if ($p -eq 'VERSION.SERVER') { return ($Component -eq 'server') }
     if ($p -eq 'VERSION.DASHBOARD') { return ($Component -eq 'dashboard') }
+    if ($p -eq 'VERSION.CLIENT') { return ($Component -eq 'client') }
     # Text files for people and the tests are not part of what is installed (owner 2026-11-24): changing them is no reason to install.
     # (A test change is still run when the server is installed for another reason.)
     if ($p -like '*.md') { return $false }
@@ -119,13 +141,22 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
         return $p.StartsWith('source/server/', [System.StringComparison]::Ordinal) -and
                -not $p.StartsWith('source/server/Tests/', [System.StringComparison]::Ordinal)
     }
-    return ($p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
-            $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Client/', [System.StringComparison]::Ordinal))
+    if ($Component -eq 'client') {
+        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Client/', [System.StringComparison]::Ordinal) -or
+               $ClientSharedDesktopPaths -contains $p
+    }
+    if ($Component -eq 'dashboard') {
+        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal)
+    }
+    return $false
 }
 
 function Test-ComponentNeedsInstall([string]$Component, [string]$InstalledVersion, [string]$SourceVersion) {
     if ($Component -eq 'server') {
         $dll = Join-Path $ServerDir 'GameServer.dll'
+    }
+    elseif ($Component -eq 'client') {
+        $dll = Join-Path $ClientDir 'OfflineDaoc.Dashboard.Desktop.Client.dll'
     }
     else {
         $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
@@ -416,18 +447,26 @@ if ($Detect) {
     $base = Read-Text (Join-Path $Repo 'VERSION')
     $serverCounter = [int](Read-Text (Join-Path $Repo 'VERSION.SERVER'))
     $dashboardCounter = [int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD'))
+    $clientCounter = [int](Read-Text (Join-Path $Repo 'VERSION.CLIENT'))
     $sourceServer = "$base.$serverCounter"
     $sourceDashboard = "$base.$dashboardCounter"
+    $sourceClient = "$base.$clientCounter"
 
     $recommendation = @()
-    foreach ($component in @('server', 'dashboard')) {
-        if ($component -eq 'server') {
-            $dll = Join-Path $ServerDir 'GameServer.dll'
-            $sourceVersion = $sourceServer
-        }
-        else {
-            $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
-            $sourceVersion = $sourceDashboard
+    foreach ($component in @('server', 'dashboard', 'client')) {
+        switch ($component) {
+            'server' {
+                $dll = Join-Path $ServerDir 'GameServer.dll'
+                $sourceVersion = $sourceServer
+            }
+            'dashboard' {
+                $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
+                $sourceVersion = $sourceDashboard
+            }
+            'client' {
+                $dll = Join-Path $ClientDir 'OfflineDaoc.Dashboard.Desktop.Client.dll'
+                $sourceVersion = $sourceClient
+            }
         }
         $installedVersion = Get-ProductVersion $dll
         $installedDisplay = if ($installedVersion) {
@@ -449,19 +488,24 @@ if ($Detect) {
     }
 
     if ($recommendation.Count -eq 0) { Log 'recommendation: nothing to install' }
-    elseif ($recommendation.Count -eq 2) { Log 'recommendation: both' }
-    else { Log ("recommendation: {0}" -f $recommendation[0]) }
+    elseif ($recommendation.Count -eq 3) { Log 'recommendation: all' }
+    elseif ($recommendation.Count -eq 2 -and $recommendation -contains 'server' -and $recommendation -contains 'dashboard') {
+        Log 'recommendation: both'
+    }
+    elseif ($recommendation.Count -eq 1) { Log ("recommendation: {0}" -f $recommendation[0]) }
+    else { Log 'recommendation: all (a client change is installed with all, or with client plus the other component)' }
     exit 0
 }
 
 if (-not $Components) {
-    Log 'usage: install.ps1 -Components server|dashboard|both [-NoStart] [-NoPush]'
+    Log 'usage: install.ps1 -Components server|dashboard|client|both|all [-NoStart] [-NoPush]'
     Log '       install.ps1 -Detect'
     exit 2
 }
 
-$doServer = $Components -eq 'server' -or $Components -eq 'both'
-$doDashboard = $Components -eq 'dashboard' -or $Components -eq 'both'
+$doServer = $Components -eq 'server' -or $Components -eq 'both' -or $Components -eq 'all'
+$doDashboard = $Components -eq 'dashboard' -or $Components -eq 'both' -or $Components -eq 'all'
+$doClient = $Components -eq 'client' -or $Components -eq 'all'
 
 foreach ($folder in @($ServerDir, (Join-Path $ServerDir 'lib'), (Join-Path $ServerDir 'win-x64'),
         $DashboardDir, $ClientDir)) {
@@ -483,11 +527,17 @@ if ($LASTEXITCODE -ne 0) { Die 11 'version bump failed' }
 $base = Read-Text (Join-Path $Repo 'VERSION')
 $serverVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.SERVER')))"
 $dashboardVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD')))"
+$clientVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.CLIENT')))"
 
 $parts = @()
 if ($doServer) { $parts += "server $serverVersion" }
 if ($doDashboard) { $parts += "dashboard $dashboardVersion" }
-$message = if ($parts.Count -eq 2 -and $serverVersion -eq $dashboardVersion) {
+if ($doClient) { $parts += "client $clientVersion" }
+$message = if ($doServer -and $doDashboard -and $doClient -and
+        $serverVersion -eq $dashboardVersion -and $serverVersion -eq $clientVersion) {
+    "Version $serverVersion`: server, dashboard and client"
+}
+elseif ($doServer -and $doDashboard -and $serverVersion -eq $dashboardVersion -and -not $doClient) {
     "Version $serverVersion`: server and dashboard"
 }
 elseif ($parts.Count -eq 1) {
@@ -496,7 +546,7 @@ elseif ($parts.Count -eq 1) {
 else {
     "Versions: $($parts -join ', ')"
 }
-& git -C $Repo add -- VERSION.SERVER VERSION.DASHBOARD
+& git -C $Repo add -- VERSION.SERVER VERSION.DASHBOARD VERSION.CLIENT
 if ($LASTEXITCODE -ne 0) { Die 11 'git add failed' }
 & git -C $Repo commit -m $message
 if ($LASTEXITCODE -ne 0) { Die 11 'git commit failed' }
@@ -504,7 +554,7 @@ Log ("version committed: {0}" -f $message)
 
 # The dashboard's own tests (owner 2026-11-24) are a small project that builds nothing of the server, so they run first, with everything
 # still open and the server left as it is: a failure then leaves nothing closed.
-if ($doDashboard) {
+if ($doDashboard -or $doClient) {
     Log 'running the dashboard tests...'
     Push-Location (Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Tests')
     & dotnet test -c Release --nologo -v q --logger 'console;verbosity=minimal'
@@ -553,58 +603,68 @@ if ($doServer) {
 }
 
 if ($doDashboard) {
-    $source = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Desktop'
+    $dashboardSource = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Desktop'
     Log 'building the dashboard...'
-    Push-Location $source
+    Push-Location $dashboardSource
     & dotnet build -c Release --nologo -v q -nodeReuse:false
     $buildCode = $LASTEXITCODE
     Pop-Location
     if ($buildCode -ne 0) { Die 12 ("dashboard build failed with exit code {0}" -f $buildCode) }
 
-    $client = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Client'
+    Assert-ProductVersion (Join-Path $dashboardSource 'bin/Release/net10.0-windows/OfflineDaoc.Dashboard.Desktop.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.dll'
+    Copy-Dashboard
+}
+
+if ($doClient) {
+    $clientSource = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Client'
     Log 'building the client-only program...'
-    Push-Location $client
+    Push-Location $clientSource
     & dotnet build -c Release --nologo -v q -nodeReuse:false
     $buildCode = $LASTEXITCODE
     Pop-Location
     if ($buildCode -ne 0) { Die 12 ("client build failed with exit code {0}" -f $buildCode) }
 
-    Assert-ProductVersion (Join-Path $source 'bin/Release/net10.0-windows/OfflineDaoc.Dashboard.Desktop.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.dll'
-    Assert-ProductVersion (Join-Path $client 'bin/Release/net10.0-windows/win-x64/OfflineDaoc.Dashboard.Desktop.Client.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.Client.dll'
-    Copy-Dashboard
+    Assert-ProductVersion (Join-Path $clientSource 'bin/Release/net10.0-windows/win-x64/OfflineDaoc.Dashboard.Desktop.Client.dll') $clientVersion 'OfflineDaoc.Dashboard.Desktop.Client.dll'
     Copy-Client
 }
 
-Start-DashboardIfClosed
+# A client-only install replaces the files the dashboard serves; it does not start, stop or reopen the
+# server or the dashboard. Server/dashboard installs keep the established start-up sequence.
+if ($doServer -or $doDashboard) {
+    Start-DashboardIfClosed
 
-if (@(Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue).Count -gt 0) {
-    Log 'the server is running and was left alone'
-}
-elseif ($NoStart) {
-    Log 'the server was not started (-NoStart)'
+    if (@(Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue).Count -gt 0) {
+        Log 'the server is running and was left alone'
+    }
+    elseif ($NoStart) {
+        Log 'the server was not started (-NoStart)'
+    }
+    else {
+        Log 'starting the server...'
+        & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start_server.ps1')
+        if ($LASTEXITCODE -ne 0) { Die 17 ("start_server.ps1 failed with exit code {0}" -f $LASTEXITCODE) }
+
+        if ($doServer) {
+            $deadline = (Get-Date).AddSeconds(60)
+            $seen = $false
+            while ((Get-Date) -lt $deadline) {
+                $buildFile = Join-Path $ServerDir 'server-build.json'
+                if (Test-Path $buildFile) {
+                    try {
+                        $build = Get-Content $buildFile -Raw | ConvertFrom-Json
+                        if ($build.Version -eq $serverVersion) { $seen = $true; break }
+                    }
+                    catch { }
+                }
+                Start-Sleep -Seconds 2
+            }
+            if ($seen) { Log ("server-build.json reports {0}" -f $serverVersion) }
+            else { Log ("WARNING: server-build.json does not report {0} yet" -f $serverVersion) }
+        }
+    }
 }
 else {
-    Log 'starting the server...'
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'start_server.ps1')
-    if ($LASTEXITCODE -ne 0) { Die 17 ("start_server.ps1 failed with exit code {0}" -f $LASTEXITCODE) }
-
-    if ($doServer) {
-        $deadline = (Get-Date).AddSeconds(60)
-        $seen = $false
-        while ((Get-Date) -lt $deadline) {
-            $buildFile = Join-Path $ServerDir 'server-build.json'
-            if (Test-Path $buildFile) {
-                try {
-                    $build = Get-Content $buildFile -Raw | ConvertFrom-Json
-                    if ($build.Version -eq $serverVersion) { $seen = $true; break }
-                }
-                catch { }
-            }
-            Start-Sleep -Seconds 2
-        }
-        if ($seen) { Log ("server-build.json reports {0}" -f $serverVersion) }
-        else { Log ("WARNING: server-build.json does not report {0} yet" -f $serverVersion) }
-    }
+    Log 'client-only install: the server and the dashboard were left as they are'
 }
 
 $head = (& git -C $Repo rev-parse --short HEAD).Trim()
@@ -614,6 +674,7 @@ Log '=== installed ==='
 Log ("commit     {0}" -f $head)
 if ($doServer) { Log ("server     {0}" -f $serverVersion) }
 if ($doDashboard) { Log ("dashboard  {0}" -f $dashboardVersion) }
+if ($doClient) { Log ("client     {0}" -f $clientVersion) }
 if ($serverProcess.Count -eq 1) { Log ("CoreServer pid {0}" -f $serverProcess[0].Id) } else { Log 'CoreServer not running' }
 if ($dashboardProcess.Count -eq 1) { Log ("dashboard pid {0}" -f $dashboardProcess[0].Id) }
 

@@ -59,18 +59,21 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 # then one of:
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components server
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components client
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components both
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components all
 ```
 
 The script:
 
-1. bumps and commits the version (`VERSION` plus `VERSION.SERVER`/`VERSION.DASHBOARD`; see
+1. bumps and commits the version (`VERSION` plus `VERSION.SERVER`/`VERSION.DASHBOARD`/`VERSION.CLIENT`; see
    [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1);
-2. stops the server and closes the dashboard only when the dashboard is installed;
-3. builds and tests the server, or builds the dashboard and the client-only program;
+2. stops the server when it is installed and closes the dashboard when it is installed; a client-only install leaves both running;
+3. builds and tests the server, or builds the dashboard and/or the client-only program;
 4. copies with SHA-256 checks (no backup copies: owner decision), including `CoreBase`/`CoreDatabase`/`CoreServer` when their source
    changed;
-5. reopens the dashboard, starts the server (unless the owner said "non avviare") and pushes (unless "non pushare").
+5. reopens the dashboard and starts the server for a server/dashboard install (unless the owner said "non avviare") and pushes (unless
+   "non pushare").
 
 Do **not** run `version.ps1 bump` before `install.ps1`: the script bumps the counters itself. Do not copy `GameServer.dll` over a
 running server. The full procedure, the decision table, the exit codes and the manual fallback are in
@@ -93,7 +96,7 @@ running server. The full procedure, the decision table, the exit codes and the m
   and `patch_quest_journal_button_client.py` applied, in that order.
 - **0.36b** uses the Sluaghbinder client `game.dll` (`e1d471bb…`), which relabels the Mauler slot.
 - **The dashboard** reads the same switch and shows VERSION 0.36b or VERSION 0.36. (Those were the 0.36 editions; the current version
-  scheme is `0.1.<build counter>`, see [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1.)
+  scheme is `0.2.<build counter>`, see [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1.)
 
 ## Releases
 

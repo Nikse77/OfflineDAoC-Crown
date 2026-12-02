@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <BuildComponent>dashboard</BuildComponent>
+    <BuildComponent>client</BuildComponent>
   </PropertyGroup>
   <Import Project="..\..\..\Version.props" />
 

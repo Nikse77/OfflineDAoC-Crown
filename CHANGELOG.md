@@ -3,6 +3,11 @@
 The newest version is first. The history of the original project, up to its release 0.37c, is in
 [CHANGELOG-ORIGINAL-PROJECT.md](CHANGELOG-ORIGINAL-PROJECT.md).
 
+## 0.2 (not released yet)
+
+**The dashboard client has its own version** (owner 2026-12-02)
+- The client-only program (`OfflineDaoc.Dashboard.Client`) is now a separate versioning and install component: its own `VERSION.CLIENT` counter, `-Components client` for a client-only install and `-Components all` for server, dashboard and client together. A dashboard install no longer replaces it. The web dashboard's update manifest already reads the product version of the client's own DLL, so the client compares itself with its own version; the client window shows its version beside the dashboard and server versions.
+
 ## 0.1 (not released yet)
 
 **Line of sight and closed keep doors** (owner 2026-12-02)

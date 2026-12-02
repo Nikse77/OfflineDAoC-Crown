@@ -1,7 +1,8 @@
 <Project>
   <!--
     The product version is the base in VERSION plus the component's build counter (VERSION.SERVER,
-    VERSION.DASHBOARD). Programs read it back at run time (AppVersion), so no number is written in the code.
+    VERSION.DASHBOARD, VERSION.CLIENT). Programs read it back at run time (AppVersion), so no number is
+    written in the code. The client-only program has its own counter (owner 2026-12-02).
     The assembly version stays 1.0.0.0: CoreServer.deps.json binds "GameServer, Version=1.0.0.0" and the host
     refuses to load a library with a different one (FileNotFoundException at start-up, 2026-11-23).
   -->
@@ -9,8 +10,10 @@
     <VersionBase>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION').Trim())</VersionBase>
     <ServerBuildCounter>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION.SERVER').Trim())</ServerBuildCounter>
     <DashboardBuildCounter>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION.DASHBOARD').Trim())</DashboardBuildCounter>
+    <ClientBuildCounter>$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)VERSION.CLIENT').Trim())</ClientBuildCounter>
     <BuildCounter Condition="'$(BuildComponent)' == 'server'">$(ServerBuildCounter)</BuildCounter>
     <BuildCounter Condition="'$(BuildComponent)' == 'dashboard'">$(DashboardBuildCounter)</BuildCounter>
+    <BuildCounter Condition="'$(BuildComponent)' == 'client'">$(ClientBuildCounter)</BuildCounter>
     <BuildCounter Condition="'$(BuildCounter)' == ''">0</BuildCounter>
     <Version>$(VersionBase).$(BuildCounter)</Version>
     <AssemblyVersion>1.0.0.0</AssemblyVersion>

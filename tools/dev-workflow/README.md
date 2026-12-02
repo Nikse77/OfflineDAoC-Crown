@@ -9,8 +9,9 @@ build and test, install, start unless "non avviare", push). Never start, stop or
 
 ## install.ps1
 
-The only supported installation path (owner 2026-11-23). It installs the server, the dashboard (with the web pages and the client-only
-program) or both, and it bumps the build counters itself.
+The only supported installation path (owner 2026-11-23). It installs the server, the dashboard (with the web pages), the client-only
+program (since 2026-12-02 a component of its own), `both` (server and dashboard) or `all` (server, dashboard and client), and it bumps
+the build counters itself.
 
 Run from the repository root:
 
@@ -21,14 +22,17 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.p
 # install (the assistant decides the component from what changed)
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.ps1 -Components server
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.ps1 -Components dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.ps1 -Components client
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.ps1 -Components both
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\install.ps1 -Components all
 ```
 
 Flags:
 
-- `-Detect` — read-only; exits 0. It reads the product version of the installed `GameServer.dll` and
-  `OfflineDaoc.Dashboard.Desktop.dll` (`0.1.<counter>+<commit>`), diffs that commit against `HEAD`, and recommends a component. An
-  unknown installed commit or one not in the history recommends installing that component.
+- `-Detect` — read-only; exits 0. It reads the product version of the installed `GameServer.dll`,
+  `OfflineDaoc.Dashboard.Desktop.dll` and `OfflineDaoc.Dashboard.Desktop.Client.dll` (`0.2.<counter>+<commit>`), diffs that commit
+  against `HEAD`, and recommends a component. An unknown installed commit or one not in the history recommends installing that
+  component.
 - `-NoStart` — install and push but leave the server stopped (owner said "non avviare").
 - `-NoPush` — do not push (owner said "non pushare").
 - `-Playable <path>` — only when the playable folder is not the default `..\playable` beside the repository.
@@ -36,16 +40,19 @@ Flags:
 What it does, in order:
 
 1. requires a clean working tree;
-2. bumps `VERSION.SERVER` and/or `VERSION.DASHBOARD` with `version.ps1` and commits the version;
-3. stops the server with `stop_server.ps1` (closing the dashboard only for a dashboard install);
-4. builds `source/server/Tests/Tests.csproj` and runs the tests, or builds the dashboard and the client;
+2. bumps `VERSION.SERVER`, `VERSION.DASHBOARD` and/or `VERSION.CLIENT` with `version.ps1` and commits the version;
+3. stops the server with `stop_server.ps1` for a server install, closes the dashboard for a dashboard install; a client-only install
+   leaves both running;
+4. builds `source/server/Tests/Tests.csproj` and runs the tests, or builds the dashboard and/or the client (the dashboard's own tests run
+   first for a dashboard or client install);
 5. checks that the built DLLs report the expected product version;
 6. copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`; copies
    `CoreBase`/`CoreDatabase`/`CoreServer` too when their source changed, and the four text files of the repository root
    (`QUICK COMMANDS.txt`, `ALL SERVER COMMANDS.txt`, `THIRD_PARTY.md`, `LICENSE`) to the root of `playable`; installs the dashboard
-   files, `Web/app` and the client mirror;
+   files and `Web/app` and/or the client mirror;
 7. verifies the SHA-256 of every copy;
-8. reopens the dashboard, starts the server with `start_server.ps1` unless `-NoStart`, and pushes `main` unless `-NoPush`.
+8. reopens the dashboard, starts the server with `start_server.ps1` for a server/dashboard install unless `-NoStart`, and pushes `main`
+   unless `-NoPush`.
 
 No backup copies are made (owner decision); the hash check is the safety net. The script never kills a process and never copies over a
 running install. **Do not run `version.ps1 bump` before it**: the counters would be bumped twice.
@@ -55,22 +62,24 @@ Exit codes: 0 ok; 2 usage; 10 dirty tree; 11 process state or git step; 12 build
 
 ## version.ps1
 
-The product version is the base in `VERSION` plus the component's counter, `0.1.<counter>`. The server uses `VERSION.SERVER`; the
-dashboard, the web dashboard and the client-only program share `VERSION.DASHBOARD`.
+The product version is the base in `VERSION` plus the component's counter, `0.2.<counter>`. The server uses `VERSION.SERVER`; the
+dashboard and web dashboard use `VERSION.DASHBOARD`; the client-only program has its own `VERSION.CLIENT` counter (owner 2026-12-02).
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 show
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 bump -Component server
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 bump -Component dashboard
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 bump -Component client
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 bump -Component both
-powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 increase     # 0.1 -> 0.2
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 bump -Component all
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 increase     # next minor
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\dev-workflow\version.ps1 set -Next 0.3
 ```
 
 - `bump` adds one to the chosen counter. `install.ps1` calls it; run it alone only to prepare a build that will not be installed.
 - `increase` and `set` close the current version: they require a clean tree, create the annotated tag `v<current base>` at `HEAD` (the last
-  commit of the closed version), reset both counters to 0 and write the new base. They do not commit: commit the version change, then
-  push the branch and the tag.
+  commit of the closed version), reset all three counters to 0 and write the new base. They do not commit: commit the version change,
+  then push the branch and the tag.
 
 `Version.props` composes the product version. The assembly version stays `1.0.0.0`: `CoreServer.deps.json` binds
 `GameServer, Version=1.0.0.0`, and any other assembly version makes `CoreServer.exe` fail at start-up with `FileNotFoundException`.
