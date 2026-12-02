@@ -14,6 +14,8 @@ namespace DOL.GS
     {
         public const long DefenseResponseMilliseconds = 4 * 60 * 60_000L;
         public const long DefenseQuietMilliseconds = 3 * 60_000L;
+        private const int DefenseContactRadius = 2_500;
+        private const int DefenseContactHeight = 1_500;
         private sealed record Alarm(AbstractGameKeep Keep, GamePlayer Player, long Tick, int ForceSize);
 
         // Goal 11 (owner 2026-10-07): the response is sized to the force that started the attack - a solo player, a
@@ -269,11 +271,19 @@ namespace DOL.GS
                 foreach (var active in Events.Values.Where(e => e.BattleStarted && Participants(e, candidate.Force.Realm).ContainsKey(candidate.Force.GroupId)))
                 foreach (var bot in candidate.Members)
                 {
-                    if (bot.CurrentRegionID == active.Target.RegionId &&
-                        Vector2.DistanceSquared(new(bot.X, bot.Y), new(active.Target.X, active.Target.Y)) <= 9000 * 9000 &&
-                        Math.Abs(bot.Z - active.Target.Z) <= 2000)
+                    bool sameRegion = bot.CurrentRegionID == active.Target.RegionId;
+                    double distanceSquared = sameRegion
+                        ? Vector2.DistanceSquared(new(bot.X, bot.Y), new(active.Target.X, active.Target.Y))
+                        : double.PositiveInfinity;
+                    if (sameRegion && distanceSquared <= 9000 * 9000 && Math.Abs(bot.Z - active.Target.Z) <= 2000)
                         active.Present[bot.DatabaseID] = (candidate.Force.GroupId, bot.Realm, now, bot, new(bot.X, bot.Y, bot.Z), bot.CurrentRegionID);
                     else active.Present.Remove(bot.DatabaseID);
+                    if (!sameRegion || distanceSquared > DefenseContactRadius * DefenseContactRadius ||
+                        Math.Abs(bot.Z - active.Target.Z) > DefenseContactHeight) continue;
+                    bool defender = active.Defenders.ContainsKey(candidate.Force.GroupId);
+                    bool third = active.ThirdRealm.ContainsKey(candidate.Force.GroupId);
+                    if (defender || third)
+                        RecordDefenseContact(active, candidate.Force.GroupId, bot, third, distanceSquared);
                 }
                 foreach (var active in Events.Values.Where(e => e.BattleStarted && IsLatestDefenseFocus(e))
                              .OrderByDescending(e => e.LastPressureTick).ToArray())
@@ -326,6 +336,30 @@ namespace DOL.GS
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// Owner 2026-12-02: the defense may fight under the keep before it reaches its patrol anchor. Log the first
+        /// time each defender/third-realm bot enters the keep area; this answers whether the defense actually arrived.
+        /// </summary>
+        private static void RecordDefenseContact(ActiveEvent active, string forceId, GameBot bot, bool third,
+            double distanceSquared)
+        {
+            HashSet<long> contacts = third ? active.ThirdRealmContacts : active.DefenderContacts;
+            if (!contacts.Add(bot.DatabaseID)) return;
+            long now = GameLoop.GameLoopTime;
+            if (third)
+            {
+                if (active.ThirdRealmFirstContactTick == 0) active.ThirdRealmFirstContactTick = now;
+            }
+            else if (active.DefenderFirstContactTick == 0)
+                active.DefenderFirstContactTick = now;
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+            if (log.IsInfoEnabled)
+                log.Info($"RVR_DEFENSE_CONTACT target={active.TargetId} force={forceId} bot=\"{bot.Name}\" id={bot.DatabaseID} " +
+                         $"realm={GlobalConstants.RealmToName(bot.Realm)} role={(third ? "Third" : "Defender")} " +
+                         $"distanceToKeep={Math.Round(Math.Sqrt(distanceSquared))} zGap={bot.Z - active.Target.Z} " +
+                         $"inCombat={bot.InCombat} aggro={(bot.Brain as BotBrain)?.HasAggro == true}");
         }
     }
 }

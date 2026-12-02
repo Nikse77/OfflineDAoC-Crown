@@ -75,6 +75,10 @@ public static partial class AutonomousRvrEventLayer
         // Owner 2026-12-01: the defense/third-realm patrol anchors are computed once per event, not on every KeepPlan tick.
         public LiveObjective DefenderPatrol;
         public LiveObjective ThirdRealmPatrol;
+        // Owner 2026-12-02: first contact with the keep area, used to measure whether the defense actually arrives.
+        public readonly HashSet<long> DefenderContacts = new();
+        public readonly HashSet<long> ThirdRealmContacts = new();
+        public long DefenderFirstContactTick, ThirdRealmFirstContactTick;
         public required bool RelicKeep;
         public required long ExpiresTick;
         public bool BattleStarted;
@@ -1840,6 +1844,17 @@ public static partial class AutonomousRvrEventLayer
                 active.Conquest && !active.Target.IsRelicKeep ? active.Target.RegionId : (ushort?)null);
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_EVENT_ENDED target={active.TargetId} reason=\"{reason}\"");
+        if (log.IsInfoEnabled && (active.Defenders.Count > 0 || active.ThirdRealm.Count > 0))
+        {
+            long firstDefender = active.DefenderFirstContactTick > 0 && active.BattleStartedTick > 0
+                ? Math.Max(0, active.DefenderFirstContactTick - active.BattleStartedTick) / 1000 : -1;
+            long firstThird = active.ThirdRealmFirstContactTick > 0 && active.BattleStartedTick > 0
+                ? Math.Max(0, active.ThirdRealmFirstContactTick - active.BattleStartedTick) / 1000 : -1;
+            log.Info($"RVR_DEFENSE_SUMMARY target={active.TargetId} defendersAssigned={active.Defenders.Values.Sum()} " +
+                     $"defenderContacts={active.DefenderContacts.Count} firstDefenderSeconds={firstDefender} " +
+                     $"thirdAssigned={active.ThirdRealm.Values.Sum()} thirdContacts={active.ThirdRealmContacts.Count} " +
+                     $"firstThirdSeconds={firstThird}");
+        }
     }
 
     /// <summary>
