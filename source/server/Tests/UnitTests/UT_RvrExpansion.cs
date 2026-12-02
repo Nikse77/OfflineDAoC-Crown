@@ -165,12 +165,12 @@ public sealed class UT_RvrExpansion
             BindingFlags.Static | BindingFlags.NonPublic)!;
         var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
             eRealm.Albion, eRealm.Midgard, 64, 48, 32, 128, 60_000,
-            PresentAttackers: 64, PresentDefenders: 48, PresentThirdRealm: 32);
+            PresentAttackers: 64);
         string text = (string)format.Invoke(null, [battle])!;
         Assert.Multiple(() =>
         {
-            // Present / assigned for each realm, the numbers only (owner 2026-11-20).
-            Assert.That(text, Is.EqualTo("Albion 64/64 · Midgard 48/48 · Hibernia 32/32"));
+            // Attackers show present/assigned; defenders and the third realm show their assigned count only.
+            Assert.That(text, Is.EqualTo("Albion 64/64 · Midgard 48 · Hibernia 32"));
             Assert.That(text, Does.Not.Contain("third realm").IgnoreCase);
         });
     }
@@ -183,7 +183,7 @@ public sealed class UT_RvrExpansion
         var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
             eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
             PresentAttackers: 0, MusteredAttackers: 34);
-        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0/0 · Hibernia 0/0"));
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0 · Hibernia 0"));
     }
 
     [Test]
@@ -194,7 +194,7 @@ public sealed class UT_RvrExpansion
         var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
             eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
             Marching: true, PresentAttackers: 0, MarchedAttackers: 34);
-        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0/0 · Hibernia 0/0"));
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 34/40 · Midgard 0 · Hibernia 0"));
     }
 
     [Test]
@@ -205,7 +205,7 @@ public sealed class UT_RvrExpansion
         var battle = new AutonomousRvrEventLayer.BattleNotice("keep", "Keep siege rally",
             eRealm.Albion, eRealm.Midgard, 40, 0, 0, 128, 60_000,
             BattleStarted: true, PresentAttackers: 16, MusteredAttackers: 34);
-        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 16/40 · Midgard 0/0 · Hibernia 0/0"));
+        Assert.That(format.Invoke(null, [battle]), Is.EqualTo("Albion 16/40 · Midgard 0 · Hibernia 0"));
     }
 
     [Test]

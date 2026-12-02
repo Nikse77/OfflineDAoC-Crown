@@ -241,7 +241,8 @@ public static class AutonomousRvrDashboard
 
     /// <summary>Owner 2026-11-20: the numbers only, present / assigned for each realm ("Albion 5/12 · Midgard 3/8 · Hibernia 0/0").
     /// Before the battle, attackers show the count at their muster (or the count that marched); once the battle has started
-    /// it is attendance at the target. Defenders and the third realm are always counted at their patrol.</summary>
+    /// it is attendance at the target. Owner 2026-12-02: defenders and the third realm show only their assigned count;
+    /// their presence at battle start is misleading because defense is recruited after the battle begins.</summary>
     private static string FormatForces(AutonomousRvrEventLayer.BattleNotice battle)
     {
         if (battle == null)
@@ -250,10 +251,9 @@ public static class AutonomousRvrDashboard
         int attackerPresent = battle.BattleStarted ? battle.PresentAttackers
             : battle.Marching ? (battle.MarchedAttackers > 0 ? battle.MarchedAttackers : battle.PresentAttackers)
             : (battle.MusteredAttackers > 0 ? battle.MusteredAttackers : battle.PresentAttackers);
-        int defenderPresent = battle.PresentDefenders;
         return $"{GlobalConstants.RealmToName(battle.Attacker)} {attackerPresent}/{battle.Attackers} · " +
-               $"{GlobalConstants.RealmToName(battle.Defender)} {defenderPresent}/{battle.Defenders} · " +
-               $"{GlobalConstants.RealmToName(thirdRealm)} {battle.PresentThirdRealm}/{battle.ThirdRealm}";
+               $"{GlobalConstants.RealmToName(battle.Defender)} {battle.Defenders} · " +
+               $"{GlobalConstants.RealmToName(thirdRealm)} {battle.ThirdRealm}";
     }
 
     private static void OnKeepTaken(DOLEvent e, object sender, EventArgs args)

@@ -906,7 +906,7 @@ public static partial class AutonomousRvrEventLayer
 
     public sealed record BattleNotice(string TargetId, string Kind, eRealm Attacker, eRealm Defender,
         int Attackers, int Defenders, int ThirdRealm, int CapPerRealm, long RemainingMilliseconds,
-        bool BattleStarted = false, int PresentAttackers = 0, int PresentDefenders = 0, int PresentThirdRealm = 0,
+        bool BattleStarted = false, int PresentAttackers = 0,
         bool Marching = false, int MusteredAttackers = 0, int MarchedAttackers = 0);
 
     public static BattleNotice[] Snapshot()
@@ -920,8 +920,6 @@ public static partial class AutonomousRvrEventLayer
                     entry.ThirdRealm.Values.Sum(), Capacity(entry),
                     Math.Max(0, entry.ExpiresTick - GameLoop.GameLoopTime), entry.BattleStarted,
                     PresentAttackers: Attendance(entry, entry.AttackerRealm, GameLoop.GameLoopTime),
-                    PresentDefenders: Attendance(entry, entry.DefenderRealm, GameLoop.GameLoopTime),
-                    PresentThirdRealm: Attendance(entry, OtherRealm(entry), GameLoop.GameLoopTime),
                     Marching: entry.Marching,
                     MusteredAttackers: MusterAttendance(entry, GameLoop.GameLoopTime),
                     MarchedAttackers: entry.MarchedAttackers)).ToArray();
