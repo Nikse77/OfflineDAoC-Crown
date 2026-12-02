@@ -15,6 +15,7 @@ namespace DOL.GS
         public const long DefenseResponseMilliseconds = 4 * 60 * 60_000L;
         public const long DefenseQuietMilliseconds = 3 * 60_000L;
         private const int DefenseContactRadius = 2_500;
+        private const int ThirdRealmContactRadius = 4_000;
         private const int DefenseContactHeight = 1_500;
         private sealed record Alarm(AbstractGameKeep Keep, GamePlayer Player, long Tick, int ForceSize);
 
@@ -267,6 +268,12 @@ namespace DOL.GS
                 .ToHashSet(StringComparer.Ordinal);
             lock (Sync)
             {
+                // Keep the groups that were assigned even if a later wipe removes them from the event.
+                foreach (var active in Events.Values.Where(e => e.BattleStarted))
+                {
+                    foreach (var pair in active.Defenders) active.DefendersEver[pair.Key] = pair.Value;
+                    foreach (var pair in active.ThirdRealm) active.ThirdRealmEver[pair.Key] = pair.Value;
+                }
                 foreach (var candidate in forces)
                 foreach (var active in Events.Values.Where(e => e.BattleStarted && Participants(e, candidate.Force.Realm).ContainsKey(candidate.Force.GroupId)))
                 foreach (var bot in candidate.Members)
@@ -278,12 +285,13 @@ namespace DOL.GS
                     if (sameRegion && distanceSquared <= 9000 * 9000 && Math.Abs(bot.Z - active.Target.Z) <= 2000)
                         active.Present[bot.DatabaseID] = (candidate.Force.GroupId, bot.Realm, now, bot, new(bot.X, bot.Y, bot.Z), bot.CurrentRegionID);
                     else active.Present.Remove(bot.DatabaseID);
-                    if (!sameRegion || distanceSquared > DefenseContactRadius * DefenseContactRadius ||
-                        Math.Abs(bot.Z - active.Target.Z) > DefenseContactHeight) continue;
                     bool defender = active.Defenders.ContainsKey(candidate.Force.GroupId);
                     bool third = active.ThirdRealm.ContainsKey(candidate.Force.GroupId);
-                    if (defender || third)
-                        RecordDefenseContact(active, candidate.Force.GroupId, bot, third, distanceSquared);
+                    if (!defender && !third) continue;
+                    double contactRadius = third ? ThirdRealmContactRadius : DefenseContactRadius;
+                    if (!sameRegion || distanceSquared > contactRadius * contactRadius ||
+                        Math.Abs(bot.Z - active.Target.Z) > DefenseContactHeight) continue;
+                    RecordDefenseContact(active, candidate.Force.GroupId, bot, third, distanceSquared);
                 }
                 foreach (var active in Events.Values.Where(e => e.BattleStarted && IsLatestDefenseFocus(e))
                              .OrderByDescending(e => e.LastPressureTick).ToArray())
