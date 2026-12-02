@@ -142,9 +142,16 @@ namespace DOL.GS
             {
                 // But only if there is no timer running or if it has LoS on its current target.
                 // If the timer is running, it'll check for LoS continuously.
-                if (!Properties.CHECK_LOS_BEFORE_NPC_RANGED_ATTACK || _checkLosTimer == null || !_checkLosTimer.IsAlive)
+                if (!Properties.CHECK_LOS_BEFORE_NPC_RANGED_ATTACK || _checkLosTimer == null || !_checkLosTimer.IsAlive || !_checkLosTimer.HasLosChecker)
                 {
-                    SwitchToRangedAndTick();
+                    // No player or pet owner can answer the client LosCheckRequest. Use the same
+                    // server-side ray as a bot's harmful cast; a wall or a closed door refuses the shot.
+                    if (!Properties.CHECK_LOS_BEFORE_NPC_RANGED_ATTACK || !CombatLineOfSight.Blocks(_npcOwner, _target))
+                    {
+                        SwitchToRangedAndTick();
+                        return false;
+                    }
+
                     return false;
                 }
 
@@ -289,8 +296,9 @@ namespace DOL.GS
             // subsequent ranged ticks; leaving it null made every tick look
             // like a target change even after LOS had been accepted.
             _losCheckTarget = _target;
-            _hasLos = true;
-            _npcOwner.TurnTo(_target);
+            _hasLos = _target == null || !CombatLineOfSight.Blocks(_npcOwner, _target);
+            if (_hasLos)
+                _npcOwner.TurnTo(_target);
         }
 
         public class CheckLosTimer : ECSGameTimerWrapperBase
@@ -306,6 +314,8 @@ namespace DOL.GS
                 _attackAction = attackAction;
                 ChangeTarget(target);
             }
+
+            public bool HasLosChecker => _losChecker != null;
 
             public void ChangeTarget(GameObject newTarget)
             {

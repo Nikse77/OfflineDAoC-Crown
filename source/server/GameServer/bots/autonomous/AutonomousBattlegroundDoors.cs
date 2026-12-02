@@ -141,6 +141,19 @@ public static class AutonomousBattlegroundDoors
             new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
     }
 
+    /// <summary>Owner 2026-12-02: the closed-door part of the line for any actor, players included.
+    /// A bot, pet or mob has no client line-of-sight check, and a player's shot through a closed door
+    /// is refused server-side too.</summary>
+    public static bool ClosedDoorBlocks(GameLiving actor, GameLiving target)
+    {
+        if (actor == null || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
+            actor.CurrentZone == null || target.CurrentZone != actor.CurrentZone) return false;
+        AbstractGameKeep keep = (target as GameKeepGuard)?.Component?.Keep;
+        keep ??= CentralKeep(actor.CurrentRegionID);
+        return keep != null && DoorLineBlocks(actor, keep,
+            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z));
+    }
+
     /// <summary>
     /// Owner 2026-11-28: the keep's raised gate floor is not always in the navmesh; bots stand
     /// at the terrain Z under the pavement. Lift an idle bot inside a passable door to the door's

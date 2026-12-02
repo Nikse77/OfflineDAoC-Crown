@@ -166,14 +166,6 @@ namespace DOL.GS
             if (bot == null || !CompanionRaid.IsMember(bot) || bot.Owner is not GamePlayer owner || !bot.IsAlive) return false;
             long now = GameLoop.GameLoopTime;
             if (AutonomousWorldBotController.IsBattleground(bot)) BreakUnreachableTarget(brain, bot, now);
-            if (bot.TargetObject is GuardLord { ShieldedFromBots: true } shielded)
-            {
-                // The lord is off limits while the keep door stands (GuardLord.ShieldedFromBots).
-                brain.RemoveFromAggroList(shielded);
-                bot.StopAttack();
-                bot.StopCurrentSpellcast();
-                bot.TargetObject = null;
-            }
             Session s = Sessions.GetValueOrDefault(owner) ?? TryBegin(owner, now);
             if (s == null) return false;
             if (Ended(s, now, out string reason)) { End(s, reason); return false; }

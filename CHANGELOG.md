@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.1 (not released yet)
 
+**Line of sight for bots, pets and mobs** (owner 2026-12-02)
+- The keep lord's door-based immunity (`ShieldedFromBots`) is gone, together with the special ignores in the bot brains. A bot, pet or mob now needs a server-side line of sight for a harmful spell or a ranged attack, against a player or anything else: a wall or a closed door refuses the shot. Player casts keep the client line-of-sight check, which already refuses a shot through a wall. The shared `CombatLineOfSight` is used by `BotLineOfSight`, `SpellHandler` (non-player casters) and `NpcAttackAction` (NPCs with no player to answer the client check).
+- A lord in the courtyard now takes damage normally once the attackers are in line, instead of staying at 100% behind an upper door that the bots cannot reach.
+
 **Battleground lords in the courtyard** (owner 2026-12-02)
 - The four central battleground lords and the guards on their floor (two at Caer Caledon, four at Dun Murdaigean, three at Thidranki Faste and four at Dun Abermenai) move from the upper floor to the courtyard: the lord at the keep centre, the guards on a 220-unit ring around him, all at courtyard floor height. These are `Mob` rows, not `KeepPosition`; frontier keeps and players are untouched.
 - `tools/claude-version/move_bg_keep_lord_and_guards.py` applies the change with a consistent SQLite backup and a `rollback` command; it refuses to run while CoreServer is up unless `--dry-run` is used, and checks that no other guard is within 100 units of the new spots. It also restores the unused `KeepPosition` rows changed by the first attempt.

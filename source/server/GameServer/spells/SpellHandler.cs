@@ -447,6 +447,16 @@ namespace DOL.GS.Spells
 			if (Target == null && RealmBuffDefaultsToCaster)
 				Target = Caster;
 
+			// Owner 2026-12-02: a bot, pet or mob must not cast through a wall or a closed door, at a
+			// player or at anything else. Players keep the client's line-of-sight check.
+			if (Spell.IsHarmful && Target != null && Target != Caster && Caster is not GamePlayer &&
+				DOL.GS.CombatLineOfSight.Blocks(Caster, Target))
+			{
+				if (!quiet)
+					MessageToCaster("You don't have a line of sight to your target.", eChatType.CT_SpellResisted);
+				return false;
+			}
+
 			// Initial LoS state.
 			if (playerCaster != null)
 			{
