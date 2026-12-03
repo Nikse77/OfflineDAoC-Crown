@@ -321,7 +321,8 @@ namespace DOL.GS
         /// <summary>Owner 2026-12-02: resting bots are drawn seated only by the patched
         /// client. ObjectUpdate (0xA1) carries the state in bit 0x80 of the health byte;
         /// GameLiving.IsSitting and all gameplay calculations stay untouched. The
-        /// server property defaults off and is enabled only for patched clients.</summary>
+        /// server property defaults to false; enable it only when every client has
+        /// the sit patch.</summary>
         public bool IsSittingForClient =>
             _clientSitting && ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL;
 
@@ -339,6 +340,10 @@ namespace DOL.GS
         public static bool DuelBlocksClientSit(GameLiving duellist, GameLiving leader) =>
             GameDuel.DuelPartnerOf(duellist) != null ||
             leader != null && GameDuel.DuelPartnerOf(leader) != null;
+
+        // Enter the seated pose only below this health/power level. A bot that is
+        // already seated keeps the pose until health and power are full again.
+        private const int BotClientSitEnterPercent = 90;
 
         private bool CanSitForClient()
         {
@@ -364,7 +369,15 @@ namespace DOL.GS
             // recovery state lingers while the party waits or regroups.
             bool missingHealthOrPower = Health < MaxHealth || (MaxMana > 0 && Mana < MaxMana);
 
-            if (!missingHealthOrPower)
+            // Entry needs a real deficit: below 90% health or power. Once seated,
+            // keep the pose until health and power are full again, so a bot
+            // between 90% and 100% does not stand and sit at every tick.
+            // Endurance stays excluded from both checks.
+            bool belowSitEntry = HealthPercent < BotClientSitEnterPercent ||
+                                 (MaxMana > 0 && ManaPercent < BotClientSitEnterPercent);
+            bool resourceAllowsSit = _clientSitting ? missingHealthOrPower : belowSitEntry;
+
+            if (!resourceAllowsSit)
                 return false;
 
             if (!IsAlive || InCombat || IsMoving || IsAttacking || IsCasting ||
@@ -433,7 +446,8 @@ namespace DOL.GS
             // previously seated client with a plain health byte.
             foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
             {
-                if (player.Client?.ClientState is not GameClient.eClientState.Playing)
+                if (player.Client?.ClientState is not GameClient.eClientState.Playing ||
+                    !player.CanDetect(this))
                     continue;
 
                 player.Out.SendObjectUpdate(this, false);
