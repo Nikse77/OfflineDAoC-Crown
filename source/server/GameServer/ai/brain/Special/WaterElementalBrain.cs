@@ -58,12 +58,12 @@ namespace DOL.AI.Brain
                 {
                     if (Util.Random(5) == 0)
                     {
-                        foreach (GamePlayer player in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                        foreach (GamePlayer player in Body.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         {
                             player.Out.SendSpellEffectAnimation(Body, Body, (ushort)2976, 0, false, 1);
                         }
                     }
-                    var playersInRange = Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE);
+                    var playersInRange = Body.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance);
                     foreach (GamePlayer player in playersInRange)
                     {
                         player.Out.SendSpellEffectAnimation(Body, Body, (ushort)2976, 0, false, 1);

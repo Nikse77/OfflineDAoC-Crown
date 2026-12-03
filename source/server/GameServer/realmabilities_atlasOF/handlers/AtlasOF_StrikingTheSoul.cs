@@ -25,7 +25,7 @@ namespace DOL.GS.RealmAbilities
 
 			if (player is not {IsAlive: true}) return;
 			ECSGameEffectFactory.Create(new(player, m_duration, m_value), static (in i) => new StrikingTheSoulECSEffect(i));
-			foreach (GamePlayer visPlayer in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer visPlayer in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				visPlayer.Out.SendSpellEffectAnimation(player, player, 7163, 0, false, 1);
 			DisableSkill(living);
 		} 

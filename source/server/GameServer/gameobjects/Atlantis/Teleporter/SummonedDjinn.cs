@@ -107,7 +107,7 @@ namespace DOL.GS
                 {
                     this.Model = VisibleModel;
 
-                    foreach (GamePlayer player in this.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in this.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         player.Out.SendModelChange(this, this.Model);
 
                     Say("Greetings, great one.");
@@ -125,7 +125,7 @@ namespace DOL.GS
                     Say("My time here is done.");
                     this.Model = InvisibleModel;
 
-                    foreach (GamePlayer player in this.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in this.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         player.Out.SendModelChange(this, this.Model);
 
                     m_timer.Start(5, 1000, true, DjinnEvent.Vanished);
@@ -219,7 +219,7 @@ namespace DOL.GS
                     {
                         // Send smoke animation to players in visibility range.
 
-                        foreach (GamePlayer player in m_owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                        foreach (GamePlayer player in m_owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                             player.Out.SendSpellEffectAnimation(m_owner, m_owner, SummonSpellEffect, 0, false, 0x01);
                     }
                 }

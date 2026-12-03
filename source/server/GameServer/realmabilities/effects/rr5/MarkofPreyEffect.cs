@@ -51,7 +51,7 @@ namespace DOL.GS.Effects
 
 			EffectCaster = Caster;
 			EffectOwner = CasterTarget;
-			foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				p.Out.SendSpellEffectAnimation(EffectCaster, EffectOwner, 7090, 0, false, 1);
 			}

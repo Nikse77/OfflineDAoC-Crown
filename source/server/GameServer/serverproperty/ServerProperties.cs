@@ -643,6 +643,9 @@ namespace DOL.GS.ServerProperties
 		[ServerProperty("world", "world_player_update_interval", "How often (milliseconds) will players be checked for updates.", (uint) 1000)]
 		public static uint WORLD_PLAYER_UPDATE_INTERVAL;
 
+		[ServerProperty("world", "client_visibility_distance", "Distance within which objects are sent to clients. Gameplay ranges keep using WorldMgr.VISIBILITY_DISTANCE (6000).", 6000)]
+		public static int CLIENT_VISIBILITY_DISTANCE;
+
 		[ServerProperty("world", "weather_check_interval", "How often (milliseconds) will weather be checked for a chance to start a storm.", 5 * 60 * 1000)]
 		public static int WEATHER_CHECK_INTERVAL;
 

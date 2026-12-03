@@ -1014,7 +1014,7 @@ namespace DOL.GS
             
             SendReply(player, "Thanks for your donation. The color has come out beautifully, wear it with pride.");
 
-            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 visplayer.Out.SendSpellCastAnimation(this, spell, 30);
             }
@@ -1104,7 +1104,7 @@ namespace DOL.GS
             player.TempProperties.RemoveProperty(TempColorId);
             
             SendReply(player, "Thanks for your donation. May the " + item.Name + " lead you to a bright future.");
-            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 visplayer.Out.SendSpellCastAnimation(this, spell, 30);
             }
@@ -1115,7 +1115,7 @@ namespace DOL.GS
         {
             m_timer.Dequeue();
             GamePlayer player = (GamePlayer)castplayer.Dequeue();
-            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer visplayer in this.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 visplayer.Out.SendSpellEffectAnimation(this, player, spell, 0, false, 1);
             }

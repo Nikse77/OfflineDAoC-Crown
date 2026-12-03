@@ -546,7 +546,7 @@ namespace DOL.GS.PacketHandler.Client.v168
                 GSUDPPacketOut outPak1112 = null;
                 GSUDPPacketOut outPak190 = null;
 
-                foreach (GamePlayer otherPlayer in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer otherPlayer in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (otherPlayer == player)
                         continue;
@@ -689,7 +689,7 @@ namespace DOL.GS.PacketHandler.Client.v168
                 outpak1124.WriteByte(player.ManaPercent);
                 outpak1124.WriteByte(player.EndurancePercent);
 
-                foreach (GamePlayer otherPlayer in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer otherPlayer in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (otherPlayer == player)
                         continue;

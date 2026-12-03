@@ -99,7 +99,7 @@ namespace DOL.GS.Commands
 				messageToOthers = LanguageMgr.GetTranslation(client.Account.Language, string.Format("HorseEmote.{0}.NoTargetToOthers", emoteType), sourcePlayer.Name, sourcePlayer.GetPronoun(1, false));
 			}
 
-			foreach (GamePlayer player in sourcePlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in sourcePlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendEmoteAnimation(sourcePlayer, emoteID);
 
 			SendEmoteMessages(sourcePlayer, targetObject as GamePlayer, messageToSource, messageToTarget, messageToOthers);

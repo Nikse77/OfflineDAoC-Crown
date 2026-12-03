@@ -67,7 +67,7 @@ namespace DOL.GS.RealmAbilities
 
 			target.Stealth(false);
 
-			foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				p.Out.SendSpellEffectAnimation(caster, target, 1145, 0, false, 1);
 				p.Out.SendCombatAnimation(caster, target, 0, 0, 0, 0, 0x14, target.HealthPercent);

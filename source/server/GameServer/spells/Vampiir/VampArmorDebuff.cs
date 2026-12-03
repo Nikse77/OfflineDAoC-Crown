@@ -51,7 +51,7 @@ namespace DOL.GS.Spells
 			m_slot = slots[slot];
 			string msg = GlobalConstants.SlotToName((int)m_slot);
 			MessageToCaster("You debuff " + effect.Owner.Name + "'s " + msg+"", eChatType.CT_Spell);
-			foreach (GamePlayer visPlayer in player.GetPlayersInRadius((ushort)WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer visPlayer in player.GetPlayersInRadius((ushort)WorldMgr.ClientVisibilityDistance))
 				visPlayer.Out.SendSpellEffectAnimation(player, player, (ushort)(13180+slot), 0, false, 0x01);
 
 			item = player.Inventory.GetItem((eInventorySlot)m_slot);

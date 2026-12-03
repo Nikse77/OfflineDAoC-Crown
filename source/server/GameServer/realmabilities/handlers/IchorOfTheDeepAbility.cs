@@ -296,7 +296,7 @@ namespace DOL.GS.RealmAbilities
 			}
 			else
 				// Send resist animation if they cannot be rooted
-				foreach (GamePlayer player in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer player in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					player.Out.SendSpellEffectAnimation(caster, target, 7029, 0, false, 0);
 
 		}

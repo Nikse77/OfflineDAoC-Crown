@@ -49,7 +49,7 @@ namespace DOL.GS.Effects
             if (target is GamePlayer)
             {
                 EffectOwner = target as GamePlayer;
-                foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     p.Out.SendSpellEffectAnimation(EffectOwner, EffectOwner, 7086, 0, false, 1);
                 }

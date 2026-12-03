@@ -32,7 +32,7 @@ namespace DOL.GS.Effects
         public override void Start(GameLiving target)
         {
             base.Start(target);
-            foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 p.Out.SendSpellEffectAnimation(target, target, 7036, 0, false, 1);
             }

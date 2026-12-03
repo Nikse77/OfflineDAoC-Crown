@@ -22,7 +22,7 @@ namespace DOL.GS.Effects
 			owner = target as GamePlayer;
 			if (owner == null) return;
 
-			foreach (GamePlayer p in owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer p in owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				p.Out.SendSpellEffectAnimation(owner, owner, Icon, 0, false, 1);
 
 			m_debuffs = new Dictionary<eProperty, int>(1+eProperty.Stat_Last-eProperty.Stat_First);

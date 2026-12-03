@@ -1341,7 +1341,7 @@ namespace DOL.GS
                         case eRealm.Hibernia: bindEmote = eEmote.BindHib; break;
                     }
 
-                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (player == null)
                             return;
@@ -1960,7 +1960,7 @@ namespace DOL.GS
             Sit(true);
             Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.Pray.Begin"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
 
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player == null)
                     continue;
@@ -2004,7 +2004,7 @@ namespace DOL.GS
                 {
                     Out.SendUpdatePlayer();
 
-                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (player != this)
                         {
@@ -2052,7 +2052,7 @@ namespace DOL.GS
                         if (Group != null)
                             Out.SendGroupWindowUpdate();
 
-                        foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                        foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         {
                             if (player != this)
                             {
@@ -2099,7 +2099,7 @@ namespace DOL.GS
                     {
                         Notify(GamePlayerEvent.ModelChanged, this);
 
-                        foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                        foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         {
                             if (player == null) continue;
                             player.Out.SendModelChange(this, Model);
@@ -2606,7 +2606,7 @@ namespace DOL.GS
             TakeDamage(null, eDamageType.Falling, (int)damage, 0);
 
             //Update the player's health to all other players around
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 Out.SendCombatAnimation(null, Client.Player, 0, 0, 0, 0, 0, HealthPercent);
 
             return damage;
@@ -3726,7 +3726,7 @@ namespace DOL.GS
                     Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.GainRealmPoints.ReachedRank", (RealmLevel / 10) + 1), eChatType.CT_ScreenCenter, eChatLoc.CL_SystemWindow);
                     Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.GainRealmPoints.NewRealmTitle", RealmRankTitle(Client.Account.Language)), eChatType.CT_System, eChatLoc.CL_SystemWindow);
                     Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.GainRealmPoints.GainBonus", RealmLevel / 10), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                    foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         plr.Out.SendLivingDataUpdate(this, true);
                     Notify(GamePlayerEvent.RRLevelUp, this);
                 }
@@ -4813,14 +4813,14 @@ namespace DOL.GS
             // update color on levelup
             if (ObjectState == eObjectState.Active)
             {
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (player == null) continue;
                     player.Out.SendEmoteAnimation(this, eEmote.LvlUp);
                 }
 
                 // Quests that open (or close) at the new level show their marker now, not after a log out.
-                foreach (GameNPC npc in GetNPCsInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GameNPC npc in GetNPCsInRadius(WorldMgr.ClientVisibilityDistance))
                     npc?.RefreshQuestIndicator(this);
             }
 
@@ -4871,7 +4871,7 @@ namespace DOL.GS
             Out.SendLevelUpSound(); // level animation
             if (ObjectState == eObjectState.Active)
             {
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (player == null) continue;
                     player.Out.SendEmoteAnimation(this, eEmote.LvlUp);
@@ -5946,7 +5946,7 @@ namespace DOL.GS
                 // clear target object so no more actions can used on this target, spells, styles, attacks...
                 TargetObject = null;
 
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (player == null) continue;
                     player.Out.SendPlayerDied(this, killer);
@@ -6658,7 +6658,7 @@ namespace DOL.GS
 
                             Out.SendTimerWindow("Summoning Mount", 5);
 
-                            foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                            foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                             {
                                 if (plr == null)
                                     continue;
@@ -7727,7 +7727,7 @@ namespace DOL.GS
             if (GameServer.ServerRules.ReasonForDisallowMounting(this) != string.Empty && !forced)
                 return false;
 
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player == null) continue;
                 player.Out.SendRiding(this, steed, false);
@@ -7771,7 +7771,7 @@ namespace DOL.GS
             if (!Steed.RiderDismount(forced, this) && !forced)
                 return false;
 
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player == null) continue;
                 player.Out.SendRiding(this, steed, true);
@@ -7801,7 +7801,7 @@ namespace DOL.GS
             GameNPC steed = Steed;
             steed.RiderDismount(true, this);
             steed.RiderMount(this, true, slot);
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player == null) continue;
                 player.Out.SendRiding(this, steed, false);
@@ -7830,7 +7830,7 @@ namespace DOL.GS
             m_invulnerabilityTick = 0;
             craftComponent = new CraftComponent(this);
 
-            foreach (GamePlayer playerInRadius in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 // Prevents players from seeing stealthed GMs during their loading time.
                 if (playerInRadius != this && playerInRadius.CanDetect(this))
@@ -8097,7 +8097,7 @@ namespace DOL.GS
                 {
                     Out.SendUpdatePlayer();
 
-                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (player != this)
                         {
@@ -8580,7 +8580,7 @@ namespace DOL.GS
             {
                 TakeDamage(null, eDamageType.Natural, (int)(MaxHealth * 0.34), 0);
 
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     player.Out.SendCombatAnimation(null, this, 0x0000, 0x0000, 0x00, 0x00, 0x14, HealthPercent);
             }
 
@@ -8929,7 +8929,7 @@ namespace DOL.GS
 
         public void UpdateEquipmentAppearance()
         {
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player != this)
                     player.Out.SendLivingEquipmentUpdate(this);
@@ -10937,7 +10937,7 @@ namespace DOL.GS
                 bool needUpdate = m_isWireframe != value;
                 m_isWireframe = value;
                 if (needUpdate && ObjectState == eObjectState.Active)
-                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (player == null) continue;
                         player.Out.SendPlayerModelTypeChange(this, (byte)(value ? 1 : 0));
@@ -12439,7 +12439,7 @@ namespace DOL.GS
         {
             if (ObjectState == eObjectState.Active)
             {
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (player == null) continue;
                     if (player != this)
@@ -12774,7 +12774,7 @@ namespace DOL.GS
                     StopWhistleTimers();
                 m_isOnHorse = value;
                 Out.SendControlledHorse(this, value); // fix very rare bug when this player not in GetPlayersInRadius;
-                foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer plr in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (plr == null) continue;
                     if (plr == this)
@@ -12992,7 +12992,7 @@ namespace DOL.GS
 
                 if (value != null)
                 {
-                    foreach (GamePlayer playerToUpdate in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer playerToUpdate in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (playerToUpdate == null) continue;
 
@@ -13004,7 +13004,7 @@ namespace DOL.GS
                 }
                 else
                 {
-                    foreach (GamePlayer playerToUpdate in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer playerToUpdate in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         if (playerToUpdate == null) continue;
 

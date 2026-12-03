@@ -212,7 +212,7 @@ namespace DOL.GS
                     }
                 }
 
-                IEnumerable visiblePlayers = defender.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE);
+                IEnumerable visiblePlayers = defender.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance);
 
                 if (visiblePlayers == null)
                     return;

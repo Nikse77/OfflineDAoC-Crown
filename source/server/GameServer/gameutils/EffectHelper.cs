@@ -31,7 +31,7 @@ namespace DOL.GS
             else
                 target = e.Owner;
 
-            foreach (GamePlayer player in e.Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in e.Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 player.Out.SendSpellEffectAnimation(spellHandler.Caster, target, spell.ClientEffect, 0, false, 1);
         }
 
@@ -306,7 +306,7 @@ namespace DOL.GS
             if (e is null)
                 return;
 
-            foreach (GamePlayer player in e.Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in e.Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 player.Out.SendSpellEffectAnimation(e.SpellHandler.Caster, e.Owner, e.SpellHandler.Spell.ClientEffect, 0, false, 0);
         }
 

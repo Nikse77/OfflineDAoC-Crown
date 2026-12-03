@@ -121,7 +121,7 @@ namespace DOL.GS
 
                 charmNpc.TempProperties.SetProperty(GameNPC.CHARMED_TICK_PROP, charmNpc.CurrentRegion.Time);
 
-                foreach (GamePlayer playerInRadius in charmNpc.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer playerInRadius in charmNpc.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (charmNpc.IsAlive && !syntheticAutonomousPet)
                     {

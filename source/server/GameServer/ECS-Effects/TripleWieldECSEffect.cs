@@ -16,7 +16,7 @@ namespace DOL.GS
 
         public override void OnStartEffect()
         {
-            foreach (GamePlayer playerInRadius in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 playerInRadius.Out.SendSpellEffectAnimation(Owner, Owner, 7102, 0, false, 1);
                 playerInRadius.Out.SendSpellCastAnimation(Owner, Icon, 0);
@@ -66,7 +66,7 @@ namespace DOL.GS
             target.OnAttackedByEnemy(ad);
             attacker.DealDamage(ad);
 
-            foreach (GamePlayer playerInRadius in ad.Attacker.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in ad.Attacker.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 playerInRadius.Out.SendCombatAnimation(null, target, 0, 0, 0, 0, 0x0A, target.HealthPercent);
         }
     }

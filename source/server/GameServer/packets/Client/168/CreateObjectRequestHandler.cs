@@ -22,7 +22,7 @@ namespace DOL.GS.PacketHandler.Client.v168
 
             GameObject obj = region.GetObject(id);
 
-            if (obj == null || !client.Player.IsWithinRadius(obj, WorldMgr.VISIBILITY_DISTANCE))
+            if (obj == null || !client.Player.IsWithinRadius(obj, WorldMgr.ClientVisibilityDistance))
                 return;
 
             ClientService.CreateObjectForPlayer(client.Player, obj);

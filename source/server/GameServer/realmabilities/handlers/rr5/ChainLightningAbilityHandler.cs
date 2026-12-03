@@ -82,7 +82,7 @@ namespace DOL.GS.RealmAbilities
             (caster as GamePlayer)?.Out.SendMessage($"You hit {target.Name} for {damage}({resist}) points of damage!", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
             target.Stealth(false);
 
-            foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 p.Out.SendSpellEffectAnimation(caster, target, 3505, 0, false, 1);
                 p.Out.SendCombatAnimation(caster, target, 0, 0, 0, 0, 0x14, target.HealthPercent);

@@ -117,7 +117,7 @@ namespace DOL.AI.Brain
 				{
 					if (Util.Random(4) == 0)
 					{
-						foreach (GamePlayer player in Glob.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+						foreach (GamePlayer player in Glob.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 						{
 							player.Out.SendSpellEffectAnimation(Glob, Glob, (ushort)6053, 0, false, 1);
 						}

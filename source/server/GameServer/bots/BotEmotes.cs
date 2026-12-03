@@ -73,7 +73,7 @@ namespace DOL.GS
             if (bot == null || caster == null || caster == bot) return;
             Schedule(bot, 2_500, () =>
             {
-                if (!caster.IsAlive || !bot.IsWithinRadius(caster, WorldMgr.VISIBILITY_DISTANCE)) return;
+                if (!caster.IsAlive || !bot.IsWithinRadius(caster, WorldMgr.ClientVisibilityDistance)) return;
                 Act(bot, Random.Shared.Next(2) == 0 ? eEmote.Bow : eEmote.Salute, caster);
             });
         }

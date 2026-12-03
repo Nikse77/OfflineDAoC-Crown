@@ -204,7 +204,7 @@ namespace DOL.GS.RealmAbilities
 		/// <param name="success"></param>
 		public virtual void SendCasterSpellEffectAndCastMessage(GameLiving caster, ushort spellEffect, bool success)
 		{
-			foreach (GamePlayer player in caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendSpellEffectAnimation(caster, caster, spellEffect, 0, false, success ? (byte)1 : (byte)0);
 
@@ -224,7 +224,7 @@ namespace DOL.GS.RealmAbilities
 		
 		public virtual void SendCasterSpellEffect(GameLiving caster, ushort spellEffect, bool success)
 		{
-			foreach (GamePlayer player in caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendSpellEffectAnimation(caster, caster, spellEffect, 0, false, success ? (byte)1 : (byte)0);
 			}

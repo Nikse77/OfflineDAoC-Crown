@@ -72,7 +72,7 @@ namespace DOL.GS.RealmAbilities
 				player.Out.SendMessage("You cancel your Spell!", eChatType.CT_SpellResisted, eChatLoc.CL_SystemWindow);
 			}
 
-			foreach (GamePlayer p in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer p in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				p.Out.SendSpellCastAnimation(living, Icon, 20);
 
 			player.RealmAbilityCastTimer = new ECSGameTimer(player);
@@ -172,7 +172,7 @@ namespace DOL.GS.RealmAbilities
 			(owner as GamePlayer)?.Out.SendMessage($"You hit {target.Name} for {damage}({resist}) points of damage!", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
 			target.Stealth(false);
 
-			foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				p.Out.SendSpellEffectAnimation(owner, target, 7026, 0, false, 1);
 				p.Out.SendCombatAnimation(owner, target, 0, 0, 0, 0, 0x14, target.HealthPercent);

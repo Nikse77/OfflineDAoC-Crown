@@ -38,7 +38,7 @@ namespace DOL.GS.Effects
 				return;
 			
 			m_startTick = living.CurrentRegion.Time;
-			foreach (GamePlayer t_player in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer t_player in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				t_player.Out.SendSpellEffectAnimation(living, living, 7035, 0, false, 1);
 			}

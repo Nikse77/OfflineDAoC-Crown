@@ -43,7 +43,7 @@ namespace DOL.GS.Effects
             if (target is GamePlayer)
             {
                 EffectOwner = target as GamePlayer;
-                foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     p.Out.SendSpellEffectAnimation(EffectOwner, EffectOwner, BloodDrinkingAbility.EFFECT, 0, false, 1);
                 }
@@ -114,7 +114,7 @@ namespace DOL.GS.Effects
                 {
                     //TODO correct messages
                     MessageToLiving(living, string.Format("Blooddrinking ability is healing you for {0} health points!", healAbsorbed), eChatType.CT_Spell);
-                    foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer p in EffectOwner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     {
                         //heal effect
                         p.Out.SendSpellEffectAnimation(EffectOwner, EffectOwner, 3011, 0, false, 1);

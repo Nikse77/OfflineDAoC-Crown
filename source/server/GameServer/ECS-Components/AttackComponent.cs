@@ -819,7 +819,7 @@ namespace DOL.GS
                     // If `weaponAction.ActiveWeaponSlot` isn't `eActiveWeaponSlot.Distance`, the instance is outdated.
                     if (weaponAction == null || weaponAction.ActiveWeaponSlot is not eActiveWeaponSlot.Distance || weaponAction.HasAmmoReachedTarget)
                     {
-                        foreach (GamePlayer player in owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                        foreach (GamePlayer player in owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                             player.Out.SendInterruptAnimation(owner);
                     }
                 }

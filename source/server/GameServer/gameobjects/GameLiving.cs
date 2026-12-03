@@ -3012,7 +3012,7 @@ namespace DOL.GS
 				base.Level = value;
 				if (ObjectState == eObjectState.Active)
 				{
-					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					{
 						if (player == null)
 							continue;
@@ -3310,7 +3310,7 @@ namespace DOL.GS
 		/// <param name="emote">the emote animation to show</param>
 		public virtual void Emote(eEmote emote)
 		{
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendEmoteAnimation(this, emote);
 			}
@@ -3750,7 +3750,7 @@ namespace DOL.GS
 			if (ObjectState != eObjectState.Active)
 				return;
 			
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				if (player == null)
 					continue;

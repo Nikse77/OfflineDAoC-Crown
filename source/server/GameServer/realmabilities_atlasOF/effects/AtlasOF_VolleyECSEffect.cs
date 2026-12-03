@@ -104,7 +104,7 @@ namespace DOL.GS.Effects
 
             int model = OwnerPlayer.ActiveWeapon == null ? 0 : OwnerPlayer.ActiveWeapon.Model;
 
-            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 playerInRadius.Out.SendCombatAnimation(OwnerPlayer, null, (ushort) model, 0x00, playerInRadius.Out.BowPrepare, 0x1E, 0x00, 0x00);
         }
 
@@ -238,7 +238,7 @@ namespace DOL.GS.Effects
             tiredTimer.Stop();
             OwnerPlayer.TempProperties.RemoveProperty("volley_tiredTimer");
 
-            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 int model = OwnerPlayer.ActiveWeapon == null ? 0 : OwnerPlayer.ActiveWeapon.Model;
                 playerInRadius.Out.SendCombatAnimation(OwnerPlayer, null, (ushort) model, 0x00, playerInRadius.Out.BowShoot, 0, 0x00, 0x00);
@@ -373,7 +373,7 @@ namespace DOL.GS.Effects
 
             End();
 
-            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer playerInRadius in OwnerPlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 playerInRadius.Out.SendInterruptAnimation(OwnerPlayer);
         }
     }
@@ -412,7 +412,7 @@ namespace DOL.GS.Effects
         {
             if (IsAlive)
             {
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     if (player != null)
                         player.Out.SendSpellEffectAnimation(this, this, 7454, 0, false, 0x01);

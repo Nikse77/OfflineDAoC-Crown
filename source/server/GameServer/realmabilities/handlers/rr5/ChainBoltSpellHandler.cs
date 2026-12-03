@@ -50,7 +50,7 @@ namespace DOL.GS.Spells
             int ticksToTarget = _currentSource.GetDistanceTo(target) * 1000 / 850; // 850 units per second.
             int delay = 1 + ticksToTarget / 100;
 
-            foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 player.Out.SendSpellEffectAnimation(_currentSource, target, m_spell.ClientEffect, (ushort) delay, false, 1);
 
             new BoltOnTargetTimer(target, this, ticksToTarget);

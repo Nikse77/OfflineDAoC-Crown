@@ -322,7 +322,7 @@ namespace DOL.GS.PacketHandler.Client.v168
 						ChatUtil.SendSystemMessage(client, "Scripts.Player.Housing.GardenItemPlacedName", orgitem.Name);
 
 						// update all nearby players
-						foreach (GamePlayer player in WorldMgr.GetPlayersCloseToSpot(house.RegionID, house, WorldMgr.VISIBILITY_DISTANCE))
+						foreach (GamePlayer player in WorldMgr.GetPlayersCloseToSpot(house.RegionID, house, WorldMgr.ClientVisibilityDistance))
 						{
 							player.Out.SendGarden(house);
 						}

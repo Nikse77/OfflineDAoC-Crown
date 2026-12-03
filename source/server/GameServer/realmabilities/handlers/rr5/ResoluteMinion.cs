@@ -24,7 +24,7 @@ namespace DOL.GS.RealmAbilities
 			if (player.ControlledBrain.Body == null) return;
 			player.ControlledBrain.Body.AddAbility(SkillBase.GetAbility(Abilities.CCImmunity));
 			new ResoluteMinionEffect().Start(player.ControlledBrain.Body);
-			foreach (GamePlayer visPlayer in player.GetPlayersInRadius((ushort)WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer visPlayer in player.GetPlayersInRadius((ushort)WorldMgr.ClientVisibilityDistance))
 				visPlayer.Out.SendSpellEffectAnimation(player, player.ControlledBrain.Body, 7047, 0, false, 0x01);
 			DisableSkill(living);
         }

@@ -119,7 +119,7 @@ namespace DOL.GS
 			}
 
 
-			foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendCombatAnimation(this, target, 0x0000, 0x0000, 0x00, 0x00, 0x14, target.HealthPercent);
 		}
 

@@ -152,7 +152,7 @@ namespace DOL.GS.Keeps
         /// </summary>
         public virtual void BroadcastDoorStatus()
         {
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 ClientService.UpdateObjectForPlayer(player, this);
                 player.Out.SendDoorState(CurrentRegion, this);

@@ -630,7 +630,7 @@ namespace DOL.GS
 			Notify(GameObjectEvent.RemoveFromWorld, this);
 			ObjectState = eObjectState.Inactive;
 
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendObjectRemove(this);
 
 			if (CurrentZone != null)

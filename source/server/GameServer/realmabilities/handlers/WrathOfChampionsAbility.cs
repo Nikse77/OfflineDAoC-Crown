@@ -64,7 +64,7 @@ namespace DOL.GS.RealmAbilities
 
 				mob.TakeDamage(caster, eDamageType.Spirit, dmgValue, 0);
 				caster.Out.SendMessage("You hit the " + mob.Name + " for " + dmgValue + " damage.", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
-				foreach (GamePlayer player2 in caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer player2 in caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				{
 					player2.Out.SendSpellCastAnimation(caster, 4468, 0);
 					player2.Out.SendSpellEffectAnimation(caster, mob, 4468, 0, false, 1);
@@ -94,7 +94,7 @@ namespace DOL.GS.RealmAbilities
 				caster.Out.SendMessage("You hit " + t_player.Name + " for " + dmgValue + " damage.", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
 				t_player.Out.SendMessage(caster.Name + " hits you for " + dmgValue + " damage.", eChatType.CT_YouWereHit, eChatLoc.CL_SystemWindow);
 
-				foreach (GamePlayer n_player in t_player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer n_player in t_player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				{
 					n_player.Out.SendSpellCastAnimation(caster, 4468, 0);
 					n_player.Out.SendSpellEffectAnimation(caster, t_player, 4468, 0, false, 1);

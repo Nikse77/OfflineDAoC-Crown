@@ -62,6 +62,28 @@ namespace DOL.GS
 		/// Is the square distance a player can see
 		/// </summary>
 		public const int VISIBILITY_SQUARE_DISTANCE = 36000000;
+		/// <summary>
+		/// Maximum distance within which objects may be sent to clients.
+		/// </summary>
+		public const int MAX_CLIENT_VISIBILITY_DISTANCE = 24000;
+
+		/// <summary>
+		/// Distance within which objects are sent to clients, clamped to
+		/// [<see cref="VISIBILITY_DISTANCE"/>, <see cref="MAX_CLIENT_VISIBILITY_DISTANCE"/>].
+		/// Gameplay ranges keep using <see cref="VISIBILITY_DISTANCE"/>.
+		/// </summary>
+		public static int ClientVisibilityDistance
+		{
+			get
+			{
+				int distance = ServerProperties.Properties.CLIENT_VISIBILITY_DISTANCE;
+				if (distance < VISIBILITY_DISTANCE)
+					return VISIBILITY_DISTANCE;
+				if (distance > MAX_CLIENT_VISIBILITY_DISTANCE)
+					return MAX_CLIENT_VISIBILITY_DISTANCE;
+				return distance;
+			}
+		}
 
 		/// <summary>
 		/// This will store available teleport destinations as read from the 'teleport' table.  These are

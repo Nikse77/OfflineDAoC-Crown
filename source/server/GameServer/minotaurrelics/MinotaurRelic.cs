@@ -274,7 +274,7 @@ namespace DOL.GS
 			player.MinotaurRelic = this;
 			Owner = player;
 
-			foreach (GamePlayer pl in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer pl in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				pl.Out.SendMinotaurRelicWindow(player, Effect, true);
 
 			player.Out.SendMinotaurRelicBarUpdate(player, (int)XP);
@@ -432,7 +432,7 @@ namespace DOL.GS
 				timer.Dispose();
 				timer = null;
 			}
-			foreach (GamePlayer pl in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer pl in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				pl.Out.SendMinotaurRelicWindow(player, 0, false);
 
 			AddToWorld();

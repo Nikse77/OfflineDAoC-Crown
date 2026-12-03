@@ -475,7 +475,7 @@ namespace DOL.GS
             // BOT_CLIENT_SIT_VISUAL is enabled; a plain health byte is a standing
             // update, so disabling the property also clears a seated client. No
             // NPC remove/create is needed.
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player.Client?.ClientState is not GameClient.eClientState.Playing ||
                     !player.CanDetect(this))
@@ -999,9 +999,9 @@ namespace DOL.GS
             if (_stableRouteMount?.ObjectState is not eObjectState.Active)
                 return;
 
-            GamePlayer[] viewers = GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE)
+            GamePlayer[] viewers = GetPlayersInRadius(WorldMgr.ClientVisibilityDistance)
                 .Where(player => player?.Client?.ClientState is GameClient.eClientState.Playing &&
-                                 player.IsWithinRadius(_stableRouteMount, WorldMgr.VISIBILITY_DISTANCE))
+                                 player.IsWithinRadius(_stableRouteMount, WorldMgr.ClientVisibilityDistance))
                 .ToArray();
             HashSet<GamePlayer> present = viewers.ToHashSet();
             foreach (GamePlayer departed in _stableRideViewers.Keys.Where(player => !present.Contains(player)))
@@ -1020,8 +1020,8 @@ namespace DOL.GS
         {
             GameTaxi mount = StableRouteMountForClient;
             if (player?.Client?.ClientState is not GameClient.eClientState.Playing ||
-                mount == null || !IsWithinRadius(player, WorldMgr.VISIBILITY_DISTANCE) ||
-                !player.IsWithinRadius(mount, WorldMgr.VISIBILITY_DISTANCE) ||
+                mount == null || !IsWithinRadius(player, WorldMgr.ClientVisibilityDistance) ||
+                !player.IsWithinRadius(mount, WorldMgr.ClientVisibilityDistance) ||
                 !IsVisibleTo(player) || !mount.IsVisibleTo(player) ||
                 !player.CanDetect(this) || !player.CanDetect(mount))
                 return;
@@ -1046,7 +1046,7 @@ namespace DOL.GS
         {
             if (_stableRouteMount != null)
             {
-                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     player.Out.SendRiding(this, _stableRouteMount, true);
                 if (_stableRouteMount.ObjectState is eObjectState.Active)
                     _stableRouteMount.RemoveFromWorld();
@@ -2315,7 +2315,7 @@ namespace DOL.GS
                 Flags |= eFlags.STEALTH;
                 OnMaxSpeedChange();
                 // Vanish from enemy players who cannot detect it (GamePlayer.CanDetect), as a stealthing player does.
-                foreach (GamePlayer viewer in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer viewer in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     if (!viewer.CanDetect(this))
                         viewer.Out.SendObjectRemove(this);
                 return;

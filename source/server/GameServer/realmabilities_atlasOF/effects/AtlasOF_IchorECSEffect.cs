@@ -30,7 +30,7 @@ namespace DOL.GS.Effects
             Owner.OnMaxSpeedChange();
 
             // Send root animation and spell message
-            foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 player.Out.SendSpellEffectAnimation(Owner, Owner, 7029, 0, false, 1);
 

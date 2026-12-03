@@ -86,7 +86,7 @@ namespace DOL.GS.Spells
                     effect2.Cancel(true);
                     return;
                 }
-                foreach (GamePlayer ply in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer ply in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 {
                     SendEffectAnimation(player, 0, false, 1);
                 }

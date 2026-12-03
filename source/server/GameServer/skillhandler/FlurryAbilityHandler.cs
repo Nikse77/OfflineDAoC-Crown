@@ -156,7 +156,7 @@ namespace DOL.GS.SkillHandler
                 mez.Cancel(false);
 			*/
 			//sending spell effect
-			foreach (GamePlayer effPlayer in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer effPlayer in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				effPlayer.Out.SendSpellEffectAnimation(player, target, 7103, 0, false, 0x01);
 
             player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client.Account.Language, "Skill.Ability.Flurry.YouHit", target.GetName(0, false), damage), eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);

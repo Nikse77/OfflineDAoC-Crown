@@ -72,7 +72,7 @@ namespace DOL.GS.Spells
             GameEventMgr.RemoveHandler(m_caster, GamePlayerEvent.Moving, new DOLEventHandler(EventAction));
             GameEventMgr.RemoveHandler(m_caster, GamePlayerEvent.Dying, new DOLEventHandler(EventAction));
             GameEventMgr.RemoveHandler(m_caster, GamePlayerEvent.AttackedByEnemy, new DOLEventHandler(EventAction));
-            foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 player.Out.SendInterruptAnimation(m_caster);
             }

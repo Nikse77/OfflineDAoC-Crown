@@ -49,7 +49,7 @@ namespace DOL.GS.RealmAbilities
 
 			foreach (GamePlayer gp in m_group.GetPlayersInTheGroup())
 			{
-				foreach (GamePlayer p in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer p in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				{
 					if(!p.IsAlive) continue;
 					p.Out.SendSpellEffectAnimation(living, gp, 7036, 0, false, 1);
@@ -144,7 +144,7 @@ namespace DOL.GS.RealmAbilities
             {
                 healamount = dmgamount - PoolValue;
             }
-            foreach (GamePlayer t_player in npc.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer t_player in npc.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (!t_player.IsAlive) continue;
                 t_player.Out.SendSpellEffectAnimation(m_owner, npc, 8051, 0, false, 1);
@@ -196,7 +196,7 @@ namespace DOL.GS.RealmAbilities
 			{
 				healamount = dmgamount - PoolValue;
 			}
-			foreach (GamePlayer t_player in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer t_player in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				if(!t_player.IsAlive) continue;
 				t_player.Out.SendSpellEffectAnimation(m_owner, player, 8051, 0, false, 1);

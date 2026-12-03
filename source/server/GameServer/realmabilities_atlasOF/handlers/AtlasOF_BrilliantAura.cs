@@ -48,7 +48,7 @@ public class AtlasOF_BrilliantAura : TimedRealmAbility, ISpellCastingAbilityHand
         foreach (GamePlayer target in targets)
         {
             ECSGameEffectFactory.Create(new(target, 30000, 1, m_handler), static (in i) => new StatBuffECSEffect(i));
-            foreach (GamePlayer pl in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer pl in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 pl.Out.SendSpellEffectAnimation(target,target,4317,20000,false,1);
                 pl.Out.SendSpellEffectAnimation(target,target,5208,20000,false,1);

@@ -410,7 +410,7 @@ namespace DOL.GS.Housing
 			}
 
 			// remove the house for all nearby players
-			foreach (GamePlayer player in WorldMgr.GetPlayersCloseToSpot(house, WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in WorldMgr.GetPlayersCloseToSpot(house, WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendRemoveHouse(house);
 				player.Out.SendGarden(house);

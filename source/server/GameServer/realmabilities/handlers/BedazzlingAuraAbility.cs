@@ -67,7 +67,7 @@ namespace DOL.GS.RealmAbilities
 				if (!target.IsAlive) continue;
 				if (target.CharacterClass.Name=="Vampiir" && SpellHandler.FindEffectOnTarget(target, "VampiirMagicResistance") != null ) continue;
 				success = !target.TempProperties.GetProperty<bool>(BofBaSb);
-				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					visPlayer.Out.SendSpellEffectAnimation(player, target, 7030, 0, false, CastSuccess(success));
 				if (success)
 					if (target != null)

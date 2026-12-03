@@ -335,7 +335,7 @@ namespace DOL.GS
             {
                 ushort effectID = (ushort) Util.Random(5811, 5815);
 
-                foreach (GamePlayer ppl in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                foreach (GamePlayer ppl in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                     ppl.Out.SendSpellEffectAnimation(this, this, effectID, 0, false, 0x01);
 
                 return RELIC_EFFECT_INTERVAL;
@@ -455,7 +455,7 @@ namespace DOL.GS
 
             ushort effectID = (ushort) Util.Random(5811, 5815);
 
-            foreach (GamePlayer player in CurrentCarrier.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in CurrentCarrier.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 OutputOf(player).SendSpellEffectAnimation(CurrentCarrier, CurrentCarrier, effectID, 0, false, 0x01);
 
             return RELIC_EFFECT_INTERVAL;

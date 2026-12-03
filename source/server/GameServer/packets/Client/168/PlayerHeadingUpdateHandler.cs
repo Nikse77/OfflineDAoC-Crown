@@ -47,7 +47,7 @@ namespace DOL.GS.PacketHandler.Client.v168
             GSUDPPacketOut outPak1124 = null;
             GSUDPPacketOut outPak190 = null;
 
-            foreach (GamePlayer otherPlayer in client.Player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer otherPlayer in client.Player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (otherPlayer == player || !otherPlayer.CanDetect(player))
                     continue;

@@ -156,7 +156,7 @@ namespace DOL.GS
 
             int sent = 0;
 
-            foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 player.Out.SendSpellEffectAnimation(SpellHandler.Caster, Owner, clientEffect, 0, false, 1);
                 sent++;

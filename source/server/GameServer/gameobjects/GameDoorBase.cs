@@ -72,7 +72,7 @@ namespace DOL.GS
 
                     _ = PathfindingProvider.Instance.UpdateDoorFlags(this);
 
-                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         player.Out.SendDoorState(CurrentRegion, this);
                 }
             }

@@ -1351,7 +1351,7 @@ namespace DOL.GS.Spells
 			_calculatedCastTime = castTime * 100;
 			_castEndTick = _castStartTick + _calculatedCastTime;
 
-			foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				if (player == null)
 					return;
@@ -1372,7 +1372,7 @@ namespace DOL.GS.Spells
 			if (target == null)
 				target = m_caster;
 
-			foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendSpellEffectAnimation(m_caster, target, m_spell.ClientEffect, boltDuration, noSound, success);
 		}
 
@@ -1381,7 +1381,7 @@ namespace DOL.GS.Spells
 			if (target == null)
 				target = m_caster;
 
-			foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in m_caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendSpellEffectAnimation(m_caster, target, clientEffect, boltDuration, noSound, success);
 		}
 		#endregion
@@ -3370,7 +3370,7 @@ namespace DOL.GS.Spells
 			ad.Attacker.DealDamage(ad);
 
 
-			foreach (GamePlayer player in ad.Target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in ad.Target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendCombatAnimation(ad.Attacker, ad.Target, 0, 0, 0, 0, (byte) attackResult, ad.Target.HealthPercent);
 
 			m_lastAttackData = ad;

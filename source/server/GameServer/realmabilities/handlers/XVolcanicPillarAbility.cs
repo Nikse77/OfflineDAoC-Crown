@@ -99,7 +99,7 @@ namespace DOL.GS.RealmAbilities
 				return 0;
 			}
 
-			foreach (GamePlayer player in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendSpellEffectAnimation(m_caster, (m_caster.TargetObject as GameLiving), 7025, 0, false, 1);
 			}
@@ -111,7 +111,7 @@ namespace DOL.GS.RealmAbilities
 
 				mob.TakeDamage(m_caster, eDamageType.Heat, m_dmgValue, 0);
 				m_caster.Out.SendMessage("You hit the " + mob.Name + " for " + m_dmgValue + " damage.", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
-				foreach (GamePlayer player2 in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer player2 in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				{
 					player2.Out.SendSpellEffectAnimation(m_caster, mob, 7025, 0, false, 1);
 				}
@@ -125,7 +125,7 @@ namespace DOL.GS.RealmAbilities
 				aeplayer.TakeDamage(m_caster, eDamageType.Heat, m_dmgValue, 0);
 				m_caster.Out.SendMessage("You hit " + aeplayer.Name + " for " + m_dmgValue + " damage.", eChatType.CT_YouHit, eChatLoc.CL_SystemWindow);
 				aeplayer.Out.SendMessage(m_caster.Name + " hits you for " + m_dmgValue + " damage.", eChatType.CT_YouWereHit, eChatLoc.CL_SystemWindow); 
-				foreach (GamePlayer player3 in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer player3 in m_caster.TargetObject.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				{
 					player3.Out.SendSpellEffectAnimation(m_caster, aeplayer, 7025, 0, false, 1);
 				}

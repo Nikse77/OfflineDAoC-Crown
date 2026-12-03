@@ -97,7 +97,7 @@ namespace DOL.GS.PacketHandler
 				//pak.WriteByte(0x55);
 				pak.WriteInt(0);
 
-				foreach (GamePlayer plr in player.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer plr in player.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					plr.Out.SendTCP(pak);
 			}
 		}

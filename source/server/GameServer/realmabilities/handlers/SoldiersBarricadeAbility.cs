@@ -48,7 +48,7 @@ namespace DOL.GS.RealmAbilities
 				//send spelleffect
 				if (!target.IsAlive) continue;
 				success = !target.TempProperties.GetProperty<bool>(BofBaSb);
-				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					visPlayer.Out.SendSpellEffectAnimation(player, target, 7015, 0, false, System.Convert.ToByte(success));
 				if (success)
 					if (target != null)

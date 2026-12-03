@@ -48,7 +48,7 @@ namespace DOL.GS
             ShownByCharacter[player.ObjectId] = show;
 
             // The client keeps an NPC's name flag until the NPC is sent again.
-            foreach (GameNPC npc in player.GetNPCsInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GameNPC npc in player.GetNPCsInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (npc is not GameBot bot || !HidesName(bot.IsTemporaryGroupHelper, bot.IsAutonomousWorldBot))
                     continue;

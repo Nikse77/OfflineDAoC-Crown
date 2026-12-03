@@ -33,7 +33,7 @@ namespace DOL.GS
 
             OwnerPlayer.Sprint(false);
 
-            foreach (GamePlayer player in OwnerPlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in OwnerPlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player != OwnerPlayer && !player.CanDetect(OwnerPlayer))
                     player.Out.SendObjectDelete(OwnerPlayer);
@@ -51,7 +51,7 @@ namespace DOL.GS
 
             OwnerPlayer.Out.SendPlayerModelTypeChange(OwnerPlayer, 2);
 
-            foreach (GamePlayer otherPlayer in OwnerPlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer otherPlayer in OwnerPlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (otherPlayer == OwnerPlayer)
                     continue;

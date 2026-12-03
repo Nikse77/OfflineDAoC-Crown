@@ -110,7 +110,7 @@ namespace DOL.GS
 				m_size = value;
 				if (ObjectState == eObjectState.Active)
 				{
-					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 						player.Out.SendModelAndSizeChange(this, Model, value);
 					//					BroadcastUpdate();
 				}
@@ -147,7 +147,7 @@ namespace DOL.GS
 				base.Model = value;
 				if (ObjectState == eObjectState.Active)
 				{
-					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+					foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 						player.Out.SendModelChange(this, Model);
 				}
 			}
@@ -1528,7 +1528,7 @@ namespace DOL.GS
 		public void UpdateNPCEquipmentAppearance()
 		{
 			if (ObjectState != eObjectState.Active) return;
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				player.Out.SendLivingEquipmentUpdate(this);
 		}
 
@@ -2167,7 +2167,7 @@ namespace DOL.GS
 				return false;
 
 			Notify(GameObjectEvent.MoveTo, this, new MoveToEventArgs(regionID, x, y, z, heading));
-			List<GamePlayer> playersInRadius = GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE);
+			List<GamePlayer> playersInRadius = GetPlayersInRadius(WorldMgr.ClientVisibilityDistance);
 
 			m_x = x;
 			m_y = y;

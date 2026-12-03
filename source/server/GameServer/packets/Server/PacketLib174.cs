@@ -392,7 +392,7 @@ namespace DOL.GS.PacketHandler
 				// Fixes issues with spell effects caused by out of range or invisible attackers.
 				if (spellTarget != null)
 				{
-					if (!spellTarget.IsWithinRadius(spellCaster, WorldMgr.VISIBILITY_DISTANCE))
+					if (!spellTarget.IsWithinRadius(spellCaster, WorldMgr.ClientVisibilityDistance))
 						casterObjectId = 0;
 					else if (spellTarget is GamePlayer playerTarget && !playerTarget.CanDetect(spellCaster))
 						casterObjectId = 0;

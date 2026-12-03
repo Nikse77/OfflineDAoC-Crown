@@ -23,7 +23,7 @@ namespace DOL.GS.Effects
 
 				if (target != null)
 				{
-					foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+					foreach (GamePlayer p in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					{
 						p.Out.SendSpellEffectAnimation(m_owner, target, Icon, 0, false, 1);
 					}

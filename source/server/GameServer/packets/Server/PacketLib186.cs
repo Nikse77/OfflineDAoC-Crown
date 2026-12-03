@@ -62,7 +62,7 @@ namespace DOL.GS.PacketHandler
 					// Fixes issues with combat animations caused by out of range or invisible attackers.
 					if (defender != null)
 					{
-						if (!defender.IsWithinRadius(attacker, WorldMgr.VISIBILITY_DISTANCE))
+						if (!defender.IsWithinRadius(attacker, WorldMgr.ClientVisibilityDistance))
 							attackerObjectId = 0;
 						else if (defender is GamePlayer playerTarget && !playerTarget.CanDetect(attacker))
 							attackerObjectId = 0;

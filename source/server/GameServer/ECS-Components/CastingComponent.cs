@@ -246,7 +246,7 @@ namespace DOL.GS
             {
                 if (spellHandler.IsInCastingPhase)
                 {
-                    foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+                    foreach (GamePlayer player in Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                         player.Out.SendInterruptAnimation(Owner);
                 }
 

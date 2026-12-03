@@ -107,7 +107,7 @@ namespace DOL.GS.RealmAbilities
             }
 
             // Show spell effect
-            foreach (GamePlayer rangePlayer in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer rangePlayer in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 rangePlayer.Out.SendSpellEffectAnimation(effectListComponent.Owner, effectListComponent.Owner, 7011, 0, false, (byte)(removed ? 1 : 0));
             }

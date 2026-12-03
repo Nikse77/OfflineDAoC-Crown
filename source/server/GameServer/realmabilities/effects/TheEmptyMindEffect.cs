@@ -66,7 +66,7 @@ namespace DOL.GS.Effects
 			if (m_owner is GamePlayer)
 				(m_owner as GamePlayer).Out.SendCharResistsUpdate(); 
 
-			foreach (GamePlayer visiblePlayer in living.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer visiblePlayer in living.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				visiblePlayer.Out.SendSpellEffectAnimation(living, living, 1197, 0, false, 1);
 			}

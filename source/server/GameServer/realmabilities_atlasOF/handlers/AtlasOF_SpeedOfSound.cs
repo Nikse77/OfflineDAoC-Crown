@@ -58,7 +58,7 @@ namespace DOL.GS.RealmAbilities
 			foreach (GameLiving target in targets)
 			{
 				//send spelleffect
-				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					visPlayer.Out.SendSpellEffectAnimation(player, target, 7021, 0, false, CastSuccess(true));
 				ECSGameEffectFactory.Create(new(target, m_duration, 1), static (in i) => new SpeedOfSoundECSEffect(i));
 			}

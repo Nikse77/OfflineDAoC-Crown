@@ -43,7 +43,7 @@ namespace DOL.GS.Spells
             target.OnAttackedByEnemy(ad);
             attacker.DealDamage(ad);
 
-            foreach (GamePlayer player in ad.Attacker.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in ad.Attacker.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 player.Out.SendCombatAnimation(null, target, 0, 0, 0, 0, 0x0A, target.HealthPercent);
         }
     }
@@ -84,7 +84,7 @@ namespace DOL.GS.Spells
             target.OnAttackedByEnemy(ad);
             attacker.DealDamage(ad);
 
-            foreach (GamePlayer player in attacker.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in attacker.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 player.Out.SendCombatAnimation(null, target, 0, 0, 0, 0, 0x14, target.HealthPercent);
         }
     }

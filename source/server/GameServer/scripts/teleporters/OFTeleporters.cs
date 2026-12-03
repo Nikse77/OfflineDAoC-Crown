@@ -54,7 +54,7 @@ namespace DOL.GS.Scripts
 
         public void CastEffect()
         {
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 player.Out.SendSpellCastAnimation(this, 4468, 50);
             }

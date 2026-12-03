@@ -386,7 +386,7 @@ namespace DOL.GS.Commands
 					messageToTarget = string.Format(emoteMessages[EMOTE_TO_OTHERS], sourcePlayer.Name, YOU);
 			}
 
-			foreach (GamePlayer player in sourcePlayer.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in sourcePlayer.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				if (!player.IsIgnoring(sourcePlayer))
 					player.Out.SendEmoteAnimation(sourcePlayer, emoteID);
 

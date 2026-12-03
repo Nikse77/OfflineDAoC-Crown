@@ -22,12 +22,12 @@ namespace DOL.GS.Spells
 			Caster.attackComponent.StopAttack();
 			Caster.DisarmedTime = Caster.CurrentRegion.Time + Spell.Duration;
 
-			foreach (GamePlayer visPlayer in Caster.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer visPlayer in Caster.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 				visPlayer.Out.SendCombatAnimation(Caster, target, 0x0000, 0x0000, 408, 0, 0x00, target.HealthPercent);
 
 			if (Spell.ResurrectMana > 0)
 			{
-				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+				foreach (GamePlayer visPlayer in target.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 					visPlayer.Out.SendSpellEffectAnimation(Caster, target, (ushort) Spell.ResurrectMana, 0, false, 0x01);
 			}
 

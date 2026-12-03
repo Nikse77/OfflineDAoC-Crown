@@ -698,7 +698,7 @@ namespace DOL.GS
 
         public static void UpdateObjectForPlayers(GameObject gameObject)
         {
-            foreach (GamePlayer player in gameObject.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in gameObject.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 UpdateObjectForPlayer(player, gameObject);
         }
 
@@ -726,7 +726,7 @@ namespace DOL.GS
         /// </summary>
         public static void ShowDeadBody(GameNPC body)
         {
-            foreach (GamePlayer player in body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in body.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player.Client.ClientState is not GameClient.eClientState.Playing)
                     continue;
@@ -744,7 +744,7 @@ namespace DOL.GS
             if (IsDeadGamebot(npc))
                 return;
 
-            foreach (GamePlayer player in npc.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in npc.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player.Client.ClientState is not GameClient.eClientState.Playing || !player.CanDetect(npc))
                     continue;
@@ -803,7 +803,7 @@ namespace DOL.GS
 
         public static void CreateObjectForPlayers(GameObject gameObject)
         {
-            foreach (GamePlayer player in gameObject.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in gameObject.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
                 CreateObjectForPlayer(player, gameObject);
         }
 
@@ -884,7 +884,7 @@ namespace DOL.GS
             Dictionary<GameNPC, CachedNpcValues> npcUpdateCache = player.PlayerObjectCache.NpcUpdateCache;
 
             List<GameNPC> corpses = null;
-            foreach (GameNPC npc in player.GetObjectsInRadius<GameNPC>(eGameObjectType.NPC, WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GameNPC npc in player.GetObjectsInRadius<GameNPC>(eGameObjectType.NPC, WorldMgr.ClientVisibilityDistance))
             {
                 // A dead gamebot is not updated: the update sent every few seconds to an NPC in range makes the client show it again,
                 // standing and targetable. It is shown dying once instead (below). The resurrection and the release move the bot,
@@ -966,7 +966,7 @@ namespace DOL.GS
             HashSet<GameStaticItem> inRangeSet = player.PlayerObjectCache.ItemInRangeCache;
             Dictionary<GameStaticItem, CachedItemValues> itemUpdateCache = player.PlayerObjectCache.ItemUpdateCache;
 
-            foreach (GameStaticItem item in player.GetObjectsInRadius<GameStaticItem>(eGameObjectType.ITEM, WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GameStaticItem item in player.GetObjectsInRadius<GameStaticItem>(eGameObjectType.ITEM, WorldMgr.ClientVisibilityDistance))
             {
                 if (item.ObjectState is GameObject.eObjectState.Active && item.IsVisibleTo(player))
                     inRangeSet.Add(item);
@@ -998,7 +998,7 @@ namespace DOL.GS
             HashSet<GameDoorBase> inRangeSet = player.PlayerObjectCache.DoorInRangeCache;
             Dictionary<GameDoorBase, long> doorUpdateCache = player.PlayerObjectCache.DoorUpdateCache;
 
-            foreach (GameDoorBase door in player.GetObjectsInRadius<GameDoorBase>(eGameObjectType.DOOR, WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GameDoorBase door in player.GetObjectsInRadius<GameDoorBase>(eGameObjectType.DOOR, WorldMgr.ClientVisibilityDistance))
             {
                 if (door.ObjectState is GameObject.eObjectState.Active && door.IsVisibleTo(player))
                     inRangeSet.Add(door);

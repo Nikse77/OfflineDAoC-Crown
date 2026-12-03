@@ -569,14 +569,14 @@ namespace DOL.GS
 		#region private methods
 		private void BroadcastAnimation()
 		{
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendSiegeWeaponAnimation(this);
 			}
 		}
 		private void BroadcastFireAnimation(int timer)
 		{
-			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+			foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
 			{
 				player.Out.SendSiegeWeaponFireAnimation(this, timer);
 				//				player.Out.SendEmoteAnimation(this, (eEmote)201); // on trebuchet fire external ammo ?

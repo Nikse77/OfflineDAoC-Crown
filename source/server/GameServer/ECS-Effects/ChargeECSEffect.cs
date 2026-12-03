@@ -51,7 +51,7 @@ namespace DOL.GS
                 return;
 
             //m_startTick = living.CurrentRegion.Time;
-            foreach (GamePlayer t_player in Owner.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer t_player in Owner.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 t_player.Out.SendSpellEffectAnimation(Owner, Owner, 7035, 0, false, 1);
             }

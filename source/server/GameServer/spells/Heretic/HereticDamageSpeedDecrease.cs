@@ -211,7 +211,7 @@ namespace DOL.GS.Spells
             ad.AttackResult = eAttackResult.HitUnstyled;
             ad.Target.OnAttackedByEnemy(ad);
             ad.Attacker.DealDamage(ad);
-            foreach (GamePlayer player in ad.Attacker.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in ad.Attacker.GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 player.Out.SendCombatAnimation(null, ad.Target, 0, 0, 0, 0, 0x0A, ad.Target.HealthPercent);
             }

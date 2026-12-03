@@ -564,7 +564,7 @@ namespace DOL.GS
                 }
             }
 
-            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+            foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.ClientVisibilityDistance))
             {
                 if (player == null)
                     continue;
