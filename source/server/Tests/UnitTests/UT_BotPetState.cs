@@ -26,8 +26,20 @@ namespace DOL.UnitTests
         [TestCase(true, false, false, false, false)]
         [TestCase(false, true, true, true, false)]
         public void OnlyTheNecromancerServantsFightIsCoupled(bool necromancerServant, bool petInCombat,
-            bool petAttacking, bool petHasTarget, bool expected) =>
+            bool petAttacking, bool petHasEnemyTarget, bool expected) =>
             Assert.That(BotPetState.NecromancerServantIsFighting(necromancerServant, petInCombat,
-                petAttacking, petHasTarget), Is.EqualTo(expected));
+                petAttacking, petHasEnemyTarget), Is.EqualTo(expected));
+
+        [TestCase(true, true, false, false, true, true, true)]    // living enemy in the servant's region
+        [TestCase(false, true, false, false, true, true, false)]  // dead
+        [TestCase(true, false, false, false, true, true, false)]  // inactive
+        [TestCase(true, true, true, false, true, true, false)]    // the servant itself (self-buff)
+        [TestCase(true, true, false, true, true, true, false)]    // its owner
+        [TestCase(true, true, false, false, false, true, false)]  // another region
+        [TestCase(true, true, false, false, true, false, false)]  // friendly or otherwise not attackable
+        public void OnlyALivingEnemyTargetOfTheServantIsAFight(bool alive, bool active, bool self, bool owner,
+            bool sameRegion, bool allowedToAttack, bool expected) =>
+            Assert.That(BotPetState.IsServantEnemyTarget(alive, active, self, owner, sameRegion,
+                allowedToAttack), Is.EqualTo(expected));
     }
 }

@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Necromancer servants count only a real fight** (owner 2026-12-03)
+- A servant that kept a living target — often itself after a self-buff — made `BotBrain.HasAggro` true while the bot was idle, so the autonomous controller returned before movement, recovery and group follow. The servant now counts only when it is in combat, attacking, or targeting a living hostile in its own region; self, owner, friendly and other-region targets are not a fight. This unblocks the Necromancer Edoward and the Albion group `albion-dfbc54-074`. The pure rule and its cases are in `UT_BotPetState`.
+
 **Joining an autonomous group resets the solo task** (owner 2026-12-03)
 - When an autonomous bot enters an RvR or PvE group, it now forgets its solo task before the group pulse chooses the new one: RvR destination, ambush pause, solo camp, route, porter and recovery state are cleared, and a hidden stealth class is taken out of stealth. The group's task is authoritative. States that belong to the group or the character (dead/released, waiting at the frontier keep, relic duty, duel, combat, resources and inventory) are kept. This fixes the Nightshade that kept its solo Odin's Gate ambush destination and stealth speed in the Hadrian group. The guard and the pure group-stealth rule are in `UT_GroupJoinReset` and `UT_GroupStealth`.
 
