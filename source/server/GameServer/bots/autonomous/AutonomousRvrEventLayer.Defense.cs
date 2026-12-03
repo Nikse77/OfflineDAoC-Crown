@@ -13,6 +13,9 @@ namespace DOL.GS
     public static partial class AutonomousRvrEventLayer
     {
         public const long DefenseResponseMilliseconds = 4 * 60 * 60_000L;
+        /// <summary>Owner 2026-12-03: a player-started defense that stops damaging the keep/guards ends after 15 minutes,
+        /// even if the 4-hour defense window has not expired (for example, after the player logs off).</summary>
+        public const long PlayerDefenseInactivityMilliseconds = 15 * 60_000L;
         public const long DefenseQuietMilliseconds = 3 * 60_000L;
         private const int DefenseContactRadius = 2_500;
         private const int ThirdRealmContactRadius = 4_000;

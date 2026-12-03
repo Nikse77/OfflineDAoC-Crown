@@ -50,6 +50,18 @@ namespace DOL.GS.Tests
         }
 
         [Test]
+        public void PlayerDefenseEndsAfterFifteenMinutesWithoutKeepPressure()
+        {
+            Assert.That(AutonomousRvrEventLayer.PlayerDefenseInactivityMilliseconds, Is.EqualTo(15 * 60_000L));
+            long now = GameLoop.GameLoopTime + 100;
+            AutonomousRvrEventLayer.BeginDefenseResponse(Target(), eRealm.Albion, "offline", now);
+            AutonomousRvrEventLayer.PulseDefense(now + 14 * 60_000);
+            Assert.That(AutonomousRvrEventLayer.Snapshot(), Has.Length.EqualTo(1));
+            AutonomousRvrEventLayer.PulseDefense(now + 15 * 60_000);
+            Assert.That(AutonomousRvrEventLayer.Snapshot(), Is.Empty);
+        }
+
+        [Test]
         public void CrossRealmAttackPreservesBothIndependentDefenseWindows()
         {
             long now = GameLoop.GameLoopTime + 100;

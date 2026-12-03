@@ -1742,6 +1742,15 @@ public static partial class AutonomousRvrEventLayer
             if (System.Threading.Interlocked.CompareExchange(ref _lastExpireTick, nowTick, last) != last)
                 return;
         }
+        // Owner 2026-12-03: a player-started defense is not kept alive for four hours by an absent
+        // player. If nothing has damaged the keep or its guards for fifteen minutes, let it end.
+        foreach (var active in Events.Values.Where(entry => entry.DefenseReaction &&
+                     nowTick - Math.Max(entry.LastPressureTick,
+                         KeepCombatPressure.GetValueOrDefault(entry.TargetId)) >= PlayerDefenseInactivityMilliseconds).ToArray())
+        {
+            EndEvent(active, nowTick, "Siege defended: no activity at the keep for 15 minutes");
+        }
+
         foreach (var active in Events.Values)
         {
             SyncCoalition(active);
