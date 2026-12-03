@@ -280,8 +280,11 @@ public static class AutonomousBattlegroundDoors
             double oy = door.Y - doorKeep.Y;
             double outward2 = ox * ox + oy * oy;
             if (outward2 <= 0) continue;
-            bool actorOutside = (from.X - doorKeep.X) * ox + (from.Y - doorKeep.Y) * oy > outward2;
-            bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy > outward2;
+            // The door plane itself counts as outside, so a bot may still walk up to the
+            // outside face of a closed gate to attack it; only a destination beyond the
+            // plane is a through-door move.
+            bool actorOutside = (from.X - doorKeep.X) * ox + (from.Y - doorKeep.Y) * oy >= outward2;
+            bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy >= outward2;
             if (actorOutside == targetOutside) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
             if (distance > matchRadius) continue;
