@@ -336,7 +336,8 @@ namespace DOL.UnitTests
             bot.Moving = true;
 
             Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.HealthAndPowerInterval(false, false)));
-            Assert.That(bot.Mana, Is.EqualTo(20 + 3));
+            Assert.That(bot.Mana, Is.EqualTo(20 + bot.GetModified(eProperty.PowerRegenerationAmount)),
+                "a moving bot keeps the native standing regen, not the resting step");
         }
 
         [Test]
