@@ -22,6 +22,7 @@
     <PackageReference Include="NUnit" Version="4.5.0" />
     <PackageReference Include="NUnit3TestAdapter" Version="6.1.0" />
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.119" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
   </ItemGroup>
 
   <!-- The dashboard's pure files, compiled into this assembly (their types are internal) -->
@@ -37,6 +38,7 @@
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Dashboard\ClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameClientUpdate.cs" Link="Dashboard\GameClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebBody.cs" Link="Dashboard\WebBody.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\SingleFlight.cs" Link="Dashboard\SingleFlight.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPaging.cs" Link="Dashboard\WebPaging.cs" />

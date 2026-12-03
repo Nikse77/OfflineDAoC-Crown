@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Chunked JSON bodies in the web actions** (owner 2026-12-03)
+- The web service reads a JSON request body even when it arrives chunked without `Content-Length`, as `HttpClient.PostAsJsonAsync` sends it. Before, the client window's ENTER AS GM request was refused with "Send the account and the GM flag."; the body is now read and the account/offline checks run. Tests in `UT_WebBody`.
+
 **ENTER AS GM in the client window** (owner 2026-12-03)
 - The client-only window has an ENTER AS GM box. It calls the server dashboard's web service (`GET`/`POST /api/v1/gm-access`) before launching; the dashboard changes `Account.PrivLevel` (2 on, 1 off) for the one account named by "GM ACCOUNT (CLIENT)" in its Options (empty means the server's own account), and only while that account is offline. The server may stay running; the account row is read again at the login. The client still has no service, key or database and sends only its account and the flag, never the password. When the client changes the server account, the dashboard's own Make Me a GM option is kept in step. The route is not one of the key-protected admin actions: it can change only that one account and needs the web actions switch on. The dashboard tests cover the account limit and a temporary database; the played database is not touched.
 

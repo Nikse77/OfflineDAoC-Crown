@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
@@ -33,13 +32,7 @@ internal sealed partial class WebService
         Problem(StatusCodes.Status400BadRequest, "confirm-required", $"Send \"confirm\": \"{text}\" to confirm.");
 
     /// <summary>The body of a request, or null when there is none or it is not valid JSON of that shape.</summary>
-    private static async Task<T?> Body<T>(HttpRequest request) where T : class
-    {
-        if (request.ContentLength is null or 0)
-            return null;
-        try { return await request.ReadFromJsonAsync<T>(); }
-        catch (JsonException) { return null; }
-    }
+    private static Task<T?> Body<T>(HttpRequest request) where T : class => WebBody.ReadAsync<T>(request);
 
     private static string Address(HttpContext context) => context.Connection.RemoteIpAddress?.ToString() ?? "?";
 
