@@ -36,20 +36,19 @@ namespace DOL.GS
                 : thirdRealmIntervenes && battleStarted && sinceBattleMilliseconds >= ThirdRealmDelayMilliseconds;
 
         /// <summary>
-        /// Dynamic siege sizes (owner, 2026-10-07 evening): a keep siege is up to 128 attackers against 64
-        /// defenders, a relic siege 240 against 120. Owner 2026-11-08: a keep siege was up to 32 attackers against 16
-        /// defenders (third realm 16); the relic siege is unchanged. Attackers start with the edge (walls, doors and keep guards
-        /// are the defenders' extra); the defenders gather as one quick rally and go in together instead of
-        /// trickling. The third realm interferes half the time, with at most half the attackers (64 / 120).
+        /// Dynamic siege sizes: a keep siege is up to 40 attackers against 24 defenders (third realm 8), a relic
+        /// siege 240 against 120. Attackers start with the edge (walls, doors and keep guards are the defenders'
+        /// extra); the defenders gather as one quick rally and go in together instead of trickling. The third realm
+        /// interferes half the time, with at most half the attackers (64 / 120).
         /// </summary>
         public const int KeepAttackers = 40;
-        /// <summary>Owner 2026-11-09: a keep siege is up to 40 attackers against 16 defenders, with 8 of the third realm.</summary>
-        public const int KeepDefenders = 16;
+        /// <summary>Owner 2026-12-03: a bot keep siege is up to 40 attackers against 24 defenders, with 8 of the third realm.</summary>
+        public const int KeepDefenders = 24;
         public const int KeepThirdRealm = 8;
         public const int RelicAttackers = 240;
 
         [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_defense_ratio",
-            "Bot defenders a siege may draw, as a share of its attacker cap (40 keep / 240 relic); walls, doors and keep guards are extra.", 0.5)]
+            "Bot relic defenders a siege may draw, as a share of its 240-attacker cap; keep sieges use the fixed 24-defender cap. Walls, doors and keep guards are extra.", 0.5)]
         public static double DefenseRatio = 0.5;
 
         public static int AttackerCap(bool relic) => relic ? RelicAttackers : KeepAttackers;

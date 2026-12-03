@@ -844,17 +844,34 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Each realm's share of a bot siege. Run 2026-10-07: battle reinforcements filled defenders and the third realm to
     /// the attacker cap (64 each), so armies that marched with 33-34 met 54-56 defenders plus the keep's guards and every
-    /// siege failed. Defenders answer the army that actually marched (DefenseRatio of it, at least 8); the third realm
-    /// keeps its own cap.
+    /// siege failed. Keep sieges use the fixed 24-defender cap; relic defenders answer the army that actually marched
+    /// (DefenseRatio of it, at least 8). The third realm keeps its own cap.
     /// </summary>
-    private static int SiegeRealmCap(ActiveEvent active, eRealm realm) =>
-        realm == active.AttackerRealm ? Capacity(active) : realm == active.DefenderRealm ? DefenderCapFor(active) :
-        SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active);
+    private static int SiegeRealmCap(ActiveEvent active, eRealm realm)
+    {
+        if (active.DefenseReaction)
+            return realm == active.AttackerRealm ? Capacity(active)
+                : ResponseCap(realm == active.DefenderRealm, active.DefenseScale);
+
+        if (realm == active.AttackerRealm) return Capacity(active);
+        if (realm == active.DefenderRealm) return DefenderCapFor(active);
+        return SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active);
+    }
 
     private static int DefenderCapFor(ActiveEvent active)
     {
         if (!SiegeScheduling) return Capacity(active);
+        if (active.DefenseReaction) return ResponseCap(true, active.DefenseScale);
+
         int cap = RealmEventPolicy.DefenderCap(active.RelicKeep);
+
+        // Owner 2026-12-03: bot keep assaults now draw their full 24 defenders
+        // instead of being scaled down to half of the marched attackers (which
+        // stopped at 20 for a full 40-attacker army). Relic keeps keep the
+        // existing attacker-ratio rule.
+        if (!active.RelicKeep)
+            return cap;
+
         return active.MarchedAttackers <= 0 ? cap
             : Math.Clamp((int)Math.Round(active.MarchedAttackers * Math.Clamp(RealmEventPolicy.DefenseRatio, 0.25, 2.0)), 8, cap);
     }

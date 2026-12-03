@@ -72,6 +72,14 @@ namespace DOL.Tests
         }
 
         [Test]
+        public void BotKeepAssaultUsesTwentyFourDefenders()
+        {
+            Assert.That(RealmEventPolicy.KeepDefenders, Is.EqualTo(24));
+            Assert.That(RealmEventPolicy.DefenderCap(relic: false), Is.EqualTo(24));
+            Assert.That(RealmEventPolicy.ThirdRealmCap(relic: false), Is.EqualTo(8));
+        }
+
+        [Test]
         public void DefenderAlarmPrecedesThirdRealmWithoutRequiringCombat()
         {
             Assert.That(RealmEventPolicy.CanRecruitRealm(true, false, 16, 0, 128), Is.True);
