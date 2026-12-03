@@ -885,11 +885,12 @@ namespace DOL.GS.PacketHandler
 					int healthPercent = living.HealthPercent;
 
 					// Owner 2026-12-02: the patched client reads bit 0x80 of the
-					// health byte in ObjectUpdate (0xA1) as "GameBot seated". The
-					// low seven bits remain the normal 0..100 health percentage;
-					// the client clears the bit before using the value. NPC create
-					// (0xDA) is intentionally untouched: the next 0xA1 carries the
-					// state.
+					// health byte in ObjectUpdate (0xA1) as "GameBot seated"; a
+					// clear bit means standing. The low seven bits remain the
+					// normal 0..100 health percentage and the client clears the bit
+					// before using the value. NPC create (0xDA) carries no pose, so
+					// the next 0xA1 carries the current state; no NPC recreate is
+					// needed.
 					if (living is GameBot bot && bot.IsSittingForClient)
 						healthPercent = GameBot.ClientHealthByte(healthPercent, sitting: true);
 

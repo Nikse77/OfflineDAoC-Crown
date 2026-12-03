@@ -319,16 +319,19 @@ namespace DOL.GS
             BotRestRecovery.ShouldAutonomousPlayerBotRecover(this, GameLoop.GameLoopTime);
 
         /// <summary>Owner 2026-12-02: resting bots are drawn seated only by the patched
-        /// client. ObjectUpdate (0xA1) carries the state in bit 0x80 of the health byte;
-        /// GameLiving.IsSitting and all gameplay calculations stay untouched. The
-        /// server property defaults to false; enable it only when every client has
-        /// the sit patch.</summary>
+        /// client. ObjectUpdate (0xA1) carries the state in bit 0x80 of the health byte:
+        /// set means seated, clear means standing, and the latest update wins. The client
+        /// clears the bit before using the health value, so the bar stays correct.
+        /// GameLiving.IsSitting and all gameplay calculations stay untouched; no NPC
+        /// recreate is needed. The server property defaults to false; enable it only
+        /// when every client has the sit patch.</summary>
         public bool IsSittingForClient =>
             _clientSitting && ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL;
 
         /// <summary>Protocol helper: health stays 0..100 in the low bits, 0x80 means
-        /// "seated for the patched client". The patched client clears the bit before
-        /// using the health value.</summary>
+        /// "seated for the patched client"; a clear bit is a standing update. The
+        /// patched client clears the bit before using the health value, and no NPC
+        /// recreate is involved.</summary>
         public static byte ClientHealthByte(int healthPercent, bool sitting)
         {
             int health = Math.Clamp(healthPercent, 0, 100);
@@ -403,8 +406,8 @@ namespace DOL.GS
         }
 
         /// <summary>Refreshes the client-only seated state from the existing recovery
-        /// lock. A true change sends an immediate TCP ObjectUpdate, so the client
-        /// sits or stands without waiting for the periodic NPC update.</summary>
+        /// lock. A true change sends an immediate TCP ObjectUpdate; the latest
+        /// ObjectUpdate is the pose the client shows, so no NPC recreate is needed.</summary>
         internal void UpdateSittingForClient()
         {
             // IsEnhancedResting covers the explicit recovery lock and the
@@ -430,9 +433,9 @@ namespace DOL.GS
         }
 
         /// <summary>Re-sends the current pose even when the server flag did not
-        /// change. A client that missed the last update (out of visibility) must
-        /// still be corrected the next time it sees the bot, and a duel must not
-        /// retain a pose cached before it began.</summary>
+        /// change. Useful when a state transition skips the ordinary refresh (for
+        /// example a duel start): the client receives the current bit again and the
+        /// latest ObjectUpdate wins. No NPC recreate is needed.</summary>
         internal void ForceSittingForClientRefresh()
         {
             SendSittingForClient();
@@ -442,8 +445,9 @@ namespace DOL.GS
         {
             // TCP here: the stand update must be ordered before a following
             // movement/action update. The packet writer adds the bit only while
-            // BOT_CLIENT_SIT_VISUAL is enabled, so disabling it also clears a
-            // previously seated client with a plain health byte.
+            // BOT_CLIENT_SIT_VISUAL is enabled; a plain health byte is a standing
+            // update, so disabling the property also clears a seated client. No
+            // NPC remove/create is needed.
             foreach (GamePlayer player in GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
             {
                 if (player.Client?.ClientState is not GameClient.eClientState.Playing ||
@@ -685,8 +689,8 @@ namespace DOL.GS
             // A duel is an action: wake the recovery lock, not only the visual
             // pose, otherwise StartAttack would reject it as resting.
             WakeRecoveryRest();
-            // The duel pulse skips the ordinary pose refresh, so force one clear
-            // update now: a pose left over from before the duel must not persist.
+            // The duel pulse skips the ordinary pose refresh, so send one current
+            // update now: the latest ObjectUpdate is the pose the client shows.
             ForceSittingForClientRefresh();
             Duel = duel;
 
@@ -3411,8 +3415,9 @@ namespace DOL.GS
 
         public override bool MoveTo(ushort regionID, int x, int y, int z, ushort heading)
         {
-            // A teleport, region change or revived move is movement: stand before
-            // the object is removed and re-created for the clients.
+            // A teleport, region change or revived move is movement: clear the
+            // seated bit before the move, so no removal/create update shows a
+            // seated actor in transit.
             SetSittingForClient(false);
 
             // Owner 2026-10-07: travelling the old frontiers, the pets of the player's /spawn and /raid companions died

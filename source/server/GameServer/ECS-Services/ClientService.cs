@@ -757,9 +757,9 @@ namespace DOL.GS
         {
             player.Out.SendNPCCreate(npc);
 
-            // The NPC create packet has no stance. Without this follow-up a
-            // client that saw the bot seated before it left visibility keeps
-            // that cached pose even though the server has already stood up.
+            // NPC create (0xDA) carries no stance. Send the current pose in a
+            // follow-up ObjectUpdate: the latest 0xA1 wins and the client shows
+            // seated or standing immediately, without an NPC recreate.
             if (npc is GameBot bot && ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
                 player.Out.SendObjectUpdate(bot, false);
 
