@@ -79,7 +79,13 @@
       </StackPanel>
     </Grid>
 
-    <Button x:Name="EnterButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" Margin="0,18,0,0" Padding="12,10" FontSize="14" />
+    <StackPanel Margin="0,14,0,0">
+      <CheckBox x:Name="EnterAsGm" Content="ENTER AS GM" FontWeight="SemiBold" IsEnabled="False"
+                ToolTip="Make this account a GM when entering. The server dashboard must allow this account, and the game must be closed." />
+      <TextBlock x:Name="GmStatusText" Foreground="{StaticResource Muted}" FontSize="11.5" TextWrapping="Wrap" Margin="0,4,0,0" />
+    </StackPanel>
+
+    <Button x:Name="EnterButton" Content="ENTER REALM" Style="{StaticResource GoldButton}" Margin="0,10,0,0" Padding="12,10" FontSize="14" />
     <TextBlock x:Name="NoticeText" Foreground="{StaticResource Bad}" FontSize="12" TextWrapping="Wrap" Margin="0,10,0,0" />
   </StackPanel>
 </Window>

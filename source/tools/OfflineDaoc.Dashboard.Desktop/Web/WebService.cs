@@ -518,6 +518,7 @@ internal sealed partial class WebService : IAsyncDisposable
 
         MapMaps(api);
         MapActions(api);
+        MapGmAccess(api);
 
         // Anything else under /api is an unknown call, not a page.
         api.MapFallback(() => NotFound("No such call."));

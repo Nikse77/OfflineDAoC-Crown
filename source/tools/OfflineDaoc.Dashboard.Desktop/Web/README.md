@@ -66,6 +66,15 @@ Not offered: ENTER REALM (it starts the client on the dashboard's own computer).
 
 Every action is appended to `dashboard-web-actions.log` (time, address, action, outcome), without accounts or keys.
 
+## Client GM access
+
+The client-only window's ENTER AS GM uses `GET /gm-access?account=...` and `POST /gm-access` with `{account, enabled}`. It is not one
+of the key-protected actions: it can change only the account named by "GM ACCOUNT (CLIENT)" in the dashboard's Options (empty means the
+server's own account), and only while that account is offline. The server may keep running; the account row is read again at the next
+login. The GET answer has `allowed`, `enabled`, `online` and a `reason`; the POST writes `Account.PrivLevel` 2 or 1 and, for the server
+account, keeps the Make Me a GM option in step. Without the web actions switch the route refuses. No account name, password or key
+appears in an answer or the action log, and the client sends only the account and the flag, never the game password.
+
 ## What is still to decide
 
 - Decided 2026-11-18: the port is 10350; the dashboard serves the web app (its files, from a `web` folder next to the dashboard) and the

@@ -24,6 +24,12 @@ internal sealed class WebSettings
     /// <summary>The one key of the actions (random, made by the dashboard; shown in the options only, never in an answer or the log).</summary>
     public string AdminKey { get; set; } = string.Empty;
 
+    /// <summary>
+    /// The account the client window may turn into a GM. Empty means the server's own account. It is a limit, not a key: the client
+    /// route can change only this account, and only while it is offline.
+    /// </summary>
+    public string GmAccount { get; set; } = string.Empty;
+
     /// <summary>Makes the key the first time it is needed; true when it made one.</summary>
     public bool EnsureKey()
     {

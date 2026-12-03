@@ -25,6 +25,13 @@ public partial class MainWindow
         WebActionsEnabled.Click += (_, _) => ApplyWebActionsSetting();
         WebKeyCopy.Click += (_, _) => CopyWebKey();
         WebKeyRegenerate.Click += (_, _) => RegenerateWebKey();
+        GmAccountBox.Text = _webSettings.GmAccount;
+        GmAccountBox.LostFocus += (_, _) => SaveGmAccount();
+        GmAccountBox.KeyDown += (_, e) =>
+        {
+            if (e.Key == System.Windows.Input.Key.Enter)
+                SaveGmAccount();
+        };
         WebStatus.Text = WebOffText;
         ShowWebActionsState();
         // Closed runs on the window's thread. StopAsync must not run on it: its awaits come back to that thread, which would be waiting for
@@ -34,6 +41,7 @@ public partial class MainWindow
         {
             if (_web is { } web) Task.Run(web.StopAsync).Wait(TimeSpan.FromSeconds(5));
         };
+        Closed += (_, _) => SaveGmAccount();
         _ = StartWebIfEnabledAsync();
     }
 
@@ -108,6 +116,23 @@ public partial class MainWindow
         }
 
         ShowWebActionsState();
+    }
+
+    /// <summary>The account the client window may turn into a GM; empty means this server's own account.</summary>
+    private void SaveGmAccount()
+    {
+        string value = GmAccountBox.Text.Trim();
+        if (value == _webSettings.GmAccount)
+            return;
+        try
+        {
+            _webSettings.GmAccount = value;
+            _webSettings.Save(_install.Runtime);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            WebActionsStatus.Text = "The GM account could not be saved: " + ex.Message;
+        }
     }
 
     private void ShowWebActionsState()

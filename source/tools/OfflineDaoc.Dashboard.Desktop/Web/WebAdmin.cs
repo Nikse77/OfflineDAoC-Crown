@@ -67,6 +67,18 @@ internal static class WebAdmin
         _ => string.Empty,
     };
 
+    /// <summary>
+    /// The account the client window may turn into a GM: the one configured in the options, or the server's own account when the
+    /// setting is empty. The server account is used so that a single-computer installation needs no setting.
+    /// </summary>
+    public static string ResolveGmAccount(string? configured, string? serverAccount) =>
+        string.IsNullOrWhiteSpace(configured) ? (serverAccount ?? string.Empty).Trim() : configured.Trim();
+
+    /// <summary>Whether an account is the one client GM account (case-insensitive).</summary>
+    public static bool IsGmAccount(string? account, string? allowedAccount) =>
+        !string.IsNullOrWhiteSpace(account) && !string.IsNullOrWhiteSpace(allowedAccount) &&
+        string.Equals(account.Trim(), allowedAccount.Trim(), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Why an auto-population request is refused, or null. The ranges are the dashboard's own.</summary>
     public static string? ValidatePopulationSettings(PopulationSettingsDto p)
     {

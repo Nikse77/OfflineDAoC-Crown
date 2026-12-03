@@ -59,6 +59,22 @@ namespace DOL.UnitTests
             }
         }
 
+        [Test] public void TheClientGmAccountSurvivesSavingAndOlderFilesKeepItEmpty()
+        {
+            string folder = Path.Combine(Path.GetTempPath(), "dashboard-web-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(folder);
+            try
+            {
+                Assert.That(WebSettings.Load(folder).GmAccount, Is.Empty, "an older file has no GM account");
+                new WebSettings { ServiceEnabled = true, GmAccount = "client" }.Save(folder);
+                Assert.That(WebSettings.Load(folder).GmAccount, Is.EqualTo("client"));
+            }
+            finally
+            {
+                Directory.Delete(folder, true);
+            }
+        }
+
         [Test] public async Task CallsThatArriveDuringAReadingShareItsResult()
         {
             var flight = new SingleFlight<int>();

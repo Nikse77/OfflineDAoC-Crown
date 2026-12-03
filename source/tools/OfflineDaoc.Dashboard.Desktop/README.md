@@ -22,6 +22,11 @@ The address is kept in `runtime\server-address.txt` and the account in `runtime\
 account at the first login). Nothing refreshes by itself. The normal dashboard reads the same `server-address.txt`
 for its own ENTER REALM; without the file both use `127.0.0.1`.
 
+An optional **ENTER AS GM** box calls the server dashboard's web service (port 10350) before launching: it can turn GM on or off for the
+one account named by "GM ACCOUNT (CLIENT)" in the dashboard's Options (empty means the server's own account), and only while that
+account is offline. The server may keep running. The client still has no service, key or database; it sends only its account and the
+flag, never the game password. If the server's web dashboard is off, the box stays disabled and ENTER REALM works as before.
+
 ## What it shows, tab by tab
 
 | Tab | Content |
@@ -32,7 +37,7 @@ for its own ENTER REALM; without the file both use `127.0.0.1`.
 | Battlegrounds | Level bracket, central keep, holder, bots inside and on their way |
 | Realm Events | Keeps, relics, dragons, epic dungeons and neutral raids with readiness, cooldown and stage; the bots assigned to the selected event; START EVENT / RESET COOLDOWN / STOP EVENT through `realm-events.request.json` |
 | Realm Records | The event ledger (`realm-event-records.sqlite3`), filterable, paged, with DELETE ALL RECORDS |
-| Options | Player and bot XP, GM access, announcements, bot login level range, startup ramp, mana and endurance regen multipliers; saved the moment they change, only with the server fully stopped |
+| Options | Player and bot XP, GM access, the client GM account (saved at once, server running or not), announcements, bot login level range, startup ramp, mana and endurance regen multipliers; the other options are saved only with the server fully stopped |
 | Bot Goals Setting | The twelve goal percentages (`bot-goals.json`) and the dashboard-owned AUTO POPULATION parameters (target, caps, total cap, cycles and batch); a start is refused while there are unsaved edits |
 | Realm Exchange | What is for sale, by realm, plus the 50 most recent sales |
 | Server Log | The tail of `runtime\logs\server-console.log` |

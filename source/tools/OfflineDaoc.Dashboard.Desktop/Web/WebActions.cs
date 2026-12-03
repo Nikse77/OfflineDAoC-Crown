@@ -50,6 +50,7 @@ internal sealed class WebActions
     private readonly ServerSettings _settings;
     private readonly IWebWindow _window;
     private readonly WebPicture _web;
+    private readonly GmAccessStore _gmAccess;
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly object _logSync = new();
 
@@ -61,6 +62,7 @@ internal sealed class WebActions
         _settings = settings;
         _window = window;
         _web = web;
+        _gmAccess = new GmAccessStore(install.Database);
     }
 
     private Picture? CurrentPicture() => _web.Current;
@@ -360,6 +362,83 @@ internal sealed class WebActions
             await _window.RefreshAsync();
             return "The options were saved; they are used at the next server startup.";
         });
+
+    /* ---------------- client GM access ---------------- */
+
+    /// <summary>
+    /// Whether the client may turn its account into a GM. It needs the web actions switch on and the account configured in the
+    /// desktop Options; the server account is used when the setting is empty. The account must exist and be offline.
+    /// </summary>
+    public GmAccessStatus GmStatus(string? account, WebSettings webSettings)
+    {
+        if (!webSettings.ActionsEnabled)
+            return new(false, false, false, "The web actions are off in the server dashboard's options.");
+
+        string allowed = WebAdmin.ResolveGmAccount(webSettings.GmAccount, ServerAccountOrEmpty());
+        if (allowed.Length == 0)
+            return new(false, false, false, "The client GM account is not configured on the server.");
+        if (!WebAdmin.IsGmAccount(account, allowed))
+            return new(false, false, false, "This account is not the client GM account. Set it in the server dashboard's Options tab.");
+
+        try
+        {
+            GmAccessStore.AccountRow? row = _gmAccess.Read(account!.Trim());
+            if (row == null)
+                return new(true, false, false, "The account does not exist yet. Enter the game once, then try again.");
+            bool online = IsAccountOnline(_gmAccess.CharacterNames(account!.Trim()));
+            return new(true, row.PrivLevel >= 2, online,
+                online ? "The account is online. Close the game and wait for the logout." : string.Empty);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException
+                                       or System.Data.SQLite.SQLiteException)
+        {
+            return new(false, false, false, "The dashboard cannot read the account now: " + Trim(ex.Message));
+        }
+    }
+
+    public Task<ActionOutcome> SetGmAsync(string address, GmAccessRequest request, WebSettings webSettings)
+    {
+        string account = (request.Account ?? string.Empty).Trim();
+        return RunNowAsync("gm-access", address, () =>
+        {
+            if (!webSettings.ActionsEnabled)
+                return ActionOutcome.Refused("actions-off", "The web actions are off in the server dashboard's options.");
+            if (account.Length == 0)
+                return ActionOutcome.Invalid("Send the account.");
+
+            string allowed = WebAdmin.ResolveGmAccount(webSettings.GmAccount, ServerAccountOrEmpty());
+            if (allowed.Length == 0 || !WebAdmin.IsGmAccount(account, allowed))
+                return ActionOutcome.Refused("gm-not-allowed", "This account is not the client GM account.");
+
+            GmAccessStore.AccountRow? row = _gmAccess.Read(account);
+            if (row == null)
+                return ActionOutcome.NotFound("The account does not exist yet; enter the game once, then try again.");
+            if (IsAccountOnline(_gmAccess.CharacterNames(account)))
+                return ActionOutcome.Refused("account-online", "The account is online; close the game and wait for the logout.");
+            return null;
+        }, async () =>
+        {
+            bool serverAccount = WebAdmin.IsGmAccount(account, ServerAccountOrEmpty());
+            await Task.Run(() => _gmAccess.Set(account, request.Enabled, serverAccount));
+            return request.Enabled
+                ? "GM access is on for the client account."
+                : "GM access is off for the client account.";
+        });
+    }
+
+    private string ServerAccountOrEmpty()
+    {
+        try { return PortableCredentials.ReadOrCreate(_install.Runtime).Account.Trim(); }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException) { return string.Empty; }
+    }
+
+    private bool IsAccountOnline(IReadOnlyCollection<string> characterNames)
+    {
+        if (characterNames.Count == 0 || CurrentPicture()?.Snapshot.MapPoints is not { } points)
+            return false;
+        return points.Any(point => point.Kind == "player" &&
+            characterNames.Contains(point.Name, StringComparer.OrdinalIgnoreCase));
+    }
 
     public Task<ActionOutcome> SaveGoalsAsync(string address, GoalsDto g) =>
         RunNowAsync("goals.save", address, () =>

@@ -30,6 +30,7 @@ tags:
   - { name: Events }
   - { name: Realm }
   - { name: Settings, description: Options and bot goals }
+  - { name: Client, description: The client-only window's ENTER AS GM (no key; the one configured account) }
   - { name: Server, description: Start and stop (admin) }
   - { name: Admin, description: The actions of the dashboard's buttons (admin) }
 paths:
@@ -254,6 +255,23 @@ paths:
         "200": { description: Saved, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /gm-access:
+    get:
+      tags: [Client]
+      summary: Whether the client account may enter as GM, whether GM is on, and whether the account is online
+      parameters:
+        - { name: account, in: query, required: true, schema: { type: string } }
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/GmAccessStatus" } } } }
+    post:
+      tags: [Client]
+      summary: Turn GM on or off for the configured client account (no key; only that account, and only while it is offline)
+      requestBody: { required: true, content: { application/json: { schema: { $ref: "#/components/schemas/GmAccessRequest" } } } }
+      responses:
+        "200": { description: Done, content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
+        "400": { $ref: "#/components/responses/Invalid" }
+        "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Refused" }
   /goals:
     get:
@@ -544,6 +562,20 @@ components:
       properties:
         code: { type: string, example: server-stopped-required }
         message: { type: string }
+    GmAccessStatus:
+      type: object
+      required: [allowed, enabled, online, reason]
+      properties:
+        allowed: { type: boolean }
+        enabled: { type: boolean }
+        online: { type: boolean }
+        reason: { type: string }
+    GmAccessRequest:
+      type: object
+      required: [account, enabled]
+      properties:
+        account: { type: string }
+        enabled: { type: boolean }
     Capabilities:
       type: object
       properties:

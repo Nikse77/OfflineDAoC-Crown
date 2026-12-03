@@ -44,6 +44,7 @@
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\AppVersion.cs" Link="Shared\AppVersion.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ClientUpdate.cs" Link="Shared\ClientUpdate.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameClientUpdate.cs" Link="Shared\GameClientUpdate.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GmAccess.cs" Link="Shared\GmAccess.cs" />
   </ItemGroup>
 
 </Project>

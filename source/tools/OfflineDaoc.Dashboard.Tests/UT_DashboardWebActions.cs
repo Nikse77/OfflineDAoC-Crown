@@ -183,5 +183,21 @@ namespace DOL.UnitTests
             Assert.That(registry.Count, Is.EqualTo(JobRegistry.Keep));
             Assert.That(registry.Find(first.Id), Is.Null, "the oldest are dropped");
         }
+
+        [TestCase("", "server", "server")]
+        [TestCase("  client  ", "server", "client")]
+        [TestCase(null, " server ", "server")]
+        [TestCase("  ", "", "")]
+        public void TheGmAccountIsTheConfiguredOneOrTheServerAccount(string? configured, string? server, string expected) =>
+            Assert.That(WebAdmin.ResolveGmAccount(configured, server), Is.EqualTo(expected));
+
+        [TestCase("Client", "client", true)]
+        [TestCase(" client ", "CLIENT", true)]
+        [TestCase("other", "client", false)]
+        [TestCase("", "client", false)]
+        [TestCase(null, "client", false)]
+        [TestCase("client", "", false)]
+        public void OnlyTheConfiguredGmAccountMatches(string? account, string? allowed, bool expected) =>
+            Assert.That(WebAdmin.IsGmAccount(account, allowed), Is.EqualTo(expected));
     }
 }

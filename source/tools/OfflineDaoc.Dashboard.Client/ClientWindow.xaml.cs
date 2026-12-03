@@ -22,6 +22,7 @@ public partial class ClientWindow : Window
     private readonly ClientLauncher _client;
     private bool _busy;
     private bool _gameClientCheckBusy;
+    private bool _gmStatusBusy;
     private long _nextGameClientCheck;
 
     internal ClientWindow(Install install)
@@ -38,18 +39,27 @@ public partial class ClientWindow : Window
         PasswordBox.Password = password;
         SetConnectionPanelVisible(string.IsNullOrWhiteSpace(account) || string.IsNullOrEmpty(password));
 
-        ConnectionToggle.Click += (_, _) => SetConnectionPanelVisible(ConnectionPanel.Visibility != Visibility.Visible);
+        ConnectionToggle.Click += async (_, _) =>
+        {
+            SetConnectionPanelVisible(ConnectionPanel.Visibility != Visibility.Visible);
+            if (ConnectionPanel.Visibility == Visibility.Visible)
+                await RefreshGmStatusAsync();
+        };
+        AccountBox.LostFocus += async (_, _) => await RefreshGmStatusAsync();
+        AddressBox.LostFocus += async (_, _) => await RefreshGmStatusAsync();
         CheckButton.Click += async (_, _) => await CheckServerAsync();
         UpdateButton.Click += async (_, _) => await UpdateAsync();
         EnterButton.Click += async (_, _) => await EnterRealmAsync();
         Activated += async (_, _) =>
         {
             ShowGameState();
+            _ = RefreshGmStatusAsync();
             await RefreshGameClientStatusAsync();
         };
         Loaded += async (_, _) =>
         {
             _ = RefreshServerVersionsAsync();
+            _ = RefreshGmStatusAsync();
             await RefreshGameClientStatusAsync(force: true);
         };
         ShowGameState();
@@ -232,6 +242,110 @@ public partial class ClientWindow : Window
         }
     }
 
+    /// <summary>
+    /// The server dashboard decides whether this account may use ENTER AS GM and whether GM is already on. The client sends only the
+    /// account (no password); the dashboard changes only the one account named in its options.
+    /// </summary>
+    private async Task RefreshGmStatusAsync()
+    {
+        if (_busy || _gmStatusBusy) return;
+        string address = AddressBox.Text.Trim();
+        string account = AccountBox.Text.Trim();
+        if (!ServerAddress.IsValid(address) || string.IsNullOrWhiteSpace(account))
+        {
+            EnterAsGm.IsEnabled = false;
+            EnterAsGm.IsChecked = false;
+            GmStatusText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+            GmStatusText.Text = "GM access: enter the server and the account first.";
+            return;
+        }
+
+        _gmStatusBusy = true;
+        try
+        {
+            GmAccessStatus? status = await ReadGmStatusAsync();
+            if (_busy) return;
+            if (status == null)
+            {
+                EnterAsGm.IsEnabled = false;
+                EnterAsGm.IsChecked = false;
+                GmStatusText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+                GmStatusText.Text = "GM access: the server's web dashboard did not answer.";
+                return;
+            }
+
+            bool usable = status.Allowed && string.IsNullOrEmpty(status.Reason);
+            EnterAsGm.IsEnabled = usable;
+            if (!EnterAsGm.IsKeyboardFocusWithin)
+                EnterAsGm.IsChecked = usable && status.Enabled;
+            GmStatusText.Foreground = (System.Windows.Media.Brush)FindResource(usable ? "Muted" : "Bad");
+            GmStatusText.Text = !string.IsNullOrEmpty(status.Reason) ? status.Reason
+                : status.Enabled ? "This account is a GM. Untick to enter as a player."
+                : "Tick to enter as a GM. The account must be offline.";
+        }
+        finally
+        {
+            _gmStatusBusy = false;
+        }
+    }
+
+    private async Task<GmAccessStatus?> ReadGmStatusAsync()
+    {
+        string address = AddressBox.Text.Trim();
+        string account = AccountBox.Text.Trim();
+        if (!ServerAddress.IsValid(address) || string.IsNullOrWhiteSpace(account))
+            return null;
+        try
+        {
+            using var http = new HttpClient
+            {
+                BaseAddress = new Uri($"http://{address}:{ClientUpdate.WebPort}"),
+                Timeout = TimeSpan.FromSeconds(4),
+            };
+            return await http.GetFromJsonAsync<GmAccessStatus>(
+                $"{GmAccess.FullPath}?account={Uri.EscapeDataString(account)}");
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    private async Task<bool> SetGmAsync(bool enabled)
+    {
+        string address = AddressBox.Text.Trim();
+        string account = AccountBox.Text.Trim();
+        try
+        {
+            using var http = new HttpClient
+            {
+                BaseAddress = new Uri($"http://{address}:{ClientUpdate.WebPort}"),
+                Timeout = TimeSpan.FromSeconds(8),
+            };
+            using HttpResponseMessage response = await http.PostAsJsonAsync(
+                GmAccess.FullPath, new GmAccessRequest(account, enabled));
+            if (response.IsSuccessStatusCode)
+            {
+                GmStatusText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+                GmStatusText.Text = enabled
+                    ? "GM access is on for this account."
+                    : "GM access is off for this account.";
+                return true;
+            }
+
+            GmAccessProblem? problem = null;
+            try { problem = await response.Content.ReadFromJsonAsync<GmAccessProblem>(); }
+            catch (Exception) { /* the status code is still a clear refusal */ }
+            NoticeText.Text = problem?.Message ?? $"The server refused the GM setting ({(int)response.StatusCode}).";
+            return false;
+        }
+        catch (Exception exception)
+        {
+            NoticeText.Text = "GM access: " + exception.Message;
+            return false;
+        }
+    }
+
     private async Task EnterRealmAsync()
     {
         if (_busy) return;
@@ -258,6 +372,7 @@ public partial class ClientWindow : Window
                 return;
             }
 
+            bool enterAsGm = EnterAsGm.IsChecked == true;
             if (!await CheckServerAsync())
             {
                 NoticeText.Text = $"The server does not answer on {address}:{GamePort}. Is it running, and is the firewall open?";
@@ -266,6 +381,30 @@ public partial class ClientWindow : Window
 
             ServerAddress.Write(_install.Runtime, address);
             ClientCredentials.WriteIfChanged(_install.Runtime, account, password);
+
+            GmAccessStatus? gm = await ReadGmStatusAsync();
+            if (enterAsGm)
+            {
+                if (gm == null)
+                {
+                    NoticeText.Text = "GM access: the server's web dashboard did not answer.";
+                    return;
+                }
+                if (!gm.Allowed || !string.IsNullOrEmpty(gm.Reason))
+                {
+                    NoticeText.Text = string.IsNullOrEmpty(gm.Reason)
+                        ? "This account is not allowed to enter as a GM."
+                        : gm.Reason;
+                    return;
+                }
+                if (!gm.Enabled && !await SetGmAsync(true))
+                    return;
+            }
+            else if (gm?.Enabled == true && !await SetGmAsync(false))
+            {
+                return;
+            }
+
             _client.LaunchClassic();
             SetConnectionPanelVisible(false);
             ShowGameState();
