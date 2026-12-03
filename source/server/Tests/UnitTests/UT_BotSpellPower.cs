@@ -157,7 +157,7 @@ namespace DOL.UnitTests
                     Assert.That(low, Is.EqualTo(3));
                     foreach (int start in new[] { 20, 75 })
                     {
-                        bot.Mana = start; SetRecovery(bot, true);
+                        bot.Mana = start; SetRecovery(bot, true); bot.RestartRegenerationTimers();
                         Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
                         Assert.That(bot.Mana, Is.EqualTo(start + ClassicRestRegeneration.RestTickAmount(100)));
                     }
@@ -297,6 +297,35 @@ namespace DOL.UnitTests
             Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
             Assert.That(bot.Mana, Is.EqualTo(20 + ClassicRestRegeneration.RestTickAmount(100)),
                 "a seated autonomous bot must receive the same 7.5% tick as an explicit rest");
+        }
+
+        [Test]
+        public void RestTicksStaySlowForThreeTicksThenAccelerate()
+        {
+            var bot = NewRestBot(typeof(ClassSpiritmaster));
+            SetRecovery(bot, true);
+            bot.Health = 20; bot.Mana = 20; bot.Endurance = 20;
+
+            Assert.That(bot.HealthTick(), Is.EqualTo(3000)); // first tick, next after 3 s
+            Assert.That(bot.PowerTick(), Is.EqualTo(3000));
+            Assert.That(bot.EnduranceTick(), Is.EqualTo(3000));
+            Assert.That(bot.HealthTick(), Is.EqualTo(3000)); // second tick, next after 3 s
+            Assert.That(bot.PowerTick(), Is.EqualTo(3000));
+            Assert.That(bot.EnduranceTick(), Is.EqualTo(3000));
+            Assert.That(bot.HealthTick(), Is.EqualTo(1000)); // third tick, next after 1 s
+            Assert.That(bot.PowerTick(), Is.EqualTo(1000));
+            Assert.That(bot.EnduranceTick(), Is.EqualTo(1000));
+            Assert.That(bot.Health, Is.EqualTo(20 + 3 * ClassicRestRegeneration.RestTickAmount(100)));
+            Assert.That(bot.Mana, Is.EqualTo(20 + 3 * ClassicRestRegeneration.RestTickAmount(100)));
+            Assert.That(bot.Endurance, Is.EqualTo(20 + 3 * ClassicRestRegeneration.RestTickAmount(100)));
+
+            Assert.That(bot.HealthTick(), Is.EqualTo(1000)); // fourth tick
+            Assert.That(bot.PowerTick(), Is.EqualTo(1000));
+            Assert.That(bot.EnduranceTick(), Is.EqualTo(1000));
+            Assert.That(bot.Health, Is.EqualTo(20 + 4 * ClassicRestRegeneration.RestTickAmount(100)));
+
+            bot.RestartRegenerationTimers();
+            Assert.That(bot.PowerTick(), Is.EqualTo(3000), "a new rest episode starts with the slow ticks again");
         }
 
         [Test]

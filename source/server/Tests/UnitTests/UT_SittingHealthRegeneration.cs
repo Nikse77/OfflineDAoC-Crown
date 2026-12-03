@@ -4,13 +4,27 @@ using NUnit.Framework;
 namespace DOL.UnitTests
 {
     /// <summary>Owner 2026-12-03: resting/sitting out of combat uses one fixed
-    /// tick for every resource: 7.5% of the maximum every 3 seconds, with the
-    /// first tick after 3 seconds and no bonus from native regeneration.</summary>
+    /// amount for every resource: 7.5% of the maximum. The first three ticks are
+    /// 3 seconds apart, then the rest are 1 second apart; native regeneration adds
+    /// nothing.</summary>
     [TestFixture]
     public class UT_SittingHealthRegeneration
     {
         [Test]
-        public void RestTickIsSevenPointFivePercentEveryThreeSeconds()
+        public void FirstThreeRestTicksAreThreeSecondsThenOneSecond()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(ClassicRestRegeneration.RestTickInterval(0), Is.EqualTo(3000));
+                Assert.That(ClassicRestRegeneration.RestTickInterval(1), Is.EqualTo(3000));
+                Assert.That(ClassicRestRegeneration.RestTickInterval(2), Is.EqualTo(3000));
+                Assert.That(ClassicRestRegeneration.RestTickInterval(3), Is.EqualTo(1000));
+                Assert.That(ClassicRestRegeneration.RestTickInterval(4), Is.EqualTo(1000));
+            });
+        }
+
+        [Test]
+        public void RestTickIsSevenPointFivePercentOfMaximum()
         {
             Assert.Multiple(() =>
             {

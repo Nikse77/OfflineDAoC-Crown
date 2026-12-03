@@ -297,9 +297,10 @@ namespace DOL.GS
 
         #region Player-accurate regeneration
 
-        /// <summary>Owner 2026-12-03: the fast 7.5%/3 s tick follows the same state that
-        /// draws the bot seated, not only the explicit recovery lock. A bot idle in the
-        /// autonomous recovery window used to be shown seated while it kept the native
+        /// <summary>Owner 2026-12-03: the resting tick (7.5% of the maximum; the first
+        /// three steps 3 seconds apart, the rest 1 second apart) follows the same state
+        /// that draws the bot seated, not only the explicit recovery lock. A bot idle in
+        /// the autonomous recovery window used to be shown seated while it kept the native
         /// six-second regeneration; the visual and the timer must agree.</summary>
         protected override bool IsRestingForRegeneration =>
             !InCombat && !IsMoving && TargetObject == null &&
@@ -315,12 +316,20 @@ namespace DOL.GS
             (IsRecoveryResting && !IsMoving && !BotRestRecovery.BlocksRest(this)) ||
             BotRestRecovery.ShouldAutonomousPlayerBotRecover(this, GameLoop.GameLoopTime);
 
+        private bool _restTickSequenceActive;
+
         /// <summary>Owner 2026-12-03: when the seated recovery window opens, move the
         /// three regeneration timers onto the resting interval at once. Without this the
         /// first tick could still wait for an old standing/combat interval.</summary>
         internal void EnsureRestRegenerationTimers()
         {
-            if (!IsRestingForRegeneration || ObjectState is not eObjectState.Active)
+            bool resting = IsRestingForRegeneration;
+            if (resting != _restTickSequenceActive)
+            {
+                _restTickSequenceActive = resting;
+                RestartRegenerationTimers();
+            }
+            if (!resting || ObjectState is not eObjectState.Active)
                 return;
 
             Arm(m_healthRegenerationTimer, Health < MaxHealth, GetHealthRegenerationInterval());

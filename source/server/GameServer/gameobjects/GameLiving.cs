@@ -2621,6 +2621,11 @@ namespace DOL.GS
 		/// GameTimer used for restoring endurance
 		/// </summary>
 		protected ECSGameTimer m_enduRegenerationTimer;
+		// Owner 2026-12-03: each resource keeps its own count of completed resting
+		// ticks. The first three are 3 seconds apart, the rest 1 second apart.
+		private int _healthRestTicks;
+		private int _powerRestTicks;
+		private int _enduranceRestTicks;
 
 		/// <summary>Owner 2026-12-03: the player's resting rules are the reference.
 		/// A GamePlayer is resting while seated; a GameBot while its recovery lock is
@@ -2634,7 +2639,7 @@ namespace DOL.GS
 		protected virtual int GetHealthRegenerationInterval()
 		{
 			if (IsRestingForRegeneration)
-				return ClassicRestRegeneration.HealthAndPowerInterval(true, InCombat);
+				return ClassicRestRegeneration.HealthAndPowerRestInterval(_healthRestTicks, InCombat);
 
 			if (UsesPlayerRestIntervals)
 				return ClassicRestRegeneration.HealthAndPowerInterval(false, InCombat);
@@ -2647,7 +2652,7 @@ namespace DOL.GS
 		protected virtual int GetPowerRegenerationInterval()
 		{
 			if (IsRestingForRegeneration)
-				return ClassicRestRegeneration.HealthAndPowerInterval(true, InCombat);
+				return ClassicRestRegeneration.HealthAndPowerRestInterval(_powerRestTicks, InCombat);
 
 			if (UsesPlayerRestIntervals)
 				return ClassicRestRegeneration.HealthAndPowerInterval(false, InCombat);
@@ -2658,7 +2663,7 @@ namespace DOL.GS
 		protected virtual int GetEnduranceRegenerationInterval()
 		{
 			if (IsRestingForRegeneration && !InCombat)
-				return ClassicRestRegeneration.RestTickIntervalMilliseconds;
+				return ClassicRestRegeneration.RestTickInterval(_enduranceRestTicks);
 
 			return UsesPlayerRestIntervals ? 1000 : 0;
 		}
@@ -2677,9 +2682,11 @@ namespace DOL.GS
 
 		/// <summary>Restart all three timers at the current interval. A player uses
 		/// this when sitting/standing; a bot when entering/leaving recovery rest.
-		/// Resting starts a fresh 3-second wait, so the first tick is not immediate.</summary>
+		/// A new rest episode also starts a fresh tick sequence: the first three
+		/// ticks are 3 seconds apart, so the first tick is not immediate.</summary>
 		public virtual void RestartRegenerationTimers()
 		{
+			ResetRestTickCounters();
 			StopHealthRegeneration();
 			StopPowerRegeneration();
 			StopEnduranceRegeneration();
@@ -2687,6 +2694,13 @@ namespace DOL.GS
 			StartHealthRegeneration();
 			StartPowerRegeneration();
 			StartEnduranceRegeneration();
+		}
+
+		private void ResetRestTickCounters()
+		{
+			_healthRestTicks = 0;
+			_powerRestTicks = 0;
+			_enduranceRestTicks = 0;
 		}
 
 		/// <summary>
@@ -2765,8 +2779,11 @@ namespace DOL.GS
 			if (IsRestingForRegeneration && !InCombat)
 			{
 				if (!IsDiseased && !effectListComponent.ContainsEffectForEffectType(eEffect.Bleed))
+				{
 					ChangeHealth(this, eHealthChangeType.Regenerate,
 						ClassicRestRegeneration.RestTickAmount(maxHealth));
+					_healthRestTicks++;
+				}
 				OnRegenerationTick();
 				return GetHealthRegenerationInterval();
 			}
@@ -2791,6 +2808,7 @@ namespace DOL.GS
 			{
 				ChangeMana(this, eManaChangeType.Regenerate,
 					ClassicRestRegeneration.RestTickAmount(maxMana));
+				_powerRestTicks++;
 				OnRegenerationTick();
 				return GetPowerRegenerationInterval();
 			}
@@ -2813,12 +2831,17 @@ namespace DOL.GS
 				return 0;
 			}
 
-			int regen = IsRestingForRegeneration && !InCombat
+			bool resting = IsRestingForRegeneration && !InCombat;
+			int regen = resting
 				? ClassicRestRegeneration.RestTickAmount(maxEndurance)
 				: GetModified(eProperty.EnduranceRegenerationAmount);
 
 			if (regen > 0)
+			{
 				ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);
+				if (resting)
+					_enduranceRestTicks++;
+			}
 
 			OnRegenerationTick();
 			return GetEnduranceRegenerationInterval();
