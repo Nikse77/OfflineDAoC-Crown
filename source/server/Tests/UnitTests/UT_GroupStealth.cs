@@ -30,5 +30,15 @@ namespace DOL.UnitTests
             Assert.That(BotRvrAmbush.GroupMayStealth(new[] { true, true, false, true, true, true, true, true }), Is.False);
             Assert.That(BotRvrAmbush.GroupMayStealth(new[] { false, true }), Is.False);
         }
+
+        [TestCase(true, true, true, false, true)]
+        [TestCase(true, true, true, true, false)]
+        [TestCase(false, true, true, false, false)]
+        [TestCase(true, false, true, false, false)]
+        [TestCase(true, true, false, false, false)]
+        public void AHiddenAutonomousBotLeavesStealthInAMixedGroup(
+            bool autonomousWorldBot, bool stealthed, bool inGroup, bool groupMayStealth, bool expected) =>
+            Assert.That(BotRvrAmbush.ShouldLeaveGroupStealth(autonomousWorldBot, stealthed, inGroup, groupMayStealth),
+                Is.EqualTo(expected));
     }
 }

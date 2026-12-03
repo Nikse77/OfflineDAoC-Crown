@@ -11,7 +11,8 @@ namespace DOL.GS
     /// with its Stealth spec against the enemy's level (doubled by Detect Hidden). A Minstrel drops its songs first, as a
     /// player must. While its player stays hidden and nothing is fighting it, it casts nothing (a cast reveals the caster).
     /// It comes out of stealth as soon as its player does (attacking, /stealth again, dying, leaving the group) or when it
-    /// is drawn into a fight itself (BotBrain.AttackMostWanted reveals a bot with a target). Gamebots are not affected.
+    /// is drawn into a fight itself (BotBrain.AttackMostWanted reveals a bot with a target). The companion rule does not
+    /// affect gamebots; the maintain also clears an autonomous stealth class that is in a mixed group (owner 2026-12-03).
     /// </summary>
     public static class CompanionStealth
     {
@@ -42,6 +43,17 @@ namespace DOL.GS
 
         public static void Maintain(GameBot bot)
         {
+            // Owner 2026-12-03: an autonomous stealth class already hidden when it joins a mixed group is taken out
+            // of stealth; the group cannot hide as a whole and the stealth speed would make the party wait for it.
+            if (bot is { IsAutonomousWorldBot: true })
+            {
+                if (bot.IsAlive && bot.Group != null &&
+                    BotRvrAmbush.ShouldLeaveGroupStealth(true, bot.IsStealthed, true,
+                        BotRvrAmbush.GroupMayStealth(bot)))
+                    bot.Stealth(false);
+                return;
+            }
+
             if (bot is not { IsTemporaryGroupHelper: true, IsAutonomousWorldBot: false })
                 return;
             GamePlayer leader = StealthedLeader(bot);

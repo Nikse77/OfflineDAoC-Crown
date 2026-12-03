@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Stealth bots leave stealth in mixed groups** (owner 2026-12-03)
+- An autonomous stealth class already hidden when it joined an RvR group that cannot all stealth kept stealth speed (192 against the Bard's 488), so the party kept stopping to wait for it. The autonomous group path now clears stealth while the group cannot hide as a whole; a grouped bot could already not start a hidden approach in that group. The pure group rule is tested in `UT_GroupStealth`.
+
 **Solo RvR bots recover while they wait** (owner 2026-12-03)
 - A solo RvR bot waiting for an ambush point or the next frontier review used to stay in the autonomous recovery window without the recovery lock: it was drawn seated but received only the native slow health regeneration. It now enters the real recovery rest when it is stationary, out of combat and below the rest thresholds, and keeps it until every used pool is full; enemies, casts and movement wake it. The Shadowblade health-only cases are in `UT_BotResting`.
 

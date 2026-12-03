@@ -128,6 +128,15 @@ namespace DOL.GS
         }
 
         /// <summary>
+        /// Owner 2026-12-03: an autonomous stealth class already hidden when it joins a mixed group must leave stealth.
+        /// The group cannot hide as a whole, so the class plays as an ordinary attacker; staying hidden also caps its
+        /// movement at stealth speed and makes the party wait for it.
+        /// </summary>
+        public static bool ShouldLeaveGroupStealth(bool autonomousWorldBot, bool stealthed, bool inGroup,
+            bool groupMayStealth) =>
+            autonomousWorldBot && stealthed && inGroup && !groupMayStealth;
+
+        /// <summary>
         /// Owner 2026-11-26: the distance at which a bot that is not hidden yet starts the hidden approach (unchanged). A bot that is
         /// already hidden keeps its approach hidden beyond it, so it never leaves stealth on the way and enters it again.
         /// </summary>
