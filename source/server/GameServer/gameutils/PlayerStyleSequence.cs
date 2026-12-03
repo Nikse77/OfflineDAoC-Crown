@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using DOL.AI.Brain;
+using DOL.Database;
 using DOL.Events;
 using DOL.GS.PacketHandler;
 using DOL.GS.Spells;
@@ -35,6 +36,45 @@ namespace DOL.GS
     {
         public static bool HasStyle(IReadOnlyList<StyleSequenceStep> steps) =>
             steps != null && steps.Any(step => !step.IsSpell && !step.IsBackup);
+
+        /// <summary>The names used in the stop message for a sequence weapon slot.</summary>
+        public static string WeaponLabel(eActiveWeaponSlot slot) => slot switch
+        {
+            eActiveWeaponSlot.Standard => "one-handed",
+            eActiveWeaponSlot.TwoHanded => "two-handed",
+            _ => "weapon"
+        };
+
+        /// <summary>The token used in the persistent and @@SEQ formats. Only the two melee slots are valid.</summary>
+        public static string WeaponToken(eActiveWeaponSlot slot) => slot switch
+        {
+            eActiveWeaponSlot.Standard => "w0",
+            eActiveWeaponSlot.TwoHanded => "w1",
+            _ => string.Empty
+        };
+
+        public static bool TryParseWeaponToken(string token, out eActiveWeaponSlot? weapon)
+        {
+            weapon = null;
+
+            if (string.IsNullOrEmpty(token) || token.Length != 2 ||
+                (token[0] != 'w' && token[0] != 'W'))
+            {
+                return false;
+            }
+
+            switch (token[1])
+            {
+                case '0':
+                    weapon = eActiveWeaponSlot.Standard;
+                    return true;
+                case '1':
+                    weapon = eActiveWeaponSlot.TwoHanded;
+                    return true;
+                default:
+                    return false;
+            }
+        }
 
         public static bool TryGetBackup(IReadOnlyList<StyleSequenceStep> steps, out StyleSequenceStep backup)
         {
@@ -127,8 +167,10 @@ namespace DOL.GS
 
         private readonly GamePlayer _player;
         private readonly List<StyleSequenceStep>[] _definitions = StyleSequenceCodec.CreateEmpty();
+        private readonly eActiveWeaponSlot?[] _weapons = new eActiveWeaponSlot?[MaxSequences];
 
         private List<StyleSequenceStep> _activeSteps;
+        private bool _switchingWeaponForSequence;
         private int _activeNumber;
         private int _index;
         private Style _expectedStyle;
@@ -167,12 +209,14 @@ namespace DOL.GS
             if (_player.DBCharacter == null)
                 return;
 
-            List<StyleSequenceStep>[] loaded = StyleSequenceCodec.Deserialize(_player.DBCharacter.SerializedStyleSequences);
+            List<StyleSequenceStep>[] loaded = StyleSequenceCodec.Deserialize(
+                _player.DBCharacter.SerializedStyleSequences, out eActiveWeaponSlot?[] weapons);
 
             for (int i = 0; i < _definitions.Length; i++)
             {
                 _definitions[i].Clear();
                 _definitions[i].AddRange(loaded[i]);
+                _weapons[i] = weapons[i];
             }
         }
 
@@ -181,7 +225,7 @@ namespace DOL.GS
             if (_player.DBCharacter == null)
                 return false;
 
-            string serialized = StyleSequenceCodec.Serialize(_definitions);
+            string serialized = StyleSequenceCodec.Serialize(_definitions, _weapons);
 
             if (string.Equals(_player.DBCharacter.SerializedStyleSequences, serialized, StringComparison.Ordinal))
                 return false;
@@ -221,14 +265,17 @@ namespace DOL.GS
 
             bool hasBackup = StyleSequenceRules.TryGetBackup(_definitions[number - 1],
                 out StyleSequenceStep backup);
+            eActiveWeaponSlot? weapon = _weapons[number - 1];
 
             _definitions[number - 1].Clear();
             _definitions[number - 1].AddRange(steps);
 
-            // `set` does not name the backup: keep the old one only while the new
-            // sequence still contains at least one style step.
+            // `set` does not name the backup or the weapon: keep the old ones only
+            // while the new sequence still contains at least one style step.
             if (hasBackup && StyleSequenceRules.HasStyle(steps))
                 _definitions[number - 1].Add(backup);
+
+            _weapons[number - 1] = StyleSequenceRules.HasStyle(steps) ? weapon : null;
 
             PersistChanges();
             return true;
@@ -250,13 +297,14 @@ namespace DOL.GS
             HashSet<int> knownSpellIds = new(GetKnownSpells().Select(known => known.Spell.InternalID));
 
             if (!StyleSequenceParser.TryParseIds(idList, knownStyleIds, knownSpellIds,
-                    out List<StyleSequenceStep> steps, out error))
+                    out List<StyleSequenceStep> steps, out eActiveWeaponSlot? weapon, out error))
             {
                 return false;
             }
 
             _definitions[number - 1].Clear();
             _definitions[number - 1].AddRange(steps);
+            _weapons[number - 1] = weapon;
             PersistChanges();
             return true;
         }
@@ -269,6 +317,7 @@ namespace DOL.GS
                 return false;
 
             _definitions[number - 1].Clear();
+            _weapons[number - 1] = null;
             PersistChanges();
             return true;
         }
@@ -322,6 +371,45 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>
+        /// Sets or clears the weapon slot a sequence must use. The weapon is only a
+        /// preference: it is checked and applied when the sequence starts, never at
+        /// every step.
+        /// </summary>
+        public bool SetWeapon(int number, eActiveWeaponSlot? weapon, out string error)
+        {
+            error = null;
+
+            if (!CheckNumber(number, out error))
+                return false;
+
+            if (weapon.HasValue &&
+                weapon.Value != eActiveWeaponSlot.Standard &&
+                weapon.Value != eActiveWeaponSlot.TwoHanded)
+            {
+                error = "Invalid weapon slot.";
+                return false;
+            }
+
+            List<StyleSequenceStep> definition = _definitions[number - 1];
+
+            if (definition.Count == 0)
+            {
+                error = "not defined.";
+                return false;
+            }
+
+            if (weapon.HasValue && !StyleSequenceRules.HasStyle(definition))
+            {
+                error = "A weapon requires at least one style step.";
+                return false;
+            }
+
+            _weapons[number - 1] = weapon;
+            PersistChanges();
+            return true;
+        }
+
         public IReadOnlyList<string> DescribeAll()
         {
             List<string> lines = new();
@@ -359,6 +447,9 @@ namespace DOL.GS
 
                 if (StyleSequenceRules.TryGetBackup(_definitions[i], out StyleSequenceStep backup))
                     line += $"; backup: {ResolveStyleName(backup.Id, knownStyles)} ({backup.Id})";
+
+                if (_weapons[i].HasValue)
+                    line += $"; weapon: {StyleSequenceRules.WeaponLabel(_weapons[i].Value)}";
 
                 lines.Add(line);
             }
@@ -443,6 +534,37 @@ namespace DOL.GS
                 return false;
             }
 
+            eActiveWeaponSlot? weapon = _weapons[number - 1];
+
+            if (weapon.HasValue)
+            {
+                if (!HasUsableWeapon(weapon.Value))
+                {
+                    SendMissingWeapon(number, weapon.Value);
+                    return false;
+                }
+
+                if (_player.ActiveWeaponSlot != weapon.Value)
+                {
+                    _switchingWeaponForSequence = true;
+
+                    try
+                    {
+                        _player.SwitchWeapon(weapon.Value);
+                    }
+                    finally
+                    {
+                        _switchingWeaponForSequence = false;
+                    }
+                }
+
+                if (_player.ActiveWeaponSlot != weapon.Value || !HasUsableWeapon(weapon.Value))
+                {
+                    SendMissingWeapon(number, weapon.Value);
+                    return false;
+                }
+            }
+
             if (hasStyle && _player.ActiveWeapon == null && _player.ActiveLeftWeapon == null)
             {
                 error = "you do not have a weapon.";
@@ -493,6 +615,20 @@ namespace DOL.GS
         {
             if (IsActive && StyleSequenceRules.ManualStyleStopsSequence(_activeSteps))
                 StopInternal($"Manual style {styleName}.");
+        }
+
+        /// <summary>
+        /// A weapon slot change requested by the player. Like a manual style, it
+        /// interrupts only sequences that contain at least one melee style. The
+        /// switch made by the sequence itself at start-up is excluded.
+        /// </summary>
+        public void OnWeaponSwitched()
+        {
+            if (!IsActive || _switchingWeaponForSequence)
+                return;
+
+            if (StyleSequenceRules.ManualStyleStopsSequence(_activeSteps))
+                StopInternal("Manual weapon change.");
         }
 
         /// <summary>
@@ -547,7 +683,7 @@ namespace DOL.GS
         /// </summary>
         public void SendSync()
         {
-            _player.Out.SendMessage(StyleSequenceCodec.FormatSyncLine(_definitions),
+            _player.Out.SendMessage(StyleSequenceCodec.FormatSyncLine(_definitions, _weapons),
                 eChatType.CT_System, eChatLoc.CL_SystemWindow);
         }
 
@@ -1316,6 +1452,45 @@ namespace DOL.GS
             return GameServer.ServerRules.IsAllowedToAttack(_player, target, true);
         }
 
+        /// <summary>Whether the requested active slot really holds a weapon the player can use.</summary>
+        private bool HasUsableWeapon(eActiveWeaponSlot slot)
+        {
+            if (_player.Inventory == null)
+                return false;
+
+            DbInventoryItem item = slot switch
+            {
+                eActiveWeaponSlot.Standard => _player.Inventory.GetItem(eInventorySlot.RightHandWeapon),
+                eActiveWeaponSlot.TwoHanded => _player.Inventory.GetItem(eInventorySlot.TwoHandWeapon),
+                _ => null
+            };
+
+            if (item == null || item.Template == null ||
+                !GlobalConstants.IsWeapon(item.Object_Type) ||
+                item.Object_Type == (int) eObjectType.Shield)
+            {
+                return false;
+            }
+
+            // Standard means a one-handed weapon (with or without a shield/left
+            // weapon); TwoHanded means a real two-handed weapon, not a one-hander
+            // placed in the two-hand slot.
+            if (slot == eActiveWeaponSlot.Standard && item.Hand == 1)
+                return false;
+
+            if (slot == eActiveWeaponSlot.TwoHanded && item.Hand != 1)
+                return false;
+
+            return _player.HasAbilityToUseItem(item.Template);
+        }
+
+        private void SendMissingWeapon(int number, eActiveWeaponSlot slot)
+        {
+            _player.Out.SendMessage(
+                $"Seq {number} stopped: no {StyleSequenceRules.WeaponLabel(slot)} weapon equipped.",
+                eChatType.CT_System, eChatLoc.CL_SystemWindow);
+        }
+
         private bool IsTargetReachable(GameLiving target, Style style)
         {
             if (target == null || !target.IsAlive ||
@@ -1756,8 +1931,8 @@ namespace DOL.GS
 
     /// <summary>
     /// Persists and formats the ten chains. The format is also the client's sync format:
-    /// <c>1:12,34,b56;2:;...;10:</c>. Empty sequences are always written explicitly and
-    /// the optional backup style is always written last.
+    /// <c>1:12,34,b56,w0;2:;...;10:</c>. Empty sequences are always written explicitly;
+    /// the optional backup style comes first and the optional weapon token is written last.
     /// </summary>
     public static class StyleSequenceCodec
     {
@@ -1771,9 +1946,13 @@ namespace DOL.GS
             return result;
         }
 
-        public static List<StyleSequenceStep>[] Deserialize(string serialized)
+        public static List<StyleSequenceStep>[] Deserialize(string serialized) =>
+            Deserialize(serialized, out _);
+
+        public static List<StyleSequenceStep>[] Deserialize(string serialized, out eActiveWeaponSlot?[] weapons)
         {
             List<StyleSequenceStep>[] result = CreateEmpty();
+            weapons = new eActiveWeaponSlot?[PlayerStyleSequence.MaxSequences];
 
             if (string.IsNullOrWhiteSpace(serialized))
                 return result;
@@ -1792,6 +1971,7 @@ namespace DOL.GS
 
                 List<StyleSequenceStep> list = result[number - 1];
                 StyleSequenceStep? backup = null;
+                eActiveWeaponSlot? weapon = null;
                 bool hasStyle = false;
                 int stepCount = 0;
 
@@ -1800,7 +1980,16 @@ namespace DOL.GS
                 {
                     bool isSpell = raw.StartsWith("p", StringComparison.OrdinalIgnoreCase);
                     bool isBackup = !isSpell && raw.StartsWith("b", StringComparison.OrdinalIgnoreCase);
-                    string numberText = isSpell || isBackup ? raw[1..] : raw;
+                    bool isWeapon = !isSpell && !isBackup && raw.StartsWith("w", StringComparison.OrdinalIgnoreCase);
+                    string numberText = isSpell || isBackup || isWeapon ? raw[1..] : raw;
+
+                    if (isWeapon)
+                    {
+                        if (weapon == null && StyleSequenceRules.TryParseWeaponToken(raw, out eActiveWeaponSlot? parsed))
+                            weapon = parsed;
+
+                        continue;
+                    }
 
                     if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
                         internalId <= 0 || internalId > ushort.MaxValue)
@@ -1826,8 +2015,11 @@ namespace DOL.GS
                         hasStyle = true;
                 }
 
-                // The backup is always stored last, even if it appeared inside the entry.
-                // A backup without at least one style step is ignored (older or corrupt data).
+                // The backup and the weapon are always stored last, even if they
+                // appeared inside the entry. Both are ignored without a style step.
+                if (weapon.HasValue && hasStyle)
+                    weapons[number - 1] = weapon;
+
                 if (backup != null && hasStyle)
                     list.Add(backup.Value);
             }
@@ -1835,7 +2027,11 @@ namespace DOL.GS
             return result;
         }
 
-        public static string Serialize(IReadOnlyList<List<StyleSequenceStep>> sequences)
+        public static string Serialize(IReadOnlyList<List<StyleSequenceStep>> sequences) =>
+            Serialize(sequences, null);
+
+        public static string Serialize(IReadOnlyList<List<StyleSequenceStep>> sequences,
+            IReadOnlyList<eActiveWeaponSlot?> weapons)
         {
             StringBuilder builder = new();
 
@@ -1852,29 +2048,45 @@ namespace DOL.GS
                 List<StyleSequenceStep> list = sequences[i];
                 int stepCount = 0;
                 bool wroteStyle = false;
+                bool wrotePart = false;
 
                 for (int j = 0; j < list.Count && stepCount < PlayerStyleSequence.MaxStepsPerSequence; j++)
                 {
                     if (list[j].IsBackup)
                         continue;
 
-                    if (stepCount > 0)
+                    if (wrotePart)
                         builder.Append(',');
 
                     builder.Append(list[j].ToString());
                     stepCount++;
+                    wrotePart = true;
 
                     if (!list[j].IsSpell)
                         wroteStyle = true;
                 }
 
-                // The server always writes the backup at the end of its entry.
+                // The server always writes the backup before the weapon token.
                 if (wroteStyle && StyleSequenceRules.TryGetBackup(list, out StyleSequenceStep backup))
                 {
-                    if (stepCount > 0)
+                    if (wrotePart)
                         builder.Append(',');
 
                     builder.Append(backup.ToString());
+                    wrotePart = true;
+                }
+
+                if (wroteStyle && weapons != null && i < weapons.Count && weapons[i].HasValue)
+                {
+                    string token = StyleSequenceRules.WeaponToken(weapons[i].Value);
+
+                    if (token.Length > 0)
+                    {
+                        if (wrotePart)
+                            builder.Append(',');
+
+                        builder.Append(token);
+                    }
                 }
             }
 
@@ -1883,6 +2095,10 @@ namespace DOL.GS
 
         public static string FormatSyncLine(IReadOnlyList<List<StyleSequenceStep>> sequences) =>
             "@@SEQ " + Serialize(sequences);
+
+        public static string FormatSyncLine(IReadOnlyList<List<StyleSequenceStep>> sequences,
+            IReadOnlyList<eActiveWeaponSlot?> weapons) =>
+            "@@SEQ " + Serialize(sequences, weapons);
     }
 
     /// <summary>
@@ -1914,9 +2130,14 @@ namespace DOL.GS
         }
 
         public static bool TryParseIds(string text, ISet<int> knownStyleIds, ISet<int> knownSpellIds,
-            out List<StyleSequenceStep> steps, out string error)
+            out List<StyleSequenceStep> steps, out string error) =>
+            TryParseIds(text, knownStyleIds, knownSpellIds, out steps, out _, out error);
+
+        public static bool TryParseIds(string text, ISet<int> knownStyleIds, ISet<int> knownSpellIds,
+            out List<StyleSequenceStep> steps, out eActiveWeaponSlot? weapon, out string error)
         {
             steps = new List<StyleSequenceStep>();
+            weapon = null;
             error = null;
 
             string[] parts = Split(text);
@@ -1938,7 +2159,28 @@ namespace DOL.GS
             {
                 bool isSpell = part.StartsWith("p", StringComparison.OrdinalIgnoreCase);
                 bool isBackup = !isSpell && part.StartsWith("b", StringComparison.OrdinalIgnoreCase);
-                string numberText = isSpell || isBackup ? part[1..] : part;
+                bool isWeapon = !isSpell && !isBackup && part.StartsWith("w", StringComparison.OrdinalIgnoreCase);
+                string numberText = isSpell || isBackup || isWeapon ? part[1..] : part;
+
+                if (isWeapon)
+                {
+                    if (!StyleSequenceRules.TryParseWeaponToken(part, out eActiveWeaponSlot? parsed))
+                    {
+                        error = $"Invalid weapon token '{part}'.";
+                        steps.Clear();
+                        return false;
+                    }
+
+                    if (weapon.HasValue)
+                    {
+                        error = "A sequence can contain at most one weapon.";
+                        steps.Clear();
+                        return false;
+                    }
+
+                    weapon = parsed;
+                    continue;
+                }
 
                 if (!int.TryParse(numberText, NumberStyles.Integer, CultureInfo.InvariantCulture, out int internalId) ||
                     internalId <= 0 || internalId > ushort.MaxValue)
@@ -2025,6 +2267,13 @@ namespace DOL.GS
             if (backup != null && !hasStyle)
             {
                 error = "A backup style requires at least one style step.";
+                steps.Clear();
+                return false;
+            }
+
+            if (weapon.HasValue && !hasStyle)
+            {
+                error = "A weapon requires at least one style step.";
                 steps.Clear();
                 return false;
             }

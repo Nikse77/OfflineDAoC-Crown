@@ -5046,6 +5046,8 @@ namespace DOL.GS
         /// <param name="slot">the new eActiveWeaponSlot</param>
         public override void SwitchWeapon(eActiveWeaponSlot slot)
         {
+            eActiveWeaponSlot previousSlot = ActiveWeaponSlot;
+
             if (attackComponent.AttackState)
                 attackComponent.StopAttack();
 
@@ -5131,6 +5133,12 @@ namespace DOL.GS
                 Out.SendInventorySlotsUpdate(null);
                 UpdateEquipmentAppearance();
             }
+
+            // A slot change requested by the player interrupts a style sequence
+            // like a manual style. The shift made by the sequence itself at start
+            // is excluded by PlayerStyleSequence's internal flag.
+            if (previousSlot != slot)
+                StyleSequence?.OnWeaponSwitched();
         }
 
         /// <summary>

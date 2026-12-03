@@ -6,8 +6,8 @@ using DOL.GS.PacketHandler;
 namespace DOL.GS.Commands
 {
     [CmdAttribute("&seq", ePrivLevel.Player,
-        "Manage persistent style and spell sequences with an optional backup style.",
-        "/seq <1-10> | set <n> <style|spell>,... | setid <n> <id|pId>,... | backup <n> <style|clear> | list | clear <n> | sync | stop")]
+        "Manage persistent style and spell sequences with an optional backup style and weapon.",
+        "/seq <1-10> | set <n> <style|spell>,... | setid <n> <id|pId|w0|w1>,... | backup <n> <style|clear> | weapon <n> <standard|twohanded|clear> | list | clear <n> | sync | stop")]
     public class SeqCommandHandler : AbstractCommandHandler, ICommandHandler
     {
         public void OnCommand(GameClient client, string[] args)
@@ -37,6 +37,10 @@ namespace DOL.GS.Commands
 
                 case "backup":
                     SetBackup(player, args);
+                    return;
+
+                case "weapon":
+                    SetWeapon(player, args);
                     return;
 
                 case "list":
@@ -94,7 +98,7 @@ namespace DOL.GS.Commands
         {
             if (args.Length < 4)
             {
-                Send(player, "/seq setid <1-10> <id|pId>, ...");
+                Send(player, "/seq setid <1-10> <id|pId|w0|w1>, ...");
                 return;
             }
 
@@ -180,9 +184,49 @@ namespace DOL.GS.Commands
             player.StyleSequence.SendSync();
         }
 
+        private static void SetWeapon(GamePlayer player, string[] args)
+        {
+            if (args.Length != 4)
+            {
+                Send(player, "/seq weapon <1-10> <standard|twohanded|clear>");
+                return;
+            }
+
+            if (!TryParseNumber(player, args[2], out int number))
+                return;
+
+            eActiveWeaponSlot? weapon;
+
+            if (args[3].Equals("clear", StringComparison.OrdinalIgnoreCase))
+                weapon = null;
+            else if (args[3].Equals("standard", StringComparison.OrdinalIgnoreCase))
+                weapon = eActiveWeaponSlot.Standard;
+            else if (args[3].Equals("twohanded", StringComparison.OrdinalIgnoreCase))
+                weapon = eActiveWeaponSlot.TwoHanded;
+            else
+            {
+                Send(player, "/seq weapon <1-10> <standard|twohanded|clear>");
+                return;
+            }
+
+            int activeNumber = player.StyleSequence.ActiveNumber;
+
+            if (!player.StyleSequence.SetWeapon(number, weapon, out string error))
+            {
+                Send(player, $"Seq {number}: {error}");
+                return;
+            }
+
+            if (activeNumber == number)
+                player.StyleSequence.Stop("Sequence changed.");
+
+            Send(player, $"Seq {number}: saved.");
+            player.StyleSequence.SendSync();
+        }
+
         private static void Execute(GamePlayer player, int number)
         {
-            if (!player.StyleSequence.Execute(number, out string error))
+            if (!player.StyleSequence.Execute(number, out string error) && !string.IsNullOrEmpty(error))
                 Send(player, $"Seq {number}: {error}");
         }
 
@@ -202,12 +246,13 @@ namespace DOL.GS.Commands
 
         private static void ShowHelp(GamePlayer player)
         {
-            Send(player, "Style and spell sequences (optional backup):");
+            Send(player, "Style and spell sequences (optional backup and weapon):");
             Send(player, "/seq <1-10> - start a sequence against your current target.");
             Send(player, "/seq set <1-10> <style|spell>, ... - define by name (max 6 steps).");
-            Send(player, "/seq setid <1-10> <id|pId>, ... - define by style ID or p spell ID (max 6 steps).");
+            Send(player, "/seq setid <1-10> <id|pId|w0|w1>, ... - define by ID and optional weapon (max 6 steps).");
             Send(player, "/seq backup <1-10> <style> - set the backup style (weapon styles only).");
             Send(player, "/seq backup <1-10> clear - remove the backup style.");
+            Send(player, "/seq weapon <1-10> <standard|twohanded|clear> - set or remove the sequence weapon.");
             Send(player, "/seq list - list your sequences.");
             Send(player, "/seq clear <1-10> - clear a sequence.");
             Send(player, "/seq sync - resend the @@SEQ line.");
