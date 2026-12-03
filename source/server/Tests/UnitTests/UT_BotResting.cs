@@ -55,11 +55,24 @@ namespace DOL.UnitTests
         [TestCase(69, 100, 100, true, true)]
         [TestCase(100, 44, 100, true, true)]
         [TestCase(100, 100, 34, false, true)]
+        // Owner 2026-12-03: a solo Shadowblade below 70% health, with no power pool, starts the RvR recovery and keeps it
+        // while waiting for an objective instead of staying in the slow native regeneration.
+        [TestCase(39, 0, 100, false, true)]
+        [TestCase(62, 0, 100, false, true)]
         [TestCase(99, 99, 99, true, false)]
         [TestCase(100, 0, 100, false, false)]
         public void RestStartsOnlyForGenuineDeficits(byte hp, byte power, byte endurance, bool usesPower, bool expected)
         {
             Assert.That(AutonomousRestPolicy.ShouldRest(true, false, false, false, hp, power, endurance, usesPower), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void SoloShadowbladeContinuesRecoveryToFullHealth()
+        {
+            Assert.That(AutonomousRestPolicy.ShouldRest(true, false, false, false, 39, 0, 100, false), Is.True);
+            Assert.That(AutonomousRestPolicy.ShouldRest(true, false, false, true, 62, 0, 100, false), Is.True,
+                "a bot already recovering keeps going above the start threshold");
+            Assert.That(AutonomousRestPolicy.ShouldRest(true, false, false, true, 100, 0, 100, false), Is.False);
         }
 
         [Test]

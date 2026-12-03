@@ -2348,8 +2348,50 @@ namespace DOL.GS
         private static AutonomousBotGroupCoordinator.SharedCamp ToSharedCamp(CampDestination camp) =>
             new(camp.Id, camp.MonsterName, camp.ZoneName, camp.RegionId, camp.X, camp.Y, camp.Z, camp.IsDungeon, camp.IsFrontier, camp.TargetLevel);
 
+        /// <summary>
+        /// Owner 2026-12-03: a solo RvR bot waiting for an objective (an ambush point or the next frontier review) used to
+        /// stay in the autonomous recovery window without the recovery lock, so it received only the native slow
+        /// regeneration. When it is stationary, out of combat and below the rest thresholds, start the real recovery rest
+        /// and keep it until every used pool is full; enemies, casts and movement wake it as for any other rest.
+        /// </summary>
+        private bool HoldSoloRvrRecovery(GameBot bot)
+        {
+            if (bot == null || bot.Group != null || !bot.IsAutonomousWorldBot || bot.IsTemporaryGroupHelper ||
+                !bot.IsAlive || bot.IsOnStableMasterRoute || bot.IsOnHorse || bot.IsUnderwater ||
+                (bot.Flags & GameNPC.eFlags.FLYING) != 0)
+                return false;
+
+            bool blocked = BotRestRecovery.BlocksRest(bot) || bot.TargetObject != null;
+            bool shouldRest = AutonomousRestPolicy.ShouldRest(
+                atRestPoint: true,
+                moving: bot.IsMoving,
+                inCombat: blocked,
+                alreadyResting: bot.IsRecoveryResting,
+                healthPercent: bot.HealthPercent,
+                manaPercent: bot.ManaPercent,
+                endurancePercent: bot.EndurancePercent,
+                usesPower: bot.MaxMana > 0);
+
+            if (!shouldRest)
+            {
+                if (bot.IsRecoveryResting)
+                    bot.WakeRecoveryRest();
+                return false;
+            }
+
+            if (!bot.BeginRecoveryRest())
+                return false;
+
+            SetRvrStatus(bot, "Recovering before the next RvR move", "Rest until fully recovered",
+                $"HP {bot.HealthPercent}% power {bot.ManaPercent}% endurance {bot.EndurancePercent}%");
+            return true;
+        }
+
         private bool ExecuteRvr(BotBrain brain, GameBot bot)
         {
+            if (HoldSoloRvrRecovery(bot))
+                return true;
+
             bool dynamicWarband = _groupDirective?.IsDynamic == true &&
                                   _groupDirective.ObjectiveKind == eAutonomousObjectiveKind.RvR;
             string forceId = dynamicWarband ? _groupDirective.GroupId : $"rvr-{bot.DatabaseID}";

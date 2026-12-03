@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Solo RvR bots recover while they wait** (owner 2026-12-03)
+- A solo RvR bot waiting for an ambush point or the next frontier review used to stay in the autonomous recovery window without the recovery lock: it was drawn seated but received only the native slow health regeneration. It now enters the real recovery rest when it is stationary, out of combat and below the rest thresholds, and keeps it until every used pool is full; enemies, casts and movement wake it. The Shadowblade health-only cases are in `UT_BotResting`.
+
 **Chunked JSON bodies in the web actions** (owner 2026-12-03)
 - The web service reads a JSON request body even when it arrives chunked without `Content-Length`, as `HttpClient.PostAsJsonAsync` sends it. Before, the client window's ENTER AS GM request was refused with "Send the account and the GM flag."; the body is now read and the account/offline checks run. Tests in `UT_WebBody`.
 
