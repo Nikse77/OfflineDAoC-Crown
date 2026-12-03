@@ -14,14 +14,30 @@ namespace DOL.GS
     /// Shared seam samples are bounded and cached, never sampled each AI tick.
     /// Owner 2026-11-22: a crossing prefers the middle half of the shared border
     /// (the central two quarters); the outer quarters remain the fallback.
+    /// Owner 2026-12-03: when the seam file lists the walkable gap, its middle half is used instead
+    /// of the full shared rectangle, so a short gap's eastern end is not called central.
     /// </summary>
     public static class AutonomousZoneItinerary
     {
-        public readonly record struct Edge(Zone From, Zone To, bool Vertical, float Border, float Low, float High, int Direction)
+        /// <summary>
+        /// The middle half of a gap between two ends, with the 96-unit corner guard: the two central
+        /// quarters the owner asked for. Pure.
+        /// </summary>
+        public static (float Low, float High) CentralBand(float low, float high)
         {
-            /// <summary>The middle half of the shared border, with the 96-unit corner guard.</summary>
-            public float CentralLow => Low + MathF.Max(96f, (High - Low) * 0.25f);
-            public float CentralHigh => High - MathF.Max(96f, (High - Low) * 0.25f);
+            float guard = MathF.Max(96f, (high - low) * 0.25f);
+            return (low + guard, high - guard);
+        }
+
+        public readonly record struct Edge(Zone From, Zone To, bool Vertical, float Border, float Low, float High, int Direction,
+            float? CentralLowOverride = null, float? CentralHighOverride = null)
+        {
+            /// <summary>The middle half of the edge's gap, with the 96-unit corner guard.</summary>
+            public float CentralLow => CentralLowOverride ?? CentralBand(Low, High).Low;
+            public float CentralHigh => CentralHighOverride ?? CentralBand(Low, High).High;
+
+            /// <summary>The same edge with the middle half taken from the walkable gap instead of the full border.</summary>
+            public Edge WithCentralBand(float low, float high) => this with { CentralLowOverride = low, CentralHighOverride = high };
 
             public bool IsCentral(Vector3 point)
             {
@@ -514,11 +530,35 @@ namespace DOL.GS
             return false;
         }
 
+        /// <summary>
+        /// Owner 2026-12-03: the central quarters are those of the walkable gap the seam file lists, not
+        /// of the whole shared rectangle. On Emain Macha > Breifine the full edge is x 417,792..450,560
+        /// but the listed crossings end at 441,760; the old band still called the eastern low crossing
+        /// at 440,544 central, so groups heading to eastern Breifine crossed there instead of at the
+        /// central pass. Without seam data the full edge stays as before.
+        /// </summary>
+        private static Edge WithSeamCentralBand(Topology topology, Edge edge)
+        {
+            if (topology?.Seams != true) return edge;
+            AutonomousZoneSeams.Crossing[] crossings = AutonomousZoneSeams.For(topology.RegionId, edge.From.ID, edge.To.ID);
+            if (crossings == null || crossings.Length == 0) return edge;
+            float low = float.MaxValue, high = float.MinValue;
+            foreach (AutonomousZoneSeams.Crossing crossing in crossings)
+            {
+                low = MathF.Min(low, crossing.Along);
+                high = MathF.Max(high, crossing.Along);
+            }
+            if (high - low < 256f) return edge;
+            (float centralLow, float centralHigh) = CentralBand(low, high);
+            return edge.WithCentralBand(centralLow, centralHigh);
+        }
+
         private static bool TryEdgeStep(Topology topology, Edge edge, Zone[] route, Vector3 start, Vector3 goal,
             IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, ZoneStepBudget budget)
         {
             step = default;
             if (budget?.ShouldStop() == true) return false;
+            Edge centralEdge = WithSeamCentralBand(topology, edge);
             int goalArea = AutonomousZoneRoads.AreaAt(edge.To, goal) ??
                 AutonomousZoneSeams.MainArea(topology.RegionId, edge.To.ID) ?? 0;
             var solvedKey = new SolvedBorderKey(topology.RegionId, edge.From.ID, edge.To.ID, RouteHash(route),
@@ -571,7 +611,7 @@ namespace DOL.GS
                                 : reaches[s.OutsideArea] = ChainContinues(topology, route, s.OutsideArea))) continue;
                         float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
                             AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
-                            (edge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
+                            (centralEdge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
                         if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                         else if (score < nextScore) { next = s; nextScore = score; }
                     }
@@ -609,7 +649,7 @@ namespace DOL.GS
                         {
                             float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
                             AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
-                            (edge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
+                            (centralEdge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
                             if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
                             else if (score < nextScore) { next = s; nextScore = score; }
                         }
@@ -622,9 +662,9 @@ namespace DOL.GS
             }
             AutonomousZoneBoundaryRouting.Step? lastResort = null;
             if (budget?.ShouldStop() == true) return false;
-            if (Resolve(edge.AtCentral(coordinate, start.Z), out var centralDirect))
+            if (Resolve(centralEdge.AtCentral(coordinate, start.Z), out var centralDirect))
                 candidates.Add((centralDirect, false));
-            if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) && !edge.IsCentral(outerDirect.Inside))
+            if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) && !centralEdge.IsCentral(outerDirect.Inside))
                 candidates.Add((outerDirect, false));
             if (budget?.ShouldStop() == true) return false;
             foreach (var sample in Samples(topology, edge, start.Z, nav))
@@ -638,12 +678,12 @@ namespace DOL.GS
             // planned; the selected step is then retained by the mover.
             var ordered = new List<EdgeCandidate>(candidates.Count + (fallbackSeams?.Count ?? 0));
             foreach (var (candidate, listed) in candidates)
-                ordered.Add(new EdgeCandidate(candidate, listed, false, edge.IsCentral(candidate.Inside),
+                ordered.Add(new EdgeCandidate(candidate, listed, false, centralEdge.IsCentral(candidate.Inside),
                     AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
                     Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
             if (fallbackSeams != null)
                 foreach (var candidate in fallbackSeams)
-                    ordered.Add(new EdgeCandidate(candidate, true, true, edge.IsCentral(candidate.Inside),
+                    ordered.Add(new EdgeCandidate(candidate, true, true, centralEdge.IsCentral(candidate.Inside),
                         AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
                         Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
             ordered.Sort(CompareCandidates);
