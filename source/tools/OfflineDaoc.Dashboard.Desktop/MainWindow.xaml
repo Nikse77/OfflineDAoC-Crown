@@ -860,7 +860,7 @@
               <TextBlock Grid.Row="20" Grid.Column="0" Text="CLIENT VISIBILITY" Style="{StaticResource OptionName}" />
               <TextBox Grid.Row="20" Grid.Column="1" x:Name="ClientVisibilityDistance" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="6000" />
-              <TextBlock Grid.Row="20" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 24000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="20" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="21" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />

@@ -65,7 +65,7 @@ namespace DOL.GS
 		/// <summary>
 		/// Maximum distance within which objects may be sent to clients.
 		/// </summary>
-		public const int MAX_CLIENT_VISIBILITY_DISTANCE = 24000;
+		public const int MAX_CLIENT_VISIBILITY_DISTANCE = 12000;
 
 		/// <summary>
 		/// Distance within which objects are sent to clients, clamped to

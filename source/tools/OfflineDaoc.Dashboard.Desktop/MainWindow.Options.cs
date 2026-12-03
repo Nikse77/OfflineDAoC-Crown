@@ -43,7 +43,7 @@ public partial class MainWindow
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(StartupRampMinutes, 0, 60, async () => await SaveStartupRampAsync());
-        CommitOnLeave(ClientVisibilityDistance, 6000, 24000, async () => await SaveClientVisibilityDistanceAsync());
+        CommitOnLeave(ClientVisibilityDistance, 6000, 12000, async () => await SaveClientVisibilityDistanceAsync());
         CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
         CommitRegenOnLeave(EnduranceRegenModifier, "endurance_regen_amount_modifier");
     }
@@ -149,7 +149,7 @@ public partial class MainWindow
             _appliedLoginMinimum = Math.Clamp(snapshot.LoginMinimumLevel, 1, 50);
             _appliedLoginMaximum = Math.Clamp(snapshot.LoginMaximumLevel, 0, 50);
             _appliedStartupRamp = Math.Clamp(snapshot.StartupRampMinutes, 0, 60);
-            _appliedClientVisibilityDistance = Math.Clamp(snapshot.ClientVisibilityDistance, 6000, 24000);
+            _appliedClientVisibilityDistance = Math.Clamp(snapshot.ClientVisibilityDistance, 6000, 12000);
             LoginMinimumLevel.Text = _appliedLoginMinimum.ToString();
             LoginMaximumLevel.Text = _appliedLoginMaximum.ToString();
             StartupRampMinutes.Text = _appliedStartupRamp.ToString();
@@ -420,7 +420,7 @@ public partial class MainWindow
     private async Task SaveClientVisibilityDistanceAsync()
     {
         if (_loadingOptions || _savingOptions) return;
-        int distance = Number(ClientVisibilityDistance, 6000, 24000);
+        int distance = Number(ClientVisibilityDistance, 6000, 12000);
         if (_server.IsRunningOrPresent())
         {
             MessageBox.Show(this, "Stop the server before changing the client visibility distance.", "Server is running");

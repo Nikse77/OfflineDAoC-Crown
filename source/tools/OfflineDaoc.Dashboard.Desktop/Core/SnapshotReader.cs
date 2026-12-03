@@ -183,7 +183,7 @@ internal sealed class SnapshotReader
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         bool sendAlliedBots = Sql.ReadServerBoolean(connection, "bot_map_allied", true);
         bool sendEnemyBots = Sql.ReadServerBoolean(connection, "bot_map_enemy", false);
-        int clientVisibilityDistance = Math.Clamp(Sql.ReadServerInteger(connection, "client_visibility_distance", 6000), 6000, 24000);
+        int clientVisibilityDistance = Math.Clamp(Sql.ReadServerInteger(connection, "client_visibility_distance", 6000), 6000, 12000);
         return new DashboardSnapshot(serverState, bots, groups, active, memoryMb, botAiDelay, playerXpRate, botXpRate, makeMeGm,
             ReadRvrWorld(), rvrAnnouncements, pveAnnouncements, loginMinimumLevel, loginMaximumLevel, startupRampMinutes, populationEnabled, keeps, leaders,
             Sql.ReadFlag(connection, "auto_face"),

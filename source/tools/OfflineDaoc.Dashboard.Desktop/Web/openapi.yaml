@@ -890,7 +890,7 @@ components:
         startupRampMinutes: { type: integer }
         populationEnabled: { type: boolean }
         autoFace: { type: boolean }
-        clientVisibilityDistance: { type: integer, minimum: 6000, maximum: 24000, description: "Optional when saving; omitted leaves the saved value unchanged." }
+        clientVisibilityDistance: { type: integer, minimum: 6000, maximum: 12000, description: "Optional when saving; omitted leaves the saved value unchanged." }
         manaRegenModifier: { type: number }
         enduranceRegenModifier: { type: number }
     GoalWeights:

@@ -253,11 +253,11 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Server property client_visibility_distance (default 6000): the radius where objects are sent to clients, 6000 to 24000. Read at startup.</summary>
+    /// <summary>Server property client_visibility_distance (default 6000): the radius where objects are sent to clients, 6000 to 12000. Read at startup.</summary>
     public void PersistClientVisibilityDistance(int distance)
     {
-        if (distance is < 6000 or > 24000)
-            throw new InvalidOperationException("The client visibility distance must be 6000 to 24000.");
+        if (distance is < 6000 or > 12000)
+            throw new InvalidOperationException("The client visibility distance must be 6000 to 12000.");
 
         using var connection = Open();
         using var command = connection.CreateCommand();
