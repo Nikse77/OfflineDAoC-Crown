@@ -131,13 +131,14 @@ namespace DOL.GS
 
         /// <summary>Bots recruited per realm for a player-started attack; the defending realm answers in strength,
         /// allied and third-realm helpers stay smaller. Owner 2026-12-03: one group (8) for a solo player, two
-        /// groups (16) for a party, five (40) for 9-40 and ten (80) above 40. Never above <see cref="ResponseCap(bool)"/>.</summary>
+        /// groups (16) for a party, five (40) for 9-40 and ten (80) above 40; helpers use whole groups 0/8/16/24.
+        /// Never above <see cref="ResponseCap(bool)"/>.</summary>
         public static int ResponseCap(bool defending, DefenseScale scale) => Math.Min(ResponseCap(defending), scale switch
         {
-            DefenseScale.Massive => defending ? 80 : 40,
-            DefenseScale.Large => defending ? 40 : 20,
+            DefenseScale.Massive => defending ? 80 : 24,
+            DefenseScale.Large => defending ? 40 : 16,
             DefenseScale.Standard => defending ? 16 : 8,
-            _ => defending ? 8 : 4,
+            _ => defending ? 8 : 0,
         });
         public static bool CanRedirectDefense(eRealm previousDefender, eRealm nextDefender,
             string previousPlayer, string nextPlayer, long previousPressure, long nextPressure) =>
@@ -232,7 +233,8 @@ namespace DOL.GS
                     {
                         RealmEventNotices.Queue(pair.Key, active.DefenderRealm, $"{alarm.Keep.Name} is under attack! {RallyLine(active.DefenseScale)} Rally to its defense immediately!");
                         RealmEventNotices.Queue(pair.Key, alarm.Player.Realm, $"Our forces are attacking {alarm.Keep.Name}. Nearby warbands, lend them aid!");
-                        RealmEventNotices.Queue(pair.Key, OtherRealm(active), $"Enemy armies are clashing at {alarm.Keep.Name}. Scouts and warbands, seize your opportunity!");
+                        if (ResponseCap(false, active.DefenseScale) > 0)
+                            RealmEventNotices.Queue(pair.Key, OtherRealm(active), $"Enemy armies are clashing at {alarm.Keep.Name}. Scouts and warbands, seize your opportunity!");
                     }
                 }
                 // Quiet travel or an attack in another realm does not cancel

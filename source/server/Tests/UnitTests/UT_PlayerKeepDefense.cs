@@ -84,10 +84,10 @@ namespace DOL.GS.Tests
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Standard), Is.EqualTo(16));
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(40));
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(80));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Small), Is.EqualTo(4));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Small), Is.Zero);
             Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Standard), Is.EqualTo(8));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(20));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(40));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(16));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(24));
             int previous = 0;
             foreach (var scale in new[] { AutonomousRvrEventLayer.DefenseScale.Small, AutonomousRvrEventLayer.DefenseScale.Standard,
                          AutonomousRvrEventLayer.DefenseScale.Large, AutonomousRvrEventLayer.DefenseScale.Massive })
