@@ -347,6 +347,11 @@ namespace DOL.GS
                 }
                 if (_observedGroup != bot.Group || nowTick >= _nextGroupPulseTick)
                 {
+                    // Owner 2026-12-03: a new autonomous group is the authority; forget the solo task before its pulse.
+                    // Battleground squads run their own party state and are left alone here.
+                    if (_observedGroup != bot.Group && bot.Group != null &&
+                        !AutonomousBattlegroundSquads.Owns(bot.Group))
+                        ResetSoloStateForGroupJoin(bot);
                     _observedGroup = bot.Group;
                     _groupDirective = AutonomousBotGroupCoordinator.Pulse(bot);
                     _nextGroupPulseTick = nowTick + 1_500 + bot.ObjectID % 500;
@@ -6715,6 +6720,78 @@ namespace DOL.GS
                      $"realm={GlobalConstants.RealmToName(bot.Realm)} group=\"{_groupDirective?.GroupId}\" master=\"{stable.Master.Name}\" " +
                      $"ticket=\"{stable.Ticket.Id_nb}\" region={bot.CurrentRegionID} position={bot.X},{bot.Y},{bot.Z} " +
                      $"reason=\"{reason}\" retryAfterSeconds=600");
+        }
+
+        /// <summary>
+        /// Owner 2026-12-03: entering an autonomous group makes the group's task authoritative. Forget the solo task
+        /// and plan (RvR destination, ambush pause, camp, route, recovery and porter state) before the group pulse
+        /// chooses the new one. States that belong to the group or to the character are kept: dead/released, waiting at
+        /// the frontier keep, relic duty, duel, combat, resources and inventory. A hidden stealth class is also taken out
+        /// of stealth; the group may hide again only if every member can.
+        /// </summary>
+        public static bool ShouldResetSoloStateForGroupJoin(bool autonomousWorldBot, bool temporaryGroupHelper,
+            bool playerLedGroup) =>
+            autonomousWorldBot && !temporaryGroupHelper && !playerLedGroup;
+
+        private void ResetSoloStateForGroupJoin(GameBot bot)
+        {
+            if (bot == null || !ShouldResetSoloStateForGroupJoin(bot.IsAutonomousWorldBot, bot.IsTemporaryGroupHelper,
+                    bot.IsPlayerLedGroup))
+                return;
+
+            bool fighting = bot.InCombat || bot.IsAttacking || bot.Brain is BotBrain { HasAggro: true };
+
+            _camp = null;
+            _restingCamp = null;
+            _rvrDestination = null;
+            _rvrApproachDestination = null;
+            _patrolDestination = null;
+            _pendingStableChoice = null;
+            _keepPlanning = null;
+            _keepTravelPoints = null;
+            _keepTravelKey = null;
+            _keepTravelLastPosition = null;
+            _soloRvrBorderStaged = false;
+            _soloRvrStagingPoint = null;
+            _soloRvrStagingInOwnArea = false;
+            _soloRvrBorderKeep = null;
+            _soloRvrFacedAt = null;
+            _campStartedTick = 0;
+            _emptyCampSinceTick = 0;
+            _nextPlanTick = 0;
+            _nextRvrPlanReview = 0;
+            _rvrSharedEvent = false;
+            _rvrIntent = AutonomousRvrEventLayer.Intent.Roam;
+            _ambushPauseUntil = 0;
+            _ambushFacingPause = 0;
+            _ambushFacingHeading = null;
+            _recoverAfterSoloDeath = false;
+            _soloDeathRecoveryUntilTick = 0;
+            _recoverBeforeNextCampTarget = false;
+            _regroupRouteCleared = false;
+            _dungeonRouteResting = false;
+            _battlegroundPortalResting = false;
+            _frontierPorter = null;
+            _nextPorterSearch = 0;
+            bot.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
+            bot.TempProperties.RemoveProperty("RvrSupplying");
+            ResetTownIdle();
+            ClearTownPort();
+            ResetRouteOrderState();
+            if (bot.PersistentRecord != null)
+                bot.PersistentRecord.CurrentCampId = string.Empty;
+
+            bot.WakeRecoveryRest();
+            if (bot.IsStealthed)
+                bot.Stealth(false);
+
+            if (!fighting && !bot.IsOnStableMasterRoute)
+            {
+                bot.StopFollowing();
+                bot.TargetObject = null;
+                bot.StopMovingOnPath();
+                bot.StopMoving();
+            }
         }
 
         private void ResetRouteOrderState()

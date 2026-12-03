@@ -5,8 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
-**Stealth bots leave stealth in mixed groups** (owner 2026-12-03)
-- An autonomous stealth class already hidden when it joined an RvR group that cannot all stealth kept stealth speed (192 against the Bard's 488), so the party kept stopping to wait for it. The autonomous group path now clears stealth while the group cannot hide as a whole; a grouped bot could already not start a hidden approach in that group. The pure group rule is tested in `UT_GroupStealth`.
+**Joining an autonomous group resets the solo task** (owner 2026-12-03)
+- When an autonomous bot enters an RvR or PvE group, it now forgets its solo task before the group pulse chooses the new one: RvR destination, ambush pause, solo camp, route, porter and recovery state are cleared, and a hidden stealth class is taken out of stealth. The group's task is authoritative. States that belong to the group or the character (dead/released, waiting at the frontier keep, relic duty, duel, combat, resources and inventory) are kept. This fixes the Nightshade that kept its solo Odin's Gate ambush destination and stealth speed in the Hadrian group. The guard and the pure group-stealth rule are in `UT_GroupJoinReset` and `UT_GroupStealth`.
 
 **Solo RvR bots recover while they wait** (owner 2026-12-03)
 - A solo RvR bot waiting for an ambush point or the next frontier review used to stay in the autonomous recovery window without the recovery lock: it was drawn seated but received only the native slow health regeneration. It now enters the real recovery rest when it is stationary, out of combat and below the rest thresholds, and keeps it until every used pool is full; enemies, casts and movement wake it. The Shadowblade health-only cases are in `UT_BotResting`.
