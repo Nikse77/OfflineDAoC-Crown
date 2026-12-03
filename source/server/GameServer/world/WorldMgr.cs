@@ -71,17 +71,18 @@ namespace DOL.GS
 		/// Distance within which objects are sent to clients, clamped to
 		/// [<see cref="VISIBILITY_DISTANCE"/>, <see cref="MAX_CLIENT_VISIBILITY_DISTANCE"/>].
 		/// Gameplay ranges keep using <see cref="VISIBILITY_DISTANCE"/>.
+		/// The radius-based world queries take a ushort, so this accessor returns one.
 		/// </summary>
-		public static int ClientVisibilityDistance
+		public static ushort ClientVisibilityDistance
 		{
 			get
 			{
 				int distance = ServerProperties.Properties.CLIENT_VISIBILITY_DISTANCE;
 				if (distance < VISIBILITY_DISTANCE)
-					return VISIBILITY_DISTANCE;
+					return (ushort) VISIBILITY_DISTANCE;
 				if (distance > MAX_CLIENT_VISIBILITY_DISTANCE)
-					return MAX_CLIENT_VISIBILITY_DISTANCE;
-				return distance;
+					return (ushort) MAX_CLIENT_VISIBILITY_DISTANCE;
+				return (ushort) distance;
 			}
 		}
 
