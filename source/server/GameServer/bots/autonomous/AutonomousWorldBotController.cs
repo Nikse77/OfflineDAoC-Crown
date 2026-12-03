@@ -2376,7 +2376,7 @@ namespace DOL.GS
                 (bot.Flags & GameNPC.eFlags.FLYING) != 0)
                 return false;
 
-            bool blocked = BotRestRecovery.BlocksRest(bot) || bot.TargetObject != null;
+            bool blocked = BotRestRecovery.BlocksRest(bot) || bot.HasHostileTarget;
             bool shouldRest = AutonomousRestPolicy.ShouldRest(
                 atRestPoint: true,
                 moving: bot.IsMoving,

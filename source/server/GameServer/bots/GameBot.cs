@@ -303,7 +303,7 @@ namespace DOL.GS
         /// the autonomous recovery window used to be shown seated while it kept the native
         /// six-second regeneration; the visual and the timer must agree.</summary>
         protected override bool IsRestingForRegeneration =>
-            !InCombat && !IsMoving && TargetObject == null &&
+            !InCombat && !IsMoving && !HasHostileTarget &&
             !IsOnHorse && StableRouteMountForClient == null && !IsUnderwater &&
             (Flags & GameNPC.eFlags.FLYING) == 0 &&
             IsEnhancedResting && !BotRestRecovery.BlocksRest(this);
@@ -311,6 +311,18 @@ namespace DOL.GS
         protected override bool UsesPlayerRestIntervals => true;
 
         public bool IsRecoveryResting => _recoveryRestLocked;
+
+        /// <summary>
+        /// Owner 2026-12-03: a target left after a heal or buff on a friend must not keep a
+        /// bot standing. Only a target the server rules would let this bot attack counts as
+        /// activity; the same rule applies to temporary companions and autonomous bots.
+        /// </summary>
+        public bool HasHostileTarget =>
+            TargetObject is GameLiving target && target != this &&
+            TargetBlocksRest(target, GameServer.ServerRules?.IsAllowedToAttack(this, target, true) == true);
+
+        /// <summary>Pure rule: an existing target blocks rest only when it is attackable.</summary>
+        public static bool TargetBlocksRest(GameLiving target, bool attackable) => target != null && attackable;
 
         public bool IsEnhancedResting =>
             (IsRecoveryResting && !IsMoving && !BotRestRecovery.BlocksRest(this)) ||
@@ -380,10 +392,11 @@ namespace DOL.GS
             if (!ServerProperties.Properties.BOT_CLIENT_SIT_VISUAL)
                 return false;
 
-            // Owner 2026-12-03: any target or aggro keeps the bot standing,
-            // duel, PvE or RvR alike. A duel is not a special case: between
+            // Owner 2026-12-03: a hostile target or aggro keeps the bot standing,
+            // duel, PvE or RvR alike. A friendly target left after a heal or buff
+            // must not keep it standing. A duel is not a special case: between
             // attacks the partner is still the target/aggro holder.
-            if (TargetObject != null || Brain is BotBrain { HasAggro: true })
+            if (HasHostileTarget || Brain is BotBrain { HasAggro: true })
                 return false;
 
             // The duel pulse owns the brain and skips the normal visual refresh;
@@ -3122,14 +3135,15 @@ namespace DOL.GS
 
         public bool BeginRecoveryRest()
         {
-            // A bot with a target or aggro is acting, not resting; this also
+            // A bot with a hostile target or aggro is acting, not resting; this also
             // keeps a duelling companion from re-entering rest between attacks.
+            // A friendly target left after a heal or buff is not activity.
             // Clear an existing lock too, otherwise StartAttack would keep
             // rejecting the target as if the bot were still parked.
             if (!IsAlive || IsOnStableMasterRoute)
                 return false;
 
-            if (TargetObject != null || Brain is BotBrain { HasAggro: true })
+            if (HasHostileTarget || Brain is BotBrain { HasAggro: true })
             {
                 WakeRecoveryRest();
                 return false;
