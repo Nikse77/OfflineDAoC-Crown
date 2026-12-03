@@ -80,9 +80,9 @@ namespace DOL.Tests
         }
 
         [Test]
-        public void ThirdRealmIntervenesAtFourteenPercent()
+        public void ThirdRealmIntervenesAtThirtyTwoPercent()
         {
-            Assert.That(RealmEventPolicy.ThirdRealmChance, Is.EqualTo(0.14));
+            Assert.That(RealmEventPolicy.ThirdRealmChance, Is.EqualTo(0.32));
         }
 
         [Test]
