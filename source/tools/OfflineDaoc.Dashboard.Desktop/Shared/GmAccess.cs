@@ -14,6 +14,9 @@ internal static class GmAccess
 
     /// <summary>The full route the client calls.</summary>
     public const string FullPath = "/api/v1" + Path;
+
+    /// <summary>The read-only picture refresh the client asks for before reading the GM status, so its online flag is current.</summary>
+    public const string RefreshPath = "/api/v1/refresh";
 }
 
 /// <summary>What the client window may do with its account, and whether GM is already on.</summary>

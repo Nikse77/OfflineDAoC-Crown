@@ -300,8 +300,17 @@ public partial class ClientWindow : Window
             using var http = new HttpClient
             {
                 BaseAddress = new Uri($"http://{address}:{ClientUpdate.WebPort}"),
-                Timeout = TimeSpan.FromSeconds(4),
+                Timeout = TimeSpan.FromSeconds(10),
             };
+
+            // The GM status is answered from the dashboard's last picture. Refresh it first,
+            // otherwise an account that has just logged out still looks online.
+            using (HttpResponseMessage refresh = await http.PostAsync(GmAccess.RefreshPath, content: null))
+            {
+                if (!refresh.IsSuccessStatusCode)
+                    return null;
+            }
+
             return await http.GetFromJsonAsync<GmAccessStatus>(
                 $"{GmAccess.FullPath}?account={Uri.EscapeDataString(account)}");
         }
