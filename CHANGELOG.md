@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Frontier keep assaults respect closed doors** (owner 2026-12-03)
+- A bot whose objective is a frontier keep now uses the same closed-door rule as a battleground: pathfinding, a direct walk or follow, attack line of sight and recovery teleports cannot cross a closed enemy gate or postern. The frontier gate uses a wider (640-unit) door match so the side/jamb of a gate being hit by a ram can no longer be crossed while the gate is closed; the battleground keeps its 256-unit match. A closed postern is no longer treated as a broken door by the keep-approach planner. Ordinary frontier patrols and travel keep the shared routes. Tests in `UT_AutonomousBattlegroundDoors`.
+
 **Resting recovery accelerates after the first three ticks** (owner 2026-12-03)
 - Every resting actor now takes the first three 7.5% steps at 3-second intervals (3, 6 and 9 seconds), then the remaining steps at 1-second intervals; the amount stays 7.5% of the maximum and native buffs or items do not increase it. The per-resource count resets when the actor stands or enters rest again. A bot at 20% health reaches full in about 17 seconds instead of about 33. The schedule is shared by seated players, resting companions and autonomous bots; tests are in `UT_SittingHealthRegeneration` and `UT_BotSpellPower`.
 

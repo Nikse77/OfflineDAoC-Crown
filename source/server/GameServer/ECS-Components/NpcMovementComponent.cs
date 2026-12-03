@@ -699,6 +699,13 @@ namespace DOL.GS
         private void WalkToInternal(Vector3 destination, short speed)
         {
             if (!AllowPosition(destination)) return;
+            // Owner 2026-12-03: a direct fallback or follow must not cross a closed gate side.
+            if (AutonomousBattlegroundDoors.BlocksKeepDoorMove(Owner, destination))
+            {
+                if (IsMoving)
+                    UpdateMovement(0);
+                return;
+            }
             if (IsTurningDisabled)
                 return;
 
@@ -747,6 +754,12 @@ namespace DOL.GS
             if (!AutonomousRealmBoundary.Allows(Owner, destination))
             {
                 UpdateMovement(0);
+                return;
+            }
+            // Owner 2026-12-03: a frontier keep assault must not path through a closed gate side.
+            if (AutonomousBattlegroundDoors.BlocksKeepDoorMove(Owner, destination))
+            {
+                PauseMovement(this, destination);
                 return;
             }
             Zone zone = Owner.CurrentZone;

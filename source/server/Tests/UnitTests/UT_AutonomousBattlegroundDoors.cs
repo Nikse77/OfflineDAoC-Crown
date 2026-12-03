@@ -23,6 +23,18 @@ public class UT_AutonomousBattlegroundDoors
         Assert.That(AutonomousBattlegroundDoors.UsesDoorAwarePaths((ushort)regionId, true), Is.EqualTo(expected));
     }
 
+    [TestCase("rvr-keep-104", 200, true)]
+    [TestCase("rvr-keep-104", 1, true)]
+    [TestCase("rvr-keep-104", 100, true)]
+    [TestCase("rvr-keep-104", 250, false)]
+    [TestCase("rvr-camp-patrol-200-210-10", 200, false)]
+    [TestCase(null, 200, false)]
+    public void OnlyAFrontierKeepObjectiveUsesTheDoorRule(string id, int regionId, bool expected)
+    {
+        Assert.That(AutonomousWorldBotController.IsFrontierKeepObjectiveId(id, (ushort)regionId),
+            Is.EqualTo(expected));
+    }
+
     [Test]
     public void NonBattlegroundActorsKeepTheSharedProvider()
     {

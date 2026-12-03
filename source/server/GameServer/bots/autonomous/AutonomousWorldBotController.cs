@@ -131,6 +131,16 @@ namespace DOL.GS
         private long _nextSiegeCombatAttendanceTick;
         public const int SiegeCombatAttendanceRadius = 9_500;
 
+        /// <summary>Owner 2026-12-03: a frontier keep assault uses the same closed-door rule
+        /// as a battleground. Ordinary patrols and travel keep the shared frontier routes.</summary>
+        internal bool IsFrontierKeepObjective =>
+            _rvrDestination is { } destination &&
+            IsFrontierKeepObjectiveId(destination.Id, destination.RegionId);
+
+        public static bool IsFrontierKeepObjectiveId(string id, ushort regionId) =>
+            !string.IsNullOrEmpty(id) && id.StartsWith("rvr-keep-", StringComparison.Ordinal) &&
+            !BattlegroundBrackets.IsBattlegroundRegion(regionId);
+
         /// <summary>
         /// A siege participant fighting at the keep (inside the rally-post ring) is physically there.
         /// Presence was only reported at a bot's own rally post outside combat: run 12's Albion army

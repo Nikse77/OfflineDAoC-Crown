@@ -21,7 +21,8 @@ public sealed class AutonomousKeepApproachNavigation : PathfindingMgrBase
         // the keep door read "unconnected" because the broken gate still counted as a closed enemy door. A door that
         // is broken or standing open is passable like a friendly one; the mover walks through it.
         var doors = GameServer.KeepManager?.GetKeepsOfRegion(region.ID)
-            .SelectMany(k => k.Doors.Values.Where(d => k.Realm == realm || !d.IsAlive || d.State == eDoorState.Open))
+            .SelectMany(k => k.Doors.Values.Where(d => AutonomousBattlegroundDoors.DoorIsPassable(
+                realm, k.Realm, d.IsAttackableDoor, d.IsAlive, d.State == eDoorState.Open)))
             .Select(d => new Vector3(d.X,d.Y,d.Z)).ToArray() ?? [];
         return new AutonomousKeepApproachNavigation(nav, doors);
     }

@@ -10,35 +10,57 @@ namespace DOL.GS;
 
 /// <summary>
 /// Owner 2026-11-28: a battleground bot and the pets it controls must never cross a closed door
-/// of another realm's keep. The rule is scoped to regions 250-253 on purpose: the frontier keeps
-/// its existing approach, door-hold and siege behavior unchanged.
+/// of another realm's keep. Owner 2026-12-03: the same rule now covers a frontier bot whose
+/// objective is a keep (assault or defense), because a frontier gate side could be crossed while
+/// the gate was still closed; ordinary frontier patrols and travel keep the shared routes.
 /// </summary>
 public static class AutonomousBattlegroundDoors
 {
-    /// <summary>True for an autonomous bot and for the pets it controls, inside a real battleground region (not the frontier).</summary>
+    /// <summary>True for an autonomous bot and its pets on a battleground or a frontier keep objective.</summary>
     public static bool Applies(GameLiving living) =>
-        living != null && UsesDoorAwarePaths(living.CurrentRegionID, BelongsToAutonomousBot(living));
+        living != null && (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToAutonomousBot(living)) ||
+                           IsFrontierKeepObjective(living));
 
     public static bool UsesDoorAwarePaths(ushort regionId, bool autonomousWorldBot) =>
         autonomousWorldBot && BattlegroundBrackets.IsBattlegroundRegion(regionId);
 
     /// <summary>
-    /// Owner 2026-11-28: a pet follows its autonomous battleground owner's door rule too. The pet
-    /// itself is not a GameBot; its controlled brain names the bot (or a pet owned by it).
+    /// Owner 2026-11-28: a pet follows its autonomous owner's door rule too. The pet itself is not
+    /// a GameBot; its controlled brain names the bot (or a pet owned by it).
     /// </summary>
-    public static bool BelongsToAutonomousBot(GameLiving living)
+    public static bool BelongsToAutonomousBot(GameLiving living) => AutonomousBotOf(living) != null;
+
+    private static GameBot AutonomousBotOf(GameLiving living)
     {
-        if (living is GameBot { IsAutonomousWorldBot: true })
-            return true;
+        if (living is GameBot { IsAutonomousWorldBot: true } bot)
+            return bot;
         if (living is not GameNPC npc || npc.Brain is not IControlledBrain brain)
-            return false;
+            return null;
         GameLiving owner = brain.GetLivingOwner();
         if (owner == null || owner == living)
-            return false;
-        if (owner is GameBot { IsAutonomousWorldBot: true })
-            return true;
+            return null;
+        if (owner is GameBot { IsAutonomousWorldBot: true } ownerBot)
+            return ownerBot;
         return owner is GameNPC ownerNpc && ownerNpc.Brain is IControlledBrain ownerBrain &&
-            ownerBrain.GetLivingOwner() is GameBot { IsAutonomousWorldBot: true };
+            ownerBrain.GetLivingOwner() is GameBot { IsAutonomousWorldBot: true } grandOwner
+            ? grandOwner
+            : null;
+    }
+
+    /// <summary>Owner 2026-12-03: true while the bot (or its group leader) is working on a
+    /// frontier keep objective. A follower whose controller has not stored the destination yet
+    /// inherits the leader's objective.</summary>
+    public static bool IsFrontierKeepObjective(GameLiving living)
+    {
+        GameBot bot = AutonomousBotOf(living);
+        if (bot == null || BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID))
+            return false;
+        if (bot.Brain is BotBrain { AutonomousController: { } controller } &&
+            controller.IsFrontierKeepObjective)
+            return true;
+        GameBot leader = bot.Group?.LivingLeader as GameBot;
+        return leader != null && leader.Brain is BotBrain { AutonomousController: { } leaderController } &&
+            leaderController.IsFrontierKeepObjective;
     }
 
     /// <summary>
@@ -48,13 +70,18 @@ public static class AutonomousBattlegroundDoors
     public static bool DoorIsPassable(eRealm botRealm, eRealm doorRealm, bool attackable, bool alive, bool open) =>
         doorRealm == botRealm || (attackable && !alive) || open;
 
+    /// <summary>Owner 2026-12-03: the wider frontier gate match covers the side/jamb gap; a
+    /// battleground keeps the original 256-unit match.</summary>
+    private static int DoorMatchRadiusFor(GameLiving actor) =>
+        IsFrontierKeepObjective(actor) ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
+
     /// <summary>Owner 2026-12-02: a standing closed door blocks a line of sight, whatever its
     /// realm; an open or destroyed door does not. Movement keeps <see cref="DoorIsPassable"/>.</summary>
     public static bool DoorBlocksSight(bool alive, bool open) => alive && !open;
 
     /// <summary>
-    /// The pathfinding view for this actor. Everywhere except a battleground this is the shared
-    /// provider itself, so frontier routes are the same ones they were.
+    /// The pathfinding view for this actor. Outside a battleground or a frontier keep objective
+    /// this is the shared provider itself, so ordinary frontier routes are unchanged.
     /// </summary>
     public static IPathfindingMgr PathfindingFor(GameLiving living)
     {
@@ -65,7 +92,8 @@ public static class AutonomousBattlegroundDoors
 
     /// <summary>
     /// A recovery teleport beside the leader is allowed only when the straight line crosses no
-    /// closed keep door and no wall. Battleground only; frontier recovery is unchanged.
+    /// closed keep door and no wall. Battleground or frontier keep objective; ordinary frontier
+    /// recovery is unchanged.
     /// </summary>
     public static bool CanTeleport(GameBot member, GameBot leader, Vector3? destination = null)
     {
@@ -84,13 +112,17 @@ public static class AutonomousBattlegroundDoors
     /// <summary>
     /// Owner 2026-11-28: an attack or a harmful cast across a closed keep door or a keep wall is
     /// refused. The shared line-of-sight ray with the blocking-door filter is used without the
-    /// 150-unit grazing tolerance: inside a keep the wall is the point. This strict wall ray is
-    /// battleground only; the general closed-door rule for bots, pets and mobs in every region is
-    /// <see cref="ClosedDoorBlocks"/>.
+    /// 150-unit grazing tolerance: inside a keep the wall is the point. This strict wall ray
+    /// covers a battleground and a frontier keep objective; the general closed-door rule for bots,
+    /// pets and mobs in every region is <see cref="ClosedDoorBlocks"/>.
     /// </summary>
     public const int AttackSightEyeHeight = 48;
     public const long AttackSightCacheMilliseconds = 500;
     private const int AttackDoorMatchRadius = 256;
+    // Owner 2026-12-03: a frontier gate is wider than the battleground door match. The side or
+    // hinge gap the owner saw could be crossed at about 350 units from the door centre; cover the
+    // whole opening so a closed gate cannot be bypassed at its edge.
+    private const int FrontierDoorMatchRadius = 640;
     private const int AttackWallTopTolerance = 400;
     private const int DoorPathCheckRadius = 3_500;
     private sealed class SightEntry { public int TargetId; public long Tick; public bool Blocked; }
@@ -114,7 +146,8 @@ public static class AutonomousBattlegroundDoors
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
         // A standing closed gate or postern blocks even when the mesh still flags its polygon as an
         // openable door. The sight policy, not the polygon flag, decides this line.
-        bool blocked = keep != null && DoorLineBlocks(bot, keep, from, to, forSight: true);
+        bool blocked = keep != null && DoorLineBlocks(bot, keep, from, to, forSight: true,
+            matchRadius: DoorMatchRadiusFor(bot));
         var nav = PathfindingProvider.Instance;
         if (!blocked && nav.IsAvailable && nav.HasNavmesh(zone))
         {
@@ -144,7 +177,7 @@ public static class AutonomousBattlegroundDoors
         AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
         return keep != null && DoorLineBlocks(actor, keep,
             new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z),
-            forSight: true);
+            forSight: true, matchRadius: DoorMatchRadiusFor(actor));
     }
 
     /// <summary>Owner 2026-12-02: the closed-door part of the line for bots, pets and mobs. They
@@ -158,7 +191,23 @@ public static class AutonomousBattlegroundDoors
         keep ??= CentralKeep(actor.CurrentRegionID);
         return keep != null && DoorLineBlocks(actor, keep,
             new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z),
-            forSight: true);
+            forSight: true, matchRadius: DoorMatchRadiusFor(actor));
+    }
+
+    /// <summary>
+    /// Owner 2026-12-03: a direct walk or follow that crosses a closed keep door line is refused.
+    /// This catches the frontier gate side/jamb, where the navmesh path can miss the door polygon.
+    /// The destination itself is allowed when the door is friendly, open, or broken.
+    /// </summary>
+    public static bool BlocksKeepDoorMove(GameLiving actor, Vector3 destination)
+    {
+        if (actor == null || !Applies(actor) || actor.CurrentRegionID == 0)
+            return false;
+        AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
+        if (keep == null)
+            return false;
+        return DoorLineBlocks(actor, keep, new Vector3(actor.X, actor.Y, actor.Z), destination,
+            forSight: false, matchRadius: DoorMatchRadiusFor(actor));
     }
 
     /// <summary>
@@ -184,7 +233,8 @@ public static class AutonomousBattlegroundDoors
         inside = false;
         if (!NearAnyKeep(actor.CurrentRegionID, point, DoorPathCheckRadius)) return null;
         GameKeepDoor nearest = null;
-        float best = AttackDoorMatchRadius * AttackDoorMatchRadius;
+        int matchRadius = DoorMatchRadiusFor(actor);
+        float best = matchRadius * matchRadius;
         foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
         {
             if (door == null || !DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
@@ -211,7 +261,7 @@ public static class AutonomousBattlegroundDoors
     }
 
     private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
-        bool forSight = false)
+        bool forSight = false, int matchRadius = AttackDoorMatchRadius)
     {
         foreach (GameKeepDoor door in AttackDoors(actor.CurrentRegionID))
         {
@@ -234,7 +284,7 @@ public static class AutonomousBattlegroundDoors
             bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy > outward2;
             if (actorOutside == targetOutside) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
-            if (distance > AttackDoorMatchRadius) continue;
+            if (distance > matchRadius) continue;
             // A defender on the battlements shoots over the gate, not through it.
             double z = from.Z + t * (to.Z - from.Z);
             if (Math.Abs(z - door.Z) > AttackWallTopTolerance) continue;
@@ -348,17 +398,16 @@ public static class AutonomousBattlegroundDoors
     }
 
     /// <summary>
-    /// A battleground-only view over the shared provider. A path node flagged BlockingDoor is
-    /// accepted only when a keep door at that spot is passable for this bot: its own realm's door
-    /// (the mover touches it natively), or a door that is broken or standing open. Any other
-    /// BlockingDoor polygon is treated as closed and the path is rerouted; a reroute that is not
-    /// complete is refused, so the bot holds instead of walking through the door.
+    /// A door-aware view over the shared provider for a battleground bot or a frontier keep
+    /// objective. A path node flagged Door or BlockingDoor is accepted only when a keep door at
+    /// that spot is passable for this bot: its own realm's door (the mover touches it natively),
+    /// or a door that is broken or standing open. Any other door polygon is treated as closed and
+    /// the path is rerouted; a reroute that is not complete is refused, so the bot holds instead
+    /// of walking through the door. The wider frontier match also catches a route that runs under
+    /// the raised gate slab or through the side/jamb without touching the door polygon.
     /// </summary>
     private sealed class DoorAwareNavigation : PathfindingMgrBase
     {
-        // Wider than Pathfinder.DOOR_SEARCH_DISTANCE because door objects sit at door height
-        // while the mesh node is on the threshold: a 3-D radius misses the side of the door.
-        private const int DoorMatchRadius = 256;
         private static readonly Dictionary<ushort, GameKeepDoor[]> DoorsByRegion = new();
         private static readonly EDtPolyFlags[] DoorAvoidanceFilters =
             [EDtPolyFlags.All ^ EDtPolyFlags.Disabled, EDtPolyFlags.Door | EDtPolyFlags.BlockingDoor];
@@ -366,12 +415,14 @@ public static class AutonomousBattlegroundDoors
         private readonly IPathfindingMgr _nav;
         private readonly GameLiving _mover;
         private readonly GameKeepDoor[] _doors;
+        private readonly int _doorMatchRadius;
 
         public DoorAwareNavigation(IPathfindingMgr nav, GameLiving mover, Region region)
         {
             _nav = nav;
             _mover = mover;
             _doors = DoorsFor(region.ID);
+            _doorMatchRadius = DoorMatchRadiusFor(mover);
         }
 
         private static GameKeepDoor[] DoorsFor(ushort regionId)
@@ -448,7 +499,8 @@ public static class AutonomousBattlegroundDoors
             if (!nearKeep) return false;
             for (int i = 1; i < count; i++)
             {
-                if (DoorLineBlocks(_mover, keep, nodes[i - 1].Position, nodes[i].Position))
+                if (DoorLineBlocks(_mover, keep, nodes[i - 1].Position, nodes[i].Position,
+                        matchRadius: _doorMatchRadius))
                     return true;
             }
             return false;
@@ -457,7 +509,7 @@ public static class AutonomousBattlegroundDoors
         private bool Passable(Vector3 node)
         {
             GameKeepDoor nearest = null;
-            float best = DoorMatchRadius * DoorMatchRadius;
+            float best = _doorMatchRadius * _doorMatchRadius;
             foreach (GameKeepDoor door in _doors)
             {
                 float dx = door.X - node.X;
