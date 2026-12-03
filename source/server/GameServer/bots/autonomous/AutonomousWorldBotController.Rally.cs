@@ -299,9 +299,18 @@ public sealed partial class AutonomousWorldBotController
         // The muster is the realm's portal outpost inside the target's frontier, so roamers already
         // there gather with the army too (see AutonomousRvrStaging.TryGetSiegeMuster).
         if (order.HomeMuster && HandleSiegeMuster(bot, forceId, order)) return true;
-        var keep = GameServer.KeepManager.GetKeepsOfRegion(_rvrDestination.RegionId)
-            .FirstOrDefault(candidate => $"rvr-keep-{candidate.KeepID}" == order.TargetId);
+        var keep = GetRallyKeep(order.TargetId);
         if (keep == null) return true;
+
+        // A rally order can arrive before KeepPlan has committed a destination to
+        // _rvrDestination. The order carries the keep id, so resolve it directly
+        // instead of dereferencing a null patrol destination (2026-12-03 NRE).
+        if (_rvrDestination?.Id != order.TargetId)
+        {
+            _rvrDestination = new CampDestination(order.TargetId, keep.Name, keep.Name, keep.Region,
+                keep.X, keep.Y, keep.Z, 1, false, true);
+            _rvrSharedEvent = true;
+        }
         if (TryMarchWithArmy(bot, keep, order.TargetId)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
@@ -407,6 +416,19 @@ public sealed partial class AutonomousWorldBotController
         SetRvrStatus(bot, "Traveling to siege rally", keep.Name,
             "Joining this realm's separate rally camp outside the keep");
         return true;
+    }
+
+    private static AbstractGameKeep GetRallyKeep(string targetId)
+    {
+        const string prefix = "rvr-keep-";
+
+        if (targetId == null || !targetId.StartsWith(prefix, StringComparison.Ordinal) ||
+            !int.TryParse(targetId.AsSpan(prefix.Length), out int keepId))
+        {
+            return null;
+        }
+
+        return GameServer.KeepManager?.GetKeepByID(keepId);
     }
 
     public const int ArmyAssistRadius = 2500;
