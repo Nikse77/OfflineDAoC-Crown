@@ -130,15 +130,15 @@ namespace DOL.GS
         public static int ResponseCap(bool defending) => defending ? 240 : 96;
 
         /// <summary>Bots recruited per realm for a player-started attack; the defending realm answers in strength,
-        /// allied and third-realm helpers stay smaller. Owner 2026-12-03: one group (8) for a solo player, two
-        /// groups (16) for a party, five (40) for 9-40 and ten (80) above 40; helpers use whole groups 0/8/16/24.
-        /// Never above <see cref="ResponseCap(bool)"/>.</summary>
+        /// allied and third-realm helpers use whole groups 8/16/24/32 and never exceed the defenders. Owner
+        /// 2026-12-03: one group (8) for a solo player, two groups (16) for a party, five (40) for 9-40 and ten (80)
+        /// above 40. Never above <see cref="ResponseCap(bool)"/>.</summary>
         public static int ResponseCap(bool defending, DefenseScale scale) => Math.Min(ResponseCap(defending), scale switch
         {
-            DefenseScale.Massive => defending ? 80 : 24,
-            DefenseScale.Large => defending ? 40 : 16,
-            DefenseScale.Standard => defending ? 16 : 8,
-            _ => defending ? 8 : 0,
+            DefenseScale.Massive => defending ? 80 : 32,
+            DefenseScale.Large => defending ? 40 : 24,
+            DefenseScale.Standard => defending ? 16 : 16,
+            _ => defending ? 8 : 8,
         });
         public static bool CanRedirectDefense(eRealm previousDefender, eRealm nextDefender,
             string previousPlayer, string nextPlayer, long previousPressure, long nextPressure) =>

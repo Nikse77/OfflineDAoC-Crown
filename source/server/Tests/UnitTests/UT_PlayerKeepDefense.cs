@@ -84,10 +84,10 @@ namespace DOL.GS.Tests
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Standard), Is.EqualTo(16));
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(40));
             Assert.That(AutonomousRvrEventLayer.ResponseCap(true, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(80));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Small), Is.Zero);
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Standard), Is.EqualTo(8));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(16));
-            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(24));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Small), Is.EqualTo(8));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Standard), Is.EqualTo(16));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Large), Is.EqualTo(24));
+            Assert.That(AutonomousRvrEventLayer.ResponseCap(false, AutonomousRvrEventLayer.DefenseScale.Massive), Is.EqualTo(32));
             int previous = 0;
             foreach (var scale in new[] { AutonomousRvrEventLayer.DefenseScale.Small, AutonomousRvrEventLayer.DefenseScale.Standard,
                          AutonomousRvrEventLayer.DefenseScale.Large, AutonomousRvrEventLayer.DefenseScale.Massive })
@@ -95,7 +95,7 @@ namespace DOL.GS.Tests
                 int defenders = AutonomousRvrEventLayer.ResponseCap(true, scale);
                 Assert.That(defenders, Is.GreaterThan(previous));
                 Assert.That(defenders, Is.LessThanOrEqualTo(AutonomousRvrEventLayer.ResponseCap(true)));
-                Assert.That(AutonomousRvrEventLayer.ResponseCap(false, scale), Is.LessThan(defenders));
+                Assert.That(AutonomousRvrEventLayer.ResponseCap(false, scale), Is.LessThanOrEqualTo(defenders));
                 previous = defenders;
             }
             Assert.That(AutonomousRvrEventLayer.RallyLine(AutonomousRvrEventLayer.DefenseScale.Small), Does.Contain("small defense force"));

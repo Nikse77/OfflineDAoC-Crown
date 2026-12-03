@@ -80,6 +80,12 @@ namespace DOL.Tests
         }
 
         [Test]
+        public void ThirdRealmIntervenesAtFourteenPercent()
+        {
+            Assert.That(RealmEventPolicy.ThirdRealmChance, Is.EqualTo(0.14));
+        }
+
+        [Test]
         public void DefenderAlarmPrecedesThirdRealmWithoutRequiringCombat()
         {
             Assert.That(RealmEventPolicy.CanRecruitRealm(true, false, 16, 0, 128), Is.True);

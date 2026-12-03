@@ -26,8 +26,8 @@ namespace DOL.GS
                 attackers >= cap / 4 && defenders >= cap / 4);
 
         // Dynamic sieges (owner, 2026-10-07): defenders rally once the attack actually lands; a third realm
-        // intervenes only sometimes, a few minutes into the battle.
-        public const double ThirdRealmChance = 0.5;
+        // intervenes only sometimes, a few minutes into the battle. Owner 2026-12-03: reduced to 14%.
+        public const double ThirdRealmChance = 0.14;
         public const long ThirdRealmDelayMilliseconds = 5 * 60_000L;
 
         public static bool CanRespond(bool defender, bool attackObserved, bool battleStarted, bool thirdRealmIntervenes,
@@ -39,7 +39,7 @@ namespace DOL.GS
         /// Dynamic siege sizes: a keep siege is up to 40 attackers against 24 defenders (third realm 8), a relic
         /// siege 240 against 120. Attackers start with the edge (walls, doors and keep guards are the defenders'
         /// extra); the defenders gather as one quick rally and go in together instead of trickling. The third realm
-        /// interferes half the time, with at most half the attackers (64 / 120).
+        /// interferes 14% of the time, with 8 bots for a keep siege and at most half the attackers (120) for a relic siege.
         /// </summary>
         public const int KeepAttackers = 40;
         /// <summary>Owner 2026-12-03: a bot keep siege is up to 40 attackers against 24 defenders, with 8 of the third realm.</summary>
