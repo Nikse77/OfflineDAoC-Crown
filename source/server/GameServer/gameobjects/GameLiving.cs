@@ -2668,7 +2668,8 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StartHealthRegeneration()
 		{
-			if (Health <= 0 || ObjectState is not eObjectState.Active || m_healthRegenerationTimer.IsAlive)
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_healthRegenerationTimer == null ||
+				m_healthRegenerationTimer.IsAlive)
 				return;
 
 			m_healthRegenerationTimer.Start(GetHealthRegenerationInterval());
@@ -2693,8 +2694,8 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StartPowerRegeneration()
 		{
-			if (Health <= 0 || ObjectState is not eObjectState.Active || m_powerRegenerationTimer.IsAlive ||
-				MaxMana <= 0)
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_powerRegenerationTimer == null ||
+				m_powerRegenerationTimer.IsAlive || MaxMana <= 0)
 				return;
 
 			int interval = GetPowerRegenerationInterval();
@@ -2707,7 +2708,8 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StartEnduranceRegeneration()
 		{
-			if (Health <= 0 || ObjectState is not eObjectState.Active || m_enduRegenerationTimer.IsAlive)
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_enduRegenerationTimer == null ||
+				m_enduRegenerationTimer.IsAlive)
 				return;
 
 			int interval = GetEnduranceRegenerationInterval();
@@ -2720,7 +2722,7 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StopHealthRegeneration()
 		{
-			m_healthRegenerationTimer.Stop();
+			m_healthRegenerationTimer?.Stop();
 		}
 
 		/// <summary>
@@ -2728,7 +2730,7 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StopPowerRegeneration()
 		{
-			m_powerRegenerationTimer.Stop();
+			m_powerRegenerationTimer?.Stop();
 		}
 
 		/// <summary>
@@ -2736,7 +2738,7 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StopEnduranceRegeneration()
 		{
-			m_enduRegenerationTimer.Stop();
+			m_enduRegenerationTimer?.Stop();
 		}
 
 		/// <summary>Hook for a subclass that must react to a regeneration tick
@@ -2745,7 +2747,6 @@ namespace DOL.GS
 
 		protected virtual int HealthRegenerationTimerCallback(ECSGameTimer callingTimer)
 		{
-			OnRegenerationTick();
 			int maxHealth = MaxHealth;
 
 			if (Health >= maxHealth)
@@ -2757,6 +2758,7 @@ namespace DOL.GS
 					m_xpGainers.Clear();
 				}
 
+				OnRegenerationTick();
 				return 0;
 			}
 
@@ -2765,21 +2767,23 @@ namespace DOL.GS
 				if (!IsDiseased && !effectListComponent.ContainsEffectForEffectType(eEffect.Bleed))
 					ChangeHealth(this, eHealthChangeType.Regenerate,
 						ClassicRestRegeneration.RestTickAmount(maxHealth));
+				OnRegenerationTick();
 				return GetHealthRegenerationInterval();
 			}
 
 			ChangeHealth(this, eHealthChangeType.Regenerate, GetModified(eProperty.HealthRegenerationAmount));
+			OnRegenerationTick();
 			return GetHealthRegenerationInterval();
 		}
 
 		protected virtual int PowerRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
 		{
-			OnRegenerationTick();
 			int maxMana = MaxMana;
 
 			if (Mana >= maxMana)
 			{
 				Mana = maxMana;
+				OnRegenerationTick();
 				return 0;
 			}
 
@@ -2787,23 +2791,25 @@ namespace DOL.GS
 			{
 				ChangeMana(this, eManaChangeType.Regenerate,
 					ClassicRestRegeneration.RestTickAmount(maxMana));
+				OnRegenerationTick();
 				return GetPowerRegenerationInterval();
 			}
 
 			int powerAmount = GetModified(eProperty.PowerRegenerationAmount);
 			RegenerationDiagnostics.ReportPower(this, powerAmount);
 			ChangeMana(this, eManaChangeType.Regenerate, powerAmount);
+			OnRegenerationTick();
 			return GetPowerRegenerationInterval();
 		}
 
 		protected virtual int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
 		{
-			OnRegenerationTick();
 			int maxEndurance = MaxEndurance;
 
 			if (Endurance >= maxEndurance)
 			{
 				Endurance = maxEndurance;
+				OnRegenerationTick();
 				return 0;
 			}
 
@@ -2814,6 +2820,7 @@ namespace DOL.GS
 			if (regen > 0)
 				ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);
 
+			OnRegenerationTick();
 			return GetEnduranceRegenerationInterval();
 		}
 

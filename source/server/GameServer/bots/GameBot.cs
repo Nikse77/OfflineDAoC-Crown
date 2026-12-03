@@ -299,7 +299,8 @@ namespace DOL.GS
 
         protected override bool IsRestingForRegeneration =>
             IsRecoveryResting && !IsMoving && !InCombat && TargetObject == null &&
-            !BotRestRecovery.BlocksRest(this);
+            !IsOnHorse && StableRouteMountForClient == null && !IsUnderwater &&
+            (Flags & GameNPC.eFlags.FLYING) == 0 && !BotRestRecovery.BlocksRest(this);
 
         protected override bool UsesPlayerRestIntervals => true;
 
