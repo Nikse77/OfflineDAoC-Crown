@@ -51,12 +51,6 @@ namespace DOL.GS.PropertyCalc
 
             regen *= ServerProperties.Properties.HEALTH_REGEN_AMOUNT_MODIFIER;
 
-            // Owner 2026-12-02: a seated character out of combat refills in at most
-            // 30 seconds, ten 3-second ticks of 10% maximum health. Stronger native
-            // regeneration (buffs, items) is kept rather than capped.
-            if (living.IsSitting && !living.InCombat)
-                regen = ClassicRestRegeneration.SittingHealthPerTick((int) regen, living.MaxHealth);
-
             return Math.Max(1, (int) regen);
         }
     }

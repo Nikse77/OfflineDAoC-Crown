@@ -158,13 +158,13 @@ namespace DOL.UnitTests
                     foreach (int start in new[] { 20, 75 })
                     {
                         bot.Mana = start; SetRecovery(bot, true);
-                        Assert.That(bot.PowerTick(), Is.EqualTo(1000));
-                        Assert.That(bot.Mana, Is.EqualTo(start + 10));
+                        Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
+                        Assert.That(bot.Mana, Is.EqualTo(start + ClassicRestRegeneration.RestTickAmount(100)));
                     }
                     bot.Health = 30; bot.Endurance = 20;
                     bot.HealthTick(); bot.EnduranceTick();
-                    Assert.That(bot.Health, Is.EqualTo(40));
-                    Assert.That(bot.Endurance, Is.EqualTo(30));
+                    Assert.That(bot.Health, Is.EqualTo(30 + ClassicRestRegeneration.RestTickAmount(100)));
+                    Assert.That(bot.Endurance, Is.EqualTo(20 + ClassicRestRegeneration.RestTickAmount(100)));
                 }
                 Player human = Actor<Player>(); human.Class = (ICharacterClass)Activator.CreateInstance(type); human.Level = 7; human.Stat = 100;
                 Field(typeof(GameLiving), human, "m_mana", 10);
@@ -270,14 +270,15 @@ namespace DOL.UnitTests
         public void EnteringRestReschedulesOldCombatTimersOnce()
         {
             var bot = NewRestBot(typeof(ClassSpiritmaster));
-            bot.Health = 30; bot.Endurance = 20; SetRecovery(bot, true);
+            bot.Health = 30; bot.Mana = 20; bot.Endurance = 20; SetRecovery(bot, true);
             var timers = new[] { new ECSGameTimer(bot, _ => 0), new ECSGameTimer(bot, _ => 0), new ECSGameTimer(bot, _ => 0) };
             string[] names = { "m_healthRegenerationTimer", "m_powerRegenerationTimer", "m_enduRegenerationTimer" };
             try
             {
                 for (int i = 0; i < timers.Length; i++) { Field(typeof(GameLiving), bot, names[i], timers[i]); timers[i].Start(14000); }
-                typeof(GameBot).GetMethod("StartEnhancedRecoveryTimers", Hidden).Invoke(bot, null);
-                foreach (var timer in timers) Assert.That(timer.TimeUntilElapsed, Is.LessThanOrEqualTo(1));
+                bot.RestartRegenerationTimers();
+                foreach (var timer in timers)
+                    Assert.That(timer.TimeUntilElapsed, Is.LessThanOrEqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
             }
             finally { foreach (var timer in timers) timer.Stop(); }
         }

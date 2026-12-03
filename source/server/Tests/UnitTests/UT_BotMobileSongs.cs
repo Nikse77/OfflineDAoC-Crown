@@ -785,9 +785,9 @@ namespace DOL.UnitTests
                 Assert.That(bot.InCombat, Is.False);
                 Assert.That(bot.LastAttackTick, Is.Zero);
                 bot.PowerTick(); bot.HealthTick(); bot.EnduranceTick();
-                Assert.That(bot.Mana, Is.EqualTo(30));
-                Assert.That(bot.Health, Is.EqualTo(50));
-                Assert.That(bot.Endurance, Is.EqualTo(30));
+                Assert.That(bot.Mana, Is.EqualTo(28));
+                Assert.That(bot.Health, Is.EqualTo(48));
+                Assert.That(bot.Endurance, Is.EqualTo(28));
                 Assert.That(bot.IsSitting, Is.False);
                 Assert.That(bot.Walks, Is.Zero);
             }

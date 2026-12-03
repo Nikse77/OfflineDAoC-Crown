@@ -3,40 +3,40 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-12-02: seated health recovery out of combat refills at
-    /// most in 30 seconds, ten 3-second ticks of 10% maximum health.</summary>
+    /// <summary>Owner 2026-12-03: resting/sitting out of combat uses one fixed
+    /// tick for every resource: 7.5% of the maximum every 3 seconds, with the
+    /// first tick after 3 seconds and no bonus from native regeneration.</summary>
     [TestFixture]
     public class UT_SittingHealthRegeneration
     {
         [Test]
-        public void SittingWindowIsThirtySeconds()
+        public void RestTickIsSevenPointFivePercentEveryThreeSeconds()
         {
-            int tick = ClassicRestRegeneration.HealthAndPowerInterval(sitting: true, inCombat: false);
-
-            Assert.That(ClassicRestRegeneration.SittingHealthRecoveryTicks * tick,
-                Is.EqualTo(ClassicRestRegeneration.SittingHealthRecoverySeconds * 1000));
-        }
-
-        [TestCase(0, 1800, 180)]
-        [TestCase(15, 1800, 180)]
-        [TestCase(500, 1800, 500)]
-        [TestCase(0, 1, 1)]
-        public void SittingHealthTickKeepsStrongerNativeRegen(int native, int maximum, int expected)
-        {
-            Assert.That(ClassicRestRegeneration.SittingHealthPerTick(native, maximum),
-                Is.EqualTo(expected));
+            Assert.Multiple(() =>
+            {
+                Assert.That(ClassicRestRegeneration.RestTickIntervalMilliseconds, Is.EqualTo(3000));
+                Assert.That(ClassicRestRegeneration.RestTickAmount(1000), Is.EqualTo(75));
+                Assert.That(ClassicRestRegeneration.RestTickAmount(100), Is.EqualTo(8));
+                Assert.That(ClassicRestRegeneration.RestTickAmount(1), Is.EqualTo(1));
+            });
         }
 
         [TestCase(1)]
         [TestCase(100)]
         [TestCase(1800)]
         [TestCase(2500)]
-        public void TenSittingTicksRestoreFullHealth(int maximum)
+        public void FourteenRestTicksRestoreFullHealth(int maximum)
         {
-            int perTick = ClassicRestRegeneration.SittingHealthPerTick(0, maximum);
+            int perTick = ClassicRestRegeneration.RestTickAmount(maximum);
 
-            Assert.That(perTick * ClassicRestRegeneration.SittingHealthRecoveryTicks,
-                Is.GreaterThanOrEqualTo(maximum));
+            Assert.That(perTick * 14, Is.GreaterThanOrEqualTo(maximum));
+        }
+
+        [Test]
+        public void RestingUsesThePlayerThreeSecondInterval()
+        {
+            Assert.That(ClassicRestRegeneration.HealthAndPowerInterval(sitting: true, inCombat: false),
+                Is.EqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
         }
     }
 }

@@ -39,7 +39,7 @@ namespace DOL.GS.PropertyCalc
 
             bool playerRules = living is GamePlayer || living is GameBot;
             if (playerRules)
-                regen += ClassicRestRegeneration.BaseEndurancePerTick(living.IsSitting, living.InCombat, living.IsMoving);
+                regen += ClassicRestRegeneration.BaseEndurancePerTick(living.InCombat, living.IsMoving);
 
             regen *= ServerProperties.Properties.ENDURANCE_REGEN_AMOUNT_MODIFIER;
             return Math.Max(0, (int) regen);

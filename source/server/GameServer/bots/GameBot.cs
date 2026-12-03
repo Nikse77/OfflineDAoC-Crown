@@ -297,20 +297,11 @@ namespace DOL.GS
 
         #region Player-accurate regeneration
 
-        private int GetHealthAndPowerRegenerationInterval()
-        {
-            if (IsEnhancedResting) return BotRestRecovery.TickMilliseconds;
-            // GameBots recover through the internal recovery lock; never expose
-            // GameLiving.IsSitting to clients. Outside enhanced recovery they
-            // use ordinary standing/combat timing.
-            return ClassicRestRegeneration.HealthAndPowerInterval(false, InCombat);
-        }
+        protected override bool IsRestingForRegeneration =>
+            IsRecoveryResting && !IsMoving && !InCombat && TargetObject == null &&
+            !BotRestRecovery.BlocksRest(this);
 
-        protected override int GetHealthRegenerationInterval() => GetHealthAndPowerRegenerationInterval();
-
-        protected override int GetPowerRegenerationInterval() => GetHealthAndPowerRegenerationInterval();
-
-        protected override int GetEnduranceRegenerationInterval() => 1000;
+        protected override bool UsesPlayerRestIntervals => true;
 
         public bool IsRecoveryResting => _recoveryRestLocked;
 
@@ -458,34 +449,6 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>
-        /// Moves an already-running ordinary regeneration timer onto the
-        /// bot-only fast cadence when the two-second quiet window opens. The
-        /// callback still rechecks combat, aggro, and casting, so this never
-        /// grants recovery during an active encounter or changes normal NPC or
-        /// real-player timers.
-        /// </summary>
-        internal void EnsureAutonomousRecoveryTimers()
-        {
-            if (!BotRestRecovery.ShouldAutonomousPlayerBotRecover(this, GameLoop.GameLoopTime) ||
-                ObjectState is not eObjectState.Active)
-                return;
-
-            static void ArmFastTimer(ECSGameTimer timer)
-            {
-                if (timer == null || !timer.IsAlive || timer.Interval != BotRestRecovery.TickMilliseconds ||
-                    timer.TimeUntilElapsed > BotRestRecovery.TickMilliseconds)
-                    timer?.Start(BotRestRecovery.TickMilliseconds);
-            }
-
-            if (Health < MaxHealth)
-                ArmFastTimer(m_healthRegenerationTimer);
-            if (Mana < MaxMana)
-                ArmFastTimer(m_powerRegenerationTimer);
-            if (Endurance < MaxEndurance)
-                ArmFastTimer(m_enduRegenerationTimer);
-        }
-
         // GameNPC forwards controlled-pet combat timestamps to its owner. Wake
         // the bot on that same event instead of waiting for its next idle turn.
         // Do not change human combat flags, clear aggro or interrupt any casts.
@@ -516,78 +479,13 @@ namespace DOL.GS
             set { base.LastAttackedByEnemyTickPvP = value; WakeFromRestOnCombat(value); }
         }
 
-        private void StartEnhancedRecoveryTimers()
-        {
-            if (!IsEnhancedResting || ObjectState is not eObjectState.Active) return;
-            // Entering rest is a one-time transition. Replace a pending 14s
-            // combat tick, but never restart timers on each ordinary AI turn.
-            if (Health < MaxHealth) m_healthRegenerationTimer?.Start(1);
-            if (Mana < MaxMana) m_powerRegenerationTimer?.Start(1);
-            if (Endurance < MaxEndurance) m_enduRegenerationTimer?.Start(1);
-        }
+        protected override void OnRegenerationTick() => WakeAfterRecovery();
 
         private void WakeAfterRecovery()
         {
             if (IsRecoveryResting && AutonomousRestPolicy.IsFullyRecovered(HealthPercent, ManaPercent, EndurancePercent, MaxMana > 0) &&
                 Brain is BotBrain brain && brain.NextThinkTick > GameLoop.GameLoopTime)
                 brain.NextThinkTick = GameLoop.GameLoopTime;
-        }
-
-        protected override int HealthRegenerationTimerCallback(ECSGameTimer timer)
-        {
-            if (!IsEnhancedResting || Health >= MaxHealth) return base.HealthRegenerationTimerCallback(timer);
-            int native = GetModified(eProperty.HealthRegenerationAmount);
-            // Disease/bleed regen suppression remains authoritative.
-            if (native > 0) ChangeHealth(this, eHealthChangeType.Regenerate, BotRestRecovery.RecoveryAmount(native, MaxHealth));
-            WakeAfterRecovery();
-            return BotRestRecovery.TickMilliseconds;
-        }
-
-        protected override int PowerRegenerationTimerCallback(ECSGameTimer timer)
-        {
-            if (!IsEnhancedResting || Mana >= MaxMana) return base.PowerRegenerationTimerCallback(timer);
-            ChangeMana(this, eManaChangeType.Regenerate,
-                BotRestRecovery.RecoveryAmount(GetModified(eProperty.PowerRegenerationAmount), MaxMana));
-            WakeAfterRecovery();
-            return BotRestRecovery.TickMilliseconds;
-        }
-
-        public override void StartPowerRegeneration()
-        {
-            if (m_health == 0 || ObjectState is not eObjectState.Active || m_powerRegenerationTimer.IsAlive || MaxMana <= 0)
-                return;
-
-            m_powerRegenerationTimer.Start(GetPowerRegenerationInterval());
-        }
-
-        public override void StartEnduranceRegeneration()
-        {
-            if (m_health == 0 || ObjectState is not eObjectState.Active || m_enduRegenerationTimer.IsAlive)
-                return;
-
-            m_enduRegenerationTimer.Start(GetEnduranceRegenerationInterval());
-        }
-
-        protected override int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
-        {
-            int maxEndurance = MaxEndurance;
-            // GameBots have lightweight free-running travel. Endurance is a
-            // combat resource for styles/abilities and is never consumed merely
-            // because a persistent bot or /spawn companion is moving quickly.
-            if (Endurance >= maxEndurance)
-            {
-                Endurance = maxEndurance;
-                return 0;
-            }
-
-            int regen = GetModified(eProperty.EnduranceRegenerationAmount);
-            if (IsEnhancedResting) regen = BotRestRecovery.RecoveryAmount(regen, maxEndurance);
-            if (regen != 0)
-                ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);
-
-            WakeAfterRecovery();
-
-            return GetEnduranceRegenerationInterval();
         }
 
         #endregion
@@ -3224,7 +3122,7 @@ namespace DOL.GS
             // shows them seated; movement and gameplay calculations are unchanged.
             UpdateSittingForClient();
             UpdateHealthManaEndu();
-            StartEnhancedRecoveryTimers();
+            RestartRegenerationTimers();
             return true;
         }
 
@@ -3245,13 +3143,16 @@ namespace DOL.GS
             // this first, and no movement update may reach the client with the
             // seated bit still set.
             SetSittingForClient(false);
+            bool wasResting = _recoveryRestLocked;
             _recoveryRestLocked = false;
+            if (wasResting)
+                RestartRegenerationTimers();
         }
 
         /// <summary>
         /// Clears logical recovery as soon as this bot, its controlled pets, or
         /// a nearby member of its actual group enters combat. Support-only bots
-        /// therefore heal and buff normally instead of retaining fast recovery
+        /// therefore heal and buff normally instead of retaining resting recovery
         /// while their party fights.
         /// </summary>
         public bool WakeRecoveryRestIfCombatBlocked()

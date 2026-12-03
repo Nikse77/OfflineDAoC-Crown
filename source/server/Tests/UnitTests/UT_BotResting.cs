@@ -14,13 +14,6 @@ namespace DOL.UnitTests
             Assert.That(BotRestRecovery.RecentlyFought(now, 10000), Is.EqualTo(blocked));
         }
 
-        [TestCase(0, 100, 10)] [TestCase(3, 100, 10)]
-        [TestCase(20, 100, 20)] [TestCase(1, 19, 2)]
-        public void BotFastRestIsTenPercentFloorWithoutNerfingStrongerNativeRegen(int native, int maximum, int expected)
-        {
-            Assert.That(BotRestRecovery.RecoveryAmount(native, maximum), Is.EqualTo(expected));
-        }
-
         [TestCase(false, false, 6000)]
         [TestCase(true, false, 3000)]
         [TestCase(false, true, 14000)]
@@ -30,17 +23,13 @@ namespace DOL.UnitTests
             Assert.That(ClassicRestRegeneration.HealthAndPowerInterval(sitting, combat), Is.EqualTo(interval));
         }
 
-        [TestCase(false, false, false, 1)]
-        [TestCase(true, false, false, 4)]
-        [TestCase(false, true, false, 0)]
-        [TestCase(true, true, false, 0)]
-        [TestCase(false, false, true, 0)]
-        [TestCase(true, false, true, 0)]
-        [TestCase(false, true, true, 0)]
-        [TestCase(true, true, true, 0)]
-        public void SharedPlayerAndBotEnduranceBase(bool sitting, bool combat, bool moving, int amount)
+        [TestCase(false, false, 1)]
+        [TestCase(true, false, 0)]
+        [TestCase(false, true, 0)]
+        [TestCase(true, true, 0)]
+        public void SharedPlayerAndBotEnduranceBase(bool combat, bool moving, int amount)
         {
-            Assert.That(ClassicRestRegeneration.BaseEndurancePerTick(sitting, combat, moving), Is.EqualTo(amount));
+            Assert.That(ClassicRestRegeneration.BaseEndurancePerTick(combat, moving), Is.EqualTo(amount));
         }
 
         [Test]

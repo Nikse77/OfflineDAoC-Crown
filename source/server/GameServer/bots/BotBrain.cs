@@ -1472,7 +1472,6 @@ namespace DOL.AI.Brain
             WatchPetFocusShield();
             WatchHarmfulAura();
             BotBody?.WakeRecoveryRestIfCombatBlocked();
-            BotBody?.EnsureAutonomousRecoveryTimers();
 
             if (AutonomousStuckWatchdog.Observe(BotBody))
                 return;

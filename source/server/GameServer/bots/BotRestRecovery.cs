@@ -7,7 +7,6 @@ namespace DOL.GS
     public static class BotRestRecovery
     {
         public const int QuietMilliseconds = 2000;
-        public const int TickMilliseconds = 1000;
 
         // A companion already beside its stationary player need not finish tiny
         // formation corrections before recovering. Combat/cast/order gates are
@@ -21,10 +20,6 @@ namespace DOL.GS
 
         public static long LatestRestActivityTick(long playerActivityTick, long companionActivityTick) =>
             Math.Max(playerActivityTick, companionActivityTick);
-
-        // Fast-rest floor, not a cap: retain stronger legitimate regen bonuses.
-        public static int RecoveryAmount(int nativeAmount, int maximum) =>
-            Math.Max(nativeAmount, Math.Max(1, (int)Math.Ceiling(maximum * 0.10)));
 
         public static bool HasAnyResourceDeficit(
             int health, int maxHealth,

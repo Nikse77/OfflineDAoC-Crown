@@ -2622,8 +2622,23 @@ namespace DOL.GS
 		/// </summary>
 		protected ECSGameTimer m_enduRegenerationTimer;
 
+		/// <summary>Owner 2026-12-03: the player's resting rules are the reference.
+		/// A GamePlayer is resting while seated; a GameBot while its recovery lock is
+		/// active and it is stationary. GameLiving itself (ordinary NPCs) never rests.</summary>
+		protected virtual bool IsRestingForRegeneration => false;
+
+		/// <summary>Player and playerbot regeneration uses the player's 6/14-second
+		/// standing/combat timing; ordinary NPCs keep their own slow 6/30-second timing.</summary>
+		protected virtual bool UsesPlayerRestIntervals => false;
+
 		protected virtual int GetHealthRegenerationInterval()
 		{
+			if (IsRestingForRegeneration)
+				return ClassicRestRegeneration.HealthAndPowerInterval(true, InCombat);
+
+			if (UsesPlayerRestIntervals)
+				return ClassicRestRegeneration.HealthAndPowerInterval(false, InCombat);
+
 			// Not sure if 30 is correct, but it's supposed to be very slow.
 			int interval = InCombat ? 30 : 6;
 			return interval * 1000;
@@ -2631,12 +2646,21 @@ namespace DOL.GS
 
 		protected virtual int GetPowerRegenerationInterval()
 		{
+			if (IsRestingForRegeneration)
+				return ClassicRestRegeneration.HealthAndPowerInterval(true, InCombat);
+
+			if (UsesPlayerRestIntervals)
+				return ClassicRestRegeneration.HealthAndPowerInterval(false, InCombat);
+
 			return 0;
 		}
 
 		protected virtual int GetEnduranceRegenerationInterval()
 		{
-			return 0;
+			if (IsRestingForRegeneration && !InCombat)
+				return ClassicRestRegeneration.RestTickIntervalMilliseconds;
+
+			return UsesPlayerRestIntervals ? 1000 : 0;
 		}
 
 		/// <summary>
@@ -2644,32 +2668,52 @@ namespace DOL.GS
 		/// </summary>
 		public virtual void StartHealthRegeneration()
 		{
-			if (m_health == 0 || ObjectState is not eObjectState.Active || m_healthRegenerationTimer.IsAlive)
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_healthRegenerationTimer.IsAlive)
 				return;
 
 			m_healthRegenerationTimer.Start(GetHealthRegenerationInterval());
 		}
 
-		/// <summary>Owner 2026-12-02: start the seated recovery at once so the first
-		/// 10% tick is not delayed by the previous standing interval.</summary>
-		public virtual void RestartHealthRegeneration()
+		/// <summary>Restart all three timers at the current interval. A player uses
+		/// this when sitting/standing; a bot when entering/leaving recovery rest.
+		/// Resting starts a fresh 3-second wait, so the first tick is not immediate.</summary>
+		public virtual void RestartRegenerationTimers()
 		{
-			if (m_health == 0 || ObjectState is not eObjectState.Active)
-				return;
+			StopHealthRegeneration();
+			StopPowerRegeneration();
+			StopEnduranceRegeneration();
 
-			m_healthRegenerationTimer.Stop();
-			m_healthRegenerationTimer.Start(1);
+			StartHealthRegeneration();
+			StartPowerRegeneration();
+			StartEnduranceRegeneration();
 		}
 
 		/// <summary>
 		/// Starts the power regeneration
 		/// </summary>
-		public virtual void StartPowerRegeneration() { }
+		public virtual void StartPowerRegeneration()
+		{
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_powerRegenerationTimer.IsAlive ||
+				MaxMana <= 0)
+				return;
+
+			int interval = GetPowerRegenerationInterval();
+			if (interval > 0)
+				m_powerRegenerationTimer.Start(interval);
+		}
 
 		/// <summary>
 		/// Starts the endurance regeneration
 		/// </summary>
-		public virtual void StartEnduranceRegeneration() { }
+		public virtual void StartEnduranceRegeneration()
+		{
+			if (Health <= 0 || ObjectState is not eObjectState.Active || m_enduRegenerationTimer.IsAlive)
+				return;
+
+			int interval = GetEnduranceRegenerationInterval();
+			if (interval > 0)
+				m_enduRegenerationTimer.Start(interval);
+		}
 
 		/// <summary>
 		/// Stop the health regeneration
@@ -2695,8 +2739,13 @@ namespace DOL.GS
 			m_enduRegenerationTimer.Stop();
 		}
 
+		/// <summary>Hook for a subclass that must react to a regeneration tick
+		/// without duplicating the whole timer callback.</summary>
+		protected virtual void OnRegenerationTick() { }
+
 		protected virtual int HealthRegenerationTimerCallback(ECSGameTimer callingTimer)
 		{
+			OnRegenerationTick();
 			int maxHealth = MaxHealth;
 
 			if (Health >= maxHealth)
@@ -2711,51 +2760,45 @@ namespace DOL.GS
 				return 0;
 			}
 
+			if (IsRestingForRegeneration && !InCombat)
+			{
+				if (!IsDiseased && !effectListComponent.ContainsEffectForEffectType(eEffect.Bleed))
+					ChangeHealth(this, eHealthChangeType.Regenerate,
+						ClassicRestRegeneration.RestTickAmount(maxHealth));
+				return GetHealthRegenerationInterval();
+			}
+
 			ChangeHealth(this, eHealthChangeType.Regenerate, GetModified(eProperty.HealthRegenerationAmount));
 			return GetHealthRegenerationInterval();
 		}
 
 		protected virtual int PowerRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
 		{
+			OnRegenerationTick();
 			int maxMana = MaxMana;
 
-			if (IsVampiirOrMauler(this))
+			if (Mana >= maxMana)
 			{
-				double onePercMana = Math.Ceiling(maxMana * 0.01);
-
-				if (!InCombat)
-				{
-					ChangeMana(this, eManaChangeType.Regenerate, (int) -onePercMana);
-					return 1000;
-				}
-			}
-			else
-			{
-				if (Mana >= maxMana)
-				{
-					Mana = maxMana;
-					return 0;
-				}
-
-				int powerAmount = GetModified(eProperty.PowerRegenerationAmount);
-				RegenerationDiagnostics.ReportPower(this, powerAmount);
-				ChangeMana(this, eManaChangeType.Regenerate, powerAmount);
+				Mana = maxMana;
+				return 0;
 			}
 
+			if (IsRestingForRegeneration && !InCombat)
+			{
+				ChangeMana(this, eManaChangeType.Regenerate,
+					ClassicRestRegeneration.RestTickAmount(maxMana));
+				return GetPowerRegenerationInterval();
+			}
+
+			int powerAmount = GetModified(eProperty.PowerRegenerationAmount);
+			RegenerationDiagnostics.ReportPower(this, powerAmount);
+			ChangeMana(this, eManaChangeType.Regenerate, powerAmount);
 			return GetPowerRegenerationInterval();
-
-			static bool IsVampiirOrMauler(GameLiving living)
-			{
-				if (living is not GamePlayer player)
-					return false;
-
-				eCharacterClass characterClass = (eCharacterClass) player.CharacterClass.ID;
-				return characterClass is eCharacterClass.Vampiir || (characterClass >= eCharacterClass.MaulerAlb && characterClass <= eCharacterClass.MaulerHib);
-			}
 		}
 
 		protected virtual int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
 		{
+			OnRegenerationTick();
 			int maxEndurance = MaxEndurance;
 
 			if (Endurance >= maxEndurance)
@@ -2764,7 +2807,9 @@ namespace DOL.GS
 				return 0;
 			}
 
-			int regen = GetModified(eProperty.EnduranceRegenerationAmount);
+			int regen = IsRestingForRegeneration && !InCombat
+				? ClassicRestRegeneration.RestTickAmount(maxEndurance)
+				: GetModified(eProperty.EnduranceRegenerationAmount);
 
 			if (regen > 0)
 				ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);

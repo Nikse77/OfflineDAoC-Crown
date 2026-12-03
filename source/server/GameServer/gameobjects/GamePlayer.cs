@@ -2343,38 +2343,8 @@ namespace DOL.GS
 
         #region Health/Mana/Endurance/Regeneration
 
-        private int GetHealthAndPowerRegenerationInterval()
-        {
-            // From Uthgard.
-            // 6s normal, 3s sitting, 14s combat, 10s sitting combat.
-            // There is no elegant formula for this. Sitting + in-combat might have been caused by rounding errors on Live.
-            bool inCombat = InCombat;
-            bool isSitting = IsSitting;
-            return ClassicRestRegeneration.HealthAndPowerInterval(isSitting, inCombat);
-        }
-
-        protected override int GetHealthRegenerationInterval()
-        {
-            return GetHealthAndPowerRegenerationInterval();
-        }
-
-        protected override int GetPowerRegenerationInterval()
-        {
-            return GetHealthAndPowerRegenerationInterval();
-        }
-
-        protected override int GetEnduranceRegenerationInterval()
-        {
-            return 1000;
-        }
-
-        public override void StartPowerRegeneration()
-        {
-            if (m_health == 0 || ObjectState is not eObjectState.Active || m_powerRegenerationTimer.IsAlive)
-                return;
-
-            m_powerRegenerationTimer.Start(GetPowerRegenerationInterval());
-        }
+        protected override bool IsRestingForRegeneration => IsSitting;
+        protected override bool UsesPlayerRestIntervals => true;
 
         /// <summary>When the regeneration timers were last checked (see <see cref="EnsureRegeneration"/>).</summary>
         public long NextRegenerationCheck;
@@ -2409,36 +2379,11 @@ namespace DOL.GS
             }
         }
 
-        public override void StartEnduranceRegeneration()
-        {
-            if (m_health == 0 || ObjectState is not eObjectState.Active || m_enduRegenerationTimer.IsAlive)
-                return;
-
-            m_enduRegenerationTimer.Start(GetEnduranceRegenerationInterval());
-        }
-
-        protected override int HealthRegenerationTimerCallback(ECSGameTimer callingTimer)
-        {
-            int maxHealth = MaxHealth;
-
-            if (Health >= maxHealth)
-            {
-                Health = maxHealth;
-
-                lock (XpGainersLock)
-                {
-                    m_xpGainers.Clear();
-                }
-
-                return 0;
-            }
-
-            ChangeHealth(this, eHealthChangeType.Regenerate, GetModified(eProperty.HealthRegenerationAmount));
-            return GetHealthRegenerationInterval();
-        }
-
         protected override int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
         {
+            if (IsRestingForRegeneration && !InCombat)
+                return base.EnduranceRegenerationTimerCallback(selfRegenerationTimer);
+
             int maxEndurance = MaxEndurance;
             bool sprinting = IsSprinting;
 
@@ -2475,7 +2420,7 @@ namespace DOL.GS
             }
 
             RegenerationDiagnostics.ReportEndurance(this, regen,
-                ClassicRestRegeneration.BaseEndurancePerTick(IsSitting, InCombat, IsMoving));
+                ClassicRestRegeneration.BaseEndurancePerTick(InCombat, IsMoving));
 
             if (regen != 0)
                 ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);
@@ -8878,10 +8823,10 @@ namespace DOL.GS
             IsSitting = sit;
             UpdatePlayerStatus();
 
-            // Owner 2026-12-02: the first sitting tick is immediate, so a seated
-            // character out of combat refills within the 30-second window.
-            if (sit && !InCombat && Health < MaxHealth)
-                RestartHealthRegeneration();
+            // Owner 2026-12-03: resting uses the same 3-second first tick for
+            // health, power and endurance. Restart all three timers so a standing
+            // interval cannot make the first seated tick arrive early.
+            RestartRegenerationTimers();
         }
 
         protected override bool CanSetGroundTarget()
