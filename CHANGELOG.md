@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Seated autonomous bots use the three-second recovery tick** (owner 2026-12-03)
+- A bot drawn seated by the autonomous recovery window (idle, out of combat, with a health/mana/endurance deficit) still regenerated on the native six-second timer because the fast rule was tied only to the explicit recovery lock. The fast rule now follows the same `IsEnhancedResting` state as the seated visual, and the brain re-arms the three timers at 3 seconds when that window opens. Standing, moving, casting, combat, real players and ordinary NPCs are unchanged. This fixes the slow recovery seen in group `hibernia-dfbc54-097` (Caoese: health 88% to 89% in nine seconds while seated). Tests in `UT_BotSpellPower`.
+
 **Necromancer servants count only a real fight** (owner 2026-12-03)
 - A servant that kept a living target — often itself after a self-buff — made `BotBrain.HasAggro` true while the bot was idle, so the autonomous controller returned before movement, recovery and group follow. The servant now counts only when it is in combat, attacking, or targeting a living hostile in its own region; self, owner, friendly and other-region targets are not a fight. This unblocks the Necromancer Edoward and the Albion group `albion-dfbc54-074`. The pure rule and its cases are in `UT_BotPetState`.
 

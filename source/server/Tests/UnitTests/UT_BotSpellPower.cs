@@ -286,6 +286,53 @@ namespace DOL.UnitTests
             finally { foreach (var timer in timers) timer.Stop(); }
         }
 
+        [Test]
+        public void SeatedAutonomousRecoveryUsesTheThreeSecondRestTickWithoutTheLock()
+        {
+            var bot = NewRestBot(typeof(ClassSpiritmaster));
+            Field(typeof(GameBot), bot, "<IsAutonomousWorldBot>k__BackingField", true);
+
+            Assert.That(bot.IsRecoveryResting, Is.False);
+            Assert.That(bot.IsEnhancedResting, Is.True, "the autonomous window draws the bot seated");
+            Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
+            Assert.That(bot.Mana, Is.EqualTo(20 + ClassicRestRegeneration.RestTickAmount(100)),
+                "a seated autonomous bot must receive the same 7.5% tick as an explicit rest");
+        }
+
+        [Test]
+        public void MovingAutonomousBotKeepsTheStandingTick()
+        {
+            var bot = NewRestBot(typeof(ClassSpiritmaster));
+            Field(typeof(GameBot), bot, "<IsAutonomousWorldBot>k__BackingField", true);
+            bot.Moving = true;
+
+            Assert.That(bot.PowerTick(), Is.EqualTo(ClassicRestRegeneration.HealthAndPowerInterval(false, false)));
+            Assert.That(bot.Mana, Is.EqualTo(20 + 3));
+        }
+
+        [Test]
+        public void EnhancedRestArmsTheThreeSecondTimersWithoutTheLock()
+        {
+            var bot = NewRestBot(typeof(ClassSpiritmaster));
+            Field(typeof(GameBot), bot, "<IsAutonomousWorldBot>k__BackingField", true);
+            bot.Health = 30; bot.Mana = 20; bot.Endurance = 20;
+            var timers = new[] { new ECSGameTimer(bot, _ => 0), new ECSGameTimer(bot, _ => 0), new ECSGameTimer(bot, _ => 0) };
+            string[] names = { "m_healthRegenerationTimer", "m_powerRegenerationTimer", "m_enduRegenerationTimer" };
+            try
+            {
+                for (int i = 0; i < timers.Length; i++) { Field(typeof(GameLiving), bot, names[i], timers[i]); timers[i].Start(14000); }
+                Assert.That(bot.IsRecoveryResting, Is.False);
+                Assert.That(bot.IsEnhancedResting, Is.True);
+                typeof(GameBot).GetMethod("EnsureRestRegenerationTimers", Hidden).Invoke(bot, null);
+                foreach (var timer in timers)
+                {
+                    Assert.That(timer.TimeUntilElapsed, Is.GreaterThan(2000));
+                    Assert.That(timer.TimeUntilElapsed, Is.LessThanOrEqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
+                }
+            }
+            finally { foreach (var timer in timers) timer.Stop(); }
+        }
+
         [SetUp] public void Setup()
         {
             _previous = GameServer.Instance;

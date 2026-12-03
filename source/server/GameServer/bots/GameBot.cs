@@ -297,10 +297,15 @@ namespace DOL.GS
 
         #region Player-accurate regeneration
 
+        /// <summary>Owner 2026-12-03: the fast 7.5%/3 s tick follows the same state that
+        /// draws the bot seated, not only the explicit recovery lock. A bot idle in the
+        /// autonomous recovery window used to be shown seated while it kept the native
+        /// six-second regeneration; the visual and the timer must agree.</summary>
         protected override bool IsRestingForRegeneration =>
-            IsRecoveryResting && !IsMoving && !InCombat && TargetObject == null &&
+            !InCombat && !IsMoving && TargetObject == null &&
             !IsOnHorse && StableRouteMountForClient == null && !IsUnderwater &&
-            (Flags & GameNPC.eFlags.FLYING) == 0 && !BotRestRecovery.BlocksRest(this);
+            (Flags & GameNPC.eFlags.FLYING) == 0 &&
+            IsEnhancedResting && !BotRestRecovery.BlocksRest(this);
 
         protected override bool UsesPlayerRestIntervals => true;
 
@@ -309,6 +314,27 @@ namespace DOL.GS
         public bool IsEnhancedResting =>
             (IsRecoveryResting && !IsMoving && !BotRestRecovery.BlocksRest(this)) ||
             BotRestRecovery.ShouldAutonomousPlayerBotRecover(this, GameLoop.GameLoopTime);
+
+        /// <summary>Owner 2026-12-03: when the seated recovery window opens, move the
+        /// three regeneration timers onto the resting interval at once. Without this the
+        /// first tick could still wait for an old standing/combat interval.</summary>
+        internal void EnsureRestRegenerationTimers()
+        {
+            if (!IsRestingForRegeneration || ObjectState is not eObjectState.Active)
+                return;
+
+            Arm(m_healthRegenerationTimer, Health < MaxHealth, GetHealthRegenerationInterval());
+            Arm(m_powerRegenerationTimer, Mana < MaxMana, GetPowerRegenerationInterval());
+            Arm(m_enduRegenerationTimer, Endurance < MaxEndurance, GetEnduranceRegenerationInterval());
+
+            static void Arm(ECSGameTimer timer, bool needed, int interval)
+            {
+                if (timer == null || !needed || interval <= 0)
+                    return;
+                if (!timer.IsAlive || timer.Interval != interval || timer.TimeUntilElapsed > interval)
+                    timer.Start(interval);
+            }
+        }
 
         /// <summary>Owner 2026-12-02: resting bots are drawn seated only by the patched
         /// client. ObjectUpdate (0xA1) carries the state in bit 0x80 of the health byte:
