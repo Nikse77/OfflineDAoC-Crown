@@ -18,9 +18,11 @@ namespace DOL.GS.PacketHandler.Client.v168
 
             GameObject targeObject = region.GetObject(targetId);
 
-            if (targeObject == null || !player.IsWithinRadius(targeObject, WorldMgr.VISIBILITY_DISTANCE))
+            // Beyond the client radius the object is gone. Between the gameplay
+            // and client radius it stays visible but cannot be used.
+            if (targeObject == null || !player.IsWithinRadius(targeObject, WorldMgr.ClientVisibilityDistance))
                 player.Out.SendObjectDelete(targetId);
-            else
+            else if (player.IsWithinRadius(targeObject, WorldMgr.VISIBILITY_DISTANCE))
                 targeObject.Interact(player);
 
             return;

@@ -22,7 +22,9 @@ namespace DOL.GS.PacketHandler.Client.v168
         {
             GameObject target = actionSource.CurrentRegion.GetObject(newTargetId);
 
-            if (newTargetId > 0 && !actionSource.IsWithinRadius(target, WorldMgr.VISIBILITY_DISTANCE))
+            // The target stays valid up to the client-visible radius. Attacks,
+            // spells and abilities still enforce their own gameplay ranges.
+            if (newTargetId > 0 && !actionSource.IsWithinRadius(target, WorldMgr.ClientVisibilityDistance))
             {
                 actionSource.Out.SendObjectDelete(newTargetId);
                 target = null;
