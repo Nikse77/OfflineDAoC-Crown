@@ -139,7 +139,7 @@ namespace DOL.UnitTests
         [TestCase(typeof(ClassEldritch))] [TestCase(typeof(ClassAnimist))]
         [TestCase(typeof(ClassSorcerer))] [TestCase(typeof(ClassTheurgist))]
         [TestCase(typeof(ClassMentalist))] [TestCase(typeof(ClassNecromancer))]
-        public void BotLowPowerDoesNotHalveRegen_AndFastRestUsesSameRateAcrossRealms(Type type)
+        public void BotLowPowerDoesNotHalveRegen_AndRestUsesSameRateAcrossRealms(Type type)
         {
             bool previousPenalty = GS.ServerProperties.Properties.MANA_REGEN_AMOUNT_HALVED_BELOW_50_PERCENT;
             double previousModifier = GS.ServerProperties.Properties.MANA_REGEN_AMOUNT_MODIFIER;
@@ -189,7 +189,7 @@ namespace DOL.UnitTests
         }
 
         [TestCase("moving")] [TestCase("attack")] [TestCase("cast")] [TestCase("aggro")] [TestCase("pet")]
-        public void CombatMovementAndPetCombatCannotReceiveFastRestTicks(string blocker)
+        public void CombatMovementAndPetCombatCannotReceiveRestTicks(string blocker)
         {
             var bot = NewRestBot(typeof(ClassSpiritmaster)); SetRecovery(bot, true);
             if (blocker == "moving") bot.Moving = true;
@@ -203,7 +203,7 @@ namespace DOL.UnitTests
             }
             Assert.That(bot.IsEnhancedResting, Is.False);
             bot.PowerTick();
-            Assert.That(bot.Mana, Is.LessThan(30), "No 10% boost while active combat or movement owns the bot.");
+            Assert.That(bot.Mana, Is.LessThan(30), "No fixed resting tick while active combat or movement owns the bot.");
         }
 
         [Test]
@@ -278,7 +278,10 @@ namespace DOL.UnitTests
                 for (int i = 0; i < timers.Length; i++) { Field(typeof(GameLiving), bot, names[i], timers[i]); timers[i].Start(14000); }
                 bot.RestartRegenerationTimers();
                 foreach (var timer in timers)
+                {
+                    Assert.That(timer.TimeUntilElapsed, Is.GreaterThan(2000));
                     Assert.That(timer.TimeUntilElapsed, Is.LessThanOrEqualTo(ClassicRestRegeneration.RestTickIntervalMilliseconds));
+                }
             }
             finally { foreach (var timer in timers) timer.Stop(); }
         }
