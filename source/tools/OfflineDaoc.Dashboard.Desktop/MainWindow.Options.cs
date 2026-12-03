@@ -17,7 +17,7 @@ public partial class MainWindow
 
     private bool _loadingOptions;
     private bool _savingOptions;
-    private int _appliedLoginMinimum = 1, _appliedLoginMaximum, _appliedStartupRamp = 15;
+    private int _appliedLoginMinimum = 1, _appliedLoginMaximum, _appliedStartupRamp = 15, _appliedClientVisibilityDistance = 6000;
 
     private void SetUpOptions()
     {
@@ -43,6 +43,7 @@ public partial class MainWindow
         CommitOnLeave(LoginMinimumLevel, 1, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(StartupRampMinutes, 0, 60, async () => await SaveStartupRampAsync());
+        CommitOnLeave(ClientVisibilityDistance, 6000, 24000, async () => await SaveClientVisibilityDistanceAsync());
         CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
         CommitRegenOnLeave(EnduranceRegenModifier, "endurance_regen_amount_modifier");
     }
@@ -116,7 +117,9 @@ public partial class MainWindow
             value = Math.Clamp(value, minimum, maximum);
             box.Text = value.ToString();
             int applied = ReferenceEquals(box, LoginMinimumLevel) ? _appliedLoginMinimum
-                : ReferenceEquals(box, LoginMaximumLevel) ? _appliedLoginMaximum : _appliedStartupRamp;
+                : ReferenceEquals(box, LoginMaximumLevel) ? _appliedLoginMaximum
+                : ReferenceEquals(box, ClientVisibilityDistance) ? _appliedClientVisibilityDistance
+                : _appliedStartupRamp;
             if (value == applied) return;
             await save();
         }
@@ -146,12 +149,15 @@ public partial class MainWindow
             _appliedLoginMinimum = Math.Clamp(snapshot.LoginMinimumLevel, 1, 50);
             _appliedLoginMaximum = Math.Clamp(snapshot.LoginMaximumLevel, 0, 50);
             _appliedStartupRamp = Math.Clamp(snapshot.StartupRampMinutes, 0, 60);
+            _appliedClientVisibilityDistance = Math.Clamp(snapshot.ClientVisibilityDistance, 6000, 24000);
             LoginMinimumLevel.Text = _appliedLoginMinimum.ToString();
             LoginMaximumLevel.Text = _appliedLoginMaximum.ToString();
             StartupRampMinutes.Text = _appliedStartupRamp.ToString();
+            ClientVisibilityDistance.Text = _appliedClientVisibilityDistance.ToString();
             LoginMinimumLevel.IsEnabled = editable;
             LoginMaximumLevel.IsEnabled = editable;
             StartupRampMinutes.IsEnabled = editable;
+            ClientVisibilityDistance.IsEnabled = editable;
             PopulationState.Text = snapshot.PopulationEnabled ? "ON" : "OFF";
             MakeMeGm.IsChecked = snapshot.MakeMeGm;
             MakeMeGm.IsEnabled = editable;
@@ -404,6 +410,34 @@ public partial class MainWindow
                 : $"APPLIED: the bots log in over {minutes} minutes (fewer bots, less time). It will be used on the next server startup.";
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the startup ramp"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private async Task SaveClientVisibilityDistanceAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        int distance = Number(ClientVisibilityDistance, 6000, 24000);
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the client visibility distance.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        ClientVisibilityDistance.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = $"APPLYING CLIENT VISIBILITY {distance}...";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistClientVisibilityDistance(distance));
+            OptionsStatus.Text = $"APPLIED: objects and players are sent to clients within {distance} units. It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the client visibility distance"); }
         finally
         {
             _savingOptions = false;

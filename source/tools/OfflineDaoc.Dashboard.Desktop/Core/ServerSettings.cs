@@ -253,6 +253,29 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Server property client_visibility_distance (default 6000): the radius where objects are sent to clients, 6000 to 24000. Read at startup.</summary>
+    public void PersistClientVisibilityDistance(int distance)
+    {
+        if (distance is < 6000 or > 24000)
+            throw new InvalidOperationException("The client visibility distance must be 6000 to 24000.");
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('world', 'client_visibility_distance', @description, '6000', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description",
+            "Distance within which objects are sent to clients. Gameplay ranges keep using WorldMgr.VISIBILITY_DISTANCE (6000).");
+        command.Parameters.AddWithValue("@value", distance.ToString(CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     public void PersistGm(bool enabled)
     {
         string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;

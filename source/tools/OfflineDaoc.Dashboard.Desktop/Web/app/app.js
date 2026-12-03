@@ -469,7 +469,8 @@ async function renderOptions() {
     ['RvR and battleground announcements', yes(o.rvrAnnouncements)], ['PvE announcements', yes(o.pveAnnouncements)],
     ['Bot login level range', `${o.loginMinimumLevel} to ${o.loginMaximumLevel === 0 ? 'no upper limit' : o.loginMaximumLevel}`],
     ['Bot startup ramp', `${o.startupRampMinutes} min`], ['Autonomous bots', o.populationEnabled ? 'Enabled' : 'Disabled'],
-    ['Auto face (spells and arrows)', yes(o.autoFace)], ['Fairplay Mode', yes(o.fairplayMode)],
+    ['Auto face (spells and arrows)', yes(o.autoFace)],
+    ['Client visibility distance', `${o.clientVisibilityDistance} units`], ['Fairplay Mode', yes(o.fairplayMode)],
     ['Allied bots on the map', yes(o.sendAlliedBots)], ['Enemy bots on the map', yes(o.sendEnemyBots)],
     ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
   ];

@@ -242,7 +242,7 @@ paths:
   /options:
     get:
       tags: [Settings]
-      summary: Options (XP, GM, announcements, login range, ramp, regeneration, auto face)
+      summary: Options (XP, GM, announcements, login range, ramp, client visibility, regeneration, auto face)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
@@ -890,6 +890,7 @@ components:
         startupRampMinutes: { type: integer }
         populationEnabled: { type: boolean }
         autoFace: { type: boolean }
+        clientVisibilityDistance: { type: integer, minimum: 6000, maximum: 24000, description: "Optional when saving; omitted leaves the saved value unchanged." }
         manaRegenModifier: { type: number }
         enduranceRegenModifier: { type: number }
     GoalWeights:

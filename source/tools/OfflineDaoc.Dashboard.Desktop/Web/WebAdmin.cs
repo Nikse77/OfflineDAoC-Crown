@@ -101,6 +101,7 @@ internal static class WebAdmin
         if (o.LoginMaximumLevel is < 0 or > 50) return "The login maximum level must be 0 to 50 (0 is no limit).";
         if (o.LoginMaximumLevel != 0 && o.LoginMaximumLevel < o.LoginMinimumLevel) return "The login maximum level cannot be below the minimum.";
         if (o.StartupRampMinutes is < 0 or > 60) return "The startup ramp must be 0 to 60 minutes.";
+        if (o.ClientVisibilityDistance is < 6000 or > 24000) return "The client visibility distance must be 6000 to 24000.";
         if (!(o.ManaRegenModifier is >= 0.1 and <= 50)) return "The mana regeneration multiplier must be 0.1 to 50.";
         if (!(o.EnduranceRegenModifier is >= 0.1 and <= 50)) return "The endurance regeneration multiplier must be 0.1 to 50.";
         return null;

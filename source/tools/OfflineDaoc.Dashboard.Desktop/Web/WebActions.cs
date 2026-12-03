@@ -356,6 +356,8 @@ internal sealed class WebActions
                 _settings.PersistMapBots(o.SendAlliedBots, o.SendEnemyBots);
                 _settings.PersistLoginRange(o.LoginMinimumLevel, o.LoginMaximumLevel);
                 _settings.PersistStartupRamp(o.StartupRampMinutes);
+                if (o.ClientVisibilityDistance is int clientVisibilityDistance)
+                    _settings.PersistClientVisibilityDistance(clientVisibilityDistance);
                 _settings.PersistRegenModifier("mana_regen_amount_modifier", o.ManaRegenModifier);
                 _settings.PersistRegenModifier("endurance_regen_amount_modifier", o.EnduranceRegenModifier);
             });
