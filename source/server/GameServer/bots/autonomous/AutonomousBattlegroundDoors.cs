@@ -632,7 +632,7 @@ public static class AutonomousBattlegroundDoors
             if (nearest == null)
             {
                 bool openMapDoor = !_frontier &&
-                    DoorMgr.IsOpenMapDoorAt(_mover.CurrentRegionID, node, _doorMatchRadius);
+                    DoorMgr.NearestMapDoorIsOpen(_mover.CurrentRegionID, node, _doorMatchRadius);
                 return IsPassableDoorNode(_frontier, _keep, node, keepDoorAtNode: false,
                     keepDoorPassable: false, openMapDoorAtNode: openMapDoor);
             }

@@ -199,24 +199,28 @@ namespace DOL.GS
 
 		/// <summary>Owner 2026-12-04: Cathal Valley has open mile gates that are ordinary
 		/// GameDoor rows, not GameKeepDoor rows. A battleground path node at such a gate must
-		/// pass when the gate is really open; a closed or non-keep map door stays closed.</summary>
-		public static bool IsOpenMapDoorAt(ushort regionId, Vector3 point, int radius)
+		/// pass when the nearest map door there is really open; a closed map door stays closed.</summary>
+		public static bool NearestMapDoorIsOpen(ushort regionId, Vector3 point, int radius)
 		{
 			float radiusSquared = radius * radius;
+			float best = radiusSquared;
+			GameDoorBase nearest = null;
 			lock (Lock)
 			{
 				foreach (GameDoorBase door in m_doors.Values)
 				{
-					if (door is GameKeepDoor || door.CurrentRegionID != regionId ||
-					    door.State != eDoorState.Open)
+					if (door is GameKeepDoor || door.CurrentRegionID != regionId)
 						continue;
 					float dx = door.X - point.X;
 					float dy = door.Y - point.Y;
-					if (dx * dx + dy * dy <= radiusSquared)
-						return true;
+					float distance = dx * dx + dy * dy;
+					if (distance > best)
+						continue;
+					best = distance;
+					nearest = door;
 				}
 			}
-			return false;
+			return nearest != null && nearest.State == eDoorState.Open;
 		}
 	}
 }
