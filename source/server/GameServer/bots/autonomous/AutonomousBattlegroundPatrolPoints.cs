@@ -243,7 +243,20 @@ public static class AutonomousBattlegroundPatrolPoints
         return result;
     }
 
-    private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to) =>
-        AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to) &&
-        AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, to, from);
+    private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to)
+    {
+        // Strict direct paths, and avoid closed doors: the runtime battleground door wrapper
+        // rejects a point that only a closed gate made "reachable" during the build.
+        Span<WrappedPathfindingNode> nodes = stackalloc WrappedPathfindingNode[512];
+        return HasPath(nav, zone, from, to, nodes) && HasPath(nav, zone, to, from, nodes);
+    }
+
+    private static bool HasPath(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to,
+        Span<WrappedPathfindingNode> nodes)
+    {
+        PathfindingResult result = nav.GetPathStraight(zone, from, to, nav.BlockingDoorAvoidanceFilters, nodes);
+        return result.Status == PathfindingStatus.PathFound && result.NodeCount > 0 &&
+            result.NodeCount <= nodes.Length &&
+            Vector3.DistanceSquared(nodes[result.NodeCount - 1].Position, to) <= 96 * 96;
+    }
 }
