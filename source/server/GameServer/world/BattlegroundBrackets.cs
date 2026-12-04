@@ -4,7 +4,7 @@ using DOL.Database;
 namespace DOL.GS
 {
     /// <summary>
-    /// The four classic battlegrounds and their level brackets (patch 1.60 values; the Battleground table
+    /// The five classic battlegrounds and their level brackets (patch 1.60 values; the Battleground table
     /// wins where it has a row). Level is the only entry/exit limit (owner 2026-10-07); realm point earning
     /// stops at the battleground's total cap (owner 2026-12-01): RR3L0 up to Murdaigean, RR4L0 up to level 49
     /// (<see cref="BattlegroundRealmPointCap"/>).
@@ -19,6 +19,7 @@ namespace DOL.GS
             new("Thidranki", "Thidranki Faste", 252, 20, 24),
             new("Murdaigean", "Dun Murdaigean", 251, 25, 29),
             new("Caledonia", "Caer Caledon", 250, 30, 35),
+            new("Cathal Valley", "Dun Orseo", 165, 45, 49),
         };
 
         public static int Count => Period.Length;
@@ -26,7 +27,8 @@ namespace DOL.GS
         public static int LowestLevel => Period[0].MinLevel;
         public static int HighestLevel => Period[^1].MaxLevel;
 
-        public static bool IsBattlegroundRegion(ushort regionId) => regionId is >= 250 and <= 253;
+        public static bool IsBattlegroundRegion(ushort regionId) =>
+            regionId == 165 || (regionId is >= 250 and <= 253);
 
         private static Bracket[] _live;
 
@@ -77,8 +79,12 @@ namespace DOL.GS
             return bracket == null || living != null && Allows(bracket, living.Level);
         }
 
-        /// <summary>Each realm's portal-keep arrival point; identical in all four battleground regions.</summary>
-        public static GameLocation Entry(Bracket bracket, eRealm realm) => realm switch
+        /// <summary>Each realm's portal-keep arrival point. The four shared-layout battlegrounds use the
+        /// same points; Cathal Valley has its own portal keeps and uses the points measured for it.</summary>
+        public static GameLocation Entry(Bracket bracket, eRealm realm) =>
+            bracket.RegionId == 165 ? CathalEntry(realm) : ClassicEntry(bracket, realm);
+
+        private static GameLocation ClassicEntry(Bracket bracket, eRealm realm) => realm switch
         {
             eRealm.Albion => new GameLocation(bracket.Name + " Alb", bracket.RegionId, 38113, 53507, 4160, 3268),
             eRealm.Midgard => new GameLocation(bracket.Name + " Mid", bracket.RegionId, 53568, 23643, 4530, 3268),
@@ -87,16 +93,40 @@ namespace DOL.GS
         };
 
         /// <summary>
-        /// Where a bot lands: open ground 800 outside its portal keep's gate (identical in all four battlegrounds).
+        /// Where a bot lands: open ground outside its portal keep's gate. The four shared-layout battlegrounds
+        /// use the original field points; Cathal Valley uses a point 1,500 units from its portal keep toward
+        /// Dun Orseo, outside the gate and on the field mesh that reaches the central keep.
         /// Run 19-20: the players' arrival point is up inside the portal keep, behind its keep door (players click
         /// through it); bots could not path out (NoPathFound), were sent home as stuck and teleported straight back,
         /// so no bot ever reached a battleground's central keep. These spots are on the field mesh that reaches it.
         /// </summary>
-        public static GameLocation BotArrival(Bracket bracket, eRealm realm) => realm switch
+        public static GameLocation BotArrival(Bracket bracket, eRealm realm) =>
+            bracket.RegionId == 165 ? CathalBotArrival(realm) : ClassicBotArrival(bracket, realm);
+
+        private static GameLocation ClassicBotArrival(Bracket bracket, eRealm realm) => realm switch
         {
             eRealm.Albion => new GameLocation(bracket.Name + " Alb field", bracket.RegionId, 36428, 51260, 3952, 1883),
             eRealm.Midgard => new GameLocation(bracket.Name + " Mid field", bracket.RegionId, 53150, 26093, 4263, 668),
             eRealm.Hibernia => new GameLocation(bracket.Name + " Hib field", bracket.RegionId, 19714, 19085, 4094, 3699),
+            _ => null,
+        };
+
+        /// <summary>Cathal Valley player arrival: the three portal-keep centres. Verify the floor in game.</summary>
+        private static GameLocation CathalEntry(eRealm realm) => realm switch
+        {
+            eRealm.Albion => new GameLocation("Cathal Valley Alb", 165, 583575, 584548, 4896, 1988),
+            eRealm.Midgard => new GameLocation("Cathal Valley Mid", 165, 574386, 538221, 4832, 571),
+            eRealm.Hibernia => new GameLocation("Cathal Valley Hib", 165, 536186, 584836, 5800, 1791),
+            _ => null,
+        };
+
+        /// <summary>Cathal Valley bot arrival: 1,500 units from each portal keep toward Dun Orseo, outside
+        /// the gate. The exact spot is checked with the installed navmesh before release.</summary>
+        private static GameLocation CathalBotArrival(eRealm realm) => realm switch
+        {
+            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 583703, 583053, 4896, 1988),
+            eRealm.Midgard => new GameLocation("Cathal Valley Mid field", 165, 575158, 539507, 4832, 571),
+            eRealm.Hibernia => new GameLocation("Cathal Valley Hib field", 165, 537499, 584111, 5800, 1791),
             _ => null,
         };
 

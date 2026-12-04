@@ -9,7 +9,7 @@ using DOL.Logging;
 namespace DOL.GS;
 
 /// <summary>
-/// A realm's battleground assault goes in as one wave. Run 5 (2026-10-14): in all four battlegrounds about half of the
+/// A realm's battleground assault goes in as one wave. Run 5 (2026-10-14): in all five battlegrounds about half of the
 /// bots fought the other realms in the open field (median 3,700-5,600 units from the central keep) and at most a
 /// handful of any realm stood at the keep, so the gates were broken and rebuilt for hours and no lord was ever
 /// touched. Now the realm's bots gather at a staging point on their side of the keep and assault together once most

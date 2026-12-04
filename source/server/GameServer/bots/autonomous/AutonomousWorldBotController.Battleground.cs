@@ -163,7 +163,7 @@ namespace DOL.GS
                     SetBattlegroundStatus(bot, bracket, $"Marching on {central.Name}", $"{Holder(central)} holds the central keep");
                     return true;
                 }
-                // At the keep the assault goes for the lord. Run 17 (2026-10-17): in all four battlegrounds the gates fell and
+                // At the keep the assault goes for the lord. Run 17 (2026-10-17): in all five battlegrounds the gates fell and
                 // guards died for four hours while every lord stayed at 100% with no bot beside him; the assault walked to the
                 // keep's centre and only took targets in reach there, and the lord stands upstairs. A closed gate on the way
                 // is battered above (FindReachableEnemyDoor) as soon as the bot stands at it.

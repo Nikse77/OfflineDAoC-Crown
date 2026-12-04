@@ -17,6 +17,7 @@ public class UT_AutonomousBattlegroundDoors
     [TestCase(251, true)]
     [TestCase(252, true)]
     [TestCase(253, true)]
+    [TestCase(165, true)]
     [TestCase(1, false)]
     [TestCase(100, false)]
     [TestCase(200, false)]
@@ -30,6 +31,7 @@ public class UT_AutonomousBattlegroundDoors
     [TestCase("rvr-keep-104", 1, true)]
     [TestCase("rvr-keep-104", 100, true)]
     [TestCase("rvr-keep-104", 250, false)]
+    [TestCase("rvr-keep-104", 165, false)]
     [TestCase("rvr-keep-patrol", 1, false)]
     [TestCase("rvr-keep-", 1, false)]
     [TestCase("rvr-camp-patrol-200-210-10", 200, false)]
@@ -112,6 +114,15 @@ public class UT_AutonomousBattlegroundDoors
         Vector3 node = new(1_000 + distance, 2_000, 0);
         Assert.That(AutonomousBattlegroundDoors.IsPassableDoorNode(frontier, keep, node,
             keepDoorAtNode, keepDoorPassable), Is.EqualTo(expected));
+    }
+
+    [TestCase(true, TestName = "Battleground open map door passes")]
+    [TestCase(false, TestName = "Battleground closed map door stays closed")]
+    public void ABattlegroundMapDoorIsPassableOnlyWhenOpen(bool openMapDoor)
+    {
+        Assert.That(AutonomousBattlegroundDoors.IsPassableDoorNode(false, null, Vector3.Zero,
+            keepDoorAtNode: false, keepDoorPassable: false, openMapDoorAtNode: openMapDoor),
+            Is.EqualTo(openMapDoor));
     }
 
     [TestCase(true, false, true, TestName = "Standing closed door blocks sight")]

@@ -8,17 +8,40 @@ using OfflineDaoc.Configuration;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// Battlegrounds as the fourth bot goal (owner, 2026-10-07): brackets by level only, 0% by default,
-    /// never for level 50, and battleground slots only for bots whose level has a bracket.
+    /// Battlegrounds as the fourth bot goal (owner, 2026-10-07): brackets by level only, a fixed count
+    /// per realm and band, never for level 50, and slots only for levels with a bracket. Cathal Valley
+    /// adds the 45-49 bracket.
     /// </summary>
     [TestFixture, NonParallelizable]
     public class UT_BattlegroundGoalsOct7
     {
         [TestCase(14, null)] [TestCase(15, "Abermenai")] [TestCase(19, "Abermenai")]
         [TestCase(20, "Thidranki")] [TestCase(24, "Thidranki")] [TestCase(25, "Murdaigean")] [TestCase(29, "Murdaigean")]
-        [TestCase(30, "Caledonia")] [TestCase(35, "Caledonia")] [TestCase(36, null)] [TestCase(50, null)]
+        [TestCase(30, "Caledonia")] [TestCase(35, "Caledonia")] [TestCase(36, null)] [TestCase(44, null)]
+        [TestCase(45, "Cathal Valley")] [TestCase(49, "Cathal Valley")] [TestCase(50, null)]
         public void BracketsAreByLevelOnly(int level, string expected) =>
             Assert.That(BattlegroundBrackets.ForLevel(level)?.Name, Is.EqualTo(expected));
+
+        [Test]
+        public void CathalValleyHasItsOwnArrivalAndFieldPoints()
+        {
+            BattlegroundBrackets.Bracket cathal = BattlegroundBrackets.ForLevel(45);
+            Assert.That(cathal, Is.Not.Null);
+            Assert.That(BattlegroundBrackets.Count, Is.EqualTo(5));
+            Assert.That(cathal.RegionId, Is.EqualTo(165));
+            Assert.That(cathal.CentralKeep, Is.EqualTo("Dun Orseo"));
+            GameLocation entry = BattlegroundBrackets.Entry(cathal, eRealm.Albion);
+            GameLocation field = BattlegroundBrackets.BotArrival(cathal, eRealm.Albion);
+            Assert.Multiple(() =>
+            {
+                Assert.That(entry.RegionID, Is.EqualTo(165));
+                Assert.That(entry.X, Is.EqualTo(583575));
+                Assert.That(entry.Y, Is.EqualTo(584548));
+                Assert.That(field.RegionID, Is.EqualTo(165));
+                Assert.That(field.X, Is.EqualTo(583703));
+                Assert.That(field.Y, Is.EqualTo(583053));
+            });
+        }
 
         [Test]
         public void DefaultsSetTheFixedBattlegroundCount()
@@ -31,7 +54,7 @@ namespace DOL.UnitTests
                 Assert.That(defaults.Levels20To24.Battlegrounds, Is.EqualTo(32));
                 Assert.That(defaults.Levels25To29.Battlegrounds, Is.EqualTo(32));
                 Assert.That(defaults.Levels30To35.Battlegrounds, Is.EqualTo(32));
-                Assert.That(defaults.Levels36To49.Battlegrounds, Is.EqualTo(0));
+                Assert.That(defaults.Levels36To49.Battlegrounds, Is.EqualTo(8));
                 Assert.That(defaults.Level50.Battlegrounds, Is.EqualTo(0));
                 Assert.That(defaults.Levels15To19.SoloPve, Is.EqualTo(10));
                 Assert.That(defaults.Levels15To19.GroupPve, Is.EqualTo(90));
@@ -74,8 +97,8 @@ namespace DOL.UnitTests
                 BotGoalSettings loaded = BotGoalSettings.Load(path);
                 Assert.Multiple(() =>
                 {
-                    // The 15–35 bands take the v3 fixed 32 / 10 / 90; the old PvE odds of 1–14 and 36–49
-                    // are preserved normalized because those bands have no battleground.
+                    // The 15-35 bands take the v3 fixed 32 / 10 / 90; the old PvE odds of 1-14 and
+                    // 36-49 are preserved normalized because the legacy rows have no BG count.
                     Assert.That(loaded.Levels15To19, Is.EqualTo(new BotGoalWeights(10, 90, 0, 32)));
                     Assert.That(loaded.Levels1To14, Is.EqualTo(new BotGoalWeights(67, 33, 0, 0)));
                     Assert.That(loaded.Levels36To49, Is.EqualTo(new BotGoalWeights(14, 86, 0, 0)));
@@ -98,6 +121,7 @@ namespace DOL.UnitTests
                     Levels20To24 = new(10, 90, 0, 32),
                     Levels25To29 = new(10, 90, 0, 12),
                     Levels30To35 = new(10, 90, 0, 40),
+                    Levels36To49 = new(10, 90, 0, 8),
                 }).Save(path, () => true);
                 AutonomousBotGoalPolicy.Initialize(directory);
                 Assert.Multiple(() =>
@@ -105,6 +129,7 @@ namespace DOL.UnitTests
                     Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 20).Battlegrounds, Is.EqualTo(32));
                     Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 25).Battlegrounds, Is.EqualTo(12));
                     Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 30).Battlegrounds, Is.EqualTo(40));
+                    Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(100, 36).Battlegrounds, Is.EqualTo(8));
                     Assert.That(AutonomousObjectiveAssignments.TargetForPopulation(20, 30).Battlegrounds, Is.EqualTo(20));
                 });
             }

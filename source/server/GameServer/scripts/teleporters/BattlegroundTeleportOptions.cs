@@ -10,7 +10,7 @@ namespace DOL.GS.Scripts
     /// </summary>
     public static class BattlegroundTeleportOptions
     {
-        public const string MenuLine = "\n\nThe [Battlegrounds] are open to fighters of levels 15 to 35.";
+        public const string MenuLine = "\n\nThe [Battlegrounds] are open to fighters of levels 15 to 49.";
 
         /// <summary>
         /// True when <paramref name="text"/> was a battleground choice. <paramref name="destination"/> is set
@@ -26,7 +26,7 @@ namespace DOL.GS.Scripts
                 text.Equals("battleground", StringComparison.OrdinalIgnoreCase))
             {
                 BattlegroundBrackets.Bracket own = BattlegroundBrackets.ForLevel(player.Level);
-                var reply = new StringBuilder("The battlegrounds are small frontiers where young fighters of all three realms meet:\n");
+                var reply = new StringBuilder("The battlegrounds are small frontiers where fighters of all three realms meet:\n");
                 for (int index = 0; index < BattlegroundBrackets.Count; index++)
                 {
                     BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.Get(index);

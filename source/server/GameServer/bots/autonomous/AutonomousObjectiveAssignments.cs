@@ -17,7 +17,7 @@ public enum eAutonomousObjectiveKind
     SoloPve,
     GroupPve,
     RvR,
-    // Roam and siege inside the battleground of the bot's level bracket (levels 15-35).
+    // Roam and siege inside the battleground of the bot's level bracket (levels 15-49).
     Battleground,
 }
 
@@ -191,7 +191,7 @@ public static class AutonomousObjectiveAssignments
     }
 
     /// <summary>
-    /// Battleground slots can only go to bots whose level fits a bracket (levels 15-35);
+    /// Battleground slots can only go to bots whose level fits a bracket (levels 15-49);
     /// the share the rest of the band can't use is handed back to solo/group PvE in their ratio.
     /// </summary>
     public static Allocation LimitBattlegrounds(Allocation target, int eligible)

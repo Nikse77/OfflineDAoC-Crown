@@ -42,7 +42,7 @@ public static class AutonomousBotGoalPolicy
         return kind == eAutonomousObjectiveKind.GroupPve && !GroupsAllowed(level) ? eAutonomousObjectiveKind.SoloPve : kind;
     }
 
-    // A battleground goal also needs a bracket for the level (15-35); level is the only battleground limit.
+    // A battleground goal also needs a bracket for the level (15-49); level is the only battleground limit.
     public static bool Allows(int level, eAutonomousObjectiveKind kind) =>
         Settings.ForLevel(level).Allows((int)kind) &&
         (kind != eAutonomousObjectiveKind.GroupPve || GroupsAllowed(level)) &&

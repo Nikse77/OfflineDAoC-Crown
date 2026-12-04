@@ -6,7 +6,7 @@ namespace DOL.GS.Tests;
 [TestFixture]
 public sealed class UT_BattlegroundKeepLevels
 {
-    // Brackets: Abermenai 15-19, Thidranki 20-24, Murdaigean 25-29, Caledonia 30-35.
+    // Brackets: Abermenai 15-19, Thidranki 20-24, Murdaigean 25-29, Caledonia 30-35, Cathal 45-49.
     [TestCase(19, false, 21)]
     [TestCase(19, true, 24)]
     [TestCase(24, false, 26)]
@@ -15,6 +15,8 @@ public sealed class UT_BattlegroundKeepLevels
     [TestCase(29, true, 34)]
     [TestCase(35, false, 37)]
     [TestCase(35, true, 40)]
+    [TestCase(49, false, 51)]
+    [TestCase(49, true, 54)]
     public void GuardsAndLordsFollowTheBracket(int bracketMax, bool lord, int expected) =>
         Assert.That(BattlegroundKeepLevels.Level(bracketMax, lord, 2, 5), Is.EqualTo(expected));
 

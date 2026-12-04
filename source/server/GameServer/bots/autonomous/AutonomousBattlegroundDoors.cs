@@ -96,15 +96,18 @@ public static class AutonomousBattlegroundDoors
     public static bool DoorBlocksSight(bool alive, bool open) => alive && !open;
 
     /// <summary>Owner 2026-12-04: the rule for a path node flagged as a door. A keep door at the
-    /// node decides by <see cref="DoorIsPassable"/>. With no keep door at the node, a frontier
-    /// objective only treats the polygon as closed near its own keep; every other door polygon
-    /// (the portal-keep gate, a gate of another keep) is left to the shared route. A battleground
-    /// keeps the original rule: a flagged door with no keep door at the spot is closed.</summary>
+    /// node decides by <see cref="DoorIsPassable"/>. With no keep door at the node, an open ordinary
+    /// map door passes (Cathal Valley's mile gates); otherwise a frontier objective only treats the
+    /// polygon as closed near its own keep and every other door polygon is left to the shared route.
+    /// A battleground keeps the original rule for a closed door: a flagged door with no keep door
+    /// at the spot is closed.</summary>
     public static bool IsPassableDoorNode(bool frontierObjective, AbstractGameKeep targetKeep, Vector3 node,
-        bool keepDoorAtNode, bool keepDoorPassable)
+        bool keepDoorAtNode, bool keepDoorPassable, bool openMapDoorAtNode = false)
     {
         if (keepDoorAtNode)
             return keepDoorPassable;
+        if (openMapDoorAtNode)
+            return true;
         return frontierObjective && (targetKeep == null || !NearKeep(targetKeep, node, DoorPathCheckRadius));
     }
 
@@ -627,7 +630,12 @@ public static class AutonomousBattlegroundDoors
                 nearest = door;
             }
             if (nearest == null)
-                return IsPassableDoorNode(_frontier, _keep, node, keepDoorAtNode: false, keepDoorPassable: false);
+            {
+                bool openMapDoor = !_frontier &&
+                    DoorMgr.IsOpenMapDoorAt(_mover.CurrentRegionID, node, _doorMatchRadius);
+                return IsPassableDoorNode(_frontier, _keep, node, keepDoorAtNode: false,
+                    keepDoorPassable: false, openMapDoorAtNode: openMapDoor);
+            }
             // A postern reports Health 0 because it is not attackable; only an attackable door
             // at zero health is broken. A closed enemy postern stays closed.
             return IsPassableDoorNode(_frontier, _keep, node, keepDoorAtNode: true,

@@ -216,6 +216,10 @@ namespace DOL.UnitTests
                 Assert.That(BotBattlegroundRelease.Applies(true, 252, 25), Is.False, "out-levelled: the normal release");
                 Assert.That(BotBattlegroundRelease.Applies(false, 252, 22), Is.False, "companions keep their own release");
                 Assert.That(BotBattlegroundRelease.Applies(true, 1, 22), Is.False, "not a battleground");
+                Assert.That(BotBattlegroundRelease.Applies(true, 165, 45), Is.True, "Cathal Valley, levels 45-49");
+                Assert.That(BotBattlegroundRelease.Applies(true, 165, 49), Is.True, "Cathal Valley, upper level");
+                Assert.That(BotBattlegroundRelease.Applies(true, 165, 44), Is.False, "below Cathal");
+                Assert.That(BotBattlegroundRelease.Applies(true, 165, 50), Is.False, "above Cathal");
             });
         }
     }

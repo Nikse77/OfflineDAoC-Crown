@@ -31,16 +31,26 @@ public class UT_BotGoalSettings
     }
 
     [TestCase(1, 0, 100, 0, 0)] [TestCase(19, 10, 90, 0, 32)]
-    [TestCase(20, 10, 90, 0, 32)] [TestCase(49, 10, 90, 0, 0)] [TestCase(50, 0, 0, 100, 0)]
+    [TestCase(20, 10, 90, 0, 32)] [TestCase(49, 10, 90, 0, 8)] [TestCase(50, 0, 0, 100, 0)]
     public void DefaultsAndBrackets(int level, int solo, int group, int rvr, int battlegrounds) =>
         Assert.That(BotGoalSettings.Defaults.ForLevel(level), Is.EqualTo(new BotGoalWeights(solo, group, rvr, battlegrounds)));
+
+    [Test]
+    public void The36To49BandMayUseCathalValley()
+    {
+        BotGoalSettings settings = BotGoalSettings.Defaults with { Levels36To49 = new(10, 90, 0, 8) };
+        Assert.DoesNotThrow(settings.Validate);
+        Assert.That(BattlegroundBrackets.ForLevel(45)?.Name, Is.EqualTo("Cathal Valley"));
+        Assert.That(BattlegroundBrackets.ForLevel(44), Is.Null);
+        Assert.That(BattlegroundBrackets.ForLevel(50), Is.Null);
+    }
 
     [TestCase(100, 0, 0, 0)] [TestCase(0, 100, 0, 1)] [TestCase(0, 0, 100, 2)]
     public void ExclusivePoliciesApplyToAllocationRollsRecoveryAndOldEligibility(int solo, int group, int rvr, int kind)
     {
         Apply(new(solo, group, rvr));
         // Levels 20–35 are battleground bands and cannot choose RvR; the exclusive policies are
-        // tested on the non-battleground 36–49 and 50 bands.
+        // tested on the 36–49 and 50 bands with their battleground count set to zero.
         foreach (int level in new[] { 49, 50 })
         {
             for (int seed = 0; seed < 300; seed++)
