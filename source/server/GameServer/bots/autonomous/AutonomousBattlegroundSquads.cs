@@ -350,6 +350,27 @@ public static class AutonomousBattlegroundSquads
         AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
         AutonomousObjectiveAssignments.HasActivePveAssignment(bot.PersistentRecord, utcNow);
 
+    /// <summary>Diagnostic only (owner 2026-12-04): which CanServe condition fails, in the same
+    /// order as CanServe, so BG_SQUAD_MEMBER_LEFT says whether the removal was real or transient.</summary>
+    private static string WhyCannotServe(GameBot bot, ushort regionId, DateTime utcNow)
+    {
+        if (bot == null) return "null";
+        if (!bot.IsAutonomousWorldBot) return "not-autonomous";
+        if (bot.IsTemporaryGroupHelper) return "temporary-helper";
+        if (bot.IsPlayerLedGroup) return "player-led";
+        if (bot.ObjectState != GameObject.eObjectState.Active) return $"inactive({bot.ObjectState})";
+        if (bot.CharacterClass == null) return "no-class";
+        if (AutonomousRvrFormation.IsSoloStealth((eCharacterClass)bot.CharacterClass.ID)) return "solo-stealth";
+        if (bot.CurrentRegionID != regionId) return $"region={bot.CurrentRegionID},squad={regionId}";
+        BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(regionId);
+        if (bracket == null) return $"no-bracket({regionId})";
+        if (!BattlegroundBrackets.Allows(bracket, bot.Level))
+            return $"level={bot.Level},bracket={bracket.MinLevel}-{bracket.MaxLevel}";
+        if (!AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground)) return "objective";
+        if (!AutonomousObjectiveAssignments.HasActivePveAssignment(bot.PersistentRecord, utcNow)) return "assignment";
+        return "ok";
+    }
+
     /// <summary>Owner 2026-11-28: member-first. During an assault call, if the squad leader is not near the
     /// enemy central keep but another member is, that member leads the squad there and the group follows it.</summary>
     public static bool ShouldPromoteAssaultLeader(bool callActive, bool enemyKeep, bool leaderAssigned, bool memberAssigned) =>
@@ -411,15 +432,19 @@ public static class AutonomousBattlegroundSquads
     {
         foreach ((Group group, Squad squad) in Squads.ToArray())
         {
-            foreach (GameBot member in Members(group).Where(member => !CanServe(member, squad.RegionId, utcNow)))
+            foreach (GameBot member in Members(group))
             {
+                if (CanServe(member, squad.RegionId, utcNow))
+                    continue;
+                string why = WhyCannotServe(member, squad.RegionId, utcNow);
+                if (why == "ok") why = "transient";
                 bool endTour = member.IsAutonomousWorldBot && !member.IsTemporaryGroupHelper && !member.IsPlayerLedGroup &&
                     member.ObjectState == GameObject.eObjectState.Active && member.CharacterClass != null &&
                     !AutonomousRvrFormation.IsSoloStealth((eCharacterClass)member.CharacterClass.ID) &&
                     AutonomousObjectiveAssignments.Is(member, eAutonomousObjectiveKind.Battleground) &&
                     EndsTour(AutonomousObjectiveAssignments.HasActivePveAssignment(member.PersistentRecord, utcNow),
                         BattlegroundBrackets.LevelHasBracket(member.Level));
-                RemoveMember(group, squad, member, "no longer serves");
+                RemoveMember(group, squad, member, $"no longer serves: {why}");
                 if (endTour && member.Group == null)
                     AutonomousObjectiveAssignments.EndBattlegroundTour(member, "Battleground tour ended");
             }
