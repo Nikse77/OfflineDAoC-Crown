@@ -741,6 +741,13 @@ namespace DOL.GS.ServerProperties
 		public static double BOT_XP_RATE;
 
 		/// <summary>
+		/// Owner 2026-12-04: realm point rate for autonomous gamebots from realm rank 3L0 upward.
+		/// 0.25 is one quarter of the normal gain. Players, companions and bots below 3L0 keep the full gain.
+		/// </summary>
+		[ServerProperty("rates", "bot_rr3_rp_rate", "The autonomous gamebot Realm Points Rate Modifier from realm rank 3L0 upward (1.0 = normal, 0.25 = one quarter, 0 = none). This does not affect real player characters, temporary companion helpers, or bots below 3L0.", 0.25)]
+		public static double BOT_RR3_RP_RATE;
+
+		/// <summary>
 		/// Owner 2026-12-02: send the client-only seated pose for resting GameBots.
 		/// The state travels in bit 0x80 of the health byte in ObjectUpdate (0xA1):
 		/// set means seated, clear means standing, and the latest update wins with no

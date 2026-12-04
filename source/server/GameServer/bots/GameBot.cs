@@ -2206,6 +2206,25 @@ namespace DOL.GS
         {
         }
 
+        /// <summary>Owner 2026-12-04: realm rank 3L0 starts at realm level 20 (1L0 is 0).</summary>
+        public const int Rr3L0RealmLevel = 20;
+
+        /// <summary>Owner 2026-12-04: scales a realm point gain for autonomous gamebots from 3L0 upward.
+        /// Below 3L0 the amount is unchanged; the rate is clamped to [0, 1] and the result is floored so
+        /// the setting can only reduce the gain.</summary>
+        public static long ApplyRr3RealmPointRate(long amount, int realmLevel, double rate)
+        {
+            if (amount <= 0)
+                return 0;
+            if (realmLevel < Rr3L0RealmLevel)
+                return amount;
+            if (double.IsNaN(rate) || rate <= 0.0)
+                return 0;
+            if (rate >= 1.0)
+                return amount;
+            return (long)Math.Floor(amount * rate);
+        }
+
         public void GainRealmPoints(long amount, bool modify)
         {
             if (!IsAutonomousWorldBot || amount <= 0)
@@ -2215,7 +2234,16 @@ namespace DOL.GS
             if (BattlegroundRealmPointCap.IsAtCap(CurrentRegionID, RealmLevel))
                 return;
 
-            AutonomousRealmPoints += amount;
+            long awarded = ApplyRr3RealmPointRate(amount, RealmLevel, ServerProperties.Properties.BOT_RR3_RP_RATE);
+            if (awarded <= 0)
+            {
+                // The gain rounds to zero: the kill, keep or task still proves the bot is working,
+                // but no realm points are added.
+                AutonomousStuckWatchdog.MarkProgress(this, eAutonomousProgressKind.RealmPoints);
+                return;
+            }
+
+            AutonomousRealmPoints += awarded;
             RealmLevel = Math.Max(RealmLevel, AutonomousBotRealmPointRewards.RealmLevelFor(AutonomousRealmPoints));
             AutonomousStuckWatchdog.MarkProgress(this, eAutonomousProgressKind.RealmPoints);
             MarkAutonomousStateDirty();

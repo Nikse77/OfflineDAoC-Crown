@@ -24,5 +24,28 @@ namespace DOL.UnitTests
         [Test]
         public void ABotsShareFollowsThePlayerFormula() =>
             Assert.That(AutonomousBotRealmPointRewards.CalculateRealmPointReward(900, 0, 900, 0, 1, 1, 1.0, true), Is.EqualTo(900));
+
+        [Test]
+        public void RealmPointRateStartsAt3L0AndOnlyReduces()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(GameBot.Rr3L0RealmLevel, Is.EqualTo(20), "3L0 is realm level 20");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 19, 0.25), Is.EqualTo(100),
+                    "2L9 keeps the full gain");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 20, 0.25), Is.EqualTo(25),
+                    "3L0 gains one quarter");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 30, 0.25), Is.EqualTo(25),
+                    "4L0 keeps the reduction");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 20, 1.0), Is.EqualTo(100),
+                    "1.0 leaves the gain unchanged");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 20, 0.0), Is.EqualTo(0),
+                    "0.0 pays nothing");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(3, 20, 0.25), Is.EqualTo(0),
+                    "the result is floored");
+                Assert.That(GameBot.ApplyRr3RealmPointRate(100, 20, 2.0), Is.EqualTo(100),
+                    "the rate is clamped to 1.0");
+            });
+        }
     }
 }
