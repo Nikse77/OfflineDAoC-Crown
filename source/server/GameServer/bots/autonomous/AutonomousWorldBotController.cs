@@ -127,18 +127,40 @@ namespace DOL.GS
         // RvR uses the same collision-safe/stable/zone route machinery as PvE,
         // but never treats the destination as a monster camp.
         private CampDestination _rvrDestination;
+        private FrontierKeepTargetCache _frontierKeepTargetCache;
         private bool _rvrSharedEvent;
         private long _nextSiegeCombatAttendanceTick;
         public const int SiegeCombatAttendanceRadius = 9_500;
 
-        /// <summary>Owner 2026-12-03: a frontier keep assault uses the same closed-door rule
-        /// as a battleground. Ordinary patrols and travel keep the shared frontier routes.</summary>
-        internal bool IsFrontierKeepObjective =>
-            _rvrDestination is { } destination &&
-            IsFrontierKeepObjectiveId(destination.Id, destination.RegionId);
+        /// <summary>Owner 2026-12-04: the frontier keep this objective is about. The closed-door
+        /// rule follows this keep, so the portal keep where the army musters and every other keep
+        /// on the road keep the shared routes. Resolved once per target keep and region.</summary>
+        internal AbstractGameKeep FrontierKeepTarget
+        {
+            get
+            {
+                if (_rvrDestination is not { } destination ||
+                    !IsFrontierKeepObjectiveId(destination.Id, destination.RegionId))
+                    return null;
+                FrontierKeepTargetCache cache = _frontierKeepTargetCache;
+                if (cache != null && cache.Id == destination.Id && cache.RegionId == destination.RegionId)
+                    return cache.Keep;
+                AbstractGameKeep keep = GetRallyKeep(destination.Id);
+                if (keep == null || keep.Region != destination.RegionId || keep.IsPortalKeep)
+                    return null;
+                _frontierKeepTargetCache = new FrontierKeepTargetCache(destination.Id, destination.RegionId, keep);
+                return keep;
+            }
+        }
+
+        /// <summary>Owner 2026-12-03: true while the bot (or its group leader) is working on a
+        /// frontier keep objective. Owner 2026-12-04: the keep is resolved, so ordinary travel and
+        /// the muster at the portal keep do not use the door rule.</summary>
+        internal bool IsFrontierKeepObjective => FrontierKeepTarget != null;
 
         public static bool IsFrontierKeepObjectiveId(string id, ushort regionId) =>
             !string.IsNullOrEmpty(id) && id.StartsWith("rvr-keep-", StringComparison.Ordinal) &&
+            int.TryParse(id.AsSpan("rvr-keep-".Length), out _) &&
             !BattlegroundBrackets.IsBattlegroundRegion(regionId);
 
         /// <summary>
@@ -246,6 +268,8 @@ namespace DOL.GS
             bool IsFrontier,
             ConColor? FallbackMaximumCon = null,
             int TargetLevel = 0);
+
+        private sealed record FrontierKeepTargetCache(string Id, ushort RegionId, AbstractGameKeep Keep);
 
         private sealed record CampCatalogCell(
             string Id,

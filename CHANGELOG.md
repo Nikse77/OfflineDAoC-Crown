@@ -5,6 +5,9 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Frontier keep door rule follows the objective keep** (owner 2026-12-04)
+- `19544cc3` applied the frontier closed-door rule to every door polygon in the region from the moment a force was committed. An army mustering at its own portal keep therefore could not path through the generic gate, and failed the rally with zero attackers at the target (Castle Sauvage, 2026-12-03/04). The rule now resolves the `rvr-keep-<id>` target keep and uses only that keep's doors; a Door/BlockingDoor polygon with no keep door is left to the shared route unless it is within 3,500 units of the objective. The target gate, postern, wall and recovery-teleport protections remain; battleground and PvE behavior is unchanged. Tests in `UT_AutonomousBattlegroundDoors`.
+
 **Frontier keep assaults respect closed doors** (owner 2026-12-03)
 - A bot whose objective is a frontier keep now uses the same closed-door rule as a battleground: pathfinding, a direct walk or follow, attack line of sight and recovery teleports cannot cross a closed enemy gate or postern. The frontier gate uses a wider (640-unit) door match so the side/jamb of a gate being hit by a ram can no longer be crossed while the gate is closed; the battleground keeps its 256-unit match. A closed postern is no longer treated as a broken door by the keep-approach planner. Ordinary frontier patrols and travel keep the shared routes. Tests in `UT_AutonomousBattlegroundDoors`.
 

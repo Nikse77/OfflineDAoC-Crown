@@ -138,7 +138,8 @@ namespace DOL.GS
             int slot = member.ObjectID % 5 - 2;
             Vector3 beside = new(leader.X + slot * 60, leader.Y + 60, leader.Z);
             // Owner 2026-11-28: in a battleground this teleport must not cross a closed enemy keep door
-            // or a wall. Frontier recovery keeps its existing behavior.
+            // or a wall. Owner 2026-12-04: a frontier keep objective protects only its own keep; the
+            // portal keep where the army musters keeps the shared recovery.
             if (AutonomousBattlegroundDoors.Applies(member) && !AutonomousBattlegroundDoors.CanTeleport(member, leader, beside))
             {
                 Log.Info($"AUTONOMOUS_GROUP_MEMBER_RECOVERY_BLOCKED member={member.Name} id={member.DatabaseID} " +
@@ -182,8 +183,9 @@ namespace DOL.GS
             float distance = member.GetDistanceTo(leader);
             if (!MoveBesideLeader(member, leader))
             {
-                // A battleground recovery blocked by a closed door or a wall waits for the recovery
-                // cooldown instead of retrying every AI turn; the last-resort release clock keeps running.
+                // A battleground or objective-keep recovery blocked by a closed door or a wall waits
+                // for the recovery cooldown instead of retrying every AI turn; the last-resort release
+                // clock keeps running.
                 if (AutonomousBattlegroundDoors.Applies(member))
                     lock (trail)
                     {

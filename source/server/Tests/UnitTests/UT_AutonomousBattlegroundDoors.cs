@@ -1,8 +1,11 @@
 using System.Collections;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
+using DOL.Database;
 using DOL.GS;
+using DOL.GS.Keeps;
 using NUnit.Framework;
 
 namespace DOL.UnitTests;
@@ -27,6 +30,8 @@ public class UT_AutonomousBattlegroundDoors
     [TestCase("rvr-keep-104", 1, true)]
     [TestCase("rvr-keep-104", 100, true)]
     [TestCase("rvr-keep-104", 250, false)]
+    [TestCase("rvr-keep-patrol", 1, false)]
+    [TestCase("rvr-keep-", 1, false)]
     [TestCase("rvr-camp-patrol-200-210-10", 200, false)]
     [TestCase(null, 200, false)]
     public void OnlyAFrontierKeepObjectiveUsesTheDoorRule(string id, int regionId, bool expected)
@@ -89,6 +94,24 @@ public class UT_AutonomousBattlegroundDoors
     {
         Assert.That(AutonomousBattlegroundDoors.DoorIsPassable((eRealm)bot, (eRealm)door, attackable, alive, open),
             Is.EqualTo(expected));
+    }
+
+    [TestCase(true, 4000f, false, false, true, TestName = "Frontier portal gate away from the objective keeps the shared route")]
+    [TestCase(true, 0f, false, false, false, TestName = "Frontier door polygon at the objective stays closed without a keep door")]
+    [TestCase(false, 0f, false, false, false, TestName = "Battleground door polygon without a keep door stays closed")]
+    [TestCase(false, 4000f, false, false, false, TestName = "Battleground door polygon stays closed away from the keep")]
+    [TestCase(true, 0f, true, true, true, TestName = "Frontier passable target door")]
+    [TestCase(true, 0f, true, false, false, TestName = "Frontier closed target door")]
+    public void DoorPolygonRuleIsScopedToTheFrontierObjective(bool frontier, float distance, bool keepDoorAtNode,
+        bool keepDoorPassable, bool expected)
+    {
+        var keep = new GameKeep
+        {
+            DBKeep = new DbKeep { KeepID = 50, Region = 1, X = 1_000, Y = 2_000 }
+        };
+        Vector3 node = new(1_000 + distance, 2_000, 0);
+        Assert.That(AutonomousBattlegroundDoors.IsPassableDoorNode(frontier, keep, node,
+            keepDoorAtNode, keepDoorPassable), Is.EqualTo(expected));
     }
 
     [TestCase(true, false, true, TestName = "Standing closed door blocks sight")]
