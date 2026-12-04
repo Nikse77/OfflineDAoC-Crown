@@ -380,6 +380,20 @@ namespace DOL.GS.Keeps
 
             // The keep side is "inside"; the opposite side is the field.
             bool outside = (player.X - X) * dx + (player.Y - Y) * dy < 0;
+            // Owner 2026-12-04: the 300-unit step from the raised door still landed inside
+            // the Albion portal keep wall. Use the same safe points the arrivals use: the
+            // keep centre when entering and the realm field when leaving.
+            BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(keep.Region);
+            if (bracket != null)
+            {
+                GameLocation safe = outside
+                    ? BattlegroundBrackets.Entry(bracket, keep.Realm)
+                    : BattlegroundBrackets.BotArrival(bracket, keep.Realm);
+                if (safe != null)
+                    return player.MoveTo(CurrentRegionID, safe.X, safe.Y, safe.Z, player.Heading);
+            }
+
+            // Fallback when the bracket points are unavailable.
             double sign = outside ? 1 : -1;
             int targetX = X + (int)Math.Round(dx / length * CathalPortalTraverseDistance * sign);
             int targetY = Y + (int)Math.Round(dy / length * CathalPortalTraverseDistance * sign);
