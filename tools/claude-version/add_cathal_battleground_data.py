@@ -1,20 +1,19 @@
 """Add the world data that Cathal Valley (region 165) needs to be a battleground.
 
-Cathal Valley is region 165. The code side is in BattlegroundBrackets; the
-world database still lacks the ordinary rows that the other four battlegrounds
-have:
+Cathal Valley is region 165. The code side is in BattlegroundBrackets and
+BattlegroundExitPortal; the world database still lacks:
 
-  * one ZonePoint per realm from the Cathal portal keep to that realm's home
-    frontier (regions 1, 100 and 200);
+  * one clickable exit portal per realm inside its own portal keep, as ordinary
+    WorldObject rows using the BattlegroundExitPortal class;
   * the two doors of each portal keep and the two doors of the central keep
-    Dun Orseo. The client/navmesh door dump from the client session supplies
-    their exact positions and headings.
+    Dun Orseo. The client/navmesh door dump supplies their exact positions and
+    headings.
 
-The source points of the exits are 400 units outside the Cathal portal-keep
-gates, derived from the gate door midpoints; they must not coincide with the
-player entry inside the keep, or the arrival could trigger the exit at once.
-The targets are the same destinations the four classic battlegrounds already
-use.
+The client has no ZONEJUMP.csv for zone 165, so no ZonePoint row can ever be
+triggered there. This script adds no ZonePoint rows and no field exit points:
+the old provisional ids 178/179/180 are gone. The portals use the same
+destinations as the classic battleground exits (Castle Sauvage, Svasud Faste,
+Druim Ligen).
 
 The script is a dry run unless --apply is given; --apply makes a SQLite backup
 first. It deliberately does not add a Teleport row: entry to Cathal is handled
@@ -40,12 +39,16 @@ REPO = Path(__file__).resolve().parents[2]
 DEFAULT_DB = REPO.parent / "playable" / "runtime" / "data" / "opendaoc.sqlite3.db"
 BACKUP_DIR = REPO.parent / "playable" / "runtime" / "backups"
 
-# (realm, target region, target x/y/z, target heading, source x/y/z)
-EXITS = (
-    (1, 1, 585039, 477305, 2600, 2990, 582851, 583787, 4896),
-    (2, 100, 766160, 669487, 5736, 0, 573785, 538703, 4832),
-    (3, 200, 334435, 419941, 5184, 405, 535785, 583881, 5800),
+# The clickable exit portal in each portal keep. 225 units from the player
+# arrival, opposite the gate, on the flat keep floor.
+# (realm, name, X, Y, Z, heading)
+PORTALS = (
+    (1, "Cathal Valley Exit Portal (Albion)", 583731, 584710, 4899, 0),
+    (2, "Cathal Valley Exit Portal (Midgard)", 574561, 538079, 4835, 0),
+    (3, "Cathal Valley Exit Portal (Hibernia)", 536274, 585043, 5802, 0),
 )
+PORTAL_CLASS = "DOL.GS.Keeps.BattlegroundExitPortal"
+PORTAL_MODEL = 2603  # the Frontiers Portal Stone model
 
 # The portal-keep and Dun Orseo doors from the client/navmesh dump. InternalID,
 # X, Y, Z, Heading, Health. All are ordinary attackable keep doors (Type 2,
@@ -63,55 +66,27 @@ DOORS = (
     (165181102, 584963, 557538, 5670, 3072, 46000),
 )
 
-ZONE_COLUMNS = ("Id", "TargetX", "TargetY", "TargetZ", "TargetRegion", "TargetHeading",
-                "SourceX", "SourceY", "SourceZ", "SourceRegion", "Realm", "ClassType",
-                "LastTimeRowUpdated", "ZonePoint_ID")
 DOOR_COLUMNS = ("Name", "Type", "Z", "Y", "X", "Heading", "InternalID", "Guild", "Level",
                 "Realm", "Flags", "Locked", "Health", "IsPostern", "State",
                 "LastTimeRowUpdated", "Door_ID")
+WORLD_OBJECT_COLUMNS = ("ClassType", "TranslationId", "Name", "ExamineArticle", "X", "Y", "Z",
+                        "Heading", "Region", "Model", "Emblem", "Realm", "RespawnInterval",
+                        "LastTimeRowUpdated", "WorldObject_ID")
 
 
 def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
     connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
     try:
-        existing_exits = {
-            (realm, target_region)
-            for realm, target_region in connection.execute(
-                "SELECT Realm, TargetRegion FROM ZonePoint WHERE SourceRegion=165"
-            )
-        }
         existing_doors = {
             row[0] for row in connection.execute("SELECT InternalID FROM Door")
         }
-        max_zone_id = connection.execute("SELECT COALESCE(MAX(Id), 0) FROM ZonePoint").fetchone()[0]
+        existing_portals = {
+            row[0] for row in connection.execute("SELECT Name FROM WorldObject WHERE Region=165")
+        }
     finally:
         connection.close()
 
-    next_id = max(166000, max_zone_id + 1)
     stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
-    zones = []
-    for realm, target_region, tx, ty, tz, heading, sx, sy, sz in EXITS:
-        if (realm, target_region) in existing_exits:
-            continue
-        zones.append(
-            (
-                next_id,
-                tx,
-                ty,
-                tz,
-                target_region,
-                heading,
-                sx,
-                sy,
-                sz,
-                165,
-                realm,
-                "",
-                stamp,
-                str(uuid.uuid5(uuid.NAMESPACE_URL, f"cathal-exit-{realm}")),
-            )
-        )
-        next_id += 1
 
     doors = []
     for internal_id, x, y, z, heading, health in DOORS:
@@ -138,7 +113,31 @@ def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
                 str(uuid.uuid5(uuid.NAMESPACE_URL, f"cathal-door-{internal_id}")),
             )
         )
-    return zones, doors
+
+    portals = []
+    for realm, name, x, y, z, heading in PORTALS:
+        if name in existing_portals:
+            continue
+        portals.append(
+            (
+                PORTAL_CLASS,
+                None,
+                name,
+                None,
+                x,
+                y,
+                z,
+                heading,
+                165,
+                PORTAL_MODEL,
+                0,
+                realm,
+                0,
+                stamp,
+                str(uuid.uuid5(uuid.NAMESPACE_URL, f"cathal-portal-{realm}")),
+            )
+        )
+    return doors, portals
 
 
 def main() -> int:
@@ -148,18 +147,18 @@ def main() -> int:
                         help="write the rows after making a SQLite backup")
     args = parser.parse_args()
 
-    zones, doors = rows_for(args.database)
-    if not zones and not doors:
+    doors, portals = rows_for(args.database)
+    if not doors and not portals:
         print("Cathal Valley exits and keep doors already present; nothing to do.")
         return 0
 
     print(f"Database: {args.database}")
-    print(f"ZonePoint rows to add: {len(zones)}")
-    for row in zones:
-        print("  " + ", ".join(f"{name}={value}" for name, value in zip(ZONE_COLUMNS, row)))
     print(f"Door rows to add: {len(doors)}")
     for row in doors:
         print("  " + ", ".join(f"{name}={value}" for name, value in zip(DOOR_COLUMNS, row)))
+    print(f"WorldObject rows to add: {len(portals)}")
+    for row in portals:
+        print("  " + ", ".join(f"{name}={value}" for name, value in zip(WORLD_OBJECT_COLUMNS, row)))
 
     if not args.apply:
         print("Dry run only. Re-run with --apply to write these rows.")
@@ -178,20 +177,20 @@ def main() -> int:
 
     connection = sqlite3.connect(args.database)
     try:
-        if zones:
-            placeholders = ", ".join("?" for _ in ZONE_COLUMNS)
-            connection.executemany(
-                f"INSERT INTO ZonePoint ({', '.join(ZONE_COLUMNS)}) VALUES ({placeholders})", zones
-            )
         if doors:
             placeholders = ", ".join("?" for _ in DOOR_COLUMNS)
             connection.executemany(
                 f"INSERT INTO Door ({', '.join(DOOR_COLUMNS)}) VALUES ({placeholders})", doors
             )
+        if portals:
+            placeholders = ", ".join("?" for _ in WORLD_OBJECT_COLUMNS)
+            connection.executemany(
+                f"INSERT INTO WorldObject ({', '.join(WORLD_OBJECT_COLUMNS)}) VALUES ({placeholders})", portals
+            )
         connection.commit()
     finally:
         connection.close()
-    print(f"Inserted {len(zones)} Cathal Valley exit row(s) and {len(doors)} door row(s).")
+    print(f"Inserted {len(doors)} Cathal Valley door row(s) and {len(portals)} exit portal row(s).")
     return 0
 
 

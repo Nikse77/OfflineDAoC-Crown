@@ -38,8 +38,36 @@ namespace DOL.UnitTests
                 Assert.That(entry.X, Is.EqualTo(583575));
                 Assert.That(entry.Y, Is.EqualTo(584548));
                 Assert.That(field.RegionID, Is.EqualTo(165));
-                Assert.That(field.X, Is.EqualTo(582576));
-                Assert.That(field.Y, Is.EqualTo(583497));
+                Assert.That(field.X, Is.EqualTo(582990));
+                Assert.That(field.Y, Is.EqualTo(583930));
+                Assert.That(field.Z, Is.EqualTo(4899));
+            });
+        }
+
+        [Test]
+        public void CathalValleyUsesTheClassicBorderKeepExitDestinations()
+        {
+            BattlegroundBrackets.Bracket cathal = BattlegroundBrackets.ForLevel(45);
+            Assert.That(cathal, Is.Not.Null);
+            GameLocation albion = BattlegroundBrackets.ExitDestination(cathal, eRealm.Albion);
+            GameLocation midgard = BattlegroundBrackets.ExitDestination(cathal, eRealm.Midgard);
+            GameLocation hibernia = BattlegroundBrackets.ExitDestination(cathal, eRealm.Hibernia);
+            Assert.Multiple(() =>
+            {
+                Assert.That(albion.RegionID, Is.EqualTo(1));
+                Assert.That(albion.X, Is.EqualTo(585039));
+                Assert.That(albion.Y, Is.EqualTo(477305));
+                Assert.That(albion.Z, Is.EqualTo(2600));
+                Assert.That(midgard.RegionID, Is.EqualTo(100));
+                Assert.That(midgard.X, Is.EqualTo(766160));
+                Assert.That(midgard.Y, Is.EqualTo(669487));
+                Assert.That(midgard.Z, Is.EqualTo(5736));
+                Assert.That(hibernia.RegionID, Is.EqualTo(200));
+                Assert.That(hibernia.X, Is.EqualTo(334435));
+                Assert.That(hibernia.Y, Is.EqualTo(419941));
+                Assert.That(hibernia.Z, Is.EqualTo(5184));
+                Assert.That(BattlegroundBrackets.ExitDestination(cathal, eRealm.None), Is.Null);
+                Assert.That(BattlegroundBrackets.ExitDestination(BattlegroundBrackets.ForLevel(30), eRealm.Albion), Is.Null);
             });
         }
 

@@ -918,14 +918,37 @@ namespace DOL.GS
             chosenUsable ? chosen : nearest;
 
         /// <summary>
-        /// The players' way out: walk back to the realm's portal-keep arrival point and take the exit to the
-        /// realm's border keep (the same destinations KeepManager.ExitBattleground uses).
+        /// The players' way out. The classic battlegrounds walk back to the realm's arrival point and take the
+        /// client exit; Cathal Valley has no client exit, so its bots use the same destination as the clickable
+        /// portal directly. Both go to the realm's border keep (the destinations KeepManager.ExitBattleground
+        /// uses).
         /// </summary>
         private bool LeaveBattleground(GameBot bot)
         {
             BattlegroundBrackets.Bracket here = BattlegroundBrackets.ForRegion(bot.CurrentRegionID);
+            if (here == null) return false;
+
+            GameLocation portalExit = BattlegroundBrackets.ExitDestination(here, bot.Realm);
+            if (portalExit != null)
+            {
+                // Cathal's portal is clickable only for players; a bot takes the same destination directly.
+                if (bot.InCombat) return false;
+                bot.StopMovingOnPath();
+                bot.StopMoving();
+                if (!bot.MoveTo(portalExit.RegionID, portalExit.X, portalExit.Y, portalExit.Z, portalExit.Heading))
+                    return false;
+                Log.Info($"AUTONOMOUS_BATTLEGROUND_EXIT bot={bot.Name} id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} level={bot.Level} " +
+                         $"battleground={here.Name} destination=\"Cathal Valley exit portal\"");
+                bot.ForcePathReplot();
+                AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Movement);
+                AutonomousBotStatusPersistence.Queue(bot, true);
+                ResetRouteOrderState();
+                _nextPlanTick = 0;
+                return true;
+            }
+
             DbTeleport exit = BattlegroundExit(bot.Realm);
-            if (here == null || exit == null) return false;
+            if (exit == null) return false;
             GameLocation entry = BattlegroundBrackets.BotArrival(here, bot.Realm);
             // Walk to the mesh floor at the realm's arrival point (the exit portal is there).
             Vector3 exitSpot = AutonomousTownTeleporters.Arrival(new DbTeleport { RegionID = here.RegionId, X = entry.X, Y = entry.Y, Z = entry.Z }, 0);

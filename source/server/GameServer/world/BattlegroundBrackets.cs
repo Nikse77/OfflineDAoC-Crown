@@ -94,11 +94,12 @@ namespace DOL.GS
 
         /// <summary>
         /// Where a bot lands: open ground outside its portal keep's gate. The four shared-layout battlegrounds
-        /// use the original field points; Cathal Valley uses 800 units outside each portal-keep gate, along the
-        /// gate direction taken from its door positions, so the bot starts on the field mesh that reaches
-        /// Dun Orseo. Run 19-20: the players' arrival point is up inside the portal keep, behind its keep door
-        /// (players click through it); bots could not path out (NoPathFound), were sent home as stuck and
-        /// teleported straight back, so no bot ever reached a battleground's central keep.
+        /// use the original field points; Cathal Valley uses the flat court just outside each portal-keep gate
+        /// (200 units out for Albion, 800 for the other two, along the gate direction taken from the door
+        /// positions), so the bot starts on the field mesh that reaches Dun Orseo. Run 19-20: the players'
+        /// arrival point is up inside the portal keep, behind its keep door (players click through it); bots
+        /// could not path out (NoPathFound), were sent home as stuck and teleported straight back, so no bot
+        /// ever reached a battleground's central keep.
         /// </summary>
         public static GameLocation BotArrival(Bracket bracket, eRealm realm) =>
             bracket.RegionId == 165 ? CathalBotArrival(realm) : ClassicBotArrival(bracket, realm);
@@ -120,13 +121,31 @@ namespace DOL.GS
             _ => null,
         };
 
-        /// <summary>Cathal Valley bot arrival: 800 units outside each portal-keep gate, along the gate
-        /// direction. The exact spot is checked with the installed navmesh before release.</summary>
+        /// <summary>Cathal Valley bot arrival: the flat court outside each portal-keep gate, along the gate
+        /// direction. The Albion point is 200 units out: the old 800-unit point sat on a slope 27 units above
+        /// the mesh. Verify the exact floor with the installed navmesh before release.</summary>
         private static GameLocation CathalBotArrival(eRealm realm) => realm switch
         {
-            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 582576, 583497, 4896, 1024),
+            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 582990, 583930, 4899, 3607),
             eRealm.Midgard => new GameLocation("Cathal Valley Mid field", 165, 573473, 538953, 4832, 2624),
             eRealm.Hibernia => new GameLocation("Cathal Valley Hib field", 165, 535630, 583512, 5800, 766),
+            _ => null,
+        };
+
+        /// <summary>
+        /// The destination of Cathal Valley's clickable exit portal. The client has no ZONEJUMP for zone 165,
+        /// so these are the same border-keep targets the classic battleground ZonePoint rows 1/2/11 use:
+        /// Castle Sauvage (region 1), Svasud Faste (region 100) and Druim Ligen (region 200). Null for the
+        /// four classic battlegrounds, which keep their client exits.
+        /// </summary>
+        public static GameLocation ExitDestination(Bracket bracket, eRealm realm) =>
+            bracket?.RegionId == 165 ? CathalExitDestination(realm) : null;
+
+        private static GameLocation CathalExitDestination(eRealm realm) => realm switch
+        {
+            eRealm.Albion => new GameLocation("Cathal Valley Alb exit", 1, 585039, 477305, 2600, 2990),
+            eRealm.Midgard => new GameLocation("Cathal Valley Mid exit", 100, 766160, 669487, 5736, 0),
+            eRealm.Hibernia => new GameLocation("Cathal Valley Hib exit", 200, 334435, 419941, 5184, 405),
             _ => null,
         };
 
