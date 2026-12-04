@@ -186,6 +186,7 @@ public static class AutonomousBattlegroundPatrolPoints
         BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(regionId);
         if (bracket == null)
             return null;
+        var floors = new List<Vector3>();
         foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
         {
             GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, realm);
@@ -194,9 +195,23 @@ public static class AutonomousBattlegroundPatrolPoints
             Vector3? floor = nav.GetClosestPoint(zone, new Vector3(arrival.X, arrival.Y, arrival.Z),
                 600, 600, 2_000, nav.DefaultFilters);
             if (floor.HasValue)
-                return floor;
+                floors.Add(floor.Value);
         }
-        return null;
+        if (floors.Count == 0)
+            return null;
+
+        // A portal-keep arrival can sit on a small mesh shelf of its own (Albion Cathal did).
+        // Accept an anchor only when it reaches the other realms' arrivals too.
+        for (int i = 0; i < floors.Count; i++)
+        {
+            bool connected = true;
+            for (int j = 0; j < floors.Count && connected; j++)
+                if (i != j && !HasRoute(nav, zone, floors[i], floors[j]))
+                    connected = false;
+            if (connected)
+                return floors[i];
+        }
+        return floors[0];
     }
 
     private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps, float typicalZ)

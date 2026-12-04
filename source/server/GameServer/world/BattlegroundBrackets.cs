@@ -121,12 +121,12 @@ namespace DOL.GS
             _ => null,
         };
 
-        /// <summary>Cathal Valley bot arrival: the flat court outside each portal-keep gate, along the gate
-        /// direction. The Albion point is 200 units out: the old 800-unit point sat on a slope 27 units above
-        /// the mesh. Verify the exact floor with the installed navmesh before release.</summary>
+        /// <summary>Cathal Valley bot arrival: the field outside each portal-keep gate, along the gate
+        /// direction. Albion uses the main field south-west of the gate: the previous flat shelf at
+        /// 582990,583930 is a separate mesh component and every patrol route from it failed.</summary>
         private static GameLocation CathalBotArrival(eRealm realm) => realm switch
         {
-            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 582990, 583930, 4899, 3607),
+            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 582900, 583550, 4897, 3830),
             eRealm.Midgard => new GameLocation("Cathal Valley Mid field", 165, 573473, 538953, 4832, 2624),
             eRealm.Hibernia => new GameLocation("Cathal Valley Hib field", 165, 535630, 583512, 5800, 766),
             _ => null,
