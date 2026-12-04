@@ -115,7 +115,7 @@ public class UT_StagedSiegeOct6
     }
 
     [Test]
-    public void TwoGroupsWithSixteenBotsMarchAtTheExtendedMusterDeadline()
+    public void TwoGroupsWithoutTheirLeadersDoNotMarchAtTheExtendedMusterDeadline()
     {
         string id = Guid.NewGuid().ToString();
         long opened = GameLoop.GameLoopTime;
@@ -125,18 +125,17 @@ public class UT_StagedSiegeOct6
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(attacker, [objective], opened, 0)?.TargetId, Is.EqualTo(id));
         var second = new AutonomousRvrEventLayer.Force(id + "-second", eRealm.Albion, 8, 50, 1);
         Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(second, [objective], opened, 0)?.TargetId, Is.EqualTo(id));
+        // Owner 2026-12-05: the march needs the leader of every assigned group at the border
+        // keep, not just a member count. Anonymous attendance therefore no longer marches;
+        // the pure group-level gate is pinned in UT_RvrArmyAndLogin.
         for (int member = 1; member <= AutonomousRvrEventLayer.MinimumArmy; member++)
-            AutonomousRvrEventLayer.ReportMusterAttendance(id, member % 2 == 0 ? attacker.GroupId : second.GroupId, 9000 + member, true, opened, null, default);
+            AutonomousRvrEventLayer.ReportMusterAttendance(id, member % 2 == 0 ? attacker.GroupId : second.GroupId,
+                9000 + member, true, opened, null, default);
         long firstDeadline = opened + AutonomousRvrEventLayer.HomeMusterMilliseconds + 1;
         AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, firstDeadline);   // the thin muster is extended (12, 6 and 6 minutes: owner 2026-11-10)
         long marched = AfterTheExtensions(attacker.GroupId, firstDeadline);
-        var order = AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched);
-        Assert.Multiple(() =>
-        {
-            Assert.That(order?.HomeMuster, Is.False, "two groups, sixteen bots: the army marches at the deadline");
-            Assert.That(order?.RemainingMilliseconds, Is.GreaterThanOrEqualTo(RealmEventPolicy.RecruitmentMilliseconds - 1),
-                "the forward rally keeps its full hour after the march");
-        });
+        Assert.That(AutonomousRvrEventLayer.GetRallyOrder(attacker.GroupId, eRealm.Albion, marched), Is.Null,
+            "sixteen anonymous members are not the assigned groups' leaders: the assault fails instead of marching");
     }
 
     [Test]
