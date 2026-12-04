@@ -650,21 +650,44 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Picks a roam point only if the bot can walk to it. A random patrol point can land on a
-        /// mountain shelf, a disconnected island or the map edge; the old fallback still walked the
-        /// bot toward it, and parties ended up pressed against the zone border.
+        /// Picks the next roam point. A visible enemy is still hunted first. Otherwise the bot takes
+        /// the next point of its zone's precomputed catalog, so the whole map is covered and no
+        /// pathfinding runs in the AI turn. The old reachable-random-point fallback is kept only
+        /// while the background build of a zone is not ready yet.
         /// </summary>
-        private static Vector3 ChooseRoamPoint(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep central,
+        private Vector3 ChooseRoamPoint(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep central,
             Vector3 current, out bool hunting)
         {
+            Vector3? prey = HuntPoint(bot, bracket, central);
+            if (prey.HasValue)
+            {
+                hunting = true;
+                return prey.Value;
+            }
+            hunting = false;
+
             Zone zone = bot.CurrentZone;
+            ushort zoneId = zone?.ID ?? 0;
+            Vector3[] catalog = AutonomousBattlegroundPatrolPoints.PointsOf(bot.CurrentRegionID, zoneId);
+            if (catalog.Length > 0)
+            {
+                int next = _battlegroundPatrolCursor < 0
+                    ? Random.Shared.Next(catalog.Length)
+                    : (_battlegroundPatrolCursor + 1) % catalog.Length;
+                // Do not spend a turn on the point we are already standing on.
+                for (int skip = 0; skip < catalog.Length &&
+                     Vector3.DistanceSquared(current, catalog[next]) < 500 * 500; skip++)
+                    next = (next + 1) % catalog.Length;
+                _battlegroundPatrolCursor = next;
+                return catalog[next];
+            }
+            AutonomousBattlegroundPatrolPoints.EnsureBuild(bot.CurrentRegionID, zoneId);
+
             IPathfindingMgr nav = PathfindingProvider.Instance;
             bool canCheck = zone != null && nav.IsAvailable && nav.HasNavmesh(zone);
             for (int attempt = 0; attempt < 5; attempt++)
             {
-                Vector3? prey = attempt == 0 ? HuntPoint(bot, bracket, central) : null;
-                hunting = prey.HasValue;
-                Vector3 anchor = prey ?? PatrolPoint(bot, bracket, central, current);
+                Vector3 anchor = PatrolPoint(bot, bracket, central, current);
                 if (!canCheck)
                     return anchor;
 
@@ -681,7 +704,6 @@ namespace DOL.GS
             }
 
             // No reachable field point this time: go to the central keep rather than the border.
-            hunting = false;
             if (central != null && canCheck)
             {
                 Vector3 keep = new(central.X, central.Y, central.Z);
@@ -722,8 +744,9 @@ namespace DOL.GS
         }
         public const int BattlegroundPatrolMaximumDistance = 14_000;
         /// <summary>Keep a patrol point this far from the zone border: Cathal's central keep is only about 4,000 from the east edge.</summary>
-        public const int BattlegroundPatrolBorderMargin = 1_500;
+        public const int BattlegroundPatrolBorderMargin = 1_000;
         private bool _battlegroundHunting;
+        private int _battlegroundPatrolCursor = -1;
 
         /// <summary>
         /// A patrol point of the bot's own: a random direction from the central keep, between
