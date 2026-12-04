@@ -201,7 +201,8 @@ public static class AutonomousBattlegroundPatrolPoints
             return null;
 
         // A portal-keep arrival can sit on a small mesh shelf of its own (Albion Cathal did).
-        // Accept an anchor only when it reaches the other realms' arrivals too.
+        // Accept an anchor only when it reaches the other realms' arrivals too; do not fall
+        // back to an unvalidated anchor, which would hide a disconnected arrival in the log.
         for (int i = 0; i < floors.Count; i++)
         {
             bool connected = true;
@@ -211,7 +212,10 @@ public static class AutonomousBattlegroundPatrolPoints
             if (connected)
                 return floors[i];
         }
-        return floors[0];
+        string floorText = string.Join(";", floors.Select(point => $"{point.X:0},{point.Y:0},{point.Z:0}"));
+        DOL.Logging.LoggerManager.Create(typeof(AutonomousBattlegroundPatrolPoints))
+            .Warn($"BG_PATROL_ANCHOR_DISCONNECTED region={regionId} zone={zone.ID} floors={floorText}");
+        return null;
     }
 
     private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps, float typicalZ)
@@ -243,20 +247,66 @@ public static class AutonomousBattlegroundPatrolPoints
         return result;
     }
 
-    private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to)
+    private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to) =>
+        HasConnector(nav, zone, from, to) && HasConnector(nav, zone, to, from);
+
+    private static bool HasConnector(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to)
     {
-        // Strict direct paths, and avoid closed doors: the runtime battleground door wrapper
-        // rejects a point that only a closed gate made "reachable" during the build.
         Span<WrappedPathfindingNode> nodes = stackalloc WrappedPathfindingNode[512];
-        return HasPath(nav, zone, from, to, nodes) && HasPath(nav, zone, to, from, nodes);
+        if (HasPath(nav, zone, from, to, nodes))
+            return true;
+        // A cross-map Detour search can stop far short after its node pool is exhausted.
+        // The zone road graph is the same proven-leg fallback the bot mover uses; only zones
+        // with roads data (Cathal) take it, while the classic battlegrounds keep the direct check.
+        if (!AutonomousZoneRoads.Covers(zone))
+            return false;
+        if (!AutonomousZoneRoads.TryRoute(nav, zone, from, to, out Vector3[] via))
+            return false;
+        Vector3 current = from;
+        foreach (Vector3 point in via)
+        {
+            if (!HasPath(nav, zone, current, point, nodes))
+                return false;
+            current = point;
+        }
+        return HasPath(nav, zone, current, to, nodes);
     }
 
     private static bool HasPath(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to,
         Span<WrappedPathfindingNode> nodes)
     {
-        PathfindingResult result = nav.GetPathStraight(zone, from, to, nav.BlockingDoorAvoidanceFilters, nodes);
-        return result.Status == PathfindingStatus.PathFound && result.NodeCount > 0 &&
-            result.NodeCount <= nodes.Length &&
-            Vector3.DistanceSquared(nodes[result.NodeCount - 1].Position, to) <= 96 * 96;
+        // One Detour query can return PartialPathFound before the far side of a battleground.
+        // Walk the corridor in bounded segments, exactly as the bot mover does, but keep the
+        // blocking-door filter so a closed gate can never make a point look reachable.
+        Vector3 current = from;
+        Span<Vector3> visited = stackalloc Vector3[17];
+        visited[0] = current;
+        int visitedCount = 1;
+        for (int segment = 0; segment < 16; segment++)
+        {
+            PathfindingResult result = nav.GetPathStraight(zone, current, to,
+                nav.BlockingDoorAvoidanceFilters, nodes);
+            if (result.NodeCount < 1 || result.NodeCount > nodes.Length)
+                return false;
+            Vector3 last = nodes[result.NodeCount - 1].Position;
+            if ((result.Status == PathfindingStatus.PathFound ||
+                 result.Status == PathfindingStatus.PartialPathFound) &&
+                Vector3.DistanceSquared(last, to) <= 96 * 96)
+                return true;
+            if (result.Status != PathfindingStatus.PartialPathFound)
+                return false;
+            bool cycle = false;
+            for (int i = 0; i < visitedCount; i++)
+                if (Vector3.DistanceSquared(visited[i], last) < 1)
+                {
+                    cycle = true;
+                    break;
+                }
+            if (cycle)
+                return false;
+            visited[visitedCount++] = last;
+            current = last;
+        }
+        return false;
     }
 }
