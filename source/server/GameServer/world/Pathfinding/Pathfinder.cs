@@ -169,18 +169,28 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// A bot's partial path that stops far short of its goal (Detour's search reached a dead end on
-        /// a long walk that first leads away from the goal) is replaced by the zone road route: the
-        /// Detour paths of its proven legs, joined, as far as the node buffer holds (then partial, and
-        /// the usual continuation replots from there). Short walks, DF and zones without roads are unchanged.
+        /// A bot's direct path that stops far short of its goal (PartialPathFound) or is refused
+        /// outright by the door wrapper (NoPathFound) is replaced by the zone road route: the
+        /// Detour paths of its proven legs, joined, as far as the node buffer holds (then partial,
+        /// and the usual continuation replots from there). The NoPathFound case is limited to a
+        /// battleground whose zone has road data: Cathal's cross-map routes hit a closed door and
+        /// never reach the partial branch that already used the graph. Short walks, DF, frontier
+        /// and zones without roads are unchanged.
         /// </summary>
         public static bool TryRoadPath(IPathfindingMgr nav, Zone zone, Vector3 position, Vector3 target, EDtPolyFlags[] filters,
             PathfindingResult direct, WrappedPathfindingNode[] nodes, int capacity, out PathfindingResult result)
         {
             result = direct;
-            if (direct.Status != PathfindingStatus.PartialPathFound || direct.NodeCount < 1 || direct.NodeCount > capacity ||
-                zone.ZoneRegion?.ID == AutonomousDarknessFallsPolicy.RegionId ||
-                Vector3.DistanceSquared(nodes[direct.NodeCount - 1].Position, target) <= 256 * 256)
+            if (zone.ZoneRegion?.ID == AutonomousDarknessFallsPolicy.RegionId)
+                return false;
+            bool partial = direct.Status == PathfindingStatus.PartialPathFound &&
+                direct.NodeCount >= 1 && direct.NodeCount <= capacity &&
+                Vector3.DistanceSquared(nodes[direct.NodeCount - 1].Position, target) > 256 * 256;
+            bool blockedBattleground = direct.Status == PathfindingStatus.NoPathFound &&
+                zone.ZoneRegion != null &&
+                BattlegroundBrackets.IsBattlegroundRegion(zone.ZoneRegion.ID) &&
+                AutonomousZoneRoads.Covers(zone);
+            if (!partial && !blockedBattleground)
                 return false;
             if (!AutonomousZoneRoads.TryRoute(nav, zone, position, target, out Vector3[] via))
                 return false;
