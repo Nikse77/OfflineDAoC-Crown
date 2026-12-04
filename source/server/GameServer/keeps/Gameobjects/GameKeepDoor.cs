@@ -12,6 +12,10 @@ namespace DOL.GS.Keeps
     public class GameKeepDoor : GameDoorBase, IKeepItem
     {
         private const int DOOR_CLOSE_THRESHOLD = 15;
+        // Owner 2026-12-04: Cathal's Albion portal-keep doors sit on the raised 4,963
+        // threshold while the courtyard is at 4,899. Teleporting at the door Z and
+        // only 150 units sideways dropped the player between the two leaves.
+        private const int CathalPortalTraverseDistance = 300;
         private static readonly Logging.Logger log = Logging.LoggerManager.Create(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
 
         #region properties
@@ -297,6 +301,12 @@ namespace DOL.GS.Keeps
 
         private bool TraverseDoor(GameLiving player)
         {
+                // Cathal's portal-keep doors are on a raised threshold; the keep centre is
+                // the courtyard floor. Move 300 units through the doorway from that floor,
+                // clear of both leaves, instead of at the door's raised Z.
+                if (Component?.Keep is AbstractGameKeep cathalKeep && cathalKeep.IsPortalKeep && cathalKeep.Region == 165)
+                    return TraverseCathalPortalDoor(player, cathalKeep);
+
                 int keepz = Z, distance = 0;
 
                 //calculate distance
@@ -358,6 +368,22 @@ namespace DOL.GS.Keeps
 
                 //move player
                 return player.MoveTo(CurrentRegionID, keepPoint.X, keepPoint.Y, keepz, player.Heading);
+        }
+
+        private bool TraverseCathalPortalDoor(GameLiving player, AbstractGameKeep keep)
+        {
+            double dx = keep.X - X;
+            double dy = keep.Y - Y;
+            double length = Math.Sqrt(dx * dx + dy * dy);
+            if (length < 1)
+                return false;
+
+            // The keep side is "inside"; the opposite side is the field.
+            bool outside = (player.X - X) * dx + (player.Y - Y) * dy < 0;
+            double sign = outside ? 1 : -1;
+            int targetX = X + (int)Math.Round(dx / length * CathalPortalTraverseDistance * sign);
+            int targetY = Y + (int)Math.Round(dy / length * CathalPortalTraverseDistance * sign);
+            return player.MoveTo(CurrentRegionID, targetX, targetY, keep.Z, player.Heading);
         }
 
         public override IList GetExamineMessages(GamePlayer player)
