@@ -14,6 +14,7 @@ public class UT_BattlegroundPatrolPoints
         {
             Assert.That(AutonomousBattlegroundPatrolPoints.BorderMargin, Is.EqualTo(1_000));
             Assert.That(AutonomousBattlegroundPatrolPoints.KeepMargin, Is.EqualTo(2_500));
+            Assert.That(AutonomousBattlegroundPatrolPoints.FloorSearchHeight, Is.EqualTo(6_000));
             Assert.That(AutonomousBattlegroundPatrolPoints.GridSteps, Is.EqualTo(12));
         });
     }

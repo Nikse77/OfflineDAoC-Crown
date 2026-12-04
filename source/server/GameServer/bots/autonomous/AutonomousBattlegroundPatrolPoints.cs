@@ -24,7 +24,9 @@ public static class AutonomousBattlegroundPatrolPoints
     public const int GridSteps = 12;
     public const int BorderMargin = 1_000;
     public const int KeepMargin = 2_500;
-    public const long RetryMilliseconds = 5 * 60_000;
+    // Cathal's mesh spans about 3,000-9,800; the old 1,500 search missed the high shelves.
+    public const int FloorSearchHeight = 6_000;
+    public const long RetryMilliseconds = 60_000;
 
     private static readonly HashSet<ushort> Regions = [165, 250, 251, 252, 253];
     private static readonly object Sync = new();
@@ -142,8 +144,18 @@ public static class AutonomousBattlegroundPatrolPoints
         }
 
         Vector3? anchor = AnchorFloor(nav, zone, keeps);
-        List<Vector3> candidates = Candidates(nav, zone, keeps, anchor);
-        Vector3[] points = AutonomousRvrPatrolPoints.Spread(candidates, PointCount(regionId));
+        if (!anchor.HasValue)
+        {
+            Store(regionId, zoneId, []);
+            return;
+        }
+
+        List<Vector3> candidates = Candidates(nav, zone, keeps, anchor.Value.Z);
+        int wanted = PointCount(regionId);
+        // Spread first, then pay for the route checks only on the shortlist: checking every
+        // grid candidate in both directions was the heaviest part of the build.
+        Vector3[] shortlist = AutonomousRvrPatrolPoints.Spread(candidates, Math.Min(candidates.Count, wanted * 3));
+        Vector3[] points = shortlist.Where(point => HasRoute(nav, zone, anchor.Value, point)).Take(wanted).ToArray();
         Store(regionId, zoneId, points);
         DOL.Logging.LoggerManager.Create(typeof(AutonomousBattlegroundPatrolPoints)).Info(
             $"BG_PATROL_POINTS region={regionId} zone={zoneId} name=\"{zone.Description}\" points={points.Length} " +
@@ -164,9 +176,8 @@ public static class AutonomousBattlegroundPatrolPoints
         return nav.GetClosestPoint(zone, new Vector3(keep.X, keep.Y, keep.Z), 600, 600, 2_000, nav.DefaultFilters);
     }
 
-    private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps, Vector3? anchor)
+    private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps, float typicalZ)
     {
-        float typicalZ = anchor?.Z ?? 0;
         var result = new List<Vector3>();
         for (int i = 0; i < GridSteps; i++)
         {
@@ -175,7 +186,7 @@ public static class AutonomousBattlegroundPatrolPoints
                 float x = zone.XOffset + (i + 0.5f) * zone.Width / GridSteps;
                 float y = zone.YOffset + (j + 0.5f) * zone.Height / GridSteps;
                 Vector3? floor = nav.GetClosestPoint(zone, new Vector3(x, y, typicalZ), 600, 600,
-                    typicalZ == 0 ? 20_000 : 1_500, nav.DefaultFilters);
+                    FloorSearchHeight, nav.DefaultFilters);
                 if (!floor.HasValue)
                     continue;
                 Vector3 point = floor.Value;
@@ -186,16 +197,15 @@ public static class AutonomousBattlegroundPatrolPoints
                         (float)KeepMargin * KeepMargin))
                     continue;
                 if (zone.ZoneRegion?.GetZone((int)point.X, (int)point.Y) != zone ||
-                    AutonomousZonePockets.Contains(zone.ID, point.X, point.Y, point.Z) ||
-                    !AutonomousRendezvousNavigation.HasLocalExit(nav, zone, point))
-                    continue;
-                if (anchor.HasValue &&
-                    (!AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, anchor.Value, point) ||
-                     !AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, point, anchor.Value)))
+                    AutonomousZonePockets.Contains(zone.ID, point.X, point.Y, point.Z))
                     continue;
                 result.Add(point);
             }
         }
         return result;
     }
+
+    private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to) =>
+        AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to) &&
+        AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, to, from);
 }
