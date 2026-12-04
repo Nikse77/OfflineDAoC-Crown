@@ -28,7 +28,8 @@ public static class AutonomousBattlegroundPatrolPoints
     public const int FloorSearchHeight = 6_000;
     public const long RetryMilliseconds = 60_000;
 
-    private static readonly HashSet<ushort> Regions = [165, 250, 251, 252, 253];
+    private static readonly ushort[] RegionOrder = [165, 250, 251, 252, 253];
+    private static readonly HashSet<ushort> Regions = [.. RegionOrder];
     private static readonly object Sync = new();
     private static readonly Dictionary<(ushort Region, ushort Zone), Built> Zones = new();
     private static readonly ConcurrentQueue<(ushort Region, ushort Zone)> Pending = new();
@@ -66,7 +67,7 @@ public static class AutonomousBattlegroundPatrolPoints
     [GameServerStartedEvent]
     public static void OnServerStarted(DOLEvent e, object sender, EventArgs args)
     {
-        foreach (ushort regionId in Regions)
+        foreach (ushort regionId in RegionOrder)
         {
             Region region = WorldMgr.GetRegion(regionId);
             if (region == null)
@@ -142,8 +143,13 @@ public static class AutonomousBattlegroundPatrolPoints
         {
             keeps = [];
         }
+        if (keeps.Length == 0)
+        {
+            Store(regionId, zoneId, []);
+            return;
+        }
 
-        Vector3? anchor = AnchorFloor(nav, zone, keeps);
+        Vector3? anchor = AnchorFloor(nav, zone, regionId);
         if (!anchor.HasValue)
         {
             Store(regionId, zoneId, []);
@@ -168,12 +174,24 @@ public static class AutonomousBattlegroundPatrolPoints
             Zones[(region, zone)] = new Built(points, GameLoop.GameLoopTime);
     }
 
-    private static Vector3? AnchorFloor(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps)
+    private static Vector3? AnchorFloor(IPathfindingMgr nav, Zone zone, ushort regionId)
     {
-        AbstractGameKeep keep = keeps.FirstOrDefault(candidate => !candidate.IsPortalKeep) ?? keeps.FirstOrDefault();
-        if (keep == null)
+        // Anchor on the open field outside a portal keep, not inside the central keep: the field
+        // is the network the patrol actually uses and the central keep must not shape the catalog.
+        BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(regionId);
+        if (bracket == null)
             return null;
-        return nav.GetClosestPoint(zone, new Vector3(keep.X, keep.Y, keep.Z), 600, 600, 2_000, nav.DefaultFilters);
+        foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
+        {
+            GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, realm);
+            if (arrival == null)
+                continue;
+            Vector3? floor = nav.GetClosestPoint(zone, new Vector3(arrival.X, arrival.Y, arrival.Z),
+                600, 600, 2_000, nav.DefaultFilters);
+            if (floor.HasValue)
+                return floor;
+        }
+        return null;
     }
 
     private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, AbstractGameKeep[] keeps, float typicalZ)
