@@ -9,7 +9,10 @@ BattlegroundExitPortal; the world database still lacks:
     Dun Orseo, and the six small side doors of the three mile gates. The
     client/navmesh door dump supplies their exact positions and headings. The
     main mile-gate leaves are already in the database; only the small ones are
-    missing.
+    missing;
+  * the Battleground row for region 165 must allow levels 36-49 (it still says
+    45-49). The code bracket is 36-49, and the server reads the database row
+    when it exists.
 
 The client has no ZONEJUMP.csv for zone 165, so no ZonePoint row can ever be
 triggered there. This script adds no ZonePoint rows and no field exit points:
@@ -88,6 +91,24 @@ DOOR_COLUMNS = ("Name", "Type", "Z", "Y", "X", "Heading", "InternalID", "Guild",
 WORLD_OBJECT_COLUMNS = ("ClassType", "TranslationId", "Name", "ExamineArticle", "X", "Y", "Z",
                         "Heading", "Region", "Model", "Emblem", "Realm", "RespawnInterval",
                         "LastTimeRowUpdated", "WorldObject_ID")
+BATTLEGROUND_LABEL = "Cathal Valley (Level 36-49)"
+
+
+def battleground_levels(database: Path) -> tuple[str, int, int, int, str] | None:
+    """The Battleground row change that lets levels 36-49 into Cathal Valley."""
+    connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    try:
+        row = connection.execute(
+            "SELECT MinLevel, MaxLevel, Battleground_ID FROM Battleground WHERE RegionID=165"
+        ).fetchone()
+    finally:
+        connection.close()
+
+    if row is None:
+        return ("insert", 165, 36, 49, BATTLEGROUND_LABEL)
+    if row[0] == 36 and row[1] == 49 and row[2] == BATTLEGROUND_LABEL:
+        return None
+    return ("update", 165, 36, 49, BATTLEGROUND_LABEL)
 
 
 def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
@@ -189,11 +210,15 @@ def main() -> int:
     args = parser.parse_args()
 
     doors, portals = rows_for(args.database)
-    if not doors and not portals:
-        print("Cathal Valley exits and keep doors already present; nothing to do.")
+    levels = battleground_levels(args.database)
+    if not doors and not portals and levels is None:
+        print("Cathal Valley exits, portals, doors and level bracket already present; nothing to do.")
         return 0
 
     print(f"Database: {args.database}")
+    if levels is not None:
+        action, region, minimum, maximum, label = levels
+        print(f"Battleground row to {action}: RegionID={region}, MinLevel={minimum}, MaxLevel={maximum}, Battleground_ID={label}")
     print(f"Door rows to add: {len(doors)}")
     for row in doors:
         print("  " + ", ".join(f"{name}={value}" for name, value in zip(DOOR_COLUMNS, row)))
@@ -228,10 +253,26 @@ def main() -> int:
             connection.executemany(
                 f"INSERT INTO WorldObject ({', '.join(WORLD_OBJECT_COLUMNS)}) VALUES ({placeholders})", portals
             )
+        if levels is not None:
+            action, region, minimum, maximum, label = levels
+            stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            if action == "insert":
+                connection.execute(
+                    "INSERT INTO Battleground (RegionID, MinLevel, MaxLevel, MaxRealmLevel, LastTimeRowUpdated, Battleground_ID) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    (region, minimum, maximum, 0, stamp, label),
+                )
+            else:
+                connection.execute(
+                    "UPDATE Battleground SET MinLevel=?, MaxLevel=?, Battleground_ID=?, LastTimeRowUpdated=? WHERE RegionID=?",
+                    (minimum, maximum, label, stamp, region),
+                )
         connection.commit()
     finally:
         connection.close()
     print(f"Inserted {len(doors)} Cathal Valley door row(s) and {len(portals)} exit portal row(s).")
+    if levels is not None:
+        print(f"Battleground region {levels[1]} set to levels {levels[2]}-{levels[3]}.")
     return 0
 
 

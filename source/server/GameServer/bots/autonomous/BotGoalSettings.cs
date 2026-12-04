@@ -87,8 +87,8 @@ public sealed record BotGoalSettings
         if (Levels20To24.RvR != 0) throw new InvalidDataException("Levels 20–24 cannot have RvR goals.");
         if (Levels25To29.RvR != 0) throw new InvalidDataException("Levels 25–29 cannot have RvR goals.");
         if (Levels30To35.RvR != 0) throw new InvalidDataException("Levels 30–35 cannot have RvR goals.");
-        // Levels 36-49 share a band, but only 45-49 have a bracket (Cathal Valley); the allocator
-        // filters by BattlegroundBrackets.LevelHasBracket, so 36-44 never take the slot.
+        // Levels 36-49 share a band and all have a bracket (Cathal Valley); the allocator still
+        // filters by BattlegroundBrackets.LevelHasBracket.
         if (Level50.Battlegrounds != 0) throw new InvalidDataException("Level 50 cannot have battleground goals (the battlegrounds are for levels 15-49).");
     }
 
@@ -179,7 +179,7 @@ public sealed record BotGoalSettings
         ValidateLegacyRow(legacy.Level50, "Level 50");
         if (legacy.Levels1To14.RvR != 0) throw new InvalidDataException("Levels 1–14 cannot have RvR goals.");
         if (legacy.Levels15To19.RvR != 0) throw new InvalidDataException("Levels 15–19 cannot have RvR goals.");
-        if (legacy.Levels36To49.Battlegrounds != 0) throw new InvalidDataException("Levels 36-49 cannot have battleground goals (the battlegrounds are for levels 15-49).");
+        if (legacy.Levels36To49.Battlegrounds != 0) throw new InvalidDataException("Legacy version 2 battleground percentages for levels 36-49 cannot be migrated; save the current format.");
         if (legacy.Level50.Battlegrounds != 0) throw new InvalidDataException("Level 50 cannot have battleground goals (the battlegrounds are for levels 15-49).");
         return new BotGoalSettings
         {

@@ -10,25 +10,28 @@ namespace DOL.UnitTests
     /// <summary>
     /// Battlegrounds as the fourth bot goal (owner, 2026-10-07): brackets by level only, a fixed count
     /// per realm and band, never for level 50, and slots only for levels with a bracket. Cathal Valley
-    /// adds the 45-49 bracket.
+    /// adds the 36-49 bracket.
     /// </summary>
     [TestFixture, NonParallelizable]
     public class UT_BattlegroundGoalsOct7
     {
         [TestCase(14, null)] [TestCase(15, "Abermenai")] [TestCase(19, "Abermenai")]
         [TestCase(20, "Thidranki")] [TestCase(24, "Thidranki")] [TestCase(25, "Murdaigean")] [TestCase(29, "Murdaigean")]
-        [TestCase(30, "Caledonia")] [TestCase(35, "Caledonia")] [TestCase(36, null)] [TestCase(44, null)]
-        [TestCase(45, "Cathal Valley")] [TestCase(49, "Cathal Valley")] [TestCase(50, null)]
+        [TestCase(30, "Caledonia")] [TestCase(35, "Caledonia")] [TestCase(36, "Cathal Valley")]
+        [TestCase(44, "Cathal Valley")] [TestCase(45, "Cathal Valley")] [TestCase(49, "Cathal Valley")]
+        [TestCase(50, null)]
         public void BracketsAreByLevelOnly(int level, string expected) =>
             Assert.That(BattlegroundBrackets.ForLevel(level)?.Name, Is.EqualTo(expected));
 
         [Test]
         public void CathalValleyHasItsOwnArrivalAndFieldPoints()
         {
-            BattlegroundBrackets.Bracket cathal = BattlegroundBrackets.ForLevel(45);
+            BattlegroundBrackets.Bracket cathal = BattlegroundBrackets.ForLevel(36);
             Assert.That(cathal, Is.Not.Null);
             Assert.That(BattlegroundBrackets.Count, Is.EqualTo(5));
             Assert.That(cathal.RegionId, Is.EqualTo(165));
+            Assert.That(cathal.MinLevel, Is.EqualTo(36));
+            Assert.That(cathal.MaxLevel, Is.EqualTo(49));
             Assert.That(cathal.CentralKeep, Is.EqualTo("Dun Orseo"));
             GameLocation entry = BattlegroundBrackets.Entry(cathal, eRealm.Albion);
             GameLocation field = BattlegroundBrackets.BotArrival(cathal, eRealm.Albion);

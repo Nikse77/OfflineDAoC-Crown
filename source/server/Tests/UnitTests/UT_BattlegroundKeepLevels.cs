@@ -6,7 +6,7 @@ namespace DOL.GS.Tests;
 [TestFixture]
 public sealed class UT_BattlegroundKeepLevels
 {
-    // Brackets: Abermenai 15-19, Thidranki 20-24, Murdaigean 25-29, Caledonia 30-35, Cathal 45-49.
+    // Brackets: Abermenai 15-19, Thidranki 20-24, Murdaigean 25-29, Caledonia 30-35, Cathal 36-49.
     [TestCase(19, false, 21)]
     [TestCase(19, true, 24)]
     [TestCase(24, false, 26)]

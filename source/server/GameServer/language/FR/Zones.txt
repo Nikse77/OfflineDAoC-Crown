@@ -239,8 +239,8 @@ Zone.Description.Agramon:							L'île d'Agramon
 Zone.ScreenDescription.Agramon:						L'île d'Agramon
 Zone.Description.IrishSea:							Les Eaux Hiberniennes
 Zone.ScreenDescription.IrishSea:					Les Eaux Hiberniennes
-Zone.Description.CathalValley:						Val de Saphir (45-49)
-Zone.ScreenDescription.CathalValley:				Val de Saphir (45-49)
+Zone.Description.CathalValley:						Val de Saphir (36-49)
+Zone.ScreenDescription.CathalValley:				Val de Saphir (36-49)
 Zone.Description.EmainMacha:						Emain Macha
 Zone.ScreenDescription.EmainMacha:					Emain Macha
 Zone.Description.Breifine:							Breifine

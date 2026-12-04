@@ -162,7 +162,7 @@ public partial class MainWindow
     }
 
     // 1–14 cannot do RvR or battlegrounds; the four low battleground bands cannot do RvR;
-    // 36–49 may use Cathal Valley (45–49); level 50 has no battleground bracket.
+    // 36–49 may use Cathal Valley; level 50 has no battleground bracket.
     private static bool GoalColumnAllowed(int row, int column) =>
         !((row == 0 && column >= 2) || (row is >= 1 and <= 4 && column == 2) || (row == 6 && column == 3));
 
