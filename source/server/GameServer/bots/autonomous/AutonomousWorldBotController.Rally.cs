@@ -545,7 +545,8 @@ public sealed partial class AutonomousWorldBotController
         return AutonomousGroupTravelPolicy.SkipsMarchHoldAtAssaultKeep(
             rvr: true, enemyKeep: keep != null && keep.Realm != bot.Realm,
             sameRegion: keep != null && keep.Region == bot.CurrentRegionID,
-            withinObjectiveRadius: keep != null && bot.IsWithinRadius(keep, SiegeHoldRadius));
+            withinObjectiveRadius: keep != null &&
+                Vector2.Distance(new(bot.X, bot.Y), new(keep.X, keep.Y)) <= SiegeHoldRadius);
     }
 
     /// <summary>Owner 2026-11-25: a shared travel status never writes an RvR line for a PvE or battleground group.</summary>
