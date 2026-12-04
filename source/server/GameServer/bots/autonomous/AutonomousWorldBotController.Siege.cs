@@ -328,8 +328,12 @@ namespace DOL.GS
         {
             reason = "no navmesh";
             // Owner 2026-11-28: a battleground engine spot must not be planned through a closed
-            // enemy door either. Frontier keeps its existing planning view.
-            IPathfindingMgr nav = AutonomousBattlegroundDoors.Applies(bot)
+            // enemy door either. Owner 2026-12-05: Applies() now covers frontier keep objectives
+            // too, and its strict DoorAwareNavigation rejected the courtyard ram spots
+            // (unconnected=35). Frontier placement stays on the keep-approach view; the
+            // door-aware guard still governs actual movement.
+            bool battleground = AutonomousBattlegroundDoors.UsesDoorAwarePaths(bot.CurrentRegionID, bot.IsAutonomousWorldBot);
+            IPathfindingMgr nav = battleground
                 ? AutonomousBattlegroundDoors.PathfindingFor(bot)
                 : AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm);
             if (!nav.IsAvailable || !nav.HasNavmesh(bot.CurrentZone)) return null;
