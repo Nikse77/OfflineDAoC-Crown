@@ -110,6 +110,9 @@ public static partial class AutonomousRvrEventLayer
         // Staged assault, first stage: the attacking warbands gather at their own border keep and
         // march together once enough are there (or at the muster deadline).
         public bool Marching = true;
+        /// <summary>Owner 2026-12-05: after the border-keep march order the assigned groups are the only
+        /// attackers; a new group waits for the next event instead of joining the column late.</summary>
+        public bool RosterClosed;
         public long MusterDeadlineTick;
         public bool MusterExtended;
         public int MusterExtensions;
@@ -567,6 +570,7 @@ public static partial class AutonomousRvrEventLayer
                         !PatrolHolds(force, nowTick) || NeedsMinimumArmy(active);
                     // Owner 2026-11-12: a bot on its own never joins an assault; only a group formed beforehand does.
                     if (patrolFree && force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) &&
+                        (!active.RosterClosed || active.Attackers.ContainsKey(force.GroupId)) &&
                         (!active.BattleStarted || active.Attackers.ContainsKey(force.GroupId) ||
                         ShouldJoinActiveEvent(force, active.Attackers.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
                         TryJoin(active.Attackers, force, Capacity(active)))
@@ -1080,6 +1084,32 @@ public static partial class AutonomousRvrEventLayer
         .Count(entry => nowTick - entry.Tick <= AttendanceFreshnessMilliseconds && entry.Bot?.IsAlive == true &&
             entry.Bot.ObjectState == GameObject.eObjectState.Active && active.Attackers.ContainsKey(entry.Force));
 
+    /// <summary>Owner 2026-12-05: every assigned attacking group has its leader at the border/portal
+    /// keep muster. The march order waits for all of them, so no assigned group is left behind.</summary>
+    private static bool AllAssignedGroupsMustered(ActiveEvent active, long nowTick)
+    {
+        if (active.Attackers.Count == 0)
+            return false;
+        var leaders = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var entry in active.Mustered.Values)
+        {
+            if (nowTick - entry.Tick > AttendanceFreshnessMilliseconds)
+                continue;
+            if (entry.Bot?.IsAlive != true || entry.Bot.ObjectState != GameObject.eObjectState.Active)
+                continue;
+            if (!active.Attackers.ContainsKey(entry.Force))
+                continue;
+            if (entry.Bot.Group != null && entry.Bot.Group.LivingLeader != entry.Bot)
+                continue;
+            leaders.Add(entry.Force);
+        }
+        return AllGroupsAtMuster(active.Attackers.Keys.ToArray(), leaders.ToArray());
+    }
+
+    /// <summary>Owner 2026-12-05: pure group-level check used by the border-keep march order.</summary>
+    public static bool AllGroupsAtMuster(IReadOnlyCollection<string> assigned, IReadOnlyCollection<string> present) =>
+        assigned != null && assigned.Count > 0 && present != null && assigned.All(group => present.Contains(group));
+
     /// <summary>The organizing group's leader stands at the muster (owner 2026-11-03); the deadline marches without it.</summary>
     private static bool OrganizerHasArrived(ActiveEvent active)
     {
@@ -1092,6 +1122,9 @@ public static partial class AutonomousRvrEventLayer
     {
         if (active.Marching) return;
         active.Marching = true;
+        // Owner 2026-12-05: the groups that depart are the assigned groups present at the border keep;
+        // no new group joins this march after the order. Relic and player-forced sieges keep their old flow.
+        active.RosterClosed = !active.RelicKeep && !active.Forced && !active.Retake;
         active.MarchedAttackers = MusterAttendance(active, nowTick);
         // A relic keep lies deep in the enemy realm: the Dun Dagda army (run 4) needed well over an hour from its
         // Emain Macha muster through the defenders on the way and failed at the one-hour mark.
@@ -1294,9 +1327,17 @@ public static partial class AutonomousRvrEventLayer
             if (inPosition) active.Mustered[botId] = (forceId, nowTick, bot, position);
             else active.Mustered.Remove(botId);
             int assigned = active.Attackers.Values.Sum();
-            if (MusterAttendance(active, nowTick) >= (active.Retake ? RetakeWaveSize(assigned) : MarchThreshold(active.RelicKeep, assigned)) &&
-                OrganizerHasArrived(active))
-                GiveMarchOrder(active, nowTick, "enough attackers mustered at the border keep");
+            int gathered = MusterAttendance(active, nowTick);
+            // Owner 2026-12-05: an automatic border-keep march starts only when every assigned group
+            // is there. A forced, retake or relic siege keeps its old threshold.
+            bool allGroups = !active.RelicKeep && !active.Forced && !active.Retake;
+            bool ready = allGroups
+                ? gathered >= MinimumArmy && AllAssignedGroupsMustered(active, nowTick)
+                : gathered >= (active.Retake ? RetakeWaveSize(assigned) : MarchThreshold(active.RelicKeep, assigned));
+            if (ready && OrganizerHasArrived(active))
+                GiveMarchOrder(active, nowTick, allGroups
+                    ? "all assigned groups mustered at the border keep"
+                    : "enough attackers mustered at the border keep");
         }
     }
 
@@ -1766,13 +1807,14 @@ public static partial class AutonomousRvrEventLayer
             // Run 15: the 20-minute deadline sent 21 of 64 to Caer Erasleigh while the rest were still on the
             // road (medallions, frontier teleporter); too few to ever start the battle. A thin muster waits
             // once more, ten minutes, for the army that is genuinely on its way.
-            int gathered = active.Mustered.Count;
+            int gathered = MusterAttendance(active, nowTick);
+            bool allGroups = active.RelicKeep || active.Forced || active.Retake || AllAssignedGroupsMustered(active, nowTick);
             // Owner 2026-11-10: the retake after a player's capture also waits for its army, up to five extensions of five minutes.
             bool mayExtend = active.Retake ? active.MusterExtensions < RetakeMusterExtensions :
                 active.RelicKeep ? active.MusterExtensions < RelicMusterExtensions : active.MusterExtensions < MusterExtensionsMilliseconds.Length;
             long extension = active.Retake ? RetakeMusterExtensionMilliseconds :
                 active.RelicKeep ? RelicMusterExtensionMilliseconds : mayExtend ? MusterExtensionsMilliseconds[active.MusterExtensions] : 0;
-            if (mayExtend && (gathered < RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true) || !MusterViable(active)))
+            if (mayExtend && (!allGroups || gathered < RealmEventPolicy.DynamicStartThreshold(active.RelicKeep, true) || !MusterViable(active)))
             {
                 active.MusterExtended = true;
                 active.MusterExtensions++;
@@ -1789,7 +1831,16 @@ public static partial class AutonomousRvrEventLayer
                     $"fewer than {MinimumArmy} bots or {AutonomousRvrCoalition.MinimumGroups} groups");
                 continue;
             }
-            GiveMarchOrder(active, nowTick, "muster deadline reached; marching with the attackers gathered");
+            if (!allGroups)
+            {
+                EndEvent(active, nowTick, $"Rally failed: not every assigned group reached the border keep " +
+                    $"({gathered} attackers, {active.Mustered.Values.Select(entry => entry.Force).Distinct(StringComparer.Ordinal).Count()} of " +
+                    $"{active.Attackers.Count} groups)");
+                continue;
+            }
+            GiveMarchOrder(active, nowTick, active.RelicKeep || active.Forced || active.Retake
+                ? "muster deadline reached; marching with the attackers gathered"
+                : "all assigned groups mustered by the deadline");
         }
         foreach (var active in Events.Values.Where(entry => entry.BattleStarted && !entry.DefenseReaction).ToArray())
         {

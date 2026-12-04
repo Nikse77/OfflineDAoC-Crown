@@ -17,6 +17,19 @@ namespace DOL.UnitTests
         public void AnArmyNeverMarchesUnderSixteen(int assigned, bool relic, int expected) =>
             Assert.That(AutonomousRvrEventLayer.MarchThreshold(relic, assigned), Is.EqualTo(expected));
 
+        [Test]
+        public void EveryAssignedGroupMustBeAtTheBorderKeepBeforeTheMarch()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousRvrEventLayer.AllGroupsAtMuster(new[] { "a", "b" }, new[] { "a", "b" }), Is.True);
+                Assert.That(AutonomousRvrEventLayer.AllGroupsAtMuster(new[] { "a", "b" }, new[] { "a" }), Is.False,
+                    "one assigned group is still missing");
+                Assert.That(AutonomousRvrEventLayer.AllGroupsAtMuster(new string[0], new[] { "a" }), Is.False,
+                    "no assigned group means no march");
+            });
+        }
+
         [TestCase(50, true)]
         [TestCase(49, false)]
         [TestCase(1, false)]
