@@ -24,6 +24,6 @@ public class UT_BattlegroundPatrolPoints
     [TestCase(251, 24)]
     [TestCase(252, 24)]
     [TestCase(253, 24)]
-    public void CathalGetsMorePointsThanTheClassicBattlegrounds(ushort region, int expected) =>
-        Assert.That(AutonomousBattlegroundPatrolPoints.PointCount(region), Is.EqualTo(expected));
+    public void CathalGetsMorePointsThanTheClassicBattlegrounds(int region, int expected) =>
+        Assert.That(AutonomousBattlegroundPatrolPoints.PointCount((ushort)region), Is.EqualTo(expected));
 }
