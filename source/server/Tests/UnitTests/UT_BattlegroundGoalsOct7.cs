@@ -38,8 +38,8 @@ namespace DOL.UnitTests
                 Assert.That(entry.X, Is.EqualTo(583575));
                 Assert.That(entry.Y, Is.EqualTo(584548));
                 Assert.That(field.RegionID, Is.EqualTo(165));
-                Assert.That(field.X, Is.EqualTo(583703));
-                Assert.That(field.Y, Is.EqualTo(583053));
+                Assert.That(field.X, Is.EqualTo(582576));
+                Assert.That(field.Y, Is.EqualTo(583497));
             });
         }
 

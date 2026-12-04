@@ -10,8 +10,11 @@ have:
     Dun Orseo. The client/navmesh door dump from the client session supplies
     their exact positions and headings.
 
-The source points of the exits are the Cathal portal-keep centres. The targets
-are the same destinations the four classic battlegrounds already use.
+The source points of the exits are 400 units outside the Cathal portal-keep
+gates, derived from the gate door midpoints; they must not coincide with the
+player entry inside the keep, or the arrival could trigger the exit at once.
+The targets are the same destinations the four classic battlegrounds already
+use.
 
 The script is a dry run unless --apply is given; --apply makes a SQLite backup
 first. It deliberately does not add a Teleport row: entry to Cathal is handled
@@ -39,9 +42,9 @@ BACKUP_DIR = REPO.parent / "playable" / "runtime" / "backups"
 
 # (realm, target region, target x/y/z, target heading, source x/y/z)
 EXITS = (
-    (1, 1, 585039, 477305, 2600, 2990, 583575, 584548, 4896),
-    (2, 100, 766160, 669487, 5736, 0, 574386, 538221, 4832),
-    (3, 200, 334435, 419941, 5184, 405, 536186, 584836, 5800),
+    (1, 1, 585039, 477305, 2600, 2990, 582851, 583787, 4896),
+    (2, 100, 766160, 669487, 5736, 0, 573785, 538703, 4832),
+    (3, 200, 334435, 419941, 5184, 405, 535785, 583881, 5800),
 )
 
 # The portal-keep and Dun Orseo doors from the client/navmesh dump. InternalID,

@@ -94,11 +94,11 @@ namespace DOL.GS
 
         /// <summary>
         /// Where a bot lands: open ground outside its portal keep's gate. The four shared-layout battlegrounds
-        /// use the original field points; Cathal Valley uses a point 1,500 units from its portal keep toward
-        /// Dun Orseo, outside the gate and on the field mesh that reaches the central keep.
-        /// Run 19-20: the players' arrival point is up inside the portal keep, behind its keep door (players click
-        /// through it); bots could not path out (NoPathFound), were sent home as stuck and teleported straight back,
-        /// so no bot ever reached a battleground's central keep. These spots are on the field mesh that reaches it.
+        /// use the original field points; Cathal Valley uses 800 units outside each portal-keep gate, along the
+        /// gate direction taken from its door positions, so the bot starts on the field mesh that reaches
+        /// Dun Orseo. Run 19-20: the players' arrival point is up inside the portal keep, behind its keep door
+        /// (players click through it); bots could not path out (NoPathFound), were sent home as stuck and
+        /// teleported straight back, so no bot ever reached a battleground's central keep.
         /// </summary>
         public static GameLocation BotArrival(Bracket bracket, eRealm realm) =>
             bracket.RegionId == 165 ? CathalBotArrival(realm) : ClassicBotArrival(bracket, realm);
@@ -120,13 +120,13 @@ namespace DOL.GS
             _ => null,
         };
 
-        /// <summary>Cathal Valley bot arrival: 1,500 units from each portal keep toward Dun Orseo, outside
-        /// the gate. The exact spot is checked with the installed navmesh before release.</summary>
+        /// <summary>Cathal Valley bot arrival: 800 units outside each portal-keep gate, along the gate
+        /// direction. The exact spot is checked with the installed navmesh before release.</summary>
         private static GameLocation CathalBotArrival(eRealm realm) => realm switch
         {
-            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 583703, 583053, 4896, 1988),
-            eRealm.Midgard => new GameLocation("Cathal Valley Mid field", 165, 575158, 539507, 4832, 571),
-            eRealm.Hibernia => new GameLocation("Cathal Valley Hib field", 165, 537499, 584111, 5800, 1791),
+            eRealm.Albion => new GameLocation("Cathal Valley Alb field", 165, 582576, 583497, 4896, 1024),
+            eRealm.Midgard => new GameLocation("Cathal Valley Mid field", 165, 573473, 538953, 4832, 2624),
+            eRealm.Hibernia => new GameLocation("Cathal Valley Hib field", 165, 535630, 583512, 5800, 766),
             _ => null,
         };
 
