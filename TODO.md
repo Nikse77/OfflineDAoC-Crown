@@ -15,3 +15,5 @@
   - [x] Applicazione sicura: rilevare il client di gioco in esecuzione e aspettare/rifiutare, backup dei soli file cambiati, rollback, verifica SHA-256 dopo la copia, `game.dll` solo con hash guard
   - [x] Trasporto: scaricare solo i file cambiati, progresso, spazio disco, ripresa dei file grandi, log e comportamento con dashboard spenta
   - [x] Test: unitari su manifest/filtro/percorsi/esclusioni, integrazione su cartella finta, prova in gioco; aggiornare LAN-PLAY e WORKFLOW
+- [ ] Raid di reame: Drago
+- [ ] Raid di reame: RELIC
