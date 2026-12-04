@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Frontier siege hold and inner-door ram placement** (owner 2026-12-05)
+- At Caer Benowyc the ordinary 600/300 march hold stopped and restarted the attacking groups in front of the keep while the rams worked (`waiting farthest=732`, `going on farthest=101`, `waiting farthest=887` in one minute). From 3,500 units of an enemy assault keep the keep-approach post now owns the halt; the march hold is skipped, so the group walks to its post and waits there for the stragglers. PvE, battlegrounds and own-keep defenses keep the old hold. The pure rule and its cases are in `UT_AutonomousGroupTravelPolicy`.
+- The 640-unit frontier door match is now scoped to the outer main gate (door number 1). Caer Benowyc's courtyard ramp legally passes about 220 units from the closed second door; the wide match treated that ramp as a through-door crossing and rejected all 35 ram spots (`unconnected=35`). Inner doors keep the 128-unit door-polygon match, battlegrounds keep 256. Tests in `UT_AutonomousBattlegroundDoors`.
+
 **Frontier keep door rule follows the objective keep** (owner 2026-12-04)
 - `19544cc3` applied the frontier closed-door rule to every door polygon in the region from the moment a force was committed. An army mustering at its own portal keep therefore could not path through the generic gate, and failed the rally with zero attackers at the target (Castle Sauvage, 2026-12-03/04). The rule now resolves the `rvr-keep-<id>` target keep and uses only that keep's doors; a Door/BlockingDoor polygon with no keep door is left to the shared route unless it is within 3,500 units of the objective. The target gate, postern, wall and recovery-teleport protections remain; battleground and PvE behavior is unchanged. Tests in `UT_AutonomousBattlegroundDoors`.
 

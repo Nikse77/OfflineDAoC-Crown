@@ -437,6 +437,9 @@ public sealed partial class AutonomousWorldBotController
     public static int ArmyHelpRadius(bool isMarchLeader) => isMarchLeader ? ArmyCombatHoldRadius : ArmyAssistRadius;
     public const int ArmyKeepUpDistance = 900;
     public const int ArmyArrivalRadius = 3000;
+    // Owner 2026-12-05: from this distance to an enemy assault keep the ordinary march hold is
+    // replaced by the keep-approach post, so the group does not stop and restart at the gate.
+    private const int SiegeHoldRadius = 3_500;
     // Run 10 (2026-10-15): Dun Dagda's siege opened with 11 of the army present after five minutes; the leader now waits
     // up to twelve minutes at the camp edge for the column.
     public const long ArmyArrivalHoldMilliseconds = 12 * 60_000;
@@ -489,6 +492,13 @@ public sealed partial class AutonomousWorldBotController
             _marchGroupWaiting = false;
             return true;
         }
+        if (rvr && AtAssaultKeep(bot, targetId))
+        {
+            // Owner 2026-12-05: the keep-approach post owns the halt. Do not let the 600/300
+            // march rule stop and restart the group in front of a working ram.
+            _marchGroupWaiting = false;
+            return false;
+        }
         bool wasWaiting = _marchGroupWaiting;
         bool wouldHold = AutonomousGroupPace.Decide(farthest, _marchGroupWaiting, compact: true) ==
                          AutonomousGroupPace.Decision.Wait;
@@ -521,6 +531,21 @@ public sealed partial class AutonomousWorldBotController
         string detail = $"The farthest member of the group is {(int)farthest} units behind";
         SetGroupTravelStatus(bot, kind, activity, place, detail, targetId, goal);
         return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-05: true when the group is close to the enemy keep it is assaulting. The
+    /// ordinary march hold is skipped there; the keep approach and its final post take over.
+    /// </summary>
+    private static bool AtAssaultKeep(GameBot bot, string targetId)
+    {
+        if (bot == null || !AutonomousGroupTravelPolicy.IsKeepDestination(targetId))
+            return false;
+        AbstractGameKeep keep = GetRallyKeep(targetId);
+        return AutonomousGroupTravelPolicy.SkipsMarchHoldAtAssaultKeep(
+            rvr: true, enemyKeep: keep != null && keep.Realm != bot.Realm,
+            sameRegion: keep != null && keep.Region == bot.CurrentRegionID,
+            withinObjectiveRadius: keep != null && bot.IsWithinRadius(keep, SiegeHoldRadius));
     }
 
     /// <summary>Owner 2026-11-25: a shared travel status never writes an RvR line for a PvE or battleground group.</summary>

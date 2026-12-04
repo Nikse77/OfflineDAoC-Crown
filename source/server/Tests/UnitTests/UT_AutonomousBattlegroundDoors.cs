@@ -98,6 +98,15 @@ public class UT_AutonomousBattlegroundDoors
             Is.EqualTo(expected));
     }
 
+    [TestCase(640, 1, 640, TestName = "Frontier wide match remains on the outer main gate")]
+    [TestCase(640, 2, 128, TestName = "Frontier wide match does not cover the inner keep door")]
+    [TestCase(256, 1, 256, TestName = "Battleground main gate keeps its 256 match")]
+    [TestCase(256, 2, 256, TestName = "Battleground inner door keeps its 256 match")]
+    public void WideFrontierDoorMatchIsScopedToTheOuterGate(int configured, int doorNumber, int expected)
+    {
+        Assert.That(AutonomousBattlegroundDoors.DoorMatchRadius(configured, doorNumber), Is.EqualTo(expected));
+    }
+
     [TestCase(true, 4000f, false, false, true, TestName = "Frontier portal gate away from the objective keeps the shared route")]
     [TestCase(true, 0f, false, false, false, TestName = "Frontier door polygon at the objective stays closed without a keep door")]
     [TestCase(false, 0f, false, false, false, TestName = "Battleground door polygon without a keep door stays closed")]

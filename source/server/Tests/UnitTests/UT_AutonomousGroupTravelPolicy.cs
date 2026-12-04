@@ -63,5 +63,15 @@ namespace DOL.UnitTests
             bool expected) =>
             Assert.That(AutonomousGroupTravelPolicy.HoldsAtPveCrossing(wouldHold, enteringStagingArea, crossingStarted),
                 Is.EqualTo(expected));
+
+        [TestCase(true, true, true, true, true, TestName = "an RvR group at the enemy assault keep skips the march hold")]
+        [TestCase(false, true, true, true, false, TestName = "a PvE group keeps the march hold")]
+        [TestCase(true, false, true, true, false, TestName = "an own-keep defense keeps the march hold")]
+        [TestCase(true, true, false, true, false, TestName = "a keep in another region does not skip the hold")]
+        [TestCase(true, true, true, false, false, TestName = "the hold remains while the group is far from the keep")]
+        public void OnlyAnRvRAssaultCloseToTheKeepSkipsTheMarchHold(bool rvr, bool enemyKeep, bool sameRegion,
+            bool withinObjectiveRadius, bool expected) =>
+            Assert.That(AutonomousGroupTravelPolicy.SkipsMarchHoldAtAssaultKeep(rvr, enemyKeep, sameRegion,
+                withinObjectiveRadius), Is.EqualTo(expected));
     }
 }

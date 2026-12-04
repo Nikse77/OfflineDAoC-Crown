@@ -166,6 +166,18 @@ public static class AutonomousBattlegroundDoors
     private const int FrontierDoorMatchRadius = 640;
     private const int AttackWallTopTolerance = 400;
     private const int DoorPathCheckRadius = 3_500;
+
+    /// <summary>
+    /// Owner 2026-12-05: the wide frontier match belongs to the outer main gate (door number 1),
+    /// not to the inner keep door. Caer Benowyc's courtyard ramp legally passes about 220 units
+    /// from the closed second door; the 640 match read that ramp as a through-door crossing and
+    /// left every ram spot for the second door "unconnected". Inner doors keep the old 128-unit
+    /// door-polygon match. Battlegrounds keep their 256-unit rule.
+    /// </summary>
+    public static int DoorMatchRadius(int configuredRadius, int doorNumber) =>
+        configuredRadius == FrontierDoorMatchRadius && doorNumber != 1
+            ? Pathfinder.DOOR_SEARCH_DISTANCE
+            : configuredRadius;
     private sealed class SightEntry { public int TargetId; public long Tick; public bool Blocked; }
     private static readonly ConditionalWeakTable<GameLiving, SightEntry> SightCache = new();
     private static readonly Dictionary<ushort, AbstractGameKeep> KeepsByRegion = new();
@@ -289,7 +301,7 @@ public static class AutonomousBattlegroundDoors
         }
         GameKeepDoor nearest = null;
         int matchRadius = target != null ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
-        float best = matchRadius * matchRadius;
+        float best = float.MaxValue;
         foreach (GameKeepDoor door in doors)
         {
             if (door == null || !DoorIsPassable(actor.Realm, door.Realm, door.IsAttackableDoor, door.IsAlive,
@@ -298,7 +310,8 @@ public static class AutonomousBattlegroundDoors
             float dx = door.X - point.X;
             float dy = door.Y - point.Y;
             float distance = dx * dx + dy * dy;
-            if (distance > best) continue;
+            int radius = DoorMatchRadius(matchRadius, door.DoorId % 100);
+            if (distance > radius * radius || distance >= best) continue;
             best = distance;
             nearest = door;
         }
@@ -342,7 +355,8 @@ public static class AutonomousBattlegroundDoors
             bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy >= outward2;
             if (actorOutside == targetOutside) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
-            if (distance > matchRadius) continue;
+            int radius = DoorMatchRadius(matchRadius, door.DoorId % 100);
+            if (distance > radius) continue;
             // A defender on the battlements shoots over the gate, not through it.
             double z = from.Z + t * (to.Z - from.Z);
             if (Math.Abs(z - door.Z) > AttackWallTopTolerance) continue;
@@ -619,13 +633,14 @@ public static class AutonomousBattlegroundDoors
         private bool Passable(Vector3 node)
         {
             GameKeepDoor nearest = null;
-            float best = _doorMatchRadius * _doorMatchRadius;
+            float best = float.MaxValue;
             foreach (GameKeepDoor door in _doors)
             {
                 float dx = door.X - node.X;
                 float dy = door.Y - node.Y;
                 float distance = dx * dx + dy * dy;
-                if (distance > best) continue;
+                int radius = DoorMatchRadius(_doorMatchRadius, door.DoorId % 100);
+                if (distance > radius * radius || distance >= best) continue;
                 best = distance;
                 nearest = door;
             }

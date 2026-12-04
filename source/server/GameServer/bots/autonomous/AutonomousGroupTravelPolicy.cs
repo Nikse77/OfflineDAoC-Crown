@@ -64,5 +64,16 @@ namespace DOL.GS
         /// </summary>
         public static bool HoldsAtPveCrossing(bool wouldHold, bool enteringStagingArea, bool crossingStarted) =>
             wouldHold && !PveCrossingAllowsTravel(enteringStagingArea, crossingStarted);
+
+        /// <summary>
+        /// Owner 2026-12-05: at an enemy assault keep the ordinary 600/300 march hold must not
+        /// stop and restart the group while the rams work: Caer Benowyc logged waiting farthest=732,
+        /// going on farthest=101, waiting farthest=887, going on farthest=94 in one minute. Once
+        /// the group is close to the objective the keep-approach post owns the halt; stragglers catch
+        /// up to the leader there. PvE, battlegrounds and own-keep defenses keep the march hold.
+        /// </summary>
+        public static bool SkipsMarchHoldAtAssaultKeep(bool rvr, bool enemyKeep, bool sameRegion,
+            bool withinObjectiveRadius) =>
+            rvr && enemyKeep && sameRegion && withinObjectiveRadius;
     }
 }
