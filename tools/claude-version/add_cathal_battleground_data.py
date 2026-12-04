@@ -5,9 +5,11 @@ BattlegroundExitPortal; the world database still lacks:
 
   * one clickable exit portal per realm inside its own portal keep, as ordinary
     WorldObject rows using the BattlegroundExitPortal class;
-  * the two doors of each portal keep and the two doors of the central keep
-    Dun Orseo. The client/navmesh door dump supplies their exact positions and
-    headings.
+  * the two doors of each portal keep, the two doors of the central keep
+    Dun Orseo, and the six small side doors of the three mile gates. The
+    client/navmesh door dump supplies their exact positions and headings. The
+    main mile-gate leaves are already in the database; only the small ones are
+    missing.
 
 The client has no ZONEJUMP.csv for zone 165, so no ZonePoint row can ever be
 triggered there. This script adds no ZonePoint rows and no field exit points:
@@ -66,6 +68,20 @@ DOORS = (
     (165181102, 584963, 557538, 5670, 3072, 46000),
 )
 
+# The six small side doors of the three Cathal mile gates. The main leaves
+# (…01/…02) are already in the database; these are the upper/lateral leaves
+# from the same client dump. The same pattern (Type 1, Level 20, Realm 6,
+# IsPostern 1, Health 2545, State 0 open) is used by the small mile-gate doors
+# in zones 111, 112 and 113. InternalID, X, Y, Z, Heading, Health.
+MILE_GATE_DOORS = (
+    (165102303, 531272, 566390, 5127, 10, 2545),    # Hibernia mile gate
+    (165102304, 530304, 566373, 5127, 10, 2545),
+    (165102403, 555257, 577688, 3855, 2048, 2545),  # Albion mile gate
+    (165102404, 555257, 578659, 3855, 2048, 2545),
+    (165102503, 555257, 535707, 4655, 2048, 2545),  # Midgard mile gate
+    (165102504, 555257, 536675, 4655, 2048, 2545),
+)
+
 DOOR_COLUMNS = ("Name", "Type", "Z", "Y", "X", "Heading", "InternalID", "Guild", "Level",
                 "Realm", "Flags", "Locked", "Health", "IsPostern", "State",
                 "LastTimeRowUpdated", "Door_ID")
@@ -109,6 +125,31 @@ def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
                 health,
                 0,
                 1,
+                stamp,
+                str(uuid.uuid5(uuid.NAMESPACE_URL, f"cathal-door-{internal_id}")),
+            )
+        )
+
+    for internal_id, x, y, z, heading, health in MILE_GATE_DOORS:
+        if internal_id in existing_doors:
+            continue
+        doors.append(
+            (
+                "door",
+                1,
+                z,
+                y,
+                x,
+                heading,
+                internal_id,
+                None,
+                20,
+                6,
+                0,
+                0,
+                health,
+                1,
+                0,
                 stamp,
                 str(uuid.uuid5(uuid.NAMESPACE_URL, f"cathal-door-{internal_id}")),
             )
