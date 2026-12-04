@@ -23,6 +23,16 @@ namespace DOL.GS
             207156901, 207156902
         ];
 
+        /// <summary>Owner 2026-12-04: Cathal Valley's twelve mile-gate leaves are locked open
+        /// by the world data. A plain GameDoor used to start its five-second close timer on load,
+        /// close them, and then they could not be reopened because they are locked.</summary>
+        private static readonly HashSet<int> CathalMileGateDoorIds =
+        [
+            165102301, 165102302, 165102303, 165102304,
+            165102401, 165102402, 165102403, 165102404,
+            165102501, 165102502, 165102503, 165102504,
+        ];
+
         private bool _openDead = false;
         private CloseDoorAction _closeDoorAction;
 
@@ -33,8 +43,26 @@ namespace DOL.GS
             m_model = 0xFFFF;
         }
 
+        private bool IsCathalMileGate() => CathalMileGateDoorIds.Contains(DoorId);
+
+        private void KeepCathalMileGateOpen()
+        {
+            if (!Locked)
+                Locked = true;
+            if (State != eDoorState.Open)
+                State = eDoorState.Open;
+            _closeDoorAction?.Stop();
+            _closeDoorAction = null;
+        }
+
         public override void Open(GameLiving opener = null)
         {
+            if (IsCathalMileGate())
+            {
+                KeepCathalMileGateOpen();
+                return;
+            }
+
             if (!Locked)
                 State = eDoorState.Open;
 
@@ -57,6 +85,12 @@ namespace DOL.GS
 
         public override void Close(GameLiving closer = null)
         {
+            if (IsCathalMileGate())
+            {
+                KeepCathalMileGateOpen();
+                return;
+            }
+
             if (!_openDead)
                 State = eDoorState.Closed;
 
@@ -160,6 +194,12 @@ namespace DOL.GS
         public override void LoadFromDatabase(DataObject obj)
         {
             base.LoadFromDatabase(obj);
+
+            if (IsCathalMileGate())
+            {
+                KeepCathalMileGateOpen();
+                return;
+            }
 
             if (State is eDoorState.Open)
             {
