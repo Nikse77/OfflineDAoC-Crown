@@ -547,7 +547,10 @@ public static class AutonomousBattlegroundSquads
                 {
                     if (SquadOf(leader) is { } joinedSquad)
                         ResetReady(joinedSquad);
-                    MarkWaiting(bot, "Waiting at the portal keep for its party");
+                    // Owner 2026-12-04: a member removed and re-added in the same pass is already
+                    // on the field beside its leader; only a genuine far newcomer waits at the keep.
+                    if (!bot.IsWithinRadius(leader, 2000))
+                        MarkWaiting(bot, "Waiting at the portal keep for its party");
                     Log.Info($"BG_SQUAD_JOINED squad={SquadOf(leader)?.Id} bot=\"{bot.Name}\" leader=\"{leader.Name}\"");
                     free.Remove(bot);
                 }

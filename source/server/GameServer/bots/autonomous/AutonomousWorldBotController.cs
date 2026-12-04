@@ -669,9 +669,18 @@ namespace DOL.GS
                 bool battlegroundPortalRest = _battlegroundPortalResting &&
                     BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
                     AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground);
+                // Owner 2026-12-04: the in-field recovery of a regrouping battleground squad is
+                // started by FollowBattlegroundSquad; without this exemption the generic wake
+                // below cleared it every AI turn, so the bot stood and sat again and the
+                // regeneration timers restarted before a tick (Cathal's crowded field fights).
+                bool battlegroundRegroupRest =
+                    BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
+                    AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.Battleground) &&
+                    AutonomousBattlegroundSquads.IsRegrouping(bot);
                 if (!battlegroundPortalRest)
                     _battlegroundPortalResting = false;
-                if (bot.IsRecoveryResting && !recoveringAtCurrentCamp && !_dungeonRouteResting && !battlegroundPortalRest &&
+                if (bot.IsRecoveryResting && !recoveringAtCurrentCamp && !_dungeonRouteResting &&
+                    !battlegroundPortalRest && !battlegroundRegroupRest &&
                     _groupDirective?.Phase != "Regrouping" && !_townIdleUntilUtc.HasValue)
                     bot.WakeRecoveryRest();
 
