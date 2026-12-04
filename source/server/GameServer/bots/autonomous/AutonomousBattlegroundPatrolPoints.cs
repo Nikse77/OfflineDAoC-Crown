@@ -127,8 +127,10 @@ public static class AutonomousBattlegroundPatrolPoints
         Region region = WorldMgr.GetRegion(regionId);
         Zone zone = region?.Zones.FirstOrDefault(candidate => candidate.ID == zoneId);
         IPathfindingMgr nav = PathfindingProvider.Instance;
+        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousBattlegroundPatrolPoints));
         if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
         {
+            log.Info($"BG_PATROL_POINTS_SKIP region={regionId} zone={zoneId} reason=mesh");
             Store(regionId, zoneId, []);
             return;
         }
@@ -145,6 +147,7 @@ public static class AutonomousBattlegroundPatrolPoints
         }
         if (keeps.Length == 0)
         {
+            log.Info($"BG_PATROL_POINTS_SKIP region={regionId} zone={zoneId} reason=keeps");
             Store(regionId, zoneId, []);
             return;
         }
@@ -152,6 +155,7 @@ public static class AutonomousBattlegroundPatrolPoints
         Vector3? anchor = AnchorFloor(nav, zone, regionId);
         if (!anchor.HasValue)
         {
+            log.Info($"BG_PATROL_POINTS_SKIP region={regionId} zone={zoneId} reason=anchor");
             Store(regionId, zoneId, []);
             return;
         }
@@ -163,8 +167,9 @@ public static class AutonomousBattlegroundPatrolPoints
         Vector3[] shortlist = AutonomousRvrPatrolPoints.Spread(candidates, Math.Min(candidates.Count, wanted * 3));
         Vector3[] points = shortlist.Where(point => HasRoute(nav, zone, anchor.Value, point)).Take(wanted).ToArray();
         Store(regionId, zoneId, points);
-        DOL.Logging.LoggerManager.Create(typeof(AutonomousBattlegroundPatrolPoints)).Info(
+        log.Info(
             $"BG_PATROL_POINTS region={regionId} zone={zoneId} name=\"{zone.Description}\" points={points.Length} " +
+            $"candidates={candidates.Count} shortlist={shortlist.Length} anchor={anchor.Value.X:0},{anchor.Value.Y:0},{anchor.Value.Z:0} " +
             $"at={string.Join(";", points.Select(point => $"{point.X:0},{point.Y:0}"))}");
     }
 
