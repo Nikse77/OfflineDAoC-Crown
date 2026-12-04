@@ -12,7 +12,10 @@ BattlegroundExitPortal; the world database still lacks:
     missing;
   * the Battleground row for region 165 must allow levels 36-49 (it still says
     45-49). The code bracket is 36-49, and the server reads the database row
-    when it exists.
+    when it exists;
+  * the twelve mile-gate leaves are kept open and locked. An ordinary GameDoor
+    that can be opened by interaction is not registered with pathfinding, so
+    its polygons stay BlockingDoor and the bots cannot cross.
 
 The client has no ZONEJUMP.csv for zone 165, so no ZonePoint row can ever be
 triggered there. This script adds no ZonePoint rows and no field exit points:
@@ -85,6 +88,16 @@ MILE_GATE_DOORS = (
     (165102504, 555257, 536675, 4655, 2048, 2545),
 )
 
+# All twelve leaves of the three Cathal mile gates are kept open and locked:
+# an ordinary GameDoor that can be opened by interaction is not registered with
+# the pathfinding provider, so its navmesh polygons stay BlockingDoor and the
+# bots cannot cross. Locked + State 0 makes RegisterDoor update them as open.
+MILE_GATE_ALWAYS_OPEN = (
+    165102301, 165102302, 165102303, 165102304,  # Hibernia mile gate
+    165102401, 165102402, 165102403, 165102404,  # Albion mile gate
+    165102501, 165102502, 165102503, 165102504,  # Midgard mile gate
+)
+
 DOOR_COLUMNS = ("Name", "Type", "Z", "Y", "X", "Heading", "InternalID", "Guild", "Level",
                 "Realm", "Flags", "Locked", "Health", "IsPostern", "State",
                 "LastTimeRowUpdated", "Door_ID")
@@ -109,6 +122,20 @@ def battleground_levels(database: Path) -> tuple[str, int, int, int, str] | None
     if row[0] == 36 and row[1] == 49 and row[2] == BATTLEGROUND_LABEL:
         return None
     return ("update", 165, 36, 49, BATTLEGROUND_LABEL)
+
+
+def mile_gates_to_lock(database: Path) -> list[int]:
+    """Mile-gate leaves that are not already locked open."""
+    placeholders = ", ".join("?" for _ in MILE_GATE_ALWAYS_OPEN)
+    connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    try:
+        rows = connection.execute(
+            f"SELECT InternalID, Locked, State FROM Door WHERE InternalID IN ({placeholders})",
+            MILE_GATE_ALWAYS_OPEN,
+        ).fetchall()
+    finally:
+        connection.close()
+    return [internal_id for internal_id, locked, state in rows if locked != 1 or state != 0]
 
 
 def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
@@ -167,7 +194,7 @@ def rows_for(database: Path) -> tuple[list[tuple], list[tuple]]:
                 20,
                 6,
                 0,
-                0,
+                1,
                 health,
                 1,
                 0,
@@ -211,7 +238,8 @@ def main() -> int:
 
     doors, portals = rows_for(args.database)
     levels = battleground_levels(args.database)
-    if not doors and not portals and levels is None:
+    open_ids = mile_gates_to_lock(args.database)
+    if not doors and not portals and levels is None and not open_ids:
         print("Cathal Valley exits, portals, doors and level bracket already present; nothing to do.")
         return 0
 
@@ -225,6 +253,8 @@ def main() -> int:
     print(f"WorldObject rows to add: {len(portals)}")
     for row in portals:
         print("  " + ", ".join(f"{name}={value}" for name, value in zip(WORLD_OBJECT_COLUMNS, row)))
+    if open_ids:
+        print(f"Mile-gate leaves to lock open: {len(open_ids)} ({', '.join(str(i) for i in open_ids)})")
 
     if not args.apply:
         print("Dry run only. Re-run with --apply to write these rows.")
@@ -267,12 +297,20 @@ def main() -> int:
                     "UPDATE Battleground SET MinLevel=?, MaxLevel=?, Battleground_ID=?, LastTimeRowUpdated=? WHERE RegionID=?",
                     (minimum, maximum, label, stamp, region),
                 )
+        if open_ids:
+            placeholders = ", ".join("?" for _ in open_ids)
+            connection.execute(
+                f"UPDATE Door SET Locked=1, State=0 WHERE InternalID IN ({placeholders})",
+                open_ids,
+            )
         connection.commit()
     finally:
         connection.close()
     print(f"Inserted {len(doors)} Cathal Valley door row(s) and {len(portals)} exit portal row(s).")
     if levels is not None:
         print(f"Battleground region {levels[1]} set to levels {levels[2]}-{levels[3]}.")
+    if open_ids:
+        print(f"Locked open {len(open_ids)} Cathal Valley mile-gate leaf/leaves.")
     return 0
 
 
