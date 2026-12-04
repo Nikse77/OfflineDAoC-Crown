@@ -29,12 +29,13 @@ public static class AutonomousBattlegroundWave
     // The staging point is 2,500 from the keep and the gathered radius reaches 900 beyond it.
     public const int ParticipantRadius = 3_400;
 
-    // Owner 2026-10-27: a realm assaults the central keep only when it calls an assault, on average every 45 minutes
-    // (30 to 60, at random), for at most 30 minutes (20 until the evening of 2026-10-27: no call ever took a keep).
-    // Between calls its bots hunt the other realms in the field.
-    public const long MinimumCallIntervalMilliseconds = 30 * 60_000L;
-    public const long MaximumCallIntervalMilliseconds = 60 * 60_000L;
+    // Owner 2026-12-04: one wave per battleground at a time, with one realm active. The per-BG
+    // interval is 5-45 minutes; if no realm has the minimum bots, retry after five minutes
+    // without consuming the interval. A call still lasts at most thirty minutes.
+    public const long MinimumCallIntervalMilliseconds = 5 * 60_000L;
+    public const long MaximumCallIntervalMilliseconds = 45 * 60_000L;
     public const long AssaultCallMilliseconds = 30 * 60_000L;
+    public const long NoEligibleRetryMilliseconds = 5 * 60_000L;
 
     private sealed class Wave
     {
@@ -43,66 +44,113 @@ public static class AutonomousBattlegroundWave
         public bool Going;
         public int Total, Gathered, NearKeep;
         public bool Called;
-        public long NextCallTick, CallUntilTick;
+        public long CallUntilTick;
         public readonly HashSet<long> Participants = new();
     }
 
-    private static readonly ConcurrentDictionary<(ushort Region, eRealm Realm), Wave> Waves = new();
+    private sealed class RegionWave
+    {
+        public long NextCallTick;
+        public long RetryTick;
+        public eRealm ActiveRealm = eRealm.None;
+        public eRealm LastRealm = eRealm.None;
+        public long CallUntilTick;
+    }
 
-    private static Wave NewWave(long now) => new() { GatherSince = now, NextCallTick = now + RollCallInterval(Random.Shared) };
+    private static readonly ConcurrentDictionary<(ushort Region, eRealm Realm), Wave> Waves = new();
+    private static readonly ConcurrentDictionary<ushort, RegionWave> Regions = new();
+    private static readonly eRealm[] RealmOrder = [eRealm.Albion, eRealm.Midgard, eRealm.Hibernia];
+
+    private static Wave NewWave(long now) => new() { GatherSince = now };
+
+    private static RegionWave NewRegionWave(long now) =>
+        new() { NextCallTick = now + RollCallInterval(Random.Shared) };
 
     public static long RollCallInterval(Random random) =>
         random.NextInt64(MinimumCallIntervalMilliseconds, MaximumCallIntervalMilliseconds + 1);
 
+    /// <summary>Owner 2026-12-04: the next realm after <paramref name="last"/> in Albion, Midgard,
+    /// Hibernia order that is eligible; None when none is eligible.</summary>
+    public static eRealm NextRealm(eRealm last, Func<eRealm, bool> eligible)
+    {
+        int start = Array.IndexOf(RealmOrder, last);
+        for (int step = 1; step <= RealmOrder.Length; step++)
+        {
+            eRealm candidate = RealmOrder[(start + step + RealmOrder.Length) % RealmOrder.Length];
+            if (eligible(candidate)) return candidate;
+        }
+        return eRealm.None;
+    }
+
     /// <summary>
-    /// True while the realm's assault call on the central keep lasts. A call starts when its timer is up and the realm
-    /// has at least <see cref="MinimumWave"/> bots inside (otherwise it retries a minute later), and ends after
-    /// <see cref="AssaultCallMilliseconds"/>, when the realm holds the keep or when its wave is spent.
+    /// True while this realm's assault call on the central keep lasts. One realm at a time per
+    /// battleground: the per-BG timer chooses the next eligible realm in Albion, Midgard,
+    /// Hibernia order (at least <see cref="MinimumWave"/> bots inside, the holder excluded).
+    /// A call lasts at most <see cref="AssaultCallMilliseconds"/>; when none is eligible it
+    /// retries after <see cref="NoEligibleRetryMilliseconds"/> without consuming the interval.
     /// </summary>
     public static bool AssaultCalled(BattlegroundBrackets.Bracket bracket, eRealm realm, AbstractGameKeep central)
     {
         if (bracket == null || central == null) return false;
         long now = GameLoop.GameLoopTime;
+        RegionWave region = Regions.GetOrAdd(bracket.RegionId, _ => NewRegionWave(now));
         Wave wave = Waves.GetOrAdd((bracket.RegionId, realm), _ => NewWave(now));
-        lock (wave)
+        lock (region)
         {
-            if (wave.Called && (now >= wave.CallUntilTick || central.Realm == realm))
-                EndCall(wave, now, bracket, realm, central.Realm == realm ? "keep taken" : "time up");
-            // A realm that holds the keep calls no assault on it (the call starts once the keep is lost).
-            if (!wave.Called && now >= wave.NextCallTick && central.Realm != realm)
+            if (region.ActiveRealm == realm)
             {
-                if (now >= wave.NextTotalCount)
+                lock (wave)
                 {
-                    wave.NextTotalCount = now + 5_000;
-                    wave.Total = AutonomousBotRegistry.Snapshot().Count(other => other.IsAlive && other.Realm == realm &&
-                        other.CurrentRegionID == bracket.RegionId);
-                }
-                if (IsTooFew(wave.Total))
-                    wave.NextCallTick = now + 60_000;
-                else
-                {
-                    wave.Called = true;
-                    wave.CallUntilTick = now + AssaultCallMilliseconds;
-                    wave.Going = false;
-                    wave.GatherSince = now;
-                    wave.Participants.Clear();
-                    RecordParticipants(wave, bracket, realm, central);
-                    Log.Info($"BG_ASSAULT_CALLED battleground={bracket.Name} realm={GlobalConstants.RealmToName(realm)} " +
-                             $"keep=\"{central.Name}\" inside={wave.Total} minutes={AssaultCallMilliseconds / 60_000}");
+                    if (!wave.Called)
+                    {
+                        ClearActive(region, realm, now);
+                        return false;
+                    }
+                    if (now >= wave.CallUntilTick || central.Realm == realm)
+                        EndCall(wave, region, bracket, realm, now,
+                            central.Realm == realm ? "keep taken" : "time up");
+                    return wave.Called;
                 }
             }
-            return wave.Called;
+            if (region.ActiveRealm != eRealm.None)
+                return false;
+            if (now < region.NextCallTick || now < region.RetryTick)
+                return false;
+            eRealm chosen = NextRealm(region.LastRealm, candidate =>
+                candidate != central.Realm && CountRealmBots(bracket.RegionId, candidate) >= MinimumWave);
+            if (chosen == eRealm.None)
+            {
+                region.RetryTick = now + NoEligibleRetryMilliseconds;
+                return false;
+            }
+            Wave chosenWave = Waves.GetOrAdd((bracket.RegionId, chosen), _ => NewWave(now));
+            lock (chosenWave)
+            {
+                chosenWave.Total = CountRealmBots(bracket.RegionId, chosen);
+                chosenWave.Called = true;
+                chosenWave.CallUntilTick = now + AssaultCallMilliseconds;
+                chosenWave.Going = false;
+                chosenWave.GatherSince = now;
+                chosenWave.Participants.Clear();
+                RecordParticipants(chosenWave, bracket, chosen, central);
+                region.ActiveRealm = chosen;
+                region.LastRealm = chosen;
+                region.CallUntilTick = chosenWave.CallUntilTick;
+                region.RetryTick = 0;
+                Log.Info($"BG_ASSAULT_CALLED battleground={bracket.Name} realm={GlobalConstants.RealmToName(chosen)} " +
+                         $"keep=\"{central.Name}\" inside={chosenWave.Total} minutes={AssaultCallMilliseconds / 60_000}");
+            }
+            return chosen == realm;
         }
     }
 
     /// <summary>
-    /// True while the realm's assault call lasts. Read only: the call starts and ends in <see cref="AssaultCalled"/>.
+    /// True while this realm's assault call lasts. Read only: the call starts and ends in
+    /// <see cref="AssaultCalled"/> and <see cref="MaintainCalls"/>.
     /// </summary>
-    public static bool IsCalled(ushort regionId, eRealm realm)
-    {
-        if (!Waves.TryGetValue((regionId, realm), out Wave wave)) return false;
-        lock (wave) return wave.Called && GameLoop.GameLoopTime < wave.CallUntilTick;
-    }
+    public static bool IsCalled(ushort regionId, eRealm realm) =>
+        Regions.TryGetValue(regionId, out RegionWave region) &&
+        region.ActiveRealm == realm && GameLoop.GameLoopTime < region.CallUntilTick;
 
     /// <summary>Owner 2026-11-27: a participant is defeated when it is dead or has released at the portal keep.
     /// Owner 2026-11-28: this is a state detector only; a defeated wave no longer ends the assault call.</summary>
@@ -120,14 +168,25 @@ public static class AutonomousBattlegroundWave
     public static bool ShouldEndCall(bool keepTaken, bool timeUp, int participantsRemaining) =>
         keepTaken || timeUp || participantsRemaining == 0;
 
-    private static void EndCall(Wave wave, long now, BattlegroundBrackets.Bracket bracket, eRealm realm, string reason)
+    private static void EndCall(Wave wave, RegionWave region, BattlegroundBrackets.Bracket bracket, eRealm realm,
+        long now, string reason)
     {
         wave.Called = false;
         wave.Going = false;
         wave.GatherSince = now;
-        wave.NextCallTick = now + RollCallInterval(Random.Shared);
+        if (region.ActiveRealm == realm)
+            ClearActive(region, realm, now);
         Log.Info($"BG_ASSAULT_CALL_ENDED battleground={bracket.Name} realm={GlobalConstants.RealmToName(realm)} reason=\"{reason}\" " +
-                 $"nextInMinutes={(wave.NextCallTick - now) / 60_000}");
+                 $"nextInMinutes={(region.NextCallTick - now) / 60_000}");
+    }
+
+    private static void ClearActive(RegionWave region, eRealm realm, long now)
+    {
+        region.ActiveRealm = eRealm.None;
+        region.LastRealm = realm;
+        region.CallUntilTick = 0;
+        region.NextCallTick = now + RollCallInterval(Random.Shared);
+        region.RetryTick = 0;
     }
 
     /// <summary>Owner 2026-11-28: a call ends when the keep is taken, the thirty minutes are over, or no participant
@@ -135,40 +194,48 @@ public static class AutonomousBattlegroundWave
     /// at the portal keep and rejoins the same assault.</summary>
     public static void MaintainCalls()
     {
-        if (Waves.IsEmpty) return;
+        if (Regions.IsEmpty) return;
         long now = GameLoop.GameLoopTime;
-        foreach (var pair in Waves.ToArray())
+        foreach (var pair in Regions.ToArray())
         {
-            (ushort region, eRealm realm) = pair.Key;
-            Wave wave = pair.Value;
-            BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(region);
+            ushort regionId = pair.Key;
+            RegionWave region = pair.Value;
+            eRealm realm = region.ActiveRealm;
+            if (realm == eRealm.None) continue;
+            BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(regionId);
             if (bracket == null) continue;
-            AbstractGameKeep central = GameServer.KeepManager.GetKeepsOfRegion(region)
+            AbstractGameKeep central = GameServer.KeepManager.GetKeepsOfRegion(regionId)
                 .FirstOrDefault(keep => !keep.IsPortalKeep);
             if (central == null) continue;
-            lock (wave)
+            Wave wave = Waves.GetOrAdd((regionId, realm), _ => NewWave(now));
+            lock (region)
             {
-                if (!wave.Called) continue;
-                if (central.Realm == realm)
+                if (region.ActiveRealm != realm) continue;
+                lock (wave)
                 {
-                    EndCall(wave, now, bracket, realm, "keep taken");
-                    continue;
-                }
-                if (now >= wave.CallUntilTick)
-                {
-                    EndCall(wave, now, bracket, realm, "time up");
-                    continue;
-                }
-                if (wave.Participants.Count == 0) continue;
-                // Keep a participant that is still in the region even while it is dead or waiting at the
-                // portal keep after a release: its party is regrouping for this same assault.
-                wave.Participants.RemoveWhere(id =>
-                    !AutonomousBotRegistry.TryGet(id, out GameBot other) ||
-                    other.Realm != realm || other.CurrentRegionID != region);
-                if (ShouldEndCall(false, false, wave.Participants.Count))
-                {
-                    EndCall(wave, now, bracket, realm, "participants left");
-                    continue;
+                    if (!wave.Called)
+                    {
+                        ClearActive(region, realm, now);
+                        continue;
+                    }
+                    if (central.Realm == realm)
+                    {
+                        EndCall(wave, region, bracket, realm, now, "keep taken");
+                        continue;
+                    }
+                    if (now >= wave.CallUntilTick)
+                    {
+                        EndCall(wave, region, bracket, realm, now, "time up");
+                        continue;
+                    }
+                    if (wave.Participants.Count == 0) continue;
+                    // Keep a participant that is still in the region even while it is dead or waiting at the
+                    // portal keep after a release: its party is regrouping for this same assault.
+                    wave.Participants.RemoveWhere(id =>
+                        !AutonomousBotRegistry.TryGet(id, out GameBot other) ||
+                        other.Realm != realm || other.CurrentRegionID != regionId);
+                    if (ShouldEndCall(false, false, wave.Participants.Count))
+                        EndCall(wave, region, bracket, realm, now, "participants left");
                 }
             }
         }
@@ -209,14 +276,17 @@ public static class AutonomousBattlegroundWave
             if (now >= wave.NextTotalCount)
             {
                 wave.NextTotalCount = now + 5_000;
-                wave.Total = AutonomousBotRegistry.Snapshot().Count(other => other.IsAlive && other.Realm == realm &&
-                    other.CurrentRegionID == bracket.RegionId);
+                wave.Total = CountRealmBots(bracket.RegionId, realm);
             }
             return IsTooFew(wave.Total);
         }
     }
 
     public static bool IsTooFew(int realmBotsInside) => realmBotsInside < MinimumWave;
+
+    private static int CountRealmBots(ushort regionId, eRealm realm) =>
+        AutonomousBotRegistry.Snapshot().Count(other => other.IsAlive && other.Realm == realm &&
+            other.CurrentRegionID == regionId);
 
     /// <summary>A wave goes in at this many gathered: three quarters of the realm's bots inside, at least <see cref="MinimumWave"/>.</summary>
     public static int WaveSize(int realmBotsInside) => Math.Max(MinimumWave, (realmBotsInside * 3 + 3) / 4);
