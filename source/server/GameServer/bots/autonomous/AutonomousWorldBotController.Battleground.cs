@@ -637,21 +637,7 @@ namespace DOL.GS
             if (!_battlegroundRoamPoint.HasValue || now >= _nextBattlegroundRoamTick ||
                 Vector3.DistanceSquared(current, _battlegroundRoamPoint.Value) < 200 * 200)
             {
-                Vector3? prey = HuntPoint(bot, bracket, central);
-                bool hunting = prey.HasValue;
-                Vector3 anchor;
-                if (hunting)
-                    anchor = prey.Value;
-                else
-                    anchor = PatrolPoint(bot, bracket, central, current);
-                Zone zone = bot.CurrentRegion?.GetZone((int)anchor.X, (int)anchor.Y) ?? bot.CurrentZone;
-                IPathfindingMgr nav = PathfindingProvider.Instance;
-                if (zone != null && nav.IsAvailable && nav.HasNavmesh(zone))
-                {
-                    // Landmark heights come from stored coordinates; settle them on the mesh first.
-                    anchor = nav.GetClosestPoint(zone, anchor, 700, 700, 6000, nav.DefaultFilters) ?? anchor;
-                    anchor = nav.GetRandomPoint(zone, anchor, 900, nav.DefaultFilters) ?? anchor;
-                }
+                Vector3 anchor = ChooseRoamPoint(bot, bracket, central, current, out bool hunting);
                 _battlegroundRoamPoint = anchor;
                 // A hunt follows moving prey, so its point is refreshed sooner.
                 _nextBattlegroundRoamTick = now + (hunting ? 45_000 : 120_000) + bot.ObjectID % 15_000;
@@ -662,6 +648,53 @@ namespace DOL.GS
                 central == null ? "Hunting enemy realms on the field" : $"{central.Name} is held by {Holder(central)}");
             return true;
         }
+
+        /// <summary>
+        /// Picks a roam point only if the bot can walk to it. A random patrol point can land on a
+        /// mountain shelf, a disconnected island or the map edge; the old fallback still walked the
+        /// bot toward it, and parties ended up pressed against the zone border.
+        /// </summary>
+        private static Vector3 ChooseRoamPoint(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep central,
+            Vector3 current, out bool hunting)
+        {
+            Zone zone = bot.CurrentZone;
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            bool canCheck = zone != null && nav.IsAvailable && nav.HasNavmesh(zone);
+            for (int attempt = 0; attempt < 5; attempt++)
+            {
+                Vector3? prey = attempt == 0 ? HuntPoint(bot, bracket, central) : null;
+                hunting = prey.HasValue;
+                Vector3 anchor = prey ?? PatrolPoint(bot, bracket, central, current);
+                if (!canCheck)
+                    return anchor;
+
+                // Landmark heights come from stored coordinates; settle them on the mesh first.
+                anchor = nav.GetClosestPoint(zone, anchor, 700, 700, 6000, nav.DefaultFilters) ?? anchor;
+                if (!HasRoute(nav, zone, current, anchor))
+                    continue;
+
+                // The random offset is only kept when it, too, has a complete route.
+                Vector3? random = nav.GetRandomPoint(zone, anchor, 900, nav.DefaultFilters);
+                if (random.HasValue && HasRoute(nav, zone, current, random.Value))
+                    anchor = random.Value;
+                return anchor;
+            }
+
+            // No reachable field point this time: go to the central keep rather than the border.
+            hunting = false;
+            if (central != null && canCheck)
+            {
+                Vector3 keep = new(central.X, central.Y, central.Z);
+                Vector3? floor = nav.GetClosestPoint(zone, keep, 700, 700, 6000, nav.DefaultFilters);
+                if (floor.HasValue && HasRoute(nav, zone, current, floor.Value))
+                    return floor.Value;
+            }
+            return current;
+        }
+
+        private static bool HasRoute(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to) =>
+            AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to) &&
+            AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, to, from);
 
         // Owner 2026-11-28: with no assault call the groups were still massing at the central keep.
         // The field starts 6,000 out, and an enemy-held keep is not hunted inside that ring; the
@@ -688,6 +721,8 @@ namespace DOL.GS
             return distance <= BattlegroundHuntSightRange && (angleDegrees < half || angleDegrees >= 360 - half);
         }
         public const int BattlegroundPatrolMaximumDistance = 14_000;
+        /// <summary>Keep a patrol point this far from the zone border: Cathal's central keep is only about 4,000 from the east edge.</summary>
+        public const int BattlegroundPatrolBorderMargin = 1_500;
         private bool _battlegroundHunting;
 
         /// <summary>
@@ -707,9 +742,16 @@ namespace DOL.GS
                 float distance = BattlegroundHuntKeepDistance +
                     (float)Random.Shared.NextDouble() * (BattlegroundPatrolMaximumDistance - BattlegroundHuntKeepDistance);
                 Vector3 point = keep + new Vector3((float)Math.Cos(angle) * distance, (float)Math.Sin(angle) * distance, 0);
+                Zone zone = bot.CurrentRegion?.GetZone((int)point.X, (int)point.Y);
+                if (zone == null)
+                    continue;
+                if (point.X < zone.XOffset + BattlegroundPatrolBorderMargin ||
+                    point.X > zone.XOffset + zone.Width - BattlegroundPatrolBorderMargin ||
+                    point.Y < zone.YOffset + BattlegroundPatrolBorderMargin ||
+                    point.Y > zone.YOffset + zone.Height - BattlegroundPatrolBorderMargin)
+                    continue;
                 if (enemyPortals.All(portal => Vector2.DistanceSquared(new(point.X, point.Y), portal) >
-                        (float)BattlegroundHuntPortalDistance * BattlegroundHuntPortalDistance) &&
-                    bot.CurrentRegion?.GetZone((int)point.X, (int)point.Y) != null)
+                        (float)BattlegroundHuntPortalDistance * BattlegroundHuntPortalDistance))
                     return point;
             }
             // No usable point this time: stay put, and the roam picks again on the next turn.
