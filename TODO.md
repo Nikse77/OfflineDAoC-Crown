@@ -3,14 +3,10 @@
 - [x] Popolazione automatica dei bot per fasce: target per fascia, creazione/parcheggio automatico, parametri numerici/percentuali, tetti e piano livello 50 invariato.
 - [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
 - [x] Revisione scelta keep da assaltare
-- [ ] Revisione assedi: job d'assedio per gruppo, non per bot. Oggi ogni membro idoneo prende uno slot individuale (ram/trebuchet/catapulta/ballista) e il gruppo si divide; il gruppo deve restare unito con le funzioni condivise.
-  - [ ] Decidere A (un engine/post per gruppo, leader o crew leader designato, membri a supporto) oppure B (cap attuale, slot assegnati ai gruppi).
-  - [ ] Decidere se i solo bot mantengono il job individuale.
-  - [ ] Test: gruppo unito al keep, nessuno slot individuale per i membri, PvE invariato.
 - [x] Verificare la difesa a pattuglia dei gruppi e il terzo reame: arrivo al keep, combattimento, nessun posto individuale e incidenza sugli assedi.
 - [ ] Revisione classi stealth
 - [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
-- [ ] /duel
+- [ ] /duel — implementato; va fatto tuning.
 - [x] Verificare i cap ai PR (punti reame) nei battleground
 - [x] Dashboard web, versione mobile: aggiungere la voce di menu "Active Population" mostrando solo la prima tabella e il filtro reame.
 - [x] Aggiornamento del client di gioco (oltre alla dashboard client): gestire le modifiche ai file di `runtime\client-opendaoc\app`
