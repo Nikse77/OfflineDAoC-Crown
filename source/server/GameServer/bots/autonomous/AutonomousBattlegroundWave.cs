@@ -61,6 +61,18 @@ public static class AutonomousBattlegroundWave
     private static readonly ConcurrentDictionary<ushort, RegionWave> Regions = new();
     private static readonly eRealm[] RealmOrder = [eRealm.Albion, eRealm.Midgard, eRealm.Hibernia];
 
+    /// <summary>Owner 2026-12-04: one gathering point for the whole Cathal battleground. The direct
+    /// line from the portal keeps is cut by the map border; the zone road graph reaches this field
+    /// point from all three arrivals through the mile gates. The heading is not used for gathering.</summary>
+    private static readonly Dictionary<ushort, Vector3> FixedStaging = new()
+    {
+        [165] = new(578488f, 557481f, 3941f),
+    };
+
+    /// <summary>The fixed staging point of a battleground, when it has one.</summary>
+    public static bool TryFixedStaging(ushort regionId, out Vector3 point) =>
+        FixedStaging.TryGetValue(regionId, out point);
+
     private static Wave NewWave(long now) => new() { GatherSince = now };
 
     private static RegionWave NewRegionWave(long now) =>
@@ -361,6 +373,8 @@ public static class AutonomousBattlegroundWave
     /// <summary>On the realm's side of the keep: from the keep toward the realm's field arrival, on the navmesh.</summary>
     private static Vector3? StagingPoint(GameBot bot, BattlegroundBrackets.Bracket bracket, AbstractGameKeep central)
     {
+        if (FixedStaging.TryGetValue(bracket.RegionId, out Vector3 fixedPoint))
+            return fixedPoint;
         GameLocation arrival = BattlegroundBrackets.BotArrival(bracket, bot.Realm);
         if (arrival == null) return null;
         Vector3 keep = new(central.X, central.Y, central.Z);

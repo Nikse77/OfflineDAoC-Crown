@@ -1,3 +1,4 @@
+using System.Numerics;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -17,6 +18,14 @@ public class UT_BattlegroundWave
             Assert.That(AutonomousBattlegroundWave.NextRealm(eRealm.Midgard, _ => true), Is.EqualTo(eRealm.Hibernia));
             Assert.That(AutonomousBattlegroundWave.NextRealm(eRealm.Hibernia, _ => true), Is.EqualTo(eRealm.Albion));
         });
+    }
+
+    [Test]
+    public void CathalHasOneFixedStagingPointForAllRealms()
+    {
+        Assert.That(AutonomousBattlegroundWave.TryFixedStaging(165, out Vector3 point), Is.True);
+        Assert.That(point, Is.EqualTo(new Vector3(578488f, 557481f, 3941f)));
+        Assert.That(AutonomousBattlegroundWave.TryFixedStaging(250, out _), Is.False);
     }
 
     [Test]
