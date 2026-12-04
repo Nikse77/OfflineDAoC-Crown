@@ -74,7 +74,8 @@ $ClientSharedDesktopPaths = @(
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientSessionDiagnostics.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/AppVersion.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientUpdate.cs',
-    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/GameClientUpdate.cs'
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/GameClientUpdate.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/SingleInstanceGuard.cs'
 )
 
 function Log([string]$Message) {

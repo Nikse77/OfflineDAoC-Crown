@@ -4,9 +4,22 @@ namespace OfflineDaoc.Dashboard.Desktop;
 
 public partial class App : Application
 {
+    private static SingleInstanceGuard? _singleInstance;
+
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+
+        // Owner 2026-12-04: only one dashboard per Windows session. A second copy would fight
+        // over the web port and server control, so it states why and exits.
+        _singleInstance = SingleInstanceGuard.TryAcquire(@"Local\OfflineDaoc.Dashboard.Desktop.SingleInstance");
+        if (_singleInstance == null)
+        {
+            MessageBox.Show("The Offline DAoC dashboard is already running.", "Offline DAoC dashboard",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown();
+            return;
+        }
 
         string? explicitRuntime = null;
         foreach (string argument in e.Args)
@@ -26,5 +39,12 @@ public partial class App : Application
         }
 
         new MainWindow(install, e.Args).Show();
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _singleInstance?.Dispose();
+        _singleInstance = null;
+        base.OnExit(e);
     }
 }
