@@ -224,5 +224,35 @@ namespace DOL.UnitTests
                 Assert.That(BotBattlegroundRelease.Applies(true, 165, 50), Is.False, "above Cathal");
             });
         }
+
+        [Test]
+        public void ARemovedMemberMustReachThePortalBeforeJoiningAgain()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBattlegroundSquads.MayForm(true, false), Is.False,
+                    "marked and still in the field");
+                Assert.That(AutonomousBattlegroundSquads.MayForm(true, true), Is.True,
+                    "marked and at the portal keep");
+                Assert.That(AutonomousBattlegroundSquads.MayForm(false, false), Is.True,
+                    "a bot that was not removed");
+            });
+        }
+
+        [Test]
+        public void ABattlegroundTourRenewsInPlaceOnlyWhenNoServiceOrYieldIsDue()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousObjectiveAssignments.ShouldRenewBattlegroundInPlace(false, false, false), Is.True,
+                    "the tour expired with no service due");
+                Assert.That(AutonomousObjectiveAssignments.ShouldRenewBattlegroundInPlace(true, false, false), Is.False,
+                    "between-task service");
+                Assert.That(AutonomousObjectiveAssignments.ShouldRenewBattlegroundInPlace(false, true, false), Is.False,
+                    "training, unload or dye due");
+                Assert.That(AutonomousObjectiveAssignments.ShouldRenewBattlegroundInPlace(false, false, true), Is.False,
+                    "a higher-level bot takes the slot");
+            });
+        }
     }
 }

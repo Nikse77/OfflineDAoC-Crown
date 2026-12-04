@@ -1464,6 +1464,11 @@ namespace DOL.GS
             if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
                     Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
                 return;
+            // Owner 2026-12-04: a battleground party member that was removed from its squad clears the
+            // "reset at portal" mark when the existing battleground release puts it at the portal keep.
+            if (IsAutonomousWorldBot && AutonomousBattlegroundSquads.MustResetAtPortal(this) &&
+                AutonomousBattlegroundSquads.IsAtPortal(this))
+                AutonomousBattlegroundSquads.ClearPortalReset(this);
             // Owner 2026-11-12: a bot on its own (no party to return to) that releases in a frontier picks its next task from the keep; it does
             // not walk back to where it fell (Astra stood for good on the way to a guard that had killed her). It does not matter whether its
             // objective is RvR at that moment: between two RvR tasks it is not.

@@ -287,6 +287,34 @@ public static class AutonomousObjectiveAssignments
         return false;
     }
 
+    /// <summary>Owner 2026-12-04: a battleground tour that expired while the bot still serves the same
+    /// battleground is renewed in place. A due service or a slot yield still ends the tour and takes the
+    /// member out of the party, because the bot must leave the field for it.</summary>
+    public static bool ShouldRenewBattlegroundInPlace(bool betweenTasks, bool priorityService, bool yieldSlot) =>
+        !betweenTasks && !priorityService && !yieldSlot;
+
+    /// <summary>Owner 2026-12-04: extends the current battleground tenure without ending the tour. The squad
+    /// keeps the member instead of removing it and re-adding it on the next formation pass.</summary>
+    public static bool RenewBattlegroundTenure(GameBot bot)
+    {
+        OfflineWorldBotRecord record = bot?.PersistentRecord;
+        if (record == null || Parse(record.ObjectiveKind) != eAutonomousObjectiveKind.Battleground)
+            return false;
+        DateTime now = DateTime.UtcNow;
+        if (string.IsNullOrWhiteSpace(record.ObjectiveAssignmentId))
+            record.ObjectiveAssignmentId =
+                $"{GlobalConstants.RealmToName(bot.Realm).ToLowerInvariant()}-{BotGoalSettings.BandForLevel(bot.Level)}-{GameLoop.GameLoopTime}-{eAutonomousObjectiveKind.Battleground}";
+        record.ObjectiveAssignedUtc = now.ToString("O");
+        record.ObjectiveExpiresUtc = now.Add(RollPveTenure()).ToString("O");
+        record.ObjectivePveMode = eAutonomousPveCompletionMode.Time.ToString();
+        record.ObjectivePveKills = 0;
+        record.ObjectivePveKillTarget = 0;
+        record.ObjectiveProgress = $"Battleground tour ends {record.ObjectiveExpiresUtc}";
+        bot.MarkAutonomousStateDirty();
+        AutonomousBotStatusPersistence.Queue(bot);
+        return true;
+    }
+
     /// <summary>
     /// True while a free, ready bot must wait for the battleground allocator instead of joining
     /// a PvE party. The group coordinator uses this to keep the free pool available for BG; the

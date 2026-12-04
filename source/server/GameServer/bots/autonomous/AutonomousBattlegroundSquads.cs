@@ -47,6 +47,9 @@ public static class AutonomousBattlegroundSquads
     }
 
     private static readonly ConcurrentDictionary<Group, Squad> Squads = new();
+    // Owner 2026-12-04: a member removed from a battleground party must reach its portal keep before it can
+    // join another BG party. A BG death already releases at that portal keep; the mark clears on arrival.
+    private static readonly ConcurrentDictionary<long, byte> ResetAtPortal = new();
     private static long _nextPassTick;
     private static int _running;
     private static int _nextSquadNumber;
@@ -86,6 +89,48 @@ public static class AutonomousBattlegroundSquads
     /// <summary>The leader of the bot's battleground party, or null when it is not in one.</summary>
     public static GameBot LeaderOf(GameBot bot) =>
         bot?.Group != null && Squads.TryGetValue(bot.Group, out Squad squad) ? squad.Leader : null;
+
+    private static long BotKey(GameBot bot) => bot.DatabaseID > 0 ? bot.DatabaseID : bot.ObjectID;
+
+    /// <summary>Owner 2026-12-04: true while a bot removed from a BG party still owes its portal-keep reset.</summary>
+    public static bool MustResetAtPortal(GameBot bot) =>
+        bot != null && ResetAtPortal.ContainsKey(BotKey(bot));
+
+    /// <summary>Owner 2026-12-04: clears the portal-keep reset mark, on arrival or on a BG release there.</summary>
+    public static void ClearPortalReset(GameBot bot)
+    {
+        if (bot != null)
+            ResetAtPortal.TryRemove(BotKey(bot), out _);
+    }
+
+    /// <summary>Owner 2026-12-04: the same arrival point the portal-keep muster uses.</summary>
+    public static bool IsAtPortal(GameBot bot)
+    {
+        if (bot == null)
+            return false;
+        BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(bot.CurrentRegionID);
+        GameLocation arrival = bracket == null ? null : BattlegroundBrackets.BotArrival(bracket, bot.Realm);
+        if (arrival == null)
+            return false;
+        float dx = bot.X - arrival.X;
+        float dy = bot.Y - arrival.Y;
+        return dx * dx + dy * dy <= PortalArrivalRadius * PortalArrivalRadius;
+    }
+
+    /// <summary>Owner 2026-12-04: a marked bot may join again only once it stands at its portal keep.</summary>
+    public static bool MayForm(bool mustResetAtPortal, bool atPortal) => !mustResetAtPortal || atPortal;
+
+    private static bool AllowedToForm(GameBot bot)
+    {
+        long key = BotKey(bot);
+        if (!ResetAtPortal.ContainsKey(key))
+            return true;
+        if (!MayForm(true, IsAtPortal(bot)))
+            return false;
+        if (ResetAtPortal.TryRemove(key, out _))
+            Log.Info($"BG_SQUAD_PORTAL_RESET bot=\"{bot.Name}\" id={key} region={bot.CurrentRegionID} at={bot.X},{bot.Y},{bot.Z}");
+        return true;
+    }
 
     public static bool IsMustering(GameBot bot) =>
         SquadOf(bot) is { Departed: false };
@@ -438,6 +483,19 @@ public static class AutonomousBattlegroundSquads
                     continue;
                 string why = WhyCannotServe(member, squad.RegionId, utcNow);
                 if (why == "ok") why = "transient";
+                // Owner 2026-12-04: the tour expiring is a renewal, not a removal, unless a service is due or
+                // the bot must yield its slot. Removing it here made it leave and rejoin on the same pass.
+                if (why == "assignment" &&
+                    AutonomousObjectiveAssignments.ShouldRenewBattlegroundInPlace(
+                        AutonomousObjectiveAssignments.IsBetweenPveTasks(member),
+                        AutonomousObjectiveAssignments.NeedsPriorityService(member),
+                        AutonomousObjectiveAssignments.ShouldYieldBattlegroundSlot(member)) &&
+                    AutonomousObjectiveAssignments.RenewBattlegroundTenure(member))
+                {
+                    Log.Info($"BG_SQUAD_MEMBER_RENEWED squad={squad.Id} bot=\"{member.Name}\" level={member.Level} " +
+                             $"expires={member.PersistentRecord.ObjectiveExpiresUtc}");
+                    continue;
+                }
                 bool endTour = member.IsAutonomousWorldBot && !member.IsTemporaryGroupHelper && !member.IsPlayerLedGroup &&
                     member.ObjectState == GameObject.eObjectState.Active && member.CharacterClass != null &&
                     !AutonomousRvrFormation.IsSoloStealth((eCharacterClass)member.CharacterClass.ID) &&
@@ -485,6 +543,8 @@ public static class AutonomousBattlegroundSquads
 
     private static void RemoveMember(Group group, Squad squad, GameBot member, string reason)
     {
+        // Owner 2026-12-04: a removed member must reset at its portal keep before joining another BG party.
+        ResetAtPortal[BotKey(member)] = 1;
         bool wasLeader = squad.Leader == member;
         member.CompleteBattlegroundPickup("left-party");
         if (group.RemoveMember(member))
@@ -555,7 +615,8 @@ public static class AutonomousBattlegroundSquads
             .Where(bot => bot.IsAlive && bot.Group == null && !bot.InCombat && !bot.IsAttacking &&
                           !bot.IsReturningAfterRelease && !bot.BattlegroundWaitFromRelease &&
                           BattlegroundBrackets.IsBattlegroundRegion(bot.CurrentRegionID) &&
-                          !AutonomousRealmRaid.IsReserved(bot) && CanServe(bot, bot.CurrentRegionID, utcNow))
+                          !AutonomousRealmRaid.IsReserved(bot) && CanServe(bot, bot.CurrentRegionID, utcNow) &&
+                          AllowedToForm(bot))
             .GroupBy(bot => (bot.CurrentRegionID, bot.Realm))
             .ToArray();
         foreach (var side in candidates)
