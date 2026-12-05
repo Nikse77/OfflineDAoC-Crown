@@ -80,6 +80,11 @@ namespace DOL.GS
             return itemModel;
         }
 
+        /// <summary>Pure: the Yule hat replaces the helmet model, so the item's own color must not tint it.
+        /// Owner 2026-12-06: only the Yule hat; a companion's wizard hat keeps the helmet color.</summary>
+        public static bool HidesHelmetColor(bool yuleEnabled, eRealm realm, bool isPlayer) =>
+            yuleEnabled && !isPlayer && TryYuleHat(realm, out _);
+
         /// <summary>Pure: a healer companion's cloak hood is shown up when the Yule setting is off.</summary>
         public static bool CloakHoodUp(bool current, bool yuleEnabled, bool isCompanion,
             eCharacterClass characterClass, bool hasCloak) =>
@@ -97,6 +102,13 @@ namespace DOL.GS
             return ShownHelmetModel(YuleHelmets, living.Realm, false,
                 CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF));
         }
+
+        /// <summary>Whether a worn helmet's own color must be dropped because the Yule hat is shown.</summary>
+        public static bool HidesHelmetColor(GameLiving living, DbInventoryItem item) =>
+            item != null &&
+            item.SlotPosition == (int)eInventorySlot.HeadArmor &&
+            living != null &&
+            HidesHelmetColor(YuleHelmets, living.Realm, living is GamePlayer);
 
         /// <summary>Whether the equipment packet must show the cloak hood up, without changing the living.</summary>
         public static bool CloakHoodUp(GameLiving living)

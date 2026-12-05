@@ -48,6 +48,24 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void OnlyTheYuleHatDropsTheHelmetColor()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(true, eRealm.Albion, isPlayer: false), Is.True);
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(true, eRealm.Hibernia, isPlayer: false), Is.True);
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(true, eRealm.Midgard, isPlayer: false), Is.True);
+
+                // A player never wears the Yule hat.
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(true, eRealm.Albion, isPlayer: true), Is.False);
+                // A companion's wizard hat is not the Yule hat and keeps the helmet color.
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(false, eRealm.Albion, isPlayer: false), Is.False);
+                // No realm, no Yule hat.
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(true, eRealm.None, isPlayer: false), Is.False);
+            });
+        }
+
+        [Test]
         public void ACompanionHealerShowsTheHoodOnlyWithACloakAndTheSettingOff()
         {
             Assert.That(AutonomousBotAppearance.ShownHelmetModel(false, eRealm.Albion, isPlayer: false,

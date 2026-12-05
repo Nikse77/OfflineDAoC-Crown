@@ -88,9 +88,13 @@ namespace DOL.GS
             return bot.Owner?.Guild;
         }
 
-        /// <summary>The cloak or shield texture a bot shows: its shown guild's emblem, otherwise the item's own.</summary>
+        /// <summary>The texture sent for an item: a cloak or shield shows the shown guild's emblem, otherwise the item's own.
+        /// Owner 2026-12-06: the Yule hat shows its own colours, so no helmet colour is sent.</summary>
         public static int Texture(GameLiving living, DbInventoryItem item)
         {
+            if (AutonomousBotAppearance.HidesHelmetColor(living, item))
+                return 0;
+
             int own = item.Emblem != 0 ? item.Emblem : item.Color;
             if (living is not GameBot bot || !CarriesEmblem(item)) return own;
             int emblem = ShownGuild(bot)?.Emblem ?? 0;
