@@ -3,7 +3,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Solo camp floor at 50, no repeated realm event, followers catching up.</summary>
+    /// <summary>Solo camp floor at 50, no repeated realm event.</summary>
     [TestFixture]
     public class UT_GroupTravelAndEventsOct5
     {
@@ -35,12 +35,7 @@ namespace DOL.UnitTests
             });
         }
 
-        [TestCase(0f, 1f)]
-        [TestCase(120f, 1f)]
-        [TestCase(570f, 1.125f)]
-        [TestCase(1020f, 1.25f)]
-        [TestCase(5000f, 1.25f)]
-        public void FollowersBehindTheirFormationSpotRunFasterToCatchUp(float distance, float factor) =>
-            Assert.That(AutonomousGroupPace.CatchUpFactor(distance), Is.EqualTo(factor).Within(0.001f));
+        // Owner 2026-12-05: the 120-1,020 ramp up to 25% was replaced by a flat 20% for a member behind its slot;
+        // see UT_MemberCatchUp.
     }
 }

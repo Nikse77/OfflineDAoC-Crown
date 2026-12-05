@@ -2319,10 +2319,12 @@ namespace DOL.GS
             // Owner 2026-11-01: this member is walking toward the objective with its party; the upkeep code reads the mark
             // so a party on the march does not stop for a buff (see TryMaintainTravelAndClassBuffs).
             AutonomousGroupMarchRoster.MarkMarching(bot, GameLoop.GameLoopTime);
-            // Close the gap on the move so the party travels as one unit instead of the
-            // leader stopping for formation (the follower runs up to 25% faster while behind).
+            // Close the gap on the move so the party travels as one unit instead of the leader stopping for
+            // formation: a member behind its slot runs a flat 20% faster (owner 2026-12-05, AutonomousGroupPace).
             if (bot.CurrentRegionID == leader.CurrentRegionID)
-                AutonomousGroupPace.CatchUp(bot, Vector3.Distance(new(bot.X, bot.Y, bot.Z), formation), GameLoop.GameLoopTime);
+                AutonomousGroupPace.BeginMemberChase(bot, leader, formation - formationCenter);
+            else
+                AutonomousGroupPace.EndMemberChase(bot);
             if (bot.CurrentRegionID != leader.CurrentRegionID)
             {
                 // Never teleport a persistent group member to catch its leader.
@@ -2345,6 +2347,7 @@ namespace DOL.GS
                 // Move as one unit: the movement service keeps this slot around the leader between AI turns,
                 // walking or standing, like companions follow their player (AutonomousGroupFormationFollow).
                 AutonomousGroupFormationFollow.Ensure(bot, leader, formationCenter, formation, tight);
+                AutonomousGroupPace.ConfirmMemberChase(bot, true);
             }
             else if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, GameLoop.GameLoopTime, _nextFollowRepath))
             {
@@ -2353,7 +2356,10 @@ namespace DOL.GS
                 // stands replans at once.
                 _nextFollowRepath = GameLoop.GameLoopTime + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
                 IssuePath(bot, formation, retargetWhileMoving: true);
+                AutonomousGroupPace.ConfirmMemberChase(bot, true);
             }
+            // No new order this turn: the member keeps the bonus only on the order its follow gave before.
+            AutonomousGroupPace.ConfirmMemberChase(bot, false);
             // Owner 2026-11-02: a frontier patrol walked Emain reading "the party clears dungeon threats before
             // advancing", and its phase column still said "Boarding frontier teleporter" minutes after the crossing.
             SetStatus(bot, AutonomousGroupStatusText.TravelingInFormation, directive.SharedGoal,

@@ -616,16 +616,24 @@ namespace DOL.GS
                 : new Vector3(leader.X, leader.Y, leader.Z);
             Vector3 slot = AutonomousBotGroupCoordinator.FormationPoint(bot, center, false);
             AutonomousGroupMarchRoster.MarkMarching(bot, GameLoop.GameLoopTime);
+            // Owner 2026-12-05: a member behind its slot runs a flat 20% faster (AutonomousGroupPace).
             if (bot.CurrentRegionID == leader.CurrentRegionID)
-                AutonomousGroupPace.CatchUp(bot, Vector3.Distance(new(bot.X, bot.Y, bot.Z), slot), GameLoop.GameLoopTime);
+                AutonomousGroupPace.BeginMemberChase(bot, leader, slot - center);
+            else
+                AutonomousGroupPace.EndMemberChase(bot);
             if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), slot) < FormationFollowReach * FormationFollowReach)
+            {
                 AutonomousGroupFormationFollow.Ensure(bot, leader, center, slot, false);
+                AutonomousGroupPace.ConfirmMemberChase(bot, true);
+            }
             else if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, GameLoop.GameLoopTime, _nextFollowRepath))
             {
                 _nextFollowRepath = GameLoop.GameLoopTime + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
                 AutonomousGroupFormationFollow.Release(bot);
                 IssuePath(bot, slot, retargetWhileMoving: true);
+                AutonomousGroupPace.ConfirmMemberChase(bot, true);
             }
+            AutonomousGroupPace.ConfirmMemberChase(bot, false);
             SetBattlegroundStatus(bot, bracket, $"With {leader.Name}'s party", leader.PersistentRecord?.ObjectivePhase ?? "Roaming the battleground");
             return true;
         }

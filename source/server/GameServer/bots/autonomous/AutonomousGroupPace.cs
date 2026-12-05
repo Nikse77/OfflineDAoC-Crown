@@ -1,11 +1,12 @@
 using System;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 
 namespace DOL.GS
 {
     /// <summary>
     /// Group travel pace. Bots never slow down on their own: the leader moves at full speed.
-    /// Followers behind their formation spot run up to 25% faster until they catch up, so the
+    /// A member behind its formation slot runs a flat 20% faster until it is back (owner 2026-12-05), so the
     /// party moves as one unit. The compact thresholds (600/300) are the patrol method used by every autonomous group
     /// (PvE, RvR and battleground); the wide thresholds (1,500/900) remain for the region-crossing checks.
     /// </summary>
@@ -15,10 +16,6 @@ namespace DOL.GS
         public const int TrailRadius = 1500;
         // Once stopped for a far member, the leader goes again when everyone is within this.
         public const int ResumeRadius = 900;
-        public const float CatchUpStartDistance = 120f;
-        public const float CatchUpFullDistance = 1020f;
-        public const float MaximumCatchUpBonus = 0.25f;
-        public const long CatchUpHoldMilliseconds = 2_500;
 
         public enum Decision { FullSpeed, Wait }
 
@@ -50,30 +47,116 @@ namespace DOL.GS
             return farthestMember <= (waiting ? resume : trail) ? Decision.FullSpeed : Decision.Wait;
         }
 
-        /// <summary>Speed multiplier for a follower this far from its formation spot (1.0 to 1.25).</summary>
-        public static float CatchUpFactor(float distanceFromFormation) =>
-            1f + Math.Clamp((distanceFromFormation - CatchUpStartDistance) /
-                (CatchUpFullDistance - CatchUpStartDistance), 0f, 1f) * MaximumCatchUpBonus;
+        /// <summary>
+        /// Owner 2026-12-05: a member that has fallen behind its leader runs a flat 20% faster until it is back, so the
+        /// 600/300 hold triggers less often. No ramp: the bonus is either on or off.
+        /// </summary>
+        public const float MemberCatchUpFactor = 1.20f;
 
-        private sealed class Boost { public float Factor; public long Until; }
-        private static readonly ConditionalWeakTable<GameBot, Boost> Boosts = new();
+        /// <summary>
+        /// The member counts as behind beyond this distance from its formation slot around the leader's current position
+        /// (not the slot ahead of a walking leader that the follow aims at: chasing that point always reads as behind).
+        /// </summary>
+        public const float MemberCatchUpDistance = 150f;
 
-        public static void CatchUp(GameBot follower, float distanceFromFormation, long now)
+        /// <summary>
+        /// A member's live follow of its group leader. <see cref="Serial"/> is the mover's order serial of the movement
+        /// order the follow issued: any other order (a route, a fight, a stop) changes the serial and the bonus ends at
+        /// once. <see cref="Pending"/> covers the follow's own order while it is being issued. A record whose
+        /// <see cref="Leader"/> is null is an ended follow; it is kept so the mover still re-clamps a boosted speed.
+        /// </summary>
+        private sealed class Chase
         {
-            if (follower == null) return;
-            Boost boost = Boosts.GetOrCreateValue(follower);
-            boost.Factor = CatchUpFactor(distanceFromFormation);
-            boost.Until = now + CatchUpHoldMilliseconds;
+            public GameBot Leader;
+            public Vector3 Offset;
+            public long Serial = -1;
+            public bool Pending;
         }
 
-        /// <summary>Applied by the NPC movement component; never below the normal speed, off in combat.</summary>
+        private static readonly ConditionalWeakTable<GameBot, Chase> Chases = new();
+
+        /// <summary>
+        /// Called by the member's follow turn before it issues its movement order: the member follows
+        /// <paramref name="leader"/> at <paramref name="offset"/> from the leader's position.
+        /// </summary>
+        public static void BeginMemberChase(GameBot member, GameBot leader, Vector3 offset)
+        {
+            if (member == null) return;
+            if (leader == null || leader == member)
+            {
+                EndMemberChase(member);
+                return;
+            }
+            Chase chase = Chases.GetOrCreateValue(member);
+            if (chase.Leader != leader) chase.Serial = -1;
+            chase.Leader = leader;
+            chase.Offset = offset;
+            chase.Pending = true;
+        }
+
+        /// <summary>
+        /// Called after the follow turn: <paramref name="newOrder"/> when the follow issued a movement order this turn
+        /// (its serial is taken); otherwise the serial of the last follow order is kept, so a member walking an order
+        /// that another task gave gets no bonus.
+        /// </summary>
+        public static void ConfirmMemberChase(GameBot member, bool newOrder)
+        {
+            if (member == null || !Chases.TryGetValue(member, out Chase chase) || !chase.Pending) return;
+            chase.Pending = false;
+            if (newOrder)
+                chase.Serial = (member.movementComponent as NpcMovementComponent)?.OrderSerial ?? -1;
+        }
+
+        /// <summary>The member no longer follows its leader: the bonus ends at once.</summary>
+        public static void EndMemberChase(GameBot member)
+        {
+            if (member == null || !Chases.TryGetValue(member, out Chase chase)) return;
+            chase.Leader = null;
+            chase.Serial = -1;
+            chase.Pending = false;
+        }
+
+        /// <summary>A formation follow released by another order; the follow's own order in progress is kept.</summary>
+        public static void EndMemberChaseUnlessPending(GameBot member)
+        {
+            if (member != null && Chases.TryGetValue(member, out Chase chase) && !chase.Pending)
+                EndMemberChase(member);
+        }
+
+        /// <summary>For the mover: this bot has (or had) a member follow, so its speed is re-checked while it walks.</summary>
+        public static bool HasMemberChase(GameBot bot) => bot != null && Chases.TryGetValue(bot, out _);
+
+        /// <summary>Pure: any of these stops the member from following its leader, so no bonus.</summary>
+        public static bool MemberCatchUpBlocked(bool alive, bool inCombat, bool attacking, bool casting, bool stableRoute,
+            bool leaderAlive, bool sameRegion, bool sameGroup, bool isGroupLeader, bool siegeOperator) =>
+            !alive || inCombat || attacking || casting || stableRoute || !leaderAlive || !sameRegion || !sameGroup ||
+            isGroupLeader || siegeOperator;
+
+        /// <summary>Pure: the speed factor of a member: flat 20% while it follows, is not blocked and is behind.</summary>
+        public static float MemberSpeedFactor(bool following, bool blocked, float distanceToSlot) =>
+            following && !blocked && distanceToSlot > MemberCatchUpDistance ? MemberCatchUpFactor : 1f;
+
+        /// <summary>
+        /// Applied by the NPC movement component to every speed it uses; never below the normal speed. Evaluated live, with
+        /// no lasting time: the bonus is off as soon as any condition fails.
+        /// </summary>
         public static short Apply(GameBot bot, short speed)
         {
-            if (bot == null || speed <= 0 || !Boosts.TryGetValue(bot, out Boost boost) ||
-                GameLoop.GameLoopTime >= boost.Until || boost.Factor <= 1f ||
-                bot.InCombat || bot.IsAttacking || bot.IsOnStableMasterRoute)
+            if (bot == null || speed <= 0 || !Chases.TryGetValue(bot, out Chase chase) || chase.Leader is not { } leader)
                 return speed;
-            return (short)Math.Min(short.MaxValue, (int)Math.Round(speed * boost.Factor));
+            bool following = chase.Pending ||
+                             bot.movementComponent is NpcMovementComponent mover && mover.OrderSerial == chase.Serial;
+            if (!following) return speed;
+            Vector3 slot = new Vector3(leader.X, leader.Y, leader.Z) + chase.Offset;
+            float distance = Vector3.Distance(new Vector3(bot.X, bot.Y, bot.Z), slot);
+            if (distance <= MemberCatchUpDistance) return speed;
+            bool blocked = MemberCatchUpBlocked(bot.IsAlive, bot.InCombat, bot.IsAttacking, bot.IsCasting,
+                bot.IsOnStableMasterRoute, leader.IsAlive, leader.CurrentRegionID == bot.CurrentRegionID,
+                bot.Group != null && bot.Group == leader.Group, bot.Group?.LivingLeader == bot, false);
+            // The siege check walks the bot's engines: last, only when everything else allows the bonus.
+            if (blocked || AutonomousSiegeJobs.IsSiegeOperator(bot)) return speed;
+            return (short)Math.Min(short.MaxValue,
+                (int)Math.Round(speed * MemberSpeedFactor(true, false, distance)));
         }
     }
 }

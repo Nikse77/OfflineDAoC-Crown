@@ -105,6 +105,8 @@ namespace DOL.GS
         /// <summary>The follower takes another order (a route, a fight): its formation follow ends.</summary>
         public static void Release(GameBot follower)
         {
+            // Owner 2026-12-05: another order ends the member's catch-up bonus at once (the follow's own replan keeps it).
+            AutonomousGroupPace.EndMemberChaseUnlessPending(follower);
             if (follower == null || !States.TryGetValue(follower, out State state)) return;
             if (follower.movementComponent is NpcMovementComponent mover && mover.FollowTarget == state.Leader)
                 follower.StopFollowing();

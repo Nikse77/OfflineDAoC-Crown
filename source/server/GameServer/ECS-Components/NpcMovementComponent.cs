@@ -32,6 +32,9 @@ namespace DOL.GS
         private Vector3 _positionForClient;
         private bool _needsBroadcastUpdate = true;
         private short _currentMovementDesiredSpeed;
+        // Owner 2026-12-05: next time a group member's walking speed may be re-checked for its catch-up bonus.
+        private long _nextCatchUpSpeedCheck;
+        private long _orderSerial;
         private int? _groundTravelArrivalMilliseconds;
         private PathVisualization _pathVisualization;
         private long _lastPositionUpdateTick = -1;
@@ -251,6 +254,17 @@ namespace DOL.GS
                 }
             }
 
+            // Owner 2026-12-05: a group member's catch-up bonus starts and ends at once, not at the next node or AI turn.
+            // A walk keeps the speed it was given, so re-walk the current leg when the capped speed changed.
+            // Checked at most every 200 ms, so a leg the mover refuses to re-walk is not retried every tick.
+            if (IsFlagSet(MovementState.WalkTo) && CurrentSpeed > 0 && Owner is GameBot chaser &&
+                AutonomousGroupPace.HasMemberChase(chaser) && GameServiceUtils.ShouldTick(_nextCatchUpSpeedCheck) &&
+                Math.Min(_currentMovementDesiredSpeed, MaxSpeed) != CurrentSpeed)
+            {
+                _nextCatchUpSpeedCheck = GameLoop.GameLoopTime + 200;
+                RestartCurrentMovement();
+            }
+
             if (IsFlagSet(MovementState.WalkTo))
             {
                 if (GameServiceUtils.ShouldTick(_walkingToEstimatedArrivalTime))
@@ -307,8 +321,15 @@ namespace DOL.GS
                 RemoveFromServiceObjectStore();
         }
 
+        /// <summary>
+        /// Owner 2026-12-05: counts the movement orders given from outside the mover (walk, path, follow, stop). The member
+        /// catch-up bonus (AutonomousGroupPace) holds only while the order its follow gave is still the current one.
+        /// </summary>
+        public long OrderSerial => _orderSerial;
+
         public void WalkTo(Vector3 destination, short speed)
         {
+            _orderSerial++;
             _seamContinuation = null;
             _fallContinuation = null;
             _movementRequest.Set(MovementRequestType.Walk, destination, speed);
@@ -325,6 +346,7 @@ namespace DOL.GS
                 Owner.CurrentRegionID == fall.Region &&
                 Vector3.DistanceSquared(destination, fall.Final) <= 64 * 64)
                 return;
+            _orderSerial++;
             _seamContinuation = null;
             _fallContinuation = null;
             _movementRequest.Set(MovementRequestType.Path, destination, speed);
@@ -369,6 +391,7 @@ namespace DOL.GS
 
         public void StopMoving()
         {
+            _orderSerial++;
             if (_seamContinuation != null)
                 NoteSeamEvent("dropped by StopMoving");
             _seamContinuation = null;
@@ -387,6 +410,7 @@ namespace DOL.GS
             if (target == null || target.ObjectState is not eObjectState.Active || !Owner.castingComponent.IsAllowedToFollow(target))
                 return;
 
+            _orderSerial++;
             _seamContinuation = null;
             _fallContinuation = null;
 
@@ -402,6 +426,7 @@ namespace DOL.GS
 
         public void StopFollowing()
         {
+            _orderSerial++;
             UnsetFlag(MovementState.Follow);
             FollowTarget = null;
         }
