@@ -29,7 +29,8 @@ public static class AutonomousRvrApproach
     private static readonly ConditionalWeakTable<Region, Dictionary<(int KeepId, bool Own, int Distance), (long Stamp, Vector3 Point)>> RoamPosts = new();
 
     public static bool TryGateApproach(IPathfindingMgr nav, Region region, eRealm realm,
-        Vector3 actor, Vector3 center, IEnumerable<Vector3> closedGates, out Vector3 approach, int lateral = 0)
+        Vector3 actor, Vector3 center, IEnumerable<Vector3> closedGates, out Vector3 approach, int lateral = 0,
+        Func<Vector3, Vector2?> approachFromFor = null)
     {
         approach=default;
         if (nav is not (AutonomousKeepApproachNavigation or RvrPlanningNavigation)) nav=new AutonomousKeepApproachNavigation(nav,[]);
@@ -37,23 +38,44 @@ public static class AutonomousRvrApproach
         // disappears from this list, exposing the next closed gate inwards.
         foreach(var gate in closedGates.OrderByDescending(p=>Vector2.DistanceSquared(new(p.X,p.Y),new(center.X,center.Y))))
         {
-            Vector2 away=new(gate.X-center.X,gate.Y-center.Y);
-            if(away.LengthSquared()<1)continue;
-            away=Vector2.Normalize(away);
-            // Inner tower doors need not face away from the keep's database
-            // center. Test both sides, but accept ONLY the side reachable
-            // without crossing any intact enemy door. This allows advancing
-            // through the outer breach without aiming behind the inner gate.
-            foreach(var direction in new[]{away,-away,new Vector2(-away.Y,away.X),new Vector2(away.Y,-away.X)})
+            Vector2 gatePoint = new(gate.X, gate.Y);
+            Vector2? approachFrom = approachFromFor?.Invoke(gate);
+            Vector2[] directions;
+            Vector2 approachVector = default;
+            if (approachFrom is Vector2 from && Vector2.DistanceSquared(from, gatePoint) > 1)
+            {
+                // Owner 2026-12-05: a closed inner door is entered from the outer gate/courtyard
+                // side. Never ask for the far side, where Caer Sursbrooke's 14078602 left the
+                // groups stalled behind the wall while the rams worked.
+                approachVector = from - gatePoint;
+                Vector2 toward = Vector2.Normalize(approachVector);
+                directions = new[] { toward, new Vector2(-toward.Y, toward.X), new Vector2(toward.Y, -toward.X) };
+            }
+            else
+            {
+                Vector2 away=new(gate.X-center.X,gate.Y-center.Y);
+                if(away.LengthSquared()<1)continue;
+                away=Vector2.Normalize(away);
+                // Inner tower doors need not face away from the keep's database
+                // center. Test both sides, but accept ONLY the side reachable
+                // without crossing any intact enemy door. This allows advancing
+                // through the outer breach without aiming behind the inner gate.
+                directions = new[]{away,-away,new Vector2(-away.Y,away.X),new Vector2(away.Y,-away.X)};
+            }
+            foreach(var direction in directions)
             foreach(int distance in new[]{400,600,900})
             foreach(int side in new[]{Math.Clamp(lateral,-480,480),0,160,-160})
             {
                 Vector3 raw=gate+new Vector3(direction.X*distance-direction.Y*side,direction.Y*distance+direction.X*side,0);
+                if (approachFrom is Vector2 &&
+                    Vector2.Dot(new(raw.X-gatePoint.X,raw.Y-gatePoint.Y), approachVector) < 0) continue;
                 var zone=region.GetZone((int)raw.X,(int)raw.Y);
                 if(zone==null || !nav.HasNavmesh(zone))continue;
                 var floor=nav.GetClosestPoint(zone,raw,48,48,256,nav.DefaultFilters);
                 if(!floor.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav,zone,floor.Value) ||
                     !RvrKeepRoute.TryBuild(region,nav,realm,actor,floor.Value,out _))continue;
+                if (approachFrom is Vector2 &&
+                    Vector2.Dot(new(floor.Value.X-gatePoint.X,floor.Value.Y-gatePoint.Y), approachVector) < 0) continue;
                 approach=floor.Value;return true;
             }
         }

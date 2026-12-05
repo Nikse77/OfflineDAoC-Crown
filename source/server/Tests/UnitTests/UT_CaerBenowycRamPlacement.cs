@@ -368,6 +368,46 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void SursbrookeInnerDoorApproachStaysOnTheGateSide()
+        {
+            KeepRow keepRow = ReadKeep(54);
+            GameKeep keep = BuildKeep(keepRow, ReadDoors(keepRow));
+            GameKeepDoor gate = keep.Doors["14078601"];
+            GameKeepDoor inner = keep.Doors["14078602"];
+            var actor = new Vector3(582199, 365639, 6043);
+
+            eRealm attacker = keepRow.Realm == eRealm.Albion ? eRealm.Midgard : eRealm.Albion;
+            bool found = AutonomousRvrApproach.TryGateApproach(PathfindingProvider.Instance, _region,
+                attacker, actor, new Vector3(keepRow.X, keepRow.Y, keepRow.Z),
+                new[] { new Vector3(inner.X, inner.Y, inner.Z) }, out Vector3 point, 0,
+                _ => new Vector2(gate.X, gate.Y));
+
+            Assert.That(found, Is.True);
+            Assert.That(Vector2.Dot(new(point.X - inner.X, point.Y - inner.Y),
+                new Vector2(gate.X - inner.X, gate.Y - inner.Y)), Is.GreaterThan(0f),
+                "the approach must be on the outer gate side of 14078602");
+        }
+
+        [Test]
+        public void BenowycInnerDoorApproachStaysOnTheGateSide()
+        {
+            GameKeep keep = BuildKeep();
+            GameKeepDoor gate = keep.Doors["15110601"];
+            GameKeepDoor inner = keep.Doors["15110602"];
+            var actor = new Vector3(653350, 345794, 6474);
+
+            bool found = AutonomousRvrApproach.TryGateApproach(PathfindingProvider.Instance, _region,
+                AttackerRealm, actor, new Vector3(_keep.X, _keep.Y, _keep.Z),
+                new[] { new Vector3(inner.X, inner.Y, inner.Z) }, out Vector3 point, 0,
+                _ => new Vector2(gate.X, gate.Y));
+
+            Assert.That(found, Is.True);
+            Assert.That(Vector2.Dot(new(point.X - inner.X, point.Y - inner.Y),
+                new Vector2(gate.X - inner.X, gate.Y - inner.Y)), Is.GreaterThan(0f),
+                "the approach must be on the outer gate side of 15110602");
+        }
+
+        [Test]
         public void CourtyardRouteToTheLordIgnoresTheUnflaggedPosternHalf()
         {
             GameKeep keep = BuildKeep();

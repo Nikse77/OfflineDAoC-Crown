@@ -3138,10 +3138,17 @@ namespace DOL.GS
             }
             if(keep!=null && keep.Realm!=bot.Realm)
             {
-                var gates=keep.Doors.Values.Where(d=>ShieldsLord(keep,d))
-                    .Select(d=>new Vector3(d.X,d.Y,d.Z)).ToArray();
+                var gateDoors=keep.Doors.Values.Where(d=>ShieldsLord(keep,d)).ToArray();
+                var gates=gateDoors.Select(d=>new Vector3(d.X,d.Y,d.Z)).ToArray();
+                // Owner 2026-12-05: an inner door is approached from the outer gate side, not
+                // through the wall. Caer Sursbrooke's 14078602 otherwise sent the groups to
+                // 581491,365109 while the rams worked on the gate side at 582199,365639.
+                var approachFrom=gateDoors.ToDictionary(
+                    d=>new Vector3(d.X,d.Y,d.Z),
+                    d=>InnerDoorApproach(keep,d));
                 int lateral = ((int)(bot.DatabaseID % 17) - 8) * 60;
-                if(gates.Length>0 && AutonomousRvrApproach.TryGateApproach(nav,bot.CurrentRegion,bot.Realm,actor,center,gates,out approach,lateral))return true;
+                if(gates.Length>0 && AutonomousRvrApproach.TryGateApproach(nav,bot.CurrentRegion,bot.Realm,actor,center,gates,out approach,lateral,
+                    gate=>approachFrom.TryGetValue(gate,out var from)?from:null))return true;
                 // With every gate breached, enter on a real connected floor.
                 if(gates.Length==0)
                 {
