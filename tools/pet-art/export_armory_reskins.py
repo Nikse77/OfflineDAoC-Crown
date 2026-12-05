@@ -81,7 +81,8 @@ EXTRA_ARMOR_CHOICES = (
     (4865, "Regal Mage Cloth Gloves", "hands"),
     (4866, "Regal Mage Cloth Boots", "feet"),
 )
-REMOVED_HELMS = re.compile(r"tentacled|^relic", re.I)
+# Owner 2026-12-05: only the eye masks stay; every other mask is no longer offered.
+REMOVED_HELMS = re.compile(r"tentacled|^relic|^(?!eye\s*mask).*mask", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
 
 

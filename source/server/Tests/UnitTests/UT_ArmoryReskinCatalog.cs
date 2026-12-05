@@ -199,6 +199,20 @@ public class UT_ArmoryReskinCatalog
     }
 
     [Test]
+    public void OnlyTheEyeMasksAreOffered()
+    {
+        var choices = RealLooks();
+        ArmoryReskinCatalog.Choice[] masks = choices
+            .Where(c => c.Category == ArmoryReskinCatalog.Helm &&
+                        c.Name.Contains("mask", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+
+        Assert.That(masks.Select(c => c.Model), Is.EquivalentTo(new[] { 4653, 4654, 4655, 4656 }));
+        Assert.That(masks.All(c => c.Name.StartsWith("eye mask", StringComparison.OrdinalIgnoreCase)), Is.True,
+            "every remaining mask is an eye mask");
+    }
+
+    [Test]
     public void TheRoyalCrownsAreOfferedPerRealmAndNeverTheCurrentModel()
     {
         var choices = RealLooks();
