@@ -968,6 +968,14 @@ namespace DOL.GS
 
         private int FollowTick()
         {
+            // Owner 2026-12-05: Caer Sursbrooke's MovementService hit a null FollowTarget
+            // at line 988 and removed Wilerwell from the world. A cleared follow simply ends.
+            GameLiving target = FollowTarget;
+            if (target == null)
+            {
+                StopFollowing();
+                return 0;
+            }
             // A bot's mobile song is a cast, but must not freeze its follow
             // route. Ordinary NPC casts and ranged attacks keep their stop rule.
             if (Owner.IsCasting && !BotSongTwistPolicy.HasMobileSongCast(Owner) ||
@@ -975,7 +983,7 @@ namespace DOL.GS
             {
                 // A party member's cast pauses its formation follow; it moves on the moment the cast ends instead of
                 // standing until its next AI turn re-issues the follow.
-                if (AutonomousGroupFormationFollow.IsFormationFollow(Owner, FollowTarget))
+                if (AutonomousGroupFormationFollow.IsFormationFollow(Owner, target))
                 {
                     if (IsMoving)
                         UpdateMovement(0);
@@ -985,22 +993,22 @@ namespace DOL.GS
                 return Properties.GAMENPC_FOLLOWCHECK_TIME;
             }
 
-            if (!FollowTarget.IsAlive || FollowTarget.ObjectState is not eObjectState.Active || Owner.CurrentRegionID != FollowTarget.CurrentRegionID)
+            if (!target.IsAlive || target.ObjectState is not eObjectState.Active || Owner.CurrentRegionID != target.CurrentRegionID)
             {
                 StopMoving();
                 return 0;
             }
 
-            Vector3 targetPos = new(FollowTarget.X, FollowTarget.Y, FollowTarget.Z);
+            Vector3 targetPos = new(target.X, target.Y, target.Z);
 
             // Stop at the dragon's body, not its origin under the model. Ordinary
             // following and all other NPC targets retain their existing distances.
-            int dragonReach = DragonCombatGeometry.TargetReach(FollowTarget);
-            if (dragonReach > 0 && Owner.IsAttacking && Owner.TargetObject == FollowTarget)
+            int dragonReach = DragonCombatGeometry.TargetReach(target);
+            if (dragonReach > 0 && Owner.IsAttacking && Owner.TargetObject == target)
                 MinFollowDistance = Math.Max(MinFollowDistance, dragonReach);
 
             // An autonomous party member keeps its formation slot around the leader (AutonomousGroupFormationFollow).
-            bool formation = AutonomousGroupFormationFollow.TryGetSlot(Owner, FollowTarget, out Vector3 formationSlot, out bool leaderWalking);
+            bool formation = AutonomousGroupFormationFollow.TryGetSlot(Owner, target, out Vector3 formationSlot, out bool leaderWalking);
             bool crossBorder = false;
             if (formation)
             {
@@ -1013,7 +1021,7 @@ namespace DOL.GS
                         Vector3.DistanceSquared(_ownerPosition, formationSlot) > 120 * 120;
                     if (AutonomousGroupFormationFollow.TrailLeader(Owner, slotUnreachable))
                     {
-                        targetPos = new(FollowTarget.X, FollowTarget.Y, FollowTarget.Z);
+                        targetPos = new(target.X, target.Y, target.Z);
                         MinFollowDistance = AutonomousGroupFormationFollow.TrailLeaderDistance;
                     }
                 }
@@ -1023,13 +1031,13 @@ namespace DOL.GS
                 Zone here = Owner.CurrentZone;
                 if (here != null && Owner.CurrentRegion?.GetZone((int) targetPos.X, (int) targetPos.Y) != here)
                 {
-                    targetPos = new(FollowTarget.X, FollowTarget.Y, FollowTarget.Z);
+                    targetPos = new(target.X, target.Y, target.Z);
                     MinFollowDistance = AutonomousGroupFormationFollow.TrailLeaderDistance;
-                    crossBorder = FollowTarget.CurrentZone != here;
+                    crossBorder = target.CurrentZone != here;
                     AutonomousGroupFormationFollow.NoteBorderFollow(crossBorder);
                 }
             }
-            else if (Owner.Brain is StandardMobBrain brain && FollowTarget.Realm == Owner.Realm)
+            else if (Owner.Brain is StandardMobBrain brain && target.Realm == Owner.Realm)
             {
                 int tx = (int) targetPos.X;
                 int ty = (int) targetPos.Y;
@@ -1057,7 +1065,7 @@ namespace DOL.GS
             int arrived = formation && !leaderWalking ? AutonomousGroupFormationFollow.ArrivedTolerance : MinFollowDistance + 1;
             if (distanceSquared <= arrived * arrived)
             {
-                TurnTo(FollowTarget);
+                TurnTo(target);
 
                 if (IsMoving)
                     UpdateMovement(0);
