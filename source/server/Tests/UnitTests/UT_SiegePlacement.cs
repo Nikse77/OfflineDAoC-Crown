@@ -51,6 +51,43 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void CaerBenowycOuterGateRamSpotsStayOutsideTheKeep()
+        {
+            // Real Caer Benowyc rows: keep 653430,345890; outer gate 652009,346442 heading 3198.
+            var centre = new Vector2(653430, 345890);
+            var gate = new Vector3(652009, 346442, 6346);
+            var spots = SiegePlacement.RamCandidates(gate, 3198, centre).ToArray();
+            Assert.That(spots, Is.Not.Empty);
+            foreach (var spot in spots)
+                Assert.That(Vector2.Distance(new(spot.X, spot.Y), centre),
+                    Is.GreaterThan(Vector2.Distance(new(gate.X, gate.Y), centre)),
+                    "the outer gate is attacked from the field, never from the courtyard");
+        }
+
+        [Test]
+        public void CaerBenowycSecondDoorRamSpotsUseTheCourtyardBetweenGateAndDoor()
+        {
+            // Real Caer Benowyc rows: outer gate 652009,346442; inner keep door 653401,345539 heading 2178.
+            // The inner door is approached from the gate side (the courtyard), not from the keep centre.
+            var centre = new Vector2(653430, 345890);
+            var gate = new Vector2(652009, 346442);
+            var inner = new Vector3(653401, 345539, 6474);
+            var (min, max) = SiegePlacement.Range(BotSiegeKind.Ram);
+            var spots = SiegePlacement.RamCandidates(inner, 2178, centre, gate).ToArray();
+            Assert.That(spots, Is.Not.Empty);
+            foreach (var spot in spots)
+            {
+                Assert.That(Vector2.Distance(new(spot.X, spot.Y), new(inner.X, inner.Y)),
+                    Is.InRange((float)min, (float)max), "the ram must stand inside its real reach");
+                Assert.That(Vector2.Dot(new Vector2(spot.X - inner.X, spot.Y - inner.Y), gate - new Vector2(inner.X, inner.Y)),
+                    Is.GreaterThan(0f), "the ram must stand between the gate and the second door");
+                Assert.That(Vector2.Distance(new(spot.X, spot.Y), gate),
+                    Is.LessThan(Vector2.Distance(new(inner.X, inner.Y), gate)),
+                    "the spot is on the courtyard approach, not behind the keep door");
+            }
+        }
+
+        [Test]
         public void ArtilleryRingsStayInsideTheEngineBandOnTheRightSide()
         {
             var gate = new Vector3(648622, 585225, 7431);
