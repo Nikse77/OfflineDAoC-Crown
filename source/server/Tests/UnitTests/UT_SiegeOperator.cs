@@ -209,6 +209,47 @@ namespace DOL.UnitTests
             }
         }
 
+        private static bool StandDown(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine,
+            BotSiegeKind kind, bool ownsRam)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("ShouldStandDownSiege",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (bool)method.Invoke(null, new object[]
+            {
+                doorMissing, jobActive, holdsJob, ownsEngine, kind, ownsRam
+            });
+        }
+
+        [Test]
+        public void AnUnaffiliatedBotDoesNotStandDownOnAnOpenKeep()
+        {
+            Assert.That(StandDown(true, false, false, false, BotSiegeKind.Ram, false), Is.False);
+        }
+
+        [Test]
+        public void ARamCrewStandsDownOnceTheLordIsExposed()
+        {
+            Assert.That(StandDown(true, true, true, false, BotSiegeKind.Ram, false), Is.True);
+        }
+
+        [Test]
+        public void ReleaseClearsTheJobFlagEvenWhenTheLastKindWasRam()
+        {
+            var controller = new AutonomousWorldBotController();
+            Bot bot = NewBot();
+            FieldInfo active = typeof(AutonomousWorldBotController).GetField("_siegeJobActive",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(active, Is.Not.Null);
+            active.SetValue(controller, true);
+            MethodInfo release = typeof(AutonomousWorldBotController).GetMethod("ReleaseSiegeJob",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(release, Is.Not.Null);
+            release.Invoke(controller, new object[] { bot });
+            Assert.That(active.GetValue(controller), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
         [Test]
         public void FrontierThreatDoesNotEngageAnApproachingOperator()
         {

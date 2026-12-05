@@ -10,6 +10,7 @@ namespace DOL.GS
     public sealed partial class AutonomousWorldBotController
     {
         private string _siegeJobKeep;
+        private bool _siegeJobActive;
         private BotSiegeKind _siegeKind;
         private int _siegeSlot;
         private long _siegeNextAttempt, _siegeNextPosition, _siegeLastHitLog, _siegeLastProgress, _siegeRepairUntil;
@@ -27,6 +28,12 @@ namespace DOL.GS
         private string _siegePreSupplyKeep;
 
         public static long SiegeSupplyBudget(bool playerResponse) => playerResponse ? 180_000L : 600_000L;
+
+        /// <summary>Owner 2026-12-05: once no door shields the lord only an actual crew stands down.
+        /// _siegeKind keeps its last value after a release, so the job flag is part of the test.</summary>
+        internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine,
+            BotSiegeKind kind, bool ownsRam) =>
+            doorMissing && (jobActive || holdsJob || ownsEngine) && (kind == BotSiegeKind.Ram || ownsRam);
 
         /// <summary>Siege crews get their engines on site (owner 2026-10-07: skips long shopping trips); the pre-march
         /// kit purchase is kept behind this switch.</summary>
@@ -48,7 +55,7 @@ namespace DOL.GS
                 out var kind, out var slot, _rvrDestination.RegionId, CarriedSiegeKind(bot)))
             { _siegeNextAttempt = now + 10_000; return false; }
             _siegeJobKeep = _siegePreSupplyKeep = _rvrDestination.Id;
-            _siegeKind = kind; _siegeSlot = slot;
+            _siegeKind = kind; _siegeSlot = slot; _siegeJobActive = true;
             SiegeLog(bot, "response_equipment", null, $"kind={kind} slot={slot}; other responders proceed independently");
             string kit = BotSiegeRuntime.Kit(bot.Realm, kind);
             // Already equipped operators proceed immediately. Repairs are topped
@@ -113,7 +120,8 @@ namespace DOL.GS
             GameSiegeWeapon ownedRam = AutonomousSiegeOwnership.All(bot).FirstOrDefault(w => w is GameSiegeRam);
             // Owner 2026-12-05: Caer Sursbrooke's 14078603 is a wall door, not a keep door. Once no
             // real door shields the lord, a ram crew stops instead of turning on the wall door.
-            if (door == null && (_siegeKind == BotSiegeKind.Ram || ownedRam != null))
+            if (ShouldStandDownSiege(door == null, _siegeJobActive, AutonomousSiegeJobs.Holds(bot),
+                AutonomousSiegeOwnership.All(bot).Length > 0, _siegeKind, ownedRam != null))
             {
                 ReleaseSiegeJob(bot);
                 SiegeLog(bot, "released", ownedRam, "no door shields the lord");
@@ -135,6 +143,7 @@ namespace DOL.GS
             if (!AutonomousSiegeJobs.TryAcquire(bot, _siegeJobKeep, present, enemyEngines, out _siegeKind, out _siegeSlot,
                     carried: CarriedSiegeKind(bot) ?? AbandonedSiegeKind(bot, engines)))
             { _siegeNextAttempt = now + 10_000; return false; }
+            _siegeJobActive = true;
             if (now>=_siegeNextTopup)
             {
                 _siegeNextTopup=now+30_000;
@@ -529,7 +538,7 @@ namespace DOL.GS
         {
             AutonomousSiegeJobs.Release(bot);
             foreach(var w in AutonomousSiegeOwnership.All(bot)) w.ReleaseControl();
-            _siegeJobKeep=null; _siegeWeapon=null; _siegePosition=null; _siegeRepair=null; _siegeRepairUntil=0;
+            _siegeJobActive=false; _siegeJobKeep=null; _siegeWeapon=null; _siegePosition=null; _siegeRepair=null; _siegeRepairUntil=0;
             _siegeSupplyItem=null; _siegeNoTargetSince=0;
             _siegeMoveTo=null;
         }
