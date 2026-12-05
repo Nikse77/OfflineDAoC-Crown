@@ -111,7 +111,7 @@ namespace DOL.UnitTests
                 Y = 0,
                 Z = 0
             };
-            bot.Class(new Armsman());
+            bot.Class(new ClassArmsman());
             typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))
                 .SetValue(bot, true);
             _bots.Add(bot);
