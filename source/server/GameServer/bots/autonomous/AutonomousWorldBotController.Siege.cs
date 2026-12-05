@@ -29,11 +29,10 @@ namespace DOL.GS
 
         public static long SiegeSupplyBudget(bool playerResponse) => playerResponse ? 180_000L : 600_000L;
 
-        /// <summary>Owner 2026-12-05: once no door shields the lord only an actual crew stands down.
+        /// <summary>Owner 2026-12-05: once no door shields the lord every engine crew stands down.
         /// _siegeKind keeps its last value after a release, so the job flag is part of the test.</summary>
-        internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine,
-            BotSiegeKind kind, bool ownsRam) =>
-            doorMissing && (jobActive || holdsJob || ownsEngine) && (kind == BotSiegeKind.Ram || ownsRam);
+        internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine) =>
+            doorMissing && (jobActive || holdsJob || ownsEngine);
 
         /// <summary>Siege crews get their engines on site (owner 2026-10-07: skips long shopping trips); the pre-march
         /// kit purchase is kept behind this switch.</summary>
@@ -117,14 +116,14 @@ namespace DOL.GS
                 return false;
             }
             GameKeepDoor door = SiegeDoor(bot, keep);
-            GameSiegeWeapon ownedRam = AutonomousSiegeOwnership.All(bot).FirstOrDefault(w => w is GameSiegeRam);
+            GameSiegeWeapon ownedEngine = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
             // Owner 2026-12-05: Caer Sursbrooke's 14078603 is a wall door, not a keep door. Once no
             // real door shields the lord, a ram crew stops instead of turning on the wall door.
             if (ShouldStandDownSiege(door == null, _siegeJobActive, AutonomousSiegeJobs.Holds(bot),
-                AutonomousSiegeOwnership.All(bot).Length > 0, _siegeKind, ownedRam != null))
+                AutonomousSiegeOwnership.All(bot).Length > 0))
             {
                 ReleaseSiegeJob(bot);
-                SiegeLog(bot, "released", ownedRam, "no door shields the lord");
+                SiegeLog(bot, "released", ownedEngine, "no door shields the lord");
                 return false;
             }
             if (_siegeJobKeep != _rvrDestination.Id)

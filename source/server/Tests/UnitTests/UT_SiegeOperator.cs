@@ -209,28 +209,28 @@ namespace DOL.UnitTests
             }
         }
 
-        private static bool StandDown(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine,
-            BotSiegeKind kind, bool ownsRam)
+        private static bool StandDown(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine)
         {
             MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("ShouldStandDownSiege",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null);
             return (bool)method.Invoke(null, new object[]
             {
-                doorMissing, jobActive, holdsJob, ownsEngine, kind, ownsRam
+                doorMissing, jobActive, holdsJob, ownsEngine
             });
         }
 
         [Test]
         public void AnUnaffiliatedBotDoesNotStandDownOnAnOpenKeep()
         {
-            Assert.That(StandDown(true, false, false, false, BotSiegeKind.Ram, false), Is.False);
+            Assert.That(StandDown(true, false, false, false), Is.False);
         }
 
         [Test]
-        public void ARamCrewStandsDownOnceTheLordIsExposed()
+        public void AnyEngineCrewStandsDownOnceTheLordIsExposed()
         {
-            Assert.That(StandDown(true, true, true, false, BotSiegeKind.Ram, false), Is.True);
+            Assert.That(StandDown(true, true, true, false), Is.True);
+            Assert.That(StandDown(true, true, false, true), Is.True);
         }
 
         [Test]
