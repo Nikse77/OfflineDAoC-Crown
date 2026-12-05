@@ -87,7 +87,7 @@ internal static class WebMapper
         snapshot.RvrAnnouncements, snapshot.PveAnnouncements, snapshot.LoginMinimumLevel, snapshot.LoginMaximumLevel,
         snapshot.StartupRampMinutes, snapshot.PopulationEnabled, snapshot.AutoFace, snapshot.ManaRegenModifier,
         snapshot.EnduranceRegenModifier, snapshot.FairplayMode, snapshot.SendAlliedBots, snapshot.SendEnemyBots,
-        snapshot.ClientVisibilityDistance);
+        snapshot.ClientVisibilityDistance, snapshot.YuleHelmets);
 
     private static GoalWeightsDto Weights(BotGoalWeights weights) =>
         new(weights.SoloPve, weights.GroupPve, weights.RvR, weights.Battlegrounds);

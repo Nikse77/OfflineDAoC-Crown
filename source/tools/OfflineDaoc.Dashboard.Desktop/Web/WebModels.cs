@@ -87,7 +87,8 @@ internal sealed record PopulationSettingsDto(bool Enabled, int TargetPerRealm, i
 internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool MakeMeGm, bool RvrAnnouncements, bool PveAnnouncements,
     int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,
     double ManaRegenModifier, double EnduranceRegenModifier, bool FairplayMode = false,
-    bool SendAlliedBots = true, bool SendEnemyBots = false, int? ClientVisibilityDistance = null);
+    bool SendAlliedBots = true, bool SendEnemyBots = false, int? ClientVisibilityDistance = null,
+    bool YuleHelmets = false);
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 

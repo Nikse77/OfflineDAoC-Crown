@@ -765,6 +765,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
               <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Text="OPTIONS" FontSize="15" FontWeight="Bold"
@@ -862,7 +863,11 @@
                        VerticalAlignment="Center" TextAlignment="Center" Text="6000" />
               <TextBlock Grid.Row="20" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="21" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <CheckBox Grid.Row="21" Grid.Column="0" Grid.ColumnSpan="2" x:Name="YuleHelmets" Content="Yule helmets for bots, NPCs and companions"
+                        FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
+              <TextBlock Grid.Row="21" Grid.Column="2" Text="Every bot, NPC and companion shows its realm's Yule hat instead of the worn helmet. With this off, companion cloth casters wear their realm's wizard hat and companion healers keep the cloak hood up." Style="{StaticResource OptionHelp}" />
+
+              <TextBlock Grid.Row="22" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

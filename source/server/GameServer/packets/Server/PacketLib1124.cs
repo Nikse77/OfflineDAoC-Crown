@@ -60,7 +60,7 @@ namespace DOL.GS.PacketHandler
 				pak.WriteByte(NecromancerPetAppearance.WeaponSlots(living));
 				pak.WriteByte((byte)living.CurrentSpeed); // new in 189b+, speed
 				pak.WriteByte((byte)((living.IsCloakInvisible ? 0x01 : 0x00) | (living.IsHelmInvisible ? 0x02 : 0x00))); // new in 189b+, cloack/helm visibility
-				pak.WriteByte((byte)((living.IsCloakHoodUp ? 0x01 : 0x00) | (int)living.rangeAttackComponent.ActiveQuiverSlot)); //bit0 is hood up bit4 to 7 is active quiver
+				pak.WriteByte((byte)((AutonomousBotAppearance.CloakHoodUp(living) ? 0x01 : 0x00) | (int)living.rangeAttackComponent.ActiveQuiverSlot)); //bit0 is hood up bit4 to 7 is active quiver
 
 				if (items != null)
 				{
@@ -85,8 +85,7 @@ namespace DOL.GS.PacketHandler
 						pak.WriteShort(model);
 
 						if (item.SlotPosition > Slot.RANGED || item.SlotPosition < Slot.RIGHTHAND)
-							pak.WriteByte(HelmetAppearanceCompatibility.VisibleExtension(
-								item.SlotPosition, item.Model, item.Extension));
+							pak.WriteByte(AutonomousBotAppearance.VisibleExtension(living, item));
 
 						if ((texture & ~0xFF) != 0)
 							pak.WriteShort((ushort)texture);

@@ -471,6 +471,7 @@ async function renderOptions() {
     ['Bot startup ramp', `${o.startupRampMinutes} min`], ['Autonomous bots', o.populationEnabled ? 'Enabled' : 'Disabled'],
     ['Auto face (spells and arrows)', yes(o.autoFace)],
     ['Client visibility distance', `${o.clientVisibilityDistance} units`], ['Fairplay Mode', yes(o.fairplayMode)],
+    ['Yule helmets (bots, NPCs, companions)', yes(o.yuleHelmets)],
     ['Allied bots on the map', yes(o.sendAlliedBots)], ['Enemy bots on the map', yes(o.sendEnemyBots)],
     ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
   ];

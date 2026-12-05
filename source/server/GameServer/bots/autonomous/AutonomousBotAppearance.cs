@@ -1,0 +1,123 @@
+using System.Collections.Generic;
+using DOL.Database;
+using DOL.GS.PacketHandler;
+using DOL.GS.ServerProperties;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-05: presentation-only headwear for bots, companions and NPCs, like the fixed bot cloak.
+    /// The item, its model and its statistics are never changed; only the model sent to the client is replaced.
+    /// </summary>
+    public static class AutonomousBotAppearance
+    {
+        [ServerProperty("appearance", "yule_helmets",
+            "Force the realm Yule hat on every bot, companion and NPC that wears a helmet. Set in the dashboard Options tab.", false)]
+        public static bool YuleHelmets;
+
+        public const int YuleHatAlbion = 4813;
+        public const int YuleHatHibernia = 4815;
+        public const int YuleHatMidgard = 4814;
+
+        public const int WizardHatAlbion = 1278;
+        public const int WizardHatHibernia = 1279;
+        public const int WizardHatMidgard = 1280;
+
+        // Owner 2026-12-05: all pure cloth casters. A companion caster always wears its realm's wizard hat
+        // when the Yule setting is off; a healer companion wears the cloak hood up instead.
+        private static readonly HashSet<eCharacterClass> ClothCasters =
+        [
+            eCharacterClass.Cabalist, eCharacterClass.Heretic, eCharacterClass.Necromancer,
+            eCharacterClass.Sorcerer, eCharacterClass.Theurgist, eCharacterClass.Wizard,
+            eCharacterClass.Bonedancer, eCharacterClass.Runemaster, eCharacterClass.Spiritmaster,
+            eCharacterClass.Warlock,
+            eCharacterClass.Animist, eCharacterClass.Bainshee, eCharacterClass.Eldritch,
+            eCharacterClass.Enchanter, eCharacterClass.Mentalist,
+        ];
+
+        private static readonly HashSet<eCharacterClass> Healers =
+        [
+            eCharacterClass.Cleric, eCharacterClass.Friar, eCharacterClass.Druid,
+            eCharacterClass.Warden, eCharacterClass.Healer, eCharacterClass.Shaman, eCharacterClass.Bard,
+        ];
+
+        public static bool IsClothCaster(eCharacterClass characterClass) => ClothCasters.Contains(characterClass);
+        public static bool IsHealer(eCharacterClass characterClass) => Healers.Contains(characterClass);
+
+        public static bool TryYuleHat(eRealm realm, out ushort model)
+        {
+            switch (realm)
+            {
+                case eRealm.Albion: model = YuleHatAlbion; return true;
+                case eRealm.Hibernia: model = YuleHatHibernia; return true;
+                case eRealm.Midgard: model = YuleHatMidgard; return true;
+                default: model = 0; return false;
+            }
+        }
+
+        public static bool TryWizardHat(eRealm realm, out ushort model)
+        {
+            switch (realm)
+            {
+                case eRealm.Albion: model = WizardHatAlbion; return true;
+                case eRealm.Hibernia: model = WizardHatHibernia; return true;
+                case eRealm.Midgard: model = WizardHatMidgard; return true;
+                default: model = 0; return false;
+            }
+        }
+
+        /// <summary>Pure: the helmet model sent to the client. Players are never changed.</summary>
+        public static ushort ShownHelmetModel(bool yuleEnabled, eRealm realm, bool isPlayer, bool isCompanion,
+            eCharacterClass characterClass, ushort itemModel)
+        {
+            if (isPlayer)
+                return itemModel;
+            if (yuleEnabled && TryYuleHat(realm, out ushort yule))
+                return yule;
+            if (!yuleEnabled && isCompanion && IsClothCaster(characterClass) &&
+                TryWizardHat(realm, out ushort wizard))
+                return wizard;
+            return itemModel;
+        }
+
+        /// <summary>Pure: a healer companion's cloak hood is shown up when the Yule setting is off.</summary>
+        public static bool CloakHoodUp(bool current, bool yuleEnabled, bool isCompanion,
+            eCharacterClass characterClass, bool hasCloak) =>
+            current || (!yuleEnabled && isCompanion && hasCloak && IsHealer(characterClass));
+
+        /// <summary>The helmet model for a living; only a worn helmet item is ever replaced.</summary>
+        public static ushort ShownHelmetModel(GameLiving living, DbInventoryItem item)
+        {
+            if (item == null || item.SlotPosition != (int)eInventorySlot.HeadArmor)
+                return (ushort)(item?.Model ?? 0);
+            if (living is GamePlayer)
+                return (ushort)(item.Model & 0x1FFF);
+
+            eCharacterClass characterClass = living is GameBot bot ? (eCharacterClass)bot.ClassId : eCharacterClass.Unknown;
+            return ShownHelmetModel(YuleHelmets, living.Realm, false,
+                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF));
+        }
+
+        /// <summary>Whether the equipment packet must show the cloak hood up, without changing the living.</summary>
+        public static bool CloakHoodUp(GameLiving living)
+        {
+            if (living == null)
+                return false;
+            bool hasCloak = living.Inventory?.GetItem(eInventorySlot.Cloak) != null;
+            eCharacterClass characterClass = living is GameBot bot ? (eCharacterClass)bot.ClassId : eCharacterClass.Unknown;
+            return CloakHoodUp(living.IsCloakHoodUp, YuleHelmets, CompanionBringAFriend.IsCompanion(living),
+                characterClass, hasCloak);
+        }
+
+        /// <summary>The extension to send with the shown helmet: the Yule and wizard hats use extension 0.</summary>
+        public static byte VisibleExtension(GameLiving living, DbInventoryItem item)
+        {
+            if (item == null)
+                return 0;
+            if (item.SlotPosition == (int)eInventorySlot.HeadArmor &&
+                ShownHelmetModel(living, item) != (ushort)(item.Model & 0x1FFF))
+                return 0;
+            return HelmetAppearanceCompatibility.VisibleExtension(item.SlotPosition, item.Model, item.Extension);
+        }
+    }
+}

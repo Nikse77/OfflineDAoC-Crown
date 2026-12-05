@@ -193,6 +193,25 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>Server property appearance/yule_helmets (off by default): every bot, companion and NPC shows its realm's Yule hat instead of the worn helmet. Read at startup.</summary>
+    public void PersistYuleHelmets(bool enabled)
+    {
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('appearance', 'yule_helmets', @description, 'False', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description", "Force the realm Yule hat on every bot, companion and NPC that wears a helmet. Set in the dashboard Options tab.");
+        command.Parameters.AddWithValue("@value", enabled ? "True" : "False");
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     /// <summary>Server properties bot_map_allied (default true) and bot_map_enemy (default false): the autonomous bots shown on the minimap and realm map. Read at startup.</summary>
     public void PersistMapBots(bool allied, bool enemy)
     {

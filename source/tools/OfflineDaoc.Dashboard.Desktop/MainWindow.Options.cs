@@ -37,6 +37,7 @@ public partial class MainWindow
         PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         AutoFace.Click += async (_, _) => await SaveAutoFaceSettingAsync();
         FairplayMode.Click += async (_, _) => await SaveFairplaySettingAsync();
+        YuleHelmets.Click += async (_, _) => await SaveYuleHelmetsAsync();
         AlliedBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
         EnemyBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
 
@@ -169,6 +170,8 @@ public partial class MainWindow
             AutoFace.IsEnabled = editable;
             FairplayMode.IsChecked = snapshot.FairplayMode;
             FairplayMode.IsEnabled = editable;
+            YuleHelmets.IsChecked = snapshot.YuleHelmets;
+            YuleHelmets.IsEnabled = editable;
             AlliedBotsOnMap.IsChecked = snapshot.SendAlliedBots;
             AlliedBotsOnMap.IsEnabled = editable;
             EnemyBotsOnMap.IsChecked = snapshot.SendEnemyBots;
@@ -308,6 +311,33 @@ public partial class MainWindow
         OptionsStatus.Foreground = Res("Ok");
         try { await Task.Run(() => _settings.PersistFairplay(enabled)); }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the fairplay setting"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    // Owner 2026-12-05: force the realm Yule hat on every bot, companion and NPC (server property yule_helmets).
+    private async Task SaveYuleHelmetsAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        bool enabled = YuleHelmets.IsChecked == true;
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the Yule helmet setting.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        YuleHelmets.IsEnabled = FairplayMode.IsEnabled = AutoFace.IsEnabled = RvrAnnouncements.IsEnabled =
+            PveAnnouncements.IsEnabled = MakeMeGm.IsEnabled = PlayerXpRate.IsEnabled = BotXpRate.IsEnabled =
+            StartButton.IsEnabled = false;
+        OptionsStatus.Text = "APPLYING YULE HELMET SETTING…";
+        OptionsStatus.Foreground = Res("Ok");
+        try { await Task.Run(() => _settings.PersistYuleHelmets(enabled)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the Yule helmet setting"); }
         finally
         {
             _savingOptions = false;

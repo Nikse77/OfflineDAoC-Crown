@@ -189,7 +189,8 @@ internal sealed class SnapshotReader
             Sql.ReadFlag(connection, "auto_face"),
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
-            Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots, clientVisibilityDistance);
+            Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots, clientVisibilityDistance,
+            Sql.ReadServerBoolean(connection, "yule_helmets", false));
     }
 
     /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>
