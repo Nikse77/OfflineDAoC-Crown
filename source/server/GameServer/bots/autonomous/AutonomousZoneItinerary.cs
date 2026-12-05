@@ -709,12 +709,16 @@ namespace DOL.GS
             AutonomousZoneBoundaryRouting.Step candidate) =>
             gap is { } found ? found.CentreDistance(Along(edge, candidate.Inside)) : float.MaxValue;
 
-        private static int ComparePick(bool centralA, bool hasGapA, float gapDistanceA, float scoreA,
-            bool centralB, bool hasGapB, float gapDistanceB, float scoreB)
+        // The per-area first filter uses the same shared key order as CompareCandidates:
+        // central, allowed margin, own-gap centre distance (outer candidates only), score.
+        public static int ComparePick(bool centralA, bool onMarginA, bool hasGapA, float gapDistanceA, float scoreA,
+            bool centralB, bool onMarginB, bool hasGapB, float gapDistanceB, float scoreB)
         {
             int compare = (centralA ? 0 : 2).CompareTo(centralB ? 0 : 2);
             if (compare != 0) return compare;
-            if (hasGapA && hasGapB)
+            compare = (onMarginA ? 0 : 1).CompareTo(onMarginB ? 0 : 1);
+            if (compare != 0) return compare;
+            if (!centralA && !centralB && hasGapA && hasGapB)
             {
                 compare = gapDistanceA.CompareTo(gapDistanceB);
                 if (compare != 0) return compare;
@@ -770,11 +774,12 @@ namespace DOL.GS
                 // every listed point: it was a top allocator).
                 var reaches = new Dictionary<int, bool>();
                 var reachesMain = new Dictionary<int, bool?>();
-                var picks = new List<(bool Central, bool HasGap, float GapDistance, float Score, SeamStep First, SeamStep? Second)>();
+                var picks = new List<(bool Central, bool OnMargin, bool HasGap, float GapDistance, float Score, SeamStep First, SeamStep? Second)>();
                 foreach (SeamStep[] group in areas)
                 {
                     SeamStep? best = null, next = null;
                     bool bestCentral = false, nextCentral = false;
+                    bool bestOnMargin = false, nextOnMargin = false;
                     bool bestHasGap = false, nextHasGap = false;
                     float bestGapDistance = float.MaxValue, nextGapDistance = float.MaxValue;
                     float bestScore = float.MaxValue, nextScore = float.MaxValue;
@@ -786,25 +791,28 @@ namespace DOL.GS
                         bool central = seamGap is { } gap
                             ? gap.IsCentral(s.Along, s.Step.Inside.Z)
                             : centralEdge.IsCentral(s.Step.Inside);
+                        bool onMargin = AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside,
+                            edge.To, s.Step.Outside) <= 0f;
                         bool hasGap = seamGap is not null;
                         float gapDistance = hasGap ? seamGap.Value.CentreDistance(s.Along) : float.MaxValue;
-                        float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
-                        if (ComparePick(central, hasGap, gapDistance, score, bestCentral, bestHasGap, bestGapDistance, bestScore) < 0)
+                        float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal);
+                        if (ComparePick(central, onMargin, hasGap, gapDistance, score,
+                                bestCentral, bestOnMargin, bestHasGap, bestGapDistance, bestScore) < 0)
                         {
-                            next = best; nextCentral = bestCentral; nextHasGap = bestHasGap;
+                            next = best; nextCentral = bestCentral; nextOnMargin = bestOnMargin; nextHasGap = bestHasGap;
                             nextGapDistance = bestGapDistance; nextScore = bestScore;
-                            best = s; bestCentral = central; bestHasGap = hasGap;
+                            best = s; bestCentral = central; bestOnMargin = onMargin; bestHasGap = hasGap;
                             bestGapDistance = gapDistance; bestScore = score;
                         }
-                        else if (ComparePick(central, hasGap, gapDistance, score, nextCentral, nextHasGap, nextGapDistance, nextScore) < 0)
+                        else if (ComparePick(central, onMargin, hasGap, gapDistance, score,
+                                     nextCentral, nextOnMargin, nextHasGap, nextGapDistance, nextScore) < 0)
                         {
-                            next = s; nextCentral = central; nextHasGap = hasGap;
+                            next = s; nextCentral = central; nextOnMargin = onMargin; nextHasGap = hasGap;
                             nextGapDistance = gapDistance; nextScore = score;
                         }
                     }
                     if (best.HasValue)
-                        picks.Add((bestCentral, bestHasGap, bestGapDistance, bestScore, best.Value, next));
+                        picks.Add((bestCentral, bestOnMargin, bestHasGap, bestGapDistance, bestScore, best.Value, next));
                 }
                 // Prefer crossings whose ground reaches the destination zone's main area when any does:
                 // ridge networks touch several borders yet never reach the camps (run 15: 102 failures on
@@ -814,8 +822,8 @@ namespace DOL.GS
                         reachesMain[pick.First.OutsideArea] = ChainReachesMain(topology, route, pick.First.OutsideArea);
                 if (picks.Any(pick => reachesMain[pick.First.OutsideArea] == true))
                     picks.RemoveAll(pick => reachesMain[pick.First.OutsideArea] == false);
-                picks.Sort((a, b) => ComparePick(a.Central, a.HasGap, a.GapDistance, a.Score,
-                    b.Central, b.HasGap, b.GapDistance, b.Score));
+                picks.Sort((a, b) => ComparePick(a.Central, a.OnMargin, a.HasGap, a.GapDistance, a.Score,
+                    b.Central, b.OnMargin, b.HasGap, b.GapDistance, b.Score));
                 foreach (var pick in picks)
                 {
                     if (candidates.Count >= SeamCandidates) break;
@@ -828,7 +836,7 @@ namespace DOL.GS
                 // near/far ground pair not picked above.
                 if (SeamPairAreas(topology, edge, nav) is { } pairs)
                 {
-                    var extra = new List<(bool Central, bool HasGap, float GapDistance, float Score, SeamStep Step)>();
+                    var extra = new List<(bool Central, bool OnMargin, bool HasGap, float GapDistance, float Score, SeamStep Step)>();
                     foreach (SeamStep[] group in pairs)
                     {
                         if (group.Length == 0 || !(reaches.TryGetValue(group[0].OutsideArea, out bool known) ? known
@@ -838,6 +846,7 @@ namespace DOL.GS
                         if (main == false) continue;
                         SeamStep? best = null, next = null;
                         bool bestCentral = false, nextCentral = false;
+                        bool bestOnMargin = false, nextOnMargin = false;
                         bool bestHasGap = false, nextHasGap = false;
                         float bestGapDistance = float.MaxValue, nextGapDistance = float.MaxValue;
                         float bestScore = float.MaxValue, nextScore = float.MaxValue;
@@ -847,30 +856,33 @@ namespace DOL.GS
                             bool central = seamGap is { } gap
                                 ? gap.IsCentral(s.Along, s.Step.Inside.Z)
                                 : centralEdge.IsCentral(s.Step.Inside);
+                            bool onMargin = AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside,
+                                edge.To, s.Step.Outside) <= 0f;
                             bool hasGap = seamGap is not null;
                             float gapDistance = hasGap ? seamGap.Value.CentreDistance(s.Along) : float.MaxValue;
-                            float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                                AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
-                            if (ComparePick(central, hasGap, gapDistance, score, bestCentral, bestHasGap, bestGapDistance, bestScore) < 0)
+                            float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal);
+                            if (ComparePick(central, onMargin, hasGap, gapDistance, score,
+                                    bestCentral, bestOnMargin, bestHasGap, bestGapDistance, bestScore) < 0)
                             {
-                                next = best; nextCentral = bestCentral; nextHasGap = bestHasGap;
+                                next = best; nextCentral = bestCentral; nextOnMargin = bestOnMargin; nextHasGap = bestHasGap;
                                 nextGapDistance = bestGapDistance; nextScore = bestScore;
-                                best = s; bestCentral = central; bestHasGap = hasGap;
+                                best = s; bestCentral = central; bestOnMargin = onMargin; bestHasGap = hasGap;
                                 bestGapDistance = gapDistance; bestScore = score;
                             }
-                            else if (ComparePick(central, hasGap, gapDistance, score, nextCentral, nextHasGap, nextGapDistance, nextScore) < 0)
+                            else if (ComparePick(central, onMargin, hasGap, gapDistance, score,
+                                         nextCentral, nextOnMargin, nextHasGap, nextGapDistance, nextScore) < 0)
                             {
-                                next = s; nextCentral = central; nextHasGap = hasGap;
+                                next = s; nextCentral = central; nextOnMargin = onMargin; nextHasGap = hasGap;
                                 nextGapDistance = gapDistance; nextScore = score;
                             }
                         }
                         if (best.HasValue && !candidates.Exists(c => c.Step.Equals(best.Value.Step)))
-                            extra.Add((bestCentral, bestHasGap, bestGapDistance, bestScore, best.Value));
+                            extra.Add((bestCentral, bestOnMargin, bestHasGap, bestGapDistance, bestScore, best.Value));
                         if (next.HasValue && !candidates.Exists(c => c.Step.Equals(next.Value.Step)))
-                            extra.Add((nextCentral, nextHasGap, nextGapDistance, nextScore, next.Value));
+                            extra.Add((nextCentral, nextOnMargin, nextHasGap, nextGapDistance, nextScore, next.Value));
                     }
-                    extra.Sort((a, b) => ComparePick(a.Central, a.HasGap, a.GapDistance, a.Score,
-                        b.Central, b.HasGap, b.GapDistance, b.Score));
+                    extra.Sort((a, b) => ComparePick(a.Central, a.OnMargin, a.HasGap, a.GapDistance, a.Score,
+                        b.Central, b.OnMargin, b.HasGap, b.GapDistance, b.Score));
                     fallbackSeams = extra.Take(SeamCandidates).Select(pick => pick.Step).ToList();
                 }
             }
@@ -1001,8 +1013,9 @@ namespace DOL.GS
         public static int CompareCandidates(EdgeCandidate a, EdgeCandidate b)
         {
             // Owner 2026-11-24: central first, then the allowed margin, then the outer fallback,
-            // then a listed seam, then the distance from the centre of the candidate's own gap,
-            // then distance/score. Kept as ordered keys: never a summed float penalty.
+            // then a listed seam. Between two outer candidates the distance from the centre of
+            // the own gap comes before the score; central candidates are decided by the score.
+            // Kept as ordered keys: never a summed float penalty.
             int compare = (a.Central ? 0 : 2).CompareTo(b.Central ? 0 : 2);
             if (compare != 0) return compare;
             compare = (a.OnMargin ? 0 : 1).CompareTo(b.OnMargin ? 0 : 1);
@@ -1011,7 +1024,7 @@ namespace DOL.GS
             if (compare != 0) return compare;
             compare = (a.Listed ? 0 : 1).CompareTo(b.Listed ? 0 : 1);
             if (compare != 0) return compare;
-            if (a.HasGap && b.HasGap)
+            if (!a.Central && !b.Central && a.HasGap && b.HasGap)
             {
                 compare = a.GapCentreDistance.CompareTo(b.GapCentreDistance);
                 if (compare != 0) return compare;

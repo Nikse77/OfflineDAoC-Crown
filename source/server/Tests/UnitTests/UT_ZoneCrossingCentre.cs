@@ -123,5 +123,28 @@ namespace DOL.UnitTests
             Assert.That(AutonomousZoneItinerary.CompareCandidates(nearCentre, farCentre), Is.LessThan(0),
                 "the distance from the own gap centre is a key before the score, even at 80,000 units");
         }
+
+        [Test]
+        public void CentralCandidatesAreDecidedByScoreNotByGapCentreDistance()
+        {
+            var closerToCentre = new AutonomousZoneItinerary.EdgeCandidate(
+                default, true, false, true, true, true, 0f, 100f);
+            var betterScore = new AutonomousZoneItinerary.EdgeCandidate(
+                default, true, false, true, true, true, 80_000f, 1f);
+
+            Assert.That(AutonomousZoneItinerary.CompareCandidates(betterScore, closerToCentre), Is.LessThan(0),
+                "among central candidates the score decides; the own-gap centre distance is not consulted");
+        }
+
+        [Test]
+        public void AnOnMarginPickBeatsACloserOffMarginPick()
+        {
+            int compare = AutonomousZoneItinerary.ComparePick(
+                centralA: false, onMarginA: true, hasGapA: true, gapDistanceA: 80_000f, scoreA: 1_000_000f,
+                centralB: false, onMarginB: false, hasGapB: true, gapDistanceB: 0f, scoreB: 1f);
+
+            Assert.That(compare, Is.LessThan(0),
+                "the on-margin key comes before the own-gap centre distance");
+        }
     }
 }
