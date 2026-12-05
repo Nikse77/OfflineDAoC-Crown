@@ -65,5 +65,63 @@ namespace DOL.UnitTests
             Assert.That(edge.At(0f, 0f).Inside.X, Is.EqualTo(96f));
             Assert.That(edge.AtCentral(0f, 0f).Inside.X, Is.EqualTo(96f));
         }
+
+        [Test]
+        public void EachWalkableGapUsesItsOwnCentralBand()
+        {
+            var crossings = new AutonomousZoneSeams.Crossing[18];
+            for (int i = 0; i <= 8; i++)
+            {
+                crossings[i] = new AutonomousZoneSeams.Crossing(i * 125f, 0f, 0f, 1, 2);
+                crossings[9 + i] = new AutonomousZoneSeams.Crossing(2_000f + i * 125f, 0f, 0f, 1, 2);
+            }
+
+            AutonomousZoneItinerary.SeamGap[] gaps = AutonomousZoneItinerary.BuildSeamGaps(crossings);
+
+            Assert.That(gaps.Length, Is.EqualTo(2));
+            Assert.That(gaps[0].Low, Is.EqualTo(0f));
+            Assert.That(gaps[0].High, Is.EqualTo(1_000f));
+            Assert.That(gaps[0].CentralLow, Is.EqualTo(250f));
+            Assert.That(gaps[0].CentralHigh, Is.EqualTo(750f));
+            Assert.That(gaps[1].CentralLow, Is.EqualTo(2_250f));
+            Assert.That(gaps[1].CentralHigh, Is.EqualTo(2_750f));
+            Assert.That(gaps[0].IsCentral(500f, 0f), Is.True);
+            Assert.That(gaps[1].IsCentral(2_500f, 0f), Is.True);
+            Assert.That(gaps[0].IsCentral(1_000f, 0f), Is.False,
+                "the inner end of its own gap is outer even though the union band calls it central");
+
+            AutonomousZoneItinerary.Edge union = Horizontal(4_000f);
+            Assert.That(union.WithCentralBand(0f, 3_000f).IsCentral(new Vector3(1_000f, 0f, 0f)), Is.True,
+                "the old union band is what the per-gap band replaces");
+        }
+
+        [Test]
+        public void AShortSeamGapIsAllOuter()
+        {
+            var crossings = new[]
+            {
+                new AutonomousZoneSeams.Crossing(0f, 0f, 0f, 1, 2),
+                new AutonomousZoneSeams.Crossing(100f, 0f, 0f, 1, 2),
+                new AutonomousZoneSeams.Crossing(200f, 0f, 0f, 1, 2),
+            };
+
+            AutonomousZoneItinerary.SeamGap[] gaps = AutonomousZoneItinerary.BuildSeamGaps(crossings);
+
+            Assert.That(gaps.Length, Is.EqualTo(1));
+            Assert.That(gaps[0].HasCentralBand, Is.False);
+            Assert.That(gaps[0].IsCentral(100f, 0f), Is.False);
+        }
+
+        [Test]
+        public void TheNearestGapCentreWinsBetweenOuterCandidatesAtEightyThousandUnits()
+        {
+            var nearCentre = new AutonomousZoneItinerary.EdgeCandidate(
+                default, true, false, false, true, true, 0f, 80_000f * 80_000f);
+            var farCentre = new AutonomousZoneItinerary.EdgeCandidate(
+                default, true, false, false, true, true, 80_000f, 1f);
+
+            Assert.That(AutonomousZoneItinerary.CompareCandidates(nearCentre, farCentre), Is.LessThan(0),
+                "the distance from the own gap centre is a key before the score, even at 80,000 units");
+        }
     }
 }

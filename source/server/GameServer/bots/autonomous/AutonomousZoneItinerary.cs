@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -48,15 +49,90 @@ namespace DOL.GS
             public AutonomousZoneBoundaryRouting.Step At(float coordinate, float z) => At(coordinate, z, false);
             public AutonomousZoneBoundaryRouting.Step AtCentral(float coordinate, float z) => At(coordinate, z, true);
 
-            private AutonomousZoneBoundaryRouting.Step At(float coordinate, float z, bool central)
+            public AutonomousZoneBoundaryRouting.Step AtBand(float coordinate, float z, float low, float high)
             {
-                float low = central ? CentralLow : Low + 96;
-                float high = central ? CentralHigh : High - 96;
+                Debug.Assert(low <= high, "seam band is inverted");
                 coordinate = Math.Clamp(coordinate, low, high);
                 return Vertical
                     ? new(new(Border - Direction * 64, coordinate, z), new(Border + Direction * 64, coordinate, z))
                     : new(new(coordinate, Border - Direction * 64, z), new(coordinate, Border + Direction * 64, z));
             }
+
+            private AutonomousZoneBoundaryRouting.Step At(float coordinate, float z, bool central)
+            {
+                float low = central ? CentralLow : Low + 96;
+                float high = central ? CentralHigh : High - 96;
+                return AtBand(coordinate, z, low, high);
+            }
+        }
+
+        /// <summary>
+        /// Owner 2026-12-05: a continuous walkable gap on one zone border: crossings with the same pair of
+        /// walkable areas, split where the listed points are more than 128 units apart. The central band
+        /// is computed on this gap, never on the union of separate gaps.
+        /// </summary>
+        public readonly record struct SeamGap(
+            float Low,
+            float High,
+            float CentralLow,
+            float CentralHigh,
+            AutonomousZoneSeams.Crossing[] Crossings,
+            int InsideArea,
+            int OutsideArea)
+        {
+            public float Length => High - Low;
+            public bool HasCentralBand => Length >= 256f;
+            public float Centre => (Low + High) * 0.5f;
+
+            public bool ContainsAlong(float along) => along >= Low && along <= High;
+
+            public bool IsCentral(float along, float z)
+            {
+                if (!HasCentralBand || along < CentralLow || along > CentralHigh) return false;
+                foreach (AutonomousZoneSeams.Crossing crossing in Crossings)
+                    if (MathF.Abs(crossing.InsideZ - z) <= 160f) return true;
+                return false;
+            }
+
+            public float CentreDistance(float along) => MathF.Abs(along - Centre);
+
+            public static SeamGap Create(float low, float high, AutonomousZoneSeams.Crossing[] crossings,
+                int insideArea, int outsideArea)
+            {
+                Debug.Assert(low <= high, "seam gap range is inverted");
+                if (high - low < 256f)
+                    return new(low, high, low, high, crossings, insideArea, outsideArea);
+                (float centralLow, float centralHigh) = CentralBand(low, high);
+                Debug.Assert(centralLow <= centralHigh, "seam gap central band is inverted");
+                return new(low, high, centralLow, centralHigh, crossings, insideArea, outsideArea);
+            }
+        }
+
+        /// <summary>
+        /// Splits the listed crossings of one border into continuous walkable gaps: same pair of areas,
+        /// ordered by <see cref="AutonomousZoneSeams.Crossing.Along"/>, a hole over 128 units (two file
+        /// steps) starts a new gap. Pure; used by the topology cache and by the unit tests.
+        /// </summary>
+        public static SeamGap[] BuildSeamGaps(IReadOnlyList<AutonomousZoneSeams.Crossing> crossings)
+        {
+            if (crossings == null || crossings.Count == 0) return [];
+            var gaps = new List<SeamGap>();
+            foreach (var group in crossings.GroupBy(c => (c.InsideArea, c.OutsideArea)))
+            {
+                AutonomousZoneSeams.Crossing[] points = group.OrderBy(c => c.Along).ToArray();
+                int start = 0;
+                for (int i = 1; i <= points.Length; i++)
+                {
+                    if (i < points.Length && points[i].Along - points[i - 1].Along <= 128f) continue;
+                    AutonomousZoneSeams.Crossing[] slice = points[start..i];
+                    float low = slice[0].Along;
+                    float high = slice[^1].Along;
+                    gaps.Add(SeamGap.Create(low, high, slice, group.Key.InsideArea, group.Key.OutsideArea));
+                    start = i;
+                }
+            }
+            gaps.Sort((a, b) => a.Low.CompareTo(b.Low));
+            return gaps.ToArray();
         }
 
         private sealed class Topology
@@ -69,6 +145,7 @@ namespace DOL.GS
             public readonly Dictionary<Edge, SeamStep[]> SeamSteps = new();
             public readonly Dictionary<Edge, SeamStep[][]> SeamAreas = new();
             public readonly Dictionary<Edge, SeamStep[][]> SeamPairAreas = new();
+            public readonly Dictionary<Edge, SeamGap[]> SeamGapCache = new();
             /// <summary>Planned-chain look-ahead answers by border, chain, far-side point and mesh revision (bounded).</summary>
             public readonly Dictionary<(Edge Edge, string Chain, Vector3 Outside, long Revision), bool> LookAhead = new();
             public readonly ushort RegionId;
@@ -553,6 +630,98 @@ namespace DOL.GS
             return edge.WithCentralBand(centralLow, centralHigh);
         }
 
+        /// <summary>The continuous walkable gaps of a border, cached with the topology; null when the border has no area data.</summary>
+        private static SeamGap[] SeamGaps(Topology topology, Edge edge)
+        {
+            if (topology?.Seams != true) return null;
+            lock (topology.SeamGapCache)
+                if (topology.SeamGapCache.TryGetValue(edge, out SeamGap[] cached)) return cached;
+            AutonomousZoneSeams.Crossing[] listed = AutonomousZoneSeams.For(topology.RegionId, edge.From.ID, edge.To.ID);
+            SeamGap[] gaps = null;
+            if (listed != null && listed.Length > 0 &&
+                !listed.Any(c => c.InsideArea < 0 || c.OutsideArea < 0))
+                gaps = BuildSeamGaps(listed);
+            lock (topology.SeamGapCache) topology.SeamGapCache[edge] = gaps;
+            return gaps;
+        }
+
+        private static float Along(Edge edge, Vector3 point) => edge.Vertical ? point.Y : point.X;
+
+        /// <summary>A listed candidate finds its gap by the two walkable area ids and by its listed position.</summary>
+        private static SeamGap? GapForListed(Topology topology, Edge edge, float listedAlong,
+            int insideArea, int outsideArea)
+        {
+            SeamGap[] gaps = SeamGaps(topology, edge);
+            if (gaps == null) return null;
+            SeamGap? best = null;
+            float bestDistance = float.MaxValue;
+            foreach (SeamGap gap in gaps)
+            {
+                if (gap.InsideArea != insideArea || gap.OutsideArea != outsideArea) continue;
+                if (!gap.ContainsAlong(listedAlong)) continue;
+                float distance = gap.CentreDistance(listedAlong);
+                if (distance < bestDistance) { best = gap; bestDistance = distance; }
+            }
+            return best;
+        }
+
+        /// <summary>An unlisted or direct candidate finds its gap by position (96 along) and height (160).</summary>
+        private static SeamGap? GapAt(Topology topology, Edge edge, AutonomousZoneBoundaryRouting.Step candidate) =>
+            GapAtAlong(topology, edge, Along(edge, candidate.Inside), candidate.Inside.Z);
+
+        private static SeamGap? GapAtAlong(Topology topology, Edge edge, float along, float z)
+        {
+            SeamGap[] gaps = SeamGaps(topology, edge);
+            if (gaps == null) return null;
+            SeamGap? best = null;
+            float bestDistance = float.MaxValue;
+            foreach (SeamGap gap in gaps)
+            {
+                if (along < gap.Low - 96f || along > gap.High + 96f) continue;
+                bool heightMatch = false;
+                foreach (AutonomousZoneSeams.Crossing crossing in gap.Crossings)
+                    if (MathF.Abs(crossing.Along - along) <= 96f &&
+                        MathF.Abs(crossing.InsideZ - z) <= 160f)
+                    {
+                        heightMatch = true;
+                        break;
+                    }
+                if (!heightMatch) continue;
+                float distance = gap.CentreDistance(along);
+                if (distance < bestDistance) { best = gap; bestDistance = distance; }
+            }
+            return best;
+        }
+
+        private static bool CandidateIsCentral(Topology topology, Edge edge, Edge fallbackEdge,
+            AutonomousZoneBoundaryRouting.Step candidate, bool listed, float listedAlong,
+            int insideArea, int outsideArea, out SeamGap? gap)
+        {
+            gap = listed
+                ? GapForListed(topology, edge, listedAlong, insideArea, outsideArea)
+                : GapAt(topology, edge, candidate);
+            if (gap is { } found)
+                return found.IsCentral(listed ? listedAlong : Along(edge, candidate.Inside), candidate.Inside.Z);
+            return fallbackEdge.IsCentral(candidate.Inside);
+        }
+
+        private static float CandidateGapDistance(SeamGap? gap, Edge edge,
+            AutonomousZoneBoundaryRouting.Step candidate) =>
+            gap is { } found ? found.CentreDistance(Along(edge, candidate.Inside)) : float.MaxValue;
+
+        private static int ComparePick(bool centralA, bool hasGapA, float gapDistanceA, float scoreA,
+            bool centralB, bool hasGapB, float gapDistanceB, float scoreB)
+        {
+            int compare = (centralA ? 0 : 2).CompareTo(centralB ? 0 : 2);
+            if (compare != 0) return compare;
+            if (hasGapA && hasGapB)
+            {
+                compare = gapDistanceA.CompareTo(gapDistanceB);
+                if (compare != 0) return compare;
+            }
+            return scoreA.CompareTo(scoreB);
+        }
+
         private static bool TryEdgeStep(Topology topology, Edge edge, Zone[] route, Vector3 start, Vector3 goal,
             IPathfindingMgr nav, out AutonomousZoneBoundaryRouting.Step step, ZoneStepBudget budget)
         {
@@ -577,7 +746,7 @@ namespace DOL.GS
             float delta = edge.Vertical ? goal.X - start.X : goal.Y - start.Y;
             float t = Math.Abs(delta) > 0.001f ? Math.Clamp((edge.Border - (edge.Vertical ? start.X : start.Y)) / delta, 0, 1) : 0;
             float coordinate = edge.Vertical ? start.Y + (goal.Y - start.Y) * t : start.X + (goal.X - start.X) * t;
-            var candidates = new List<(AutonomousZoneBoundaryRouting.Step Step, bool Listed)>();
+            var candidates = new List<(AutonomousZoneBoundaryRouting.Step Step, bool Listed, float ListedAlong, int InsideArea, int OutsideArea)>();
             bool Resolve(AutonomousZoneBoundaryRouting.Step raw, out AutonomousZoneBoundaryRouting.Step resolved)
             {
                 return AutonomousZoneBoundaryRouting.TryResolveHeights(raw.Inside, raw.Outside,
@@ -591,7 +760,7 @@ namespace DOL.GS
             // chain (seam file area ids; several separate real networks share some borders).
             if (budget?.ShouldStop() == true) return false;
             SeamStep[][] areas = SeamAreas(topology, edge, nav);
-            List<AutonomousZoneBoundaryRouting.Step> fallbackSeams = null;
+            List<SeamStep> fallbackSeams = null;
             if (areas != null)
             {
                 // At most two per near-side area, best area first: crossings of one area share the
@@ -601,21 +770,41 @@ namespace DOL.GS
                 // every listed point: it was a top allocator).
                 var reaches = new Dictionary<int, bool>();
                 var reachesMain = new Dictionary<int, bool?>();
-                var picks = new List<(float Score, SeamStep First, SeamStep? Second)>();
+                var picks = new List<(bool Central, bool HasGap, float GapDistance, float Score, SeamStep First, SeamStep? Second)>();
                 foreach (SeamStep[] group in areas)
                 {
-                    SeamStep? best = null, next = null; float bestScore = float.MaxValue, nextScore = float.MaxValue;
+                    SeamStep? best = null, next = null;
+                    bool bestCentral = false, nextCentral = false;
+                    bool bestHasGap = false, nextHasGap = false;
+                    float bestGapDistance = float.MaxValue, nextGapDistance = float.MaxValue;
+                    float bestScore = float.MaxValue, nextScore = float.MaxValue;
                     foreach (SeamStep s in group)
                     {
                         if (!(reaches.TryGetValue(s.OutsideArea, out bool known) ? known
                                 : reaches[s.OutsideArea] = ChainContinues(topology, route, s.OutsideArea))) continue;
+                        SeamGap? seamGap = GapForListed(topology, edge, s.Along, s.InsideArea, s.OutsideArea);
+                        bool central = seamGap is { } gap
+                            ? gap.IsCentral(s.Along, s.Step.Inside.Z)
+                            : centralEdge.IsCentral(s.Step.Inside);
+                        bool hasGap = seamGap is not null;
+                        float gapDistance = hasGap ? seamGap.Value.CentreDistance(s.Along) : float.MaxValue;
                         float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
-                            (centralEdge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
-                        if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
-                        else if (score < nextScore) { next = s; nextScore = score; }
+                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
+                        if (ComparePick(central, hasGap, gapDistance, score, bestCentral, bestHasGap, bestGapDistance, bestScore) < 0)
+                        {
+                            next = best; nextCentral = bestCentral; nextHasGap = bestHasGap;
+                            nextGapDistance = bestGapDistance; nextScore = bestScore;
+                            best = s; bestCentral = central; bestHasGap = hasGap;
+                            bestGapDistance = gapDistance; bestScore = score;
+                        }
+                        else if (ComparePick(central, hasGap, gapDistance, score, nextCentral, nextHasGap, nextGapDistance, nextScore) < 0)
+                        {
+                            next = s; nextCentral = central; nextHasGap = hasGap;
+                            nextGapDistance = gapDistance; nextScore = score;
+                        }
                     }
-                    if (best.HasValue) picks.Add((bestScore, best.Value, next));
+                    if (best.HasValue)
+                        picks.Add((bestCentral, bestHasGap, bestGapDistance, bestScore, best.Value, next));
                 }
                 // Prefer crossings whose ground reaches the destination zone's main area when any does:
                 // ridge networks touch several borders yet never reach the camps (run 15: 102 failures on
@@ -625,18 +814,21 @@ namespace DOL.GS
                         reachesMain[pick.First.OutsideArea] = ChainReachesMain(topology, route, pick.First.OutsideArea);
                 if (picks.Any(pick => reachesMain[pick.First.OutsideArea] == true))
                     picks.RemoveAll(pick => reachesMain[pick.First.OutsideArea] == false);
-                picks.Sort((a, b) => a.Score.CompareTo(b.Score));
+                picks.Sort((a, b) => ComparePick(a.Central, a.HasGap, a.GapDistance, a.Score,
+                    b.Central, b.HasGap, b.GapDistance, b.Score));
                 foreach (var pick in picks)
                 {
                     if (candidates.Count >= SeamCandidates) break;
-                    candidates.Add((pick.First.Step, true));
-                    if (pick.Second.HasValue && candidates.Count < SeamCandidates) candidates.Add((pick.Second.Value.Step, true));
+                    candidates.Add((pick.First.Step, true, pick.First.Along, pick.First.InsideArea, pick.First.OutsideArea));
+                    if (pick.Second.HasValue && candidates.Count < SeamCandidates)
+                        candidates.Add((pick.Second.Value.Step, true, pick.Second.Value.Along,
+                            pick.Second.Value.InsideArea, pick.Second.Value.OutsideArea));
                 }
                 // Last of all, after every crossing tried before (so no route that worked changes), the two best of each
                 // near/far ground pair not picked above.
                 if (SeamPairAreas(topology, edge, nav) is { } pairs)
                 {
-                    var extra = new List<(float Score, SeamStep Step)>();
+                    var extra = new List<(bool Central, bool HasGap, float GapDistance, float Score, SeamStep Step)>();
                     foreach (SeamStep[] group in pairs)
                     {
                         if (group.Length == 0 || !(reaches.TryGetValue(group[0].OutsideArea, out bool known) ? known
@@ -644,31 +836,61 @@ namespace DOL.GS
                         if (!reachesMain.TryGetValue(group[0].OutsideArea, out bool? main))
                             reachesMain[group[0].OutsideArea] = main = ChainReachesMain(topology, route, group[0].OutsideArea);
                         if (main == false) continue;
-                        SeamStep? best = null, next = null; float bestScore = float.MaxValue, nextScore = float.MaxValue;
+                        SeamStep? best = null, next = null;
+                        bool bestCentral = false, nextCentral = false;
+                        bool bestHasGap = false, nextHasGap = false;
+                        float bestGapDistance = float.MaxValue, nextGapDistance = float.MaxValue;
+                        float bestScore = float.MaxValue, nextScore = float.MaxValue;
                         foreach (SeamStep s in group)
                         {
+                            SeamGap? seamGap = GapForListed(topology, edge, s.Along, s.InsideArea, s.OutsideArea);
+                            bool central = seamGap is { } gap
+                                ? gap.IsCentral(s.Along, s.Step.Inside.Z)
+                                : centralEdge.IsCentral(s.Step.Inside);
+                            bool hasGap = seamGap is not null;
+                            float gapDistance = hasGap ? seamGap.Value.CentreDistance(s.Along) : float.MaxValue;
                             float score = Vector3.DistanceSquared(start, s.Step.Inside) + Vector3.DistanceSquared(s.Step.Outside, goal) +
-                            AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside) +
-                            (centralEdge.IsCentral(s.Step.Inside) ? 0f : OuterCrossingPenalty);
-                            if (score < bestScore) { next = best; nextScore = bestScore; best = s; bestScore = score; }
-                            else if (score < nextScore) { next = s; nextScore = score; }
+                                AutonomousFrontierBorder.SeamPenalty(edge.From, s.Step.Inside, edge.To, s.Step.Outside);
+                            if (ComparePick(central, hasGap, gapDistance, score, bestCentral, bestHasGap, bestGapDistance, bestScore) < 0)
+                            {
+                                next = best; nextCentral = bestCentral; nextHasGap = bestHasGap;
+                                nextGapDistance = bestGapDistance; nextScore = bestScore;
+                                best = s; bestCentral = central; bestHasGap = hasGap;
+                                bestGapDistance = gapDistance; bestScore = score;
+                            }
+                            else if (ComparePick(central, hasGap, gapDistance, score, nextCentral, nextHasGap, nextGapDistance, nextScore) < 0)
+                            {
+                                next = s; nextCentral = central; nextHasGap = hasGap;
+                                nextGapDistance = gapDistance; nextScore = score;
+                            }
                         }
-                        if (best.HasValue && !candidates.Exists(c => c.Step.Equals(best.Value.Step))) extra.Add((bestScore, best.Value));
-                        if (next.HasValue && !candidates.Exists(c => c.Step.Equals(next.Value.Step))) extra.Add((nextScore, next.Value));
+                        if (best.HasValue && !candidates.Exists(c => c.Step.Equals(best.Value.Step)))
+                            extra.Add((bestCentral, bestHasGap, bestGapDistance, bestScore, best.Value));
+                        if (next.HasValue && !candidates.Exists(c => c.Step.Equals(next.Value.Step)))
+                            extra.Add((nextCentral, nextHasGap, nextGapDistance, nextScore, next.Value));
                     }
-                    extra.Sort((a, b) => a.Score.CompareTo(b.Score));
-                    fallbackSeams = extra.Take(SeamCandidates).Select(pick => pick.Step.Step).ToList();
+                    extra.Sort((a, b) => ComparePick(a.Central, a.HasGap, a.GapDistance, a.Score,
+                        b.Central, b.HasGap, b.GapDistance, b.Score));
+                    fallbackSeams = extra.Take(SeamCandidates).Select(pick => pick.Step).ToList();
                 }
             }
             AutonomousZoneBoundaryRouting.Step? lastResort = null;
             if (budget?.ShouldStop() == true) return false;
-            if (Resolve(centralEdge.AtCentral(coordinate, start.Z), out var centralDirect))
-                candidates.Add((centralDirect, false));
-            if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) && !centralEdge.IsCentral(outerDirect.Inside))
-                candidates.Add((outerDirect, false));
+            SeamGap? directGap = GapAtAlong(topology, edge, coordinate, start.Z);
+            if (directGap is { HasCentralBand: true } directBand)
+            {
+                if (Resolve(edge.AtBand(coordinate, start.Z, directBand.CentralLow, directBand.CentralHigh),
+                        out var centralDirect))
+                    candidates.Add((centralDirect, false, 0f, -1, -1));
+            }
+            else if (directGap == null && Resolve(centralEdge.AtCentral(coordinate, start.Z), out var fallbackDirect))
+                candidates.Add((fallbackDirect, false, 0f, -1, -1));
+            if (Resolve(edge.At(coordinate, start.Z), out var outerDirect) &&
+                !CandidateIsCentral(topology, edge, centralEdge, outerDirect, false, 0f, -1, -1, out _))
+                candidates.Add((outerDirect, false, 0f, -1, -1));
             if (budget?.ShouldStop() == true) return false;
             foreach (var sample in Samples(topology, edge, start.Z, nav))
-                candidates.Add((sample, false));
+                candidates.Add((sample, false, 0f, -1, -1));
             _probeTrace?.Add($" edge {edge.From.ID}>{edge.To.ID} start={start} seams={candidates.Count(c => c.Listed)} candidates={candidates.Count}");
             // Test a bounded but broad sample set.  The old four-candidate
             // limit routinely discarded the only walkable seam on large zone
@@ -677,15 +899,27 @@ namespace DOL.GS
             // border.  This is only reached when a boundary step is first
             // planned; the selected step is then retained by the mover.
             var ordered = new List<EdgeCandidate>(candidates.Count + (fallbackSeams?.Count ?? 0));
-            foreach (var (candidate, listed) in candidates)
-                ordered.Add(new EdgeCandidate(candidate, listed, false, centralEdge.IsCentral(candidate.Inside),
+            foreach (var (candidate, listed, listedAlong, insideArea, outsideArea) in candidates)
+            {
+                bool central = CandidateIsCentral(topology, edge, centralEdge, candidate, listed, listedAlong,
+                    insideArea, outsideArea, out SeamGap? gap);
+                ordered.Add(new EdgeCandidate(candidate, listed, false, central,
                     AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
+                    gap is not null,
+                    CandidateGapDistance(gap, edge, candidate),
                     Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
+            }
             if (fallbackSeams != null)
-                foreach (var candidate in fallbackSeams)
-                    ordered.Add(new EdgeCandidate(candidate, true, true, centralEdge.IsCentral(candidate.Inside),
-                        AutonomousFrontierBorder.SeamPenalty(edge.From, candidate.Inside, edge.To, candidate.Outside) <= 0f,
-                        Vector3.DistanceSquared(start, candidate.Inside) + Vector3.DistanceSquared(candidate.Outside, goal)));
+                foreach (SeamStep seam in fallbackSeams)
+                {
+                    bool central = CandidateIsCentral(topology, edge, centralEdge, seam.Step, true, seam.Along,
+                        seam.InsideArea, seam.OutsideArea, out SeamGap? gap);
+                    ordered.Add(new EdgeCandidate(seam.Step, true, true, central,
+                        AutonomousFrontierBorder.SeamPenalty(edge.From, seam.Step.Inside, edge.To, seam.Step.Outside) <= 0f,
+                        gap is not null,
+                        CandidateGapDistance(gap, edge, seam.Step),
+                        Vector3.DistanceSquared(start, seam.Step.Inside) + Vector3.DistanceSquared(seam.Step.Outside, goal)));
+                }
             ordered.Sort(CompareCandidates);
             budget?.StartClock();
             bool firstCandidate = true;
@@ -761,16 +995,14 @@ namespace DOL.GS
             return false;
         }
 
-        // Keeps an outer-quarter crossing behind every central one without losing the outer fallback.
-        private const float OuterCrossingPenalty = 1e10f;
+        public readonly record struct EdgeCandidate(AutonomousZoneBoundaryRouting.Step Step, bool Listed, bool Fallback,
+            bool Central, bool OnMargin, bool HasGap, float GapCentreDistance, float Score);
 
-        private readonly record struct EdgeCandidate(AutonomousZoneBoundaryRouting.Step Step, bool Listed, bool Fallback,
-            bool Central, bool OnMargin, float Score);
-
-        private static int CompareCandidates(EdgeCandidate a, EdgeCandidate b)
+        public static int CompareCandidates(EdgeCandidate a, EdgeCandidate b)
         {
             // Owner 2026-11-24: central first, then the allowed margin, then the outer fallback,
-            // then a listed seam, then distance/score.
+            // then a listed seam, then the distance from the centre of the candidate's own gap,
+            // then distance/score. Kept as ordered keys: never a summed float penalty.
             int compare = (a.Central ? 0 : 2).CompareTo(b.Central ? 0 : 2);
             if (compare != 0) return compare;
             compare = (a.OnMargin ? 0 : 1).CompareTo(b.OnMargin ? 0 : 1);
@@ -778,7 +1010,13 @@ namespace DOL.GS
             compare = (a.Fallback ? 1 : 0).CompareTo(b.Fallback ? 1 : 0);
             if (compare != 0) return compare;
             compare = (a.Listed ? 0 : 1).CompareTo(b.Listed ? 0 : 1);
-            return compare != 0 ? compare : a.Score.CompareTo(b.Score);
+            if (compare != 0) return compare;
+            if (a.HasGap && b.HasGap)
+            {
+                compare = a.GapCentreDistance.CompareTo(b.GapCentreDistance);
+                if (compare != 0) return compare;
+            }
+            return a.Score.CompareTo(b.Score);
         }
 
         /// <summary>
@@ -855,7 +1093,8 @@ namespace DOL.GS
         public const int SeamsPerArea = 2;
 
         /// <summary>A listed crossing snapped to the meshes, with the walkable area id on each side (-1: unknown).</summary>
-        private readonly record struct SeamStep(AutonomousZoneBoundaryRouting.Step Step, int InsideArea, int OutsideArea);
+        private readonly record struct SeamStep(AutonomousZoneBoundaryRouting.Step Step, int InsideArea, int OutsideArea,
+            float Along);
 
         /// <summary>
         /// True when the ground on the far side of a crossing (its area in route[1]) continues through
@@ -958,7 +1197,8 @@ namespace DOL.GS
             {
                 var raw = edge.At(listed[i].Along, listed[i].InsideZ);
                 raw = new(raw.Inside with { Z = listed[i].InsideZ }, raw.Outside with { Z = listed[i].OutsideZ });
-                if (Resolve(edge, nav, raw, out var step)) steps.Add(new(step, listed[i].InsideArea, listed[i].OutsideArea));
+                if (Resolve(edge, nav, raw, out var step))
+                    steps.Add(new(step, listed[i].InsideArea, listed[i].OutsideArea, listed[i].Along));
             }
             var result = steps.ToArray();
             lock (topology.SeamSteps) topology.SeamSteps[edge] = result;
