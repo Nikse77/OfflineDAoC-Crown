@@ -9,3 +9,4 @@
 - [ ] Notifiche push server-dashboard su eventi prestabiliti (eventi configurabili lato server).
 - [ ] Evento: drago in frontiera
 - [ ] King Raid: invasione reame nemico
+- [ ] Nomina di Re e viceRe di ogni reame
