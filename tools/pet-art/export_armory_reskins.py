@@ -44,6 +44,12 @@ RULES = {
 # Owner 2026-11-24: explicit looks, even when an item already uses the model.
 EXTRA_SHIELDS = (4293, 4294, 4295, 1089, 1125, 1146, 1116, 1118, 1113, 1049)
 EXTRA_HELMS = (1288, 1228, 2951, 1245, 3461, 1212, 1200, 2800, 4071, 4070, 4068, 1286, 1839, 1842)
+# Owner 2026-12-05: the three realm crowns are client models, not rows of the gear list; keep their names explicit.
+EXTRA_HELM_CHOICES = (
+    (4836, "Royal Crown (Alb)"),
+    (4837, "Royal Crown (Hib)"),
+    (4838, "Royal Crown (Mid)"),
+)
 REMOVED_HELMS = re.compile(r"tentacled|^relic", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
 
@@ -88,6 +94,10 @@ def main():
             print(f"warning: helm model {model} is not in the gear list")
             continue
         looks[model] = (piece[0], "helm")
+
+    # Owner 2026-12-05: the realm crowns have no gear-list row; keep their explicit names.
+    for model, name in EXTRA_HELM_CHOICES:
+        looks[model] = (name, "helm")
 
     rows = sorted(((model, name, category) for model, (name, category) in looks.items()),
                   key=lambda look: (look[2], look[1].lower(), look[0]))
