@@ -277,6 +277,19 @@ public sealed partial class AutonomousWorldBotController
     {
         using var _section = NavQueryProfile.Section("Brain.FrontierThreat");
         GameBot bot = brain?.BotBody;
+        // Owner 2026-12-05: a crew at a siege engine never starts a fight; its group defends it.
+        // A bot still walking to the engine keeps its own defense if something attacks it.
+        if (bot?.IsAutonomousWorldBot == true && AutonomousSiegeJobs.IsSiegeOperator(bot))
+        {
+            if (AutonomousSiegeOwnership.All(bot).Length > 0)
+            {
+                brain.ClearAggroList();
+                bot.StopAttack();
+                bot.TargetObject = null;
+                brain.FSM.SetCurrentState(eFSMStateType.IDLE);
+            }
+            return false;
+        }
         // Owner 2026-11-28: bots never destroy siege weapons at keeps, in the battlegrounds and in the
         // frontier alike; a deployed engine decays on its own. Drop one already targeted.
         if (bot?.IsAutonomousWorldBot == true && brain != null && bot.TargetObject is GameSiegeWeapon engine &&

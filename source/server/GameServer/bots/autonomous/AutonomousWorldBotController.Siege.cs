@@ -156,8 +156,11 @@ namespace DOL.GS
             _siegeNoTargetSince=0;
 
             // Prioritize immediate personal defense without chasing distant enemies away from an engine.
-            if (bot.GetNPCsInRadius(450).Any(n => n.IsAlive && n.TargetObject == bot && n.IsAttacking && SiegeOperatorThreat(bot, n)) ||
-                bot.GetPlayersInRadius(450).Any(p => p.IsAttacking && p.TargetObject == bot && SiegeOperatorThreat(bot, p))) return false;
+            // Owner 2026-12-05: a crew at the engine stays there and lets the group defend it.
+            // Only a bot still walking to the ram keeps the personal-defense release.
+            if (AutonomousSiegeOwnership.All(bot).Length == 0 &&
+                (bot.GetNPCsInRadius(450).Any(n => n.IsAlive && n.TargetObject == bot && n.IsAttacking && SiegeOperatorThreat(bot, n)) ||
+                 bot.GetPlayersInRadius(450).Any(p => p.IsAttacking && p.TargetObject == bot && SiegeOperatorThreat(bot, p)))) return false;
 
             GameSiegeWeapon owned = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
             if (owned != null && (owned.CurrentRegion != bot.CurrentRegion || BotSiegeRuntime.Kind(owned) != _siegeKind)) { owned.ReleaseControl(); owned = null; }

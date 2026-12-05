@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using DOL.GS.Keeps;
 
 namespace DOL.GS
 {
@@ -42,6 +43,32 @@ namespace DOL.GS
 
         public static bool Holds(GameBot bot) =>
             bot != null && bot.TempProperties.GetProperty<long>("SiegeJobUntil") > GameLoop.GameLoopTime;
+
+        /// <summary>Owner 2026-12-05: a siege operator on duty is a job holder that owns an active
+        /// engine or is already near its target keep. A bot marching back from the border keep keeps
+        /// the lease alive (TryRunSiegeJob refreshes it beyond 4,800) but is not an operator yet.</summary>
+        public static bool IsSiegeOperator(GameBot bot, int nearKeepRadius = 6000)
+        {
+            if (!Holds(bot)) return false;
+            if (AutonomousSiegeOwnership.All(bot).Length > 0) return true;
+            return NearAssignedKeep(bot, nearKeepRadius);
+        }
+
+        private static bool NearAssignedKeep(GameBot bot, int radius)
+        {
+            lock (Gate)
+            {
+                foreach (var entry in Jobs)
+                {
+                    if (!entry.Value.Bot.TryGetTarget(out GameBot owner) || owner != bot) continue;
+                    if (!entry.Key.Keep.StartsWith("rvr-keep-", StringComparison.Ordinal)) continue;
+                    if (!int.TryParse(entry.Key.Keep.AsSpan("rvr-keep-".Length), out int keepId)) continue;
+                    AbstractGameKeep keep = GameServer.KeepManager?.GetKeepByID(keepId);
+                    return keep != null && bot.IsWithinRadius(keep, radius);
+                }
+            }
+            return false;
+        }
 
         public static bool TryAcquire(GameBot bot, string keep, int present, bool enemyEngines,
             out BotSiegeKind kind, out int slot, ushort? destinationRegion = null, BotSiegeKind? carried = null)

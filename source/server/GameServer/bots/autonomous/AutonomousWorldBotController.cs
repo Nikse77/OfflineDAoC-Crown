@@ -595,6 +595,23 @@ namespace DOL.GS
                     AutonomousObjectiveAssignments.Is(bot,eAutonomousObjectiveKind.RvR) && BotSiegeRuntime.HoldingPosition(bot))
                     return ExecuteRvr(brain,bot);
 
+                // Owner 2026-12-05: a crew at the engine only works the engine; the group
+                // defends it. A crew still walking to the ram keeps its personal defense.
+                if (AutonomousObjectiveAssignments.Is(bot,eAutonomousObjectiveKind.RvR) &&
+                    AutonomousSiegeJobs.IsSiegeOperator(bot))
+                {
+                    bool atEngine = AutonomousSiegeOwnership.All(bot).Length > 0;
+                    if (atEngine)
+                    {
+                        bot.StopAttack();
+                        bot.TargetObject = null;
+                        brain.ClearAggroList();
+                        brain.FSM.SetCurrentState(eFSMStateType.IDLE);
+                    }
+                    if (TryRunSiegeJob(bot)) return true;
+                    if (atEngine && AutonomousSiegeJobs.IsSiegeOperator(bot)) return true;
+                }
+
                 bool postCombatRecovery = BotRestRecovery.NeedsOrContinuesRest(bot) && !BotRestRecovery.BlocksRest(bot);
                 if (brain.HasAggro || (bot.InCombat && !postCombatRecovery) || bot.IsAttacking)
                 {

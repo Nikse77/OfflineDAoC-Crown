@@ -1,0 +1,158 @@
+using System;
+using System.Reflection;
+using System.Runtime.CompilerServices;
+using DOL.AI.Brain;
+using DOL.Database;
+using DOL.GS;
+using DOL.GS.Keeps;
+using DOL.GS.PlayerClass;
+using NUnit.Framework;
+
+namespace DOL.UnitTests
+{
+    /// <summary>
+    /// Owner 2026-12-05: at Caer Sursbrooke the ram crews were pulled into combat and the
+    /// groups held on their fights. A crew at the engine is an operator; a bot still
+    /// marching to it keeps its personal defense.
+    /// </summary>
+    [TestFixture, NonParallelizable]
+    public class UT_SiegeOperator
+    {
+        private static readonly IObjectDatabase Empty =
+            DispatchProxy.Create<IObjectDatabase, UT_UnobservedConcentration.EmptyReads>();
+
+        private sealed class Server : GameServer
+        {
+            protected override IObjectDatabase DataBaseImpl => Empty;
+        }
+
+        private sealed class Bot : GameBot
+        {
+            public Bot() : base((OfflineWorldBotRecord)null) { }
+            public override int X { get; set; }
+            public override int Y { get; set; }
+            public override int Z { get; set; }
+            public override Region CurrentRegion { get; set; }
+            public override eRealm Realm { get; set; }
+            public override bool InCombat => Combat;
+            public override bool IsAttacking => Attacking;
+            public bool Combat { get; set; }
+            public bool Attacking { get; set; }
+            public void Class(ICharacterClass value) => m_characterClass = value;
+        }
+
+        private GameServer _previousServer;
+        private Region _region;
+        private GameKeep _keep;
+
+        [OneTimeSetUp]
+        public void SetUp()
+        {
+            _previousServer = GameServer.Instance;
+            GameServer.LoadTestDouble((Server)RuntimeHelpers.GetUninitializedObject(typeof(Server)));
+            _region = (Region)RuntimeHelpers.GetUninitializedObject(typeof(Region));
+            typeof(Region).GetField("m_regionData", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(_region, new RegionData { Id = 1 });
+            _keep = new GameKeep
+            {
+                DBKeep = new DbKeep
+                {
+                    KeepID = 54, Name = "Caer Sursbrooke", Region = 1,
+                    X = 582364, Y = 365512, Z = 5848, Realm = 1, Level = 5, BaseLevel = 50
+                }
+            };
+            _keep.CurrentRegion = _region;
+            var manager = new DefaultKeepManager();
+            manager.Keeps[54] = _keep;
+            typeof(GameServer).GetField("m_keepManager", BindingFlags.Instance | BindingFlags.NonPublic)
+                ?.SetValue(GameServer.Instance, manager);
+        }
+
+        [OneTimeTearDown]
+        public void TearDown() => GameServer.LoadTestDouble(_previousServer);
+
+        private Bot NewBot()
+        {
+            var bot = new Bot
+            {
+                CurrentRegion = _region,
+                Realm = eRealm.Midgard,
+                X = 0,
+                Y = 0,
+                Z = 0
+            };
+            bot.Class(new Armsman());
+            typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))
+                .SetValue(bot, true);
+            return bot;
+        }
+
+        private static void Acquire(Bot bot) =>
+            Assert.That(AutonomousSiegeJobs.TryAcquire(bot, "rvr-keep-54", 8, false, out _, out _), Is.True);
+
+        private static GameSiegeRam Engine(Bot bot) =>
+            new() { Owner = bot, ObjectState = GameObject.eObjectState.Active, Health = 1000 };
+
+        [Test]
+        public void JobWithoutAnEngineFarFromTheKeepIsNotAnOperator()
+        {
+            Bot bot = NewBot();
+            Acquire(bot);
+            Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.False);
+        }
+
+        [Test]
+        public void JobNearTheAssignedKeepIsAnOperator()
+        {
+            Bot bot = NewBot();
+            bot.X = 582199;
+            bot.Y = 365639;
+            bot.Z = 6043;
+            Acquire(bot);
+            Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.True);
+        }
+
+        [Test]
+        public void JobWithAnActiveEngineIsAnOperatorEvenAwayFromTheKeep()
+        {
+            Bot bot = NewBot();
+            Acquire(bot);
+            GameSiegeRam ram = Engine(bot);
+            try
+            {
+                Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.True);
+            }
+            finally
+            {
+                ram.Owner = null;
+            }
+        }
+
+        [Test]
+        public void AnEngineWithoutAJobIsNotAnOperator()
+        {
+            Bot bot = NewBot();
+            GameSiegeRam ram = Engine(bot);
+            try
+            {
+                Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.False);
+            }
+            finally
+            {
+                ram.Owner = null;
+            }
+        }
+
+        [Test]
+        public void FrontierThreatDoesNotEngageAnApproachingOperator()
+        {
+            Bot bot = NewBot();
+            bot.X = 582199;
+            bot.Y = 365639;
+            bot.Z = 6043;
+            Acquire(bot);
+            var brain = new BotBrain { Body = bot };
+            Assert.That(new AutonomousWorldBotController().TryEngageFrontierThreat(brain), Is.False);
+        }
+    }
+}
