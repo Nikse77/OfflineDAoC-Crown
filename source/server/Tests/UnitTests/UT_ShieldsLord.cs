@@ -47,12 +47,32 @@ namespace DOL.UnitTests
             public bool Alive { get; set; } = true;
         }
 
+        private sealed class SiegeBot : GameBot
+        {
+            private SiegeBot() : base((OfflineWorldBotRecord)null) { }
+            public override int X { get; set; }
+            public override int Y { get; set; }
+            public override int Z { get; set; }
+        }
+
         private static bool Shields(GameKeep keep, GameKeepDoor door)
         {
             MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("ShieldsLord",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(method, Is.Not.Null, "AutonomousWorldBotController.ShieldsLord was not found");
             return (bool)method.Invoke(null, new object[] { keep, door });
+        }
+
+        private static GameKeepDoor SiegeDoor(GameKeep keep)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("SiegeDoor",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, "AutonomousWorldBotController.SiegeDoor was not found");
+            var bot = (SiegeBot)RuntimeHelpers.GetUninitializedObject(typeof(SiegeBot));
+            bot.X = keep.X;
+            bot.Y = keep.Y;
+            bot.Z = keep.Z;
+            return (GameKeepDoor)method.Invoke(null, new object[] { bot, keep });
         }
 
         private static GameKeep Benowyc()
@@ -69,6 +89,23 @@ namespace DOL.UnitTests
             Add(keep, 15110602, 653401, 345539, 6474, postern: false);
             Add(keep, 15110603, 653222, 345417, 6682, postern: false);
             Add(keep, 15110604, 653161, 345414, 6666, postern: true);
+            return keep;
+        }
+
+        private static GameKeep Sursbrooke()
+        {
+            var keep = new GameKeep
+            {
+                DBKeep = new DbKeep
+                {
+                    KeepID = 54, Name = "Caer Sursbrooke", Region = 1,
+                    X = 582364, Y = 365512, Z = 5848, Realm = 1, Level = 5, BaseLevel = 50
+                }
+            };
+            Add(keep, 14078601, 582670, 366981, 5914, postern: false);
+            Add(keep, 14078602, 582022, 365431, 6042, postern: false);
+            Add(keep, 14078603, 581863, 365581, 6250, postern: false);
+            Add(keep, 14078604, 581857, 365646, 6234, postern: true);
             return keep;
         }
 
@@ -130,6 +167,28 @@ namespace DOL.UnitTests
             inner.State = eDoorState.Closed;
             inner.Alive = false;
             Assert.That(Shields(keep, inner), Is.False);
+        }
+
+        [Test]
+        public void SiegeDoorIgnoresTheUnflaggedPosternHalf()
+        {
+            GameKeep keep = Benowyc();
+            Assert.That(SiegeDoor(keep).DoorId, Is.EqualTo(15110601));
+            keep.Doors["15110601"].State = eDoorState.Open;
+            Assert.That(SiegeDoor(keep).DoorId, Is.EqualTo(15110602));
+            keep.Doors["15110602"].State = eDoorState.Open;
+            Assert.That(SiegeDoor(keep), Is.Null, "only the wall postern half remains");
+        }
+
+        [Test]
+        public void SursbrookeSiegeDoorIgnoresItsWallPosternHalf()
+        {
+            GameKeep keep = Sursbrooke();
+            Assert.That(SiegeDoor(keep).DoorId, Is.EqualTo(14078601));
+            keep.Doors["14078601"].State = eDoorState.Open;
+            Assert.That(SiegeDoor(keep).DoorId, Is.EqualTo(14078602));
+            keep.Doors["14078602"].State = eDoorState.Open;
+            Assert.That(SiegeDoor(keep), Is.Null, "14078603 is a wall door, not a siege target");
         }
     }
 }

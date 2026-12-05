@@ -103,6 +103,15 @@ namespace DOL.GS
                 return false;
             }
             GameKeepDoor door = SiegeDoor(bot, keep);
+            GameSiegeWeapon ownedRam = AutonomousSiegeOwnership.All(bot).FirstOrDefault(w => w is GameSiegeRam);
+            // Owner 2026-12-05: Caer Sursbrooke's 14078603 is a wall door, not a keep door. Once no
+            // real door shields the lord, a ram crew stops instead of turning on the wall door.
+            if (door == null && (_siegeKind == BotSiegeKind.Ram || ownedRam != null))
+            {
+                ReleaseSiegeJob(bot);
+                SiegeLog(bot, "released", ownedRam, "no door shields the lord");
+                return false;
+            }
             if (_siegeJobKeep != _rvrDestination.Id)
             {
                 ReleaseSiegeJob(bot);
@@ -382,9 +391,8 @@ namespace DOL.GS
         /// the keep door. A door beside a flagged postern counts as one, and doors then go in keep order (gate, keep door)
         /// before distance. Door data is left as it is.</summary>
         internal static GameKeepDoor SiegeDoor(GameBot bot, AbstractGameKeep keep) =>
-            keep.Doors.Values.Where(d=>d.IsAlive && d.IsAttackableDoor && d.State==eDoorState.Closed)
-                .OrderBy(d=>PosternLike(keep, d) ? 1 : 0)
-                .ThenBy(SiegeDoorNumber)
+            keep.Doors.Values.Where(d => ShieldsLord(keep, d))
+                .OrderBy(SiegeDoorNumber)
                 .ThenByDescending(d=>Vector2.DistanceSquared(new(d.X,d.Y),new(keep.X,keep.Y)))
                 .ThenBy(bot.GetDistanceTo).FirstOrDefault();
 

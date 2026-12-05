@@ -310,6 +310,36 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void OpenOuterAndSecondDoorsLeaveNoSiegeTarget()
+        {
+            GameKeep keep = BuildKeep();
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+            keep.Doors["15110601"].State = eDoorState.Open;
+            keep.Doors["15110602"].State = eDoorState.Open;
+
+            SiegeBot bot = NewBot(_region, AttackerRealm, new Vector3(_keep.X, _keep.Y, _keep.Z));
+            Assert.That(SelectSiegeDoor(bot, keep), Is.Null,
+                "only the unflagged postern half remains at Caer Benowyc");
+        }
+
+        [Test]
+        public void CaerSursbrookeOpenDoorsLeaveNoSiegeTarget()
+        {
+            KeepRow keepRow = ReadKeep(54);
+            GameKeep keep = BuildKeep(keepRow, ReadDoors(keepRow));
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+            keep.Doors["14078601"].State = eDoorState.Open;
+            keep.Doors["14078602"].State = eDoorState.Open;
+
+            SiegeBot bot = NewBot(_region, AttackerRealm,
+                new Vector3(keepRow.X, keepRow.Y, keepRow.Z));
+            Assert.That(SelectSiegeDoor(bot, keep), Is.Null,
+                "14078603 is a wall door, not a siege target");
+        }
+
+        [Test]
         public void ClosedSecondDoorShieldsTheLord()
         {
             GameKeep keep = BuildKeep();
