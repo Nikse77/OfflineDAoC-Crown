@@ -42,6 +42,13 @@ namespace DOL.GS
         internal static bool ShouldAbandonSiegeJob(bool jobActive, bool ownsEngine, long lastProgress, long now) =>
             jobActive && !ownsEngine && lastProgress > 0 && now - lastProgress > SiegeEngineProgressLimitMs;
 
+        /// <summary>Owner 2026-12-05: an operator's relocation ignores its own combat timer; its own
+        /// engine's combat still stops it, as do a lost engine, control or the bounded timeout.</summary>
+        internal static bool SiegeMoveInterrupted(bool weaponAlive, bool ownsWeapon, bool operatorAtEngine,
+            bool botInCombat, bool weaponInCombat, long elapsed) =>
+            !weaponAlive || !ownsWeapon || (!operatorAtEngine && botInCombat) || weaponInCombat ||
+            elapsed > 180_000;
+
         /// <summary>Siege crews get their engines on site (owner 2026-10-07: skips long shopping trips); the pre-march
         /// kit purchase is kept behind this switch.</summary>
         public const bool SyntheticSiegeEquipment = true;
@@ -586,7 +593,9 @@ namespace DOL.GS
         {
             var weapon=_siegeWeapon;
             AutonomousSiegeJobs.Refresh(bot);
-            if (weapon?.IsAlive!=true || weapon.Owner!=bot || bot.InCombat || weapon.InCombat || now-_siegeMoveStarted>180_000)
+            if (SiegeMoveInterrupted(weapon?.IsAlive == true, weapon?.Owner == bot,
+                    AutonomousSiegeJobs.IsSiegeOperator(bot), bot.InCombat, weapon?.InCombat == true,
+                    now - _siegeMoveStarted))
             {
                 weapon?.StopMovingOnPath(); weapon?.StopMoving(); _siegeMoveTo=null; _siegeNextAttempt=now+15_000;
                 SiegeLog(bot,"relocation_stopped",weapon,"combat, control loss or bounded timeout"); return false;

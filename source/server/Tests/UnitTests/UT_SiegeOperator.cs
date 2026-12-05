@@ -384,6 +384,37 @@ namespace DOL.UnitTests
             }
         }
 
+        private static bool MoveInterrupted(bool weaponAlive, bool ownsWeapon, bool operatorAtEngine,
+            bool botInCombat, bool weaponInCombat, long elapsed)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("SiegeMoveInterrupted",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (bool)method.Invoke(null, new object[]
+            {
+                weaponAlive, ownsWeapon, operatorAtEngine, botInCombat, weaponInCombat, elapsed
+            });
+        }
+
+        [Test]
+        public void AnOperatorRelocationIgnoresItsOwnCombatState()
+        {
+            Assert.That(MoveInterrupted(true, true, true, true, false, 1_000), Is.False);
+        }
+
+        [Test]
+        public void ANonOperatorRelocationStillStopsOnItsOwnCombatState()
+        {
+            Assert.That(MoveInterrupted(true, true, false, true, false, 1_000), Is.True);
+        }
+
+        [Test]
+        public void AnEngineInCombatStillStopsAnOperatorRelocation()
+        {
+            Assert.That(MoveInterrupted(true, true, true, false, true, 1_000), Is.True);
+            Assert.That(MoveInterrupted(true, true, true, false, false, 180_001), Is.True);
+        }
+
         [Test]
         public void FrontierThreatDoesNotEngageAnApproachingOperator()
         {
