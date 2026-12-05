@@ -44,6 +44,7 @@ namespace DOL.UnitTests
         private GameServer _previousServer;
         private Region _region;
         private GameKeep _keep;
+        private readonly System.Collections.Generic.List<Bot> _bots = new();
 
         [OneTimeSetUp]
         public void SetUp()
@@ -71,6 +72,14 @@ namespace DOL.UnitTests
         [OneTimeTearDown]
         public void TearDown() => GameServer.LoadTestDouble(_previousServer);
 
+        [TearDown]
+        public void ReleaseJobs()
+        {
+            foreach (Bot bot in _bots)
+                AutonomousSiegeJobs.Release(bot);
+            _bots.Clear();
+        }
+
         private Bot NewBot()
         {
             var bot = new Bot
@@ -84,6 +93,7 @@ namespace DOL.UnitTests
             bot.Class(new Armsman());
             typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))
                 .SetValue(bot, true);
+            _bots.Add(bot);
             return bot;
         }
 
@@ -136,6 +146,62 @@ namespace DOL.UnitTests
             try
             {
                 Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.False);
+            }
+            finally
+            {
+                ram.Owner = null;
+            }
+        }
+
+        [Test]
+        public void GroupCombatIgnoresAnOperatorButNotTheSameBotAfterRelease()
+        {
+            Bot bot = NewBot();
+            Acquire(bot);
+            GameSiegeRam ram = Engine(bot);
+            bot.Combat = true;
+            bot.Attacking = true;
+            try
+            {
+                Assert.That(AutonomousGroupCombat.IsFighting(bot, GameLoop.GameLoopTime), Is.False);
+                Assert.That(AutonomousGroupCombat.NeedsHelp(bot, GameLoop.GameLoopTime), Is.False);
+
+                AutonomousSiegeJobs.Release(bot);
+                Assert.That(AutonomousGroupCombat.IsFighting(bot, GameLoop.GameLoopTime), Is.True);
+                Assert.That(AutonomousGroupCombat.NeedsHelp(bot, GameLoop.GameLoopTime), Is.True);
+            }
+            finally
+            {
+                ram.Owner = null;
+            }
+        }
+
+        [Test]
+        public void GroupLeaderCannotTakeASiegeJob()
+        {
+            Bot bot = NewBot();
+            var group = new Group(bot);
+            bot.Group = group;
+            Assert.That(AutonomousSiegeJobs.TryAcquire(bot, "rvr-keep-54", 8, false, out _, out _), Is.False);
+        }
+
+        [Test]
+        public void ChooseLeaderSkipsAnOperatorWhenAnotherMemberIsFree()
+        {
+            Bot leader = NewBot();
+            Bot normal = NewBot();
+            var group = new Group(leader);
+            leader.Group = group;
+            normal.Group = group;
+            leader.TempProperties.SetProperty("SiegeJobUntil", GameLoop.GameLoopTime + 60_000);
+            GameSiegeRam ram = Engine(leader);
+            try
+            {
+                MethodInfo method = typeof(AutonomousBotGroupCoordinator).GetMethod("ChooseLeader",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(method, Is.Not.Null);
+                var chosen = (GameBot)method.Invoke(null, new object[] { group, new GameBot[] { leader, normal } });
+                Assert.That(chosen, Is.SameAs(normal));
             }
             finally
             {

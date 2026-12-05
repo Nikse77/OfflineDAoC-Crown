@@ -1556,6 +1556,8 @@ public static partial class AutonomousBotGroupCoordinator
     {
         failedMember = string.Empty;
         reason = string.Empty;
+        // Owner 2026-12-05: an operator is not assigned a formation slot; it works the engine.
+        members = members.Where(member => !AutonomousSiegeJobs.IsSiegeOperator(member)).ToArray();
         Region region = WorldMgr.GetRegion(session.RendezvousRegion);
         Zone zone = region?.GetZone((int)session.Rendezvous.X, (int)session.Rendezvous.Y);
         if (zone == null)
@@ -4227,9 +4229,18 @@ public static partial class AutonomousBotGroupCoordinator
         .Where(bot => bot.IsAutonomousWorldBot && !bot.IsTemporaryGroupHelper)
         .ToArray() ?? [];
 
-    private static GameBot ChooseLeader(Group group, GameBot[] members) =>
-        members.FirstOrDefault(member => member == group?.LivingLeader && member.IsAlive) ??
-        members.FirstOrDefault(member => member.IsAlive) ?? members.FirstOrDefault();
+    private static GameBot ChooseLeader(Group group, GameBot[] members)
+    {
+        // Owner 2026-12-05: an operator is not the party leader while it works the engine.
+        GameBot leader = members.FirstOrDefault(member => member == group?.LivingLeader &&
+            member.IsAlive && !AutonomousSiegeJobs.IsSiegeOperator(member));
+        if (leader != null) return leader;
+        GameBot candidate = members.FirstOrDefault(member => member.IsAlive &&
+            !AutonomousSiegeJobs.IsSiegeOperator(member));
+        if (candidate != null) return candidate;
+        return members.FirstOrDefault(member => member == group?.LivingLeader && member.IsAlive) ??
+            members.FirstOrDefault(member => member.IsAlive) ?? members.FirstOrDefault();
+    }
 
     /// <summary>
     /// Owner 2026-11-02: "se il capo muore il nuovo capo deve essere nella zona dove il capo muore, non al keep ad

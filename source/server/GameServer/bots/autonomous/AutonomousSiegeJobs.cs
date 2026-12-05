@@ -74,7 +74,8 @@ namespace DOL.GS
             out BotSiegeKind kind, out int slot, ushort? destinationRegion = null, BotSiegeKind? carried = null)
         {
             kind = default; slot = -1;
-            if (!Eligible(bot)) return false;
+            // Owner 2026-12-05: a party leader stays with its group; another member mans the engine.
+            if (!Eligible(bot) || bot.Group?.LivingLeader == bot) return false;
             ushort region = destinationRegion ?? bot.CurrentRegionID;
             lock (Gate)
             {

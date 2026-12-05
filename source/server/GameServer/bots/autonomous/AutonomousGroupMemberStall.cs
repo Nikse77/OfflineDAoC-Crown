@@ -78,7 +78,8 @@ namespace DOL.GS
         /// <summary>True when this trailing member should no longer hold the group.</summary>
         public static bool Release(GameBot member, GameBot leader, float distance, int cohesionRadius, long now)
         {
-            if (member == null || leader == null || member == leader)
+            if (member == null || leader == null || member == leader ||
+                AutonomousSiegeJobs.IsSiegeOperator(member))
                 return false;
             Trail trail = Trails.GetOrCreateValue(member);
             lock (trail)
@@ -160,7 +161,8 @@ namespace DOL.GS
         public static bool TryRecoverToLeader(GameBot member, GameBot leader)
         {
             if (member == null || leader == null || member == leader || !member.IsAutonomousWorldBot ||
-                member.IsTemporaryGroupHelper || member.IsPlayerLedGroup || !Trails.TryGetValue(member, out Trail trail))
+                member.IsTemporaryGroupHelper || member.IsPlayerLedGroup || AutonomousSiegeJobs.IsSiegeOperator(member) ||
+                !Trails.TryGetValue(member, out Trail trail))
                 return false;
             long now = GameLoop.GameLoopTime;
             string trailText;

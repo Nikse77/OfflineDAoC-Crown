@@ -482,6 +482,7 @@ public sealed partial class AutonomousWorldBotController
         foreach (GameBot member in members)
         {
             if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
+            if (AutonomousSiegeJobs.IsSiegeOperator(member)) continue;
             if (!AutonomousBotGroupCoordinator.CountsForPull(waitingDoesNotCount, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;

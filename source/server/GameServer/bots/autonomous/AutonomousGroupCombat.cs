@@ -34,6 +34,9 @@ namespace DOL.GS
         {
             if (member == null || !member.IsAlive)
                 return false;
+            // Owner 2026-12-05: a crew working the engine does not hold the party in combat.
+            if (AutonomousSiegeJobs.IsSiegeOperator(member))
+                return false;
             bool real = member.InCombat;
             bool engaged = member.IsAttacking || (member.Brain as BotBrain)?.HasAggro == true;
             Engagement engagement = Engagements.GetOrCreateValue(member);
@@ -62,6 +65,8 @@ namespace DOL.GS
         public static bool NeedsHelp(GameBot member, long now)
         {
             if (member == null || !member.IsAlive)
+                return false;
+            if (AutonomousSiegeJobs.IsSiegeOperator(member))
                 return false;
             IsFighting(member, now); // keeps the engagement clock up to date
             bool real = member.InCombat;

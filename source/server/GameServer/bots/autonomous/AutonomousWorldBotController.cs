@@ -2222,6 +2222,9 @@ namespace DOL.GS
 
         private bool FollowDynamicGroupLeader(GameBot bot, AutonomousBotGroupCoordinator.Directive directive)
         {
+            // Owner 2026-12-05: a crew working the engine does not follow the formation.
+            if (AutonomousSiegeJobs.IsSiegeOperator(bot))
+                return true;
             GameBot leader = directive.Leader;
             if (leader == null || !leader.IsAlive)
                 return true;
@@ -3207,7 +3210,8 @@ namespace DOL.GS
         /// <summary>The nearest living party member in this region, or null.</summary>
         private static GameBot NearestLivingMember(GameBot bot) =>
             bot.Group?.GetMembersInTheGroup().OfType<GameBot>()
-                .Where(member => member != bot && member.IsAlive && member.CurrentRegionID == bot.CurrentRegionID)
+                .Where(member => member != bot && member.IsAlive && member.CurrentRegionID == bot.CurrentRegionID &&
+                    !AutonomousSiegeJobs.IsSiegeOperator(member))
                 .OrderBy(member => bot.GetDistanceTo(member))
                 .FirstOrDefault();
 

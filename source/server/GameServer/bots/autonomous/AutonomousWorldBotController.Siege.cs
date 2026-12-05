@@ -81,6 +81,13 @@ namespace DOL.GS
             long now = GameLoop.GameLoopTime;
             if (_rvrIntent is not (AutonomousRvrEventLayer.Intent.AssaultKeep or AutonomousRvrEventLayer.Intent.AssaultRelicKeep))
             { if (_siegeJobKeep!=null) ReleaseSiegeJob(bot); return false; }
+            if (AutonomousSiegeJobs.Holds(bot) && bot.Group?.LivingLeader == bot)
+            {
+                GameSiegeWeapon owned = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
+                ReleaseSiegeJob(bot);
+                SiegeLog(bot, "released", owned, "group leader cannot operate a siege engine");
+                return false;
+            }
             if (_siegeSupplyItem != null)
             {
                 if (_siegeJobKeep != _rvrDestination?.Id) { ReleaseSiegeJob(bot); return false; }
