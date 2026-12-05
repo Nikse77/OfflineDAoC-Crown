@@ -3163,9 +3163,9 @@ namespace DOL.GS
                 // Owner 2026-12-05: an inner door is approached from the outer gate side, not
                 // through the wall. Caer Sursbrooke's 14078602 otherwise sent the groups to
                 // 581491,365109 while the rams worked on the gate side at 582199,365639.
-                var approachFrom=gateDoors.ToDictionary(
-                    d=>new Vector3(d.X,d.Y,d.Z),
-                    d=>InnerDoorApproach(keep,d));
+                var approachFrom=gateDoors.GroupBy(d=>new Vector3(d.X,d.Y,d.Z)).ToDictionary(
+                    g=>g.Key,
+                    g=>InnerDoorApproach(keep,g.First()));
                 int lateral = ((int)(bot.DatabaseID % 17) - 8) * 60;
                 if(gates.Length>0 && AutonomousRvrApproach.TryGateApproach(nav,bot.CurrentRegion,bot.Realm,actor,center,gates,out approach,lateral,
                     gate=>approachFrom.TryGetValue(gate,out var from)?from:null))return true;

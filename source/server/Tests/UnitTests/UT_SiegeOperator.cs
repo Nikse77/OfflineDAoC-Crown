@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
@@ -42,9 +43,26 @@ namespace DOL.UnitTests
             public void Class(ICharacterClass value) => m_characterClass = value;
         }
 
+        private sealed class TestDoor : GameKeepDoor
+        {
+            public override int X { get; set; }
+            public override int Y { get; set; }
+            public override int Z { get; set; }
+            public override bool IsAlive => Alive;
+            public override bool IsAttackableDoor => Attackable;
+            public override bool IsPostern { get => Postern; set => Postern = value; }
+            public override eDoorState State { get; set; } = eDoorState.Closed;
+            public bool Alive { get; set; } = true;
+            public bool Attackable { get; set; } = true;
+            public bool Postern { get; set; }
+        }
+
+        private sealed class NoNavigation : PathfindingMgrBase { }
+
         private GameServer _previousServer;
         private Region _region;
         private GameKeep _keep;
+        private DefaultKeepManager _manager;
         private readonly List<Bot> _bots = new();
 
         [OneTimeSetUp]
@@ -55,6 +73,8 @@ namespace DOL.UnitTests
             _region = (Region)RuntimeHelpers.GetUninitializedObject(typeof(Region));
             typeof(Region).GetField("m_regionData", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(_region, new RegionData { Id = 1 });
+            typeof(Region).GetField("m_zones", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(_region, new List<Zone>());
             _keep = new GameKeep
             {
                 DBKeep = new DbKeep
@@ -64,10 +84,10 @@ namespace DOL.UnitTests
                 }
             };
             _keep.CurrentRegion = _region;
-            var manager = new DefaultKeepManager();
-            manager.Keeps[54] = _keep;
+            _manager = new DefaultKeepManager();
+            _manager.Keeps[54] = _keep;
             typeof(GameServer).GetField("m_keepManager", BindingFlags.Instance | BindingFlags.NonPublic)
-                ?.SetValue(GameServer.Instance, manager);
+                ?.SetValue(GameServer.Instance, _manager);
         }
 
         [OneTimeTearDown]
@@ -316,6 +336,52 @@ namespace DOL.UnitTests
             release.Invoke(controller, new object[] { bot });
             Assert.That(active.GetValue(controller), Is.False);
             Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
+        [Test]
+        public void DuplicateDoorPositionsDoNotBreakKeepTravelApproach()
+        {
+            var keep = new GameKeep
+            {
+                DBKeep = new DbKeep
+                {
+                    KeepID = 163, Name = "Duplicate doors", Region = 1,
+                    X = 518990, Y = 445345, Z = 9080, Realm = 1, Level = 5, BaseLevel = 50
+                }
+            };
+            keep.CurrentRegion = _region;
+            keep.Doors.Add("163000401", new TestDoor { DoorId = 163000401, X = 517990, Y = 445345, Z = 9080 });
+            keep.Doors.Add("163000402", new TestDoor { DoorId = 163000402, X = 517990, Y = 445345, Z = 9080 });
+            _manager.Keeps[163] = keep;
+            try
+            {
+                Bot bot = NewBot();
+                bot.X = 517990;
+                bot.Y = 445345;
+                bot.Z = 9080;
+                Type destinationType = typeof(AutonomousWorldBotController)
+                    .GetNestedType("CampDestination", BindingFlags.NonPublic);
+                Assert.That(destinationType, Is.Not.Null);
+                object destination = Activator.CreateInstance(destinationType,
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+                    new object[]
+                    {
+                        "rvr-keep-163", "Duplicate doors", "Frontier", (ushort)1, 518990, 445345, 9080, 1, false, true,
+                        null, 50
+                    }, null);
+                MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("TryResolveKeepTravelApproach",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(method, Is.Not.Null);
+                object[] arguments =
+                {
+                    bot, destination, new NoNavigation(), new Vector3(517990, 445345, 9080), null
+                };
+                Assert.DoesNotThrow(() => method.Invoke(new AutonomousWorldBotController(), arguments));
+            }
+            finally
+            {
+                _manager.Keeps.Remove(163);
+            }
         }
 
         [Test]
