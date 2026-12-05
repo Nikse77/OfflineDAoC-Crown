@@ -7,6 +7,16 @@ namespace DOL.UnitTests
     [TestFixture]
     public class UT_BotGuildEmblems
     {
+        // GameObject's static initializer reads the quest cache; the uninitialized bot in
+        // EveryBotCloakShowsTheSameModelAndNothingElseChanges needs the empty test database.
+        private EpicTestServerScope _server;
+
+        [SetUp]
+        public void SetUp() => _server = new EpicTestServerScope();
+
+        [TearDown]
+        public void TearDown() => _server?.Dispose();
+
         private static DbInventoryItem Item(eInventorySlot slot, eObjectType type, int color = 7, int emblem = 0) =>
             new() { SlotPosition = (int)slot, Object_Type = (int)type, Color = color, Emblem = emblem };
 
