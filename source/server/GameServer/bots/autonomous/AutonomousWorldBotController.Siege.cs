@@ -37,6 +37,10 @@ namespace DOL.GS
         internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine) =>
             doorMissing && (jobActive || holdsJob || ownsEngine);
 
+        /// <summary>Owner 2026-12-05: a keep with no door that shields the lord is not a siege objective.</summary>
+        internal static bool KeepHasSiegeDoor(GameBot bot, AbstractGameKeep keep) =>
+            keep != null && SiegeDoor(bot, keep) != null;
+
         /// <summary>Owner 2026-12-05: a job that cannot reach an engine within a minute is released:
         /// the bot rejoins its group instead of staying an operator forever.</summary>
         internal static bool ShouldAbandonSiegeJob(bool jobActive, bool ownsEngine, long lastProgress, long now) =>
@@ -64,6 +68,7 @@ namespace DOL.GS
             var keep = GameServer.KeepManager.GetKeepsOfRegion(_rvrDestination.RegionId)
                 .FirstOrDefault(k => _rvrDestination.Id == $"rvr-keep-{k.KeepID}" && AutonomousRvrKeepPolicy.IsSiegeObjective(k));
             if (keep == null || keep.Realm == bot.Realm) return false;
+            if (!KeepHasSiegeDoor(bot, keep)) return false;
             if (_siegeJobKeep != null && _siegeJobKeep != _rvrDestination.Id) ReleaseSiegeJob(bot);
             bool newJob = !_siegeJobActive;
             if (!AutonomousSiegeJobs.TryAcquire(bot, _rvrDestination.Id, 64, false,
@@ -135,12 +140,15 @@ namespace DOL.GS
             GameKeepDoor door = SiegeDoor(bot, keep);
             GameSiegeWeapon ownedEngine = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
             // Owner 2026-12-05: Caer Sursbrooke's 14078603 is a wall door, not a keep door. Once no
-            // real door shields the lord, a ram crew stops instead of turning on the wall door.
-            if (ShouldStandDownSiege(door == null, _siegeJobActive, AutonomousSiegeJobs.Holds(bot),
-                AutonomousSiegeOwnership.All(bot).Length > 0))
+            // real door shields the lord, no bot takes a new job and a crew releases its engine.
+            if (door == null)
             {
-                ReleaseSiegeJob(bot);
-                SiegeLog(bot, "released", ownedEngine, "no door shields the lord");
+                if (ShouldStandDownSiege(true, _siegeJobActive, AutonomousSiegeJobs.Holds(bot),
+                    ownedEngine != null))
+                {
+                    SiegeLog(bot, "released", ownedEngine, "no door shields the lord");
+                    ReleaseSiegeJob(bot);
+                }
                 return false;
             }
             if (_siegeJobKeep != _rvrDestination.Id)

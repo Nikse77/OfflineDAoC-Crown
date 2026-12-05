@@ -124,6 +124,50 @@ namespace DOL.UnitTests
         private static GameSiegeRam Engine(Bot bot) =>
             new() { Owner = bot, ObjectState = GameObject.eObjectState.Active, Health = 1000 };
 
+        private static object NewDestination(string id, int x, int y, int z)
+        {
+            Type type = typeof(AutonomousWorldBotController).GetNestedType("CampDestination",
+                BindingFlags.NonPublic);
+            Assert.That(type, Is.Not.Null);
+            return Activator.CreateInstance(type, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic,
+                null, new object[]
+                {
+                    id, "Caer Sursbrooke", "Frontier", (ushort)1, x, y, z, 1, false, true, null, 50
+                }, null);
+        }
+
+        private static void SetField(object target, string name, object value)
+        {
+            FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            field.SetValue(target, value);
+        }
+
+        private static T GetField<T>(object target, string name)
+        {
+            FieldInfo field = target.GetType().GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, name);
+            return (T)field.GetValue(target);
+        }
+
+        private static AutonomousWorldBotController ExposedLordController()
+        {
+            var controller = new AutonomousWorldBotController();
+            SetField(controller, "_rvrIntent", AutonomousRvrEventLayer.Intent.AssaultKeep);
+            SetField(controller, "_rvrDestination",
+                NewDestination("rvr-keep-54", 582364, 365512, 5848));
+            SetField(controller, "_rvrSharedEvent", false);
+            return controller;
+        }
+
+        private static bool RunSiegeJob(AutonomousWorldBotController controller, Bot bot)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("TryRunSiegeJob",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (bool)method.Invoke(controller, new object[] { bot });
+        }
+
         [Test]
         public void JobWithoutAnEngineFarFromTheKeepIsNotAnOperator()
         {
@@ -319,6 +363,92 @@ namespace DOL.UnitTests
         {
             Assert.That(StandDown(true, true, true, false), Is.True);
             Assert.That(StandDown(true, true, false, true), Is.True);
+        }
+
+        [Test]
+        public void AnEligibleBotTakesNoJobOnceTheLordIsExposed()
+        {
+            Bot bot = NewBot();
+            bot.X = 582364;
+            bot.Y = 365512;
+            bot.Z = 5848;
+            var controller = ExposedLordController();
+
+            Assert.That(RunSiegeJob(controller, bot), Is.False);
+            Assert.That(RunSiegeJob(controller, bot), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+            Assert.That(GetField<bool>(controller, "_siegeJobActive"), Is.False);
+            Assert.That(AutonomousSiegeOwnership.All(bot), Is.Empty);
+        }
+
+        [Test]
+        public void AJobHolderIsReleasedOnceAndDoesNotReacquireOnAnExposedKeep()
+        {
+            Bot bot = NewBot();
+            bot.X = 582364;
+            bot.Y = 365512;
+            bot.Z = 5848;
+            Acquire(bot);
+            var controller = ExposedLordController();
+
+            Assert.That(RunSiegeJob(controller, bot), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+            Assert.That(GetField<bool>(controller, "_siegeJobActive"), Is.False);
+            Assert.That(RunSiegeJob(controller, bot), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
+        [Test]
+        public void AnEngineCrewIsReleasedOnceAndDoesNotReacquireOnAnExposedKeep()
+        {
+            Bot bot = NewBot();
+            bot.X = 582364;
+            bot.Y = 365512;
+            bot.Z = 5848;
+            Acquire(bot);
+            GameSiegeRam ram = Engine(bot);
+            try
+            {
+                var controller = ExposedLordController();
+                Assert.That(RunSiegeJob(controller, bot), Is.False);
+                Assert.That(ram.Owner, Is.Null);
+                Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+                Assert.That(RunSiegeJob(controller, bot), Is.False);
+                Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+            }
+            finally
+            {
+                ram.Owner = null;
+            }
+        }
+
+        [Test]
+        public void AnExposedKeepHasNoSupplyDoor()
+        {
+            Bot bot = NewBot();
+            bot.X = 582364;
+            bot.Y = 365512;
+            bot.Z = 5848;
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("KeepHasSiegeDoor",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            Assert.That((bool)method.Invoke(null, new object[] { bot, _keep }), Is.False);
+        }
+
+        [Test]
+        public void ExposedSupplyPreparationTakesNoJob()
+        {
+            Bot bot = NewBot();
+            bot.X = 582364;
+            bot.Y = 365512;
+            bot.Z = 5848;
+            var controller = ExposedLordController();
+            SetField(controller, "_rvrSharedEvent", true);
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("PrepareSiegeResponseSupplies",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            Assert.That((bool)method.Invoke(controller, new object[] { bot, 100_000L }), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
         }
 
         [Test]
