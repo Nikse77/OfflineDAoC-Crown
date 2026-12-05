@@ -64,7 +64,7 @@ namespace DOL.UnitTests
         }
 
         private sealed record KeepRow(int KeepId, string Name, int X, int Y, int Z, eRealm Realm, ushort Region);
-        private sealed record DoorRow(int Id, int X, int Y, int Z, bool Postern, eDoorState State, int Health);
+        private sealed record DoorRow(int Id, int X, int Y, int Z, bool Postern, eDoorState State, int Health, ushort Heading);
         private sealed record Scenario(string Name, int[] Open);
 
         private static readonly EDtPolyFlags[] DoorPolyFilters =
@@ -142,7 +142,7 @@ namespace DOL.UnitTests
         private List<DoorRow> ReadDoors(KeepRow keep)
         {
             using var command = _database.CreateCommand();
-            command.CommandText = "select InternalID,X,Y,Z,IsPostern,State,Health from Door " +
+            command.CommandText = "select InternalID,X,Y,Z,IsPostern,State,Health,Heading from Door " +
                 "where abs(X-@x)<2500 and abs(Y-@y)<2500 order by rowid";
             command.Parameters.AddWithValue("@x", keep.X);
             command.Parameters.AddWithValue("@y", keep.Y);
@@ -151,7 +151,7 @@ namespace DOL.UnitTests
             while (reader.Read())
                 doors.Add(new DoorRow(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2),
                     reader.GetInt32(3), reader.GetInt32(4) != 0,
-                    (eDoorState)reader.GetInt32(5), reader.GetInt32(6)));
+                    (eDoorState)reader.GetInt32(5), reader.GetInt32(6), (ushort)reader.GetInt32(7)));
             return doors;
         }
 
@@ -182,6 +182,7 @@ namespace DOL.UnitTests
                     X = row.X,
                     Y = row.Y,
                     Z = row.Z,
+                    Heading = row.Heading,
                     Postern = row.Postern,
                     Attackable = !row.Postern,
                     State = bootOpen.Contains(row.Id) ? eDoorState.Open : eDoorState.Closed

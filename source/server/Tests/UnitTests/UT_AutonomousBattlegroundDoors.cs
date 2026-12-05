@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Numerics;
 using System.Reflection;
@@ -141,5 +142,67 @@ public class UT_AutonomousBattlegroundDoors
     public void ClosedDoorBlocksSightUnlessOpenOrDestroyed(bool alive, bool open, bool expected)
     {
         Assert.That(AutonomousBattlegroundDoors.DoorBlocksSight(alive, open), Is.EqualTo(expected));
+    }
+
+    private static bool CrossesDoorPlane(int doorNumber, ushort heading, double doorX, double doorY,
+        double keepX, double keepY, double ax, double ay, double bx, double by)
+    {
+        Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(doorNumber, heading, doorX, doorY, keepX, keepY,
+            out double nx, out double ny), Is.True);
+        return AutonomousBattlegroundDoors.IsOutsideDoorPlane(ax, ay, doorX, doorY, nx, ny) !=
+            AutonomousBattlegroundDoors.IsOutsideDoorPlane(bx, by, doorX, doorY, nx, ny);
+    }
+
+    // Owner 2026-12-05: real DB rows. The tower stairs to the lord pass 82-94 units from the closed
+    // tower-to-wall doors; with the keep-centre normal they read as through-door crossings and the
+    // bot view returned NoPathFound until those doors fell.
+    [TestCase(3, (ushort)148, 581863, 365581, 582364, 365512, 581850, 365488, 581853, 365466,
+        TestName = "Caer Sursbrooke stair landing beside 14078603 is not a crossing")]
+    [TestCase(4, (ushort)4080, 396360, 400137, 397098, 399736, 396298, 400054, 396390, 400052,
+        TestName = "Dun nGed stair beside 212006304 is not a crossing")]
+    [TestCase(6, (ushort)1993, 396359, 399353, 397098, 399736, 396390, 399436, 396298, 399434,
+        TestName = "Dun nGed stair beside 212006306 is not a crossing")]
+    public void TowerStairsBesideASideDoorDoNotCrossIt(int doorNumber, ushort heading, double doorX, double doorY,
+        double keepX, double keepY, double ax, double ay, double bx, double by)
+    {
+        Assert.That(CrossesDoorPlane(doorNumber, heading, doorX, doorY, keepX, keepY, ax, ay, bx, by), Is.False);
+    }
+
+    [TestCase(3, (ushort)148, 581863, 365581, 582364, 365512, 581863, 365481, 581863, 365681,
+        TestName = "A walk through 14078603 still crosses it")]
+    [TestCase(6, (ushort)1993, 396359, 399353, 397098, 399736, 396359, 399453, 396359, 399253,
+        TestName = "A walk through 212006306 still crosses it")]
+    [TestCase(2, (ushort)1022, 396870, 399746, 397098, 399736, 396970, 399746, 396770, 399746,
+        TestName = "A walk through Dun nGed's keep door still crosses it")]
+    public void AWalkThroughASideDoorStillCrossesIt(int doorNumber, ushort heading, double doorX, double doorY,
+        double keepX, double keepY, double ax, double ay, double bx, double by)
+    {
+        Assert.That(CrossesDoorPlane(doorNumber, heading, doorX, doorY, keepX, keepY, ax, ay, bx, by), Is.True);
+    }
+
+    [Test]
+    public void SideDoorNormalPointsAwayFromTheKeepCentre()
+    {
+        // 14078603 faces north/south; its outward side is the one away from the keep centre.
+        Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(3, 148, 581863, 365581, 582364, 365512,
+            out double nx, out double ny), Is.True);
+        Assert.That(nx * (581863 - 582364) + ny * (365581 - 365512), Is.GreaterThan(0));
+        Assert.That(Math.Abs(ny), Is.GreaterThan(Math.Abs(nx)));
+    }
+
+    [Test]
+    public void OuterGateKeepsTheKeepCentreNormal()
+    {
+        Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(1, 2047, 582670, 366981, 582364, 365512,
+            out double nx, out double ny), Is.True);
+        double length = Math.Sqrt(306.0 * 306.0 + 1469.0 * 1469.0);
+        Assert.That(nx, Is.EqualTo(306.0 / length).Within(1e-9));
+        Assert.That(ny, Is.EqualTo(1469.0 / length).Within(1e-9));
+    }
+
+    [Test]
+    public void DoorAtTheKeepCentreHasNoPlane()
+    {
+        Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(2, 0, 100, 100, 100, 100, out _, out _), Is.False);
     }
 }

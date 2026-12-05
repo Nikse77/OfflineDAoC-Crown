@@ -328,6 +328,40 @@ public static class AutonomousBattlegroundDoors
         return nearest;
     }
 
+    /// <summary>
+    /// Owner 2026-12-05: the outward normal of a door's plane. The outer gate (door number 1) keeps
+    /// the keep-centre direction. Every other door uses its own Heading, which is the door's facing:
+    /// a tower-to-wall door sits on the side of the tower, so the keep-centre direction lay almost
+    /// along the door and read the tower's spiral stairs as through-door crossings (Caer Sursbrooke
+    /// 14078603, Dun nGed 212006304/306: the lord was unreachable until those doors fell). The
+    /// sign still points away from the keep centre, so "outside" means what it meant before.
+    /// A heading almost square to the keep-centre line (no usable facing) keeps the old normal.
+    /// </summary>
+    public static bool TryDoorOutwardNormal(int doorNumber, ushort heading, double doorX, double doorY,
+        double keepX, double keepY, out double normalX, out double normalY)
+    {
+        normalX = doorX - keepX;
+        normalY = doorY - keepY;
+        double length = Math.Sqrt(normalX * normalX + normalY * normalY);
+        if (length <= 0) return false;
+        normalX /= length;
+        normalY /= length;
+        if (doorNumber == 1) return true;
+        double angle = heading * Point2D.HEADING_TO_RADIAN;
+        double facingX = -Math.Sin(angle);
+        double facingY = Math.Cos(angle);
+        double dot = facingX * normalX + facingY * normalY;
+        if (Math.Abs(dot) < 0.05) return true;
+        normalX = dot > 0 ? facingX : -facingX;
+        normalY = dot > 0 ? facingY : -facingY;
+        return true;
+    }
+
+    /// <summary>True on the outer side of a door plane; the plane itself counts as outside.</summary>
+    public static bool IsOutsideDoorPlane(double x, double y, double doorX, double doorY,
+        double normalX, double normalY) =>
+        (x - doorX) * normalX + (y - doorY) * normalY >= 0;
+
     private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
         bool forSight = false, int matchRadius = AttackDoorMatchRadius, GameKeepDoor[] doors = null)
     {
@@ -344,15 +378,14 @@ public static class AutonomousBattlegroundDoors
             // Only a line that crosses this door's wall line is a through-door attack; two bots on
             // the same side of a closed gate fight outside (or inside), not through it.
             AbstractGameKeep doorKeep = door.Component?.Keep ?? keep;
-            double ox = door.X - doorKeep.X;
-            double oy = door.Y - doorKeep.Y;
-            double outward2 = ox * ox + oy * oy;
-            if (outward2 <= 0) continue;
+            if (!TryDoorOutwardNormal(door.DoorId % 100, door.Heading, door.X, door.Y, doorKeep.X, doorKeep.Y,
+                    out double ox, out double oy))
+                continue;
             // The door plane itself counts as outside, so a bot may still walk up to the
             // outside face of a closed gate to attack it; only a destination beyond the
             // plane is a through-door move.
-            bool actorOutside = (from.X - doorKeep.X) * ox + (from.Y - doorKeep.Y) * oy >= outward2;
-            bool targetOutside = (to.X - doorKeep.X) * ox + (to.Y - doorKeep.Y) * oy >= outward2;
+            bool actorOutside = IsOutsideDoorPlane(from.X, from.Y, door.X, door.Y, ox, oy);
+            bool targetOutside = IsOutsideDoorPlane(to.X, to.Y, door.X, door.Y, ox, oy);
             if (actorOutside == targetOutside) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
             int radius = DoorMatchRadius(matchRadius, door.DoorId % 100);
