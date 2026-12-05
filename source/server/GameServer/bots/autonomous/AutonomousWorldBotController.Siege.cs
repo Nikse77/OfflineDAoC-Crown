@@ -118,8 +118,8 @@ namespace DOL.GS
             { if (_siegeJobKeep!=null) ReleaseSiegeJob(bot); return false; }
             if (AutonomousSiegeJobs.Holds(bot) && bot.Group?.LivingLeader == bot)
             {
-                GameSiegeWeapon owned = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
-                SiegeLog(bot, "released", owned, "group leader cannot operate a siege engine");
+                GameSiegeWeapon leaderEngine = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
+                SiegeLog(bot, "released", leaderEngine, "group leader cannot operate a siege engine");
                 ReleaseSiegeJob(bot);
                 return false;
             }

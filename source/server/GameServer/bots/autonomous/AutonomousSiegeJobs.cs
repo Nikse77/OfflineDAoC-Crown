@@ -70,7 +70,8 @@ namespace DOL.GS
                     if (!entry.Key.Keep.StartsWith("rvr-keep-", StringComparison.Ordinal)) continue;
                     if (!int.TryParse(entry.Key.Keep.AsSpan("rvr-keep-".Length), out int keepId)) continue;
                     AbstractGameKeep keep = GameServer.KeepManager?.GetKeepByID(keepId);
-                    return keep != null && bot.IsWithinRadius(keep, radius);
+                    return keep != null && keep.CurrentRegion == bot.CurrentRegion &&
+                        bot.GetDistanceTo(new Point3D(keep.X, keep.Y, keep.Z)) <= radius;
                 }
             }
             return false;
