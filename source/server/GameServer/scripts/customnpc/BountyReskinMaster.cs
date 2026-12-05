@@ -5,10 +5,10 @@ using DOL.Database;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-11-19: changes the look of a weapon, a shield, a helm or a cloak to one of a fixed list of looks
-    /// yet (<see cref="ArmoryReskinCatalog"/>). It works like the <see cref="WeaponReskinMaster"/>: the player hands over the item
-    /// from the backpack, previews a look on a reflection and confirms. A weapon takes the looks of its own kind, a shield, a helm
-    /// and a cloak every look of their category.
+    /// Owner 2026-11-19: changes the look of a weapon, a shield, a helm, a cloak or an armor piece to one of a fixed list of
+    /// looks (<see cref="ArmoryReskinCatalog"/>). It works like the <see cref="WeaponReskinMaster"/>: the player hands over the
+    /// item from the backpack, previews a look on a reflection and confirms. A weapon takes the looks of its own kind, a shield,
+    /// a helm, a cloak and the five armor pieces every look of their category.
     ///
     /// The owner wants this master paid in bounty points one day; for now it is free, like the other reskin masters.
     /// </summary>
@@ -17,12 +17,12 @@ namespace DOL.GS
         private static IReadOnlyList<ArmoryReskinCatalog.Choice> s_choices;
 
         protected override string Greeting =>
-            "I can give a weapon, a shield, a helm or a cloak the look of one of the rare models I keep... free of charge, for now.\n" +
+            "I can give a weapon, a shield, a helm, a cloak or a piece of armor the look of one of the rare models I keep... free of charge, for now.\n" +
             "Hand me the item from your backpack and I will show you the looks it can take.";
 
         protected override string Noun => "item";
 
-        protected override string RefusalText => "I only work on weapons, shields, helms and cloaks.";
+        protected override string RefusalText => "I only work on weapons, shields, helms, cloaks and armor pieces.";
 
         protected override string NoLooksText => "I know no other look for this item.";
 

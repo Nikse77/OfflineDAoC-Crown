@@ -53,6 +53,19 @@ EXTRA_HELM_CHOICES = (
     (4840, "Silver Crown (Hib)"),
     (4841, "Silver Crown (Mid)"),
 )
+# Owner 2026-12-05: the Royal and Silver armor pieces are client models absent from the gear list.
+EXTRA_ARMOR_CHOICES = (
+    (4842, "Royal Armor Breast", "torso"),
+    (4843, "Royal Armor Legs", "legs"),
+    (4844, "Royal Armor Arms", "arms"),
+    (4845, "Royal Armor Gloves", "hands"),
+    (4846, "Royal Armor Boots", "feet"),
+    (4847, "Silver Armor Breast", "torso"),
+    (4848, "Silver Armor Legs", "legs"),
+    (4849, "Silver Armor Arms", "arms"),
+    (4850, "Silver Armor Gloves", "hands"),
+    (4851, "Silver Armor Boots", "feet"),
+)
 REMOVED_HELMS = re.compile(r"tentacled|^relic", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
 
@@ -101,6 +114,10 @@ def main():
     # Owner 2026-12-05: the realm crowns have no gear-list row; keep their explicit names.
     for model, name in EXTRA_HELM_CHOICES:
         looks[model] = (name, "helm")
+
+    # Owner 2026-12-05: the Royal and Silver armor pieces have no gear-list row either.
+    for model, name, category in EXTRA_ARMOR_CHOICES:
+        looks[model] = (name, category)
 
     rows = sorted(((model, name, category) for model, (name, category) in looks.items()),
                   key=lambda look: (look[2], look[1].lower(), look[0]))

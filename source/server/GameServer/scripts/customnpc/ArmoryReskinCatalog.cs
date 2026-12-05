@@ -10,7 +10,8 @@ namespace DOL.GS
     /// Owner 2026-11-19: the looks the Bounty Reskin Master offers. They are not read from the item table (the Weapon Reskin Master
     /// does that): they are a fixed list of models, chosen by name (<c>armory_reskin_looks.csv</c>, written
     /// by <c>tools/pet-art/export_armory_reskins.py</c>). A weapon takes the looks of its own kind, whichever hand it is for;
-    /// a shield, a helm and a cloak take every look of their category. Pure logic, so it can be tested without a database.
+    /// a shield, a helm, a cloak and the five armor pieces take every look of their category. Pure logic, so it can be tested
+    /// without a database.
     /// </summary>
     public static class ArmoryReskinCatalog
     {
@@ -18,6 +19,11 @@ namespace DOL.GS
         public const string Shield = "shield";
         public const string Helm = "helm";
         public const string Cloak = "cloak";
+        public const string Torso = "torso";
+        public const string Arms = "arms";
+        public const string Hands = "hands";
+        public const string Legs = "legs";
+        public const string Feet = "feet";
 
         public const string LooksResource = "armory_reskin_looks.csv";
 
@@ -38,9 +44,9 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// The category of an item the master works on, or null for anything else. A cloak is an item of slot 26 and a helm of
-        /// slot 21 (the item table gives them every armor type and "magical"), a shield is a shield, a weapon is one of the
-        /// kinds <see cref="KindOfItem"/> knows.
+        /// The category of an item the master works on, or null for anything else. A cloak is an item of slot 26, a helm of
+        /// slot 21, and torso/arms/hands/legs/feet are their own slots (the item table gives them every armor type and
+        /// "magical"); a shield is a shield, a weapon is one of the kinds <see cref="KindOfItem"/> knows.
         /// </summary>
         public static string CategoryOf(int objectType, int itemType, int typeDamage)
         {
@@ -50,6 +56,16 @@ namespace DOL.GS
                 return Cloak;
             if (itemType == Slot.HELM)
                 return Helm;
+            if (itemType == Slot.TORSO)
+                return Torso;
+            if (itemType == Slot.ARMS)
+                return Arms;
+            if (itemType == Slot.HANDS)
+                return Hands;
+            if (itemType == Slot.LEGS)
+                return Legs;
+            if (itemType == Slot.FEET)
+                return Feet;
             return KindOfItem(objectType, itemType, typeDamage) != null ? Weapon : null;
         }
 

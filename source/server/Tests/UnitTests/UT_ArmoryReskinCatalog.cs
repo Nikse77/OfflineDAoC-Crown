@@ -77,10 +77,17 @@ public class UT_ArmoryReskinCatalog
     [TestCase(eObjectType.Cloth, Slot.CLOAK, ArmoryReskinCatalog.Cloak)]
     [TestCase(eObjectType.Plate, Slot.HELM, ArmoryReskinCatalog.Helm)]
     [TestCase(eObjectType.GenericArmor, Slot.HELM, ArmoryReskinCatalog.Helm)]
+    [TestCase(eObjectType.Cloth, Slot.TORSO, ArmoryReskinCatalog.Torso)]
+    [TestCase(eObjectType.Leather, Slot.ARMS, ArmoryReskinCatalog.Arms)]
+    [TestCase(eObjectType.Studded, Slot.HANDS, ArmoryReskinCatalog.Hands)]
+    [TestCase(eObjectType.Chain, Slot.LEGS, ArmoryReskinCatalog.Legs)]
+    [TestCase(eObjectType.Plate, Slot.FEET, ArmoryReskinCatalog.Feet)]
+    [TestCase(eObjectType.Magical, Slot.TORSO, ArmoryReskinCatalog.Torso)]
     [TestCase(eObjectType.Sword, Slot.RIGHTHAND, ArmoryReskinCatalog.Weapon)]
-    [TestCase(eObjectType.Plate, Slot.TORSO, null)]
+    [TestCase(eObjectType.Cloth, Slot.FOREARMS, null)]
+    [TestCase(eObjectType.Cloth, Slot.WAIST, null)]
     [TestCase(eObjectType.Arrow, Slot.RANGED, null)]
-    public void TheMasterWorksOnWeaponsShieldsHelmsAndCloaksOnly(eObjectType objectType, int itemType, string category)
+    public void TheMasterWorksOnWeaponsShieldsHelmsCloaksAndArmorPieces(eObjectType objectType, int itemType, string category)
     {
         Assert.That(ArmoryReskinCatalog.CategoryOf((int)objectType, itemType, 2), Is.EqualTo(category));
     }
@@ -140,12 +147,33 @@ public class UT_ArmoryReskinCatalog
         Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Cloak, null, currentModel: 0).Select(look => look.Model), Is.EqualTo(new[] { 5 }));
     }
 
-    [Test]
-    public void TheListEmbeddedInTheServerHasAllFourCategories()
+    [TestCase(ArmoryReskinCatalog.Torso, 4842, 4847)]
+    [TestCase(ArmoryReskinCatalog.Legs, 4843, 4848)]
+    [TestCase(ArmoryReskinCatalog.Arms, 4844, 4849)]
+    [TestCase(ArmoryReskinCatalog.Hands, 4845, 4850)]
+    [TestCase(ArmoryReskinCatalog.Feet, 4846, 4851)]
+    public void EachArmorPieceOffersItsRoyalAndSilverLookAndNeverItsCurrentModel(string category, int royal, int silver)
     {
         var choices = RealLooks();
 
-        foreach (string category in new[] { ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm, ArmoryReskinCatalog.Cloak })
+        Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: 0).Select(look => look.Model),
+            Is.EqualTo(new[] { royal, silver }), "both looks, ordered by name");
+
+        Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: royal).Select(look => look.Model),
+            Is.EqualTo(new[] { silver }), "the current model is not offered");
+    }
+
+    [Test]
+    public void TheListEmbeddedInTheServerHasEveryCategory()
+    {
+        var choices = RealLooks();
+
+        foreach (string category in new[]
+                 {
+                     ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm,
+                     ArmoryReskinCatalog.Cloak, ArmoryReskinCatalog.Torso, ArmoryReskinCatalog.Arms,
+                     ArmoryReskinCatalog.Hands, ArmoryReskinCatalog.Legs, ArmoryReskinCatalog.Feet,
+                 })
             Assert.That(choices.Count(c => c.Category == category), Is.GreaterThan(0), category);
         Assert.That(choices.Select(c => c.Model).Distinct().Count(), Is.EqualTo(choices.Count), "one row per model");
     }
