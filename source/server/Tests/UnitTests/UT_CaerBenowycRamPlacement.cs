@@ -63,7 +63,8 @@ namespace DOL.UnitTests
             public bool Postern { get; set; }
         }
 
-        private sealed record KeepRow(string Name, int X, int Y, int Z, eRealm Realm, int Level, int BaseLevel);
+        private sealed record KeepRow(int KeepId, string Name, int X, int Y, int Z, eRealm Realm, int Level,
+            int BaseLevel, ushort Region);
         private sealed record DoorRow(int Id, int X, int Y, int Z, ushort Heading, bool Postern,
             eDoorState State, int Health);
 
@@ -114,8 +115,8 @@ namespace DOL.UnitTests
             _database.Open();
             _region = UT_AuditedDungeonInstalledMesh.BuildRegion(_database, 1, _loaded);
             PathfindingProvider.SetPathfindingMgr(PathfindingProvider.LocalPathfindingMgr);
-            _keep = ReadKeep();
-            _doors = ReadDoors();
+            _keep = ReadKeep(KeepId);
+            _doors = ReadDoors(_keep);
         }
 
         [OneTimeTearDown]
@@ -130,24 +131,25 @@ namespace DOL.UnitTests
             PathfindingProvider.SetPathfindingMgr(_previousNavigation);
         }
 
-        private KeepRow ReadKeep()
+        private KeepRow ReadKeep(int keepId)
         {
             using var command = _database.CreateCommand();
-            command.CommandText = "select Name,X,Y,Z,Realm,Level,BaseLevel from [Keep] where KeepID=@id";
-            command.Parameters.AddWithValue("@id", KeepId);
+            command.CommandText = "select Name,X,Y,Z,Realm,Level,BaseLevel,Region from [Keep] where KeepID=@id";
+            command.Parameters.AddWithValue("@id", keepId);
             using var reader = command.ExecuteReader();
-            Assert.That(reader.Read(), Is.True, "Caer Benowyc keep row is missing");
-            return new KeepRow(reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2), reader.GetInt32(3),
-                (eRealm)reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6));
+            Assert.That(reader.Read(), Is.True, $"keep {keepId} row is missing");
+            return new KeepRow(keepId, reader.GetString(0), reader.GetInt32(1), reader.GetInt32(2),
+                reader.GetInt32(3), (eRealm)reader.GetInt32(4), reader.GetInt32(5), reader.GetInt32(6),
+                (ushort)reader.GetInt32(7));
         }
 
-        private List<DoorRow> ReadDoors()
+        private List<DoorRow> ReadDoors(KeepRow keep)
         {
             using var command = _database.CreateCommand();
             command.CommandText = "select InternalID,X,Y,Z,Heading,IsPostern,State,Health from Door " +
                 "where abs(X-@x)<2000 and abs(Y-@y)<2000 order by InternalID";
-            command.Parameters.AddWithValue("@x", _keep.X);
-            command.Parameters.AddWithValue("@y", _keep.Y);
+            command.Parameters.AddWithValue("@x", keep.X);
+            command.Parameters.AddWithValue("@y", keep.Y);
             using var reader = command.ExecuteReader();
             var doors = new List<DoorRow>();
             while (reader.Read())
@@ -157,25 +159,27 @@ namespace DOL.UnitTests
             return doors;
         }
 
-        private GameKeep BuildKeep()
+        private GameKeep BuildKeep() => BuildKeep(_keep, _doors);
+
+        private GameKeep BuildKeep(KeepRow keepRow, List<DoorRow> doors)
         {
             var keep = new GameKeep
             {
                 DBKeep = new DbKeep
                 {
-                    KeepID = KeepId,
-                    Name = _keep.Name,
-                    Region = 1,
-                    X = _keep.X,
-                    Y = _keep.Y,
-                    Z = _keep.Z,
-                    Realm = (byte)_keep.Realm,
-                    Level = (byte)_keep.Level,
-                    BaseLevel = (byte)_keep.BaseLevel
+                    KeepID = keepRow.KeepId,
+                    Name = keepRow.Name,
+                    Region = keepRow.Region,
+                    X = keepRow.X,
+                    Y = keepRow.Y,
+                    Z = keepRow.Z,
+                    Realm = (byte)keepRow.Realm,
+                    Level = (byte)keepRow.Level,
+                    BaseLevel = (byte)keepRow.BaseLevel
                 }
             };
 
-            foreach (DoorRow row in _doors)
+            foreach (DoorRow row in doors)
             {
                 keep.Doors.Add(row.Id.ToString(), new TestDoor
                 {
@@ -193,6 +197,19 @@ namespace DOL.UnitTests
             }
 
             return keep;
+        }
+
+        private Vector3 ReadGuardLord(KeepRow keep)
+        {
+            using var command = _database.CreateCommand();
+            command.CommandText = "select X,Y,Z from Mob where Region=@region and ClassType like '%GuardLord%' " +
+                "and abs(X-@x)<2500 and abs(Y-@y)<2500 order by Level desc limit 1";
+            command.Parameters.AddWithValue("@region", keep.Region);
+            command.Parameters.AddWithValue("@x", keep.X);
+            command.Parameters.AddWithValue("@y", keep.Y);
+            using var reader = command.ExecuteReader();
+            Assert.That(reader.Read(), Is.True, "keep GuardLord row is missing");
+            return new Vector3(reader.GetInt32(0), reader.GetInt32(1), reader.GetInt32(2));
         }
 
         private static SiegeBot NewBot(Region region, eRealm realm, Vector3 position)
@@ -227,6 +244,14 @@ namespace DOL.UnitTests
             var spot = (Vector3?)method.Invoke(null, arguments);
             reason = arguments[5] as string;
             return spot;
+        }
+
+        private static bool ShieldsLord(AbstractGameKeep keep, GameKeepDoor door)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("ShieldsLord",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, "AutonomousWorldBotController.ShieldsLord was not found");
+            return (bool)method.Invoke(null, new object[] { keep, door });
         }
 
         [Test]
@@ -282,6 +307,91 @@ namespace DOL.UnitTests
 
             Assert.That(picked.DoorId, Is.EqualTo(15110602),
                 "after the outer gate falls, the ram must work the inner keep door");
+        }
+
+        [Test]
+        public void ClosedSecondDoorShieldsTheLord()
+        {
+            GameKeep keep = BuildKeep();
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+            keep.Doors["15110601"].State = eDoorState.Open;
+
+            Assert.That(ShieldsLord(keep, keep.Doors["15110602"]), Is.True);
+            Assert.That(keep.Doors.Values.Any(door => ShieldsLord(keep, door)), Is.True);
+        }
+
+        [Test]
+        public void OpenOuterAndSecondDoorsLeaveNoDoorShieldingTheLord()
+        {
+            GameKeep keep = BuildKeep();
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+            keep.Doors["15110601"].State = eDoorState.Open;
+            keep.Doors["15110602"].State = eDoorState.Open;
+
+            Assert.That(ShieldsLord(keep, keep.Doors["15110603"]), Is.False,
+                "15110603 is the unflagged postern half beside 15110604");
+            Assert.That(ShieldsLord(keep, keep.Doors["15110604"]), Is.False,
+                "the flagged postern is never a keep door");
+            Assert.That(keep.Doors.Values.Any(door => ShieldsLord(keep, door)), Is.False);
+        }
+
+        [Test]
+        public void CourtyardRouteToTheLordIgnoresTheUnflaggedPosternHalf()
+        {
+            GameKeep keep = BuildKeep();
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+            GameKeepDoor gate = keep.Doors["15110601"];
+            GameKeepDoor second = keep.Doors["15110602"];
+            gate.State = eDoorState.Open;
+            second.State = eDoorState.Open;
+
+            Vector3 lord = ReadGuardLord(_keep);
+            var approach = new AutonomousKeepApproachNavigation(PathfindingProvider.Instance,
+                new[] { new Vector3(gate.X, gate.Y, gate.Z), new Vector3(second.X, second.Y, second.Z) });
+            Zone zone = _region.GetZone((int)lord.X, (int)lord.Y);
+            Assert.That(zone, Is.Not.Null);
+            Vector3? floor = approach.GetClosestPoint(zone, lord, 48, 48, 256, approach.DefaultFilters);
+            Assert.That(floor.HasValue, Is.True, $"no lord floor at {lord}");
+
+            var start = new Vector3(653350, 345794, 6474);
+            Assert.That(AutonomousZoneItinerary.HasCompleteCorridor(approach, zone, start, floor.Value), Is.True,
+                "the courtyard must reach the lord without passing the unflagged postern half");
+            Assert.That(RvrKeepRoute.TryBuild(_region, approach, AttackerRealm, start, floor.Value, out _), Is.True);
+            TestContext.WriteLine($"lord={lord} floor={floor.Value}");
+        }
+
+        [Test]
+        public void CaerSursbrookeUnflaggedPosternHalfDoesNotShieldTheLord()
+        {
+            KeepRow keepRow = ReadKeep(54);
+            List<DoorRow> doors = ReadDoors(keepRow);
+            Assert.That(doors, Has.Count.EqualTo(4));
+            GameKeep keep = BuildKeep(keepRow, doors);
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+
+            Assert.That(ShieldsLord(keep, keep.Doors["14078603"]), Is.False,
+                "14078603 is the unflagged postern half beside 14078604");
+            Assert.That(ShieldsLord(keep, keep.Doors["14078602"]), Is.True,
+                "the closed inner door still shields the lord");
+        }
+
+        [Test]
+        public void DunBolgUnflaggedPosternHalvesDoNotShieldTheLord()
+        {
+            KeepRow keepRow = ReadKeep(102);
+            List<DoorRow> doors = ReadDoors(keepRow);
+            Assert.That(doors, Has.Count.GreaterThanOrEqualTo(6));
+            GameKeep keep = BuildKeep(keepRow, doors);
+            foreach (GameKeepDoor door in keep.Doors.Values)
+                door.State = eDoorState.Closed;
+
+            Assert.That(ShieldsLord(keep, keep.Doors["212006204"]), Is.False);
+            Assert.That(ShieldsLord(keep, keep.Doors["212006206"]), Is.False);
+            Assert.That(ShieldsLord(keep, keep.Doors["212006202"]), Is.True);
         }
 
         [Test]

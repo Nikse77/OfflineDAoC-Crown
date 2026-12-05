@@ -2904,8 +2904,7 @@ namespace DOL.GS
             // nearby-door check let a bot whose search circle reached the lord but not the inner door attack him).
             bool closedDoor = GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
                 .Where(keep => $"rvr-keep-{keep.KeepID}" == _rvrDestination?.Id)
-                .SelectMany(keep => keep.Doors.Values)
-                .Any(door => door.IsAlive && door.IsAttackableDoor && door.State == eDoorState.Closed);
+                .Any(keep => keep.Doors.Values.Any(door => ShieldsLord(keep, door)));
             var keepNavigation=AutonomousKeepApproachNavigation.ForRealm(PathfindingProvider.Instance,bot.CurrentRegion,bot.Realm);
             // Staged assault: outer/inner guards first, then the real lord only
             // after a real gate opens.  The lord's normal death pipeline is the
@@ -3139,7 +3138,7 @@ namespace DOL.GS
             }
             if(keep!=null && keep.Realm!=bot.Realm)
             {
-                var gates=keep.Doors.Values.Where(d=>d.IsAlive && d.IsAttackableDoor && d.State==eDoorState.Closed)
+                var gates=keep.Doors.Values.Where(d=>ShieldsLord(keep,d))
                     .Select(d=>new Vector3(d.X,d.Y,d.Z)).ToArray();
                 int lateral = ((int)(bot.DatabaseID % 17) - 8) * 60;
                 if(gates.Length>0 && AutonomousRvrApproach.TryGateApproach(nav,bot.CurrentRegion,bot.Realm,actor,center,gates,out approach,lateral))return true;

@@ -405,6 +405,12 @@ namespace DOL.GS
         internal static bool PosternLike(AbstractGameKeep keep, GameKeepDoor door) =>
             door.IsPostern || keep.Doors.Values.Any(p => p != door && p.IsPostern && p.IsWithinRadius(door, 200));
 
+        /// <summary>Owner 2026-12-05: an unflagged postern half is not a keep door that shields the lord.
+        /// Caer Benowyc 15110603 sits 61 units from the flagged postern 15110604; Caer Sursbrooke 14078603
+        /// and Dun Bolg 212006204/212006206 are the same pattern.</summary>
+        internal static bool ShieldsLord(AbstractGameKeep keep, GameKeepDoor door) =>
+            door.IsAlive && door.IsAttackableDoor && door.State == eDoorState.Closed && !PosternLike(keep, door);
+
         /// <summary>
         /// What each engine shoots at: rams the door; trebuchets the same door (triple damage against doors);
         /// catapults the thickest knot of defenders (double damage against people, 150 splash), those fighting our ram
