@@ -158,7 +158,7 @@ public class UT_ArmoryReskinCatalog
         foreach (int model in new[] { 4293, 4294, 4295, 1089, 1125, 1146, 1116, 1118, 1113, 1049 })
             Assert.That(choices.Any(c => c.Model == model && c.Category == ArmoryReskinCatalog.Shield), Is.True, $"shield {model}");
         foreach (int model in new[] { 1288, 1228, 2951, 1245, 3461, 1212, 1200, 2800, 4071, 4070, 4068, 1286, 1839, 1842,
-                     4836, 4837, 4838 })
+                     4836, 4837, 4838, 4839, 4840, 4841 })
             Assert.That(choices.Any(c => c.Model == model && c.Category == ArmoryReskinCatalog.Helm), Is.True, $"helm {model}");
         Assert.That(choices.Any(c => c.Category == ArmoryReskinCatalog.Helm &&
             (c.Name.Contains("tentacled", StringComparison.OrdinalIgnoreCase) || c.Name.StartsWith("relic", StringComparison.OrdinalIgnoreCase))), Is.False);
@@ -184,6 +184,25 @@ public class UT_ArmoryReskinCatalog
         Assert.That(onAlbCrown, Does.Not.Contain(4836), "the helm already has the Albion crown");
         Assert.That(onAlbCrown, Does.Contain(4837), "Royal Crown (Hib) stays available");
         Assert.That(onAlbCrown, Does.Contain(4838), "Royal Crown (Mid) stays available");
+    }
+
+    [Test]
+    public void TheSilverCrownsAreOfferedPerRealmAndNeverTheCurrentModel()
+    {
+        var choices = RealLooks();
+        int[] offered = ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Helm, null, currentModel: 0)
+            .Select(look => look.Model).ToArray();
+
+        Assert.That(offered, Does.Contain(4839), "Silver Crown (Alb)");
+        Assert.That(offered, Does.Contain(4840), "Silver Crown (Hib)");
+        Assert.That(offered, Does.Contain(4841), "Silver Crown (Mid)");
+
+        int[] onAlbCrown = ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Helm, null, currentModel: 4839)
+            .Select(look => look.Model).ToArray();
+
+        Assert.That(onAlbCrown, Does.Not.Contain(4839), "the helm already has the Albion silver crown");
+        Assert.That(onAlbCrown, Does.Contain(4840), "Silver Crown (Hib) stays available");
+        Assert.That(onAlbCrown, Does.Contain(4841), "Silver Crown (Mid) stays available");
     }
 
     [Test]

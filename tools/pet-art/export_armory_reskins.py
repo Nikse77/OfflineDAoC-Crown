@@ -49,6 +49,9 @@ EXTRA_HELM_CHOICES = (
     (4836, "Royal Crown (Alb)"),
     (4837, "Royal Crown (Hib)"),
     (4838, "Royal Crown (Mid)"),
+    (4839, "Silver Crown (Alb)"),
+    (4840, "Silver Crown (Hib)"),
+    (4841, "Silver Crown (Mid)"),
 )
 REMOVED_HELMS = re.compile(r"tentacled|^relic", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
