@@ -254,6 +254,123 @@ namespace DOL.UnitTests
             Assert.That((bool)shouldAbandon.Invoke(null, new object[] { true, false, now - 61_000, now }), Is.True);
         }
 
+        private static void MarkEnRoute(AutonomousWorldBotController controller, Bot bot, long now,
+            Vector3 destination)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("MarkSiegeEnRoute",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            method.Invoke(controller, new object[] { bot, now, destination });
+        }
+
+        private static bool ReleaseStalled(AutonomousWorldBotController controller, Bot bot, long now)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("ReleaseStalledSiegeJob",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (bool)method.Invoke(controller, new object[] { bot, now });
+        }
+
+        private static bool ApproachProgressed(float bestDistance, float currentDistance)
+        {
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("SiegeApproachProgressed",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            return (bool)method.Invoke(null, new object[] { bestDistance, currentDistance });
+        }
+
+        [Test]
+        public void AStationaryApproachRenewsTheLeaseButNotTheJobTimer()
+        {
+            Bot bot = NewBot();
+            bot.X = 1000;
+            bot.Y = 0;
+            bot.Z = 0;
+            var controller = new AutonomousWorldBotController();
+            MarkEnRoute(controller, bot, 1_000, new Vector3(0, 0, 0));
+            SetField(controller, "_siegeLastJobProgress", 1_000L);
+
+            MarkEnRoute(controller, bot, 61_000, new Vector3(0, 0, 0));
+
+            Assert.That(GetField<long>(controller, "_siegeLastJobProgress"), Is.EqualTo(1_000L),
+                "a repeated path order from the same spot is not engine progress");
+            Assert.That(bot.TempProperties.GetProperty<long>(AutonomousSiegeJobs.EnRouteUntilProperty),
+                Is.EqualTo(91_000L), "the en-route lease still renews");
+        }
+
+        [Test]
+        public void AnApproachThatClosesAHundredUnitsRefreshesTheJobTimer()
+        {
+            Bot bot = NewBot();
+            bot.X = 1000;
+            bot.Y = 0;
+            bot.Z = 0;
+            var controller = new AutonomousWorldBotController();
+            MarkEnRoute(controller, bot, 1_000, new Vector3(0, 0, 0));
+            SetField(controller, "_siegeLastJobProgress", 1_000L);
+
+            bot.X = 900;
+            MarkEnRoute(controller, bot, 5_000, new Vector3(0, 0, 0));
+
+            Assert.That(GetField<long>(controller, "_siegeLastJobProgress"), Is.EqualTo(5_000L));
+            Assert.That(GetField<float>(controller, "_siegeApproachBestDistance"), Is.EqualTo(900f));
+            Assert.That(ApproachProgressed(1000f, 899f), Is.True);
+            Assert.That(ApproachProgressed(1000f, 901f), Is.False);
+        }
+
+        [Test]
+        public void ANewDestinationResetsTheBestDistanceWithoutCreditingProgress()
+        {
+            Bot bot = NewBot();
+            bot.X = 1000;
+            bot.Y = 0;
+            bot.Z = 0;
+            var controller = new AutonomousWorldBotController();
+            MarkEnRoute(controller, bot, 1_000, new Vector3(0, 0, 0));
+            SetField(controller, "_siegeLastJobProgress", 2_000L);
+
+            MarkEnRoute(controller, bot, 5_000, new Vector3(2000, 0, 0));
+
+            Assert.That(GetField<float>(controller, "_siegeApproachBestDistance"), Is.EqualTo(1000f),
+                "the best distance restarts from the new destination");
+            Assert.That(GetField<long>(controller, "_siegeLastJobProgress"), Is.EqualTo(2_000L),
+                "changing the destination alone is not progress");
+        }
+
+        [Test]
+        public void AStationaryApproachLosesTheJobAfterTheLimit()
+        {
+            long now = 100_000;
+            Bot bot = NewBot();
+            bot.X = 1000;
+            bot.Y = 0;
+            bot.Z = 0;
+            Acquire(bot);
+            var controller = new AutonomousWorldBotController();
+            SetField(controller, "_siegeJobActive", true);
+            SetField(controller, "_siegeLastJobProgress", 39_000L);
+            MarkEnRoute(controller, bot, 40_000, new Vector3(0, 0, 0));
+            MarkEnRoute(controller, bot, now, new Vector3(0, 0, 0));
+
+            Assert.That(GetField<long>(controller, "_siegeLastJobProgress"), Is.EqualTo(39_000L));
+            Assert.That(ReleaseStalled(controller, bot, now), Is.True);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
+        [Test]
+        public void RecentProgressKeepsTheJobAlive()
+        {
+            long now = 100_000;
+            Bot bot = NewBot();
+            Acquire(bot);
+            var controller = new AutonomousWorldBotController();
+            SetField(controller, "_siegeJobActive", true);
+            SetField(controller, "_siegeLastJobProgress", now - 1_000);
+
+            Assert.That(ReleaseStalled(controller, bot, now), Is.False);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.True);
+        }
+
         [Test]
         public void JobWithAnActiveEngineIsAnOperatorEvenAwayFromTheKeep()
         {

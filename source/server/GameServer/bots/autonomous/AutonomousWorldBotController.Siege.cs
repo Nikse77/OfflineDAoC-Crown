@@ -15,6 +15,8 @@ namespace DOL.GS
         private int _siegeSlot;
         private long _siegeNextAttempt, _siegeNextPosition, _siegeLastHitLog, _siegeLastProgress, _siegeRepairUntil;
         private long _siegeLastJobProgress;
+        private Vector3? _siegeApproachDestination;
+        private float _siegeApproachBestDistance;
         private const long SiegeEnRouteLeaseMs = 30_000;
         private const long SiegeEngineProgressLimitMs = 60_000;
         private long _siegeObservedHits;
@@ -52,6 +54,11 @@ namespace DOL.GS
             bool botInCombat, bool weaponInCombat, long elapsed) =>
             !weaponAlive || !ownsWeapon || (!operatorAtEngine && botInCombat) || weaponInCombat ||
             elapsed > 180_000;
+
+        /// <summary>Owner 2026-12-05: a real approach progress is at least 100 units closer to the same goal.
+        /// A repeated path order from the same spot is not progress.</summary>
+        internal static bool SiegeApproachProgressed(float bestDistance, float currentDistance) =>
+            currentDistance <= bestDistance - 100f;
 
         /// <summary>Siege crews get their engines on site (owner 2026-10-07: skips long shopping trips); the pre-march
         /// kit purchase is kept behind this switch.</summary>
@@ -219,7 +226,7 @@ namespace DOL.GS
                     if (!bot.IsWithinRadius(abandoned, Math.Max(32, abandoned.SIEGE_WEAPON_CONTROLE_DISTANCE - 20)))
                     {
                         if (IssuePath(bot, new(abandoned.X, abandoned.Y, abandoned.Z), preciseArrival:true))
-                            MarkSiegeEnRoute(bot, now);
+                            MarkSiegeEnRoute(bot, now, new(abandoned.X, abandoned.Y, abandoned.Z));
                         SiegeStatus(bot, "Reclaiming abandoned siege equipment", target); return true;
                     }
                     bot.StopMovingOnPath(); bot.StopMoving();
@@ -296,7 +303,7 @@ namespace DOL.GS
                 if (Vector3.Distance(new(bot.X, bot.Y, bot.Z), _siegePosition.Value) > (_siegeKind == BotSiegeKind.Ballista ? 55 : 90))
                 {
                     if (IssuePath(bot, _siegePosition.Value, preciseArrival:true))
-                        MarkSiegeEnRoute(bot, now);
+                        MarkSiegeEnRoute(bot, now, _siegePosition.Value);
                     SiegeStatus(bot, "Moving to verified siege position", target); return true;
                 }
                 bot.StopMovingOnPath(); bot.StopMoving();
@@ -329,7 +336,7 @@ namespace DOL.GS
             if (!bot.IsWithinRadius(owned, Math.Max(32, owned.SIEGE_WEAPON_CONTROLE_DISTANCE - 20)))
             {
                 if (IssuePath(bot, new(owned.X, owned.Y, owned.Z), preciseArrival:true))
-                    MarkSiegeEnRoute(bot, now);
+                    MarkSiegeEnRoute(bot, now, new(owned.X, owned.Y, owned.Z));
                 return true;
             }
             bot.StopMovingOnPath(); bot.StopMoving(); bot.TargetObject = target;
@@ -574,10 +581,20 @@ namespace DOL.GS
             }
             _siegeRepairUntil=0; return true;
         }
-        private void MarkSiegeEnRoute(GameBot bot, long now)
+        private void MarkSiegeEnRoute(GameBot bot, long now, Vector3 destination)
         {
-            _siegeLastJobProgress = now;
             bot.TempProperties.SetProperty(AutonomousSiegeJobs.EnRouteUntilProperty, now + SiegeEnRouteLeaseMs);
+            float distance = Vector3.Distance(new(bot.X, bot.Y, bot.Z), destination);
+            if (!_siegeApproachDestination.HasValue ||
+                Vector3.Distance(_siegeApproachDestination.Value, destination) > 100f)
+            {
+                _siegeApproachDestination = destination;
+                _siegeApproachBestDistance = distance;
+                return;
+            }
+            if (!SiegeApproachProgressed(_siegeApproachBestDistance, distance)) return;
+            _siegeApproachBestDistance = distance;
+            _siegeLastJobProgress = now;
         }
         private void ReleaseSiegeJob(GameBot bot)
         {
@@ -585,6 +602,7 @@ namespace DOL.GS
             foreach(var w in AutonomousSiegeOwnership.All(bot)) w.ReleaseControl();
             _siegeJobActive=false; _siegeJobKeep=null; _siegeWeapon=null; _siegePosition=null; _siegeRepair=null; _siegeRepairUntil=0;
             _siegeSupplyItem=null; _siegeNoTargetSince=0; _siegeLastJobProgress=0;
+            _siegeApproachDestination=null; _siegeApproachBestDistance=0;
             _siegeMoveTo=null;
             bot.TempProperties.RemoveProperty(AutonomousSiegeJobs.EnRouteUntilProperty);
         }
