@@ -7,3 +7,5 @@
 - [ ] Raid di reame: Drago
 - [ ] Raid di reame: RELIC
 - [ ] Notifiche push server-dashboard su eventi prestabiliti (eventi configurabili lato server).
+- [ ] Evento: drago in frontiera
+- [ ] King Raid: invasione reame nemico
