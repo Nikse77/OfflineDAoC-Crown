@@ -14,6 +14,9 @@ namespace DOL.GS
         private BotSiegeKind _siegeKind;
         private int _siegeSlot;
         private long _siegeNextAttempt, _siegeNextPosition, _siegeLastHitLog, _siegeLastProgress, _siegeRepairUntil;
+        private long _siegeLastJobProgress;
+        private const long SiegeEnRouteLeaseMs = 30_000;
+        private const long SiegeEngineProgressLimitMs = 60_000;
         private long _siegeObservedHits;
         private long _siegeRepairCombatTick;
         private Vector3? _siegePosition;
@@ -34,6 +37,11 @@ namespace DOL.GS
         internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine) =>
             doorMissing && (jobActive || holdsJob || ownsEngine);
 
+        /// <summary>Owner 2026-12-05: a job that cannot reach an engine within a minute is released:
+        /// the bot rejoins its group instead of staying an operator forever.</summary>
+        internal static bool ShouldAbandonSiegeJob(bool jobActive, bool ownsEngine, long lastProgress, long now) =>
+            jobActive && !ownsEngine && lastProgress > 0 && now - lastProgress > SiegeEngineProgressLimitMs;
+
         /// <summary>Siege crews get their engines on site (owner 2026-10-07: skips long shopping trips); the pre-march
         /// kit purchase is kept behind this switch.</summary>
         public const bool SyntheticSiegeEquipment = true;
@@ -50,11 +58,13 @@ namespace DOL.GS
                 .FirstOrDefault(k => _rvrDestination.Id == $"rvr-keep-{k.KeepID}" && AutonomousRvrKeepPolicy.IsSiegeObjective(k));
             if (keep == null || keep.Realm == bot.Realm) return false;
             if (_siegeJobKeep != null && _siegeJobKeep != _rvrDestination.Id) ReleaseSiegeJob(bot);
+            bool newJob = !_siegeJobActive;
             if (!AutonomousSiegeJobs.TryAcquire(bot, _rvrDestination.Id, 64, false,
                 out var kind, out var slot, _rvrDestination.RegionId, CarriedSiegeKind(bot)))
             { _siegeNextAttempt = now + 10_000; return false; }
             _siegeJobKeep = _siegePreSupplyKeep = _rvrDestination.Id;
             _siegeKind = kind; _siegeSlot = slot; _siegeJobActive = true;
+            if (newJob) _siegeLastJobProgress = now;
             SiegeLog(bot, "response_equipment", null, $"kind={kind} slot={slot}; other responders proceed independently");
             string kit = BotSiegeRuntime.Kit(bot.Realm, kind);
             // Already equipped operators proceed immediately. Repairs are topped
@@ -131,6 +141,7 @@ namespace DOL.GS
                 ReleaseSiegeJob(bot);
                 _siegeJobKeep = _rvrDestination.Id;
             }
+            if (ReleaseStalledSiegeJob(bot, now)) return false;
             if (now < _siegeNextAttempt) return false;
             if (_siegeMoveTo.HasValue && _siegeWeapon != null)
                 return ContinueSiegeMove(bot,now);
@@ -139,10 +150,12 @@ namespace DOL.GS
             bool enemyEngines = engines.Any(w => BotSiegeRuntime.LegalEnemy(bot, w));
             int present = nearby.OfType<GameBot>().Count(b => b.IsAlive && b.Realm == bot.Realm) +
                 bot.GetPlayersInRadius(6000).Count(p => p.IsAlive && p.Realm == bot.Realm);
+            bool newJob = !_siegeJobActive;
             if (!AutonomousSiegeJobs.TryAcquire(bot, _siegeJobKeep, present, enemyEngines, out _siegeKind, out _siegeSlot,
                     carried: CarriedSiegeKind(bot) ?? AbandonedSiegeKind(bot, engines)))
             { _siegeNextAttempt = now + 10_000; return false; }
             _siegeJobActive = true;
+            if (newJob) _siegeLastJobProgress = now;
             if (now>=_siegeNextTopup)
             {
                 _siegeNextTopup=now+30_000;
@@ -189,9 +202,14 @@ namespace DOL.GS
                 if (abandoned != null)
                 {
                     if (!bot.IsWithinRadius(abandoned, Math.Max(32, abandoned.SIEGE_WEAPON_CONTROLE_DISTANCE - 20)))
-                    { IssuePath(bot, new(abandoned.X, abandoned.Y, abandoned.Z), preciseArrival:true); SiegeStatus(bot, "Reclaiming abandoned siege equipment", target); return true; }
+                    {
+                        if (IssuePath(bot, new(abandoned.X, abandoned.Y, abandoned.Z), preciseArrival:true))
+                            MarkSiegeEnRoute(bot, now);
+                        SiegeStatus(bot, "Reclaiming abandoned siege equipment", target); return true;
+                    }
                     bot.StopMovingOnPath(); bot.StopMoving();
-                    if (abandoned.TryTakeControl(bot)) { owned = _siegeWeapon = abandoned; _siegeLastProgress = now; SiegeLog(bot, "reclaimed", owned, "native control acquired"); }
+                    if (abandoned.TryTakeControl(bot))
+                    { owned = _siegeWeapon = abandoned; _siegeLastProgress = now; _siegeLastJobProgress = now; SiegeLog(bot, "reclaimed", owned, "native control acquired"); }
                 }
             }
             if (owned != null && !InSiegeRange(owned, target))
@@ -261,7 +279,11 @@ namespace DOL.GS
                     }
                 }
                 if (Vector3.Distance(new(bot.X, bot.Y, bot.Z), _siegePosition.Value) > (_siegeKind == BotSiegeKind.Ballista ? 55 : 90))
-                { IssuePath(bot, _siegePosition.Value, preciseArrival:true); SiegeStatus(bot, "Moving to verified siege position", target); return true; }
+                {
+                    if (IssuePath(bot, _siegePosition.Value, preciseArrival:true))
+                        MarkSiegeEnRoute(bot, now);
+                    SiegeStatus(bot, "Moving to verified siege position", target); return true;
+                }
                 bot.StopMovingOnPath(); bot.StopMoving();
                 lock (AutonomousSiegeOwnership.ChangeGate)
                 {
@@ -286,11 +308,15 @@ namespace DOL.GS
                     if (!owned.TryTakeControl(bot) || !synthetic && !BotSiegeRuntime.Consume(bot, kitId, 1))
                     { owned.Delete(); SiegeLog(bot, "spawn_failed", null, "operator could not take control"); return false; }
                 }
-                _siegeWeapon = owned; _siegeLastProgress = now; _siegeObservedHits = 0;
+                _siegeWeapon = owned; _siegeLastProgress = now; _siegeLastJobProgress = now; _siegeObservedHits = 0;
                 SiegeLog(bot, "deployed", owned, synthetic ? "synthetic=true" : $"kit={kitId}");
             }
             if (!bot.IsWithinRadius(owned, Math.Max(32, owned.SIEGE_WEAPON_CONTROLE_DISTANCE - 20)))
-            { IssuePath(bot, new(owned.X, owned.Y, owned.Z), preciseArrival:true); return true; }
+            {
+                if (IssuePath(bot, new(owned.X, owned.Y, owned.Z), preciseArrival:true))
+                    MarkSiegeEnRoute(bot, now);
+                return true;
+            }
             bot.StopMovingOnPath(); bot.StopMoving(); bot.TargetObject = target;
             if (owned.TargetObject != target && !owned.SiegeWeaponTimer.IsAlive)
             { owned.TargetObject = target; owned.CurrentState &= ~GameSiegeWeapon.eState.Aimed; }
@@ -303,7 +329,7 @@ namespace DOL.GS
             }
             if (owned.ConfirmedHits != _siegeObservedHits)
             {
-                _siegeObservedHits = owned.ConfirmedHits; _siegeLastProgress = now;
+                _siegeObservedHits = owned.ConfirmedHits; _siegeLastProgress = now; _siegeLastJobProgress = now;
                 AutonomousStuckWatchdog.MarkProgress(bot,eAutonomousProgressKind.SiegeParticipation);
                 if (now >= _siegeLastHitLog) { SiegeLog(bot, "hit", owned, $"hits={owned.ConfirmedHits} targetHp={target.HealthPercent}"); _siegeLastHitLog = now + 60_000; }
             }
@@ -533,13 +559,28 @@ namespace DOL.GS
             }
             _siegeRepairUntil=0; return true;
         }
+        private void MarkSiegeEnRoute(GameBot bot, long now)
+        {
+            _siegeLastJobProgress = now;
+            bot.TempProperties.SetProperty(AutonomousSiegeJobs.EnRouteUntilProperty, now + SiegeEnRouteLeaseMs);
+        }
         private void ReleaseSiegeJob(GameBot bot)
         {
             AutonomousSiegeJobs.Release(bot);
             foreach(var w in AutonomousSiegeOwnership.All(bot)) w.ReleaseControl();
             _siegeJobActive=false; _siegeJobKeep=null; _siegeWeapon=null; _siegePosition=null; _siegeRepair=null; _siegeRepairUntil=0;
-            _siegeSupplyItem=null; _siegeNoTargetSince=0;
+            _siegeSupplyItem=null; _siegeNoTargetSince=0; _siegeLastJobProgress=0;
             _siegeMoveTo=null;
+            bot.TempProperties.RemoveProperty(AutonomousSiegeJobs.EnRouteUntilProperty);
+        }
+        private bool ReleaseStalledSiegeJob(GameBot bot, long now)
+        {
+            if (!ShouldAbandonSiegeJob(_siegeJobActive, AutonomousSiegeOwnership.All(bot).Length > 0,
+                    _siegeLastJobProgress, now)) return false;
+            ReleaseSiegeJob(bot);
+            SiegeLog(bot, "released", null, "no progress toward an engine");
+            _siegeNextAttempt = now + 30_000;
+            return true;
         }
         private bool ContinueSiegeMove(GameBot bot,long now)
         {

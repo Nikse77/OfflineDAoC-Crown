@@ -44,15 +44,21 @@ namespace DOL.GS
         public static bool Holds(GameBot bot) =>
             bot != null && bot.TempProperties.GetProperty<long>("SiegeJobUntil") > GameLoop.GameLoopTime;
 
-        /// <summary>Owner 2026-12-05: a siege operator on duty is a job holder that owns an active
-        /// engine or is already near its target keep. A bot marching back from the border keep keeps
-        /// the lease alive (TryRunSiegeJob refreshes it beyond 4,800) but is not an operator yet.</summary>
+        /// <summary>Owner 2026-12-05: an operator owns an active engine or is actually walking to its
+        /// verified engine spot. A job holder blocked at the keep (no free slot, no placement) returns
+        /// to normal group duty instead of staying an operator forever.</summary>
+        public const string EnRouteUntilProperty = "SiegeEnRouteUntil";
+
         public static bool IsSiegeOperator(GameBot bot, int nearKeepRadius = 6000)
         {
             if (!Holds(bot)) return false;
             if (AutonomousSiegeOwnership.All(bot).Length > 0) return true;
-            return NearAssignedKeep(bot, nearKeepRadius);
+            return EnRouteToEngine(bot, nearKeepRadius);
         }
+
+        private static bool EnRouteToEngine(GameBot bot, int radius) =>
+            bot.TempProperties.GetProperty<long>(EnRouteUntilProperty) > GameLoop.GameLoopTime &&
+            NearAssignedKeep(bot, radius);
 
         private static bool NearAssignedKeep(GameBot bot, int radius)
         {

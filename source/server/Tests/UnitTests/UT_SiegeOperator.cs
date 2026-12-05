@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
@@ -44,7 +45,7 @@ namespace DOL.UnitTests
         private GameServer _previousServer;
         private Region _region;
         private GameKeep _keep;
-        private readonly System.Collections.Generic.List<Bot> _bots = new();
+        private readonly List<Bot> _bots = new();
 
         [OneTimeSetUp]
         public void SetUp()
@@ -112,14 +113,81 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void JobNearTheAssignedKeepIsAnOperator()
+        public void JobNearTheAssignedKeepWithoutAnApproachIsNotAnOperator()
         {
             Bot bot = NewBot();
             bot.X = 582199;
             bot.Y = 365639;
             bot.Z = 6043;
             Acquire(bot);
+            Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.False);
+        }
+
+        [Test]
+        public void JobWalkingToItsVerifiedSpotIsAnOperator()
+        {
+            Bot bot = NewBot();
+            bot.X = 582199;
+            bot.Y = 365639;
+            bot.Z = 6043;
+            Acquire(bot);
+            bot.TempProperties.SetProperty(AutonomousSiegeJobs.EnRouteUntilProperty,
+                GameLoop.GameLoopTime + 30_000);
             Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.True);
+        }
+
+        [Test]
+        public void ReleasingSiegeJobClearsTheEnRouteMarker()
+        {
+            Bot bot = NewBot();
+            bot.X = 582199;
+            bot.Y = 365639;
+            bot.Z = 6043;
+            Acquire(bot);
+            bot.TempProperties.SetProperty(AutonomousSiegeJobs.EnRouteUntilProperty,
+                GameLoop.GameLoopTime + 30_000);
+            var controller = new AutonomousWorldBotController();
+            MethodInfo release = typeof(AutonomousWorldBotController).GetMethod("ReleaseSiegeJob",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(release, Is.Not.Null);
+            release.Invoke(controller, new object[] { bot });
+            Assert.That(AutonomousSiegeJobs.IsSiegeOperator(bot), Is.False);
+            Assert.That(bot.TempProperties.GetProperty<long>(AutonomousSiegeJobs.EnRouteUntilProperty),
+                Is.EqualTo(0));
+        }
+
+        [Test]
+        public void JobWithoutProgressForAMinuteIsReleased()
+        {
+            long now = 100_000;
+            var controller = new AutonomousWorldBotController();
+            Bot bot = NewBot();
+            bot.X = 582199;
+            bot.Y = 365639;
+            bot.Z = 6043;
+            Acquire(bot);
+            typeof(AutonomousWorldBotController).GetField("_siegeJobActive",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, true);
+            typeof(AutonomousWorldBotController).GetField("_siegeLastJobProgress",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, now - 61_000);
+
+            MethodInfo stalled = typeof(AutonomousWorldBotController).GetMethod("ReleaseStalledSiegeJob",
+                BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(stalled, Is.Not.Null);
+            Assert.That((bool)stalled.Invoke(controller, new object[] { bot, now }), Is.True);
+            Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+        }
+
+        [Test]
+        public void AnEngineOwnerIsNeverAbandonedForJobProgress()
+        {
+            MethodInfo shouldAbandon = typeof(AutonomousWorldBotController).GetMethod("ShouldAbandonSiegeJob",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(shouldAbandon, Is.Not.Null);
+            long now = 100_000;
+            Assert.That((bool)shouldAbandon.Invoke(null, new object[] { true, true, now - 61_000, now }), Is.False,
+                "a bot reloading its engine is making progress");
+            Assert.That((bool)shouldAbandon.Invoke(null, new object[] { true, false, now - 61_000, now }), Is.True);
         }
 
         [Test]
@@ -258,6 +326,8 @@ namespace DOL.UnitTests
             bot.Y = 365639;
             bot.Z = 6043;
             Acquire(bot);
+            bot.TempProperties.SetProperty(AutonomousSiegeJobs.EnRouteUntilProperty,
+                GameLoop.GameLoopTime + 30_000);
             var brain = new BotBrain { Body = bot };
             Assert.That(new AutonomousWorldBotController().TryEngageFrontierThreat(brain), Is.False);
         }
