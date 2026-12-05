@@ -119,8 +119,8 @@ namespace DOL.GS
             if (AutonomousSiegeJobs.Holds(bot) && bot.Group?.LivingLeader == bot)
             {
                 GameSiegeWeapon owned = AutonomousSiegeOwnership.All(bot).FirstOrDefault();
-                ReleaseSiegeJob(bot);
                 SiegeLog(bot, "released", owned, "group leader cannot operate a siege engine");
+                ReleaseSiegeJob(bot);
                 return false;
             }
             if (_siegeSupplyItem != null)
@@ -610,8 +610,9 @@ namespace DOL.GS
         {
             if (!ShouldAbandonSiegeJob(_siegeJobActive, AutonomousSiegeOwnership.All(bot).Length > 0,
                     _siegeLastJobProgress, now)) return false;
+            SiegeLog(bot, "released", AutonomousSiegeOwnership.All(bot).FirstOrDefault(),
+                "no progress toward an engine");
             ReleaseSiegeJob(bot);
-            SiegeLog(bot, "released", null, "no progress toward an engine");
             _siegeNextAttempt = now + 30_000;
             return true;
         }
@@ -638,7 +639,9 @@ namespace DOL.GS
             SiegeStatus(bot,"Relocating siege equipment along checked route",weapon); return true;
         }
         private void SiegeStatus(GameBot bot,string status,GameLiving target) => SetRvrStatus(bot,status,target.Name,"Real siege equipment, finite inventory and native combat timers");
+        internal static string SiegeLogLine(string action, GameBot bot, string keep, GameSiegeWeapon weapon, string detail) =>
+            $"RVR_SIEGE action={action} bot={bot.Name} keep={keep} engine={weapon?.ObjectID} {detail}";
         private void SiegeLog(GameBot bot,string action,GameSiegeWeapon weapon,string detail)
-        { if(Log.IsInfoEnabled) Log.Info($"RVR_SIEGE action={action} bot={bot.Name} keep={_siegeJobKeep} engine={weapon?.ObjectID} {detail}"); }
+        { if(Log.IsInfoEnabled) Log.Info(SiegeLogLine(action, bot, _siegeJobKeep, weapon, detail)); }
     }
 }

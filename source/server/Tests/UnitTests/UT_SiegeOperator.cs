@@ -232,6 +232,8 @@ namespace DOL.UnitTests
             Acquire(bot);
             typeof(AutonomousWorldBotController).GetField("_siegeJobActive",
                 BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, true);
+            typeof(AutonomousWorldBotController).GetField("_siegeJobKeep",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, "rvr-keep-54");
             typeof(AutonomousWorldBotController).GetField("_siegeLastJobProgress",
                 BindingFlags.Instance | BindingFlags.NonPublic).SetValue(controller, now - 61_000);
 
@@ -240,6 +242,22 @@ namespace DOL.UnitTests
             Assert.That(stalled, Is.Not.Null);
             Assert.That((bool)stalled.Invoke(controller, new object[] { bot, now }), Is.True);
             Assert.That(AutonomousSiegeJobs.Holds(bot), Is.False);
+            Assert.That(GetField<string>(controller, "_siegeJobKeep"), Is.Null,
+                "the log is written before the job keep is cleared");
+        }
+
+        [Test]
+        public void SiegeReleaseLogLineKeepsTheJobKeep()
+        {
+            Bot bot = NewBot();
+            MethodInfo method = typeof(AutonomousWorldBotController).GetMethod("SiegeLogLine",
+                BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null);
+            string line = (string)method.Invoke(null, new object[]
+            {
+                "released", bot, "rvr-keep-54", null, "no progress toward an engine"
+            });
+            Assert.That(line, Does.Contain("keep=rvr-keep-54"));
         }
 
         [Test]
