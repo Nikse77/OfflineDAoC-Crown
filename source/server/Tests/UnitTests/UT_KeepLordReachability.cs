@@ -46,9 +46,21 @@ namespace DOL.UnitTests
             public override bool IsAlive => Alive;
             public override bool IsAttackableDoor => Attackable;
             public override bool IsPostern { get => Postern; set => Postern = value; }
+            // The base name reads Component.Keep, which this fixture does not build.
+            public override string Name { get => Postern ? "Postern Door" : "Keep Door"; set { } }
             public bool Alive { get; set; } = true;
             public bool Attackable { get; set; } = true;
             public bool Postern { get; set; }
+        }
+
+        private sealed class Mover : GameBot
+        {
+            private Mover() : base((OfflineWorldBotRecord)null) { }
+            public override eRealm Realm { get; set; }
+            public override int X { get; set; }
+            public override int Y { get; set; }
+            public override int Z { get; set; }
+            public override Region CurrentRegion { get; set; }
         }
 
         private sealed record KeepRow(int KeepId, string Name, int X, int Y, int Z, eRealm Realm, ushort Region);
@@ -105,6 +117,7 @@ namespace DOL.UnitTests
         [OneTimeTearDown]
         public void RestoreWorld()
         {
+            ClearDoorCaches();
             UnregisterDoors();
             _database?.Dispose();
             foreach (Zone zone in _loaded)
@@ -284,6 +297,183 @@ namespace DOL.UnitTests
             }
         }
 
+        // Owner 2026-12-05: the navmesh flags alone do not explain Caer Sursbrooke. 14078603 is not
+        // registered in the navmesh (its postern owns the shared polygons), yet the NoPathFound to the
+        // lord stopped when 14078603 fell. The bot's own door-aware view (AutonomousBattlegroundDoors.
+        // DoorAwareNavigation: DoorLineBlocks on every segment, the door-node rule and the all-door
+        // avoidance retry) reads the live door state, so it is run here as the bots run it.
+        private static readonly Type DoorsType = typeof(AutonomousBattlegroundDoors);
+
+        private static readonly EDtPolyFlags[] BotDoorAvoidanceFilters =
+            [EDtPolyFlags.All ^ EDtPolyFlags.Disabled, EDtPolyFlags.Door | EDtPolyFlags.BlockingDoor];
+
+        private static System.Collections.IDictionary DoorCache(Type owner, string name)
+        {
+            FieldInfo field = owner.GetField(name, BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, $"{owner.Name}.{name} was not found");
+            return (System.Collections.IDictionary)field.GetValue(null);
+        }
+
+        private static Type DoorAwareType()
+        {
+            Type type = DoorsType.GetNestedType("DoorAwareNavigation", BindingFlags.NonPublic);
+            Assert.That(type, Is.Not.Null, "AutonomousBattlegroundDoors.DoorAwareNavigation was not found");
+            return type;
+        }
+
+        private static void ClearDoorCaches()
+        {
+            foreach (string name in new[] { "KeepsByRegion", "AllKeepsByRegion", "AttackDoorsByRegion", "KeepDoorsByKeep" })
+                DoorCache(DoorsType, name).Clear();
+            DoorCache(DoorAwareType(), "DoorsByRegion").Clear();
+        }
+
+        // The keep manager is not started in this fixture: the door caches are seeded with the
+        // simulated keep so the real code reads exactly these doors and states.
+        private static void SeedDoorCaches(GameKeep keep, ushort regionId)
+        {
+            ClearDoorCaches();
+            GameKeepDoor[] doors = keep.Doors.Values.ToArray();
+            DoorCache(DoorsType, "KeepsByRegion")[regionId] = keep;
+            DoorCache(DoorsType, "AllKeepsByRegion")[regionId] = new AbstractGameKeep[] { keep };
+            DoorCache(DoorsType, "AttackDoorsByRegion")[regionId] = doors;
+            DoorCache(DoorsType, "KeepDoorsByKeep")[(int)keep.KeepID] = doors;
+            DoorCache(DoorAwareType(), "DoorsByRegion")[regionId] = doors;
+        }
+
+        private GameKeep BuildKeep(KeepRow row)
+        {
+            var keep = new GameKeep
+            {
+                DBKeep = new DbKeep
+                {
+                    KeepID = row.KeepId,
+                    Name = row.Name,
+                    Region = row.Region,
+                    X = row.X,
+                    Y = row.Y,
+                    Z = row.Z,
+                    Realm = (byte)row.Realm
+                }
+            };
+            foreach (GameKeepDoor door in _registered)
+                keep.Doors.Add(door.DoorId.ToString(), door);
+            return keep;
+        }
+
+        private static Mover NewMover(Region region, eRealm realm, Vector3 position)
+        {
+            var mover = (Mover)RuntimeHelpers.GetUninitializedObject(typeof(Mover));
+            mover.CurrentRegion = region;
+            mover.Realm = realm;
+            mover.X = (int)position.X;
+            mover.Y = (int)position.Y;
+            mover.Z = (int)position.Z;
+            // GameNPC.Brain reads m_brains, which an uninitialized object leaves null.
+            FieldInfo brains = typeof(GameNPC).GetField("m_brains", BindingFlags.Instance | BindingFlags.NonPublic);
+            Assert.That(brains, Is.Not.Null, "GameNPC.m_brains was not found");
+            brains.SetValue(mover, new System.Collections.ArrayList());
+            return mover;
+        }
+
+        private static int FrontierMatchRadius()
+        {
+            FieldInfo field = DoorsType.GetField("FrontierDoorMatchRadius", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(field, Is.Not.Null, "AutonomousBattlegroundDoors.FrontierDoorMatchRadius was not found");
+            return (int)field.GetRawConstantValue();
+        }
+
+        private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
+            int matchRadius, GameKeepDoor door)
+        {
+            MethodInfo method = DoorsType.GetMethod("DoorLineBlocks", BindingFlags.Static | BindingFlags.NonPublic);
+            Assert.That(method, Is.Not.Null, "AutonomousBattlegroundDoors.DoorLineBlocks was not found");
+            return (bool)method.Invoke(null, new object[] { actor, keep, from, to, false, matchRadius, new[] { door } });
+        }
+
+        private static float SegmentDistance(GameKeepDoor door, Vector3 from, Vector3 to, out float zAtClosest)
+        {
+            Vector2 a = new(from.X, from.Y), b = new(to.X, to.Y), p = new(door.X, door.Y);
+            Vector2 ab = b - a;
+            float t = ab.LengthSquared() <= 0 ? 0 : Math.Clamp(Vector2.Dot(p - a, ab) / ab.LengthSquared(), 0, 1);
+            zAtClosest = from.Z + t * (to.Z - from.Z);
+            return Vector2.Distance(p, a + t * ab);
+        }
+
+        private static void ExplainBotRejections(string label, Mover mover, GameKeep keep, int matchRadius,
+            PathfindingResult result, WrappedPathfindingNode[] nodes)
+        {
+            GameKeepDoor[] doors = keep.Doors.Values.ToArray();
+            int count = Math.Min(result.NodeCount, nodes.Length);
+            TestContext.WriteLine($"    {label}: status={result.Status} nodes={result.NodeCount}");
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 point = nodes[i].Position;
+                TestContext.WriteLine($"      node {i}: {point.X:0},{point.Y:0},{point.Z:0} flags={nodes[i].Flags}");
+            }
+            for (int i = 1; i < count; i++)
+            {
+                foreach (GameKeepDoor door in doors)
+                {
+                    if (!DoorLineBlocks(mover, keep, nodes[i - 1].Position, nodes[i].Position, matchRadius, door))
+                        continue;
+                    float distance = SegmentDistance(door, nodes[i - 1].Position, nodes[i].Position, out float z);
+                    TestContext.WriteLine($"      LINE-BLOCK segment {i - 1}->{i} door={door.DoorId} postern={door.IsPostern} " +
+                        $"state={door.State} radius={AutonomousBattlegroundDoors.DoorMatchRadius(matchRadius, door.DoorId % 100)} " +
+                        $"distance={distance:0} zGap={Math.Abs(z - door.Z):0}");
+                }
+            }
+            for (int i = 0; i < count; i++)
+            {
+                WrappedPathfindingNode node = nodes[i];
+                if ((node.Flags & EDtPolyFlags.AnyDoor) == 0)
+                    continue;
+                GameKeepDoor nearest = null;
+                float best = float.MaxValue;
+                foreach (GameKeepDoor door in doors)
+                {
+                    float distance = Vector2.Distance(new(door.X, door.Y), new(node.Position.X, node.Position.Y));
+                    int radius = AutonomousBattlegroundDoors.DoorMatchRadius(matchRadius, door.DoorId % 100);
+                    if (distance > radius || distance >= best) continue;
+                    best = distance;
+                    nearest = door;
+                }
+                bool passable = nearest == null
+                    ? AutonomousBattlegroundDoors.IsPassableDoorNode(true, keep, node.Position, false, false)
+                    : AutonomousBattlegroundDoors.IsPassableDoorNode(true, keep, node.Position, true,
+                        AutonomousBattlegroundDoors.DoorIsPassable(mover.Realm, nearest.Realm, nearest.IsAttackableDoor,
+                            nearest.IsAlive, nearest.State == eDoorState.Open));
+                TestContext.WriteLine($"      DOOR-NODE {i}: flags={node.Flags} matchedDoor={nearest?.DoorId.ToString() ?? "none"} " +
+                    $"distance={(nearest == null ? "-" : best.ToString("0"))} passable={passable}");
+            }
+        }
+
+        private void RunBotView(Zone zone, Region region, KeepRow keepRow, Vector3 start, Vector3 end)
+        {
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            GameKeep keep = BuildKeep(keepRow);
+            SeedDoorCaches(keep, region.ID);
+            eRealm attacker = keepRow.Realm == eRealm.Midgard ? eRealm.Albion : eRealm.Midgard;
+            Mover mover = NewMover(region, attacker, start);
+            int matchRadius = FrontierMatchRadius();
+
+            var view = (IPathfindingMgr)Activator.CreateInstance(DoorAwareType(),
+                BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic, null,
+                new object[] { nav, mover, region, keep }, null);
+            var botNodes = new WrappedPathfindingNode[512];
+            PathfindingResult botResult = view.GetPathStraight(zone, start, end, nav.DefaultFilters, botNodes);
+            TestContext.WriteLine($"  BOT VIEW start={start.X},{start.Y},{start.Z} attacker={attacker} " +
+                $"status={botResult.Status} nodes={botResult.NodeCount}");
+
+            var raw = new WrappedPathfindingNode[512];
+            PathfindingResult rawResult = nav.GetPathStraight(zone, start, end, nav.DefaultFilters, raw);
+            ExplainBotRejections("raw default path as the bot judges it", mover, keep, matchRadius, rawResult, raw);
+
+            var avoid = new WrappedPathfindingNode[512];
+            PathfindingResult avoidResult = nav.GetPathStraight(zone, start, end, BotDoorAvoidanceFilters, avoid);
+            ExplainBotRejections("bot retry without any door polygon", mover, keep, matchRadius, avoidResult, avoid);
+        }
+
         [Test]
         public void DunNGedCourtyardToLord()
         {
@@ -326,8 +516,11 @@ namespace DOL.UnitTests
                 PrintDoorSummary(PathfindingProvider.Instance, zone, _registered
                     .Where(door => door.DoorId is 212006303 or 212006304 or 212006305 or 212006306));
                 foreach (Vector3 start in starts)
+                {
                     RunPath(PathfindingProvider.Instance, zone, start, end, _registered, proximity,
                         $"start={start.X},{start.Y},{start.Z}");
+                    RunBotView(zone, _region200, keep, start, end);
+                }
             }
         }
 
@@ -367,6 +560,7 @@ namespace DOL.UnitTests
                     .Where(door => door.DoorId is 14078603 or 14078604));
                 RunPath(PathfindingProvider.Instance, zone, start, end, _registered, proximity,
                     $"start={start.X},{start.Y},{start.Z}");
+                RunBotView(zone, _region1, keep, start, end);
             }
         }
     }
