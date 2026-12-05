@@ -30,17 +30,18 @@ namespace DOL.UnitTests
 
         private sealed class Bot : GameBot
         {
-            public Bot() : base((OfflineWorldBotRecord)null) { }
+            private Bot() : base((OfflineWorldBotRecord)null) { }
             public override int X { get; set; }
             public override int Y { get; set; }
             public override int Z { get; set; }
             public override Region CurrentRegion { get; set; }
             public override eRealm Realm { get; set; }
+            public override bool IsAlive => true;
+            public override ICharacterClass CharacterClass => new ClassArmsman();
             public override bool InCombat => Combat;
             public override bool IsAttacking => Attacking;
             public bool Combat { get; set; }
             public bool Attacking { get; set; }
-            public void Class(ICharacterClass value) => m_characterClass = value;
         }
 
         private sealed class TestDoor : GameKeepDoor
@@ -103,17 +104,17 @@ namespace DOL.UnitTests
 
         private Bot NewBot()
         {
-            var bot = new Bot
-            {
-                CurrentRegion = _region,
-                Realm = eRealm.Midgard,
-                X = 0,
-                Y = 0,
-                Z = 0
-            };
-            bot.Class(new ClassArmsman());
-            typeof(GameBot).GetProperty(nameof(GameBot.IsAutonomousWorldBot))
-                .SetValue(bot, true);
+            var bot = (Bot)RuntimeHelpers.GetUninitializedObject(typeof(Bot));
+            bot.CurrentRegion = _region;
+            bot.Realm = eRealm.Midgard;
+            bot.X = 0;
+            bot.Y = 0;
+            bot.Z = 0;
+            typeof(GameBot).GetField("<IsAutonomousWorldBot>k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bot, true);
+            typeof(GameLiving).GetField("<TempProperties>k__BackingField",
+                BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bot, new PropertyCollection());
+            bot.ObjectState = GameObject.eObjectState.Active;
             _bots.Add(bot);
             return bot;
         }
@@ -465,7 +466,8 @@ namespace DOL.UnitTests
             try
             {
                 MethodInfo method = typeof(AutonomousBotGroupCoordinator).GetMethod("ChooseLeader",
-                    BindingFlags.Static | BindingFlags.NonPublic);
+                    BindingFlags.Static | BindingFlags.NonPublic, null,
+                    new[] { typeof(Group), typeof(GameBot[]) }, null);
                 Assert.That(method, Is.Not.Null);
                 var chosen = (GameBot)method.Invoke(null, new object[] { group, new GameBot[] { leader, normal } });
                 Assert.That(chosen, Is.SameAs(normal));

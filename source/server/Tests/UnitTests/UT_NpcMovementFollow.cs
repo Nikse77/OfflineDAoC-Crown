@@ -33,7 +33,7 @@ namespace DOL.UnitTests
         [Test]
         public void FollowTickWithAClearedTargetEndsTheFollowWithoutThrowing()
         {
-            var npc = new GameNPC();
+            var npc = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
             var movement = new NpcMovementComponent(npc);
             MethodInfo method = typeof(NpcMovementComponent).GetMethod("FollowTick",
                 BindingFlags.Instance | BindingFlags.NonPublic);

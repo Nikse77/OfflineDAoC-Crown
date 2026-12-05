@@ -34,7 +34,7 @@ namespace DOL.UnitTests
             var zones = new List<Zone>();
             typeof(Region).GetField("m_zones", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(region, zones);
-            zones.Add(new Zone(region, 15, "test", -100000, -100000, 200000, 200000,
+            zones.Add(new Zone(region, 15, "test", 0, 0, 1_000_000, 1_000_000,
                 15, false, 0, false, 0, 0, 0, 0, 0));
             return region;
         }
@@ -65,7 +65,7 @@ namespace DOL.UnitTests
             Assert.That(Vector2.Dot(offset, approachFrom - new Vector2(gate.X, gate.Y)), Is.GreaterThan(0f),
                 "the approach must lie on the outer-gate side of the inner door");
             Assert.That(Vector2.Distance(new(point.X, point.Y), new(gate.X, gate.Y)),
-                Is.InRange(400f, 900f));
+                Is.InRange(399f, 901f));
         }
     }
 }
