@@ -147,20 +147,23 @@ public class UT_ArmoryReskinCatalog
         Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Cloak, null, currentModel: 0).Select(look => look.Model), Is.EqualTo(new[] { 5 }));
     }
 
-    [TestCase(ArmoryReskinCatalog.Torso, 4842, 4847)]
-    [TestCase(ArmoryReskinCatalog.Legs, 4843, 4848)]
-    [TestCase(ArmoryReskinCatalog.Arms, 4844, 4849)]
-    [TestCase(ArmoryReskinCatalog.Hands, 4845, 4850)]
-    [TestCase(ArmoryReskinCatalog.Feet, 4846, 4851)]
-    public void EachArmorPieceOffersItsRoyalAndSilverLookAndNeverItsCurrentModel(string category, int royal, int silver)
+    [TestCase(ArmoryReskinCatalog.Torso, 4842, 4847, 4852, 4857, 4862)]
+    [TestCase(ArmoryReskinCatalog.Legs, 4843, 4848, 4853, 4858, 4863)]
+    [TestCase(ArmoryReskinCatalog.Arms, 4844, 4849, 4854, 4859, 4864)]
+    [TestCase(ArmoryReskinCatalog.Hands, 4845, 4850, 4855, 4860, 4865)]
+    [TestCase(ArmoryReskinCatalog.Feet, 4846, 4851, 4856, 4861, 4866)]
+    public void EachArmorPieceOffersItsFiveLooksAndNeverItsCurrentModel(string category, int royalArmor,
+        int silverArmor, int royalChain, int royalLeather, int regalMage)
     {
         var choices = RealLooks();
+        int[] expected = { regalMage, royalArmor, royalChain, royalLeather, silverArmor };
 
         Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: 0).Select(look => look.Model),
-            Is.EqualTo(new[] { royal, silver }), "both looks, ordered by name");
+            Is.EqualTo(expected), "all five looks, ordered by name");
 
-        Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: royal).Select(look => look.Model),
-            Is.EqualTo(new[] { silver }), "the current model is not offered");
+        foreach (int current in expected)
+            Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: current).Select(look => look.Model),
+                Is.EqualTo(expected.Where(model => model != current).ToArray()), $"the current model {current} is not offered");
     }
 
     [Test]

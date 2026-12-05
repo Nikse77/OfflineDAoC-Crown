@@ -65,6 +65,21 @@ EXTRA_ARMOR_CHOICES = (
     (4849, "Silver Armor Arms", "arms"),
     (4850, "Silver Armor Gloves", "hands"),
     (4851, "Silver Armor Boots", "feet"),
+    (4852, "Royal Chain Breast", "torso"),
+    (4853, "Royal Chain Legs", "legs"),
+    (4854, "Royal Chain Arms", "arms"),
+    (4855, "Royal Chain Gloves", "hands"),
+    (4856, "Royal Chain Boots", "feet"),
+    (4857, "Royal Leather Breast", "torso"),
+    (4858, "Royal Leather Legs", "legs"),
+    (4859, "Royal Leather Arms", "arms"),
+    (4860, "Royal Leather Gloves", "hands"),
+    (4861, "Royal Leather Boots", "feet"),
+    (4862, "Regal Mage Cloth Breast", "torso"),
+    (4863, "Regal Mage Cloth Legs", "legs"),
+    (4864, "Regal Mage Cloth Arms", "arms"),
+    (4865, "Regal Mage Cloth Gloves", "hands"),
+    (4866, "Regal Mage Cloth Boots", "feet"),
 )
 REMOVED_HELMS = re.compile(r"tentacled|^relic", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
