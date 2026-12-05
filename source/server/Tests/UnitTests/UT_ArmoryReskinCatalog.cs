@@ -207,9 +207,9 @@ public class UT_ArmoryReskinCatalog
                         c.Name.Contains("mask", StringComparison.OrdinalIgnoreCase))
             .ToArray();
 
-        Assert.That(masks.Select(c => c.Model), Is.EquivalentTo(new[] { 4653, 4654, 4655, 4656 }));
+        Assert.That(masks.Select(c => c.Model), Is.EquivalentTo(new[] { 4653, 4654, 4655 }));
         Assert.That(masks.All(c => c.Name.StartsWith("eye mask", StringComparison.OrdinalIgnoreCase)), Is.True,
-            "every remaining mask is an eye mask");
+            "every remaining mask is one of the three realm eye masks");
     }
 
     [Test]
