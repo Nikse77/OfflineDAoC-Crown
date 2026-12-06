@@ -11,7 +11,9 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-12-06: the High King is a normal player, the King is an autonomous gamebot. Both are
     /// memory-only titles per realm; nothing is written to the database. The tracker survives live
-    /// population changes only until the next server restart.
+    /// population changes only until the next server restart. Presence follows the session for players
+    /// (ClientService in Playing or Linkdead) and registry membership for bots, never the in-world
+    /// object state: a region change removes and re-adds an actor without ending its session.
     /// </summary>
     public static class RealmCrownTracker
     {
@@ -96,7 +98,7 @@ namespace DOL.GS
             {
                 if (!_started || !AutonomousPopulationController.RampFinished)
                     return;
-                if (Crowns.Values.Any(crown => crown.King == null))
+                if (Crowns.Values.Any(crown => !IsKingRegistered(crown.King)))
                     EvaluateKingsLocked();
             }
         }
@@ -152,22 +154,39 @@ namespace DOL.GS
 
         private static void EvaluateHighKingsLocked()
         {
+            // The client session, not ObjectState, says whether the player is still here.
+            // A region change removes the player from the world while the client loads and
+            // keeps its session in Playing, so the crown must survive that window.
+            List<GamePlayer> online = ClientService.Instance.GetPlayers();
             foreach (eRealm realm in Realms)
             {
                 Crown crown = Crowns[realm];
-                if (crown.HighKing != null && crown.HighKing.ObjectState != GameObject.eObjectState.Active)
+                List<GamePlayer> realmOnline = online
+                    .Where(player => IsEligiblePlayer(player) && RealmKey(player.Realm) == realm)
+                    .ToList();
+
+                if (crown.HighKing != null && !IsPlayerPresent(realmOnline, crown.HighKing))
                 {
-                    crown.HighKing = null;
-                    crown.HighKingAppointedUtc = default;
-                    crown.HighKingVacantLogged = false;
+                    RealmCrownPolicy.Candidate leaving = CandidateOf(crown.HighKing);
+                    RealmCrownPolicy.Candidate? elected = RealmCrownPolicy.HighKingOnLogout(
+                        leaving, leaving, realmOnline.Select(CandidateOf));
+                    GamePlayer successor = PlayerFor(realmOnline, elected);
+                    if (successor != null)
+                        CrownHighKing(crown, successor, "presence-lost");
+                    else
+                        VacateHighKing(crown, realm, "presence-lost");
+                    continue;
                 }
 
                 if (crown.HighKing != null)
                     continue;
 
-                GamePlayer best = BestPlayer(realm, null);
-                if (best != null)
-                    CrownHighKing(crown, best, "login");
+                RealmCrownPolicy.Candidate? best = RealmCrownPolicy.BestForRealm(
+                    realmOnline.Select(CandidateOf), realm);
+                RealmCrownPolicy.Candidate? candidate = RealmCrownPolicy.HighKingOnLogin(null, best);
+                GamePlayer electedPlayer = PlayerFor(realmOnline, candidate);
+                if (electedPlayer != null)
+                    CrownHighKing(crown, electedPlayer, "login");
                 else if (!crown.HighKingVacantLogged)
                 {
                     LogHighKingVacant(realm, "no-players");
@@ -178,39 +197,61 @@ namespace DOL.GS
 
         private static void EvaluateKingsLocked()
         {
-            if (!AutonomousPopulationController.RampFinished)
-                return;
+            bool rampFinished = AutonomousPopulationController.RampFinished;
+            GameBot[] registered = AutonomousBotRegistry.RegisteredMembers();
 
-            GameBot[] active = AutonomousBotRegistry.Snapshot();
             foreach (eRealm realm in Realms)
             {
                 Crown crown = Crowns[realm];
-                if (!crown.RampSeen)
+                if (rampFinished && !crown.RampSeen)
                 {
                     crown.RampSeen = true;
                     crown.KingVacantLogged = false;
                 }
 
-                List<(GameBot Bot, RealmCrownPolicy.Candidate Candidate)> candidates = active
-                    .Where(bot => bot != null && bot.ObjectState == GameObject.eObjectState.Active &&
-                                  bot.Realm == realm && bot.IsAutonomousWorldBot && !bot.IsTemporaryGroupHelper)
-                    .Select(bot => (bot, new RealmCrownPolicy.Candidate(realm, bot.Name, bot.Level, bot.AutonomousRealmPoints)))
+                // Registration, not ObjectState, is presence: an intentional MoveTo keeps
+                // the bot registered while it is briefly outside the world.
+                List<GameBot> candidates = registered
+                    .Where(bot => bot != null && bot.Realm == realm && bot.IsAutonomousWorldBot && !bot.IsTemporaryGroupHelper)
                     .ToList();
 
-                if (crown.King != null && !candidates.Any(entry => entry.Bot == crown.King))
+                RealmCrownPolicy.Candidate? current = crown.King == null ? null : CandidateOf(crown.King);
+                RealmCrownPolicy.Candidate? elected;
+                string reason;
+
+                if (!rampFinished)
                 {
-                    crown.King = null;
-                    crown.KingAppointedUtc = default;
-                    crown.KingSignature = string.Empty;
-                    crown.KingVacantLogged = false;
+                    elected = RealmCrownPolicy.KingAfterRamp(current, realm, candidates.Select(CandidateOf), false);
+                    reason = "ramp-not-finished";
+                }
+                else if (crown.King != null && !IsKingRegistered(crown.King))
+                {
+                    elected = RealmCrownPolicy.KingAfterRemoval(current, current, realm, candidates.Select(CandidateOf));
+                    reason = "removed";
+                }
+                else if (crown.King == null)
+                {
+                    elected = RealmCrownPolicy.KingAfterRamp(null, realm, candidates.Select(CandidateOf), true);
+                    reason = crown.KingEverAppointed ? "removed" : "ramp-end";
+                }
+                else
+                {
+                    string signature = KingSignature(crown.King);
+                    if (string.Equals(signature, crown.KingSignature, StringComparison.Ordinal))
+                        continue;
+
+                    crown.KingSignature = signature;
+                    elected = RealmCrownPolicy.KingAfterAssignment(realm, candidates.Select(CandidateOf));
+                    reason = "objective-change";
                 }
 
-                if (crown.King == null)
+                GameBot successor = BotFor(candidates, elected);
+                if (successor == null)
                 {
-                    (GameBot Bot, RealmCrownPolicy.Candidate Candidate)? best = BestCandidate(candidates);
-                    if (best.HasValue)
-                        CrownKing(crown, best.Value.Bot, crown.KingEverAppointed ? "removed" : "ramp-end");
-                    else if (!crown.KingVacantLogged)
+                    if (crown.King != null)
+                        VacateKing(crown);
+
+                    if (rampFinished && !crown.KingVacantLogged)
                     {
                         LogKingVacant(realm, "no-active-bots");
                         crown.KingVacantLogged = true;
@@ -218,50 +259,58 @@ namespace DOL.GS
                     continue;
                 }
 
-                string signature = KingSignature(crown.King);
-                if (string.Equals(signature, crown.KingSignature, StringComparison.Ordinal))
-                    continue;
-
-                crown.KingSignature = signature;
-                (GameBot Bot, RealmCrownPolicy.Candidate Candidate)? challenger = BestCandidate(candidates);
-                if (challenger.HasValue && !ReferenceEquals(challenger.Value.Bot, crown.King))
-                    CrownKing(crown, challenger.Value.Bot, "objective-change");
-            }
-        }
-
-        private static (GameBot Bot, RealmCrownPolicy.Candidate Candidate)? BestCandidate(
-            IReadOnlyList<(GameBot Bot, RealmCrownPolicy.Candidate Candidate)> candidates)
-        {
-            (GameBot Bot, RealmCrownPolicy.Candidate Candidate)? best = null;
-            foreach ((GameBot Bot, RealmCrownPolicy.Candidate Candidate) entry in candidates)
-                if (!best.HasValue || RealmCrownPolicy.Compare(entry.Candidate, best.Value.Candidate) < 0)
-                    best = entry;
-            return best;
-        }
-
-        private static GamePlayer BestPlayer(eRealm realm, GamePlayer exclude)
-        {
-            GamePlayer bestPlayer = null;
-            RealmCrownPolicy.Candidate? best = null;
-            foreach (GamePlayer player in ClientService.Instance.GetPlayers())
-            {
-                if (!IsEligiblePlayer(player) || player == exclude || RealmKey(player.Realm) != realm)
-                    continue;
-
-                var candidate = new RealmCrownPolicy.Candidate(realm, player.Name, player.Level, player.RealmPoints);
-                if (!best.HasValue || RealmCrownPolicy.Compare(candidate, best.Value) < 0)
+                if (ReferenceEquals(successor, crown.King))
                 {
-                    best = candidate;
-                    bestPlayer = player;
+                    crown.KingSignature = KingSignature(successor);
+                    continue;
                 }
+
+                CrownKing(crown, successor, reason);
             }
-            return bestPlayer;
         }
 
-        private static bool IsEligiblePlayer(GamePlayer player) =>
-            player != null && player.ObjectState == GameObject.eObjectState.Active &&
-            IsPlayerRealm(player.Realm) && player.Client?.Account != null &&
-            player.Client.Account.PrivLevel == (uint)ePrivLevel.Player;
+        private static bool IsPlayerPresent(IReadOnlyList<GamePlayer> online, GamePlayer player) =>
+            player != null && online.Any(candidate => ReferenceEquals(candidate, player));
+
+        private static bool IsKingRegistered(GameBot bot) =>
+            bot != null && bot.DatabaseID > 0 && AutonomousBotRegistry.Contains(bot.DatabaseID);
+
+        private static RealmCrownPolicy.Candidate CandidateOf(GamePlayer player) =>
+            new(RealmKey(player.Realm), player.Name, player.Level, player.RealmPoints);
+
+        private static RealmCrownPolicy.Candidate CandidateOf(GameBot bot) =>
+            new(bot.Realm, bot.Name, bot.Level, bot.AutonomousRealmPoints);
+
+        private static GamePlayer PlayerFor(IReadOnlyList<GamePlayer> online, RealmCrownPolicy.Candidate? candidate)
+        {
+            if (!candidate.HasValue)
+                return null;
+
+            foreach (GamePlayer player in online)
+                if (RealmCrownPolicy.SameOffice(CandidateOf(player), candidate.Value))
+                    return player;
+            return null;
+        }
+
+        private static GameBot BotFor(IReadOnlyList<GameBot> candidates, RealmCrownPolicy.Candidate? candidate)
+        {
+            if (!candidate.HasValue)
+                return null;
+
+            foreach (GameBot bot in candidates)
+                if (RealmCrownPolicy.SameOffice(CandidateOf(bot), candidate.Value))
+                    return bot;
+            return null;
+        }
+
+        private static bool IsEligiblePlayer(GamePlayer player)
+        {
+            if (player?.Client?.Account == null)
+                return false;
+
+            return player.Client.IsPlaying && IsPlayerRealm(player.Realm) &&
+                   player.Client.Account.PrivLevel == (uint)ePrivLevel.Player;
+        }
 
         private static bool IsPlayerRealm(eRealm realm) =>
             realm is eRealm.Albion or eRealm.Midgard or eRealm.Hibernia;
@@ -297,6 +346,14 @@ namespace DOL.GS
                      $"level={player.Level} rp={player.RealmPoints} reason={reason}");
         }
 
+        private static void VacateHighKing(Crown crown, eRealm realm, string reason)
+        {
+            crown.HighKing = null;
+            crown.HighKingAppointedUtc = default;
+            crown.HighKingVacantLogged = true;
+            LogHighKingVacant(realm, reason);
+        }
+
         private static void CrownKing(Crown crown, GameBot bot, string reason)
         {
             crown.King = bot;
@@ -306,6 +363,14 @@ namespace DOL.GS
             crown.KingVacantLogged = false;
             Log.Info($"REALM_KING_APPOINTED realm={RealmName(bot.Realm)} name=\"{bot.Name}\" " +
                      $"level={bot.Level} rp={bot.AutonomousRealmPoints} reason={reason}");
+        }
+
+        private static void VacateKing(Crown crown)
+        {
+            crown.King = null;
+            crown.KingAppointedUtc = default;
+            crown.KingSignature = string.Empty;
+            crown.KingVacantLogged = false;
         }
 
         private static void LogHighKingVacant(eRealm realm, string reason) =>
@@ -323,9 +388,25 @@ namespace DOL.GS
             {
                 if (!_started)
                     return;
+
                 Crown crown = Crowns[RealmKey(player.Realm)];
-                if (crown.HighKing == null)
-                    CrownHighKing(crown, player, "login");
+                if (ReferenceEquals(crown.HighKing, player))
+                    return;
+
+                RealmCrownPolicy.Candidate? current = crown.HighKing == null ? null : CandidateOf(crown.HighKing);
+                RealmCrownPolicy.Candidate entrant = CandidateOf(player);
+                RealmCrownPolicy.Candidate? elected = RealmCrownPolicy.HighKingOnLogin(current, entrant);
+                if (!elected.HasValue || !RealmCrownPolicy.SameOffice(elected.Value, entrant))
+                    return;
+
+                if (current.HasValue)
+                {
+                    // The same office in a new session: keep the appointment date.
+                    crown.HighKing = player;
+                    return;
+                }
+
+                CrownHighKing(crown, player, "login");
             }
         }
 
@@ -341,20 +422,21 @@ namespace DOL.GS
 
                 eRealm realm = RealmKey(player.Realm);
                 Crown crown = Crowns[realm];
-                if (crown.HighKing != player)
+                if (!ReferenceEquals(crown.HighKing, player))
                     return;
 
-                crown.HighKing = null;
-                crown.HighKingAppointedUtc = default;
-                crown.HighKingVacantLogged = false;
-                GamePlayer successor = BestPlayer(realm, player);
+                List<GamePlayer> online = ClientService.Instance.GetPlayers()
+                    .Where(candidate => !ReferenceEquals(candidate, player) && IsEligiblePlayer(candidate) &&
+                                        RealmKey(candidate.Realm) == realm)
+                    .ToList();
+                RealmCrownPolicy.Candidate leaving = CandidateOf(player);
+                RealmCrownPolicy.Candidate? elected = RealmCrownPolicy.HighKingOnLogout(
+                    leaving, leaving, online.Select(CandidateOf));
+                GamePlayer successor = PlayerFor(online, elected);
                 if (successor != null)
                     CrownHighKing(crown, successor, "logout");
                 else
-                {
-                    LogHighKingVacant(realm, "logout");
-                    crown.HighKingVacantLogged = true;
-                }
+                    VacateHighKing(crown, realm, "logout");
             }
         }
 
@@ -366,16 +448,18 @@ namespace DOL.GS
                 if (!_started || Crowns.Count == 0)
                     return [];
 
+                List<GamePlayer> online = ClientService.Instance.GetPlayers();
                 var rulers = new List<RulerStatus>(6);
                 foreach (eRealm realm in Realms)
                 {
                     Crown crown = Crowns[realm];
-                    if (crown.HighKing != null && crown.HighKing.ObjectState == GameObject.eObjectState.Active)
+                    if (crown.HighKing != null && IsEligiblePlayer(crown.HighKing) &&
+                        IsPlayerPresent(online, crown.HighKing))
                         rulers.Add(new RulerStatus(RealmName(realm), "High King", crown.HighKing.Name, "Player",
                             crown.HighKing.CharacterClass?.Name ?? string.Empty, crown.HighKing.Level,
                             crown.HighKing.RealmPoints, crown.HighKingAppointedUtc));
 
-                    if (crown.King != null && crown.King.ObjectState == GameObject.eObjectState.Active)
+                    if (crown.King != null && IsKingRegistered(crown.King))
                         rulers.Add(new RulerStatus(RealmName(realm), "King", crown.King.Name, "Bot",
                             crown.King.CharacterClass?.Name ?? string.Empty, crown.King.Level,
                             crown.King.AutonomousRealmPoints, crown.KingAppointedUtc));

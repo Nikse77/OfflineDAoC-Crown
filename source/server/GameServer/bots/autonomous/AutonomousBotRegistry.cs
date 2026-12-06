@@ -84,6 +84,12 @@ public static class AutonomousBotRegistry
         return bots;
     }
 
+    /// <summary>
+    /// Owner 2026-12-06: every bot still registered, including one briefly outside the world during an
+    /// intentional move. Realm crown presence uses this list, never the in-world ObjectState.
+    /// </summary>
+    public static GameBot[] RegisteredMembers() => Active.Values.Where(bot => bot != null).ToArray();
+
     public static IReadOnlyDictionary<eRealm, int> CountByRealm() => Active.Values
         .Where(bot => bot?.ObjectState == GameObject.eObjectState.Active)
         .GroupBy(bot => bot.Realm)

@@ -79,6 +79,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AHighKingInALoadingScreenStaysCrownedAndRemainsACandidate()
+        {
+            var loading = Candidate("LoadingHighKing", 50, 1000);
+            var leaving = Candidate("Leaving", 40, 500);
+            var online = new[] { loading, leaving, Candidate("Other", 50, 900) };
+
+            // The session keeps a player in the online list while the client loads a new
+            // region, so the same office remains and can still win a vacancy.
+            Assert.That(RealmCrownPolicy.HighKingOnLogout(loading, leaving, online)?.Name,
+                Is.EqualTo("LoadingHighKing"));
+            Assert.That(RealmCrownPolicy.HighKingOnLogin(null, loading)?.Name, Is.EqualTo("LoadingHighKing"));
+            Assert.That(RealmCrownPolicy.BestForRealm(online, eRealm.Albion)?.Name, Is.EqualTo("LoadingHighKing"));
+        }
+
+        [Test]
         public void KingIsVacantBeforeTheRampAndTheBestBotTakesItAfterwards()
         {
             var bots = new[]
@@ -104,12 +119,24 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AKingThatChangesRegionStaysKing()
+        {
+            var king = Candidate("King", 50, 300);
+            var registered = new[] { king, Candidate("Better", 50, 900) };
+
+            // An intentional move keeps the bot in the registry, so the throne is not
+            // re-ranked until an assignment change or a real removal.
+            Assert.That(RealmCrownPolicy.KingAfterRamp(king, eRealm.Albion, registered, rampFinished: true)?.Name,
+                Is.EqualTo("King"));
+        }
+
+        [Test]
         public void AnAssignmentChangeWithoutAnOvertakeKeepsTheKing()
         {
             var king = Candidate("King", 50, 300);
             var active = new[] { king, Candidate("Other", 50, 200) };
 
-            Assert.That(RealmCrownPolicy.KingAfterAssignment(king, eRealm.Albion, active)?.Name, Is.EqualTo("King"));
+            Assert.That(RealmCrownPolicy.KingAfterAssignment(eRealm.Albion, active)?.Name, Is.EqualTo("King"));
         }
 
         [Test]
@@ -118,7 +145,7 @@ namespace DOL.UnitTests
             var king = Candidate("King", 50, 300);
             var active = new[] { king, Candidate("Challenger", 50, 400) };
 
-            Assert.That(RealmCrownPolicy.KingAfterAssignment(king, eRealm.Albion, active)?.Name, Is.EqualTo("Challenger"));
+            Assert.That(RealmCrownPolicy.KingAfterAssignment(eRealm.Albion, active)?.Name, Is.EqualTo("Challenger"));
         }
 
         [Test]

@@ -6,7 +6,9 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-06: the realm crowns are presentation-only titles. Players and gamebots share one
-    /// ranking: level, then realm points, then name. The realm separates the two offices.
+    /// ranking: level, then realm points, then name. The realm separates the two offices. Presence is
+    /// decided by the caller: a player whose client session is Playing or Linkdead, and a bot still
+    /// registered in AutonomousBotRegistry. The in-world object state is never part of these rules.
     /// </summary>
     public static class RealmCrownPolicy
     {
@@ -50,6 +52,7 @@ namespace DOL.GS
         /// <summary>A vacant High King throne is taken by the first normal player who enters; an occupied one is not challenged.</summary>
         public static Candidate? HighKingOnLogin(Candidate? current, Candidate? entrant) => current ?? entrant;
 
+        /// <summary>The online list contains every player whose session is still present, including one loading a region.</summary>
         public static Candidate? HighKingOnLogout(Candidate? current, Candidate? leaving, IEnumerable<Candidate> online)
         {
             if (!current.HasValue)
@@ -59,13 +62,13 @@ namespace DOL.GS
             return BestForRealm(online, current.Value.Realm);
         }
 
-        /// <summary>Before the login ramp the King is vacant; afterwards the best active autonomous bot takes it.</summary>
+        /// <summary>Before the login ramp the King is vacant; afterwards the current King stays, or the best registered bot takes it.</summary>
         public static Candidate? KingAfterRamp(Candidate? current, eRealm realm, IEnumerable<Candidate> active,
             bool rampFinished) =>
             rampFinished ? current ?? BestForRealm(active, realm) : null;
 
-        /// <summary>The King is re-ranked when its objective, assignment or phase changes; the best active bot wins.</summary>
-        public static Candidate? KingAfterAssignment(Candidate? current, eRealm realm, IEnumerable<Candidate> active) =>
+        /// <summary>The King is re-ranked when its objective, assignment or phase changes; the best registered bot wins.</summary>
+        public static Candidate? KingAfterAssignment(eRealm realm, IEnumerable<Candidate> active) =>
             BestForRealm(active, realm);
 
         public static Candidate? KingAfterRemoval(Candidate? current, Candidate? leaving, eRealm realm,
