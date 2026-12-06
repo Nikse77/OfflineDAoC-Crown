@@ -47,9 +47,11 @@ public partial class MainWindow
         CommitOnLeave(ClientVisibilityDistance, 6000, 12000, async () => await SaveClientVisibilityDistanceAsync());
         CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
         CommitRegenOnLeave(EnduranceRegenModifier, "endurance_regen_amount_modifier");
+        CommitBotRr3RpRateOnLeave(BotRr3RpRate);
     }
 
     private double _appliedManaRegen = 1, _appliedEnduranceRegen = 1;
+    private double _appliedBotRr3RpRate = 0.25;
 
     private static double ParseModifier(string text, double fallback)
     {
@@ -147,6 +149,7 @@ public partial class MainWindow
             bool editable = snapshot.ServerState == "Stopped" && !_savingOptions;
             PlayerXpRate.IsEnabled = editable;
             BotXpRate.IsEnabled = editable;
+            BotRr3RpRate.IsEnabled = editable;
             _appliedLoginMinimum = Math.Clamp(snapshot.LoginMinimumLevel, 1, 50);
             _appliedLoginMaximum = Math.Clamp(snapshot.LoginMaximumLevel, 0, 50);
             _appliedStartupRamp = Math.Clamp(snapshot.StartupRampMinutes, 0, 60);
@@ -182,6 +185,8 @@ public partial class MainWindow
             EnduranceRegenModifier.Text = _appliedEnduranceRegen.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             ManaRegenModifier.IsEnabled = editable;
             EnduranceRegenModifier.IsEnabled = editable;
+            _appliedBotRr3RpRate = Math.Clamp(snapshot.BotRr3RpRate, 0, 1);
+            BotRr3RpRate.Text = _appliedBotRr3RpRate.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
             if (_savingOptions)
             {
                 OptionsStatus.Foreground = Res("Ok");
@@ -236,6 +241,62 @@ public partial class MainWindow
         {
             MessageBox.Show(this, exception.Message, "Unable to save XP rate", MessageBoxButton.OK, MessageBoxImage.Error);
         }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private static double ParseBotRr3RpRate(string text, double fallback)
+    {
+        string normalized = text.Trim().Replace(',', '.');
+        if (!double.TryParse(normalized, System.Globalization.NumberStyles.Float,
+                System.Globalization.CultureInfo.InvariantCulture, out double parsed) || !double.IsFinite(parsed))
+            return fallback;
+        return Math.Clamp(parsed, 0, 1);
+    }
+
+    /// <summary>A decimal box (0 to 1) for the bot realm point rate; saves when it is left or Enter is pressed.</summary>
+    private void CommitBotRr3RpRateOnLeave(TextBox box)
+    {
+        async Task Commit()
+        {
+            if (_loadingOptions || _savingOptions) return;
+            double value = ParseBotRr3RpRate(box.Text, _appliedBotRr3RpRate);
+            box.Text = value.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
+            if (Math.Abs(value - _appliedBotRr3RpRate) < 0.0005) return;
+            await SaveBotRr3RpRateAsync(box, value);
+        }
+
+        box.LostFocus += async (_, _) => await Commit();
+        box.KeyDown += async (_, e) =>
+        {
+            if (e.Key != Key.Enter) return;
+            e.Handled = true;
+            await Commit();
+        };
+    }
+
+    private async Task SaveBotRr3RpRateAsync(TextBox box, double value)
+    {
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the autonomous bot realm point rate.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        box.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = $"APPLYING AUTONOMOUS BOT RP ×{value:0.###}…";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistBotRr3RpRate(value));
+            OptionsStatus.Text = $"APPLIED AUTONOMOUS BOT RP ×{value:0.###}. It will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the realm point rate"); }
         finally
         {
             _savingOptions = false;

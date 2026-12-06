@@ -87,4 +87,14 @@ internal static class Sql
             ? parsed
             : fallback;
     }
+
+    /// <summary>A non-negative multiplier where 0 is a real value (the bot realm point rate can switch the gain off).</summary>
+    public static double ReadServerRateAllowZero(SQLiteConnection connection, string key, double fallback)
+    {
+        string? value = ReadServerText(connection, key);
+        return value != null && double.TryParse(value, System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out double parsed) && double.IsFinite(parsed) && parsed >= 0
+            ? parsed
+            : fallback;
+    }
 }

@@ -61,6 +61,28 @@ internal sealed class ServerSettings
         transaction.Commit();
     }
 
+    /// <summary>Server property rates/bot_rr3_rp_rate (default 0.25): realm points for autonomous gamebots from 3L0 upward.</summary>
+    public void PersistBotRr3RpRate(double rate)
+    {
+        if (!double.IsFinite(rate) || rate is < 0 or > 1)
+            throw new InvalidOperationException("The autonomous bot realm point rate must be 0 to 1.");
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('rates', 'bot_rr3_rp_rate', @description, '0.25', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description",
+            "Realm point rate for autonomous gamebots from realm rank 3L0 upward (0 = none, 0.25 = one quarter, 1 = normal), set in the dashboard. Players, companions and bots below 3L0 are unaffected.");
+        command.Parameters.AddWithValue("@value", rate.ToString("0.###", CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
     public void PersistLoginRange(int minimum, int maximum)
     {
         if (minimum < 1 || minimum > 50 || maximum < 0 || maximum > 50 || maximum != 0 && maximum < minimum)

@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Autonomous bot realm point rate in the dashboards** (owner 2026-12-06)
+- The Options tab of the desktop dashboard shows AUTONOMOUS BOT RP (3L0+) (server property `rates/bot_rr3_rp_rate`, default 0.25, range 0 to 1). It is saved with the server stopped and used at the next start.
+- The web dashboard's Options page shows the same value, and the options API accepts it when saving. Players, companions and bots below 3L0 are unaffected.
+
 **Realm ruler zones and clickable population bands** (owner 2026-12-06)
 - The REALM RULERS box on both dashboards shows the zone where each High King and King is.
 - In ACTIVE POPULATION, clicking a band row filters the roster to that band and the selected realm; the TOTAL row clears the band filter. The summary counts stay for the whole realm.

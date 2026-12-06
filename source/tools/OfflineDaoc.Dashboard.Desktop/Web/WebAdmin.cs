@@ -104,6 +104,8 @@ internal static class WebAdmin
         if (o.ClientVisibilityDistance is < 6000 or > 12000) return "The client visibility distance must be 6000 to 12000.";
         if (!(o.ManaRegenModifier is >= 0.1 and <= 50)) return "The mana regeneration multiplier must be 0.1 to 50.";
         if (!(o.EnduranceRegenModifier is >= 0.1 and <= 50)) return "The endurance regeneration multiplier must be 0.1 to 50.";
+        if (o.BotRr3RpRate is double botRr3RpRate && !(botRr3RpRate is >= 0 and <= 1))
+            return "The autonomous bot realm point rate must be 0 to 1.";
         return null;
     }
 }

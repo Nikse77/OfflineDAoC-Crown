@@ -250,7 +250,7 @@ paths:
   /options:
     get:
       tags: [Settings]
-      summary: Options (XP, GM, announcements, login range, ramp, client visibility, regeneration, auto face)
+      summary: Options (XP, bot RP, GM, announcements, login range, ramp, client visibility, regeneration, auto face)
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/Options" } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
@@ -902,6 +902,7 @@ components:
       properties:
         playerXpRate: { type: number }
         botXpRate: { type: number }
+        botRr3RpRate: { type: number, minimum: 0, maximum: 1, description: "Autonomous gamebot realm point rate from 3L0 upward. Optional when saving; omitted leaves the saved value unchanged." }
         makeMeGm: { type: boolean }
         rvrAnnouncements: { type: boolean }
         pveAnnouncements: { type: boolean }

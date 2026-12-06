@@ -349,6 +349,8 @@ internal sealed class WebActions
             {
                 _settings.PersistXpRate("xp_rate", o.PlayerXpRate);
                 _settings.PersistXpRate("bot_xp_rate", o.BotXpRate);
+                if (o.BotRr3RpRate is double botRr3RpRate)
+                    _settings.PersistBotRr3RpRate(botRr3RpRate);
                 _settings.PersistGm(o.MakeMeGm);
                 _settings.PersistAnnouncements(o.RvrAnnouncements, o.PveAnnouncements);
                 _settings.PersistAutoFace(o.AutoFace);

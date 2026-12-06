@@ -52,6 +52,7 @@ internal sealed class SnapshotReader
         Dictionary<long, ParkingStateRow> parking = ReadParking(connection);
         double playerXpRate = Sql.ReadServerRate(connection, "xp_rate", 1);
         double botXpRate = Sql.ReadServerRate(connection, "bot_xp_rate", 1);
+        double botRr3RpRate = Math.Clamp(Sql.ReadServerRateAllowZero(connection, "bot_rr3_rp_rate", 0.25), 0, 1);
         int loginMinimumLevel = (int)Sql.ReadServerRate(connection, "login_minimum_level", 1);
         int loginMaximumLevel = (int)Sql.ReadServerRate(connection, "login_maximum_level", 0);
         int startupRampMinutes = Sql.ReadServerInteger(connection, "startup_ramp_minutes", 15);
@@ -194,7 +195,7 @@ internal sealed class SnapshotReader
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
             Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots, clientVisibilityDistance,
-            Sql.ReadServerBoolean(connection, "yule_helmets", false), rulers);
+            Sql.ReadServerBoolean(connection, "yule_helmets", false), rulers, botRr3RpRate);
     }
 
     /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>

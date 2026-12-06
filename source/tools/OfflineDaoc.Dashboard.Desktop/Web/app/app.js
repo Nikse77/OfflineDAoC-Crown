@@ -490,7 +490,8 @@ async function renderOptions() {
   const o = await call('/options');
   const yes = v => v ? 'On' : 'Off';
   const rows = [
-    ['Your player XP', `${o.playerXpRate}×`], ['Autonomous bot XP', `${o.botXpRate}×`], ['Make me a GM', yes(o.makeMeGm)],
+    ['Your player XP', `${o.playerXpRate}×`], ['Autonomous bot XP', `${o.botXpRate}×`],
+    ['Autonomous bot RP (RR3L0+)', `${o.botRr3RpRate ?? 0.25}×`], ['Make me a GM', yes(o.makeMeGm)],
     ['RvR and battleground announcements', yes(o.rvrAnnouncements)], ['PvE announcements', yes(o.pveAnnouncements)],
     ['Bot login level range', `${o.loginMinimumLevel} to ${o.loginMaximumLevel === 0 ? 'no upper limit' : o.loginMaximumLevel}`],
     ['Bot startup ramp', `${o.startupRampMinutes} min`], ['Autonomous bots', o.populationEnabled ? 'Enabled' : 'Disabled'],

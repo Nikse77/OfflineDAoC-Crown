@@ -783,6 +783,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
                 <RowDefinition Height="46" />
+                <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
@@ -797,96 +798,100 @@
               <TextBlock Grid.Row="2" Grid.Column="0" Text="AUTONOMOUS BOT XP" Style="{StaticResource OptionName}" />
               <ComboBox Grid.Row="2" Grid.Column="1" x:Name="BotXpRate" Width="110" HorizontalAlignment="Left" VerticalAlignment="Center" />
               <TextBlock Grid.Row="2" Grid.Column="2" Text="Applies to persistent player bots only; companion helpers remain XP-neutral." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="3" Grid.Column="0" Text="AUTONOMOUS BOT RP (RR3L0+)" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="BotRr3RpRate" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+                       VerticalAlignment="Center" TextAlignment="Center" Text="0.25" />
+              <TextBlock Grid.Row="3" Grid.Column="2" Text="Multiplier on realm points earned by autonomous gamebots from 3L0 upward (0 = none, 0.25 = one quarter, 1 = normal; decimals allowed). Players, companions and bots below 3L0 are unaffected." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="3" Grid.Column="0" Grid.ColumnSpan="2" x:Name="MakeMeGm" Content="Make Me a GM" FontWeight="SemiBold"
+              <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="MakeMeGm" Content="Make Me a GM" FontWeight="SemiBold"
                         VerticalAlignment="Center" />
-              <TextBlock Grid.Row="3" Grid.Column="2" Text="Applies to your account at the next server startup. (Mobs will not attack you with /gmstealth on.)" Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="4" Grid.Column="2" Text="Applies to your account at the next server startup. (Mobs will not attack you with /gmstealth on.)" Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="4" Grid.Column="0" Grid.ColumnSpan="2" x:Name="RvrAnnouncements" Content="RvR and battleground announcements"
+              <CheckBox Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="RvrAnnouncements" Content="RvR and battleground announcements"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
-              <TextBlock Grid.Row="4" Grid.Column="2" Text="Screen and chat announcements to every realm when frontier or battleground keeps and relics fall, or sieges start." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="5" Grid.Column="2" Text="Screen and chat announcements to every realm when frontier or battleground keeps and relics fall, or sieges start." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="5" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PveAnnouncements" Content="PvE realm event announcements"
+              <CheckBox Grid.Row="6" Grid.Column="0" Grid.ColumnSpan="2" x:Name="PveAnnouncements" Content="PvE realm event announcements"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
-              <TextBlock Grid.Row="5" Grid.Column="2" Text="Screen announcements when realm raids form, and to every realm when a final boss (epic dungeons, Summoner's Hall, Darkness Falls) is defeated." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="6" Grid.Column="2" Text="Screen announcements when realm raids form, and to every realm when a final boss (epic dungeons, Summoner's Hall, Darkness Falls) is defeated." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="6" Grid.Column="0" Text="BOT LOGIN FROM LEVEL" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="6" Grid.Column="1" x:Name="LoginMinimumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="7" Grid.Column="0" Text="BOT LOGIN FROM LEVEL" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="7" Grid.Column="1" x:Name="LoginMinimumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
-              <TextBlock Grid.Row="6" Grid.Column="2" Text="Only autonomous bots at or above this level enter the world at login. 1 admits everybody; 50 keeps the others parked." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="7" Grid.Column="2" Text="Only autonomous bots at or above this level enter the world at login. 1 admits everybody; 50 keeps the others parked." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="7" Grid.Column="0" Text="BOT LOGIN UP TO LEVEL" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="7" Grid.Column="1" x:Name="LoginMaximumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="8" Grid.Column="0" Text="BOT LOGIN UP TO LEVEL" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="8" Grid.Column="1" x:Name="LoginMaximumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="0" />
-              <TextBlock Grid.Row="7" Grid.Column="2" Text="0 means no upper limit. Bots already online are not logged out by this setting." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="8" Grid.Column="2" Text="0 means no upper limit. Bots already online are not logged out by this setting." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="8" Grid.Column="0" Text="BOT STARTUP RAMP (MIN)" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="8" Grid.Column="1" x:Name="StartupRampMinutes" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="9" Grid.Column="0" Text="BOT STARTUP RAMP (MIN)" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="9" Grid.Column="1" x:Name="StartupRampMinutes" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="15" />
-              <TextBlock Grid.Row="8" Grid.Column="2" Text="Minutes the autonomous bots take to enter the world after a startup: 15 is for 2,000 bots or more, fewer bots (a login level range) enter in less, four minutes at least. 0 means all at once." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="9" Grid.Column="2" Text="Minutes the autonomous bots take to enter the world after a startup: 15 is for 2,000 bots or more, fewer bots (a login level range) enter in less, four minutes at least. 0 means all at once." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="9" Grid.Column="0" Text="AUTONOMOUS BOTS" Style="{StaticResource OptionName}" />
-              <TextBlock Grid.Row="9" Grid.Column="1" x:Name="PopulationState" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" />
-              <TextBlock Grid.Row="9" Grid.Column="2" Text="Master switch (server property population_enabled): shown here, not changed." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="10" Grid.Column="0" Text="AUTONOMOUS BOTS" Style="{StaticResource OptionName}" />
+              <TextBlock Grid.Row="10" Grid.Column="1" x:Name="PopulationState" Text="-" FontWeight="SemiBold" VerticalAlignment="Center" />
+              <TextBlock Grid.Row="10" Grid.Column="2" Text="Master switch (server property population_enabled): shown here, not changed." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="10" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AutoFace" Content="Auto face (spells and arrows)"
+              <CheckBox Grid.Row="11" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AutoFace" Content="Auto face (spells and arrows)"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="10" Grid.Column="2" Text="Your spells and arrows turn your character to the target first when it is not in front, as /face does. Players only. Also /autoface on and /autoface off in game." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="11" Grid.Column="2" Text="Your spells and arrows turn your character to the target first when it is not in front, as /face does. Players only. Also /autoface on and /autoface off in game." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="11" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FairplayMode" Content="Fairplay Mode"
+              <CheckBox Grid.Row="12" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FairplayMode" Content="Fairplay Mode"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
-              <TextBlock Grid.Row="11" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="12" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="12" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="12" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="13" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="13" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
-              <TextBlock Grid.Row="12" Grid.Column="2" Text="Multiplier on mana regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="13" Grid.Column="2" Text="Multiplier on mana regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="13" Grid.Column="0" Text="ENDURANCE REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="13" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="14" Grid.Column="0" Text="ENDURANCE REGEN ×" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="14" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
-              <TextBlock Grid.Row="13" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="14" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="14" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebServiceEnabled" Content="Web dashboard (port 10350)"
+              <CheckBox Grid.Row="15" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebServiceEnabled" Content="Web dashboard (port 10350)"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="14" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
+              <TextBlock Grid.Row="15" Grid.Column="2" x:Name="WebStatus" Style="{StaticResource OptionHelp}"
                          Text="Off. Turn it on to open the dashboard in a browser on the local network (read only)." />
 
-              <CheckBox Grid.Row="15" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebActionsEnabled" Content="Web actions"
+              <CheckBox Grid.Row="16" Grid.Column="0" Grid.ColumnSpan="2" x:Name="WebActionsEnabled" Content="Web actions"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="15" Grid.Column="2" x:Name="WebActionsStatus" Style="{StaticResource OptionHelp}"
+              <TextBlock Grid.Row="16" Grid.Column="2" x:Name="WebActionsStatus" Style="{StaticResource OptionHelp}"
                          Text="Off. Turn it on to let the web dashboard start and stop the server, make and delete bots, and so on (it needs the key below)." />
 
-              <TextBlock Grid.Row="16" Grid.Column="0" Text="WEB ACTIONS KEY" Style="{StaticResource OptionName}" />
-              <StackPanel Grid.Row="16" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Grid.Row="17" Grid.Column="0" Text="WEB ACTIONS KEY" Style="{StaticResource OptionName}" />
+              <StackPanel Grid.Row="17" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" VerticalAlignment="Center">
                 <TextBox x:Name="WebActionsKey" Style="{StaticResource SearchBox}" Width="360" IsReadOnly="True" Text="" />
                 <Button x:Name="WebKeyCopy" Content="COPY" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="80" />
                 <Button x:Name="WebKeyRegenerate" Content="REGENERATE" Style="{StaticResource FlatButton}" Margin="8,0,0,0" MinWidth="110" />
               </StackPanel>
 
-              <TextBlock Grid.Row="17" Grid.Column="0" Text="GM ACCOUNT (CLIENT)" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="17" Grid.Column="1" x:Name="GmAccountBox" Style="{StaticResource SearchBox}" Width="130"
+              <TextBlock Grid.Row="18" Grid.Column="0" Text="GM ACCOUNT (CLIENT)" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="18" Grid.Column="1" x:Name="GmAccountBox" Style="{StaticResource SearchBox}" Width="130"
                        HorizontalAlignment="Left" MaxLength="20" />
-              <TextBlock Grid.Row="17" Grid.Column="2" Text="The account the client window may turn into a GM. Empty means this server's own account. The account must be offline when the client enters." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="18" Grid.Column="2" Text="The account the client window may turn into a GM. Empty means this server's own account. The account must be offline when the client enters." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="18" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AlliedBotsOnMap" Content="Allied bots on the map"
+              <CheckBox Grid.Row="19" Grid.Column="0" Grid.ColumnSpan="2" x:Name="AlliedBotsOnMap" Content="Allied bots on the map"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
-              <TextBlock Grid.Row="18" Grid.Column="2" Text="Show allied autonomous bots on the minimap and realm map, beyond you and your group." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="19" Grid.Column="2" Text="Show allied autonomous bots on the minimap and realm map, beyond you and your group." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="19" Grid.Column="0" Grid.ColumnSpan="2" x:Name="EnemyBotsOnMap" Content="Enemy bots on the map"
+              <CheckBox Grid.Row="20" Grid.Column="0" Grid.ColumnSpan="2" x:Name="EnemyBotsOnMap" Content="Enemy bots on the map"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="19" Grid.Column="2" Text="Show enemy autonomous bots in the same zone or interior region. The patched client colours them by realm." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="20" Grid.Column="2" Text="Show enemy autonomous bots in the same zone or interior region. The patched client colours them by realm." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="20" Grid.Column="0" Text="CLIENT VISIBILITY" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="20" Grid.Column="1" x:Name="ClientVisibilityDistance" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBlock Grid.Row="21" Grid.Column="0" Text="CLIENT VISIBILITY" Style="{StaticResource OptionName}" />
+              <TextBox Grid.Row="21" Grid.Column="1" x:Name="ClientVisibilityDistance" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="6000" />
-              <TextBlock Grid.Row="20" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="21" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="21" Grid.Column="0" Grid.ColumnSpan="2" x:Name="YuleHelmets" Content="Yule helmets for bots, NPCs and companions"
+              <CheckBox Grid.Row="22" Grid.Column="0" Grid.ColumnSpan="2" x:Name="YuleHelmets" Content="Yule helmets for bots, NPCs and companions"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="21" Grid.Column="2" Text="Every bot, NPC and companion shows its realm's Yule hat instead of the worn helmet. With this off, companion cloth casters wear their realm's wizard hat and companion healers keep the cloak hood up." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="22" Grid.Column="2" Text="Every bot, NPC and companion shows its realm's Yule hat instead of the worn helmet. With this off, companion cloth casters wear their realm's wizard hat and companion healers keep the cloak hood up." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="22" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <TextBlock Grid.Row="23" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

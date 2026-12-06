@@ -73,7 +73,7 @@ namespace DOL.UnitTests
         public void AnEventActionAsksForTheTextTheDashboardAsksAQuestionFor(string action, string kind, string expected) =>
             Assert.That(WebAdmin.EventConfirmation(action, kind), Is.EqualTo(expected));
 
-        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false, 12000);
+        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false, 12000, false, 0.25);
 
         [Test] public void TheDashboardsOwnOptionsAreAccepted() => Assert.That(WebAdmin.ValidateOptions(Valid()), Is.Null);
 
@@ -94,6 +94,12 @@ namespace DOL.UnitTests
             Assert.That(WebAdmin.ValidateOptions(Valid() with { ManaRegenModifier = 0.05 }), Is.Not.Null);
             Assert.That(WebAdmin.ValidateOptions(Valid() with { EnduranceRegenModifier = 51 }), Is.Not.Null);
             Assert.That(WebAdmin.ValidateOptions(Valid() with { ManaRegenModifier = double.NaN }), Is.Not.Null);
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = 0 }), Is.Null);
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = 1 }), Is.Null);
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = null }), Is.Null, "omitted means unchanged");
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = -0.1 }), Is.Not.Null);
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = 1.1 }), Is.Not.Null);
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = double.NaN }), Is.Not.Null);
         }
 
         private static PopulationSettingsDto ValidPopulation() => new(true, 40, 80, 302, 50_000, 30, 8, 5);

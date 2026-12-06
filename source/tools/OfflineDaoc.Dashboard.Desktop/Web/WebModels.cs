@@ -92,7 +92,7 @@ internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool Ma
     int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,
     double ManaRegenModifier, double EnduranceRegenModifier, bool FairplayMode = false,
     bool SendAlliedBots = true, bool SendEnemyBots = false, int? ClientVisibilityDistance = null,
-    bool YuleHelmets = false);
+    bool YuleHelmets = false, double? BotRr3RpRate = null);
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 
