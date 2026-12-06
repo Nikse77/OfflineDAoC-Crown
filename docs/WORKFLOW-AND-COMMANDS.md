@@ -592,6 +592,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `AUTONOMOUS_GROUP_TASK_ENDED` | a group ended: read its `reason`. An RvR group whose task time is up ends with "Task ended at the border keep": after `AUTONOMOUS_GROUP_DISBAND_STARTED` the leader takes the party to the nearest border keep and it dissolves there (a committed siege delays the end). "Shared group task expired" is the PvE ending |
 | `AUTONOMOUS_GROUP_RVR_EVENT_OVER` | an RvR group left a finished siege and went back to patrol |
 | `RVR_KEEP_ROUTE_FAILED`, `RVR_KEEP_UNREACHABLE` | no route to a keep; the force gives it up for 20 minutes |
+| `RVR_STRANDED_RELEASED`, `RVR_OFF_MESH_RETURNED` | a stranded bot (three failed keep routes from one spot, or no mesh within 768 units) released as a casualty, without dying; `wasLeader=` / `successor=` say whether the leadership passed on |
 | `RVR_KEEP_TRAVEL_STALL`, `RVR_RALLY_DELAY` | a bot stuck on its way, a rally member with no progress for 8 minutes |
 | `AUTONOMOUS_RVR_LOGIN_AT_KEEP` | a level-50 bot logged in at its frontier keep (`source=` says which point was used) |
 | `RVR_MENU_DRAW` | what the leader's random menu gave a party, written when it changes: `granted=` is the entry that produced the plan (defense / assault / relic / open assault / patrol), `refusedBefore=` the entries tried first that had nothing to offer (e.g. `assault` with `events=0`); `locked=True` is the patrol (20 to 45 minutes; a party with no patrol zone is never locked) |

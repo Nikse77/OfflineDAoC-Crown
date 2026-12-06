@@ -669,11 +669,12 @@ public static class AutonomousStuckWatchdog
         ushort oldRegion = bot.CurrentRegionID;
         // Owner 2026-11-20: a member of a party is taken to the keep as a casualty that released is: it waits there for its leader
         // and does not walk back to the rendezvous (the regroup moves to the keep when the leader is the one that waits).
-        if (bot.ReturnToFrontierKeepAsReleased())
+        // Owner 2026-12-06: as a death and a release in full - a leader hands the role on first (GameBot.RecoverStrandedAsRelease).
+        if (bot.RecoverStrandedAsRelease(out bool wasLeader, out GameBot successor))
         {
             Log.Warn($"RVR_OFF_MESH_RETURNED bot=\"{bot.Name}\" id={bot.DatabaseID} from={oldRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
-                     $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} place=\"the border keep, as a release\" reason=\"{reason}\" " +
-                     $"activity=\"{bot.PersistentRecord?.Activity}\"");
+                     $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} place=\"its release point, as a release\" reason=\"{reason}\" " +
+                     $"wasLeader={wasLeader} successor=\"{successor?.Name ?? "none"}\" activity=\"{bot.PersistentRecord?.Activity}\"");
             MarkProgress(bot, eAutonomousProgressKind.Recovery);
             return true;
         }

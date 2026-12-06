@@ -4276,6 +4276,38 @@ public static partial class AutonomousBotGroupCoordinator
             .First();
     }
 
+    /// <summary>True when the bot leads the RvR session of its party.</summary>
+    public static bool IsRvrSessionLeader(GameBot bot)
+    {
+        if (bot?.Group == null)
+            return false;
+        lock (Sync)
+            return TryGetSession(bot.Group, out Session session) &&
+                   session.ObjectiveKind == eAutonomousObjectiveKind.RvR && session.Leader == bot;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-06: a stranded RvR leader is released as a fallen one (GameBot.RecoverStrandedAsRelease), so the
+    /// succession of a death runs before it is moved: the same picker (ChooseRvrSuccessor reads the stranded spot the bot
+    /// recorded as its death point) and the same promotion. The bot is still alive, which is why the election of
+    /// ChooseLeader would never start by itself. Null, and the bot keeps the role, when nobody qualifies.
+    /// </summary>
+    public static GameBot SucceedStrandedLeader(GameBot stranded)
+    {
+        if (stranded?.Group == null)
+            return null;
+        lock (Sync)
+        {
+            if (!TryGetSession(stranded.Group, out Session session) ||
+                session.ObjectiveKind != eAutonomousObjectiveKind.RvR || session.Leader != stranded)
+                return null;
+            GameBot successor = ChooseRvrSuccessor(session, BotMembers(session.Group));
+            if (successor != null)
+                PromoteRvrLeader(session, successor);
+            return successor;
+        }
+    }
+
     /// <summary>
     /// Owner 2026-11-03: the successor of a fallen RvR leader takes the role for good, with the orders of the lost leader: the
     /// session names it, and the group (which the controller reads through Group.LivingLeader) names it too. It stays leader

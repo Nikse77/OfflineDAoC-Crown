@@ -21,6 +21,9 @@ public sealed partial class AutonomousWorldBotController
     // Owner 2026-11-28: after the battleground's local gate/lord steps take over the last stretch,
     // the frontier keep route must not replan and pull the bot back to a different gate.
     private bool _keepTravelHandedOver;
+    // Owner 2026-12-06: consecutive failed plans from one spot (AutonomousStrandedRecovery).
+    private Vector3? _keepStrandedSpot;
+    private int _keepStrandedFailures;
 
     private void HandOverKeepTravel() => _keepTravelHandedOver = true;
     private void ResumeKeepTravel() => _keepTravelHandedOver = false;
@@ -89,6 +92,7 @@ public sealed partial class AutonomousWorldBotController
                     _keepTravelPoints = steps; _keepTravelIndex = 0;
                     _rvrApproachDestination = endpoint;
                     _keepPlanning = null; _keepTravelFailures = 0;
+                    _keepStrandedSpot = null; _keepStrandedFailures = 0;
                 }
             }
             catch (RvrPlanningNavigation.Yield)
@@ -111,11 +115,22 @@ public sealed partial class AutonomousWorldBotController
             {
                 int queries = _keepPlanning.Queries;
                 _keepPlanning = null;
+                // Owner 2026-12-06: Maela (leader of hibernia-06f74b-293) retried rvr-roam-103 from the same spot west of Dun nGed
+                // for good, two queries each time, and nothing below ever moved her. The third failed plan in a row from one spot
+                // releases the bot as a casualty (a leader hands the role on first); it is not killed.
+                _keepStrandedFailures = AutonomousStrandedRecovery.CountFailure(_keepStrandedSpot, current, _keepStrandedFailures);
+                _keepStrandedSpot = current;
+                if (AutonomousStrandedRecovery.MustRelease(_keepStrandedFailures) &&
+                    TryReleaseStrandedKeepTraveller(bot, destination, current, failure))
+                    return true;
                 // Owner 2026-11-20: standing a little above the mesh (a steep slope, 60-130 units off the floor) no route can
                 // start, and the retries below repeated for minutes from the same spot (Eirikarrik, Sigearulf: one query each).
                 // Step onto the nearest real floor, as the route recovery does (AUTONOMOUS_FLOOR_STEP), and plan again at once.
-                if (AutonomousNavigationSurface.TryNearestWalkableFloor(PathfindingProvider.Instance, bot.CurrentZone, current, 300,
-                        out Vector3 floorStep) &&
+                // Owner 2026-12-06: nothing within 300, then within 768 (the radius the stuck watchdog calls the void).
+                if ((AutonomousNavigationSurface.TryNearestWalkableFloor(PathfindingProvider.Instance, bot.CurrentZone, current,
+                         AutonomousStrandedRecovery.NearFloorRadius, out Vector3 floorStep) ||
+                     AutonomousNavigationSurface.TryNearestWalkableFloor(PathfindingProvider.Instance, bot.CurrentZone, current,
+                         AutonomousStrandedRecovery.WideFloorRadius, out floorStep)) &&
                     bot.MoveInRegion(bot.CurrentRegionID, (int)floorStep.X, (int)floorStep.Y, (int)floorStep.Z, bot.Heading, true))
                 {
                     Log.Info($"AUTONOMOUS_FLOOR_STEP bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
@@ -182,6 +197,28 @@ public sealed partial class AutonomousWorldBotController
         SetRvrStatus(bot, "Traveling to keep", destination.MonsterName,
             $"Following validated road segment {_keepTravelIndex+1}/{_keepTravelPoints.Length}" +
             (leg == next ? string.Empty : " in a shorter leg"));
+        return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-06: the keep traveller that failed to plan from the same spot <see cref="AutonomousStrandedRecovery.FailuresBeforeRelease"/>
+    /// times in a row is released as a casualty (GameBot.RecoverStrandedAsRelease: succession first, release point, waiting
+    /// state; no death). False when it could not be moved: the ordinary back-off retry goes on.
+    /// </summary>
+    private bool TryReleaseStrandedKeepTraveller(GameBot bot, CampDestination destination, Vector3 current, string failure)
+    {
+        ushort region = bot.CurrentRegionID;
+        int failures = _keepStrandedFailures;
+        if (!bot.RecoverStrandedAsRelease(out bool wasLeader, out GameBot successor))
+            return false;
+        Log.Warn($"RVR_STRANDED_RELEASED bot=\"{bot.Name}\" id={bot.DatabaseID} realm={GlobalConstants.RealmToName(bot.Realm)} " +
+                 $"target=\"{destination.Id}\" from={region}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
+                 $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} failures={failures} reason=\"{failure}\" " +
+                 $"wasLeader={wasLeader} successor=\"{successor?.Name ?? "none"}\"");
+        _keepStrandedSpot = null; _keepStrandedFailures = 0;
+        _keepTravelKey = null; _keepTravelPoints = null; _keepPlanning = null;
+        _keepTravelIndex = 0; _keepTravelRetry = 0; _keepTravelFailures = 0;
+        _keepHop = null; _rvrApproachDestination = null; _rvrTravelWaypoint = null; _patrolDestination = null;
         return true;
     }
 

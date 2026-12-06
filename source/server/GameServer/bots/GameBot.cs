@@ -1331,12 +1331,17 @@ namespace DOL.GS
             _deathRecoveryTimer?.Start(1);
         }
 
-        private void ReleaseToNearestBindAndReturn(bool returnToParty = true, bool atOnce = false)
+        /// <param name="stranded">Owner 2026-12-06: a living bot taken away from a spot it cannot plan any route from
+        /// (<see cref="RecoverStrandedAsRelease"/>). It goes where its release would take it and waits as a casualty
+        /// would, but it is not revived: its health, mana and endurance stay as they are, and the bind death-loop count is
+        /// not touched.</param>
+        /// <returns>True when the bot was moved to its release point.</returns>
+        private bool ReleaseToNearestBindAndReturn(bool returnToParty = true, bool atOnce = false, bool stranded = false)
         {
             if (IsTemporaryGroupHelper)
             {
                 if (!atOnce && !TemporaryCompanionRecovery.CanReleaseToOwner(this))
-                    return;
+                    return false;
                 // Revived for the move (MoveRevived): a corpse moved to the player was drawn there beside the
                 // living helper (owner 2026-10-27, battleground portal keep). A failed move leaves it dead where it lay.
                 Vector3 destination = TemporaryGroupStableTravel.FormationPoint(Owner, CompanionRaid.IsMember(this) ? Math.Max(0, GroupIndex - 1) : ObjectID % 6);
@@ -1345,7 +1350,7 @@ namespace DOL.GS
                 StopMoving();
                 if (!MoveRevived(Owner.CurrentRegionID, (int)Math.Round(destination.X), (int)Math.Round(destination.Y),
                         (int)Math.Round(destination.Z), Owner.Heading, Math.Max(1, MaxHealth), Math.Max(0, MaxMana), Math.Max(0, MaxEndurance)))
-                    return;
+                    return false;
 
                 IsReturningAfterRelease = false;
                 OwnerReleasedSinceDeath = false;
@@ -1353,7 +1358,7 @@ namespace DOL.GS
                 EnterPlayerLedGroup(Owner);
                 Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
                 Brain?.Start();
-                return;
+                return true;
             }
 
             // Owner 2026-11-01: RvR duty decides the whole release path below - it never sends the bot to its capital.
@@ -1382,7 +1387,8 @@ namespace DOL.GS
                 release = IsAutonomousWorldBot ? SpreadAroundGate(frontierPoint, frontierRegion) : frontierPoint;
             }
             // A fixed frontier keep is not a death loop: the quick-return-to-capital rule cannot move it.
-            if (IsAutonomousWorldBot && release != null && !frontierRelease)
+            // A stranded bot did not die: it is no step of a death loop either.
+            if (IsAutonomousWorldBot && release != null && !frontierRelease && !stranded)
             {
                 long now = GameLoop.GameLoopTime;
                 bool sameBind = _lastBindRelease != null && _lastBindReleaseRegion == releaseRegion &&
@@ -1461,9 +1467,11 @@ namespace DOL.GS
                 }
                 AutonomousGroupFormationFollow.Release(this);
             }
-            if (!MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
-                    Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
-                return;
+            if (stranded
+                    ? !MoveTo(releaseRegion, release.X, release.Y, release.Z, Heading)
+                    : !MoveRevived(releaseRegion, release.X, release.Y, release.Z, Heading,
+                        Math.Max(1, MaxHealth / 3), Math.Max(0, MaxMana / 3), Math.Max(0, MaxEndurance / 3)))
+                return false;
             // Owner 2026-12-04: a battleground party member that was removed from its squad clears the
             // "reset at portal" mark when the existing battleground release puts it at the portal keep.
             if (IsAutonomousWorldBot && AutonomousBattlegroundSquads.MustResetAtPortal(this) &&
@@ -1502,7 +1510,7 @@ namespace DOL.GS
                          $"releasePos={release.X},{release.Y},{release.Z} frontierRelease={frontierRelease} rvrDuty={rvrDuty} " +
                          $"battlegroundCasualty={battlegroundCasualty} inGroup={Group != null} " +
                          $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} followTarget={followTarget} returnToParty={returnToParty} " +
-                         $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling}");
+                         $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling} stranded={stranded}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
@@ -1533,6 +1541,7 @@ namespace DOL.GS
                 PersistentRecord.TravelDestination = CurrentZone?.Description ?? string.Empty;
                 MarkAutonomousStateDirty();
             }
+            return true;
         }
 
         /// <summary>
@@ -1731,40 +1740,34 @@ namespace DOL.GS
             $"how={how} leaderDistance={(leaderDistance.HasValue ? leaderDistance.Value.ToString() : "none")}";
 
         /// <summary>
-        /// Owner 2026-11-20: a member of an RvR party that the watchdog takes back to the keep (it stood where no mesh exists) is in the
-        /// same state as a casualty that released there: it waits for its leader and never walks back to the party's rendezvous, which
-        /// moves to the keep (RVR_REGROUP_AT_BORDER_KEEP) when the leader is the one that waits. It goes to the place a release goes
-        /// to. False (nothing moved) when this is not an RvR party member in a frontier, its party is still meeting up, or it belongs to a
-        /// siege force (which has its own release point).
+        /// Owner 2026-12-06: "lo spostamento va trattato come una morte più release, per fare in modo che scatti l'eventuale cambio
+        /// di leader con successione". A living bot that cannot plan any route from where it stands (a hole in the navmesh: the
+        /// stuck watchdog's void, or keep travel failing from the same spot) is taken away exactly as a casualty would be:
+        /// - the spot counts as its death point, and if it leads its RvR party the succession of a fallen leader runs at once
+        ///   (a living comrade of that region, not waiting at a keep, nearest to the spot); with nobody to succeed it keeps the
+        ///   role and, waiting at its keep, moves the regroup there (RVR_REGROUP_AT_BORDER_KEEP), as a leader that fell last;
+        /// - it goes to its release point (the border keep of that frontier, a siege force's muster...) in the waiting state a
+        ///   release gives it.
+        /// Nothing of a real death happens: it is not killed, nobody is credited, no realm points, no death count, no corpse, and its
+        /// health, mana and endurance stay as they are. Replaces the 2026-11-20 watchdog return, which kept a leader as leader at the
+        /// keep, far from its party, and did nothing for event and siege forces.
         /// </summary>
-        public bool ReturnToFrontierKeepAsReleased()
+        /// <returns>True when the bot was moved; <paramref name="successor"/> is the new leader, or null.</returns>
+        public bool RecoverStrandedAsRelease(out bool wasLeader, out GameBot successor)
         {
-            if (!IsAutonomousWorldBot || IsPlayerLedGroup || !IsAlive || Group == null ||
-                AutonomousBotGroupCoordinator.IsAssembling(this) ||
-                AutonomousRvrEventLayer.IsEventForce(AutonomousBotGroupCoordinator.RvrForceId(this), GameLoop.GameLoopTime) ||
-                !AutonomousFrontierRelease.TryPoint(Realm, CurrentRegionID, out ushort region, out Point3D gate))
+            wasLeader = false;
+            successor = null;
+            if (!IsAutonomousWorldBot || IsTemporaryGroupHelper || IsPlayerLedGroup || !IsAlive)
                 return false;
 
-            Point3D spot = SpreadAroundGate(gate, region);
+            _deathRegionId = CurrentRegionID;
+            _deathLocation = new Point3D(X, Y, Z);
+            wasLeader = AutonomousBotGroupCoordinator.IsRvrSessionLeader(this);
+            if (wasLeader)
+                successor = AutonomousBotGroupCoordinator.SucceedStrandedLeader(this);
             StopMovingOnPath();
             StopMoving();
-            bool moved = region == CurrentRegionID
-                ? MoveInRegion(region, spot.X, spot.Y, spot.Z, Heading, true)
-                : MoveTo(region, spot.X, spot.Y, spot.Z, Heading);
-            if (!moved)
-                return false;
-
-            IsReturningAfterRelease = false;
-            WaitingAtFrontierKeep = true;
-            _waitingAtKeepSinceTick = GameLoop.GameLoopTime;
-            _releaseWalkLogged = false;
-            if (PersistentRecord != null)
-            {
-                PersistentRecord.Activity = "Waiting at the border keep for the leader";
-                PersistentRecord.CurrentGoal = "Waiting at the border keep for the leader to fetch it";
-                MarkAutonomousStateDirty();
-            }
-            return true;
+            return ReleaseToNearestBindAndReturn(returnToParty: true, atOnce: true, stranded: true);
         }
 
         /// <summary>The RVR_RELEASED_MEMBER_PICKED_UP line: who, how long it waited at the keep, what ended the wait and how far its leader was.</summary>
