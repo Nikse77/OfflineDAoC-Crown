@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using DOL.AI.Brain;
 using DOL.Events;
@@ -30,6 +30,10 @@ namespace DOL.GS
 		}
 
 		public override int MeleeAttackRange => 350;
+
+		/// <summary>Conservative body radius for melee reach and companion follow distance; the model is wider than its center.</summary>
+		public override int BodyReach => 200;
+
 		public override bool HasAbility(string keyName)
 		{
 			if (IsAlive && keyName == GS.Abilities.CCImmunity)
@@ -155,12 +159,15 @@ namespace DOL.AI.Brain
                 {
 					GamePlayer Target = Port_Enemys[Util.Random(0, Port_Enemys.Count - 1)];
 					if (Target != null && Target.IsAlive)
-                    {					
-						Target.MoveTo(Body.CurrentRegionID, 451486, 393503, 2754, 2390);
-						if(Target.CharacterClass is not ClassDisciple)
-                        {
-							Target.TakeDamage(Target, eDamageType.Falling, Target.MaxHealth / 5, 0);
-							Target.Out.SendMessage("You take falling damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
+                    {
+						// Hostile encounter displacement, not a party portal: keep helpers and pets at the fight.
+						if (DragonCombatGeometry.ThrowPlayer(Target, Body.CurrentRegionID, 451486, 393503, 2754, 2390))
+						{
+							if(Target.CharacterClass is not ClassDisciple)
+							{
+								Target.TakeDamage(Target, eDamageType.Falling, Target.MaxHealth / 5, 0);
+								Target.Out.SendMessage("You take falling damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
+							}
 						}
                     }
 					CanPort = false;

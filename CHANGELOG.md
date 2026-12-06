@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Legendary Afanc melee reach and lake teleport** (owner 2026-12-06)
+- The Legendary Afanc now has a conservative 200-unit body reach: players and companions can hit it at the edge of the model instead of standing inside it. Bow and spell ranges are unchanged.
+- Its lake teleport is now a hostile encounter displacement, like the dragon throws: companions and pets stay at the fight instead of being moved into the lake and stuck there. The player still takes the falling damage.
+- RvR impact: none; this is a PvE encounter only. Combat against the Afanc, its damage and the falling damage are otherwise unchanged.
+
 **Keep roam points on the floor beyond the gate** (owner 2026-12-06)
 - A keep roam point now comes from the navmesh floor at the established distance beyond the outer gate, even when the keep stands on a hill, and only when that floor reaches the gate. At Dun Bolg the third realm received a point in the air: the groups did not start and their leaders were released one after another.
 - The chosen floor must have a local exit, stay outside the gate, and have a complete default-filter route from a floor 200-400 units outside the gate on the same line. If the gate line has no such floor, the third realm tries eight directions with the same checks; otherwise it gets no plan. The raw gate-height fallback is gone.

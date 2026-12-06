@@ -65,6 +65,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheLegendaryAfancHasA200UnitBodyReach()
+        {
+            var afanc = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(LegendaryAfanc));
+            Assert.That(DragonCombatGeometry.TargetReach(afanc), Is.EqualTo(200));
+            Assert.That(afanc.MeleeAttackRange, Is.EqualTo(350), "its own attack reach is unchanged");
+        }
+
+        [Test]
+        public void AnOrdinaryEpicBossHasNoBodyReach()
+        {
+            var boss = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameEpicBoss));
+            Assert.That(DragonCombatGeometry.TargetReach(boss), Is.Zero);
+        }
+
+        [Test]
         public void OrdinaryNpcsAndPlayersDoNotGainReach()
         {
             Assert.That(DragonCombatGeometry.TargetReach(null), Is.Zero);

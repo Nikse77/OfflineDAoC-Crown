@@ -1024,11 +1024,11 @@ namespace DOL.GS
 
             Vector3 targetPos = new(target.X, target.Y, target.Z);
 
-            // Stop at the dragon's body, not its origin under the model. Ordinary
+            // Stop at a large target's body, not its origin under the model. Ordinary
             // following and all other NPC targets retain their existing distances.
-            int dragonReach = DragonCombatGeometry.TargetReach(target);
-            if (dragonReach > 0 && Owner.IsAttacking && Owner.TargetObject == target)
-                MinFollowDistance = Math.Max(MinFollowDistance, dragonReach);
+            int bodyReach = DragonCombatGeometry.TargetReach(target);
+            if (bodyReach > 0 && Owner.IsAttacking && Owner.TargetObject == target)
+                MinFollowDistance = Math.Max(MinFollowDistance, bodyReach);
 
             // An autonomous party member keeps its formation slot around the leader (AutonomousGroupFormationFollow).
             bool formation = AutonomousGroupFormationFollow.TryGetSlot(Owner, target, out Vector3 formationSlot, out bool leaderWalking);

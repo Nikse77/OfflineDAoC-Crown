@@ -3,15 +3,22 @@ using System.Numerics;
 
 namespace DOL.GS
 {
-    /// <summary>Only the three mainland dragons: model reach and encounter throws.</summary>
+    /// <summary>Model reach and encounter throws for the three mainland dragons and other large epic bodies.</summary>
     public static class DragonCombatGeometry
     {
         private const string ThrowActive = "dragon_throw_active";
         private const string ThrowUntil = "dragon_throw_until";
         public static bool IsDragon(GameObject target) => target is AlbGolestandt or MidGjalpinulva or HibCuuldurach;
+
         // A conservative body radius, not the wingspan. Never extends bow/spell range.
-        public static int TargetReach(GameObject target) => IsDragon(target) &&
-            target is GameNPC npc && (npc.Flags & GameNPC.eFlags.FLYING) == 0 ? 320 : 0;
+        public static int TargetReach(GameObject target)
+        {
+            if (target is not GameNPC npc)
+                return 0;
+            if (IsDragon(npc) && (npc.Flags & GameNPC.eFlags.FLYING) == 0)
+                return 320;
+            return npc is GameEpicBoss epic ? epic.BodyReach : 0;
+        }
 
         public static bool IsDisplacing(GamePlayer player) => player?.TempProperties.GetProperty<bool>(ThrowActive) == true;
         public static bool IsRecoveringFromThrow(GamePlayer player) => player != null &&

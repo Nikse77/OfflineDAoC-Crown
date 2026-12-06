@@ -6,6 +6,10 @@ namespace DOL.GS
     public class GameEpicBoss : GameNPC, IGameEpicNpc
     {
         public override double MaxHealthScalingFactor => 1.5;
+
+        /// <summary>Conservative body radius for melee reach and follower stopping distance; 0 for an ordinary epic boss.</summary>
+        public virtual int BodyReach => 0;
+
         public double DefaultArmorFactorScalingFactor => 1.6;
         public int ArmorFactorScalingFactorPetCap => 24;
         public double ArmorFactorScalingFactor { get; set; }
