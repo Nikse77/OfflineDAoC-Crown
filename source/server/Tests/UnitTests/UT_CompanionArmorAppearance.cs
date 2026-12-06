@@ -21,13 +21,13 @@ namespace DOL.UnitTests
         [TearDown]
         public void TearDown() => _server?.Dispose();
 
-        [TestCase(eObjectType.Plate, 4847, 4848, 4849, 4850, 4851)]
-        [TestCase(eObjectType.Chain, 4852, 4853, 4854, 4855, 4856)]
-        [TestCase(eObjectType.Reinforced, 4852, 4853, 4854, 4855, 4856)]
-        [TestCase(eObjectType.Scale, 4852, 4853, 4854, 4855, 4856)]
+        [TestCase(eObjectType.Plate, 4867, 4868, 4869, 4870, 4871)]
+        [TestCase(eObjectType.Chain, 4872, 4873, 4874, 4875, 4876)]
+        [TestCase(eObjectType.Reinforced, 4887, 4888, 4889, 4890, 4891)]
+        [TestCase(eObjectType.Scale, 4892, 4893, 4894, 4895, 4896)]
         [TestCase(eObjectType.Leather, 4857, 4858, 4859, 4860, 4861)]
-        [TestCase(eObjectType.Studded, 4857, 4858, 4859, 4860, 4861)]
-        [TestCase(eObjectType.Cloth, 4862, 4863, 4864, 4865, 4866)]
+        [TestCase(eObjectType.Studded, 4882, 4883, 4884, 4885, 4886)]
+        [TestCase(eObjectType.Cloth, 4877, 4878, 4879, 4880, 4881)]
         public void EachMaterialTakesItsBountyReskinSet(eObjectType armorType, int torso, int legs, int arms,
             int hands, int feet)
         {
@@ -41,13 +41,13 @@ namespace DOL.UnitTests
             });
         }
 
-        [TestCase(eObjectType.Plate, "Silver Armor")]
-        [TestCase(eObjectType.Chain, "Royal Chain")]
-        [TestCase(eObjectType.Reinforced, "Royal Chain")]
-        [TestCase(eObjectType.Scale, "Royal Chain")]
+        [TestCase(eObjectType.Plate, "Royal Guard Plate")]
+        [TestCase(eObjectType.Chain, "Royal Guard Chain")]
+        [TestCase(eObjectType.Reinforced, "Royal Reinforced Leather")]
+        [TestCase(eObjectType.Scale, "Royal Scale Armor")]
         [TestCase(eObjectType.Leather, "Royal Leather")]
-        [TestCase(eObjectType.Studded, "Royal Leather")]
-        [TestCase(eObjectType.Cloth, "Regal Mage Cloth")]
+        [TestCase(eObjectType.Studded, "Royal Studded Leather")]
+        [TestCase(eObjectType.Cloth, "Royal Guard Cloth")]
         public void TheMappedModelsAreTheBountyReskinLooks(eObjectType armorType, string namePrefix)
         {
             var looks = ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource))

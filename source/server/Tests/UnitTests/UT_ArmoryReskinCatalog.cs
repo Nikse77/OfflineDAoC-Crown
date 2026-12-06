@@ -147,19 +147,30 @@ public class UT_ArmoryReskinCatalog
         Assert.That(ArmoryReskinCatalog.Looks(choices, ArmoryReskinCatalog.Cloak, null, currentModel: 0).Select(look => look.Model), Is.EqualTo(new[] { 5 }));
     }
 
-    [TestCase(ArmoryReskinCatalog.Torso, 4842, 4847, 4852, 4857, 4862)]
-    [TestCase(ArmoryReskinCatalog.Legs, 4843, 4848, 4853, 4858, 4863)]
-    [TestCase(ArmoryReskinCatalog.Arms, 4844, 4849, 4854, 4859, 4864)]
-    [TestCase(ArmoryReskinCatalog.Hands, 4845, 4850, 4855, 4860, 4865)]
-    [TestCase(ArmoryReskinCatalog.Feet, 4846, 4851, 4856, 4861, 4866)]
-    public void EachArmorPieceOffersItsFiveLooksAndNeverItsCurrentModel(string category, int royalArmor,
-        int silverArmor, int royalChain, int royalLeather, int regalMage)
+    [TestCase(ArmoryReskinCatalog.Torso,
+        4862, 4842, 4852, 4872, 4877, 4867, 4857, 4887, 4892, 4882, 4847)]
+    [TestCase(ArmoryReskinCatalog.Legs,
+        4863, 4843, 4853, 4873, 4878, 4868, 4858, 4888, 4893, 4883, 4848)]
+    [TestCase(ArmoryReskinCatalog.Arms,
+        4864, 4844, 4854, 4874, 4879, 4869, 4859, 4889, 4894, 4884, 4849)]
+    [TestCase(ArmoryReskinCatalog.Hands,
+        4865, 4845, 4855, 4875, 4880, 4870, 4860, 4890, 4895, 4885, 4850)]
+    [TestCase(ArmoryReskinCatalog.Feet,
+        4866, 4846, 4856, 4876, 4881, 4871, 4861, 4891, 4896, 4886, 4851)]
+    public void EachArmorPieceOffersItsElevenLooksAndNeverItsCurrentModel(string category,
+        int regalMage, int royalArmor, int royalChain, int royalGuardChain, int royalGuardCloth,
+        int royalGuardPlate, int royalLeather, int royalReinforcedLeather, int royalScaleArmor,
+        int royalStuddedLeather, int silverArmor)
     {
         var choices = RealLooks();
-        int[] expected = { regalMage, royalArmor, royalChain, royalLeather, silverArmor };
+        int[] expected =
+        {
+            regalMage, royalArmor, royalChain, royalGuardChain, royalGuardCloth, royalGuardPlate,
+            royalLeather, royalReinforcedLeather, royalScaleArmor, royalStuddedLeather, silverArmor,
+        };
 
         Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: 0).Select(look => look.Model),
-            Is.EqualTo(expected), "all five looks, ordered by name");
+            Is.EqualTo(expected), "all eleven looks, ordered by name");
 
         foreach (int current in expected)
             Assert.That(ArmoryReskinCatalog.Looks(choices, category, null, currentModel: current).Select(look => look.Model),

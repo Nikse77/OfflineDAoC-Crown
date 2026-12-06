@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Six more Catacombs armor sets for the Bounty Reskin Master and companions** (owner 2026-12-06)
+- The Bounty Reskin Master offers six more armor looks (Royal Guard Plate, Chain and Cloth; Royal Studded Leather; Royal Reinforced Leather; Royal Scale Armor), visible on Catacombs figure models.
+- Companions show the set of their armor material.
+- RvR impact: none; presentation only. Combat, statistics and realm points are unchanged.
+
 **Battleground level cap on arrival follows the bracket** (owner 2026-12-06)
 - On entering a battleground, a player is sent to the bind point only when above the battleground's level bracket, the same rule the teleporters and the bots use. The old check used the keeps' BaseLevel: Dun Orseo's 39 sent every level 40-49 player out of Cathal Valley (levels 36-49) right after loading.
 - The other battlegrounds now cap at their bracket too (Abermenai 19, Thidranki 24, Murdaigean 29, Caledonia 35 instead of 21, 26, 31 and 46). Players below a bracket, game masters and the other RvR regions are unchanged.

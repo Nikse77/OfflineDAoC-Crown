@@ -13,21 +13,28 @@ namespace DOL.GS
         public const ushort TiaraMidgard = 1291;
         public const ushort TiaraHibernia = 1292;
 
-        /// <summary>The torso model of each set; legs, arms, hands and feet follow in that order.</summary>
-        private const ushort SilverTorso = 4847;
-        private const ushort RoyalChainTorso = 4852;
+        /// <summary>The torso model of each set; legs, arms, hands and feet follow in that order.
+        /// Owner 2026-12-06: the six Catacombs-only Royal Guard sets; leather keeps Royal Leather.</summary>
+        private const ushort RoyalGuardPlateTorso = 4867;
+        private const ushort RoyalGuardChainTorso = 4872;
+        private const ushort RoyalGuardClothTorso = 4877;
+        private const ushort RoyalStuddedLeatherTorso = 4882;
+        private const ushort RoyalReinforcedLeatherTorso = 4887;
+        private const ushort RoyalScaleArmorTorso = 4892;
         private const ushort RoyalLeatherTorso = 4857;
-        private const ushort RegalMageClothTorso = 4862;
 
         /// <summary>The model of a companion armor piece, or 0 when the slot or material has no new look.</summary>
         public static ushort ModelFor(eObjectType armorType, int slot)
         {
             ushort torso = armorType switch
             {
-                eObjectType.Plate => SilverTorso,
-                eObjectType.Chain or eObjectType.Reinforced or eObjectType.Scale => RoyalChainTorso,
-                eObjectType.Leather or eObjectType.Studded => RoyalLeatherTorso,
-                eObjectType.Cloth => RegalMageClothTorso,
+                eObjectType.Plate => RoyalGuardPlateTorso,
+                eObjectType.Chain => RoyalGuardChainTorso,
+                eObjectType.Cloth => RoyalGuardClothTorso,
+                eObjectType.Studded => RoyalStuddedLeatherTorso,
+                eObjectType.Reinforced => RoyalReinforcedLeatherTorso,
+                eObjectType.Scale => RoyalScaleArmorTorso,
+                eObjectType.Leather => RoyalLeatherTorso,
                 _ => 0,
             };
             if (torso == 0)
