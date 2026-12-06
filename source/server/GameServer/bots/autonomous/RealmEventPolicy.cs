@@ -36,19 +36,20 @@ namespace DOL.GS
                 : thirdRealmIntervenes && battleStarted && sinceBattleMilliseconds >= ThirdRealmDelayMilliseconds;
 
         /// <summary>
-        /// Dynamic siege sizes: a keep siege is up to 40 attackers against 24 defenders (third realm 8), a relic
+        /// Dynamic siege sizes: a keep siege is up to 40 attackers against 16 defenders (third realm 8), a relic
         /// siege 240 against 120. Attackers start with the edge (walls, doors and keep guards are the defenders'
         /// extra); the defenders gather as one quick rally and go in together instead of trickling. The third realm
         /// interferes 32% of the time, with 8 bots for a keep siege and at most half the attackers (120) for a relic siege.
         /// </summary>
         public const int KeepAttackers = 40;
-        /// <summary>Owner 2026-12-03: a bot keep siege is up to 40 attackers against 24 defenders, with 8 of the third realm.</summary>
-        public const int KeepDefenders = 24;
+        /// <summary>Owner 2026-12-03: a bot keep siege is up to 40 attackers against 16 defenders, with 8 of the third realm.
+        /// Owner 2026-12-06: the defender cap is 16 (two groups) instead of 24.</summary>
+        public const int KeepDefenders = 16;
         public const int KeepThirdRealm = 8;
         public const int RelicAttackers = 240;
 
         [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_defense_ratio",
-            "Bot relic defenders a siege may draw, as a share of its 240-attacker cap; keep sieges use the fixed 24-defender cap. Walls, doors and keep guards are extra.", 0.5)]
+            "Bot relic defenders a siege may draw, as a share of its 240-attacker cap; keep sieges use the fixed 16-defender cap. Walls, doors and keep guards are extra.", 0.5)]
         public static double DefenseRatio = 0.5;
 
         public static int AttackerCap(bool relic) => relic ? RelicAttackers : KeepAttackers;

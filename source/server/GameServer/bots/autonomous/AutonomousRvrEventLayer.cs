@@ -848,7 +848,7 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Each realm's share of a bot siege. Run 2026-10-07: battle reinforcements filled defenders and the third realm to
     /// the attacker cap (64 each), so armies that marched with 33-34 met 54-56 defenders plus the keep's guards and every
-    /// siege failed. Keep sieges use the fixed 24-defender cap; relic defenders answer the army that actually marched
+    /// siege failed. Keep sieges use the fixed 16-defender cap; relic defenders answer the army that actually marched
     /// (DefenseRatio of it, at least 8). The third realm keeps its own cap.
     /// </summary>
     private static int SiegeRealmCap(ActiveEvent active, eRealm realm)
@@ -869,10 +869,10 @@ public static partial class AutonomousRvrEventLayer
 
         int cap = RealmEventPolicy.DefenderCap(active.RelicKeep);
 
-        // Owner 2026-12-03: bot keep assaults now draw their full 24 defenders
+        // Owner 2026-12-03: bot keep assaults now draw their full defender cap
         // instead of being scaled down to half of the marched attackers (which
         // stopped at 20 for a full 40-attacker army). Relic keeps keep the
-        // existing attacker-ratio rule.
+        // existing attacker-ratio rule. Owner 2026-12-06: the cap is 16, two groups.
         if (!active.RelicKeep)
             return cap;
 

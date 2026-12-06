@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**A bot keep siege fields sixteen defenders** (owner 2026-12-06)
+- The fixed defender cap of a bot keep siege is now 16 instead of 24: two groups, with the third realm still 8 and 40 attackers. Player-started defense helper sizes and relic defenders are unchanged.
+- RvR rule: only the size of a bot keep siege's defender force changes; combat, statistics and realm points are unaffected.
+
 **Attackers on the flanks of a keep walk round to the gate front again** (owner 2026-12-06)
 - At Caer Boldiam about ten Midgard attackers stood still for minutes 700-1800 units from their siege spots in front of the closed gate, with a valid route (`RVR_KEEP_TRAVEL_STALL` with `moving=False`; the stall back-off then released their siege jobs for "no progress toward an engine"). The closed-gate rule of `19544cc3` measures the side of a plane through the gate: beside a protruding gatehouse the ground outside the walls lies on its inner side, so the walk from either flank to the gate front read as a move out through the gate. The rule also judged the straight line to the final destination, not the route, which goes round outside.
 - A move is now refused only when it crosses a closed gate's plane inward, the jamb bypass of a gate under a ram that the 640-unit match was made for; that match is unchanged. Line of sight is still blocked both ways. The rule judges the path (the bot's door-aware view) and each leg the mover walks, no longer the line to the final destination. A bot really inside that walks out past a closed gate is not stopped by the plane, but a closed door polygon on its path still is. Known limit: where the navmesh path misses the gate polygon (the jamb case), a bot really inside the keep (an attacker in through a broken postern, a pet, a third-realm bot) can leave past the closed gate; a defender passes its own door anyway. Closing it needs a real inside-the-keep test (door-free reach of the courtyard on the navmesh) in place of the plane side; it is not done. Tests in `UT_AutonomousBattlegroundDoors`.
