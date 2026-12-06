@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Battleground level cap on arrival follows the bracket** (owner 2026-12-06)
+- On entering a battleground, a player is sent to the bind point only when above the battleground's level bracket, the same rule the teleporters and the bots use. The old check used the keeps' BaseLevel: Dun Orseo's 39 sent every level 40-49 player out of Cathal Valley (levels 36-49) right after loading.
+- The other battlegrounds now cap at their bracket too (Abermenai 19, Thidranki 24, Murdaigean 29, Caledonia 35 instead of 21, 26, 31 and 46). Players below a bracket, game masters and the other RvR regions are unchanged.
+- RvR impact: only who may stay in a battleground after arriving changes; level 40-49 players can now fight in Cathal Valley. Combat, statistics and realm points are unchanged.
+
 **Reskin helmet previews keep their own look under Yule helmets** (owner 2026-12-06)
 - The reflection used by the reskin masters is exempt from the Yule helmet presentation: previewing a helmet look shows that look, not the realm Yule hat, and keeps the item's colour. Other bots, companions and NPCs are unchanged.
 - RvR impact: none; presentation only.

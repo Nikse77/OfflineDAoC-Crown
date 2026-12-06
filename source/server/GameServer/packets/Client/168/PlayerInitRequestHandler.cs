@@ -159,6 +159,21 @@ namespace DOL.GS.PacketHandler.Client.v168
             {
                 if (player.Client.Account.PrivLevel == 1 && player.CurrentRegion.IsRvR && player.CurrentRegionID != 163)
                 {
+                    // Owner 2026-12-06: a battleground uses its level bracket, the same rule as the teleporters and the
+                    // bots. Dun Orseo's BaseLevel 39 sent every level 40-49 player out of Cathal Valley (36-49) on arrival.
+                    BattlegroundBrackets.Bracket bracket = BattlegroundBrackets.ForRegion(player.CurrentRegionID);
+                    if (bracket != null)
+                    {
+                        // Only the upper bound: the message is the level cap, and below the bracket nothing changes.
+                        if (player.Level > bracket.MaxLevel)
+                        {
+                            player.Out.SendMessage(LanguageMgr.GetTranslation(player.Client.Account.Language, "PlayerInitRequestHandler.LevelCap"), eChatType.CT_YouWereHit, eChatLoc.CL_SystemWindow);
+                            player.MoveTo((ushort) player.BindRegion, player.BindXpos, player.BindYpos, player.BindZpos, (ushort) player.BindHeading);
+                        }
+
+                        return;
+                    }
+
                     ICollection<AbstractGameKeep> list = GameServer.KeepManager.GetKeepsOfRegion(player.CurrentRegionID);
 
                     foreach (AbstractGameKeep k in list)
