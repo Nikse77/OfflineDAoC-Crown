@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**A solo RvR bot stays seated while it recovers** (owner 2026-12-06)
+- The generic recovery wake stood a solo RvR bot up every AI turn; the next turn sat it down again and restarted the regeneration timers before they could tick. The solo RvR rest now has its own wake exemption while the bot is still in its realm, alone, stationary and out of combat; enemies, aggro, real casts and movement still wake it. The dungeon arrival hold, the only other post-wake recovery without an exemption, now uses the current-camp exemption.
+- RvR rule: only the resting regeneration of solo RvR bots out of combat changes; combat, statistics and realm points are unaffected.
+
 **Realm crowns: a High King for players and a King for autonomous bots** (owner 2026-12-06)
 - A normal player who enters a realm with a vacant High King throne becomes its High King; a later login does not displace the current one. A linkdead player keeps the crown while the linkdead timer runs, so a reconnect keeps it; logout, quit, character change or the end of the linkdead timeout elects the best online normal player of the realm by level, realm points and name. If none remain the throne is vacant. GM/admin accounts and bots are excluded.
 - Once the login ramp has finished, each realm's autonomous bots elect a King by the same ranking. The King is re-ranked when its objective, assignment or phase changes, and a successor is appointed when the outgoing King leaves the world; death does not remove it. Before the ramp the throne is vacant; an empty realm stays vacant and the reason is logged once.

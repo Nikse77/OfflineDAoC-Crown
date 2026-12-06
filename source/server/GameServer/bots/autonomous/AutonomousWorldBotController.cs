@@ -183,6 +183,7 @@ namespace DOL.GS
         private Vector3? _rvrApproachDestination;
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int KeepId, bool Own), byte> _loggedRoamAnchors = new();
         private bool _soloRvrBorderStaged;
+        private bool _soloRvrResting;
         private Vector3? _soloRvrStagingPoint;
         private AutonomousRvrStaging.BorderKeep? _soloRvrBorderKeep;
         private int _observedDeathCount = -1;
@@ -696,9 +697,25 @@ namespace DOL.GS
                     AutonomousBattlegroundSquads.IsRegrouping(bot);
                 if (!battlegroundPortalRest)
                     _battlegroundPortalResting = false;
-                if (bot.IsRecoveryResting && !recoveringAtCurrentCamp && !_dungeonRouteResting &&
-                    !battlegroundPortalRest && !battlegroundRegroupRest &&
-                    _groupDirective?.Phase != "Regrouping" && !_townIdleUntilUtc.HasValue)
+
+                // Owner 2026-12-06: HoldSoloRvrRecovery starts its rest after this
+                // generic wake. Without the flag the next AI turn stood the bot up and
+                // the following one sat it down again, restarting every regeneration
+                // timer. The flag is kept only while the same solo RvR recovery is
+                // still resting, in its realm, alone, stationary and out of combat.
+                bool soloRvrRest = _soloRvrResting && bot.IsRecoveryResting &&
+                    AutonomousRecoveryWakePolicy.IsSoloRvrRestEligible(
+                        AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR),
+                        grouped: bot.Group != null,
+                        moving: bot.IsMoving,
+                        restBlocked: BotRestRecovery.BlocksRest(bot),
+                        hostileTarget: bot.HasHostileTarget);
+                if (!soloRvrRest)
+                    _soloRvrResting = false;
+
+                if (AutonomousRecoveryWakePolicy.ShouldWakeRecovery(bot.IsRecoveryResting, recoveringAtCurrentCamp,
+                    _dungeonRouteResting, battlegroundPortalRest, battlegroundRegroupRest,
+                    _groupDirective?.Phase == "Regrouping", _townIdleUntilUtc.HasValue, soloRvrRest))
                     bot.WakeRecoveryRest();
 
                 if (bot.IsCasting && !BotSongTwistPolicy.HasMobileSongCast(bot))
@@ -2433,7 +2450,10 @@ namespace DOL.GS
             if (bot == null || bot.Group != null || !bot.IsAutonomousWorldBot || bot.IsTemporaryGroupHelper ||
                 !bot.IsAlive || bot.IsOnStableMasterRoute || bot.IsOnHorse || bot.IsUnderwater ||
                 (bot.Flags & GameNPC.eFlags.FLYING) != 0)
+            {
+                _soloRvrResting = false;
                 return false;
+            }
 
             bool blocked = BotRestRecovery.BlocksRest(bot) || bot.HasHostileTarget;
             bool shouldRest = AutonomousRestPolicy.ShouldRest(
@@ -2448,14 +2468,19 @@ namespace DOL.GS
 
             if (!shouldRest)
             {
+                _soloRvrResting = false;
                 if (bot.IsRecoveryResting)
                     bot.WakeRecoveryRest();
                 return false;
             }
 
             if (!bot.BeginRecoveryRest())
+            {
+                _soloRvrResting = false;
                 return false;
+            }
 
+            _soloRvrResting = true;
             SetRvrStatus(bot, "Recovering before the next RvR move", "Rest until fully recovered",
                 $"HP {bot.HealthPercent}% power {bot.ManaPercent}% endurance {bot.EndurancePercent}%");
             return true;
@@ -2984,9 +3009,17 @@ namespace DOL.GS
             bool full = AutonomousRestPolicy.IsFullyRecovered(bot.HealthPercent, bot.ManaPercent,
                 bot.EndurancePercent, bot.MaxMana > 0);
             if (full)
+            {
+                _restingCamp = null;
                 bot.WakeRecoveryRest();
+            }
             else if (!BotRestRecovery.BlocksRest(bot))
-                bot.BeginRecoveryRest();
+            {
+                // Owner 2026-12-06: this hold starts its rest after the generic wake; mark it as
+                // the current camp so the existing camp exemption keeps the party seated across turns.
+                if (bot.BeginRecoveryRest())
+                    _restingCamp = _camp;
+            }
             SetStatus(bot, "Forming inside dungeon entrance", _groupDirective.SharedGoal, reason,
                 _camp?.MonsterName ?? string.Empty, _camp?.ZoneName ?? string.Empty);
             return true;
@@ -6873,6 +6906,7 @@ namespace DOL.GS
             _regroupRouteCleared = false;
             _dungeonRouteResting = false;
             _battlegroundPortalResting = false;
+            _soloRvrResting = false;
             _frontierPorter = null;
             _nextPorterSearch = 0;
             bot.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
