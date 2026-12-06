@@ -20,7 +20,11 @@ namespace DOL.GS
             GamePlayer albionHighKing, GamePlayer midgardHighKing, GamePlayer hiberniaHighKing) =>
             new(albionKing, midgardKing, hiberniaKing, albionHighKing, midgardHighKing, hiberniaHighKing);
 
-        public bool IsKing(GameBot bot) => bot != null && ReferenceEquals(bot, King(bot.Realm));
+        public bool IsKing(GameBot bot) =>
+            bot != null &&
+            (ReferenceEquals(bot, AlbionKing) ||
+             ReferenceEquals(bot, MidgardKing) ||
+             ReferenceEquals(bot, HiberniaKing));
 
         public bool HasHighKing(eRealm realm) => HighKing(realm) != null;
 
