@@ -51,7 +51,7 @@ internal static class PopulationBreakdown
         return rows;
     }
 
-    private static string BandOf(int level) => level switch
+    internal static string BandOf(int level) => level switch
     {
         <= 14 => "1–14",
         <= 19 => "15–19",

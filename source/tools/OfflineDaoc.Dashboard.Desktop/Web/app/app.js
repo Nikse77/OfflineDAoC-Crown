@@ -209,7 +209,7 @@ function activityCell(text) {
 /* ---------- population ---------- */
 
 // The first table of the tab: the roster by Bot Goals band and active goal.
-function populationSummary(rows) {
+function populationSummary(rows, filters, redraw) {
   return rows.length ? table([
     { label: 'BAND', get: r => r.band },
     { label: 'SOLO PVE', get: r => r.soloPve, cls: () => 'num', headerClass: 'num' },
@@ -220,7 +220,16 @@ function populationSummary(rows) {
     { label: 'OFFLINE', get: r => r.offline, cls: () => 'num', headerClass: 'num' },
     { label: 'OTHER', get: r => r.other, cls: () => 'num', headerClass: 'num' },
     { label: 'TOTAL', get: r => r.total, cls: () => 'num', headerClass: 'num' },
-  ], rows, { rowClass: r => r.isTotal ? 'total' : '', sortable: false }) : null;
+  ], rows, {
+    rowClass: r => r.isTotal ? 'total' : '',
+    onPick: filters && redraw ? r => {
+      filters.band = r.isTotal ? '' : r.band;
+      filters.page = 1;
+      redraw();
+    } : null,
+    selected: filters ? r => r.isTotal ? !filters.band : r.band === filters.band : null,
+    sortable: false,
+  }) : null;
 }
 
 function populationRealm(f, redraw) {
@@ -239,9 +248,9 @@ async function renderPopulationSummary(f) {
 }
 
 async function renderPopulation() {
-  const f = filters('population', { realm: '', q: '', onlineOnly: false, parkedOnly: false, page: 1, sort: '', desc: false });
+  const f = filters('population', { realm: '', band: '', q: '', onlineOnly: false, parkedOnly: false, page: 1, sort: '', desc: false });
   if (phoneScreen.matches) return renderPopulationSummary(f);
-  const data = await call('/population' + query({ realm: f.realm, q: f.q, onlineOnly: f.onlineOnly, parkedOnly: f.parkedOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
+  const data = await call('/population' + query({ realm: f.realm, band: f.band, q: f.q, onlineOnly: f.onlineOnly, parkedOnly: f.parkedOnly, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc }));
   const redraw = () => show();
   const search = searchBox('Search name, class, zone, activity', f.q, text => { f.q = text; f.page = 1; redraw(); });
   const columns = [
@@ -256,11 +265,11 @@ async function renderPopulation() {
     { label: 'ACTIVITY', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
     { label: 'STATE', key: 'state', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
   ];
-  const summary = populationSummary(data.summary?.rows || []);
+  const summary = populationSummary(data.summary?.rows || [], f, redraw);
   const realmSelect = populationRealm(f, redraw);
   return el('div', null,
     realmSelect,
-    el('h2', { class: 'population-title' }, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}`),
+    el('h2', { class: 'population-title' }, `POPULATION BY BAND AND GOAL · ${f.realm ? f.realm.toUpperCase() : 'ALL REALMS'}${f.band ? ` · BAND ${f.band}` : ''}`),
     summary ? el('div', { class: 'population-summary' }, summary) : null,
     el('div', { class: 'toolbar detail-toolbar' },
       el('label', null, el('input', { type: 'checkbox', checked: f.onlineOnly, onchange: e => { f.onlineOnly = e.target.checked; f.page = 1; redraw(); } }), 'Online only'),
@@ -372,7 +381,9 @@ async function renderWanted() {
     ? rows.filter(r => r.realm === f.realm && r.realmPosition > 0).sort((a, b) => a.realmPosition - b.realmPosition).map(r => ({ ...r, position: r.realmPosition }))
     : rows.filter(r => r.position > 0);
   const wanted = view(wantedAll), records = view(recordsAll), leaders = view(leadersAll);
-  const rulerText = ruler => ruler ? `${ruler.name} - ${ruler.className} L${ruler.level}` : 'Vacant';
+  const rulerText = ruler => ruler
+    ? `${ruler.name} - ${ruler.className} L${ruler.level} · ${ruler.zoneName || '-'}`
+    : 'Vacant';
   const rulerRows = REALMS.map(realm => ({
     realm,
     highKing: rulerText((rulers || []).find(ruler => ruler.realm === realm && ruler.role === 'High King')),

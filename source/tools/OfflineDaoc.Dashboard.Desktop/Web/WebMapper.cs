@@ -68,7 +68,7 @@ internal static class WebMapper
         item.RealmRank, item.RealmPoints, item.RealmPosition);
 
     public static RulerDto Ruler(RulerRow item) => new(item.Realm, item.Role, item.Name, item.Kind, item.ClassName, item.Level,
-        item.RealmPoints, item.AppointedUtc.ToUniversalTime().ToString("O"));
+        item.ZoneName, item.RealmPoints, item.AppointedUtc.ToUniversalTime().ToString("O"));
 
     public static List<RulerDto> Rulers(IEnumerable<RulerRow>? rows) =>
         (rows ?? []).Select(Ruler).ToList();

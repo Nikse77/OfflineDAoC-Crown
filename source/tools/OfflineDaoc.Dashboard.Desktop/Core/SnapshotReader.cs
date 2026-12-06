@@ -181,7 +181,7 @@ internal sealed class SnapshotReader
         List<StreakRecordRow> streakRecords = ReadStreakRecords(connection, liveSnapshot);
         List<RulerRow> rulers = liveSnapshotIsAuthoritative && liveSnapshot!.Rulers != null
             ? liveSnapshot.Rulers.Select(ruler => new RulerRow(ruler.Realm, ruler.Role, ruler.Name, ruler.Kind,
-                ruler.ClassName, ruler.Level, ruler.RealmPoints, ruler.AppointedUtc)).ToList()
+                ruler.ClassName, ruler.Level, ruler.ZoneName, ruler.RealmPoints, ruler.AppointedUtc)).ToList()
             : [];
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");

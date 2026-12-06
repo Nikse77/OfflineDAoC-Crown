@@ -320,12 +320,13 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
-        api.MapGet("/population", (string? realm, string? q, bool? onlineOnly, bool? parkedOnly, int? page, int? pageSize, string? sort, bool? desc) =>
+        api.MapGet("/population", (string? realm, string? band, string? q, bool? onlineOnly, bool? parkedOnly, int? page, int? pageSize, string? sort, bool? desc) =>
         {
             Picture? picture = _picture.Current;
             if (picture == null) return NoPicture;
             List<BotRow> rows = picture.Snapshot.Bots
                 .Where(bot => string.IsNullOrEmpty(realm) || bot.Realm.Equals(realm, StringComparison.OrdinalIgnoreCase))
+                .Where(bot => string.IsNullOrEmpty(band) || PopulationBreakdown.BandOf(bot.Level) == band)
                 .Where(bot => onlineOnly != true || bot.IsOnline)
                 .Where(bot => parkedOnly != true || bot.IsParked)
                 .Where(bot => WebPaging.Matches(q, bot.Name, bot.ClassName, bot.ZoneName, bot.Activity)).ToList();

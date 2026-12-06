@@ -87,5 +87,8 @@ public partial class MainWindow
     }
 
     private static string RulerText(RulerRow? row) =>
-        row == null ? "Vacant" : $"{row.Name} - {row.ClassName} L{row.Level}";
+        row == null
+            ? "Vacant"
+            : $"{row.Name} - {row.ClassName} L{row.Level} · " +
+              (string.IsNullOrWhiteSpace(row.ZoneName) ? "-" : row.ZoneName);
 }

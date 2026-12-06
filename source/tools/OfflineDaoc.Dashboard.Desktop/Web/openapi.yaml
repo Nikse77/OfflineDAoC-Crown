@@ -71,6 +71,7 @@ paths:
       summary: Active Population (every character of the roster)
       parameters:
         - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
+        - { name: band, in: query, description: Bot Goals band; TOTAL is not a band, so it clears the filter, schema: { type: string, enum: ["1–14", "15–19", "20–24", "25–29", "30–35", "36–49", "50"] } }
         - { name: q, in: query, description: Name, class, zone or activity contains, schema: { type: string } }
         - { name: onlineOnly, in: query, schema: { type: boolean, default: false } }
         - { name: parkedOnly, in: query, description: Only bots marked as parked (including those waiting for a safe pause), schema: { type: boolean, default: false } }
@@ -825,6 +826,7 @@ components:
         kind: { type: string, enum: [Player, Bot] }
         className: { type: string }
         level: { type: integer }
+        zoneName: { type: string }
         realmPoints: { type: integer, format: int64 }
         appointedUtc: { type: string, format: date-time }
     Wanted:

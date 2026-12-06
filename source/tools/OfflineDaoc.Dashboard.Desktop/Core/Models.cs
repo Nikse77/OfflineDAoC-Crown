@@ -169,7 +169,7 @@ internal sealed record LiveBotStatus(long BotId, int Level, string ZoneName, str
 internal sealed record LivePlayerStatus(string Name, int Realm, int Level, string ClassName, bool IsAlive, int RegionId, int X, int Y);
 
 internal sealed record LiveRulerStatus(string Realm, string Role, string Name, string Kind, string ClassName,
-    int Level, long RealmPoints, DateTime AppointedUtc);
+    int Level, string ZoneName, long RealmPoints, DateTime AppointedUtc);
 
 internal sealed record LiveBotSnapshot(DateTime UpdatedUtc, bool Running, string RequestId, List<LiveBotStatus> Bots,
     List<LivePlayerStatus>? Players = null, List<LiveRulerStatus>? Rulers = null);
@@ -244,7 +244,7 @@ internal sealed record WantedRow(int Position, string Name, string Realm, string
 
 /// <summary>One occupied realm crown, or the source row the WANTED tab uses to build its rulers box.</summary>
 internal sealed record RulerRow(string Realm, string Role, string Name, string Kind, string ClassName, int Level,
-    long RealmPoints, DateTime AppointedUtc);
+    string ZoneName, long RealmPoints, DateTime AppointedUtc);
 
 /// <summary>The three fixed rows of the WANTED tab's REALM RULERS box; missing offices read "Vacant".</summary>
 internal sealed record RulerLine(string Realm, string HighKing, string King);

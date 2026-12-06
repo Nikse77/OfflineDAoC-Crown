@@ -42,7 +42,7 @@ namespace DOL.GS
         }
 
         public sealed record RulerStatus(string Realm, string Role, string Name, string Kind, string ClassName,
-            int Level, long RealmPoints, DateTime AppointedUtc);
+            int Level, string ZoneName, long RealmPoints, DateTime AppointedUtc);
 
         [GameServerStartedEvent]
         public static void Start(DOLEvent e, object sender, EventArgs args)
@@ -420,6 +420,16 @@ namespace DOL.GS
         private static GamePlayer HighKingLocked(eRealm realm) =>
             Crowns.TryGetValue(realm, out Crown crown) ? crown.HighKing : null;
 
+        private static string CrownZone(GameLiving living)
+        {
+            string zone = living?.CurrentZone?.Description;
+            if (!string.IsNullOrWhiteSpace(zone))
+                return zone;
+
+            string region = living?.CurrentRegion?.Description;
+            return string.IsNullOrWhiteSpace(region) ? "-" : region;
+        }
+
         private static void LogHighKingVacant(eRealm realm, string reason) =>
             Log.Info($"REALM_HIGH_KING_VACANT realm={RealmName(realm)} reason={reason}");
 
@@ -524,12 +534,12 @@ namespace DOL.GS
                     if (crown.HighKing != null && IsHighKingSessionPresent(crown.HighKing))
                         rulers.Add(new RulerStatus(RealmName(realm), "High King", crown.HighKing.Name, "Player",
                             crown.HighKing.CharacterClass?.Name ?? string.Empty, crown.HighKing.Level,
-                            crown.HighKing.RealmPoints, crown.HighKingAppointedUtc));
+                            CrownZone(crown.HighKing), crown.HighKing.RealmPoints, crown.HighKingAppointedUtc));
 
                     if (crown.King != null && IsKingRegistered(crown.King))
                         rulers.Add(new RulerStatus(RealmName(realm), "King", crown.King.Name, "Bot",
                             crown.King.CharacterClass?.Name ?? string.Empty, crown.King.Level,
-                            crown.King.AutonomousRealmPoints, crown.KingAppointedUtc));
+                            CrownZone(crown.King), crown.King.AutonomousRealmPoints, crown.KingAppointedUtc));
                 }
                 return rulers.ToArray();
             }

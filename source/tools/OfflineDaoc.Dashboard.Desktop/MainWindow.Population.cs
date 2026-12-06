@@ -10,6 +10,8 @@ namespace OfflineDaoc.Dashboard.Desktop;
 public partial class MainWindow
 {
     private List<BotRow> _shownBots = [];
+    private string? _populationBand;
+    private bool _syncingPopulationBand;
     private PopulationManager? _populationManager;
     private PopulationSettings _populationSettings = new();
     private TextBox? _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes;
@@ -30,6 +32,7 @@ public partial class MainWindow
         SearchBox.TextChanged += (_, _) => ApplyFilter();
         OnlineOnlyCheck.Click += (_, _) => ApplyFilter();
         ParkedOnlyCheck.Click += (_, _) => ApplyFilter();
+        PopulationBreakdownGrid.SelectionChanged += (_, _) => OnPopulationBandSelected();
         DeleteBotButton.Click += async (_, _) => await DeleteSelectedBotAsync();
         BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
 
@@ -100,6 +103,7 @@ public partial class MainWindow
             .Where(bot => (!onlineOnly || bot.IsOnline) &&
                           (!parkedOnly || bot.IsParked) &&
                           (realm == "All realms" || bot.Realm == realm) &&
+                          (_populationBand == null || PopulationBreakdown.BandOf(bot.Level) == _populationBand) &&
                           (search.Length == 0 ||
                            $"{bot.Name} {bot.Realm} {bot.RaceName} {bot.Gender} {bot.ClassName} {bot.ZoneName} {bot.Activity}"
                                .Contains(search, StringComparison.OrdinalIgnoreCase)))
@@ -110,14 +114,52 @@ public partial class MainWindow
         if (again != null && selectedName != null) BotGrid.SelectedItem = again;
     }
 
+    private void OnPopulationBandSelected()
+    {
+        if (_syncingPopulationBand)
+            return;
+
+        string? band = (PopulationBreakdownGrid.SelectedItem as PopulationBreakdownRow)?.Band;
+        if (string.Equals(band, "TOTAL", StringComparison.Ordinal))
+            band = null;
+        if (string.Equals(band, _populationBand, StringComparison.Ordinal))
+            return;
+
+        _populationBand = band;
+        ApplyFilter();
+    }
+
     private void UpdatePopulationBreakdown(string realm)
     {
         if (PopulationBreakdownGrid == null) return;
         IEnumerable<BotRow> bots = realm == "All realms" ? _bots : _bots.Where(bot => bot.Realm == realm);
-        SetGridItems(PopulationBreakdownGrid, PopulationBreakdown.Build(bots.Select(bot =>
-            new PopulationBot(bot.Level, bot.ObjectiveKind, bot.IsOnline, bot.IsParked, bot.DeletionQueued))));
+        List<PopulationBreakdownRow> rows = PopulationBreakdown.Build(bots.Select(bot =>
+            new PopulationBot(bot.Level, bot.ObjectiveKind, bot.IsOnline, bot.IsParked, bot.DeletionQueued))).ToList();
+
+        _syncingPopulationBand = true;
+        try
+        {
+            SetGridItems(PopulationBreakdownGrid, rows);
+            PopulationBreakdownRow? selected = _populationBand == null
+                ? rows.FirstOrDefault(row => row.IsTotal)
+                : rows.FirstOrDefault(row => !row.IsTotal && row.Band == _populationBand);
+            if (selected == null && _populationBand != null)
+            {
+                _populationBand = null;
+                selected = rows.FirstOrDefault(row => row.IsTotal);
+            }
+            PopulationBreakdownGrid.SelectedItem = selected;
+        }
+        finally
+        {
+            _syncingPopulationBand = false;
+        }
+
         if (PopulationBreakdownSummary != null)
-            PopulationBreakdownSummary.Text = $"POPULATION BY BAND AND GOAL  ·  {realm.ToUpperInvariant()}";
+        {
+            string band = _populationBand == null ? string.Empty : $"  ·  BAND {_populationBand}";
+            PopulationBreakdownSummary.Text = $"POPULATION BY BAND AND GOAL  ·  {realm.ToUpperInvariant()}{band}";
+        }
     }
 
     private void UpdateDeleteButtons()

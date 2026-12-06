@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Realm ruler zones and clickable population bands** (owner 2026-12-06)
+- The REALM RULERS box on both dashboards shows the zone where each High King and King is.
+- In ACTIVE POPULATION, clicking a band row filters the roster to that band and the selected realm; the TOTAL row clears the band filter. The summary counts stay for the whole realm.
+- RvR impact: none; display and filtering only.
+
 **Realm crowns on the minimap and realm map** (owner 2026-12-06)
 - On a patched client the King shows a silver crown and the High King a gold crown on the minimap and realm map, for all three realms and always in the viewer's zone. Crowns ignore `bot_map_allied` and `bot_map_enemy`; the viewer never gets their own High King crown. A King's normal dot is replaced, not doubled. The client patch is required; unpatched clients show the usual yellow dot.
 - RvR rule: this shows the position of enemy rulers in the viewer's zone even with enemy bot dots disabled. It is extra map information only; combat, statistics and realm points are unchanged.

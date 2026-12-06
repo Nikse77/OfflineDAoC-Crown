@@ -51,6 +51,21 @@ namespace DOL.UnitTests
             Assert.That(rows[7].Total, Is.EqualTo(15));
         }
 
+        [TestCase(1, "1–14")]
+        [TestCase(14, "1–14")]
+        [TestCase(15, "15–19")]
+        [TestCase(19, "15–19")]
+        [TestCase(20, "20–24")]
+        [TestCase(25, "25–29")]
+        [TestCase(30, "30–35")]
+        [TestCase(36, "36–49")]
+        [TestCase(49, "36–49")]
+        [TestCase(50, "50")]
+        public void BandSelectionUsesTheSameBandsAsTheSummary(int level, string expected)
+        {
+            Assert.That(PopulationBreakdown.BandOf(level), Is.EqualTo(expected));
+        }
+
         [Test]
         public void ABotBeingDeletedIsNotCounted()
         {
