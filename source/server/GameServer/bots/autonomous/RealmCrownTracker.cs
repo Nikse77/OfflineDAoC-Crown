@@ -25,6 +25,7 @@ namespace DOL.GS
         private static readonly DOLEventHandler PlayerQuitHandler = OnPlayerQuit;
         private static System.Threading.Timer _timer;
         private static volatile bool _started;
+        private static volatile RealmCrownView _view = RealmCrownView.Empty;
         private static bool _handlers;
 
         private sealed class Crown
@@ -60,6 +61,7 @@ namespace DOL.GS
                     Crowns[realm].HighKingVacantLogged = true;
                     Crowns[realm].KingVacantLogged = true;
                 }
+                PublishLocked();
             }
 
             if (!_handlers)
@@ -82,6 +84,7 @@ namespace DOL.GS
                 _timer?.Dispose();
                 _timer = null;
                 Crowns.Clear();
+                _view = RealmCrownView.Empty;
             }
 
             if (_handlers)
@@ -343,6 +346,7 @@ namespace DOL.GS
             crown.HighKing = player;
             crown.HighKingAppointedUtc = DateTime.UtcNow;
             crown.HighKingVacantLogged = false;
+            PublishLocked();
             Log.Info($"REALM_HIGH_KING_CROWNED realm={RealmName(player.Realm)} name=\"{player.Name}\" " +
                      $"level={player.Level} rp={player.RealmPoints} reason={reason}");
             BroadcastRealmKingAppearance(RealmKey(player.Realm));
@@ -353,6 +357,7 @@ namespace DOL.GS
             crown.HighKing = null;
             crown.HighKingAppointedUtc = default;
             crown.HighKingVacantLogged = true;
+            PublishLocked();
             LogHighKingVacant(realm, reason);
             BroadcastRealmKingAppearance(realm);
         }
@@ -365,6 +370,7 @@ namespace DOL.GS
             crown.KingSignature = KingSignature(bot);
             crown.KingEverAppointed = true;
             crown.KingVacantLogged = false;
+            PublishLocked();
             Log.Info($"REALM_KING_APPOINTED realm={RealmName(bot.Realm)} name=\"{bot.Name}\" " +
                      $"level={bot.Level} rp={bot.AutonomousRealmPoints} reason={reason}");
             if (previous != null && !ReferenceEquals(previous, bot))
@@ -379,6 +385,7 @@ namespace DOL.GS
             crown.KingAppointedUtc = default;
             crown.KingSignature = string.Empty;
             crown.KingVacantLogged = false;
+            PublishLocked();
             if (previous != null)
                 BroadcastKingAppearance(previous);
         }
@@ -400,6 +407,18 @@ namespace DOL.GS
             if (Crowns.TryGetValue(realm, out Crown crown))
                 BroadcastKingAppearance(crown.King);
         }
+
+        /// <summary>Must be called with Sync held. Publishes the immutable view used by equipment packets.</summary>
+        private static void PublishLocked() =>
+            _view = RealmCrownView.Create(
+                KingLocked(eRealm.Albion), KingLocked(eRealm.Midgard), KingLocked(eRealm.Hibernia),
+                HighKingLocked(eRealm.Albion), HighKingLocked(eRealm.Midgard), HighKingLocked(eRealm.Hibernia));
+
+        private static GameBot KingLocked(eRealm realm) =>
+            Crowns.TryGetValue(realm, out Crown crown) ? crown.King : null;
+
+        private static bool HighKingLocked(eRealm realm) =>
+            Crowns.TryGetValue(realm, out Crown crown) && crown.HighKing != null;
 
         private static void LogHighKingVacant(eRealm realm, string reason) =>
             Log.Info($"REALM_HIGH_KING_VACANT realm={RealmName(realm)} reason={reason}");
@@ -431,6 +450,7 @@ namespace DOL.GS
                 {
                     // The same office in a new session: keep the appointment date.
                     crown.HighKing = player;
+                    PublishLocked();
                     return;
                 }
 
@@ -468,26 +488,22 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>Thread-safe: whether this bot currently holds its realm's crown.</summary>
+        /// <summary>Thread-safe and lock-free: reads the published view exactly once.</summary>
         public static bool IsKing(GameBot bot)
         {
-            if (bot == null)
-                return false;
-
-            lock (Sync)
-                return Crowns.Values.Any(crown => ReferenceEquals(crown.King, bot));
+            RealmCrownView view = _view;
+            return view.IsKing(bot);
         }
 
-        /// <summary>Thread-safe: whether the realm has a High King whose session is still present.</summary>
+        /// <summary>
+        /// Thread-safe and lock-free: the published flag means a High King is in charge. It is not a
+        /// live session check; Quit and the one-second timer still clear a linkdead or absent High King
+        /// through VacateHighKing or CrownHighKing, which republish this view.
+        /// </summary>
         public static bool HasHighKing(eRealm realm)
         {
-            lock (Sync)
-            {
-                if (!_started || !Crowns.TryGetValue(realm, out Crown crown) || crown.HighKing == null)
-                    return false;
-
-                return IsHighKingSessionPresent(crown.HighKing);
-            }
+            RealmCrownView view = _view;
+            return view.HasHighKing(realm);
         }
 
         /// <summary>The current crowns for the live dashboard snapshot; empty offices are omitted.</summary>
