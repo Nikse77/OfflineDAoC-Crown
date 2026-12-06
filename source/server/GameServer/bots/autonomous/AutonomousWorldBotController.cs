@@ -6697,6 +6697,28 @@ namespace DOL.GS
                 ResetNudgeSequence();
                 if (terminalGap)
                     return false;
+                // Owner 2026-12-06: the relocation of an RvR bot is a death and a release in full (GameBot.RecoverStrandedAsRelease):
+                // a leader hands the role on first, and the bot waits at its release point as a casualty. Ferginorron, leader of
+                // hibernia-06f74b-370, was thrown to Druim Ligen as a plain move: the regroup point stayed on a cut-off patch of
+                // Breifine, and from the keep he cycled on the 207/211 border and was thrown back, for 45 minutes. Waiting at
+                // the keep as a released leader, the regroup moves there (RVR_REGROUP_AT_BORDER_KEEP).
+                if (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) &&
+                    bot.RecoverStrandedAsRelease(out bool strandedLeader, out GameBot strandedSuccessor))
+                {
+                    Log.Info($"AUTONOMOUS_ROUTE_POCKET_ESCAPE bot={bot.Name} id={bot.DatabaseID} " +
+                             $"from={_lastTerminalRouteFailureRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
+                             $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} as=release " +
+                             $"terminalFailures={_terminalRouteFailuresInPocket} kind={bot.PersistentRecord?.ObjectiveKind} site={site} " +
+                             $"destination={(int)destination.X},{(int)destination.Y},{(int)destination.Z} " +
+                             $"wasLeader={strandedLeader} successor=\"{strandedSuccessor?.Name ?? "none"}\"");
+                    ResetNudgeSequence();
+                    ResetRouteOrderState();
+                    ResetRepeatedRouteFailures();
+                    bot.MarkAutonomousStateDirty();
+                    AutonomousBotStatusPersistence.Queue(bot);
+                    AutonomousStuckWatchdog.MarkProgress(bot, eAutonomousProgressKind.Recovery);
+                    return true;
+                }
                 // Owner 2026-11-02: an RvR bot is never relocated to its capital. The capital is where its group
                 // is not, so a failed hundred units at the muster cost it the whole siege: it walked back instead
                 // of standing with the army. It goes to its army's muster in this frontier, else to the border keep

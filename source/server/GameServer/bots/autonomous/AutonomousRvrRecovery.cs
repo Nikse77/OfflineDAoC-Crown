@@ -75,6 +75,29 @@ public static class AutonomousRvrRecovery
     }
 
     /// <summary>
+    /// Owner 2026-12-06: a replacement for a regroup point that stands on a cut-off patch. Unlike <see cref="GroundedRendezvous"/> the
+    /// point itself is never kept (its floor is the patch): the nearest floor on the rings around it, within the replacement height
+    /// gap, that <paramref name="usable"/> accepts (main ground where the party's slots can be built), or null.
+    /// </summary>
+    public static Vector3? ConnectedRendezvous(Vector3 point, Func<Vector3, Vector3?> closestFloor, Func<Vector3, bool> usable)
+    {
+        foreach (float radius in RendezvousSearchRadii)
+        {
+            if (radius == 0f)
+                continue;
+            for (int index = 0; index < 8; index++)
+            {
+                double angle = index * Math.PI * 2 / 8;
+                Vector3 desired = point + new Vector3((float)(Math.Cos(angle) * radius), (float)(Math.Sin(angle) * radius), 0f);
+                Vector3? floor = closestFloor(desired);
+                if (floor.HasValue && Math.Abs(floor.Value.Z - point.Z) <= MaximumReplacementHeightGap && usable(floor.Value))
+                    return floor;
+            }
+        }
+        return null;
+    }
+
+    /// <summary>
     /// The first candidate that is not where the bot already stands. A point under the bot cannot repair anything: the
     /// relocation would report success while the bot failed again from the same spot.
     /// </summary>

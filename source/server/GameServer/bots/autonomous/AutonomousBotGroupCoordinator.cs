@@ -3687,6 +3687,53 @@ public static partial class AutonomousBotGroupCoordinator
     }
 
     /// <summary>
+    /// Owner 2026-12-06: a regroup point on a patch of mesh cut off from the ground around it is moved. hibernia-06f74b-370 kept its
+    /// point for 1 h 45 on such a patch in Breifine (396692,373628: "no ground between the center and the slot"); nobody could walk
+    /// there, the members were teleported onto it among the enemy and the leader cycled on the way. The nearest floor around it on
+    /// main ground where every slot can be built takes its place; with none, the gate of the realm's border keep, as for a point
+    /// off the mesh (RendezvousGroundOrKeep).
+    /// </summary>
+    private static void MoveCutOffRendezvous(Session session, GameBot[] roster, eRealm realm)
+    {
+        Region region = WorldMgr.GetRegion(session.RendezvousRegion);
+        Zone zone = region?.GetZone((int)session.Rendezvous.X, (int)session.Rendezvous.Y);
+        IPathfindingMgr nav = PathfindingProvider.Instance;
+        if (zone == null || !nav.IsAvailable || !nav.HasNavmesh(zone))
+            return;
+        Vector3 cutOff = session.Rendezvous;
+        bool hasKeep = AutonomousRvrStaging.TryGetBorderKeepNear(realm, session.RendezvousRegion,
+            new Vector2(cutOff.X, cutOff.Y), out AutonomousRvrStaging.BorderKeep keep) &&
+            keep.RegionId == session.RendezvousRegion;
+        Vector3? ground = AutonomousRvrRecovery.ConnectedRendezvous(cutOff,
+            point => nav.GetClosestPoint(zone, point, 96, 96, 192, nav.DefaultFilters),
+            floor =>
+            {
+                if (!OnMainGround(region, hasKeep, keep, floor))
+                    return false;
+                session.Rendezvous = floor;
+                if (TryBuildRendezvousSlots(session, roster))
+                    return true;
+                session.Rendezvous = cutOff;
+                return false;
+            });
+        if (ground.HasValue)
+        {
+            Log.Info($"RVR_RENDEZVOUS_CUT_OFF group={session.Id} region={session.RendezvousRegion} " +
+                     $"from={(int)cutOff.X},{(int)cutOff.Y},{(int)cutOff.Z} to={(int)ground.Value.X},{(int)ground.Value.Y},{(int)ground.Value.Z} " +
+                     $"moved=ground name=\"{session.RendezvousName}\"");
+            return;
+        }
+        if (!AutonomousFrontierRelease.TryGateFront(realm, session.RendezvousRegion, out Point3D gate))
+            return;
+        session.Rendezvous = new Vector3(gate.X, gate.Y, gate.Z);
+        session.RendezvousName = "its border keep";
+        session.RegroupAtKeep = true;
+        TryBuildRendezvousSlots(session, roster);
+        Log.Info($"RVR_RENDEZVOUS_CUT_OFF group={session.Id} region={session.RendezvousRegion} " +
+                 $"from={(int)cutOff.X},{(int)cutOff.Y},{(int)cutOff.Z} to={gate.X},{gate.Y},{gate.Z} moved=keep name=\"{session.RendezvousName}\"");
+    }
+
+    /// <summary>
     /// A floor is the zone's main ground, not a ledge cut off from it. In the zone of the border keep: the walk from the keep reaches it.
     /// In any other zone (Breifine, for Druim Ligen): the seam file's main area of that zone, by the road anchor nearest the floor (an
     /// estimate, as everywhere it is used); no road data or no main area leaves the floor accepted.
@@ -3755,10 +3802,10 @@ public static partial class AutonomousBotGroupCoordinator
             // is fetched afterwards, by the leader, with the party behind it (ChooseRvrDestination).
             GameBot[] roster = BotMembers(session.Group);
             GameBot regroupLeader = ChooseLeader(session, roster) ?? roster.FirstOrDefault();
-            void BuildSlots()
+            bool BuildSlots(out string failureReason)
             {
-                if (TryBuildRendezvousSlots(session, roster, out string failedMember, out string failureReason))
-                    return;
+                if (TryBuildRendezvousSlots(session, roster, out string failedMember, out failureReason))
+                    return true;
                 session.RendezvousSlots.Clear();
                 // 2026-11-19: 51 failures in 3 hours, a different member each time: the reason says which check refused the slot.
                 if (DiagnosticLog.Allow($"rendezvous-slots:{session.Id}", GameLoop.GameLoopTime, GroupDiagnosticWindowMilliseconds, out int suppressed))
@@ -3766,6 +3813,7 @@ public static partial class AutonomousBotGroupCoordinator
                              $"rendezvous={(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z} member=\"{failedMember}\" " +
                              $"reason=\"{failureReason}\" members={roster.Length}; the old slots are dropped" +
                              LogRateLimiter.SuppressedSuffix(suppressed));
+                return false;
             }
             if (regroupLeader != null)
             {
@@ -3773,7 +3821,7 @@ public static partial class AutonomousBotGroupCoordinator
                 // nobody died. The leader is the anchor; the members follow it there and the released wait at the gate.
                 if (session.ReturnToBorderKeep && TrySetBorderKeepRendezvous(session, regroupLeader))
                 {
-                    BuildSlots();
+                    BuildSlots(out _);
                     return;
                 }
                 session.Rendezvous = new Vector3(regroupLeader.X, regroupLeader.Y, regroupLeader.Z);
@@ -3797,7 +3845,9 @@ public static partial class AutonomousBotGroupCoordinator
                 // 2026-11-19 log: a regroup point whose slots could not be built left the slots of the earlier meeting in place, and the leader
                 // walked toward them (hibernia-f14609-090 stood 4.5 hours between the two points, albion-f14609-214 for 1.5). The old slots
                 // belong to another place: without them each member takes the formation point around the new one.
-                BuildSlots();
+                if (!BuildSlots(out string slotFailure) && !atKeepGate && !session.RegroupAtKeep &&
+                    slotFailure.StartsWith(AutonomousRendezvousNavigation.NoGroundFromCenter, StringComparison.Ordinal))
+                    MoveCutOffRendezvous(session, roster, realm);
                 return;
             }
             return;

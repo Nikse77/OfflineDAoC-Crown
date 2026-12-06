@@ -29,6 +29,10 @@ public static class AutonomousRendezvousNavigation
         return AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, start, rendezvous);
     }
 
+    /// <summary>The slot failure of a center that cannot move along the ground at all: it stands on a patch cut off from the
+    /// ground around it (owner 2026-12-06, the hibernia-06f74b-370 regroup point in Breifine).</summary>
+    public const string NoGroundFromCenter = "no ground between the center and the slot";
+
     /// <summary>
     /// Resolves one deterministic formation offset without allowing it to land
     /// on a nearby prop, shelf, or disconnected polygon. This is called while a
@@ -66,7 +70,7 @@ public static class AutonomousRendezvousNavigation
         Vector3? moved = AutonomousNavigationSurface.MoveAlongGround(nav, zone, center, desired);
         if (!moved.HasValue)
         {
-            failure = "no ground between the center and the slot";
+            failure = NoGroundFromCenter;
             return false;
         }
 
