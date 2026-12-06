@@ -96,21 +96,24 @@ namespace DOL.GS
         {
             if (item == null || item.SlotPosition != (int)eInventorySlot.HeadArmor)
                 return (ushort)(item?.Model ?? 0);
-            if (living is GamePlayer)
+            // A preview has no brain and no realm; it must return before reading any living state.
+            if (living is GamePlayer || living is DisplayModel)
                 return (ushort)(item.Model & 0x1FFF);
 
             eCharacterClass characterClass = living is GameBot bot ? (eCharacterClass)bot.ClassId : eCharacterClass.Unknown;
             return ShownHelmetModel(YuleHelmets, living.Realm, false,
-                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF),
-                living is DisplayModel);
+                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF));
         }
 
         /// <summary>Whether a worn helmet's own color must be dropped because the Yule hat is shown.</summary>
-        public static bool HidesHelmetColor(GameLiving living, DbInventoryItem item) =>
-            item != null &&
-            item.SlotPosition == (int)eInventorySlot.HeadArmor &&
-            living != null &&
-            HidesHelmetColor(YuleHelmets, living.Realm, living is GamePlayer, living is DisplayModel);
+        public static bool HidesHelmetColor(GameLiving living, DbInventoryItem item)
+        {
+            if (item == null || item.SlotPosition != (int)eInventorySlot.HeadArmor || living == null ||
+                living is GamePlayer || living is DisplayModel)
+                return false;
+
+            return HidesHelmetColor(YuleHelmets, living.Realm, isPlayer: false);
+        }
 
         /// <summary>Whether the equipment packet must show the cloak hood up, without changing the living.</summary>
         public static bool CloakHoodUp(GameLiving living)
