@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**A siege operator is not chosen as the successor of a fallen RvR leader** (owner 2026-12-06)
+- The RvR succession (`ChooseRvrSuccessor`, for a death and for a stranded release) took the living member nearest to the death point, which at the wall is the siege operator; a leader leaves its engine ("group leader cannot operate a siege engine"). On Dun nGed (`rvr-keep-103`) the door stood at 16% when the leader of `midgard-06f74b-321` fell at 05:28: the role went to Finnununsten and then to Freidis, both left their engines, nobody hit the door again and the siege was declared defended 16 minutes later. A comrade who works no engine is now preferred; an operator takes the role only when nobody else qualifies, as in `ChooseLeader`.
+- RvR rule: only who inherits the leader role changes, with no effect on combat, statistics or realm points.
+
 **An RvR pocket escape is a release, and a cut-off regroup point moves** (owner 2026-12-06)
 - The last step of the terminal route recovery (`AUTONOMOUS_ROUTE_POCKET_ESCAPE`) no longer moves an RvR bot to a rally point as a plain move: it is released as a casualty (`as=release`), with the succession of a fallen leader first (the same recovery as `RVR_STRANDED_RELEASED`). Ferginorron, leader of `hibernia-06f74b-370`, was thrown to Druim Ligen as a plain move while the regroup point stayed in Breifine; from the keep he cycled on the 207/211 border (`AUTONOMOUS_ZONE_SEAM_CYCLE`) and was thrown back, for 45 minutes. A released leader waiting at its keep moves the regroup there (`RVR_REGROUP_AT_BORDER_KEEP`).
 - An RvR regroup point standing on a patch of mesh cut off from the ground around it (slot failure "no ground between the center and the slot") is moved to the nearest floor on main ground where every slot can be built, else to the gate of the realm's border keep (`RVR_RENDEZVOUS_CUT_OFF`). The `hibernia-06f74b-370` point at 396692,373628 stayed on such a patch for 1 h 45: nobody could walk there, members were teleported onto it among the enemy.

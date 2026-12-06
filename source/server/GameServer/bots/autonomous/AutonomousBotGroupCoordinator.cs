@@ -4318,13 +4318,25 @@ public static partial class AutonomousBotGroupCoordinator
             .Where(member => member != lost && MaySucceedInZone(region, member.CurrentRegionID, member.IsAlive,
                 member.WaitingAtFrontierKeep))
             .ToArray();
-        if (candidates.Length == 0) return null;
-        return candidates
-            .OrderBy(member => Vector3.DistanceSquared(new Vector3(member.X, member.Y, member.Z),
-                new Vector3(death.X, death.Y, death.Z)))
-            .ThenBy(MemberKey)
-            .First();
+        return PickRvrSuccessor(candidates, member => AutonomousSiegeJobs.IsSiegeOperator(member),
+            member => Vector3.DistanceSquared(new Vector3(member.X, member.Y, member.Z), new Vector3(death.X, death.Y, death.Z)),
+            MemberKey);
     }
+
+    /// <summary>
+    /// Owner 2026-12-06: the successor is not a siege operator while a comrade who works no engine qualifies. The nearest living
+    /// member to the leader's death was the operator at the wall: on Dun nGed (rvr-keep-103) the door stood at 16% when the
+    /// leader of midgard-06f74b-321 fell, the role went to Finnununsten and then to Freidis, both left their engines ("group leader
+    /// cannot operate a siege engine") and the siege was declared defended 16 minutes later. An operator still takes the role
+    /// when it is the only one left, as in ChooseLeader. Among equals: the nearest to the death point, then the member key.
+    /// </summary>
+    public static T PickRvrSuccessor<T>(IEnumerable<T> candidates, Func<T, bool> siegeOperator, Func<T, float> distanceSquaredToDeath,
+        Func<T, long> key) where T : class =>
+        candidates?
+            .OrderBy(candidate => siegeOperator(candidate) ? 1 : 0)
+            .ThenBy(distanceSquaredToDeath)
+            .ThenBy(key)
+            .FirstOrDefault();
 
     /// <summary>True when the bot leads the RvR session of its party.</summary>
     public static bool IsRvrSessionLeader(GameBot bot)
