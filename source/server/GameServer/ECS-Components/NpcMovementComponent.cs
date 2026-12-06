@@ -724,7 +724,7 @@ namespace DOL.GS
         private void WalkToInternal(Vector3 destination, short speed)
         {
             if (!AllowPosition(destination)) return;
-            // Owner 2026-12-03: a direct fallback or follow must not cross a closed gate side.
+            // Owner 2026-12-03: a direct fallback, a follow or a path leg must not cross a closed gate side.
             if (AutonomousBattlegroundDoors.BlocksKeepDoorMove(Owner, destination))
             {
                 if (IsMoving)
@@ -781,12 +781,10 @@ namespace DOL.GS
                 UpdateMovement(0);
                 return;
             }
-            // Owner 2026-12-03: a frontier keep assault must not path through a closed gate side.
-            if (AutonomousBattlegroundDoors.BlocksKeepDoorMove(Owner, destination))
-            {
-                PauseMovement(this, destination);
-                return;
-            }
+            // Owner 2026-12-06: the closed-gate rule judges the path (the bot's door-aware view) and each leg
+            // the mover walks (WalkToInternal), not the straight line to the final destination. From the
+            // flanks of Caer Boldiam that line passed the closed gate while the real route went round outside,
+            // and the attackers were paused short of their siege spots with a valid path.
             Zone zone = Owner.CurrentZone;
 
             if (!_pathfinder.ShouldPath(zone, destination))

@@ -205,4 +205,44 @@ public class UT_AutonomousBattlegroundDoors
     {
         Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(2, 0, 100, 100, 100, 100, out _, out _), Is.False);
     }
+
+    [TestCase(true, false, false, true, TestName = "A move in through a closed door plane is blocked")]
+    [TestCase(false, true, false, false, TestName = "A move out through a closed door plane is not blocked")]
+    [TestCase(true, true, false, false, TestName = "A move on the outer side is not blocked")]
+    [TestCase(false, false, false, false, TestName = "A move on the inner side is not blocked")]
+    [TestCase(true, false, true, true, TestName = "Sight in through a closed door is blocked")]
+    [TestCase(false, true, true, true, TestName = "Sight out through a closed door is blocked")]
+    [TestCase(true, true, true, false, TestName = "Sight on one side is not blocked")]
+    public void AMoveIsJudgedInwardAndSightBothWays(bool actorOutside, bool targetOutside, bool forSight, bool expected)
+    {
+        Assert.That(AutonomousBattlegroundDoors.BlocksCrossing(actorOutside, targetOutside, forSight), Is.EqualTo(expected));
+    }
+
+    // Owner 2026-12-06: Caer Boldiam (keep 53), outer gate 14078501 at 624177,407830, keep at 623650,406481.
+    // Midgard attackers walking from the flanks to the siege spots in front of the gate stood still for
+    // minutes: the gate plane puts the ground outside the walls beside the gatehouse on its inner side.
+    private static bool BoldiamGateBlocks(double ax, double ay, double bx, double by, bool forSight)
+    {
+        Assert.That(AutonomousBattlegroundDoors.TryDoorOutwardNormal(1, 0, 624177, 407830, 623650, 406481,
+            out double nx, out double ny), Is.True);
+        return AutonomousBattlegroundDoors.BlocksCrossing(
+            AutonomousBattlegroundDoors.IsOutsideDoorPlane(ax, ay, 624177, 407830, nx, ny),
+            AutonomousBattlegroundDoors.IsOutsideDoorPlane(bx, by, 624177, 407830, nx, ny), forSight);
+    }
+
+    [TestCase(622387, 407379, 623931, 408355, TestName = "Boldiam west flank to the gate front is not blocked")]
+    [TestCase(624709, 406323, 624657, 408071, TestName = "Boldiam east flank to the gate front is not blocked")]
+    [TestCase(624587, 407552, 624554, 407827, TestName = "Boldiam leg up the side of the gatehouse is not blocked")]
+    public void AWalkFromTheFlankToTheGateFrontIsNotBlocked(double ax, double ay, double bx, double by)
+    {
+        Assert.That(BoldiamGateBlocks(ax, ay, bx, by, forSight: false), Is.False);
+        Assert.That(BoldiamGateBlocks(ax, ay, bx, by, forSight: true), Is.True, "sight still crosses the plane");
+    }
+
+    [TestCase(624169, 407845, 624166, 407821, TestName = "A walk in through Boldiam's closed gate is blocked")]
+    [TestCase(624500, 407950, 624450, 407700, TestName = "A walk in past Boldiam's gate jamb is blocked")]
+    public void AWalkInPastTheClosedGateIsStillBlocked(double ax, double ay, double bx, double by)
+    {
+        Assert.That(BoldiamGateBlocks(ax, ay, bx, by, forSight: false), Is.True);
+    }
 }

@@ -250,7 +250,8 @@ public static class AutonomousBattlegroundDoors
     }
 
     /// <summary>
-    /// Owner 2026-12-03: a direct walk or follow that crosses a closed keep door line is refused.
+    /// Owner 2026-12-03: a direct walk, a follow or a path leg that crosses a closed keep door line
+    /// inward is refused (<see cref="BlocksCrossing"/>).
     /// This catches the frontier gate side/jamb, where the navmesh path can miss the door polygon.
     /// The destination itself is allowed when the door is friendly, open, or broken. Owner
     /// 2026-12-04: on the frontier only the objective keep's doors are checked.
@@ -362,6 +363,19 @@ public static class AutonomousBattlegroundDoors
         double normalX, double normalY) =>
         (x - doorX) * normalX + (y - doorY) * normalY >= 0;
 
+    /// <summary>
+    /// Owner 2026-12-06: which crossings of a closed door's plane count. Sight is blocked both ways. A move
+    /// is blocked only from the outer side to the inner side: the jamb bypass of a gate under a ram
+    /// (2026-12-03). The plane runs through the gate, so beside a protruding gatehouse the ground outside
+    /// the walls lies on its inner side: at Caer Boldiam (outer gate 14078501) about ten Midgard attackers
+    /// walking from the flanks to the siege spots in front of the gate were stopped for minutes 700-1800
+    /// units short, on legs passing 380-530 units beside the gate, with a valid route (RVR_KEEP_TRAVEL_STALL,
+    /// siege jobs released for "no progress toward an engine"). A bot really inside that walks out past a
+    /// closed gate is not stopped by this line; a door polygon on its path still is.
+    /// </summary>
+    public static bool BlocksCrossing(bool actorOutside, bool targetOutside, bool forSight) =>
+        forSight ? actorOutside != targetOutside : actorOutside && !targetOutside;
+
     private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
         bool forSight = false, int matchRadius = AttackDoorMatchRadius, GameKeepDoor[] doors = null)
     {
@@ -376,7 +390,8 @@ public static class AutonomousBattlegroundDoors
             if (passable)
                 continue;
             // Only a line that crosses this door's wall line is a through-door attack; two bots on
-            // the same side of a closed gate fight outside (or inside), not through it.
+            // the same side of a closed gate fight outside (or inside), not through it. A move is
+            // judged in one direction only (BlocksCrossing).
             AbstractGameKeep doorKeep = door.Component?.Keep ?? keep;
             if (!TryDoorOutwardNormal(door.DoorId % 100, door.Heading, door.X, door.Y, doorKeep.X, doorKeep.Y,
                     out double ox, out double oy))
@@ -386,7 +401,7 @@ public static class AutonomousBattlegroundDoors
             // plane is a through-door move.
             bool actorOutside = IsOutsideDoorPlane(from.X, from.Y, door.X, door.Y, ox, oy);
             bool targetOutside = IsOutsideDoorPlane(to.X, to.Y, door.X, door.Y, ox, oy);
-            if (actorOutside == targetOutside) continue;
+            if (!BlocksCrossing(actorOutside, targetOutside, forSight)) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
             int radius = DoorMatchRadius(matchRadius, door.DoorId % 100);
             if (distance > radius) continue;
