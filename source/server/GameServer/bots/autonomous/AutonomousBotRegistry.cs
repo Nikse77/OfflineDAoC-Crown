@@ -108,6 +108,7 @@ public static class AutonomousBotRegistry
         {
             Active[bot.DatabaseID] = bot;
             _snapshot = new(-1, []);
+            RealmCrownTracker.OnBotRegistered(bot);
         }
     }
 
@@ -119,6 +120,7 @@ public static class AutonomousBotRegistry
             Active.TryRemove(bot.DatabaseID, out _);
             _snapshot = new(-1, []);
             AutonomousBotEconomy.ForgetCachedDecision(bot.DatabaseID);
+            RealmCrownTracker.OnBotRemoved(bot);
         }
     }
 

@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Realm crowns: a High King for players and a King for autonomous bots** (owner 2026-12-06)
+- A normal player who enters a realm with a vacant High King throne becomes its High King; a later login does not displace the current one. A linkdead player keeps the crown while the linkdead timer runs, so a reconnect keeps it; logout, quit, character change or the end of the linkdead timeout elects the best online normal player of the realm by level, realm points and name. If none remain the throne is vacant. GM/admin accounts and bots are excluded.
+- Once the login ramp has finished, each realm's autonomous bots elect a King by the same ranking. The King is re-ranked when its objective, assignment or phase changes, and a successor is appointed when the outgoing King leaves the world; death does not remove it. Before the ramp the throne is vacant; an empty realm stays vacant and the reason is logged once.
+- Crowns are memory-only and reset at every restart; they are not saved in the database. The WANTED tab shows a **REALM RULERS** box on the desktop and web dashboards, with one row per realm (High King | King) and **Vacant** for an empty office; snapshots from older servers without the field also show Vacant. New logs: `REALM_HIGH_KING_CROWNED`, `REALM_HIGH_KING_VACANT`, `REALM_KING_APPOINTED`, `REALM_KING_VACANT`.
+- RvR impact: none. The crowns are titles only; they do not change combat, statistics, realm points or AI behavior.
+
 **A bot keep siege rolls its defenders** (owner 2026-12-06)
 - The fixed defender cap is replaced by a per-siege roll: 75% 16 (two groups), 22% 24 (three), 3% 32 (four). The roll happens once when the assault opens and is stored on the event, so every recruitment path uses the same cap for that siege. The third realm stays at 8 and the attackers at 40; player-started defense helpers and relic defenders are unchanged. `RVR_KEEP_DEFENDER_CAP` records the roll.
 - RvR rule: only the size of a bot keep siege's defender force changes; combat, statistics and realm points are unaffected.

@@ -363,15 +363,29 @@ async function renderFrontiers() {
 
 async function renderWanted() {
   const f = filters('wanted', { realm: '' });
-  const [wantedAll, recordsAll, leadersAll] = await Promise.all([call('/wanted'), call('/wanted/records'), call('/leaders')]);
+  const [wantedAll, recordsAll, leadersAll, rulers] = await Promise.all([
+    call('/wanted'), call('/wanted/records'), call('/leaders'), call('/rulers').catch(() => []),
+  ]);
   // Each realm has its own top (owner 2026-11-20): a row carries its rank in the list of all realms (position, 0 when it is outside that top)
   // and its rank among its realm (realmPosition, 0 when outside).
   const view = rows => f.realm
     ? rows.filter(r => r.realm === f.realm && r.realmPosition > 0).sort((a, b) => a.realmPosition - b.realmPosition).map(r => ({ ...r, position: r.realmPosition }))
     : rows.filter(r => r.position > 0);
   const wanted = view(wantedAll), records = view(recordsAll), leaders = view(leadersAll);
+  const rulerText = ruler => ruler ? `${ruler.name} - ${ruler.className} L${ruler.level}` : 'Vacant';
+  const rulerRows = REALMS.map(realm => ({
+    realm,
+    highKing: rulerText((rulers || []).find(ruler => ruler.realm === realm && ruler.role === 'High King')),
+    king: rulerText((rulers || []).find(ruler => ruler.realm === realm && ruler.role === 'King')),
+  }));
   return el('div', null,
     el('div', { class: 'toolbar' }, select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; show(); })),
+    el('h2', null, 'REALM RULERS'),
+    table([
+      { label: 'REALM', get: r => r.realm },
+      { label: 'HIGH KING', get: r => r.highKing },
+      { label: 'KING', get: r => r.king },
+    ], rulerRows),
     el('h2', null, 'MOST WANTED'),
     wanted.length ? table([
       { label: '#', get: w => w.position, sort: w => w.position }, { label: 'STREAK', get: w => w.streak, sort: w => w.streak }, { label: 'NAME', get: w => w.name },

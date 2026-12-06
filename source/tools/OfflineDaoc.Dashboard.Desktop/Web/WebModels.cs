@@ -63,6 +63,10 @@ internal sealed record KeepDto(string Name, string Location, string Realm, strin
 internal sealed record LeaderDto(int Position, string Name, string Realm, string Kind, string ClassName, int Level, string RealmRank,
     long RealmPoints, int RealmPosition);
 
+/// <summary>One occupied realm crown: the High King (player) or the King (autonomous bot).</summary>
+internal sealed record RulerDto(string Realm, string Role, string Name, string Kind, string ClassName, int Level,
+    long RealmPoints, string AppointedUtc);
+
 /// <summary>One line of the WANTED tab: a level 50 on a streak of deathblows and what it is worth in bounty points.</summary>
 internal sealed record WantedDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, long BountyPoints,
     string State, string Zone, int RealmPosition);

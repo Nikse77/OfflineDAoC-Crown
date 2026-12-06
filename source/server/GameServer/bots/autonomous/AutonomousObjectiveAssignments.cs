@@ -870,6 +870,7 @@ public static class AutonomousObjectiveAssignments
         bot.PersistentRecord.CurrentCampId = bot.PersistentRecord.TargetName = bot.PersistentRecord.TravelDestination = string.Empty;
         bot.PersistentRecord.ObjectivePhase = $"{(forced ? "Forced" : "Automatic")} realm event — heading to staging";
         bot.MarkAutonomousStateDirty();
+        RealmCrownTracker.OnAssignmentChanged(bot);
     }
 
     private static void Assign(GameBot bot, eAutonomousObjectiveKind kind, (eRealm Realm, int Band) bucket, long epoch, bool forcedRaid = false)
@@ -922,6 +923,7 @@ public static class AutonomousObjectiveAssignments
             GroupWaits.TryRemove(waitKey, out _);
         bot.MarkAutonomousStateDirty();
         AutonomousBotStatusPersistence.Queue(bot);
+        RealmCrownTracker.OnAssignmentChanged(bot);
     }
 
     public static bool IsBetweenPveTasks(OfflineWorldBotRecord record) =>

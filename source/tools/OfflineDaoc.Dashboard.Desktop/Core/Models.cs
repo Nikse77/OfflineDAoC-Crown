@@ -168,8 +168,11 @@ internal sealed record LiveBotStatus(long BotId, int Level, string ZoneName, str
 
 internal sealed record LivePlayerStatus(string Name, int Realm, int Level, string ClassName, bool IsAlive, int RegionId, int X, int Y);
 
+internal sealed record LiveRulerStatus(string Realm, string Role, string Name, string Kind, string ClassName,
+    int Level, long RealmPoints, DateTime AppointedUtc);
+
 internal sealed record LiveBotSnapshot(DateTime UpdatedUtc, bool Running, string RequestId, List<LiveBotStatus> Bots,
-    List<LivePlayerStatus>? Players = null);
+    List<LivePlayerStatus>? Players = null, List<LiveRulerStatus>? Rulers = null);
 
 /// <summary>A bot or a player as the last refresh saw it, for the web dashboard's realm maps (owner 2026-11-18).</summary>
 internal sealed record MapPoint(string Kind, string Name, string Realm, string ClassName, int Level, bool IsAlive, int RegionId, int X, int Y);
@@ -219,7 +222,7 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
     List<KeepRow>? Keeps = null, List<LeaderRow>? Leaders = null, bool AutoFace = false,
     double ManaRegenModifier = 1, double EnduranceRegenModifier = 1, List<MapPoint>? MapPoints = null, List<WantedRow>? Wanted = null, List<StreakRecordRow>? StreakRecords = null,
     bool FairplayMode = false, bool SendAlliedBots = true, bool SendEnemyBots = false, int ClientVisibilityDistance = 6000,
-    bool YuleHelmets = false);
+    bool YuleHelmets = false, IReadOnlyList<RulerRow>? Rulers = null);
 
 /// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
@@ -238,6 +241,13 @@ internal sealed record LeaderRow(int Position, string Name, string Realm, string
 /// </summary>
 internal sealed record WantedRow(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, long Value,
     string State, string Zone, int RealmPosition = 0);
+
+/// <summary>One occupied realm crown, or the source row the WANTED tab uses to build its rulers box.</summary>
+internal sealed record RulerRow(string Realm, string Role, string Name, string Kind, string ClassName, int Level,
+    long RealmPoints, DateTime AppointedUtc);
+
+/// <summary>The three fixed rows of the WANTED tab's REALM RULERS box; missing offices read "Vacant".</summary>
+internal sealed record RulerLine(string Realm, string HighKing, string King);
 
 /// <summary>
 /// One line of the historical ranking (owner 2026-11-19): the longest streak of deathblows a player or gamebot ever reached and

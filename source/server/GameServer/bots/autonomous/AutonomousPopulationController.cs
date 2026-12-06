@@ -46,11 +46,15 @@ public static class AutonomousPopulationController
     private static int _polling;
     private static int _loginGeneration;
 
+    /// <summary>Owner 2026-12-06: latched when the eligible login roster is complete; only a server restart clears it.</summary>
+    public static bool RampFinished => _rampFinished;
+
     [GameServerStartedEvent]
     public static void OnServerStarted(DOLEvent e, object sender, EventArgs args)
     {
         Interlocked.Increment(ref _loginGeneration);
         _startedUtc = DateTime.UtcNow;
+        _rampFinished = false;
         OfflineWorldBotRecord[] previouslyOnline = DOLDB<OfflineWorldBotRecord>
             .SelectObjects(DB.Column("IsOnline").IsEqualTo(true))
             .ToArray();
@@ -81,6 +85,7 @@ public static class AutonomousPopulationController
     public static void OnServerStopped(DOLEvent e, object sender, EventArgs args)
     {
         Interlocked.Increment(ref _loginGeneration);
+        _rampFinished = false;
         _timer?.Dispose();
         _timer = null;
         // Persist the coalesced launcher/status batch here. Inventories are
@@ -123,6 +128,15 @@ public static class AutonomousPopulationController
                 AutonomousPopulationRamp.ScaledRampMinutes(_cachedRampMinutes, eligible), nowUtc - _startedUtc);
             int missing = desired - AutonomousBotRegistry.Count - PendingSpawns.Count;
             _populationSatisfied = missing <= 0;
+            if (!_rampFinished && _cachedEnabled)
+            {
+                int activeEligible = eligible == 0
+                    ? 0
+                    : AutonomousBotRegistry.Snapshot().Count(bot => bot != null &&
+                        MayLogin(bot.Level, minimumLevel, maximumLevel) && !desiredParked.Contains(bot.DatabaseID));
+                if (eligible == 0 || activeEligible >= eligible)
+                    _rampFinished = true;
+            }
             if (missing <= 0)
                 return;
 
@@ -402,6 +416,7 @@ public static class AutonomousPopulationController
     }
 
     private static volatile bool _populationSatisfied;
+    private static volatile bool _rampFinished;
 
     private static void QueueOwnerCommands(bool repairOrphans)
     {

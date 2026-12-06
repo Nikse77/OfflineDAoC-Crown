@@ -6,6 +6,7 @@ public partial class MainWindow
     private IReadOnlyList<WantedRow>? _wantedRows;
     private IReadOnlyList<StreakRecordRow>? _recordRows;
     private IReadOnlyList<LeaderRow>? _leaderRows;
+    private IReadOnlyList<RulerRow>? _rulerRows;
 
     /// <summary>Owner 2026-11-20: one realm filter for the three lists of the tab; each realm has its own top (the snapshot carries them).</summary>
     private void SetUpWantedFilter()
@@ -40,16 +41,19 @@ public partial class MainWindow
         : (rows ?? []).Where(row => row.RealmPosition > 0 && row.Realm == realm).OrderBy(row => row.RealmPosition)
             .Select(row => row with { Position = row.RealmPosition }).ToList();
 
-    private void ShowWanted(IReadOnlyList<WantedRow>? wanted, IReadOnlyList<StreakRecordRow>? records)
+    private void ShowWanted(IReadOnlyList<WantedRow>? wanted, IReadOnlyList<StreakRecordRow>? records,
+        IReadOnlyList<RulerRow>? rulers = null)
     {
         _wantedRows = wanted;
         _recordRows = records;
+        _rulerRows = rulers;
         RenderWanted();
     }
 
     private void RenderWanted()
     {
         if (WantedGrid == null) return;
+        RenderRulers();
         string? realm = WantedRealm;
         List<StreakRecordRow> records = RecordsFor(_recordRows, realm);
         SetGridItems(StreakRecordGrid, records);
@@ -62,4 +66,26 @@ public partial class MainWindow
             ? $"MOST WANTED  ·  {RealmWords(realm)}nobody is on a streak of 2 deathblows or more"
             : $"MOST WANTED  ·  {RealmWords(realm)}TOP {wanted.Count}, PLAYERS AND BOTS  ·  as last saved";
     }
+
+    private void RenderRulers()
+    {
+        if (RulerGrid == null) return;
+        SetGridItems(RulerGrid, RulerLinesFor(_rulerRows));
+    }
+
+    /// <summary>One row per realm, High King then King, with "Vacant" when the office is empty or the snapshot is old.</summary>
+    internal static List<RulerLine> RulerLinesFor(IReadOnlyList<RulerRow>? rows)
+    {
+        var lines = new List<RulerLine>(3);
+        foreach (string realm in new[] { "Albion", "Midgard", "Hibernia" })
+        {
+            RulerRow? highKing = rows?.FirstOrDefault(row => row.Realm == realm && row.Role == "High King");
+            RulerRow? king = rows?.FirstOrDefault(row => row.Realm == realm && row.Role == "King");
+            lines.Add(new RulerLine(realm, RulerText(highKing), RulerText(king)));
+        }
+        return lines;
+    }
+
+    private static string RulerText(RulerRow? row) =>
+        row == null ? "Vacant" : $"{row.Name} - {row.ClassName} L{row.Level}";
 }

@@ -25,7 +25,8 @@ public static class AutonomousBotDashboard
         int RegionId = 0, int X = 0, int Y = 0);
     /// <summary>A player who is in the world (owner 2026-11-18, for the web dashboard's realm maps).</summary>
     public sealed record PlayerStatus(string Name, int Realm, int Level, string ClassName, bool IsAlive, int RegionId, int X, int Y);
-    public sealed record Snapshot(DateTime UpdatedUtc, bool Running, string RequestId, BotStatus[] Bots, PlayerStatus[] Players = null);
+    public sealed record Snapshot(DateTime UpdatedUtc, bool Running, string RequestId, BotStatus[] Bots,
+        PlayerStatus[] Players = null, RealmCrownTracker.RulerStatus[] Rulers = null);
 
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousBotDashboard));
     private static Timer _timer;
@@ -123,7 +124,10 @@ public static class AutonomousBotDashboard
                     .Select(Capture)
                     .ToArray()
                 : [];
-            var snapshot = new Snapshot(DateTime.UtcNow, running, requestId, bots, players);
+            // The rulers are independent of the bot population: a running server with population
+            // disabled still publishes the players' High King crowns to every dashboard.
+            RealmCrownTracker.RulerStatus[] rulers = running ? RealmCrownTracker.Snapshot() : [];
+            var snapshot = new Snapshot(DateTime.UtcNow, running, requestId, bots, players, rulers);
             string temporaryPath = FilePath + ".tmp";
             using (var stream = new FileStream(temporaryPath, FileMode.Create, FileAccess.Write,
                        FileShare.Read, 64 * 1024, FileOptions.SequentialScan))

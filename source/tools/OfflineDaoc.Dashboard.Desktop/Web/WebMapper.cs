@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using OfflineDaoc.Configuration;
 using OfflineDaoc.Launcher;
 using DOL.GS;
@@ -64,6 +66,12 @@ internal static class WebMapper
 
     public static LeaderDto Leader(LeaderRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Level,
         item.RealmRank, item.RealmPoints, item.RealmPosition);
+
+    public static RulerDto Ruler(RulerRow item) => new(item.Realm, item.Role, item.Name, item.Kind, item.ClassName, item.Level,
+        item.RealmPoints, item.AppointedUtc.ToUniversalTime().ToString("O"));
+
+    public static List<RulerDto> Rulers(IEnumerable<RulerRow>? rows) =>
+        (rows ?? []).Select(Ruler).ToList();
 
     public static WantedDto Wanted(WantedRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName, item.Streak,
         item.Value, item.State, item.Zone, item.RealmPosition);

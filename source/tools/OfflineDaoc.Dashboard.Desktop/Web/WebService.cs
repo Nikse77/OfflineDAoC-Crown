@@ -392,6 +392,13 @@ internal sealed partial class WebService : IAsyncDisposable
             return Json((picture.Snapshot.Leaders ?? []).Select(WebMapper.Leader).ToList());
         });
 
+        api.MapGet("/rulers", () =>
+        {
+            Picture? picture = _picture.Current;
+            if (picture == null) return NoPicture;
+            return Json(WebMapper.Rulers(picture.Snapshot.Rulers));
+        });
+
         api.MapGet("/wanted", () =>
         {
             Picture? picture = _picture.Current;

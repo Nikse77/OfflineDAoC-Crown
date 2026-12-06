@@ -179,6 +179,10 @@ internal sealed class SnapshotReader
         List<LeaderRow> leaders = ReadRealmPointLeaders(connection);
         List<WantedRow> wanted = ReadWanted(connection, liveSnapshot);
         List<StreakRecordRow> streakRecords = ReadStreakRecords(connection, liveSnapshot);
+        List<RulerRow> rulers = liveSnapshotIsAuthoritative && liveSnapshot!.Rulers != null
+            ? liveSnapshot.Rulers.Select(ruler => new RulerRow(ruler.Realm, ruler.Role, ruler.Name, ruler.Kind,
+                ruler.ClassName, ruler.Level, ruler.RealmPoints, ruler.AppointedUtc)).ToList()
+            : [];
         bool rvrAnnouncements = Sql.ReadSwitch(connection, "rvr_battleground_announcements");
         bool pveAnnouncements = Sql.ReadSwitch(connection, "pve_realm_event_announcements");
         bool sendAlliedBots = Sql.ReadServerBoolean(connection, "bot_map_allied", true);
@@ -190,7 +194,7 @@ internal sealed class SnapshotReader
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
             Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots, clientVisibilityDistance,
-            Sql.ReadServerBoolean(connection, "yule_helmets", false));
+            Sql.ReadServerBoolean(connection, "yule_helmets", false), rulers);
     }
 
     /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>

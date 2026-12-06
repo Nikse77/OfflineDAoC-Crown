@@ -134,6 +134,13 @@ paths:
       responses:
         "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Leader" } } } } }
         "409": { $ref: "#/components/responses/NoPicture" }
+  /rulers:
+    get:
+      tags: [RvR]
+      summary: The High King (player) and King (autonomous bot) of each realm, when occupied
+      responses:
+        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Ruler" } } } } }
+        "409": { $ref: "#/components/responses/NoPicture" }
   /wanted:
     get:
       tags: [RvR]
@@ -809,6 +816,17 @@ components:
         level: { type: integer }
         realmRank: { type: string }
         realmPoints: { type: integer, format: int64 }
+    Ruler:
+      type: object
+      properties:
+        realm: { type: string }
+        role: { type: string, enum: [High King, King] }
+        name: { type: string }
+        kind: { type: string, enum: [Player, Bot] }
+        className: { type: string }
+        level: { type: integer }
+        realmPoints: { type: integer, format: int64 }
+        appointedUtc: { type: string, format: date-time }
     Wanted:
       type: object
       properties:
