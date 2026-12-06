@@ -71,11 +71,45 @@ namespace DOL.Tests
             Assert.That(RealmEventPolicy.SiegeReady(true, false, 170, 96), Is.True);
         }
 
-        [Test]
-        public void BotKeepAssaultUsesSixteenDefenders()
+        [TestCase(0.0, 16)]
+        [TestCase(0.749999, 16)]
+        [TestCase(0.75, 24)]
+        [TestCase(0.969999, 24)]
+        [TestCase(0.97, 32)]
+        [TestCase(0.999999, 32)]
+        public void BotKeepAssaultDefendersFollowTheRoll(double roll, int expected)
         {
-            Assert.That(RealmEventPolicy.KeepDefenders, Is.EqualTo(16));
-            Assert.That(RealmEventPolicy.DefenderCap(relic: false), Is.EqualTo(16));
+            Assert.That(RealmEventPolicy.KeepDefenderCount(roll), Is.EqualTo(expected));
+            Assert.That(RealmEventPolicy.DefenderCap(relic: false, keepDefenderCap: expected), Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void BotKeepAssaultDefenderDistributionIsSeventyFiveTwentyTwoThree()
+        {
+            int common = 0, uncommon = 0, rare = 0;
+            for (int i = 0; i < 1000; i++)
+            {
+                switch (RealmEventPolicy.KeepDefenderCount((i + 0.5) / 1000.0))
+                {
+                    case 16: common++; break;
+                    case 24: uncommon++; break;
+                    case 32: rare++; break;
+                }
+            }
+
+            Assert.Multiple(() =>
+            {
+                Assert.That(common, Is.EqualTo(750));
+                Assert.That(uncommon, Is.EqualTo(220));
+                Assert.That(rare, Is.EqualTo(30));
+            });
+        }
+
+        [Test]
+        public void RelicAndThirdRealmDefendersKeepTheirOwnCaps()
+        {
+            Assert.That(RealmEventPolicy.DefenderCap(relic: true, keepDefenderCap: 16), Is.EqualTo(120));
+            Assert.That(RealmEventPolicy.DefenderCap(relic: false, keepDefenderCap: 32), Is.EqualTo(32));
             Assert.That(RealmEventPolicy.ThirdRealmCap(relic: false), Is.EqualTo(8));
         }
 

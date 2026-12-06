@@ -5,8 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
-**A bot keep siege fields sixteen defenders** (owner 2026-12-06)
-- The fixed defender cap of a bot keep siege is now 16 instead of 24: two groups, with the third realm still 8 and 40 attackers. Player-started defense helper sizes and relic defenders are unchanged.
+**A bot keep siege rolls its defenders** (owner 2026-12-06)
+- The fixed defender cap is replaced by a per-siege roll: 75% 16 (two groups), 22% 24 (three), 3% 32 (four). The roll happens once when the assault opens and is stored on the event, so every recruitment path uses the same cap for that siege. The third realm stays at 8 and the attackers at 40; player-started defense helpers and relic defenders are unchanged. `RVR_KEEP_DEFENDER_CAP` records the roll.
 - RvR rule: only the size of a bot keep siege's defender force changes; combat, statistics and realm points are unaffected.
 
 **Attackers on the flanks of a keep walk round to the gate front again** (owner 2026-12-06)

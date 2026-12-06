@@ -95,6 +95,8 @@ public static partial class AutonomousRvrEventLayer
         /// automatic siege by the same realm that has not begun fighting yet.</summary>
         public bool Forced;
         public bool ThirdRealmIntervenes = Random.Shared.NextDouble() < RealmEventPolicy.ThirdRealmChance;
+        /// <summary>Owner 2026-12-06: the defender cap rolled once for this bot keep siege (75% 16, 22% 24, 3% 32).</summary>
+        public int KeepDefenderCap = RealmEventPolicy.RollKeepDefenders();
         /// <summary>The losing realm's one counterattack after a player took its keep (StartRetake).</summary>
         public bool Retake;
         public int RetakeCap;
@@ -221,6 +223,7 @@ public static partial class AutonomousRvrEventLayer
                 DefenderRealm = target.OwningRealm, RelicKeep = target.IsRelicKeep, Forced = true,
                 CreatedTick = now, ExpiresTick = now + RealmEventPolicy.RecruitmentMilliseconds
             };
+            LogKeepDefenderCap(Events[target.Id], "forced");
             SupersedeAutomaticSieges(Events[target.Id], now);
             RealmEventNotices.Queue(target.Id, attacker, $"Warbands are marching on {Place(target.Name)}. Join the assault as you arrive!");
             RealmEventRecords.Begin(target.Id, target.Name, target.IsRelicKeep ? "Relic keep" : "Keep", GlobalConstants.RealmToName(attacker), "Forced continuous siege; defender: " + GlobalConstants.RealmToName(target.OwningRealm));
@@ -682,6 +685,7 @@ public static partial class AutonomousRvrEventLayer
                 };
                 active.Attackers[force.GroupId] = force.MemberCount;
                 Events[selected.Id] = active;
+                LogKeepDefenderCap(active, "automatic");
                 OpenedTicks[force.Realm] = nowTick;
                 RealmEventRecords.Begin(selected.Id, selected.Name, selected.IsRelicKeep ? "Relic keep" : "Keep", GlobalConstants.RealmToName(force.Realm), "Automatic continuous siege; defender: " + GlobalConstants.RealmToName(selected.OwningRealm));
                 if (!StagedAssault)
@@ -848,8 +852,8 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Each realm's share of a bot siege. Run 2026-10-07: battle reinforcements filled defenders and the third realm to
     /// the attacker cap (64 each), so armies that marched with 33-34 met 54-56 defenders plus the keep's guards and every
-    /// siege failed. Keep sieges use the fixed 16-defender cap; relic defenders answer the army that actually marched
-    /// (DefenseRatio of it, at least 8). The third realm keeps its own cap.
+    /// siege failed. Keep sieges use their per-siege rolled 16/24/32-defender cap; relic defenders answer the army that
+    /// actually marched (DefenseRatio of it, at least 8). The third realm keeps its own cap.
     /// </summary>
     private static int SiegeRealmCap(ActiveEvent active, eRealm realm)
     {
@@ -867,12 +871,13 @@ public static partial class AutonomousRvrEventLayer
         if (!SiegeScheduling) return Capacity(active);
         if (active.DefenseReaction) return ResponseCap(true, active.DefenseScale);
 
-        int cap = RealmEventPolicy.DefenderCap(active.RelicKeep);
+        int cap = RealmEventPolicy.DefenderCap(active.RelicKeep, active.KeepDefenderCap);
 
         // Owner 2026-12-03: bot keep assaults now draw their full defender cap
         // instead of being scaled down to half of the marched attackers (which
         // stopped at 20 for a full 40-attacker army). Relic keeps keep the
-        // existing attacker-ratio rule. Owner 2026-12-06: the cap is 16, two groups.
+        // existing attacker-ratio rule. Owner 2026-12-06: the cap is rolled once
+        // per siege (75% 16, 22% 24, 3% 32).
         if (!active.RelicKeep)
             return cap;
 
@@ -1049,6 +1054,7 @@ public static partial class AutonomousRvrEventLayer
             ExpiresTick = nowTick + RetakeMusterMilliseconds + RealmEventPolicy.RecruitmentMilliseconds,
         };
         Events[target.Id] = retake;
+        LogKeepDefenderCap(retake, "retake");
         BeginMuster(retake, nowTick, RetakeMusterMilliseconds);
         string loser = GlobalConstants.RealmToName(retaker);
         RealmEventNotices.Queue(target.Id, retaker, $"{Place(target.Name)} has fallen! Rally at the outpost: we take it back.");
@@ -1059,6 +1065,17 @@ public static partial class AutonomousRvrEventLayer
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_RETAKE_STARTED target={target.Id} keep=\"{target.Name}\" retaker={loser} " +
             $"holder={GlobalConstants.RealmToName(newOwner)} cap={retake.RetakeCap} musterMinutes={RetakeMusterMilliseconds / 60_000}");
+    }
+
+    /// <summary>Owner 2026-12-06: record the defender cap rolled for this bot keep siege.</summary>
+    private static void LogKeepDefenderCap(ActiveEvent active, string source)
+    {
+        if (active == null || active.RelicKeep || active.DefenseReaction)
+            return;
+        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+        if (log.IsInfoEnabled)
+            log.Info($"RVR_KEEP_DEFENDER_CAP target={active.TargetId} keep=\"{active.Target?.Name}\" " +
+                     $"defenders={active.KeepDefenderCap} source={source}");
     }
 
     private static void BeginMuster(ActiveEvent active, long nowTick, long milliseconds = HomeMusterMilliseconds)
