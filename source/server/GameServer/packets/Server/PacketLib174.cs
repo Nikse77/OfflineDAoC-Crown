@@ -518,25 +518,26 @@ namespace DOL.GS.PacketHandler
 
 						ushort model = AutonomousBotGuilds.ModelShown(living, item);
 						int texture = AutonomousBotGuilds.Texture(living, item); // guild emblem on a bot's cloak and shield
+						int effect = AutonomousBotGuilds.EffectShown(living, item);
 
 						if ((texture & ~0xFF) != 0)
 							model |= 0x8000;
 						else if ((texture & 0xFF) != 0)
 							model |= 0x4000;
-						if (item.Effect != 0)
+						if (effect != 0)
 							model |= 0x2000;
 
 						pak.WriteShort(model);
 
 						if (item.SlotPosition > Slot.RANGED || item.SlotPosition < Slot.RIGHTHAND)
-							pak.WriteByte((byte)item.Extension);
+							pak.WriteByte(RealmCrownAppearance.ExtensionShown(living, item, item.Extension));
 
 						if ((texture & ~0xFF) != 0)
 							pak.WriteShort((ushort)texture);
 						else if ((texture & 0xFF) != 0)
 							pak.WriteByte((byte)texture);
-						if (item.Effect != 0)
-							pak.WriteShort((ushort)item.Effect);
+						if (effect != 0)
+							pak.WriteShort((ushort)effect);
 					}
 				}
 				else

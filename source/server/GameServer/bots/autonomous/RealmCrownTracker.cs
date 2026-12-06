@@ -345,6 +345,7 @@ namespace DOL.GS
             crown.HighKingVacantLogged = false;
             Log.Info($"REALM_HIGH_KING_CROWNED realm={RealmName(player.Realm)} name=\"{player.Name}\" " +
                      $"level={player.Level} rp={player.RealmPoints} reason={reason}");
+            BroadcastRealmKingAppearance(RealmKey(player.Realm));
         }
 
         private static void VacateHighKing(Crown crown, eRealm realm, string reason)
@@ -353,10 +354,12 @@ namespace DOL.GS
             crown.HighKingAppointedUtc = default;
             crown.HighKingVacantLogged = true;
             LogHighKingVacant(realm, reason);
+            BroadcastRealmKingAppearance(realm);
         }
 
         private static void CrownKing(Crown crown, GameBot bot, string reason)
         {
+            GameBot previous = crown.King;
             crown.King = bot;
             crown.KingAppointedUtc = DateTime.UtcNow;
             crown.KingSignature = KingSignature(bot);
@@ -364,14 +367,38 @@ namespace DOL.GS
             crown.KingVacantLogged = false;
             Log.Info($"REALM_KING_APPOINTED realm={RealmName(bot.Realm)} name=\"{bot.Name}\" " +
                      $"level={bot.Level} rp={bot.AutonomousRealmPoints} reason={reason}");
+            if (previous != null && !ReferenceEquals(previous, bot))
+                BroadcastKingAppearance(previous);
+            BroadcastKingAppearance(bot);
         }
 
         private static void VacateKing(Crown crown)
         {
+            GameBot previous = crown.King;
             crown.King = null;
             crown.KingAppointedUtc = default;
             crown.KingSignature = string.Empty;
             crown.KingVacantLogged = false;
+            if (previous != null)
+                BroadcastKingAppearance(previous);
+        }
+
+        private static void BroadcastKingAppearance(GameBot bot)
+        {
+            if (bot == null)
+                return;
+
+            NpcService.Instance.Post<GameBot>(static king =>
+            {
+                if (king != null && king.ObjectState == GameObject.eObjectState.Active)
+                    king.BroadcastLivingEquipmentUpdate();
+            }, bot);
+        }
+
+        private static void BroadcastRealmKingAppearance(eRealm realm)
+        {
+            if (Crowns.TryGetValue(realm, out Crown crown))
+                BroadcastKingAppearance(crown.King);
         }
 
         private static void LogHighKingVacant(eRealm realm, string reason) =>
@@ -438,6 +465,28 @@ namespace DOL.GS
                     CrownHighKing(crown, successor, "logout");
                 else
                     VacateHighKing(crown, realm, "logout");
+            }
+        }
+
+        /// <summary>Thread-safe: whether this bot currently holds its realm's crown.</summary>
+        public static bool IsKing(GameBot bot)
+        {
+            if (bot == null)
+                return false;
+
+            lock (Sync)
+                return Crowns.Values.Any(crown => ReferenceEquals(crown.King, bot));
+        }
+
+        /// <summary>Thread-safe: whether the realm has a High King whose session is still present.</summary>
+        public static bool HasHighKing(eRealm realm)
+        {
+            lock (Sync)
+            {
+                if (!_started || !Crowns.TryGetValue(realm, out Crown crown) || crown.HighKing == null)
+                    return false;
+
+                return IsHighKingSessionPresent(crown.HighKing);
             }
         }
 

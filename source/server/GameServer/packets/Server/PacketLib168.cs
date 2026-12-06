@@ -1197,12 +1197,13 @@ namespace DOL.GS.PacketHandler
 						var model = AutonomousBotGuilds.ModelShown(living, item);
 						// A gamebot's or companion's cloak and shield show its guild emblem (AutonomousBotGuilds).
 						int texture = AutonomousBotGuilds.Texture(living, item);
+						int effect = AutonomousBotGuilds.EffectShown(living, item);
 
 						if ((texture & ~0xFF) != 0)
 							model |= 0x8000;
 						else if ((texture & 0xFF) != 0)
 							model |= 0x4000;
-						if (item.Effect != 0)
+						if (effect != 0)
 							model |= 0x2000;
 
 						pak.WriteShort(model);
@@ -1211,8 +1212,8 @@ namespace DOL.GS.PacketHandler
 							pak.WriteShort((ushort) texture);
 						else if ((texture & 0xFF) != 0)
 							pak.WriteByte((byte) texture);
-						if (item.Effect != 0)
-							pak.WriteShort((ushort) item.Effect);
+						if (effect != 0)
+							pak.WriteShort((ushort) effect);
 					}
 				}
 				else

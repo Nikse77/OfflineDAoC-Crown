@@ -126,6 +126,8 @@ namespace DOL.GS
         {
             if (item == null)
                 return 0;
+            if (RealmCrownAppearance.RoyalModelShown(living, item) != 0)
+                return RealmCrownAppearance.RoyalExtension(item.SlotPosition);
             if (item.SlotPosition == (int)eInventorySlot.HeadArmor &&
                 ShownHelmetModel(living, item) != (ushort)(item.Model & 0x1FFF))
                 return 0;

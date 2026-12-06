@@ -89,9 +89,14 @@ namespace DOL.GS
         }
 
         /// <summary>The texture sent for an item: a cloak or shield shows the shown guild's emblem, otherwise the item's own.
-        /// Owner 2026-12-06: the Yule hat shows its own colours, so no helmet colour is sent.</summary>
+        /// Owner 2026-12-06: the Yule hat shows its own colours, so no helmet colour is sent. A King's royal
+        /// pieces also keep their original colours: the worn item's colour and emblem are not sent.</summary>
         public static int Texture(GameLiving living, DbInventoryItem item)
         {
+            if (item == null)
+                return 0;
+            if (RealmCrownAppearance.RoyalModelShown(living, item) != 0)
+                return 0;
             if (AutonomousBotAppearance.HidesHelmetColor(living, item))
                 return 0;
 
@@ -105,16 +110,31 @@ namespace DOL.GS
         public const int BotCloakModel = 557;
 
         /// <summary>The model sent to the client for a worn item: a bot's cloak always looks the same, whatever it bought or looted;
-        /// Owner 2026-12-05: a helmet may show the realm Yule hat or a companion's class hat. The item itself is unchanged.</summary>
+        /// Owner 2026-12-05: a helmet may show the realm Yule hat or a companion's class hat. The item itself is unchanged.
+        /// Owner 2026-12-06: a King's six royal pieces replace the model before the helmet and cloak rules, so the
+        /// crown takes precedence over the Yule hat.</summary>
         public static ushort ModelShown(GameLiving living, DbInventoryItem item)
         {
             if (item == null)
                 return 0;
+
+            int royal = RealmCrownAppearance.RoyalModelShown(living, item);
+            if (royal != 0)
+                return (ushort)royal;
+
             if (item.SlotPosition == (int)eInventorySlot.HeadArmor)
                 return AutonomousBotAppearance.ShownHelmetModel(living, item);
             return living is GameBot && item.SlotPosition == (int)eInventorySlot.Cloak
                 ? (ushort)BotCloakModel
                 : (ushort)(item.Model & 0x1FFF);
+        }
+
+        /// <summary>Owner 2026-12-06: a King's royal pieces show no item effect; every other item keeps its own.</summary>
+        public static int EffectShown(GameLiving living, DbInventoryItem item)
+        {
+            if (item == null)
+                return 0;
+            return RealmCrownAppearance.RoyalModelShown(living, item) != 0 ? 0 : item.Effect;
         }
 
         /// <summary>A cloak, or a real shield in the left hand (never a weapon).</summary>

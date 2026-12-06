@@ -34,7 +34,7 @@ namespace DOL.GS.PacketHandler
 				pak.WriteShort((ushort)living.ObjectID);
 				pak.WriteByte(NecromancerPetAppearance.WeaponSlots(living));
 				pak.WriteByte((byte)living.CurrentSpeed); // new in 189b+, speed
-				pak.WriteByte((byte)((living.IsCloakInvisible ? 0x01 : 0x00) | (living.IsHelmInvisible ? 0x02 : 0x00))); // new in 189b+, cloack/helm visibility
+				pak.WriteByte((byte)((living.IsCloakInvisible ? 0x01 : 0x00) | (RealmCrownAppearance.IsHelmHidden(living) ? 0x02 : 0x00))); // new in 189b+, cloack/helm visibility
 				pak.WriteByte((byte)((AutonomousBotAppearance.CloakHoodUp(living) ? 0x01 : 0x00) | (int)living.rangeAttackComponent.ActiveQuiverSlot)); //bit0 is hood up bit4 to 7 is active quiver
 
 				if (items != null)
@@ -46,6 +46,7 @@ namespace DOL.GS.PacketHandler
 						int slot = item.SlotPosition;
 						//model = GetModifiedModel(model);
 						int texture = AutonomousBotGuilds.Texture(living, item); // guild emblem on a bot's cloak and shield
+						int effect = AutonomousBotGuilds.EffectShown(living, item);
 						if (item.SlotPosition == Slot.LEFTHAND || item.SlotPosition == Slot.CLOAK) // for test only cloack and shield
 							slot = slot | ((texture & 0x010000) >> 9); // slot & 0x80 if new emblem
 						pak.WriteByte((byte)slot);
@@ -53,20 +54,20 @@ namespace DOL.GS.PacketHandler
 							model |= 0x8000;
 						else if ((texture & 0xFF) != 0)
 							model |= 0x4000;
-						if (item.Effect != 0)
+						if (effect != 0)
 							model |= 0x2000;
 
 						pak.WriteShort(model);
 
 						if (item.SlotPosition > Slot.RANGED || item.SlotPosition < Slot.RIGHTHAND)
-							pak.WriteByte((byte)item.Extension);
+							pak.WriteByte(RealmCrownAppearance.ExtensionShown(living, item, item.Extension));
 
 						if ((texture & ~0xFF) != 0)
 							pak.WriteShort((ushort)texture);
 						else if ((texture & 0xFF) != 0)
 							pak.WriteByte((byte)texture);
-						if (item.Effect != 0)
-							pak.WriteByte((byte)item.Effect);
+						if (effect != 0)
+							pak.WriteByte((byte)effect);
 					}
 				}
 				else

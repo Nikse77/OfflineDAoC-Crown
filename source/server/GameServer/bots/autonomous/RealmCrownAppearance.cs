@@ -1,0 +1,76 @@
+using DOL.Database;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-06: the King's royal set is presentation-only. The worn items are never changed:
+    /// the packet writer replaces their model, drops their colour and emblem, and hides their effect.
+    /// Empty slots stay empty; the rule only replaces an item that is already worn.
+    /// </summary>
+    public static class RealmCrownAppearance
+    {
+        /// <summary>The body pieces are built on the Plate 1 mesh; the crown is a helmet and uses 0.</summary>
+        public const byte PlateExtension = 1;
+
+        public static int RoyalModel(eRealm realm, int slot, bool highKingPresent)
+        {
+            if (!IsPlayerRealm(realm))
+                return 0;
+
+            if (slot == Slot.HELM)
+            {
+                if (highKingPresent)
+                    return realm switch
+                    {
+                        eRealm.Hibernia => 4840,
+                        eRealm.Midgard => 4841,
+                        _ => 4839,
+                    };
+
+                return realm switch
+                {
+                    eRealm.Hibernia => 4837,
+                    eRealm.Midgard => 4838,
+                    _ => 4836,
+                };
+            }
+
+            return slot switch
+            {
+                Slot.TORSO => highKingPresent ? 4847 : 4842,
+                Slot.LEGS => highKingPresent ? 4848 : 4843,
+                Slot.ARMS => highKingPresent ? 4849 : 4844,
+                Slot.HANDS => highKingPresent ? 4850 : 4845,
+                Slot.FEET => highKingPresent ? 4851 : 4846,
+                _ => 0,
+            };
+        }
+
+        public static bool IsRoyalSlot(int slot) =>
+            slot is Slot.HELM or Slot.TORSO or Slot.LEGS or Slot.ARMS or Slot.HANDS or Slot.FEET;
+
+        /// <summary>The royal model for an item worn by a King, or 0 when the item is left as it is.</summary>
+        public static int RoyalModelShown(GameLiving living, DbInventoryItem item)
+        {
+            if (item == null || living is not GameBot bot || !IsRoyalSlot(item.SlotPosition))
+                return 0;
+            if (!RealmCrownTracker.IsKing(bot))
+                return 0;
+
+            return RoyalModel(bot.Realm, item.SlotPosition, RealmCrownTracker.HasHighKing(bot.Realm));
+        }
+
+        public static byte RoyalExtension(int slot) => slot == Slot.HELM ? (byte)0 : PlateExtension;
+
+        public static byte ExtensionShown(GameLiving living, DbInventoryItem item, byte current) =>
+            RoyalModelShown(living, item) != 0 ? RoyalExtension(item.SlotPosition) : current;
+
+        /// <summary>A King's crown is always visible, even when the worn helmet is hidden.</summary>
+        public static bool IsHelmHidden(GameLiving living) =>
+            living != null && living.IsHelmInvisible &&
+            !(living is GameBot bot && RealmCrownTracker.IsKing(bot));
+
+        private static bool IsPlayerRealm(eRealm realm) =>
+            realm is eRealm.Albion or eRealm.Midgard or eRealm.Hibernia;
+    }
+}
