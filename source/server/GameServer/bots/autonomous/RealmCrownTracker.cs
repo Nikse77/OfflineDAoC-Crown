@@ -165,7 +165,7 @@ namespace DOL.GS
                     .Where(player => IsEligiblePlayer(player) && RealmKey(player.Realm) == realm)
                     .ToList();
 
-                if (crown.HighKing != null && !IsPlayerPresent(realmOnline, crown.HighKing))
+                if (crown.HighKing != null && !IsHighKingSessionPresent(crown.HighKing))
                 {
                     RealmCrownPolicy.Candidate leaving = CandidateOf(crown.HighKing);
                     RealmCrownPolicy.Candidate? elected = RealmCrownPolicy.HighKingOnLogout(
@@ -269,8 +269,9 @@ namespace DOL.GS
             }
         }
 
-        private static bool IsPlayerPresent(IReadOnlyList<GamePlayer> online, GamePlayer player) =>
-            player != null && online.Any(candidate => ReferenceEquals(candidate, player));
+        private static bool IsHighKingSessionPresent(GamePlayer player) =>
+            player?.Client is { } client &&
+            RealmCrownPolicy.IsSessionPresent(client.ClientState, ReferenceEquals(client.Player, player));
 
         private static bool IsKingRegistered(GameBot bot) =>
             bot != null && bot.DatabaseID > 0 && AutonomousBotRegistry.Contains(bot.DatabaseID);
@@ -448,13 +449,11 @@ namespace DOL.GS
                 if (!_started || Crowns.Count == 0)
                     return [];
 
-                List<GamePlayer> online = ClientService.Instance.GetPlayers();
                 var rulers = new List<RulerStatus>(6);
                 foreach (eRealm realm in Realms)
                 {
                     Crown crown = Crowns[realm];
-                    if (crown.HighKing != null && IsEligiblePlayer(crown.HighKing) &&
-                        IsPlayerPresent(online, crown.HighKing))
+                    if (crown.HighKing != null && IsHighKingSessionPresent(crown.HighKing))
                         rulers.Add(new RulerStatus(RealmName(realm), "High King", crown.HighKing.Name, "Player",
                             crown.HighKing.CharacterClass?.Name ?? string.Empty, crown.HighKing.Level,
                             crown.HighKing.RealmPoints, crown.HighKingAppointedUtc));

@@ -6,9 +6,10 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-06: the realm crowns are presentation-only titles. Players and gamebots share one
-    /// ranking: level, then realm points, then name. The realm separates the two offices. Presence is
-    /// decided by the caller: a player whose client session is Playing or Linkdead, and a bot still
-    /// registered in AutonomousBotRegistry. The in-world object state is never part of these rules.
+    /// ranking: level, then realm points, then name. The realm separates the two offices. The reigning
+    /// High King is present while his own client is Playing, WorldEnter or Linkdead; candidates come
+    /// from clients in Playing or Linkdead, and from bots still registered in AutonomousBotRegistry.
+    /// The in-world object state is never part of these rules.
     /// </summary>
     public static class RealmCrownPolicy
     {
@@ -48,6 +49,19 @@ namespace DOL.GS
         public static bool SameOffice(Candidate? left, Candidate? right) =>
             left.HasValue && right.HasValue && left.Value.Realm == right.Value.Realm &&
             string.Equals(left.Value.Name, right.Value.Name, StringComparison.Ordinal);
+
+        /// <summary>
+        /// The reigning High King is present while the client still owns this character and is in
+        /// Playing, WorldEnter (the loading screen) or Linkdead.
+        /// </summary>
+        public static bool IsSessionPresent(GameClient.eClientState state, bool samePlayer)
+        {
+            if (!samePlayer)
+                return false;
+
+            return state is GameClient.eClientState.Playing or GameClient.eClientState.WorldEnter
+                or GameClient.eClientState.Linkdead;
+        }
 
         /// <summary>A vacant High King throne is taken by the first normal player who enters; an occupied one is not challenged.</summary>
         public static Candidate? HighKingOnLogin(Candidate? current, Candidate? entrant) => current ?? entrant;

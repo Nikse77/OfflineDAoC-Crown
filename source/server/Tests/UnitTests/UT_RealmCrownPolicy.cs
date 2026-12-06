@@ -94,6 +94,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void HighKingSessionPresenceIncludesWorldEnterAndRejectsAnotherCharacter()
+        {
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.Playing, true), Is.True);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.WorldEnter, true), Is.True);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.Linkdead, true), Is.True);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.CharScreen, true), Is.False);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.Disconnected, true), Is.False);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.Connecting, true), Is.False);
+            Assert.That(RealmCrownPolicy.IsSessionPresent(GameClient.eClientState.Playing, false), Is.False);
+        }
+
+        [Test]
         public void KingIsVacantBeforeTheRampAndTheBestBotTakesItAfterwards()
         {
             var bots = new[]
