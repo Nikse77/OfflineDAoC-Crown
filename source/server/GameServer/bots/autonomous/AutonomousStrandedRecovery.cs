@@ -10,8 +10,12 @@ namespace DOL.GS;
 /// </summary>
 public static class AutonomousStrandedRecovery
 {
-    /// <summary>Two failed plans this close together count as the same spot.</summary>
-    public const float SameSpotRadius = 96;
+    /// <summary>
+    /// A failed plan this close to the first one of the series counts as the same spot: the widest floor step (768) plus a margin,
+    /// so the floor steps between two failures do not start the count again (2026-12-06 review: with 96 units a bot stepped
+    /// 300 units onto a floor that led nowhere was never released).
+    /// </summary>
+    public const float SameSpotRadius = WideFloorRadius + 32;
 
     /// <summary>Consecutive failed plans from the same spot after which the bot is released.</summary>
     public const int FailuresBeforeRelease = 3;
@@ -22,11 +26,18 @@ public static class AutonomousStrandedRecovery
     /// <summary>The wider floor search, the radius the stuck watchdog calls the void.</summary>
     public const float WideFloorRadius = 768;
 
-    /// <summary>The count of consecutive failed plans after one more: it goes on only when the bot has not moved.</summary>
-    public static int CountFailure(Vector3? previousSpot, Vector3 current, int previousFailures) =>
-        previousSpot.HasValue && Vector3.Distance(previousSpot.Value, current) <= SameSpotRadius
-            ? previousFailures + 1
-            : 1;
+    /// <summary>The count of consecutive failed plans after one more: it goes on only when the bot has not left the spot where
+    /// the series began. A search stopped by its work limit is not a failure of the ground and leaves the count as it is.</summary>
+    public static int CountFailure(Vector3? anchor, Vector3 current, int previousFailures, bool plannerLimit = false) =>
+        plannerLimit
+            ? previousFailures
+            : anchor.HasValue && Vector3.Distance(anchor.Value, current) <= SameSpotRadius
+                ? previousFailures + 1
+                : 1;
+
+    /// <summary>The spot the series is measured from: where its first counted failure happened (an uncounted one changes nothing).</summary>
+    public static Vector3? Anchor(Vector3? anchor, Vector3 current, int failures, bool plannerLimit = false) =>
+        plannerLimit ? anchor : failures == 1 || !anchor.HasValue ? current : anchor;
 
     /// <summary>True when the bot is stranded and must be released instead of retrying.</summary>
     public static bool MustRelease(int failuresAtSpot) => failuresAtSpot >= FailuresBeforeRelease;

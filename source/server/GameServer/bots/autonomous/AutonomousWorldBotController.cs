@@ -6702,9 +6702,13 @@ namespace DOL.GS
                 // hibernia-06f74b-370, was thrown to Druim Ligen as a plain move: the regroup point stayed on a cut-off patch of
                 // Breifine, and from the keep he cycled on the 207/211 border and was thrown back, for 45 minutes. Waiting at
                 // the keep as a released leader, the regroup moves there (RVR_REGROUP_AT_BORDER_KEEP).
+                ushort strandedSourceRegion = bot.CurrentRegionID;
+                ushort strandedSourceZone = bot.CurrentZone?.ID ?? 0;
                 if (AutonomousObjectiveAssignments.Is(bot, eAutonomousObjectiveKind.RvR) &&
                     bot.RecoverStrandedAsRelease(out bool strandedLeader, out GameBot strandedSuccessor))
                 {
+                    // As the plain escape below does: the seams this bot quarantined from that zone belong to the pocket it left.
+                    ClearZonePointQuarantine(bot, strandedSourceRegion, strandedSourceZone, _camp?.RegionId ?? 0);
                     Log.Info($"AUTONOMOUS_ROUTE_POCKET_ESCAPE bot={bot.Name} id={bot.DatabaseID} " +
                              $"from={_lastTerminalRouteFailureRegion}:{(int)current.X},{(int)current.Y},{(int)current.Z} " +
                              $"to={bot.CurrentRegionID}:{bot.X},{bot.Y},{bot.Z} as=release " +

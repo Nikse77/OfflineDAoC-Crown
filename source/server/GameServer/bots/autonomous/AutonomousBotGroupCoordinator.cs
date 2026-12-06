@@ -3693,6 +3693,9 @@ public static partial class AutonomousBotGroupCoordinator
     /// main ground where every slot can be built takes its place; with none, the gate of the realm's border keep, as for a point
     /// off the mesh (RendezvousGroundOrKeep).
     /// </summary>
+    /// <summary>Floors tried for a cut-off regroup point before the border keep (each may build the slots of the whole party).</summary>
+    public const int CutOffRendezvousChecks = 4;
+
     private static void MoveCutOffRendezvous(Session session, GameBot[] roster, eRealm realm)
     {
         Region region = WorldMgr.GetRegion(session.RendezvousRegion);
@@ -3715,7 +3718,7 @@ public static partial class AutonomousBotGroupCoordinator
                     return true;
                 session.Rendezvous = cutOff;
                 return false;
-            });
+            }, CutOffRendezvousChecks);
         if (ground.HasValue)
         {
             Log.Info($"RVR_RENDEZVOUS_CUT_OFF group={session.Id} region={session.RendezvousRegion} " +
@@ -4350,7 +4353,7 @@ public static partial class AutonomousBotGroupCoordinator
 
     /// <summary>
     /// Owner 2026-12-06: a stranded RvR leader is released as a fallen one (GameBot.RecoverStrandedAsRelease), so the
-    /// succession of a death runs before it is moved: the same picker (ChooseRvrSuccessor reads the stranded spot the bot
+    /// succession of a death runs once it has been moved: the same picker (ChooseRvrSuccessor reads the stranded spot the bot
     /// recorded as its death point) and the same promotion. The bot is still alive, which is why the election of
     /// ChooseLeader would never start by itself. Null, and the bot keeps the role, when nobody qualifies.
     /// </summary>

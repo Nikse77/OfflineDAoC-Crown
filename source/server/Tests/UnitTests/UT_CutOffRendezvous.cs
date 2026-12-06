@@ -51,6 +51,16 @@ public class UT_CutOffRendezvous
     }
 
     [Test]
+    public void TheSearchStopsAfterItsCapOfUsableChecks()
+    {
+        int checks = 0;
+        Vector3? chosen = AutonomousRvrRecovery.ConnectedRendezvous(CutOff, point => point, floor => { checks++; return false; }, 4);
+        Assert.That(chosen, Is.Null, "past the cap the caller goes to the border keep");
+        Assert.That(checks, Is.EqualTo(4), "each check may build the slots of the whole party");
+        Assert.That(AutonomousBotGroupCoordinator.CutOffRendezvousChecks, Is.EqualTo(4));
+    }
+
+    [Test]
     public void TheCutOffFailureIsTheCenterThatCannotMove()
     {
         Assert.That(AutonomousRendezvousNavigation.NoGroundFromCenter, Is.EqualTo("no ground between the center and the slot"),

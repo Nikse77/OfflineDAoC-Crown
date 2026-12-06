@@ -31,8 +31,8 @@ public class UT_StrandedRecovery
         Assert.That(failures, Is.EqualTo(1), "the first failure");
         Assert.That(AutonomousStrandedRecovery.MustRelease(failures), Is.False);
 
-        failures = AutonomousStrandedRecovery.CountFailure(Spot, Spot + new Vector3(40, 30, 5), failures);
-        Assert.That(failures, Is.EqualTo(2), "a few units away is the same spot");
+        failures = AutonomousStrandedRecovery.CountFailure(Spot, Spot + new Vector3(300, 0, 5), failures);
+        Assert.That(failures, Is.EqualTo(2), "a floor step of 300 units is still the same spot");
         Assert.That(AutonomousStrandedRecovery.MustRelease(failures), Is.False);
 
         failures = AutonomousStrandedRecovery.CountFailure(Spot, Spot, failures);
@@ -49,10 +49,38 @@ public class UT_StrandedRecovery
     }
 
     [Test]
+    public void TheSeriesStaysAnchoredWhereItBegan()
+    {
+        Vector3? anchor = AutonomousStrandedRecovery.Anchor(null, Spot, 1);
+        Assert.That(anchor, Is.EqualTo(Spot), "the first failure anchors the series");
+        Vector3 stepped = Spot + new Vector3(700, 0, 0);
+        int failures = AutonomousStrandedRecovery.CountFailure(anchor, stepped, 1);
+        anchor = AutonomousStrandedRecovery.Anchor(anchor, stepped, failures);
+        Assert.That(anchor, Is.EqualTo(Spot), "a floor step does not move the anchor");
+        Vector3 steppedBack = Spot + new Vector3(-700, 0, 0);
+        failures = AutonomousStrandedRecovery.CountFailure(anchor, steppedBack, failures);
+        Assert.That(failures, Is.EqualTo(3), "1400 units from the previous failure, 700 from the anchor: the same spot");
+        Assert.That(AutonomousStrandedRecovery.MustRelease(failures), Is.True);
+    }
+
+    [Test]
+    public void ASearchStoppedByItsWorkLimitIsNotCounted()
+    {
+        int failures = AutonomousStrandedRecovery.CountFailure(Spot, Spot, 2, plannerLimit: true);
+        Assert.That(failures, Is.EqualTo(2), "the route may still exist");
+        Assert.That(AutonomousStrandedRecovery.MustRelease(failures), Is.False);
+        Assert.That(AutonomousStrandedRecovery.Anchor(Spot, Spot + new Vector3(5000, 0, 0), failures, plannerLimit: true), Is.EqualTo(Spot),
+            "an uncounted failure leaves the anchor where it was");
+        Assert.That(AutonomousStrandedRecovery.CountFailure(null, Spot, 0, plannerLimit: true), Is.EqualTo(0));
+    }
+
+    [Test]
     public void TheFloorSearchWidensFrom300To768()
     {
         Assert.That(AutonomousStrandedRecovery.NearFloorRadius, Is.EqualTo(300));
         Assert.That(AutonomousStrandedRecovery.WideFloorRadius, Is.EqualTo(768), "the radius the stuck watchdog calls the void");
+        Assert.That(AutonomousStrandedRecovery.SameSpotRadius, Is.GreaterThan(AutonomousStrandedRecovery.WideFloorRadius),
+            "a floor step never starts the count again");
         Assert.That(AutonomousStuckWatchdog.IsOffMesh($"no walkable mesh exists within {AutonomousStrandedRecovery.WideFloorRadius} units"), Is.True);
     }
 

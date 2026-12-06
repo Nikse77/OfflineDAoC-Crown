@@ -1744,7 +1744,7 @@ namespace DOL.GS
         /// di leader con successione". A living bot that cannot plan any route from where it stands (a hole in the navmesh: the
         /// stuck watchdog's void, or keep travel failing from the same spot) is taken away exactly as a casualty would be:
         /// - the spot counts as its death point, and if it leads its RvR party the succession of a fallen leader runs at once
-        ///   (a living comrade of that region, not waiting at a keep, nearest to the spot); with nobody to succeed it keeps the
+        ///   once it has been moved (a living comrade of that region, not waiting at a keep, nearest to the spot); with nobody to succeed it keeps the
         ///   role and, waiting at its keep, moves the regroup there (RVR_REGROUP_AT_BORDER_KEEP), as a leader that fell last;
         /// - it goes to its release point (the border keep of that frontier, a siege force's muster...) in the waiting state a
         ///   release gives it.
@@ -1763,11 +1763,15 @@ namespace DOL.GS
             _deathRegionId = CurrentRegionID;
             _deathLocation = new Point3D(X, Y, Z);
             wasLeader = AutonomousBotGroupCoordinator.IsRvrSessionLeader(this);
-            if (wasLeader)
-                successor = AutonomousBotGroupCoordinator.SucceedStrandedLeader(this);
             StopMovingOnPath();
             StopMoving();
-            return ReleaseToNearestBindAndReturn(returnToParty: true, atOnce: true, stranded: true);
+            // 2026-12-06 review: the succession runs only once the bot has really been moved. A failed move leaves everything as it
+            // was, the leader included; the picker reads the stranded spot recorded above, not where the bot now stands.
+            if (!ReleaseToNearestBindAndReturn(returnToParty: true, atOnce: true, stranded: true))
+                return false;
+            if (wasLeader)
+                successor = AutonomousBotGroupCoordinator.SucceedStrandedLeader(this);
+            return true;
         }
 
         /// <summary>The RVR_RELEASED_MEMBER_PICKED_UP line: who, how long it waited at the keep, what ended the wait and how far its leader was.</summary>

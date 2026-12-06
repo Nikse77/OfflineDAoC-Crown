@@ -79,8 +79,10 @@ public static class AutonomousRvrRecovery
     /// point itself is never kept (its floor is the patch): the nearest floor on the rings around it, within the replacement height
     /// gap, that <paramref name="usable"/> accepts (main ground where the party's slots can be built), or null.
     /// </summary>
-    public static Vector3? ConnectedRendezvous(Vector3 point, Func<Vector3, Vector3?> closestFloor, Func<Vector3, bool> usable)
+    public static Vector3? ConnectedRendezvous(Vector3 point, Func<Vector3, Vector3?> closestFloor, Func<Vector3, bool> usable,
+        int maximumUsableChecks = int.MaxValue)
     {
+        int checks = 0;
         foreach (float radius in RendezvousSearchRadii)
         {
             if (radius == 0f)
@@ -90,7 +92,12 @@ public static class AutonomousRvrRecovery
                 double angle = index * Math.PI * 2 / 8;
                 Vector3 desired = point + new Vector3((float)(Math.Cos(angle) * radius), (float)(Math.Sin(angle) * radius), 0f);
                 Vector3? floor = closestFloor(desired);
-                if (floor.HasValue && Math.Abs(floor.Value.Z - point.Z) <= MaximumReplacementHeightGap && usable(floor.Value))
+                if (!floor.HasValue || Math.Abs(floor.Value.Z - point.Z) > MaximumReplacementHeightGap)
+                    continue;
+                // 2026-12-06 review: each check may build the slots of the whole party in one tick; past the cap the caller falls back.
+                if (checks++ >= maximumUsableChecks)
+                    return null;
+                if (usable(floor.Value))
                     return floor;
             }
         }

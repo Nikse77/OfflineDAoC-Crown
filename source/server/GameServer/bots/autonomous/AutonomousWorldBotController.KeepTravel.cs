@@ -65,6 +65,7 @@ public sealed partial class AutonomousWorldBotController
             _keepTravelKey = key; _keepTravelGeometry = geometry;
             _keepTravelPoints = null; _keepPlanning = null; _keepTravelIndex = 0;
             _keepTravelRetry = 0; _keepTravelFailures = 0;
+            _keepStrandedSpot = null; _keepStrandedFailures = 0;
             _rvrApproachDestination = null;
             _rvrTravelWaypoint = null; _patrolDestination = null;
         }
@@ -84,6 +85,7 @@ public sealed partial class AutonomousWorldBotController
             _keepPlanning.BeginSlice();
             var planningWork = _keepPlanning;
             string failure = "No connected exterior route";
+            bool plannerLimit = false;
             try
             {
                 if (TryResolveKeepTravelApproach(bot, destination, _keepPlanning, _keepPlanningOrigin, out var endpoint) &&
@@ -103,7 +105,7 @@ public sealed partial class AutonomousWorldBotController
                     "Continuing a bounded route search; combat remains responsive");
                 return true;
             }
-            catch (RvrPlanningNavigation.Limit) { failure = "Bounded route-work limit reached"; }
+            catch (RvrPlanningNavigation.Limit) { failure = "Bounded route-work limit reached"; plannerLimit = true; }
             finally
             {
                 // Charge only work actually spent planning. Combat, casting,
@@ -117,9 +119,12 @@ public sealed partial class AutonomousWorldBotController
                 _keepPlanning = null;
                 // Owner 2026-12-06: Maela (leader of hibernia-06f74b-293) retried rvr-roam-103 from the same spot west of Dun nGed
                 // for good, two queries each time, and nothing below ever moved her. The third failed plan in a row from one spot
-                // releases the bot as a casualty (a leader hands the role on first); it is not killed.
-                _keepStrandedFailures = AutonomousStrandedRecovery.CountFailure(_keepStrandedSpot, current, _keepStrandedFailures);
-                _keepStrandedSpot = current;
+                // releases the bot as a casualty (a leader hands the role on first); it is not killed. The first two failures each
+                // step onto the nearest floor below, so the release comes only after two floor steps have failed. The series stays
+                // anchored where it began and the floor steps (up to 768 units) do not break it; a search cut short by its work
+                // limit proves nothing about the ground and is not counted (2026-12-06 review).
+                _keepStrandedFailures = AutonomousStrandedRecovery.CountFailure(_keepStrandedSpot, current, _keepStrandedFailures, plannerLimit);
+                _keepStrandedSpot = AutonomousStrandedRecovery.Anchor(_keepStrandedSpot, current, _keepStrandedFailures, plannerLimit);
                 if (AutonomousStrandedRecovery.MustRelease(_keepStrandedFailures) &&
                     TryReleaseStrandedKeepTraveller(bot, destination, current, failure))
                     return true;
