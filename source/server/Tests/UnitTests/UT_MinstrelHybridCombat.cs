@@ -21,15 +21,22 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void OnlyAGamebotBardInAGroupFightsWithItsSpellsToKeepTheInstrument()
+        public void AGroupedBardFightsWithItsSpellsToKeepTheInstrument()
         {
-            // Owner 2026-11-16: it sings the endurance regeneration song in a fight; alone, or as a companion, it fights as before.
+            // Owner 2026-11-16: it sings the endurance regeneration song in a fight; owner 2026-12-06: companions too.
             Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), true, true), Is.True);
             Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), false, true), Is.False);
-            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), true, false), Is.False);
+            Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), true, false), Is.True);
             Assert.That(BotBrain.PrefersSpellRange(new ClassBard(), false, false), Is.False);
             Assert.That(BotBrain.PrefersSpellRange(new ClassSkald(), true, true), Is.False);
         }
+
+        // isBard, grouped
+        [TestCase(true, true, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        public void ABardKeepsItsCombatSongOnlyInAGroup(bool isBard, bool grouped, bool expected) =>
+            Assert.That(BotBrain.BardKeepsCombatSong(isBard, grouped), Is.EqualTo(expected));
 
         [TestCase("DirectDamage", 0, true)]
         [TestCase("DirectDamage", 2, false)]

@@ -10,6 +10,11 @@ The newest version is first. The history of the original project, up to its rele
 - Companions show the set of their armor material.
 - RvR impact: none; presentation only. Combat, statistics and realm points are unchanged.
 
+**Bard companions and bots keep endurance regeneration** (owner 2026-12-06)
+- While the owner moves out of combat, a temporary Bard companion alternates its speed song with its endurance regeneration song instead of keeping speed alone. A stationary Bard companion, Minstrel and Skald companions and autonomous gamebots keep the old travel rule.
+- In combat, a Bard in a group (companion or autonomous gamebot) now keeps the endurance regeneration song for the whole fight, even when a monster is in melee reach; it holds its instrument and fights with its spells. Solo Bards, Minstrels and Skalds are unchanged.
+- RvR impact: only the Bard's songs change; combat, statistics and realm points are unaffected.
+
 **Battleground level cap on arrival follows the bracket** (owner 2026-12-06)
 - On entering a battleground, a player is sent to the bind point only when above the battleground's level bracket, the same rule the teleporters and the bots use. The old check used the keeps' BaseLevel: Dun Orseo's 39 sent every level 40-49 player out of Cathal Valley (levels 36-49) right after loading.
 - The other battlegrounds now cap at their bracket too (Abermenai 19, Thidranki 24, Murdaigean 29, Caledonia 35 instead of 21, 26, 31 and 46). Players below a bracket, game masters and the other RvR regions are unchanged.

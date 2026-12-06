@@ -875,13 +875,19 @@ namespace DOL.AI.Brain
         private bool UsesDefensiveOnlyPet => BotBody?.CharacterClass != null &&
             AutonomousPetSupport.IsDefensiveOnlyPetClass((eCharacterClass)BotBody.CharacterClass.ID, BotBody.Group?.MemberCount > 1);
 
+        /// <summary>
+        /// Owner 2026-12-06: a Bard in a group, companion or gamebot, keeps its instrument through a fight to sing the
+        /// endurance regeneration song, so it fights with its spells and not with its weapon. Pure.
+        /// </summary>
+        public static bool BardKeepsCombatSong(bool isBard, bool grouped) => isBard && grouped;
+
         // Class role, not pet ownership: includes Runemaster/Wizard as well as
         // summoners. Melee hybrids and archers retain their own combat policy.
         public static bool PrefersSpellRange(ICharacterClass characterClass, bool grouped = false, bool autonomous = false) =>
             characterClass?.ID == (int)eCharacterClass.Minstrel && !grouped && !autonomous ||
-            // Owner 2026-11-16: a gamebot Bard in a group keeps its instrument in a fight, to sing the endurance regeneration song
+            // Owner 2026-11-16: a Bard in a group keeps its instrument in a fight, to sing the endurance regeneration song
             // (a song ends when the instrument leaves the hand), so it fights with its spells and not with its weapon.
-            characterClass?.ID == (int)eCharacterClass.Bard && grouped && autonomous ||
+            BardKeepsCombatSong(characterClass?.ID == (int)eCharacterClass.Bard, grouped) ||
             characterClass?.ClassType == eClassType.ListCaster &&
             characterClass.ID != (int)eCharacterClass.Valewalker &&
             characterClass.ID != (int)eCharacterClass.Vampiir &&
@@ -2583,8 +2589,13 @@ namespace DOL.AI.Brain
             _nextSongTwistTick = 0;
         }
 
-        /// <summary>A bot of a song class that is not fighting keeps only its speed song, with no twist, standing or walking (a gamebot or a companion). Pure.</summary>
-        public static bool OnlySpeedSongOutOfCombat(bool inCombat) => !inCombat;
+        /// <summary>
+        /// A bot of a song class that is not fighting keeps only its speed song, with no twist, standing or walking.
+        /// Owner 2026-12-06: a temporary Bard companion moving with its owner is the exception and also twists its
+        /// endurance regeneration song. Pure.
+        /// </summary>
+        public static bool OnlySpeedSongOutOfCombat(bool inCombat, bool movingBardCompanion = false) =>
+            !inCombat && !movingBardCompanion;
 
         private bool TryMaintainClassicSongTwist()
         {
@@ -2631,9 +2642,9 @@ namespace DOL.AI.Brain
             bool minstrelAtRange = !groupedSupport && !UsesMinstrelHybridCombat && (eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Minstrel &&
                                     !IsUnderImmediateMeleePressure();
             // Owner 2026-11-16: a gamebot Bard in a group sings the endurance regeneration song in a fight, instrument in hand, and
-            // fights with its spells (PrefersSpellRange); a monster in melee reach sends it back to its weapon, as it does a Minstrel.
-            bool bardSingsInCombat = immediateCombat && groupedSupport && IsBard() && bot.IsAutonomousWorldBot &&
-                                     !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper && !IsUnderImmediateMeleePressure();
+            // fights with its spells (PrefersSpellRange). Owner 2026-12-06: a temporary companion Bard does the same, and a grouped
+            // Bard keeps the song even when a monster is in melee reach.
+            bool bardSingsInCombat = immediateCombat && BardKeepsCombatSong(IsBard(), groupedSupport);
             if (immediateCombat && !minstrelAtRange && !bardSingsInCombat)
             {
                 StopTwistedSong();
@@ -2650,7 +2661,10 @@ namespace DOL.AI.Brain
             // Owner 2026-11-12: "Bard, Minstrel, Skald da fermi fuori combat basta che tengano la speed, niente twist" and "anche in movimento fuori combat
             // non serve twistare". A performer out of a fight, standing or walking, keeps its speed song and twists nothing (below): its turns go to
             // the buff pass, and the twist is only for a fight. A companion too (owner 2026-11-15: a companion Bard kept twisting).
-            bool standsStillOutOfCombat = OnlySpeedSongOutOfCombat(immediateCombat);
+            // Owner 2026-12-06: a temporary Bard companion moving with its owner alternates speed and endurance regeneration; every other
+            // companion and every stationary Bard keeps the old rule.
+            bool movingBardCompanion = temporaryCompanion && IsBard() && ownerMoving && !immediateCombat;
+            bool onlySpeedSong = OnlySpeedSongOutOfCombat(immediateCombat, movingBardCompanion);
 
             IEnumerable<Spell> songCandidates = (bot.MiscSpells ?? [])
                 .Concat(bot.InstantMiscSpells ?? [])
@@ -2661,7 +2675,7 @@ namespace DOL.AI.Brain
                                     (eCharacterClass)bot.CharacterClass.ID, spell.SpellType)))
                 .DistinctBy(spell => spell.ID)
                 .Where(spell => !bardSingsInCombat || spell.SpellType == eSpellType.EnduranceRegenBuff)
-                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || !immediateCombat && (traveling || groupedSupport || standsStillOutOfCombat));
+                .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || !immediateCombat && (traveling || groupedSupport || onlySpeedSong));
             if (ownerMoving)
                 songCandidates = songCandidates.GroupBy(spell => spell.SpellType)
                     .Select(group => group.OrderByDescending(spell => spell.Level)
@@ -2681,7 +2695,7 @@ namespace DOL.AI.Brain
             if (!immediateCombat && (traveling || !betweenPulls) && (eCharacterClass)bot.CharacterClass.ID == eCharacterClass.Minstrel &&
                 songs.FirstOrDefault(candidate => candidate.SpellType == eSpellType.SpeedEnhancement) is Spell speedSong)
                 songs = [speedSong];
-            if (standsStillOutOfCombat)
+            if (onlySpeedSong)
                 songs = songs.Where(candidate => candidate.SpellType == eSpellType.SpeedEnhancement).Take(1).ToList();
 
             if (songs.Count == 0)
@@ -3680,6 +3694,7 @@ namespace DOL.AI.Brain
 
                 // Owner 2026-10-31: a spell caster never casts at a keep door; it walks up and hits it with its staff
                 // (companions /spawn included, whatever their no-staff rule: that rule is for monsters and players).
+                bool keepsBardSong = BardKeepsCombatSong(IsBard(), BotBody?.Group?.MemberCount > 1);
                 bool casterAtDoor = CasterHitsDoorWithStaff(PrefersCurrentSpellRange(), Body.TargetObject is DOL.GS.Keeps.GameKeepDoor);
                 bool rangedCaster = PrefersCurrentSpellRange() && !casterAtDoor;
 
@@ -3687,7 +3702,7 @@ namespace DOL.AI.Brain
                 // that order. Clearing it every think made NpcStartAttack stop the
                 // running bot and re-follow, which clients saw as rubberbanding.
                 // A caster meleeing because it is out of power chases like a melee bot.
-                bool outOfPowerMelee = rangedCaster && AllowsCasterStaffMelee && OutOfPowerForOffense();
+                bool outOfPowerMelee = rangedCaster && AllowsCasterStaffMelee && !keepsBardSong && OutOfPowerForOffense();
                 if (rangedCaster && !outOfPowerMelee || !IsMeleeChasing(Body.TargetObject))
                     Body.StopFollowing();
                 if (!rangedCaster && Body.TargetObject is GameLiving meleeTarget && TryEngageUnderMeleePressure(meleeTarget))
@@ -3777,9 +3792,11 @@ namespace DOL.AI.Brain
                         // in with its staff until it can cast again. Cooldowns,
                         // an already-active debuff or a rejected cast never
                         // order a staff charge. /spawn casters skip both melee
-                        // fallbacks and keep to their spells at range.
-                        if (AllowsCasterStaffMelee && TryEngageUnderMeleePressure(spellTarget)) return;
-                        if (AllowsCasterStaffMelee && TryOutOfPowerMelee(spellTarget)) return;
+                        // fallbacks and keep to their spells at range. A grouped
+                        // Bard also skips them: the endurance regeneration song
+                        // must stay up for the whole fight.
+                        if (!keepsBardSong && AllowsCasterStaffMelee && TryEngageUnderMeleePressure(spellTarget)) return;
+                        if (!keepsBardSong && AllowsCasterStaffMelee && TryOutOfPowerMelee(spellTarget)) return;
                         ApproachForOffensiveSpell(spellTarget);
                         return;
                     }

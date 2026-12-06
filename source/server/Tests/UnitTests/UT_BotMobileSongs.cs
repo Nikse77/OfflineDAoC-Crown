@@ -617,7 +617,7 @@ namespace DOL.UnitTests
             Field(typeof(BotBrain), bot.Brain, "_nextInstrumentKitCheck", long.MaxValue);
             Spell buff = new(new DbSpell { SpellID = 99980, Type = "StrengthBuff", Target = "Group",
                 Range = 1500, Duration = 600, Value = 10, CastTime = 3 }, 1);
-            // Out of combat a companion performer keeps only its speed song (owner 2026-11-15), so that is the song that resumes.
+            // A stationary out-of-combat companion performer keeps only its speed song (owner 2026-11-15), so that is the song that resumes.
             Spell song = Song("SpeedEnhancement", id: 99981);
             bot.MiscSpells = new List<Spell> { song, buff };
             MethodInfo maintain = typeof(BotBrain).GetMethod("TryMaintainTravelAndClassBuffs", Hidden);
@@ -658,6 +658,26 @@ namespace DOL.UnitTests
             player.Moving = true;
             typeof(BotBrain).GetMethod("TryMaintainClassicSongTwist", Hidden).Invoke(bot.Brain, null);
             Assert.That(bot.LastRequested, Is.SameAs(speed), "Owner movement releases the buff batch immediately.");
+        }
+
+        [Test]
+        public void AGroupedBardCompanionKeepsEnduranceInCombat()
+        {
+            Bot bot = NewBot(typeof(ClassBard));
+            Player player = Actor<Player>();
+            CompanionGroup(bot, player);
+            bot.CaptureCasts = true;
+            bot.Instrument = new DbInventoryItem { Object_Type = (int)eObjectType.Instrument, DPS_AF = 1 };
+            Field(typeof(BotBrain), bot.Brain, "_nextInstrumentKitCheck", long.MaxValue);
+            Spell speed = Song("SpeedEnhancement", cast: 3, instrument: 1, id: 99983);
+            Spell endurance = Song("EnduranceRegenBuff", cast: 3, instrument: 1, id: 99984);
+            bot.MiscSpells = new List<Spell> { speed, endurance };
+            bot.Attacking = true;
+
+            typeof(BotBrain).GetMethod("TryMaintainClassicSongTwist", Hidden).Invoke(bot.Brain, null);
+
+            Assert.That(bot.LastRequested, Is.SameAs(endurance),
+                "In a fight the grouped Bard sings only the endurance regeneration song.");
         }
 
         [TestCase(8)] [TestCase(40)] [TestCase(80)]
