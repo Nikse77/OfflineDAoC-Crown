@@ -417,8 +417,8 @@ namespace DOL.GS
         private static GameBot KingLocked(eRealm realm) =>
             Crowns.TryGetValue(realm, out Crown crown) ? crown.King : null;
 
-        private static bool HighKingLocked(eRealm realm) =>
-            Crowns.TryGetValue(realm, out Crown crown) && crown.HighKing != null;
+        private static GamePlayer HighKingLocked(eRealm realm) =>
+            Crowns.TryGetValue(realm, out Crown crown) ? crown.HighKing : null;
 
         private static void LogHighKingVacant(eRealm realm, string reason) =>
             Log.Info($"REALM_HIGH_KING_VACANT realm={RealmName(realm)} reason={reason}");
@@ -487,6 +487,9 @@ namespace DOL.GS
                     VacateHighKing(crown, realm, "logout");
             }
         }
+
+        /// <summary>Thread-safe and lock-free: the latest published crowns, without taking the lock.</summary>
+        public static RealmCrownView Current => _view;
 
         /// <summary>Thread-safe and lock-free: reads the published view exactly once.</summary>
         public static bool IsKing(GameBot bot)

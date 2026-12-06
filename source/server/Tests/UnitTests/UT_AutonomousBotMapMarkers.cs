@@ -165,4 +165,80 @@ public sealed class UT_AutonomousBotMapMarkers
                 "enemy bots can be turned on");
         });
     }
+
+    [Test]
+    public void CrownMarkerIdUsesReservedHighNibbles()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotMapMarkers.CrownMarkerId(true, 0x01234567L),
+                Is.EqualTo(0xC1234567u), "High King is 0xC");
+            Assert.That(AutonomousBotMapMarkers.CrownMarkerId(false, 0x01234567L),
+                Is.EqualTo(0xD1234567u), "King is 0xD");
+            Assert.That(AutonomousBotMapMarkers.CrownMarkerId(true, 0xFFFFFFFFL),
+                Is.EqualTo(0xCFFFFFFFu), "only the low 28 bits of the id are used");
+            Assert.That(AutonomousBotMapMarkers.CrownMarkerId(false, 42L),
+                Is.EqualTo(0xD000002Au));
+        });
+    }
+
+    [Test]
+    public void CrownsIgnoreTheBotMapSettings()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotMapMarkers.ShouldSendMarker(
+                crown: true, playerRealm: 1, targetRealm: 2, alliedBots: false, enemyBots: false), Is.True,
+                "a crown is sent even with both bot maps off");
+            Assert.That(AutonomousBotMapMarkers.ShouldSendMarker(
+                crown: false, playerRealm: 1, targetRealm: 2, alliedBots: false, enemyBots: false), Is.False,
+                "an ordinary enemy dot keeps its setting");
+            Assert.That(AutonomousBotMapMarkers.ShouldSendMarker(
+                crown: false, playerRealm: 1, targetRealm: 1, alliedBots: true, enemyBots: false), Is.True,
+                "an ordinary allied dot keeps its setting");
+        });
+    }
+
+    [Test]
+    public void ViewerNeverReceivesOwnHighKingCrown()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotMapMarkers.ShouldShowHighKingCrown(true, true), Is.False);
+            Assert.That(AutonomousBotMapMarkers.ShouldShowHighKingCrown(false, true), Is.True);
+            Assert.That(AutonomousBotMapMarkers.ShouldShowHighKingCrown(false, false), Is.False);
+        });
+    }
+
+    [Test]
+    public void KingNeverGetsTheNormalDotAndTheCrownTogether()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotMapMarkers.ShouldSendNormalBotMarker(
+                isKing: true, playerRealm: 1, botRealm: 1, alliedBots: true, enemyBots: true), Is.False);
+            Assert.That(AutonomousBotMapMarkers.ShouldSendMarker(
+                crown: true, playerRealm: 1, targetRealm: 1, alliedBots: true, enemyBots: true), Is.True);
+            Assert.That(AutonomousBotMapMarkers.ShouldSendNormalBotMarker(
+                isKing: false, playerRealm: 1, botRealm: 1, alliedBots: true, enemyBots: true), Is.True);
+        });
+    }
+
+    [Test]
+    public void HighKingVisibilityUsesTheSameZoneOrInteriorRule()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBotMapMarkers.IsVisibleToPlayer(
+                true, true, 1, false, 100, 100, 101, 101), Is.True, "same outdoor zone");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleToPlayer(
+                true, true, 1, false, 100, 100, 101, 102), Is.False, "different outdoor zone");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleToPlayer(
+                true, true, 1, true, 200, 200, 0, 0), Is.True, "same interior region");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleToPlayer(
+                true, true, 1, true, 200, 201, 0, 0), Is.False, "different interior region");
+            Assert.That(AutonomousBotMapMarkers.IsVisibleToPlayer(
+                true, true, 0, false, 100, 100, 101, 101), Is.False, "invalid target realm");
+        });
+    }
 }

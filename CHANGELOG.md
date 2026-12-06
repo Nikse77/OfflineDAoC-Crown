@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Realm crowns on the minimap and realm map** (owner 2026-12-06)
+- On a patched client the King shows a silver crown and the High King a gold crown on the minimap and realm map, for all three realms and always in the viewer's zone. Crowns ignore `bot_map_allied` and `bot_map_enemy`; the viewer never gets their own High King crown. A King's normal dot is replaced, not doubled. The client patch is required; unpatched clients show the usual yellow dot.
+- RvR rule: this shows the position of enemy rulers in the viewer's zone even with enemy bot dots disabled. It is extra map information only; combat, statistics and realm points are unchanged.
+
 **A solo RvR bot stays seated while it recovers** (owner 2026-12-06)
 - The generic recovery wake stood a solo RvR bot up every AI turn; the next turn sat it down again and restarted the regeneration timers before they could tick. The solo RvR rest now has its own wake exemption while the bot is still in its realm, alone, stationary and out of combat; enemies, aggro, real casts and movement still wake it. The dungeon arrival hold, the only other post-wake recovery without an exemption, now uses the current-camp exemption.
 - RvR rule: only the resting regeneration of solo RvR bots out of combat changes; combat, statistics and realm points are unaffected.

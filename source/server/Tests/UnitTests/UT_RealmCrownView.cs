@@ -32,6 +32,9 @@ namespace DOL.UnitTests
             return bot;
         }
 
+        private static GamePlayer HighKing() =>
+            (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+
         [Test]
         public void EmptyViewHasNoKingsOrHighKings()
         {
@@ -46,16 +49,17 @@ namespace DOL.UnitTests
         public void PublishedViewReflectsCrownedVacantAndHighKingChanges()
         {
             var king = Bot(eRealm.Albion, "King");
+            GamePlayer highKing = HighKing();
 
-            RealmCrownView crowned = RealmCrownView.Create(king, null, null, true, false, false);
+            RealmCrownView crowned = RealmCrownView.Create(king, null, null, highKing, null, null);
             Assert.That(crowned.IsKing(king), Is.True);
             Assert.That(crowned.HasHighKing(eRealm.Albion), Is.True);
 
-            RealmCrownView highKingVacated = RealmCrownView.Create(king, null, null, false, false, false);
+            RealmCrownView highKingVacated = RealmCrownView.Create(king, null, null, null, null, null);
             Assert.That(highKingVacated.IsKing(king), Is.True);
             Assert.That(highKingVacated.HasHighKing(eRealm.Albion), Is.False);
 
-            RealmCrownView kingVacated = RealmCrownView.Create(null, null, null, false, false, false);
+            RealmCrownView kingVacated = RealmCrownView.Create(null, null, null, null, null, null);
             Assert.That(kingVacated.IsKing(king), Is.False);
             Assert.That(kingVacated.HasHighKing(eRealm.Albion), Is.False);
         }
@@ -66,7 +70,7 @@ namespace DOL.UnitTests
             var king = Bot(eRealm.Albion, "SameName");
             var otherAlbion = Bot(eRealm.Albion, "SameName");
             var otherRealm = Bot(eRealm.Midgard, "SameName");
-            RealmCrownView view = RealmCrownView.Create(king, null, null, false, false, false);
+            RealmCrownView view = RealmCrownView.Create(king, null, null, null, null, null);
 
             Assert.That(view.IsKing(king), Is.True);
             Assert.That(view.IsKing(otherAlbion), Is.False);
@@ -77,7 +81,7 @@ namespace DOL.UnitTests
         [Test]
         public void HighKingFlagsAreReadPerRealm()
         {
-            RealmCrownView view = RealmCrownView.Create(null, null, null, false, true, false);
+            RealmCrownView view = RealmCrownView.Create(null, null, null, null, HighKing(), null);
 
             Assert.That(view.HasHighKing(eRealm.Albion), Is.False);
             Assert.That(view.HasHighKing(eRealm.Midgard), Is.True);

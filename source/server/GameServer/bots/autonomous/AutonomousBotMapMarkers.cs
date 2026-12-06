@@ -12,16 +12,22 @@ namespace DOL.GS;
 /// Publishes persistent autonomous bots through the client's scalable map-marker
 /// channel, in the player's own zone or interior region, for every realm. The
 /// marker ID carries the bot's realm in its high nibble (0x9 Albion, 0xA Midgard,
-/// 0xB Hibernia) so a patched client can colour it; an unpatched client shows the
-/// usual yellow dot. It never alters group membership.
+/// 0xB Hibernia) so a patched client can colour it. Two reserved nibbles mark the
+/// crowns: 0xC is the gold High King and 0xD the silver King. Crowns are sent for
+/// all three realms regardless of bot_map_allied and bot_map_enemy. An unpatched
+/// client shows every unknown ID as the usual yellow dot. It never alters group
+/// membership.
 /// </summary>
 public static class AutonomousBotMapMarkers
 {
     private const uint BotMarkerNamespace = 0x80000000;
+    private const uint HighKingCrownMarker = 0xC0000000;
+    private const uint KingCrownMarker = 0xD0000000;
     private const int BotRealmShift = 28;
     private const uint BotDatabaseIdMask = 0x0FFFFFFF;
     private const long BotDatabaseIdLimit = 0x10000000L;
     private const int PollMilliseconds = 4000;
+    private static readonly eRealm[] CrownRealms = [eRealm.Albion, eRealm.Midgard, eRealm.Hibernia];
     private const int MinimumMovementBeforeUpdate = 192;
     private const int InteriorRefreshMilliseconds = 12000;
 
@@ -101,6 +107,19 @@ public static class AutonomousBotMapMarkers
             (int?)player.CurrentZone?.ID,
             (int?)bot.CurrentZone?.ID);
 
+    /// <summary>The same zone outdoors or the same interior region; the viewer never sees their own crown.</summary>
+    internal static bool IsVisibleTo(GamePlayer player, GamePlayer highKing) =>
+        player != null && highKing != null && !ReferenceEquals(player, highKing) &&
+        IsVisibleToPlayer(
+            player.ObjectState == GameObject.eObjectState.Active,
+            highKing.ObjectState == GameObject.eObjectState.Active,
+            (int)highKing.Realm,
+            IsInteriorMap(player),
+            player.CurrentRegionID,
+            highKing.CurrentRegionID,
+            (int?)player.CurrentZone?.ID,
+            (int?)highKing.CurrentZone?.ID);
+
     /// <summary>
     /// The pure visibility rule: both actors active, a persistent autonomous bot
     /// (never a temporary group helper) of Albion, Midgard or Hibernia, in the same
@@ -125,14 +144,40 @@ public static class AutonomousBotMapMarkers
             return false;
         }
 
-        // Capital and dungeon regions can expose different/null Zone objects
-        // at room boundaries even though both actors are on the same interior
-        // map. Outdoors retain the intentionally narrow same-zone visibility;
-        // zone 0 (Camelot Hills) is a real zone, so null and 0 must stay distinct.
-        return interior
-            ? playerRegion == botRegion
-            : playerZone.HasValue && botZone.HasValue && playerZone == botZone;
+        return SharesMapArea(interior, playerRegion, botRegion, playerZone, botZone);
     }
+
+    public static bool IsVisibleToPlayer(
+        bool playerActive,
+        bool targetActive,
+        int targetRealm,
+        bool interior,
+        ushort playerRegion,
+        ushort targetRegion,
+        int? playerZone,
+        int? targetZone)
+    {
+        if (!playerActive || !targetActive || targetRealm is < 1 or > 3)
+            return false;
+
+        return SharesMapArea(interior, playerRegion, targetRegion, playerZone, targetZone);
+    }
+
+    /// <summary>
+    /// Capital and dungeon regions can expose different/null Zone objects at room boundaries
+    /// even though both actors are on the same interior map. Outdoors retain the intentionally
+    /// narrow same-zone visibility; zone 0 (Camelot Hills) is a real zone, so null and 0 must
+    /// stay distinct.
+    /// </summary>
+    public static bool SharesMapArea(
+        bool interior,
+        ushort playerRegion,
+        ushort targetRegion,
+        int? playerZone,
+        int? targetZone) =>
+        interior
+            ? playerRegion == targetRegion
+            : playerZone.HasValue && targetZone.HasValue && playerZone == targetZone;
 
     private static bool IsInteriorMap(GameLiving living) =>
         living?.CurrentRegion?.IsCapitalCity == true ||
@@ -157,9 +202,29 @@ public static class AutonomousBotMapMarkers
 
     private static uint MarkerId(GameBot bot) => MarkerId((int)bot.Realm, bot.DatabaseID);
 
+    /// <summary>
+    /// Pure crown marker ID: 0xC0000000 marks the gold High King, 0xD0000000 the silver King;
+    /// the low 28 bits carry the stable character id (player ObjectID or bot DatabaseID).
+    /// </summary>
+    public static uint CrownMarkerId(bool highKing, long id) =>
+        (highKing ? HighKingCrownMarker : KingCrownMarker) | ((uint)id & BotDatabaseIdMask);
+
     /// <summary>Allied and enemy dots are controlled separately; the default is allies on, enemies off.</summary>
     public static bool ShouldSendMarkers(int playerRealm, int botRealm, bool alliedBots, bool enemyBots) =>
         botRealm == playerRealm ? alliedBots : enemyBots;
+
+    /// <summary>Crowns bypass bot_map_allied and bot_map_enemy; every other marker keeps its settings.</summary>
+    public static bool ShouldSendMarker(bool crown, int playerRealm, int targetRealm, bool alliedBots, bool enemyBots) =>
+        crown || ShouldSendMarkers(playerRealm, targetRealm, alliedBots, enemyBots);
+
+    /// <summary>A King always shows the crown instead of the normal bot dot, never both.</summary>
+    public static bool ShouldSendNormalBotMarker(bool isKing, int playerRealm, int botRealm,
+        bool alliedBots, bool enemyBots) =>
+        !isKing && ShouldSendMarkers(playerRealm, botRealm, alliedBots, enemyBots);
+
+    /// <summary>The viewing player never receives their own High King crown.</summary>
+    public static bool ShouldShowHighKingCrown(bool viewerIsHighKing, bool visible) =>
+        !viewerIsHighKing && visible;
 
     private static bool HasUsableDatabaseId(GameBot bot) =>
         bot != null && bot.DatabaseID >= 0 && bot.DatabaseID < BotDatabaseIdLimit;
@@ -189,6 +254,7 @@ public static class AutonomousBotMapMarkers
                 .Where(player => player?.ObjectState == GameObject.eObjectState.Active)
                 .ToArray();
             GameBot[] bots = AutonomousBotRegistry.Snapshot();
+            RealmCrownView crowns = RealmCrownTracker.Current;
             CheckDatabaseIds(bots);
             HashSet<GamePlayer> activePlayers = players.ToHashSet();
 
@@ -196,7 +262,7 @@ public static class AutonomousBotMapMarkers
                 VisibleByPlayer.TryRemove(stalePlayer, out _);
 
             foreach (GamePlayer player in players)
-                UpdatePlayer(player, bots);
+                UpdatePlayer(player, bots, crowns);
         }
         catch (Exception ex)
         {
@@ -208,37 +274,46 @@ public static class AutonomousBotMapMarkers
         }
     }
 
-    private static void UpdatePlayer(GamePlayer player, GameBot[] bots)
+    private static void UpdatePlayer(GamePlayer player, GameBot[] bots, RealmCrownView crowns)
     {
         Dictionary<uint, MarkerState> previous = VisibleByPlayer.GetOrAdd(player, _ => new Dictionary<uint, MarkerState>());
         GameBot[] visibleBots = bots
             .Where(bot => HasUsableDatabaseId(bot) &&
                           IsVisibleTo(player, bot) &&
-                          ShouldSendMarkers((int)player.Realm, (int)bot.Realm, SendAlliedBots, SendEnemyBots))
+                          ShouldSendNormalBotMarker(crowns.IsKing(bot), (int)player.Realm, (int)bot.Realm,
+                              SendAlliedBots, SendEnemyBots))
             .ToArray();
-        HashSet<uint> visibleIds = visibleBots.Select(bot => MarkerId(bot)).ToHashSet();
-        Dictionary<uint, MarkerState> current = new(visibleBots.Length);
         long now = GameLoop.GameLoopTime;
         bool interior = IsInteriorMap(player);
-
-        foreach (uint markerId in previous.Keys.Except(visibleIds).ToArray())
-            player.Out.SendMinotaurRelicMapRemove(markerId);
+        Dictionary<uint, MarkerState> desired = new(visibleBots.Length + CrownRealms.Length * 2);
 
         foreach (GameBot bot in visibleBots)
+            desired[MarkerId(bot)] = MarkerFor(bot, interior, now);
+
+        foreach (eRealm realm in CrownRealms)
         {
-            uint markerId = MarkerId(bot);
-            Zone zone = bot.CurrentZone;
-            ClientMapPosition mapPosition = ResolveClientMapPosition(
-                interior,
-                bot.CurrentRegionID,
-                bot.CurrentRegion?.Skin ?? 0,
-                zone?.ZoneSkinID ?? 0,
-                zone?.XOffset ?? 0,
-                zone?.YOffset ?? 0,
-                bot.X,
-                bot.Y,
-                bot.Z);
-            MarkerState marker = new(mapPosition.MapId, mapPosition.X, mapPosition.Y, mapPosition.Z, now);
+            GameBot king = crowns.King(realm);
+            if (king != null && HasUsableDatabaseId(king) &&
+                AutonomousBotRegistry.Contains(king.DatabaseID) &&
+                IsVisibleTo(player, king) &&
+                ShouldSendMarker(true, (int)player.Realm, (int)king.Realm, SendAlliedBots, SendEnemyBots))
+                desired[CrownMarkerId(false, king.DatabaseID)] = MarkerFor(king, interior, now);
+
+            GamePlayer highKing = crowns.HighKing(realm);
+            if (highKing != null &&
+                ShouldShowHighKingCrown(ReferenceEquals(player, highKing), IsVisibleTo(player, highKing)) &&
+                ShouldSendMarker(true, (int)player.Realm, (int)highKing.Realm, SendAlliedBots, SendEnemyBots))
+                desired[CrownMarkerId(true, highKing.ObjectID)] = MarkerFor(highKing, interior, now);
+        }
+
+        foreach (uint markerId in previous.Keys.Except(desired.Keys).ToArray())
+            player.Out.SendMinotaurRelicMapRemove(markerId);
+
+        Dictionary<uint, MarkerState> current = new(desired.Count);
+        foreach (KeyValuePair<uint, MarkerState> entry in desired)
+        {
+            uint markerId = entry.Key;
+            MarkerState marker = entry.Value;
             bool send = !previous.TryGetValue(markerId, out MarkerState old) ||
                         NeedsUpdate(old, marker) ||
                         ShouldRefreshStationaryInterior(interior, now - old.SentAtTick);
@@ -248,6 +323,22 @@ public static class AutonomousBotMapMarkers
         }
 
         VisibleByPlayer[player] = current;
+    }
+
+    private static MarkerState MarkerFor(GameLiving living, bool interior, long now)
+    {
+        Zone zone = living.CurrentZone;
+        ClientMapPosition mapPosition = ResolveClientMapPosition(
+            interior,
+            living.CurrentRegionID,
+            living.CurrentRegion?.Skin ?? 0,
+            zone?.ZoneSkinID ?? 0,
+            zone?.XOffset ?? 0,
+            zone?.YOffset ?? 0,
+            living.X,
+            living.Y,
+            living.Z);
+        return new MarkerState(mapPosition.MapId, mapPosition.X, mapPosition.Y, mapPosition.Z, now);
     }
 
     private static bool NeedsUpdate(MarkerState old, MarkerState current)
