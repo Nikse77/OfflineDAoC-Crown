@@ -62,8 +62,11 @@ namespace DOL.GS
 
         public static byte RoyalExtension(int slot) => slot == Slot.HELM ? (byte)0 : PlateExtension;
 
+        /// <summary>The extension to send: the crown's, the companion tiara's, or the item's own.</summary>
         public static byte ExtensionShown(GameLiving living, DbInventoryItem item, byte current) =>
-            RoyalModelShown(living, item) != 0 ? RoyalExtension(item.SlotPosition) : current;
+            RoyalModelShown(living, item) != 0
+                ? RoyalExtension(item.SlotPosition)
+                : CompanionArmorAppearance.ExtensionShown(living, item, current);
 
         /// <summary>A King's crown is always visible, even when the worn helmet is hidden.</summary>
         public static bool IsHelmHidden(GameLiving living) =>

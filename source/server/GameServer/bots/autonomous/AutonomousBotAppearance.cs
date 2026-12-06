@@ -7,6 +7,7 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-05: presentation-only headwear for bots, companions and NPCs, like the fixed bot cloak.
+    /// Owner 2026-12-06: a companion also shows the realm tiara when no hat or hood takes the head.
     /// The item, its model and its statistics are never changed; only the model sent to the client is replaced.
     /// </summary>
     public static class AutonomousBotAppearance
@@ -66,9 +67,13 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>Pure: the helmet model sent to the client. Players and reskin previews are never changed.</summary>
+        /// <summary>
+        /// Pure: the helmet model sent to the client. Players and reskin previews are never changed. A companion
+        /// shows the Yule hat, then its wizard hat, keeps the worn helmet under a healer's cloak hood, and
+        /// otherwise shows the realm tiara.
+        /// </summary>
         public static ushort ShownHelmetModel(bool yuleEnabled, eRealm realm, bool isPlayer, bool isCompanion,
-            eCharacterClass characterClass, ushort itemModel, bool isPreview = false)
+            eCharacterClass characterClass, ushort itemModel, bool isPreview = false, bool hasCloak = true)
         {
             if (isPlayer || isPreview)
                 return itemModel;
@@ -77,12 +82,16 @@ namespace DOL.GS
             if (!yuleEnabled && isCompanion && IsClothCaster(characterClass) &&
                 TryWizardHat(realm, out ushort wizard))
                 return wizard;
-            return itemModel;
+            return CompanionArmorAppearance.TryTiara(yuleEnabled, isCompanion, realm, characterClass,
+                hasCloak, out ushort tiara)
+                ? tiara
+                : itemModel;
         }
 
         /// <summary>Pure: the Yule hat replaces the helmet model, so the item's own color must not tint it.
-        /// Owner 2026-12-06: only the Yule hat; a companion's wizard hat keeps the helmet color. A reskin
-        /// preview keeps the colour of the look it is showing.</summary>
+        /// Owner 2026-12-06: only the Yule hat here; a companion's wizard hat keeps the helmet color. A reskin
+        /// preview keeps the colour of the look it is showing. The realm tiara drops its colour in
+        /// <see cref="AutonomousBotGuilds.Texture"/>.</summary>
         public static bool HidesHelmetColor(bool yuleEnabled, eRealm realm, bool isPlayer, bool isPreview = false) =>
             !isPreview && yuleEnabled && !isPlayer && TryYuleHat(realm, out _);
 
@@ -102,7 +111,8 @@ namespace DOL.GS
 
             eCharacterClass characterClass = living is GameBot bot ? (eCharacterClass)bot.ClassId : eCharacterClass.Unknown;
             return ShownHelmetModel(YuleHelmets, living.Realm, false,
-                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF));
+                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF),
+                hasCloak: CompanionArmorAppearance.HasCloak(living));
         }
 
         /// <summary>Whether a worn helmet's own color must be dropped because the Yule hat is shown.</summary>
@@ -126,13 +136,16 @@ namespace DOL.GS
                 characterClass, hasCloak);
         }
 
-        /// <summary>The extension to send with the shown helmet: the Yule and wizard hats use extension 0.</summary>
+        /// <summary>The extension to send with the shown helmet: the Yule hat, the wizard hat and the tiara use 0.
+        /// An armor piece keeps the extension of the item it replaces, like the Bounty Reskin Master.</summary>
         public static byte VisibleExtension(GameLiving living, DbInventoryItem item)
         {
             if (item == null)
                 return 0;
             if (RealmCrownAppearance.RoyalModelShown(living, item) != 0)
                 return RealmCrownAppearance.RoyalExtension(item.SlotPosition);
+            if (CompanionArmorAppearance.TiaraShown(living, item))
+                return 0;
             if (item.SlotPosition == (int)eInventorySlot.HeadArmor &&
                 ShownHelmetModel(living, item) != (ushort)(item.Model & 0x1FFF))
                 return 0;

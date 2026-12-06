@@ -215,12 +215,13 @@ namespace DOL.GS.PacketHandler
 					foreach (DbInventoryItem item in items)
 					{
 						int royal = RealmCrownAppearance.RoyalModelShown(living, item);
+						int companion = CompanionArmorAppearance.ModelShown(living, item);
 						int texture = AutonomousBotGuilds.Texture(living, item); // guild emblem on a bot's cloak and shield
 						int effect = AutonomousBotGuilds.EffectShown(living, item);
 						pak.WriteByte((byte)item.SlotPosition);
 
 						ushort model = AutonomousBotGuilds.ModelShown(living, item);
-						if (royal == 0 && model > 2952)
+						if (royal == 0 && companion == 0 && model > 2952)
 							model = 0;
 
 						if ((texture & ~0xFF) != 0)

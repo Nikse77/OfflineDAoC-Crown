@@ -75,7 +75,7 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void OnlyTheYuleHatDropsTheHelmetColor()
+        public void TheYuleHatDropsTheHelmetColorAndTheWizardHatKeepsIt()
         {
             Assert.Multiple(() =>
             {

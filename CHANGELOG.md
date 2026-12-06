@@ -10,6 +10,10 @@ The newest version is first. The history of the original project, up to its rele
 - The other battlegrounds now cap at their bracket too (Abermenai 19, Thidranki 24, Murdaigean 29, Caledonia 35 instead of 21, 26, 31 and 46). Players below a bracket, game masters and the other RvR regions are unchanged.
 - RvR impact: only who may stay in a battleground after arriving changes; level 40-49 players can now fight in Cathal Valley. Combat, statistics and realm points are unchanged.
 
+**Companions wear the Bounty Reskin armor looks** (owner 2026-12-06)
+- A temporary companion (`/spawn` and `/raid` helpers) shows the Bounty Reskin set of its material on torso, arms, hands, legs and feet: Plate takes the Silver Armor, Chain, Reinforced and Scale take the Royal Chain, Leather and Studded take the Royal Leather, and Cloth takes the Regal Mage Cloth. The realm tiara (Albion 1290, Midgard 1291, Hibernia 1292) replaces the helmet unless the Yule hat is on, a cloth caster's wizard hat applies, or a healer's cloak hood is up.
+- These pieces and the tiara send no colour or emblem. The rule is presentation only: the worn items, their statistics and the inventory are unchanged. Player characters, autonomous gamebots, the King's royal set and reskin previews are untouched. RvR impact: none.
+
 **Reskin helmet previews keep their own look under Yule helmets** (owner 2026-12-06)
 - The reflection used by the reskin masters is exempt from the Yule helmet presentation: previewing a helmet look shows that look, not the realm Yule hat, and keeps the item's colour. Other bots, companions and NPCs are unchanged.
 - RvR impact: none; presentation only.
