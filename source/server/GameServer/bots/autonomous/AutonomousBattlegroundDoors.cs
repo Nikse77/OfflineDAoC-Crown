@@ -252,7 +252,10 @@ public static class AutonomousBattlegroundDoors
     /// <summary>
     /// Owner 2026-12-03: a direct walk, a follow or a path leg that crosses a closed keep door line
     /// inward is refused (<see cref="BlocksCrossing"/>).
-    /// This catches the frontier gate side/jamb, where the navmesh path can miss the door polygon.
+    /// This catches an entry past the frontier gate side/jamb, where the navmesh path can miss the
+    /// door polygon. Since 2026-12-06 it is judged inward only: where the path misses the polygon, a
+    /// bot really inside the keep is not stopped by this line on its way out past a closed gate (the
+    /// plane cannot tell the inside of the keep from the ground beside a protruding gatehouse).
     /// The destination itself is allowed when the door is friendly, open, or broken. Owner
     /// 2026-12-04: on the frontier only the objective keep's doors are checked.
     /// </summary>
