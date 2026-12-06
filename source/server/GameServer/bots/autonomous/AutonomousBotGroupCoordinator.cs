@@ -3686,6 +3686,9 @@ public static partial class AutonomousBotGroupCoordinator
         return true;
     }
 
+    /// <summary>Floors tried for a cut-off regroup point before the border keep (each may build the slots of the whole party).</summary>
+    public const int CutOffRendezvousChecks = 4;
+
     /// <summary>
     /// Owner 2026-12-06: a regroup point on a patch of mesh cut off from the ground around it is moved. hibernia-06f74b-370 kept its
     /// point for 1 h 45 on such a patch in Breifine (396692,373628: "no ground between the center and the slot"); nobody could walk
@@ -3693,9 +3696,6 @@ public static partial class AutonomousBotGroupCoordinator
     /// main ground where every slot can be built takes its place; with none, the gate of the realm's border keep, as for a point
     /// off the mesh (RendezvousGroundOrKeep).
     /// </summary>
-    /// <summary>Floors tried for a cut-off regroup point before the border keep (each may build the slots of the whole party).</summary>
-    public const int CutOffRendezvousChecks = 4;
-
     private static void MoveCutOffRendezvous(Session session, GameBot[] roster, eRealm realm)
     {
         Region region = WorldMgr.GetRegion(session.RendezvousRegion);

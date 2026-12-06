@@ -1437,6 +1437,10 @@ namespace DOL.GS
                 releaseRegion = capital.RegionId;
                 release = new Point3D(capital.X, capital.Y, capital.Z);
             }
+            // 2026-12-06 review: a stranded bot has no death point to fall back on - that is the spot it is stuck on, and a move
+            // there would count as a release that moved nothing. Without a real release point its release fails.
+            if (stranded && release == null)
+                return false;
             release ??= _deathLocation;
             // Owner 2026-11-24: a frontier casualty must not carry the path or the follow order it had
             // when it died through the release teleport. MoveTo removes and re-adds the actor but does not
