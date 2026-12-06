@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+using DOL.Database;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -7,7 +9,7 @@ namespace DOL.UnitTests
     /// Owner 2026-12-05: the Yule helmet setting is presentation only. It replaces the model sent to the client;
     /// companions use their class hat or hood when the setting is off.
     /// </summary>
-    [TestFixture]
+    [TestFixture, NonParallelizable]
     public sealed class UT_AutonomousBotAppearance
     {
         [TestCase(eRealm.Albion, 4813)]
@@ -45,6 +47,31 @@ namespace DOL.UnitTests
         {
             Assert.That(AutonomousBotAppearance.ShownHelmetModel(true, eRealm.Albion, isPlayer: false, isCompanion: true,
                 eCharacterClass.Wizard, 999), Is.EqualTo(AutonomousBotAppearance.YuleHatAlbion));
+        }
+
+        [Test]
+        public void TheReskinPreviewKeepsTheLookUnderTheYuleSetting()
+        {
+            bool previous = AutonomousBotAppearance.YuleHelmets;
+            AutonomousBotAppearance.YuleHelmets = true;
+            try
+            {
+                var preview = (GameLiving)RuntimeHelpers.GetUninitializedObject(typeof(DisplayModel));
+                var item = new DbInventoryItem
+                {
+                    SlotPosition = (int)eInventorySlot.HeadArmor,
+                    Model = 999,
+                };
+
+                Assert.That(AutonomousBotAppearance.ShownHelmetModel(preview, item), Is.EqualTo(999),
+                    "the reflection shows the helmet look being previewed");
+                Assert.That(AutonomousBotAppearance.HidesHelmetColor(preview, item), Is.False,
+                    "the preview keeps the look's own colour");
+            }
+            finally
+            {
+                AutonomousBotAppearance.YuleHelmets = previous;
+            }
         }
 
         [Test]

@@ -66,11 +66,11 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>Pure: the helmet model sent to the client. Players are never changed.</summary>
+        /// <summary>Pure: the helmet model sent to the client. Players and reskin previews are never changed.</summary>
         public static ushort ShownHelmetModel(bool yuleEnabled, eRealm realm, bool isPlayer, bool isCompanion,
-            eCharacterClass characterClass, ushort itemModel)
+            eCharacterClass characterClass, ushort itemModel, bool isPreview = false)
         {
-            if (isPlayer)
+            if (isPlayer || isPreview)
                 return itemModel;
             if (yuleEnabled && TryYuleHat(realm, out ushort yule))
                 return yule;
@@ -81,9 +81,10 @@ namespace DOL.GS
         }
 
         /// <summary>Pure: the Yule hat replaces the helmet model, so the item's own color must not tint it.
-        /// Owner 2026-12-06: only the Yule hat; a companion's wizard hat keeps the helmet color.</summary>
-        public static bool HidesHelmetColor(bool yuleEnabled, eRealm realm, bool isPlayer) =>
-            yuleEnabled && !isPlayer && TryYuleHat(realm, out _);
+        /// Owner 2026-12-06: only the Yule hat; a companion's wizard hat keeps the helmet color. A reskin
+        /// preview keeps the colour of the look it is showing.</summary>
+        public static bool HidesHelmetColor(bool yuleEnabled, eRealm realm, bool isPlayer, bool isPreview = false) =>
+            !isPreview && yuleEnabled && !isPlayer && TryYuleHat(realm, out _);
 
         /// <summary>Pure: a healer companion's cloak hood is shown up when the Yule setting is off.</summary>
         public static bool CloakHoodUp(bool current, bool yuleEnabled, bool isCompanion,
@@ -100,7 +101,8 @@ namespace DOL.GS
 
             eCharacterClass characterClass = living is GameBot bot ? (eCharacterClass)bot.ClassId : eCharacterClass.Unknown;
             return ShownHelmetModel(YuleHelmets, living.Realm, false,
-                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF));
+                CompanionBringAFriend.IsCompanion(living), characterClass, (ushort)(item.Model & 0x1FFF),
+                living is DisplayModel);
         }
 
         /// <summary>Whether a worn helmet's own color must be dropped because the Yule hat is shown.</summary>
@@ -108,7 +110,7 @@ namespace DOL.GS
             item != null &&
             item.SlotPosition == (int)eInventorySlot.HeadArmor &&
             living != null &&
-            HidesHelmetColor(YuleHelmets, living.Realm, living is GamePlayer);
+            HidesHelmetColor(YuleHelmets, living.Realm, living is GamePlayer, living is DisplayModel);
 
         /// <summary>Whether the equipment packet must show the cloak hood up, without changing the living.</summary>
         public static bool CloakHoodUp(GameLiving living)

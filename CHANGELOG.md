@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Reskin helmet previews keep their own look under Yule helmets** (owner 2026-12-06)
+- The reflection used by the reskin masters is exempt from the Yule helmet presentation: previewing a helmet look shows that look, not the realm Yule hat, and keeps the item's colour. Other bots, companions and NPCs are unchanged.
+- RvR impact: none; presentation only.
+
 **Legendary Afanc melee reach and lake teleport** (owner 2026-12-06)
 - The Legendary Afanc now has a conservative 200-unit body reach: players and companions can hit it at the edge of the model instead of standing inside it. Bow and spell ranges are unchanged.
 - Its lake teleport is now a hostile encounter displacement, like the dragon throws: companions and pets stay at the fight instead of being moved into the lake and stuck there. The player still takes the falling damage.
