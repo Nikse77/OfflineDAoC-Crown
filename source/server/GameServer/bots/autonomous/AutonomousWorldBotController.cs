@@ -2499,8 +2499,9 @@ namespace DOL.GS
             var committedPlan = AutonomousRvrEventLayer.KeepPlan(forceId, bot.Realm, GameLoop.GameLoopTime);
             // Owner 2026-12-01: a wipe or withdrawal removes the force from the event, but the rvr-roam- destination
             // still maps to the live keep event. Clear it explicitly instead of patrolling a fight the force has left.
-            if (committedPlan == null && _rvrDestination != null && _rvrSharedEvent &&
-                !AutonomousRvrEventLayer.IsForceCommitted(forceId, GameLoop.GameLoopTime))
+            // Owner 2026-12-06: a committed defense with no valid floor plan also has no plan to keep; never patrol an
+            // old air point after the roam-post computation refused every floor.
+            if (committedPlan == null && _rvrDestination != null && _rvrSharedEvent)
             {
                 _rvrDestination = null;
                 _rvrApproachDestination = null;
@@ -2517,8 +2518,17 @@ namespace DOL.GS
                 if (bot.TempProperties.GetProperty<AutonomousFrontierTransport.Request>(AutonomousFrontierTransport.RequestKey) is { } oldPassage &&
                     (oldPassage.Passage.Region!=committedPlan.RegionId || bot.CurrentRegionID==committedPlan.RegionId))
                     bot.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
-                if (_rvrDestination?.Id != committedPlan.TargetId)
+                bool destinationChanged = _rvrDestination == null ||
+                    _rvrDestination.Id != committedPlan.TargetId ||
+                    _rvrDestination.X != committedPlan.X ||
+                    _rvrDestination.Y != committedPlan.Y ||
+                    _rvrDestination.Z != committedPlan.Z;
+                if (destinationChanged)
+                {
                     _rvrApproachDestination = null;
+                    _patrolDestination = null;
+                    _nextMoveOrderTick = 0;
+                }
                 _rvrDestination = new(committedPlan.TargetId, committedPlan.Name, committedPlan.Name,
                     committedPlan.RegionId, committedPlan.X, committedPlan.Y, committedPlan.Z, 1, false, true);
                 _rvrSharedEvent = true;

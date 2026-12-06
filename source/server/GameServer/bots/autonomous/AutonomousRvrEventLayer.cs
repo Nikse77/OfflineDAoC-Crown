@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -72,9 +72,12 @@ public static partial class AutonomousRvrEventLayer
         public required LiveObjective Target;
         public required eRealm AttackerRealm;
         public required eRealm DefenderRealm;
-        // Owner 2026-12-01: the defense/third-realm patrol anchors are computed once per event, not on every KeepPlan tick.
+        // Owner 2026-12-01: the defense/third-realm patrol anchors are cached per event, not recomputed on every KeepPlan tick.
+        // The stamp invalidates them when the roam-post revision or a door changes.
         public LiveObjective DefenderPatrol;
         public LiveObjective ThirdRealmPatrol;
+        public long DefenderPatrolStamp;
+        public long ThirdRealmPatrolStamp;
         // Owner 2026-12-02: first contact with the keep area, used to measure whether the defense actually arrives.
         public readonly HashSet<long> DefenderContacts = new();
         public readonly HashSet<long> ThirdRealmContacts = new();
@@ -713,39 +716,57 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Owner 2026-12-01: defense and the third realm are patrols at the keep, not fixed posts. The plan keeps the
     /// DefendEvent marker (teleporter priority and announcements) but points at the existing rvr-roam- anchor: 400
-    /// units outside an own gate and 2,000 outside for the third realm. The target is cached for the event's life.
+    /// units outside an own gate and 2,000 outside for the third realm. The target is cached for the event's life unless
+    /// the roam-post revision or a keep door changes, so an old plan is recomputed instead of pinning the group.
     /// </summary>
     private static LiveObjective DefensePatrolTarget(ActiveEvent active, eRealm realm)
     {
         bool defender = realm == active.DefenderRealm;
         LiveObjective cached = defender ? active.DefenderPatrol : active.ThirdRealmPatrol;
-        if (cached != null) return cached;
-        LiveObjective patrol = BuildDefensePatrolTarget(active.Target, realm);
-        if (patrol != null)
+        long cachedStamp = defender ? active.DefenderPatrolStamp : active.ThirdRealmPatrolStamp;
+        AbstractGameKeep keep = FindKeep(active.Target);
+        long stamp = AutonomousRvrApproach.RoamPostStamp(keep);
+        // A cached plan survives normal KeepPlan ticks, but not a changed floor selection or keep door state.
+        if (cached != null && ((stamp == 0 && cachedStamp == 0) || (stamp != 0 && cachedStamp == stamp)))
+            return cached;
+
+        LiveObjective patrol = BuildDefensePatrolTarget(active.Target, realm, keep);
+        if (defender)
         {
-            if (defender) active.DefenderPatrol = patrol;
-            else active.ThirdRealmPatrol = patrol;
+            active.DefenderPatrol = patrol;
+            active.DefenderPatrolStamp = patrol == null ? 0 : stamp;
+        }
+        else
+        {
+            active.ThirdRealmPatrol = patrol;
+            active.ThirdRealmPatrolStamp = patrol == null ? 0 : stamp;
         }
         return patrol;
     }
 
-    private static LiveObjective BuildDefensePatrolTarget(LiveObjective target, eRealm realm)
+    private static AbstractGameKeep FindKeep(LiveObjective target)
+    {
+        int keepId = KeepIdFromObjective(target.Id);
+        if (keepId <= 0 || GameServer.KeepManager == null) return null;
+        return GameServer.KeepManager.GetKeepsOfRegion(target.RegionId)
+            .FirstOrDefault(candidate => candidate.KeepID == keepId);
+    }
+
+    private static LiveObjective BuildDefensePatrolTarget(LiveObjective target, eRealm realm, AbstractGameKeep keep)
     {
         int keepId = KeepIdFromObjective(target.Id);
         // Synthetic objectives in the event tests have no keep row; they only exercise the plan wiring.
         if (keepId <= 0) return target with { Id = $"rvr-roam-{target.Id}", Kind = Intent.Roam };
-        AbstractGameKeep keep = GameServer.KeepManager?.GetKeepsOfRegion(target.RegionId)?.FirstOrDefault(candidate => candidate.KeepID == keepId);
         if (keep == null) return null;
         bool own = realm == keep.Realm;
         Vector3 post = new(target.X, target.Y, target.Z);
         bool found = own
             ? AutonomousRvrApproach.TryOwnRoamPost(keep, out post)
             : AutonomousRvrApproach.TryRoamStandoff(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
-        if (!found && AutonomousRvrApproach.TryFrontGate(keep, out GameKeepDoor gate, out Vector3 center))
-            found = AutonomousRvrApproach.TryRoamAnchorOnGateLine(center, new(gate.X, gate.Y, gate.Z), out post,
-                own ? AutonomousRvrApproach.OwnGateStandoff : AutonomousRvrApproach.ThirdRealmGateStandoff);
-        // The third realm must never be anchored at the keep centre. Without a usable gate, fall back to a walkable
-        // point 2,000 units away in one of eight directions; if there is none, it gets no defense plan at all.
+        if (!found && own)
+            post = new(target.X, target.Y, target.Z);
+        // The third realm must never be anchored at the keep centre or at a raw gate-height point. If the gate line has
+        // no connected floor, try the eight directions with the same checks; if there is none, it gets no plan at all.
         if (!found && !own)
             found = AutonomousRvrApproach.TryRoamStandoffFallback(keep, AutonomousRvrApproach.ThirdRealmGateStandoff, out post);
         if (!found && !own) return null;

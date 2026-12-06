@@ -113,6 +113,16 @@ public class UT_RvrRoamStandoff
     }
 
     [Test]
+    public void RoamPostStampChangesWhenADoorChanges()
+    {
+        GameKeep keep = DunDaBehnn();
+        keep.Doors["outer"].State = eDoorState.Closed;
+        long before = AutonomousRvrApproach.RoamPostStamp(keep);
+        keep.Doors["outer"].State = eDoorState.Open;
+        Assert.That(AutonomousRvrApproach.RoamPostStamp(keep), Is.Not.EqualTo(before));
+    }
+
+    [Test]
     public void KeepWithoutAttackableGateHasNoFrontGate()
     {
         var keep = new GameKeep { DBKeep = new DbKeep { KeepID = 999, Region = 200 } };

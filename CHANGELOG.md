@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Keep roam points on the floor beyond the gate** (owner 2026-12-06)
+- A keep roam point now comes from the navmesh floor at the established distance beyond the outer gate, even when the keep stands on a hill, and only when that floor reaches the gate. At Dun Bolg the third realm received a point in the air: the groups did not start and their leaders were released one after another.
+- The chosen floor must have a local exit, stay outside the gate, and have a complete default-filter route from a floor 200-400 units outside the gate on the same line. If the gate line has no such floor, the third realm tries eight directions with the same checks; otherwise it gets no plan. The raw gate-height fallback is gone.
+- Other keep destinations that already snap to a floor and prove a route (siege approaches, rally posts, regroup points, keep resolution) are unchanged.
+- RvR impact: only the height and connectivity of the roam point change, and points not connected to the gate are discarded. Combat, statistics and realm points are unchanged.
+
 **Autonomous bot realm point rate in the dashboards** (owner 2026-12-06)
 - The Options tab of the desktop dashboard shows AUTONOMOUS BOT RP (3L0+) (server property `rates/bot_rr3_rp_rate`, default 0.25, range 0 to 1). It is saved with the server stopped and used at the next start.
 - The web dashboard's Options page shows the same value, and the options API accepts it when saving. Players, companions and bots below 3L0 are unaffected.
