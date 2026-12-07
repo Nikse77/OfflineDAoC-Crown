@@ -569,6 +569,15 @@ namespace DOL.GS.Scripts
                         break;
                 }
 
+                // Owner 2026-12-07 (relic raid, C6): a relic carrier may only take the passage home from an enemy frontier.
+                if (PortLocation != null && GameRelic.IsPlayerCarryingRelic(player) &&
+                    !AutonomousFrontierTransport.RelicPassageAllowed(player.Realm, CurrentRegionID, medallion?.Id_nb))
+                {
+                    player.Out.SendMessage("You cannot take this passage while carrying a relic. Only the passage home is open to you.",
+                        eChatType.CT_System, eChatLoc.CL_SystemWindow);
+                    continue;
+                }
+
                 //Move the player to the designated port location.
                 if (PortLocation != null)
                 {

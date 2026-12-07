@@ -161,10 +161,15 @@ public static class AutonomousFrontierTransport
     public static bool PassageMatchesSiege(GameBot bot, Passage passage)
     {
         var plan=ActiveSiegePlan(bot);
-        return plan==null || plan.RegionId==passage?.Region;
+        return plan==null || plan.RegionId==passage?.Region || RaidLegPassage(bot, passage);
     }
     public static bool HasCommittedSiegePassage(GameBot bot, Passage passage) =>
-        ActiveSiegePlan(bot) is { } plan && plan.RegionId==passage?.Region;
+        ActiveSiegePlan(bot) is { } plan && plan.RegionId==passage?.Region || RaidLegPassage(bot, passage);
+
+    /// <summary>Owner 2026-12-07 (C6): a relic raid's leg leads across a frontier (home, after the relic): its army may take that passage.</summary>
+    private static bool RaidLegPassage(GameBot bot, Passage passage) =>
+        passage != null && bot?.IsAutonomousWorldBot == true &&
+        AutonomousRvrEventLayer.RaidLegRegion(bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}") == passage.Region;
     public static bool HasDefenderPriority(GameBot bot, Passage passage) =>
         ActiveSiegePlan(bot) is { Intent: AutonomousRvrEventLayer.Intent.DefendEvent } plan && plan.RegionId==passage?.Region;
 
@@ -188,12 +193,56 @@ public static class AutonomousFrontierTransport
         .FirstOrDefault(item => item.SlotPosition >= (int)eInventorySlot.FirstBackpack &&
             item.SlotPosition <= (int)eInventorySlot.LastBackpack && item.Count > 0 && item.Id_nb == passage.Medallion);
 
+    /// <summary>The home frontier region of a realm: Hadrian's Wall, Odin's Gate, Emain Macha; 0 for none.</summary>
+    public static ushort HomeRegion(eRealm realm) => realm switch
+    {
+        eRealm.Albion => 1,
+        eRealm.Midgard => 100,
+        eRealm.Hibernia => 200,
+        _ => 0,
+    };
+
+    /// <summary>
+    /// Owner 2026-12-07 (relic raid, C6): a relic carrier, player or bot, may take only the passage home, and only from a
+    /// porter outside its home frontier: from the enemy frontier's portal keep to its own border keep. Pure.
+    /// </summary>
+    public static bool RelicPassageAllowed(eRealm carrierRealm, ushort porterRegion, string medallion) =>
+        medallion == "home_necklace" && HomeRegion(carrierRealm) != 0 && porterRegion != HomeRegion(carrierRealm);
+
+    /// <summary>A bot carrier crosses after the rest of its group, waiting at most this long for them.</summary>
+    public const long CarrierBoardWaitMilliseconds = 60_000;
+
+    /// <summary>A carrier's wait older than this belongs to an earlier visit to the porter and starts again.</summary>
+    public const long CarrierWaitStaleMilliseconds = 5 * 60_000;
+
+    private const string CarrierWaitKey = "RvrRelicCarrierWaitSince";
+
+    /// <summary>Owner 2026-12-07 (C6): the carrier's group crosses first; the carrier goes when none is left or the wait is over. Pure.</summary>
+    public static bool CarrierBoardsNow(int companionsToCross, long waitingSince, long now) =>
+        companionsToCross <= 0 || waitingSince > 0 && now - waitingSince >= CarrierBoardWaitMilliseconds;
+
+    private static bool CarrierMayBoard(GameBot bot, OFTeleporter porter, Request request)
+    {
+        if (!GameRelic.IsPlayerCarryingRelic(bot))
+            return true;
+        if (!RelicPassageAllowed(bot.Realm, porter.CurrentRegionID, request?.Passage?.Medallion))
+            return false;
+        long now = GameLoop.GameLoopTime;
+        int companions = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Count(member => member != bot && member.IsAlive &&
+            member.CurrentRegion == porter.CurrentRegion && member.IsWithinRadius(porter, PartyWalkEndRadius) &&
+            member.TempProperties.GetProperty<Request>(RequestKey)?.Passage?.Region == request.Passage.Region) ?? 0;
+        long since = bot.TempProperties.GetProperty<long>(CarrierWaitKey);
+        if (since <= 0 || now - since > CarrierWaitStaleMilliseconds)
+            bot.TempProperties.SetProperty(CarrierWaitKey, since = now);
+        return CarrierBoardsNow(companions, since, now);
+    }
+
     public static bool Ready(GameBot bot, OFTeleporter porter, Request request) =>
         bot is { IsAutonomousWorldBot: true, IsAlive: true } && bot.Realm == porter.Realm &&
         !bot.IsPlayerLedGroup && !bot.IsTemporaryGroupHelper && !bot.IsStunned && !bot.IsMezzed &&
         bot.ObjectState == GameObject.eObjectState.Active && bot.CurrentRegion == porter.CurrentRegion &&
         bot.IsWithinRadius(porter, BoardingRadius) && !bot.InCombat && !bot.IsAttacking &&
-        (bot.Brain as BotBrain)?.HasAggro != true && !GameRelic.IsPlayerCarryingRelic(bot) &&
+        (bot.Brain as BotBrain)?.HasAggro != true && CarrierMayBoard(bot, porter, request) &&
         CanBoardForObjective(bot.Realm, AutonomousObjectiveAssignments.KindFor(bot), request?.Passage) &&
         PassageMatchesSiege(bot,request?.Passage) &&
         request?.Porter == porter && request.ForceId == (bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}") &&
@@ -284,6 +333,7 @@ public static class AutonomousFrontierTransport
                 member.Inventory.RemoveItem(ticket);
                 member.TempProperties.RemoveProperty(RequestKey);
                 member.TempProperties.RemoveProperty(BlockedSinceKey);
+                member.TempProperties.RemoveProperty(CarrierWaitKey);
                 member.ForcePathReplot();
                 AutonomousBotEconomy.MarkInventoryChanged(member);
                 AutonomousStuckWatchdog.MarkProgress(member,eAutonomousProgressKind.Movement);

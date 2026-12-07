@@ -56,9 +56,13 @@ public sealed partial class AutonomousWorldBotController
     private bool TryFrontierTransport(GameBot bot, CampDestination destination)
     {
         if (bot.CurrentRegionID == destination.RegionId || bot.CurrentRegionID is not (1 or 100 or 200) ||
-            destination.RegionId is not (1 or 100 or 200) || GameRelic.IsPlayerCarryingRelic(bot)) return false;
+            destination.RegionId is not (1 or 100 or 200)) return false;
         var passage = AutonomousFrontierTransport.Destination(bot.Realm,destination.RegionId);
         if (passage == null) return RefuseFrontierTransport(bot, destination, "no-passage");
+        // Owner 2026-12-07 (C6): a relic carrier takes only the passage home from an enemy frontier.
+        bool RelicBlocked(GameBot member) => GameRelic.IsPlayerCarryingRelic(member) &&
+            !AutonomousFrontierTransport.RelicPassageAllowed(member.Realm, member.CurrentRegionID, passage.Medallion);
+        if (RelicBlocked(bot)) return false;
         // Owner 2026-11-02: the party walks to the teleporter as one body and crosses one member at a time; whoever steps
         // through first re-anchors the rendezvous on the arrival pad, so the rest converge there and the party reassembles
         // on the far side instead of waiting for the leader at the porter.
@@ -73,7 +77,7 @@ public sealed partial class AutonomousWorldBotController
         bool returningToPve = passage.Medallion == "home_necklace" &&
             AutonomousObjectiveAssignments.Parse(bot.PersistentRecord?.ObjectiveKind) != eAutonomousObjectiveKind.RvR;
         var party=AutonomousFrontierTransport.BoardingParty(bot, passage);
-        if(party.Any(GameRelic.IsPlayerCarryingRelic))
+        if(party.Any(RelicBlocked))
         {
             foreach(var member in party) member.TempProperties.RemoveProperty(AutonomousFrontierTransport.RequestKey);
             return false;

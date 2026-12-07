@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic carriers at the frontier porter** (owner 2026-12-07)
+- A relic carrier, player or bot, may take only the passage home, and only from a porter outside its home frontier (from the enemy frontier to its own border keep). Players get "You cannot take this passage while carrying a relic. Only the passage home is open to you." and keep their medallion; before, a player carrier could port anywhere.
+- A bot carrier, until now never allowed to board, takes that passage after the rest of its group (waiting at most one minute for them), so its escort is already on the far side.
+- A relic raid's army may take the passage its current leg leads to (home after the relic); before, a siege force could only cross towards the besieged keep's region and the raid could not come home.
+- RvR impact: relic carriers lose every porter passage except the one home from an enemy frontier; bot carriers can now use that one. Nothing changes for anyone not carrying a relic.
+
 **Frontier dungeons: closed to every RvR group, relic duty included** (owner 2026-12-07)
 - The 2026-11-01 exception that let a group on relic duty (relic keep siege, relic carrier) into Dodens Gruva, Marfach Caverns and the Hall of the Corrupt is gone: no RvR group ever enters a frontier dungeon, as a destination, a waypoint or a crossing. Relic raids, relic keep sieges and relic hunts stay on the surface. PvE groups are unchanged.
 - RvR impact: relic keep armies and relic hunters no longer route through the frontier dungeons; a march that used one now takes the surface road.

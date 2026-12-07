@@ -242,6 +242,16 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
+    /// <summary>The region of the leg a raid force is on, for its frontier passage (C6); null when it is on no raid leg.</summary>
+    public static ushort? RaidLegRegion(string forceId)
+    {
+        if (string.IsNullOrEmpty(forceId))
+            return null;
+        lock (Sync)
+            return Events.Values.FirstOrDefault(active => active.RaidId != null && active.RaidLeg != null &&
+                                                          active.Attackers.ContainsKey(forceId))?.RaidLeg.Region;
+    }
+
     /// <summary>Ends the raid's event (success or failure); the raid core releases its groups on the next pulse.</summary>
     public static bool EndRaidEvent(string raidId, bool success, string reason, long nowTick)
     {
