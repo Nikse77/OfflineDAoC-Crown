@@ -1,0 +1,128 @@
+# Relic raids
+
+A relic raid is a realm's army of autonomous bots that takes an enemy relic from its relic keep and mounts it in its own shrine.
+Written on 2026-12-07 with the code (commits a295835d to 6f8844aa on `main`); **not built, tested or played yet**. Read it as the
+intended behaviour until a run confirms it.
+
+## 1. Rules of the game
+
+- **One raid at a time on the whole server**, of any kind. Keep sieges are not raids and do not count. After a raid the slot
+  waits 30 minutes after a success and 10 after a failure.
+- **Who starts it:** only the realm's **High King** (a player), at the **Relic Raid Herald** that stands beside the porter of the
+  realm's portal keep in each enemy frontier. The dashboard can start one as a test (section 4). The King (bot) does not start
+  raids yet.
+- **The army:** whole level-50 groups of the realm, whatever their task, the King's group first and then the nearest, until
+  `relic_raid_attackers` bots (80) are reserved. With fewer available the raid does not start. Players are not part of the army:
+  they may follow it and fight, and a player who carries the relic leads it.
+- **Defenders:** the relic's realm defends the siege with at most `relic_raid_defenders` bots (32); the third realm sends
+  `relic_raid_third_realm` (0: none).
+
+### 1.1 The phases
+
+1. **Opening muster** at the realm's portal keep in the enemy frontier, under the King: `raid_muster_minutes` (20), extended by
+   `raid_muster_extensions` (10, 10, 5) while groups keep arriving. The army leaves only when every assigned group is there;
+   otherwise the raid fails.
+2. **March** to the enemy relic keep, at most `raid_march_minutes` (60) before the battle starts.
+3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
+   and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the
+   doors' health). With the gates open the army goes to the shrine.
+4. **Pickup:** the raid chooses the bot that takes the relic up - alive, within 1,500 units, two free backpack slots, outside
+   the King's group if possible, the nearest first. The other bots leave it. A player may take it first. The native rules still
+   apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
+5. **Regroup** 2,500 units outside gate 1, `relic_raid_regroup_minutes` (10). The army leaves as soon as every surviving group is
+   there; a group missing at the deadline leaves the raid.
+6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go).
+7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
+8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20), same rule as the regroup.
+9. **March to the home shrine** of the relic's type; a bot carrier walks onto the pad and mounts the relic.
+
+### 1.2 Carrier, theft and the porter
+
+- The relic falls when its carrier dies, logs out, stealths or leaves the world, and goes back to its own shrine after 20 minutes
+  on the ground. A fallen relic draws the army to it; the raid chooses a new carrier, and whoever of the realm picks it up leads.
+- **Thieves are hunted by the robbed realm only:** every relic theft, in a raid or not, by a player or a bot, opens a hunt for
+  the realm whose shrine was robbed, with at most `relic_raid_defenders` bots. Nobody escorts the thief and the third realm stays
+  out. The hunt ends when the relic is mounted, when the robbed realm takes it back, when the thief leaves the region (through
+  its portal) or after two hours.
+- **Porter:** a relic carrier, player or bot, may take only the passage home (`home_necklace`), and only from a porter outside
+  its home frontier. Any other passage is refused; a player keeps the medallion.
+- **Frontier dungeons:** no RvR group ever enters Dodens Gruva, Marfach Caverns or the Hall of the Corrupt, relic raids and
+  hunts included.
+
+### 1.3 Success and failure
+
+- **Success:** the relic is mounted on a shrine of the raiding realm.
+- **Failure:** after the pickup the relic is mounted by any other realm (it went home after 20 minutes on the ground, or another
+  realm took it), or the opening muster, the march or the siege runs out of time. While the carrier lives the raid goes on,
+  even with the army gone.
+- The relic keep never changes owner.
+
+## 2. Settings
+
+Server properties, category `autonomous_rvr`; read at startup.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `relic_raid_attackers` | 80 | bots of the raiding realm; the raid starts only with all of them |
+| `relic_raid_defenders` | 32 | bots of the relic's realm in the siege, and the cap of a thief hunt |
+| `relic_raid_third_realm` | 0 | bots of the third realm in the siege |
+| `raid_muster_minutes` | 20 | opening muster |
+| `raid_muster_extensions` | 10,10,5 | extensions of the opening muster while groups arrive |
+| `raid_march_minutes` | 60 | march to the relic keep before the battle |
+| `relic_raid_siege_minutes` | 120 | siege without a pickup |
+| `relic_raid_regroup_minutes` | 10 | regroup outside the relic keep |
+| `relic_raid_home_muster_minutes` | 20 | muster at the home border keep |
+| `raid_cooldown_success_minutes` | 30 | wait after a success |
+| `raid_cooldown_failure_minutes` | 10 | wait after a failure |
+| `relic_doors_health` | 33333 | health of relic keep doors |
+
+The first three are in the desktop dashboard's Options tab, section "Realm raids" (server stopped).
+
+## 3. The Relic Raid Herald
+
+`DOL.GS.Scripts.RelicRaidHerald`, a copy of the realm's porter (Master Visur, Stor Gothi, Glasny) beside it in the six portal
+keeps of the enemy frontiers.
+
+- Players of other realms get no answer; players of the realm who are not the High King hear "Only the High King may call a
+  relic raid."
+- The High King sees the relics mounted in that frontier: "[name] - type - takeable", or "not takeable" with the reason. A click
+  asks for a confirmation ("[Call the raid on ...]"); the second click starts the raid and the herald answers with the outcome.
+
+## 4. Starting a test raid from the dashboard
+
+In the realm events tab, select a relic keep, choose the acting realm and press START. Instead of a free siege this starts a
+relic raid of that realm on the keep realm's own relic, with every rule of section 1 (the slot, the wait, the whole army). The
+desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`. The relic keep row shows the raid's phase
+("Relic raid - Regroup"). A raid cannot be stopped from the dashboard.
+
+## 5. Database scripts
+
+Both need the server stopped and are run once, on the owner's word:
+
+```bash
+python -I tools/claude-version/set_relic_door_health.py      # relic keep doors to relic_doors_health
+python -I tools/claude-version/add_relic_raid_heralds.py     # the six heralds; 'restore' removes them
+```
+
+The herald spots (200 units to one side of each porter) are not checked against the navmesh: look at them in game.
+
+## 6. Log markers
+
+| Marker | Meaning |
+|---|---|
+| `RELIC_RAID_STARTED` | a relic raid started: realm, relic, keep, who called it, groups, the King |
+| `RAID_GROUP_RECRUITED` / `RAID_GROUP_RELEASED` / `RAID_GROUP_LOST` | a group joined the raid / was given back to ordinary RvR / broke up during it |
+| `RAID_EVENT_STARTED` | the raid's siege event opened its muster |
+| `RAID_MUSTER_EXTENDED` | the opening muster got an extension |
+| `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
+| `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
+| `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
+| `RELIC_RAID_CARRIER_CHOSEN`, `RELIC_RAID_CARRIER` | the bot chosen to take the relic up / who carries it now |
+| `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
+| `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |
+
+## 7. Known limits
+
+- Nothing of this has been built or played yet.
+- The King (bot) does not call raids; the other raid kinds (dragons, Darkness Falls) still run on the old PvE system.
+- A defender already in the siege before the raid caps applied is not removed.

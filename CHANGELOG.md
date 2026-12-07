@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic raid documentation** (owner 2026-12-07)
+- New `docs/RELIC-RAID.md`: the rules, phases, carrier, thief hunt and porter rules, settings, the Relic Raid Herald, the dashboard test start, the database scripts, the log markers and the known limits. `docs/WORKFLOW-AND-COMMANDS.md` and `README.md` point to it.
+- RvR impact: none (documentation).
+
 **Dashboard: relic raids as tests, and their numbers in the Options** (owner 2026-12-07)
 - START on a relic keep no longer forces a free siege: it starts a relic raid (test) of the acting realm on the keep realm's own relic, through every raid rule (one raid at a time, the wait between raids, the full army). The desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`. The relic keep row shows the raid's phase ("Relic raid - Regroup").
 - The siege of a relic raid now uses the raid's own caps: at most `relic_raid_defenders` (32) bots of the relic's realm and `relic_raid_third_realm` (0: none) of the third realm. Until now it used the ordinary relic keep caps.

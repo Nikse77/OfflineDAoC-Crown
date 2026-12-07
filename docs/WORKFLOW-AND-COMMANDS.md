@@ -489,6 +489,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\st
 2. **Dashboard side:** the tabs "Active RvR"/"Realm events" and "Battlegrounds" of the WPF dashboard read that file. The per-bot roster tab reads the
    saved bot rows from the database. This part is the dashboard program (section 9) and needs its own build and install.
 
+START on a relic keep starts a relic raid as a test, not a free siege, and the Options tab has a "Realm raids" section (attackers,
+defenders, third realm). See [RELIC-RAID.md](RELIC-RAID.md).
+
 Look at the data without the dashboard:
 
 ```bash
@@ -612,7 +615,8 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `RVR_GROUP_LEADER_SUCCEEDED` | the party's leader fell and a successor took over where it fell |
 | `RVR_LEADER_FETCHES_RELEASED_MEMBER` / `RVR_MEMBER_TELEPORTED_TO_RENDEZVOUS` | the leader goes for a casualty waiting at its border keep / a stranded member was put on the rendezvous |
 | `AUTONOMOUS_GROUP_NO_SHOW` | a member missed the meetup; the JSON carries its slot, the distance to slot, rendezvous and leader |
-| `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR) / a siege ram summon was refused |
+| `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR, relic raids and hunts included) / a siege ram summon was refused |
+| `RELIC_RAID_*`, `RAID_*` | relic raids: start, groups, legs, phases, carrier, end; the full list is in [RELIC-RAID.md](RELIC-RAID.md), section 6 |
 
 Fairplay Mode (server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server stopped;
 `AutonomousFairplay`): while it is on, a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that
