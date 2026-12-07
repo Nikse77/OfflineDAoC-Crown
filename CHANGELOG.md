@@ -5,6 +5,13 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Raid core: recruitment of whole groups** (owner 2026-12-07)
+- A raid takes whole existing bot groups of its realm (at least four members, all level-50 bots, no player, outside battlegrounds and PvE expeditions) whatever they are doing: the King's group first, then the groups closest to the muster, until the wanted number is reached (groups are never split, so 80 may become up to 87). With too few, the planner reports how many bots could answer.
+- A King without a group gets one formed around him from the free level-50 bots closest to him (usual roles when possible).
+- A taken group is not disbanded: it keeps its members and leader, leaves its PvE task, patrol or siege and gets a fresh RvR task held by the raid. While held it has no task deadline and no RvR minimum size, and forced PvE expeditions cannot take its bots; it leaves the raid only if it falls apart. On release it goes back to an ordinary RvR tour with a fresh task, still not disbanded.
+- Nothing calls the recruitment yet: the relic raid arrives in a later step.
+- RvR impact: none yet.
+
 **Raid core: one raid at a time on the server, waits and settings** (owner 2026-12-07)
 - New raid slot (`RaidSlot`): only one raid can run on the whole server. A start is refused, with the reason, while another raid or a PvE expedition runs or during the wait after the last raid: 30 minutes after a success, 10 after a failure.
 - New server settings in `autonomous_rvr` for the relic raid: attackers 80, defenders 32, third realm 0, opening muster 20 minutes with extensions 10,10,5, regroup at the relic keep 10, home muster 20, siege 120, outbound march 60, waits 30/10.

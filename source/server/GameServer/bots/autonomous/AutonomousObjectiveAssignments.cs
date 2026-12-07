@@ -873,6 +873,29 @@ public static class AutonomousObjectiveAssignments
         RealmCrownTracker.OnAssignmentChanged(bot);
     }
 
+    /// <summary>Owner 2026-12-07: a bot whose group a raid has taken; RvR, whatever its goal settings say, until the raid releases it.</summary>
+    public static void AssignRaid(GameBot bot, string raidId, string phase)
+    {
+        if (bot?.PersistentRecord == null) return;
+        Assign(bot, eAutonomousObjectiveKind.RvR, (bot.Realm, 50), GameLoop.GameLoopTime, true);
+        bot.PersistentRecord.ObjectiveAssignmentId = $"raid-{raidId}-{bot.DatabaseID}-{GameLoop.GameLoopTime}";
+        bot.PersistentRecord.CurrentCampId = bot.PersistentRecord.TargetName = bot.PersistentRecord.TravelDestination = string.Empty;
+        bot.PersistentRecord.ObjectivePhase = phase;
+        bot.MarkAutonomousStateDirty();
+        RealmCrownTracker.OnAssignmentChanged(bot);
+    }
+
+    /// <summary>A raid bot back to an ordinary RvR tour when the raid releases its group.</summary>
+    public static void AssignRvrAfterRaid(GameBot bot, string reason)
+    {
+        if (bot?.PersistentRecord == null) return;
+        // Forced like the raid itself: the group keeps its RvR task, so no member may be turned to PvE by its goal settings.
+        Assign(bot, eAutonomousObjectiveKind.RvR, (bot.Realm, 50), GameLoop.GameLoopTime, true);
+        bot.PersistentRecord.ObjectivePhase = $"Released by the raid ({reason})";
+        bot.MarkAutonomousStateDirty();
+        RealmCrownTracker.OnAssignmentChanged(bot);
+    }
+
     private static void Assign(GameBot bot, eAutonomousObjectiveKind kind, (eRealm Realm, int Band) bucket, long epoch, bool forcedRaid = false)
     {
         // Recovery and task-boundary callers cannot reintroduce a disabled goal.

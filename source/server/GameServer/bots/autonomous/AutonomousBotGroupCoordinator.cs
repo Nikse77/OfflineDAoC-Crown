@@ -373,7 +373,9 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-11-09: an RvR group never has fewer than seven members; below that it is dissolved and its members go back to
             // wait for a new group. (A siege party formed in the field keeps its own, smaller minimum.)
             if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrFormation.BelowMinimum(members.Length) &&
-                session.Camp?.Id.StartsWith("siege-party:", StringComparison.Ordinal) != true)
+                session.Camp?.Id.StartsWith("siege-party:", StringComparison.Ordinal) != true &&
+                // Owner 2026-12-07: a raid takes whole groups of four or more; the raid, not the RvR minimum, decides when they leave.
+                !RaidRoster.IsReserved(group))
             {
                 DissolveSmallRvrGroup(session, members);
                 return null;
@@ -1877,6 +1879,9 @@ public static partial class AutonomousBotGroupCoordinator
         lock (Sync)
         {
             AutonomousRealmRaid.RemoveParty(group);
+            string lostRaid = RaidRoster.RaidOf(group);
+            if (lostRaid != null && RaidRoster.Drop(group))
+                Log.Info($"RAID_GROUP_LOST raid={lostRaid} group={(Sessions.TryGetValue(group, out Session lost) ? lost.Id : "?")} reason=\"disbanded\"");
             if (Sessions.TryGetValue(group, out Session ending) && ending.ObjectiveKind == eAutonomousObjectiveKind.RvR)
                 AutonomousRvrEventLayer.RemoveForce(ending.Id);
             foreach (GameBot bot in AllBotMembers(group))
@@ -1976,6 +1981,8 @@ public static partial class AutonomousBotGroupCoordinator
         foreach (Session expired in Sessions.Values.Where(session => session.ObjectiveKind == objectiveKind &&
                      session.TaskClock.HasExpired(GameLoop.GameLoopTime) &&
                      AutonomousRealmRaid.GetView(session.Group) == null &&
+                     // Owner 2026-12-07: a group held by a raid has no task deadline until the raid releases it.
+                     !RaidRoster.IsReserved(session.Group) &&
                      !(session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
                        AutonomousRvrEventLayer.IsForceCommitted(session.Id, GameLoop.GameLoopTime))).ToArray())
         {
@@ -2347,6 +2354,7 @@ public static partial class AutonomousBotGroupCoordinator
         }
         if (session.TaskClock.HasExpired(GameLoop.GameLoopTime) &&
             raidView == null &&
+            !RaidRoster.IsReserved(session.Group) &&
             !(session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
               AutonomousRvrEventLayer.IsForceCommitted(session.Id, GameLoop.GameLoopTime)))
         {
@@ -3407,6 +3415,10 @@ public static partial class AutonomousBotGroupCoordinator
             return;
         session.Ending = true;
         GameBot[] members = AllBotMembers(session.Group);
+        // Owner 2026-12-07: a raid group that falls apart (too few members, no living leader) leaves the raid.
+        string raidId = RaidRoster.RaidOf(session.Group);
+        if (raidId != null && RaidRoster.Drop(session.Group))
+            Log.Info($"RAID_GROUP_LOST raid={raidId} group={session.Id} size={members.Length} reason=\"{reason}\"");
         if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR)
             AutonomousRvrEventLayer.RemoveForce(session.Id);
         Log.Info($"AUTONOMOUS_GROUP_TASK_ENDED group={session.Id} objective={session.ObjectiveKind} " +
