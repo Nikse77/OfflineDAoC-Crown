@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic Raid Herald** (owner 2026-12-07)
+- New NPC `RelicRaidHerald`, beside the porter of each realm's portal keep in the enemy frontiers. Only the realm's High King may call a relic raid through it: it lists the relics mounted in that frontier ("[name] - type - takeable", or why not), asks to confirm ("[Call the raid on ...]") and then starts the raid, answering with its outcome (started, a raid under way, the wait between raids, not enough warriors). Other players of the realm hear "Only the High King may call a relic raid."; other realms get no answer.
+- New `tools/claude-version/add_relic_raid_heralds.py` adds the six heralds as copies of the porters, 200 units to one side (server stopped; `restore` removes them). Not run yet.
+- RvR impact: none until the script adds the heralds; then the High King can start relic raids in game.
+
 **Relic carriers at the frontier porter** (owner 2026-12-07)
 - A relic carrier, player or bot, may take only the passage home, and only from a porter outside its home frontier (from the enemy frontier to its own border keep). Players get "You cannot take this passage while carrying a relic. Only the passage home is open to you." and keep their medallion; before, a player carrier could port anywhere.
 - A bot carrier, until now never allowed to board, takes that passage after the rest of its group (waiting at most one minute for them), so its escort is already on the far side.
