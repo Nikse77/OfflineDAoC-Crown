@@ -4,9 +4,12 @@
     python true165_mob_import.py --sibling <db> --apply                           write (server and launcher closed): backup first
     python true165_mob_import.py --restore                                        take away exactly what --apply added
     python true165_mob_import.py --sibling <db> --ids-out <file>                  also write the ids of the monsters outside dungeons, for the camp planner
+    python true165_mob_import.py --sibling <db> --scope frontiers                 the old frontier zones too (own migration)
+    python true165_mob_import.py --restore --scope frontiers                      take away exactly what the frontier import added
 
-Owner 2026-11-22. Only monsters that can be fought for experience, in PvE zones: no frontier zone (the old frontiers of the
-three realms: 11, 12, 14, 15, 111, 112, 113, 115, 210, 211, 212, 214) and no battleground (regions 250 to 253), nothing that is a
+Owner 2026-11-22. Only monsters that can be fought for experience, in PvE zones: by default no frontier zone (the old frontiers of
+the three realms: 11, 12, 14, 15, 111, 112, 113, 115, 210, 211, 212, 214); --scope frontiers adds them, under its own migration.
+No battleground (regions 250 to 253), nothing that is a
 merchant, a guard, a trainer or a script. The same test as /mobs (PlayerMobNavigator.IsExperienceMonster): neutral (realm 0),
 level above 0, plain DOL.GS.GameNPC, none of the flags STEALTH, CANTTARGET, PEACE, STATUE or SWIMMING (a ghost or a flier is taken), no merchant list, no guild title, no special brain. A monster
 is taken only when it is missing from our Mob table and from our archive of removed spawns (offline_classic165_removed_mobs: a
@@ -18,7 +21,7 @@ Loot follows the rule "real loot": a monster's drops (MobXLootTemplate, LootTemp
 when our database has no loot for that monster's name. Nothing of ours is changed or replaced.
 
 The rows that --apply adds are listed in offline_true165_import_log (migration id below), so --restore removes exactly them. Run
-it only with the server closed; a backup of the database goes to runtime/server/deployment-backups first.
+it only with the server closed; a backup of the database goes to runtime/backups first.
 """
 import argparse
 import collections
@@ -34,6 +37,10 @@ DB = ROOT / 'runtime/data/opendaoc.sqlite3.db'
 MIGRATION = 'true165-pve-mobs-v1'
 DESCRIPTION = ('True 1.65 PvE monsters our world lacked: fightable neutral spawns outside the old frontiers and the battlegrounds, from '
                'period sources (CapnBry radar, Uthgard map dots, Prima guides), with the loot of the names that had none.')
+FRONTIER_MIGRATION = 'true165-frontier-mobs-v1'
+FRONTIER_DESCRIPTION = ('True 1.65 frontier monsters our world lacked: fightable neutral spawns in the old frontier zones, from period '
+                        'sources (CapnBry radar, Uthgard map dots, Prima guides), with the loot of the names that had none.')
+INCLUDE_FRONTIERS = False
 FRONTIER = {1: {11, 12, 14, 15}, 100: {111, 112, 113, 115}, 200: {210, 211, 212, 214}}
 BATTLEGROUNDS = range(250, 254)
 # NPC flags (GameNPC.eFlags) that keep a monster out: stealth (0x02), cannot be targeted (0x08), peaceful (0x10), a statue (0x80),
@@ -74,7 +81,7 @@ def is_dungeon(zones, region):
 
 def why_not(row, zone_id):
     """The reason a monster is not a fightable PvE one, or None."""
-    if zone_id in FRONTIER.get(row['Region'], ()):
+    if not INCLUDE_FRONTIERS and zone_id in FRONTIER.get(row['Region'], ()):
         return 'frontier zone'
     if row['Region'] in BATTLEGROUNDS:
         return 'battleground'
@@ -295,8 +302,10 @@ def apply(db, sibling, mob_columns, chosen, templates, equipment):
     db.executemany('INSERT OR IGNORE INTO offline_true165_import_log VALUES (?,?,?)', [(MIGRATION, k, str(v)) for k, v in log])
     db.execute('CREATE TABLE IF NOT EXISTS offline_world_migrations (MigrationId TEXT PRIMARY KEY, AppliedUtc TEXT NOT NULL, '
                'Description TEXT NOT NULL, ArchivedRows INTEGER NOT NULL)')
+    archived_rows = db.execute('SELECT COUNT(*) FROM offline_true165_import_log WHERE MigrationId=? AND Kind=?',
+                               (MIGRATION, 'Mob')).fetchone()[0]
     db.execute('INSERT OR REPLACE INTO offline_world_migrations VALUES (?,?,?,?)',
-               (MIGRATION, datetime.datetime.now(datetime.timezone.utc).isoformat(), DESCRIPTION, len(chosen)))
+               (MIGRATION, datetime.datetime.now(datetime.timezone.utc).isoformat(), DESCRIPTION, archived_rows))
     without_loot = sorted(n for n in names if n.lower() not in ours and n.lower() not in links)
     return collections.Counter(k for k, _ in log), loot_names, without_loot
 
@@ -330,17 +339,27 @@ def main():
     parser.add_argument('--sibling', type=Path, help='the True 1.65 database (opendaoc-165.sqlite3.db)')
     parser.add_argument('--apply', action='store_true')
     parser.add_argument('--restore', action='store_true')
+    parser.add_argument('--scope', choices=('pve', 'frontiers'), default='pve',
+                        help='pve (default): the old frontier zones and the battlegrounds are excluded; '
+                             'frontiers: also the old frontier zones, under the true165-frontier-mobs-v1 migration')
+    parser.add_argument('--include-frontiers', action='store_true', help='same as --scope frontiers')
     parser.add_argument('--db', type=Path, default=DB, help='our database (a copy for a test)')
     parser.add_argument('--ids-out', type=Path, help='write the Mob_ID of every monster outside a dungeon that would be added to this file (one per line)')
     parser.add_argument('--no-navmesh', action='store_true', help='skip the navmesh test')
     parser.add_argument('--navmesh-dir', type=Path, help='the zoneNNN.nav files (default: runtime/server/navmesh next to the database)')
     parser.add_argument('--detour', type=Path, help='Detour.dll (default: runtime/server/lib next to the database)')
-    parser.add_argument('--backups', type=Path, help='where the backup goes (default: runtime/server/deployment-backups next to the database)')
+    parser.add_argument('--backups', type=Path, help='where the backup goes (default: runtime/backups next to the database)')
     args = parser.parse_args()
     if args.restore and args.apply:
         parser.error('--apply and --restore do not go together')
     if not args.restore and args.sibling is None:
         parser.error('--sibling is required')
+
+    global INCLUDE_FRONTIERS, MIGRATION, DESCRIPTION
+    if args.include_frontiers or args.scope == 'frontiers':
+        INCLUDE_FRONTIERS = True
+        MIGRATION = FRONTIER_MIGRATION
+        DESCRIPTION = FRONTIER_DESCRIPTION
 
     writing = args.apply or args.restore
     if writing and args.db == DB:
@@ -352,7 +371,8 @@ def main():
     db.row_factory = None
 
     if args.restore:
-        backup = backup_to(db, 'true165-pve-mobs-restore', args.backups or args.db.resolve().parent.parent / 'server/deployment-backups')
+        label = 'true165-frontier-mobs-restore' if INCLUDE_FRONTIERS else 'true165-pve-mobs-restore'
+        backup = backup_to(db, label, args.backups or args.db.resolve().parent.parent / 'backups')
         removed = restore(db)
         db.commit()
         print('Restored. Removed:', dict(removed), ' Backup:', backup)
@@ -374,7 +394,8 @@ def main():
     if not args.apply:
         print('Dry run: nothing written. Use --apply with the server closed.')
         return
-    backup = backup_to(db, 'true165-pve-mobs', args.backups or runtime / 'server/deployment-backups')
+    label = 'true165-frontier-mobs' if INCLUDE_FRONTIERS else 'true165-pve-mobs'
+    backup = backup_to(db, label, args.backups or runtime / 'backups')
     db.execute('BEGIN')
     added, loot_names, without_loot = apply(db, sibling, mob_columns, chosen, templates, equipment)
     db.commit()
