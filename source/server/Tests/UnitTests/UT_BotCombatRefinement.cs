@@ -98,8 +98,7 @@ namespace DOL.UnitTests
                 .SetValue(bot, true);
 
         private static void SetTankClass(GameBot bot) =>
-            typeof(GameBot).GetField("m_characterClass", BindingFlags.Instance | BindingFlags.NonPublic)
-                .SetValue(bot, new ClassArmsman());
+            ((Assassin)bot).TestClass = new ClassArmsman();
 
         private static void SetTauntStyles(GameBot bot, params Style[] styles) =>
             typeof(GameBot).GetField("<StylesTaunt>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
@@ -147,7 +146,8 @@ namespace DOL.UnitTests
             public override ushort CurrentRegionID { get; set; }
             public override int Endurance { get; set; }
             public override int GetModified(eProperty property) => property == eProperty.FatigueConsumption ? 100 : 0;
-            public override ICharacterClass CharacterClass => new ClassShadowblade();
+            public ICharacterClass TestClass;
+            public override ICharacterClass CharacterClass => TestClass ??= new ClassShadowblade();
             public override int GetModifiedSpecLevel(string name) => 20;
             public override bool HasAbilityToUseItem(DbItemTemplate item) => item.Object_Type == (int)eObjectType.Sword;
             public override void RefreshItemBonuses() { }
