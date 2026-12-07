@@ -29,6 +29,7 @@ namespace DOL.GS
             foreach (Group group in groups)
                 AutonomousBotGroupCoordinator.ReleaseRaidGroup(group, reason);
             RaidSlot.End(success);
+            RelicRaid.Forget(raidId);
             var log = DOL.Logging.LoggerManager.Create(typeof(RaidLifecycle));
             if (log.IsInfoEnabled)
                 log.Info($"RAID_ENDED raid={raidId} success={success} groupsReleased={groups.Length} reason=\"{reason}\"");

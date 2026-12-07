@@ -438,6 +438,13 @@ public sealed partial class AutonomousWorldBotController
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March && TryMarchWithArmy(bot, point, order.TargetId)) return true;
         bool sameRegion = bot.CurrentRegionID == leg.Region;
         float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(leg.X, leg.Y)) : float.MaxValue;
+        // Owner 2026-12-07 (C5a): on the leg to the home shrine the relic carrier walks onto the pad itself.
+        if (leg.CarrierToPoint && sameRegion && distance > 150 && GameRelic.IsPlayerCarryingRelic(bot))
+        {
+            IssuePath(bot, new(leg.X, leg.Y, leg.Z));
+            SetRvrStatus(bot, "Carrying the relic to the home shrine", leg.Name, $"{(int)distance} units to go");
+            return true;
+        }
         bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind);
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster)
             AutonomousRvrEventLayer.ReportRaidLegAttendance(order.TargetId, forceId, bot, atPoint, GameLoop.GameLoopTime);

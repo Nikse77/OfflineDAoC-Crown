@@ -1,0 +1,25 @@
+using DOL.GS;
+using NUnit.Framework;
+
+namespace DOL.UnitTests
+{
+    /// <summary>Owner 2026-12-07 (relic raid, C5a): success and failure after the pickup, and the survivors' musters.</summary>
+    [TestFixture]
+    public class UT_RelicRaid
+    {
+        [TestCase(false, true, eRealm.Hibernia, RelicRaid.Outcome.Running)]   // still on the enemy shrine before the pickup
+        [TestCase(true, false, eRealm.None, RelicRaid.Outcome.Running)]       // carried or on the ground
+        [TestCase(true, true, eRealm.Albion, RelicRaid.Outcome.Success)]      // mounted at home
+        [TestCase(true, true, eRealm.Hibernia, RelicRaid.Outcome.Failure)]    // back on its own shrine
+        [TestCase(true, true, eRealm.Midgard, RelicRaid.Outcome.Failure)]     // taken by the third realm
+        public void TheOutcomeFollowsWhereTheRelicIsMounted(bool pickedUp, bool mounted, eRealm padRealm, RelicRaid.Outcome expected) =>
+            Assert.That(RelicRaid.Evaluate(pickedUp, mounted, padRealm, eRealm.Albion), Is.EqualTo(expected));
+
+        [TestCase(10, 10, 0L, 600_000L, true)]   // every survivor there: leave early
+        [TestCase(7, 10, 0L, 600_000L, false)]   // wait
+        [TestCase(7, 10, 600_000L, 600_000L, true)] // deadline: leave with those present
+        [TestCase(0, 0, 0L, 600_000L, true)]     // no surviving group: the carrier goes on alone
+        public void SurvivorMusters(int present, int survivors, long now, long deadline, bool expected) =>
+            Assert.That(RelicRaid.SurvivorMusterLeaves(present, survivors, now, deadline), Is.EqualTo(expected));
+    }
+}

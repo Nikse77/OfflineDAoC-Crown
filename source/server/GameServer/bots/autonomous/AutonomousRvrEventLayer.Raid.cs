@@ -59,7 +59,23 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.</summary>
-    public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z, GameLiving Follow = null);
+    public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z, GameLiving Follow = null,
+        bool CarrierToPoint = false);
+
+    /// <summary>Owner 2026-12-07 (C5a): the last leg leads to the home shrine; its relic carrier walks onto the point (the pad), not only near it.</summary>
+    public static bool SetRaidCarrierLeg(string raidId, string name, ushort region, int x, int y, int z, long now)
+    {
+        if (!SetRaidLeg(raidId, RaidLegKind.March, name, region, x, y, z, now))
+            return false;
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active?.RaidLeg == null)
+                return false;
+            active.RaidLeg = active.RaidLeg with { CarrierToPoint = true };
+            return true;
+        }
+    }
 
     /// <summary>An escort leg's point moves with the person it follows once they are this far from it (or in another region).</summary>
     public const int EscortRefreshDistance = 500;
@@ -210,6 +226,33 @@ public static partial class AutonomousRvrEventLayer
             string[] present = active.RaidLeg.Kind == RaidLegKind.Muster ? MusteredGroupLeaders(active, nowTick).ToArray() : [];
             return new RaidLegStatus(active.RaidLeg.Sequence, active.RaidLeg.Kind, active.RaidLegArrivedTick != 0,
                 present.Length, active.Attackers.Count, present);
+        }
+    }
+
+    /// <summary>What the raid core reads of its event: the siege battle and the march order, and the groups still in it.</summary>
+    public sealed record RaidEventInfo(string TargetId, bool BattleStarted, long BattleStartedTick, long MarchTick, string[] Forces);
+
+    public static RaidEventInfo GetRaidEventInfo(string raidId)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            return active == null ? null : new RaidEventInfo(active.TargetId, active.BattleStarted, active.BattleStartedTick,
+                active.RaidMarchTick, active.Attackers.Keys.ToArray());
+        }
+    }
+
+    /// <summary>Ends the raid's event (success or failure); the raid core releases its groups on the next pulse.</summary>
+    public static bool EndRaidEvent(string raidId, bool success, string reason, long nowTick)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active == null)
+                return false;
+            active.RaidSuccess = success;
+            EndEvent(active, nowTick, reason, success ? active.AttackerRealm : active.DefenderRealm);
+            return true;
         }
     }
 

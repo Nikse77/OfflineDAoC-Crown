@@ -73,6 +73,13 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>Gives the slot back with no wait: the raid could not start after all (recruitment or event refused).</summary>
+        public static void Abort()
+        {
+            lock (Sync)
+                _occupant = null;
+        }
+
         /// <summary>Empties the slot and the wait; for tests only.</summary>
         public static void ResetForTests()
         {

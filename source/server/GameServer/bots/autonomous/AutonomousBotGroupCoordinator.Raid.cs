@@ -153,6 +153,16 @@ public static partial class AutonomousBotGroupCoordinator
                 .Select(entry => (entry.Session.Id, entry.Members.Length)).ToArray();
     }
 
+    /// <summary>Releases the raid group whose task is this siege force (a group missing at a muster).</summary>
+    public static void ReleaseRaidForce(string forceId, string reason)
+    {
+        Group group;
+        lock (Sync)
+            group = Sessions.FirstOrDefault(pair => pair.Value.Id == forceId && RaidRoster.IsReserved(pair.Key)).Key;
+        if (group != null)
+            ReleaseRaidGroup(group, reason);
+    }
+
     /// <summary>Gives a raid group back to ordinary RvR life with a fresh task, without disbanding it.</summary>
     public static void ReleaseRaidGroup(Group group, string reason)
     {

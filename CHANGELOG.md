@@ -5,6 +5,13 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic raid: the phases** (owner 2026-12-07)
+- New `RelicRaid`: `Start(realm, relic, starter)` checks the raid slot, that the relic lies on its own shrine and that the realm keeps its own relic of the same type at home, recruits the army (80) and opens its siege event; answers are English for the coming NPC.
+- Phases after the opening muster: siege (at most `relic_raid_siege_minutes`, 120, from the battle; the outbound march at most `raid_march_minutes`, 60); pickup (the carrier heads the army, a player carrier is escorted); regroup 2,500 units outside gate 1 (`relic_raid_regroup_minutes`, 10, early when every surviving group is there; absent groups leave); march to the origin portal keep; muster at the home border keep (`relic_raid_home_muster_minutes`, 20, same rule); march to the home shrine, where a bot carrier walks onto the pad and mounts the relic.
+- A dropped relic sends the army to it and whoever of the realm picks it up leads on. The raid succeeds when the relic is mounted at home and fails when it is mounted by any other realm, or the siege or the march runs out of time. The slot waits 30 minutes after a success, 10 after a failure.
+- Nothing starts a relic raid yet (NPC and dashboard come next). Known gaps until the next steps: a bot carrier cannot use the porter yet, the first bot at the shrine picks the relic up, and doors 7-9 are still in the siege order.
+- RvR impact: none yet.
+
 **Raid core: who leads the army** (owner 2026-12-07)
 - The King leads his group when the raid takes it, so he heads the army from the start (his group is the coalition organizer); dead or absent, the usual succession applies.
 - The raid can set the head of its column (the bot carrying the relic): it leads while alive and in the world, whatever its silence; when it falls the usual succession takes over.

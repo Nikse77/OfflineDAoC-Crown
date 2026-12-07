@@ -1,0 +1,353 @@
+using System;
+using System.Linq;
+using System.Numerics;
+using DOL.GS.Keeps;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-07 (relic raid plan, C5a): the relic raid, one at a time on the server. The High King's call (C7) or the
+    /// dashboard (C8) starts it; the raid core recruits the army (C4b), its siege event musters and marches (C4c), and this
+    /// class drives the phases after it: siege, pickup, regroup outside the relic keep, march to the origin portal keep,
+    /// crossing and muster at the home border keep, march to the home shrine, mount. Legs and leaders come from C4d/C4e.
+    /// </summary>
+    public static class RelicRaid
+    {
+        public enum Phase
+        {
+            Siege,
+            Regroup,
+            MarchToPortal,
+            MusterHome,
+            MarchHome,
+        }
+
+        public enum Outcome
+        {
+            Running,
+            Success,
+            Failure,
+        }
+
+        /// <summary>The regroup point lies this far outside gate 1, on the line from the keep's centre through the gate.</summary>
+        public const int RegroupDistance = 2_500;
+
+        /// <summary>A bot carrier this near the home pad mounts the relic (the native mount radius).</summary>
+        public const int MountRadius = 250;
+
+        private sealed class State
+        {
+            public string RaidId;
+            public eRealm Realm;
+            public GameRelic Relic;
+            public AbstractGameKeep Keep;
+            public string TargetId;
+            public AutonomousRvrStaging.BorderKeep Portal;
+            public Vector3 Regroup;
+            public Phase Phase;
+            public long PhaseDeadline;
+            public bool PickedUp;
+            public GameLiving Carrier;
+            public bool RecoveringRelic;
+        }
+
+        private static readonly object Sync = new();
+        private static State _state;
+
+        /// <summary>The raid under way, for the NPC and the dashboard: its relic, keep and phase; null when none.</summary>
+        public static (string RaidId, string Relic, string Keep, Phase Phase)? Current
+        {
+            get
+            {
+                lock (Sync)
+                    return _state == null ? null : (_state.RaidId, _state.Relic.Name, _state.Keep.Name, _state.Phase);
+            }
+        }
+
+        /// <summary>
+        /// Whether the realm could take this relic now: it lies on its own pad in its realm's relic keep, and the realm keeps
+        /// its own relic of the same type at home (the native pickup rule). The reason is English, for the NPC.
+        /// </summary>
+        public static bool IsTakeable(eRealm realm, GameRelic relic, out string reason)
+        {
+            reason = null;
+            if (relic == null || realm is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia))
+                reason = "Unknown relic or realm.";
+            else if (relic.OriginalRealm == realm)
+                reason = "This relic belongs to your realm.";
+            else if (!relic.IsMounted || relic.CurrentRelicPad?.Realm != relic.OriginalRealm)
+                reason = "This relic is not on its own shrine.";
+            else if (!RelicMgr.GetRelics().Any(r => r.OriginalRealm == realm && r.Realm == realm && r.RelicType == relic.RelicType && r.IsMounted))
+                reason = $"Your {relic.RelicType} relic is not at home.";
+            return reason == null;
+        }
+
+        /// <summary>Starts a relic raid of the realm on this relic; the reason says why not (English, for the NPC).</summary>
+        public static bool Start(eRealm realm, GameRelic relic, string starter, out string reason)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (!IsTakeable(realm, relic, out reason))
+                return false;
+            GameRelicPad pad = relic.CurrentRelicPad;
+            AbstractGameKeep keep = GameServer.KeepManager.GetKeepsOfRegion(pad.CurrentRegionID).Where(k => k.IsRelic)
+                .OrderBy(k => (long)(k.X - pad.X) * (k.X - pad.X) + (long)(k.Y - pad.Y) * (k.Y - pad.Y)).FirstOrDefault();
+            if (keep == null)
+            {
+                reason = "The relic keep of this relic was not found.";
+                return false;
+            }
+            if (!AutonomousRvrStaging.TryGetSiegeMuster(realm, keep.Region, out AutonomousRvrStaging.BorderKeep portal))
+            {
+                reason = "Your realm has no portal keep in that frontier.";
+                return false;
+            }
+            lock (Sync)
+            {
+                if (_state != null)
+                {
+                    reason = $"A raid is already under way: {_state.Relic.Name}, {_state.Phase}.";
+                    return false;
+                }
+            }
+            if (!RaidSlot.TryBegin(eRaidKind.Relic, realm, out reason))
+                return false;
+            string raidId = $"relic-{GlobalConstants.RealmToName(realm).ToLowerInvariant()}-{relic.RelicType.ToString().ToLowerInvariant()}-{now}";
+            int target = Math.Max(1, RaidProperties.RELIC_RAID_ATTACKERS);
+            var plan = AutonomousBotGroupCoordinator.PlanRaidRecruitment(realm, portal.RegionId, portal.Position, target);
+            if (plan.Groups == null)
+            {
+                RaidSlot.Abort();
+                reason = $"Not enough warriors: only {plan.Available} of {target} can answer the call.";
+                return false;
+            }
+            if (!AutonomousBotGroupCoordinator.CommitRaidRecruitment(raidId, plan, out reason))
+            {
+                RaidSlot.Abort();
+                return false;
+            }
+            string targetId = $"rvr-keep-{keep.KeepID}";
+            var objective = new AutonomousRvrEventLayer.LiveObjective(targetId, keep.Name, AutonomousRvrEventLayer.Intent.AssaultRelicKeep,
+                keep.Realm, keep.Region, keep.X, keep.Y, keep.Z, true, 0, 0,
+                keep.Guards.Values.Count(g => g.IsAlive), keep.Doors.Values.Count(d => d.IsAlive && d.State == eDoorState.Closed));
+            if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King), now, out reason))
+            {
+                foreach (Group group in RaidRoster.GroupsOf(raidId))
+                    AutonomousBotGroupCoordinator.ReleaseRaidGroup(group, "The relic raid could not open its siege");
+                RaidSlot.Abort();
+                return false;
+            }
+            lock (Sync)
+                _state = new State
+                {
+                    RaidId = raidId, Realm = realm, Relic = relic, Keep = keep, TargetId = targetId, Portal = portal,
+                    Regroup = RegroupPoint(keep), Phase = Phase.Siege,
+                };
+            string realmName = GlobalConstants.RealmToName(realm);
+            RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at the portal keep under the King, then marches on {keep.Name} for {relic.Name}!");
+            RealmEventNotices.Queue(targetId, keep.Realm, $"{realmName} gathers a relic raid against {keep.Name}! Guard {relic.Name}!");
+            Log($"RELIC_RAID_STARTED raid={raidId} realm={realmName} relic=\"{relic.Name}\" keep=\"{keep.Name}\" starter=\"{starter}\" " +
+                $"groups={plan.Groups.Length + (plan.KingCompanions != null ? 1 : 0)} available={plan.Available} king=\"{plan.King?.Name}\"");
+            reason = $"The call goes out. Your army gathers here under the King: {relic.Name} at {keep.Name}.";
+            return true;
+        }
+
+        /// <summary>The raid core forgets the raid once its end ran (groups released, slot waiting).</summary>
+        public static void Forget(string raidId)
+        {
+            lock (Sync)
+                if (_state?.RaidId == raidId)
+                    _state = null;
+        }
+
+        /// <summary>
+        /// Success when the relic is mounted on a pad of the raiding realm after the pickup; failure when, after the pickup, it is
+        /// mounted on any other realm's pad (it went back home after 20 minutes on the ground, or another realm took it). Pure.
+        /// </summary>
+        public static Outcome Evaluate(bool pickedUp, bool mounted, eRealm padRealm, eRealm raider)
+        {
+            if (!pickedUp || !mounted)
+                return Outcome.Running;
+            return padRealm == raider ? Outcome.Success : Outcome.Failure;
+        }
+
+        /// <summary>
+        /// A muster of the survivors (owner Q3/Q4, T2/T3): it leaves once every surviving group is there or at its deadline; with no
+        /// surviving group (the carrier goes on alone, Q8) it leaves at once. Pure.
+        /// </summary>
+        public static bool SurvivorMusterLeaves(int present, int survivors, long nowTick, long deadlineTick) =>
+            survivors <= 0 || present >= survivors || nowTick >= deadlineTick;
+
+        /// <summary>The raid's turn: called by the coordinator's pulse outside every lock.</summary>
+        public static void Pulse(long now)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            if (state == null)
+                return;
+            var info = AutonomousRvrEventLayer.GetRaidEventInfo(state.RaidId);
+            if (info == null)
+                return; // the event ended; RaidLifecycle releases the groups and forgets the raid
+            GameRelic relic = state.Relic;
+            switch (Evaluate(state.PickedUp, relic.IsMounted, relic.CurrentRelicPad?.Realm ?? eRealm.None, state.Realm))
+            {
+                case Outcome.Success:
+                    Finish(state, true, $"Relic raid succeeded: {relic.Name} is mounted at home", now);
+                    return;
+                case Outcome.Failure:
+                    Finish(state, false, $"Relic raid failed: {relic.Name} was mounted by {GlobalConstants.RealmToName(relic.CurrentRelicPad?.Realm ?? eRealm.None)}", now);
+                    return;
+            }
+            GameLiving carrier = relic.CurrentCarrier;
+            bool ourCarrier = carrier != null && carrier.Realm == state.Realm && carrier.IsAlive;
+            if (state.Phase == Phase.Siege)
+            {
+                if (!ourCarrier)
+                {
+                    long siege = Math.Max(1, RaidProperties.RELIC_RAID_SIEGE_MINUTES) * 60_000L;
+                    long march = Math.Max(1, RaidProperties.RAID_MARCH_MINUTES) * 60_000L;
+                    if (info.BattleStarted && now - info.BattleStartedTick >= siege)
+                        Finish(state, false, $"Relic raid failed: the siege of {state.Keep.Name} ran out of time", now);
+                    else if (!info.BattleStarted && info.MarchTick > 0 && now - info.MarchTick >= march)
+                        Finish(state, false, $"Relic raid failed: the army did not reach {state.Keep.Name} in time", now);
+                    return;
+                }
+                state.PickedUp = true;
+                state.Carrier = carrier;
+                Log($"RELIC_RAID_CARRIER raid={state.RaidId} carrier=\"{carrier.Name}\" player={carrier is GamePlayer}");
+                RealmEventNotices.Queue(state.TargetId, state.Realm, $"{relic.Name} is ours! Regroup outside {state.Keep.Name}.");
+                RealmEventNotices.Queue(state.TargetId, state.Keep.Realm, $"{relic.Name} has been taken from {state.Keep.Name}!");
+                EnterPhase(state, Phase.Regroup, now);
+            }
+            // Carrier changes: a bot carrier heads the column, a player carrier is escorted wherever they go.
+            if (ourCarrier && carrier != state.Carrier)
+            {
+                state.Carrier = carrier;
+                state.RecoveringRelic = false;
+                Log($"RELIC_RAID_CARRIER raid={state.RaidId} carrier=\"{carrier.Name}\" player={carrier is GamePlayer}");
+                IssueLeg(state, now);
+            }
+            else if (!ourCarrier && !relic.IsMounted && relic.ObjectState == GameObject.eObjectState.Active && !state.RecoveringRelic)
+            {
+                // Dropped on the ground: the army goes to the relic; whoever of the realm picks it up leads on.
+                state.Carrier = null;
+                state.RecoveringRelic = true;
+                AutonomousRvrEventLayer.SetRaidArmyLeader(state.RaidId, null, null);
+                AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March, $"the fallen {relic.Name}",
+                    relic.CurrentRegionID, relic.X, relic.Y, relic.Z, now);
+                Log($"RELIC_RAID_RELIC_DROPPED raid={state.RaidId} at={relic.CurrentRegionID}:{relic.X},{relic.Y},{relic.Z}");
+                return;
+            }
+            if (!ourCarrier || carrier is GamePlayer)
+                return; // waiting for a pickup, or escorting a player who decides the way
+            var leg = AutonomousRvrEventLayer.GetRaidLegStatus(state.RaidId, now);
+            switch (state.Phase)
+            {
+                case Phase.Regroup:
+                case Phase.MusterHome:
+                    if (leg == null || !SurvivorMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
+                        return;
+                    foreach (string force in info.Forces.Except(leg.PresentForces))
+                        AutonomousBotGroupCoordinator.ReleaseRaidForce(force, $"missed the relic raid muster ({state.Phase})");
+                    EnterPhase(state, state.Phase == Phase.Regroup ? Phase.MarchToPortal : Phase.MarchHome, now);
+                    return;
+                case Phase.MarchToPortal:
+                    // The column reached the portal keep (or the carrier already crossed home): muster at the home border keep.
+                    if (leg is { Arrived: true } || AutonomousRvrStaging.TryGetBorderKeep(state.Realm, out var border) && carrier.CurrentRegionID == border.RegionId)
+                        EnterPhase(state, Phase.MusterHome, now);
+                    return;
+                case Phase.MarchHome:
+                    GameRelicPad home = HomePad(state);
+                    if (home != null && carrier.IsWithinRadius(home, MountRadius))
+                        relic.RelicPadTakesOver(home, false);
+                    return;
+            }
+        }
+
+        private static void EnterPhase(State state, Phase phase, long now)
+        {
+            state.Phase = phase;
+            state.PhaseDeadline = phase switch
+            {
+                Phase.Regroup => now + Math.Max(1, RaidProperties.RELIC_RAID_REGROUP_MINUTES) * 60_000L,
+                Phase.MusterHome => now + Math.Max(1, RaidProperties.RELIC_RAID_HOME_MUSTER_MINUTES) * 60_000L,
+                _ => long.MaxValue,
+            };
+            RealmEventRecords.Progress(state.TargetId, phase.ToString(), $"Relic raid {state.RaidId}: {phase}", 0, 0);
+            Log($"RELIC_RAID_PHASE raid={state.RaidId} phase={phase}");
+            IssueLeg(state, now);
+        }
+
+        /// <summary>Gives the army the leg of its phase and sets its head: the bot carrier, or an escort of the player carrier.</summary>
+        private static void IssueLeg(State state, long now)
+        {
+            GameLiving carrier = state.Carrier ?? state.Relic.CurrentCarrier;
+            if (carrier is GamePlayer player)
+            {
+                AutonomousRvrEventLayer.SetRaidArmyLeader(state.RaidId, null, null);
+                AutonomousRvrEventLayer.SetRaidEscortLeg(state.RaidId, player.Name, player, now);
+                return;
+            }
+            if (carrier is GameBot bot)
+                AutonomousRvrEventLayer.SetRaidArmyLeader(state.RaidId, bot, AutonomousBotGroupCoordinator.RvrForceId(bot));
+            switch (state.Phase)
+            {
+                case Phase.Regroup:
+                    AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, $"outside {state.Keep.Name}",
+                        state.Keep.Region, (int)state.Regroup.X, (int)state.Regroup.Y, (int)state.Regroup.Z, now);
+                    break;
+                case Phase.MarchToPortal:
+                    AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March, state.Portal.Name,
+                        state.Portal.RegionId, (int)state.Portal.Position.X, (int)state.Portal.Position.Y, (int)state.Portal.Position.Z, now);
+                    break;
+                case Phase.MusterHome:
+                    if (AutonomousRvrStaging.TryGetBorderKeep(state.Realm, out var border))
+                        AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, border.Name,
+                            border.RegionId, (int)border.Position.X, (int)border.Position.Y, (int)border.Position.Z, now);
+                    break;
+                case Phase.MarchHome:
+                    GameRelicPad home = HomePad(state);
+                    if (home != null)
+                        AutonomousRvrEventLayer.SetRaidCarrierLeg(state.RaidId, home.Name, home.CurrentRegionID, home.X, home.Y, home.Z, now);
+                    break;
+            }
+        }
+
+        private static GameRelicPad HomePad(State state) => RelicMgr.GetPadsSnapshot().FirstOrDefault(pad =>
+            pad.Realm == state.Realm && pad.PadType == state.Relic.RelicType && pad.MountedRelics.Count < 3);
+
+        private static void Finish(State state, bool success, string reason, long now)
+        {
+            RealmEventNotices.Queue(state.TargetId, state.Realm, success
+                ? $"{state.Relic.Name} is mounted in our shrine! The relic raid is won."
+                : $"The relic raid has failed. {state.Relic.Name} is lost to us.");
+            Log($"RELIC_RAID_ENDED raid={state.RaidId} success={success} reason=\"{reason}\"");
+            AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now);
+        }
+
+        /// <summary>The regroup point: RegroupDistance outside gate 1, put on the navmesh; the gate itself when that fails.</summary>
+        private static Vector3 RegroupPoint(AbstractGameKeep keep)
+        {
+            GameKeepDoor gate = keep.Doors.Values.OfType<GameKeepDoor>().FirstOrDefault(d => d.DoorId % 100 == 1);
+            Vector3 center = new(keep.X, keep.Y, keep.Z);
+            Vector3 gatePoint = gate != null ? new(gate.X, gate.Y, gate.Z) : center;
+            Vector2 direction = new(gatePoint.X - center.X, gatePoint.Y - center.Y);
+            if (direction.LengthSquared() < 1f)
+                return gatePoint;
+            direction = Vector2.Normalize(direction);
+            Vector3 wanted = new(gatePoint.X + direction.X * RegroupDistance, gatePoint.Y + direction.Y * RegroupDistance, gatePoint.Z);
+            Zone zone = WorldMgr.GetRegion(keep.Region)?.GetZone((int)wanted.X, (int)wanted.Y);
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            Vector3? floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
+                ? nav.GetClosestPoint(zone, wanted, 1_500, 1_500, 3_000, nav.DefaultFilters) : null;
+            return floor ?? gatePoint;
+        }
+
+        private static void Log(string message)
+        {
+            var log = DOL.Logging.LoggerManager.Create(typeof(RelicRaid));
+            if (log.IsInfoEnabled)
+                log.Info(message);
+        }
+    }
+}

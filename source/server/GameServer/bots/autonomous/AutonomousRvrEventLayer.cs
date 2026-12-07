@@ -128,6 +128,10 @@ public static partial class AutonomousRvrEventLayer
         public long RaidLegArrivedTick;
         /// <summary>Owner 2026-12-07 (C4e, D-B c): the bot the raid sets at the head of its column (the relic carrier).</summary>
         public GameBot RaidArmyLeader;
+        /// <summary>Owner 2026-12-07 (C5a): set when the raid ends in success, read by EndEvent for the raid slot's wait.</summary>
+        public bool RaidSuccess;
+        /// <summary>When the raid's army got its march order from the opening muster (the outbound march deadline runs from it).</summary>
+        public long RaidMarchTick;
         public long MusterDeadlineTick;
         public bool MusterExtended;
         public int MusterExtensions;
@@ -1198,6 +1202,8 @@ public static partial class AutonomousRvrEventLayer
     {
         if (active.Marching) return;
         active.Marching = true;
+        if (active.RaidId != null && active.RaidMarchTick == 0)
+            active.RaidMarchTick = nowTick;
         // Owner 2026-12-05: the groups that depart are the assigned groups present at the border keep;
         // no new group joins this march after the order. Relic and player-forced sieges keep their old flow.
         active.RosterClosed = active.RaidId != null || !active.RelicKeep && !active.Forced && !active.Retake;
@@ -2037,7 +2043,7 @@ public static partial class AutonomousRvrEventLayer
                      : active.Attackers.Keys.Concat(active.Defenders.Keys).Concat(active.ThirdRealm.Keys)))
             ReleasedForces[force] = reason;
         if (active.RaidId != null)
-            RaidLifecycle.QueueEnd(active.RaidId, false, reason);
+            RaidLifecycle.QueueEnd(active.RaidId, active.RaidSuccess, reason);
         Events.Remove(active.TargetId);
         Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
         // Owner 2026-11-01: the gap of the realm runs from the end of its attempt, whichever way it ended; owner 2026-11-12: any automatic assault counts, a retake too.
