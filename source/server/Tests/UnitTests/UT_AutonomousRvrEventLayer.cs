@@ -178,17 +178,22 @@ public sealed class UT_AutonomousRvrEventLayer
     }
 
     [Test]
-    public void CarrierEventAllowsAllThreeRealmsButCapsEachRealm()
+    public void RelicChaseNeverTakesTheThiefRealmOrTheThirdRealm()
     {
+        // Owner 2026-12-07 (C5c, b): a theft opens a hunt for the robbed realm only; no escort and no third realm.
         var carrier = new AutonomousRvrEventLayer.LiveObjective("carrier-1", "Strength relic carrier", AutonomousRvrEventLayer.Intent.HuntEnemy,
             eRealm.Hibernia, 163, 100, 100, 0, false, 1, 0, 0, 0, true);
-        var escort = new AutonomousRvrEventLayer.Force("hib", eRealm.Hibernia, 6, 50, 1);
-        var alb = new AutonomousRvrEventLayer.Force("alb", eRealm.Albion, 6, 50, 1);
-        var mid = new AutonomousRvrEventLayer.Force("mid", eRealm.Midgard, 6, 50, 1);
+        var thief = new AutonomousRvrEventLayer.Force("hib", eRealm.Hibernia, 6, 50, 1);
+        var robbed = new AutonomousRvrEventLayer.Force("alb", eRealm.Albion, 6, 50, 1);
+        var third = new AutonomousRvrEventLayer.Force("mid", eRealm.Midgard, 6, 50, 1);
 
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(escort, new[] { carrier }, 10, 0).Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.DefendEvent));
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(alb, new[] { carrier }, 11, 0).Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.HuntEnemy));
-        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(mid, new[] { carrier }, 12, 0).Intent, Is.EqualTo(AutonomousRvrEventLayer.Intent.HuntEnemy));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(robbed, new[] { carrier }, 10, 0)?.TargetId, Is.Not.EqualTo("carrier-1"),
+            "no hunt before a theft opens one");
+        AutonomousRvrEventLayer.StartRelicChase(null, "carrier-1", eRealm.Albion, carrier, 10);
+
+        // The robbed realm joining the hunt is covered by UT_PhysicalSiegeRally.RelicTheftEndsTheSiegeAndOnlyTheRobbedRealmHuntsTheThief.
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(thief, new[] { carrier }, 12, 0)?.TargetId, Is.Not.EqualTo("carrier-1"));
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, new[] { carrier }, 13, 0)?.TargetId, Is.Not.EqualTo("carrier-1"));
     }
 
     [Test]
