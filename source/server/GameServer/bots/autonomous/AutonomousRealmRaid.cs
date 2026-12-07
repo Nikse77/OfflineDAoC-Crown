@@ -322,8 +322,17 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>Whether any PvE expedition (rally or raid) is open; the raid slot reads it.</summary>
+        public static bool AnyRunning { get { lock (Sync) return Raids.Count > 0; } }
+
         public static bool Start(string id, eRealm realm, out string reason, bool forced = false)
         {
+            // Owner 2026-12-07: one raid at a time on the whole server; a running relic raid holds the slot.
+            if (RaidSlot.IsBusy)
+            {
+                reason = "Not started: a relic raid is under way. Only one raid at a time on the server. No tasks were cancelled.";
+                return false;
+            }
             RealmRaidMuster.Hub rallyHub = RealmRaidMuster.Hubs.FirstOrDefault(h => h.Event == id);
             // A forced dungeon raid proves its entrance before reserving 300 bots: a route that can never be built
             // reports why at once instead of after the roster is gathered (forced Darkness Falls, 2026-10-11).

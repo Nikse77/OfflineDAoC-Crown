@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Raid core: one raid at a time on the server, waits and settings** (owner 2026-12-07)
+- New raid slot (`RaidSlot`): only one raid can run on the whole server. A start is refused, with the reason, while another raid or a PvE expedition runs or during the wait after the last raid: 30 minutes after a success, 10 after a failure.
+- New server settings in `autonomous_rvr` for the relic raid: attackers 80, defenders 32, third realm 0, opening muster 20 minutes with extensions 10,10,5, regroup at the relic keep 10, home muster 20, siege 120, outbound march 60, waits 30/10.
+- A PvE expedition is refused while a relic raid runs. Nothing uses the slot yet: the relic raid arrives in a later step.
+- RvR impact: none yet.
+
 **Relic keep doors: door 2 always open, Myrddin gate blocks the bots, relic keeps never change realm** (owner 2026-12-07)
 - Door 2 of the six relic keeps (about 400 units behind the gate) is always open for everyone and cannot be attacked. The navmesh has no door polygon there, so the bots walked through it closed while players met it shut; the siege order now goes gate 1, then door 10 or 11.
 - Relic keep doors register their navmesh door polygons in a 96-unit box instead of 64 (every other door keeps 64). Castle Myrddin's gate has six door polygons, two of them 64-96 units from the door point, so the closed gate did not stop the bots; checked on all six relic keeps.
