@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic keep gates as hard as a level-5 keep door** (owner 2026-12-07)
+- The server property `relic_doors_health` defaults to 33333 instead of 180000. Relic keeps are level 10, so every hit on their gates is halved; 33333 at -50% needs the same raw damage (66,667) as a level-5 keep door with 50000 health at -25%. Before, a relic gate was about 5.4 times harder.
+- An existing database keeps its stored value: `tools/claude-version/set_relic_door_health.py` sets 33333 (server stopped; backup in `runtime/backups`; `rollback` restores 180000). A gate's current health is rescaled with its maximum, so an intact gate stays intact.
+- First step of the relic raid plan (raid core shared by all raids).
+- RvR impact: relic keep gates break faster for every attacker (players, forced relic-keep sieges); nothing else changes.
+
 **Legendary Afanc lake throw chooses among the player-led party** (owner 2026-12-07)
 - The Legendary Afanc now rebuilds the throw candidates every cycle: non-GM players and every bot in a player-led group (temporary companions, persistent bots and autonomous gamebots grouped with the player) within 2,500 units. It picks one at random.
 - Only a player is displaced: a chosen bot makes the turn be skipped, with no fallback to the player and no falling damage. The next throw can still be scheduled. Pets and ungrouped autonomous gamebots are not candidates.

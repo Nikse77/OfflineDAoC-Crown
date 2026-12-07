@@ -1818,9 +1818,10 @@ namespace DOL.GS.ServerProperties
 		public static double KEEP_COMPONENTS_HEALTH_UPGRADE_MODIFIER;
 
 		/// <summary>
-		/// Relic gates health value.
+		/// Relic gates health value. Owner 2026-12-07: 33333 instead of 180000, so a relic gate (keep level 10, damage -50%)
+		/// takes the same hits as a level-5 keep door (50000 health, damage -25%).
 		/// </summary>
-		[ServerProperty("keeps", "relic_doors_health", "Relic gates health value", 180000)]
+		[ServerProperty("keeps", "relic_doors_health", "Relic gates health value (33333: the same hits as a level-5 keep door)", 33333)]
 		public static int RELIC_DOORS_HEALTH;
 
 		#endregion
