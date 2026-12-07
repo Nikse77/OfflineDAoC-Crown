@@ -116,7 +116,7 @@ namespace DOL.GS
         /// group with the same 600/300 rule. Only a group leader may take this path; the march never turns a member into
         /// the leader here.
         /// </summary>
-        private bool TryRvrMarchGroupTravel(GameBot bot, AbstractGameKeep keep, string targetId)
+        private bool TryRvrMarchGroupTravel(GameBot bot, MarchPoint keep, string targetId)
         {
             if (_groupDirective?.IsDynamic != true ||
                 _groupDirective.ObjectiveKind != eAutonomousObjectiveKind.RvR ||

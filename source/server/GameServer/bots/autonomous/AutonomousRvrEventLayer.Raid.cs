@@ -52,6 +52,106 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
+    public enum RaidLegKind
+    {
+        March,
+        Muster,
+    }
+
+    /// <summary>Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.</summary>
+    public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z);
+
+    /// <summary>What the raid core reads of its current leg: the march arrived, and the groups whose leader is at a muster.</summary>
+    public sealed record RaidLegStatus(int Sequence, RaidLegKind Kind, bool Arrived, int GroupsPresent, int GroupsAssigned, string[] PresentForces);
+
+    /// <summary>A march leg is reached within this distance of its point (the leader, once the column has closed up).</summary>
+    public const int RaidLegArrivalRadius = 1_500;
+
+    /// <summary>A bot within this distance of a muster leg's point is at the muster (as the siege muster's follower radius).</summary>
+    public const int RaidLegMusterRadius = 600;
+
+    /// <summary>Whether a bot stands at the leg's point. Pure.</summary>
+    public static bool IsAtRaidLeg(bool sameRegion, float distance, RaidLegKind kind) =>
+        sameRegion && distance <= (kind == RaidLegKind.Muster ? RaidLegMusterRadius : RaidLegArrivalRadius);
+
+    private static ActiveEvent RaidEvent(string raidId) =>
+        raidId == null ? null : Events.Values.FirstOrDefault(entry => entry.RaidId == raidId);
+
+    /// <summary>Gives the raid a new leg. A muster leg starts a fresh attendance; a march leg walks behind a newly elected leader.</summary>
+    public static bool SetRaidLeg(string raidId, RaidLegKind kind, string name, ushort region, int x, int y, int z, long now)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active == null)
+                return false;
+            active.RaidLegSequence++;
+            active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z);
+            active.RaidLegArrivedTick = 0;
+            active.Marching = true;
+            active.MarchLeader = null;
+            if (kind == RaidLegKind.Muster)
+                active.Mustered.Clear();
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+            if (log.IsInfoEnabled) log.Info($"RAID_LEG raid={raidId} target={active.TargetId} leg={active.RaidLegSequence} kind={kind} " +
+                $"place=\"{name}\" region={region} at={x},{y},{z}");
+            return true;
+        }
+    }
+
+    /// <summary>Ends the raid's leg: its groups go back to the siege of the keep.</summary>
+    public static void ClearRaidLeg(string raidId)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active != null)
+                active.RaidLeg = null;
+        }
+    }
+
+    /// <summary>The march leader reached a march leg with its column.</summary>
+    public static void ReportRaidLegArrived(string targetId, long nowTick)
+    {
+        lock (Sync)
+        {
+            if (!Events.TryGetValue(targetId, out var active) || active.RaidLeg?.Kind != RaidLegKind.March || active.RaidLegArrivedTick != 0)
+                return;
+            active.RaidLegArrivedTick = nowTick;
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+            if (log.IsInfoEnabled) log.Info($"RAID_LEG_ARRIVED raid={active.RaidId} leg={active.RaidLeg.Sequence} place=\"{active.RaidLeg.Name}\"");
+        }
+    }
+
+    /// <summary>A raid bot at (or away from) a muster leg's point.</summary>
+    public static void ReportRaidLegAttendance(string targetId, string forceId, GameBot bot, bool inPosition, long nowTick)
+    {
+        if (bot == null)
+            return;
+        lock (Sync)
+        {
+            if (!Events.TryGetValue(targetId, out var active) || active.RaidLeg?.Kind != RaidLegKind.Muster ||
+                !active.Attackers.ContainsKey(forceId))
+                return;
+            if (inPosition) active.Mustered[bot.DatabaseID] = (forceId, nowTick, bot, new(bot.X, bot.Y, bot.Z));
+            else active.Mustered.Remove(bot.DatabaseID);
+        }
+    }
+
+    /// <summary>The raid's current leg as the raid core sees it; null without a leg.</summary>
+    public static RaidLegStatus GetRaidLegStatus(string raidId, long nowTick)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active?.RaidLeg == null)
+                return null;
+            string[] present = active.RaidLeg.Kind == RaidLegKind.Muster ? MusteredGroupLeaders(active, nowTick).ToArray() : [];
+            return new RaidLegStatus(active.RaidLeg.Sequence, active.RaidLeg.Kind, active.RaidLegArrivedTick != 0,
+                present.Length, active.Attackers.Count, present);
+        }
+    }
+
     /// <summary>The raid's muster deadline: march, extend after a new arrival, or fail. Called under Sync.</summary>
     private static void DecideRaidMusterDeadline(ActiveEvent active, long nowTick)
     {

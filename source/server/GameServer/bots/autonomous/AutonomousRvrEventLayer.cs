@@ -122,6 +122,10 @@ public static partial class AutonomousRvrEventLayer
         public string RaidId;
         /// <summary>Groups at the raid muster at the last deadline: an extension needs a new arrival since then.</summary>
         public int RaidGroupsAtLastDeadline;
+        /// <summary>Owner 2026-12-07 (C4d): the raid's current leg (a march or a muster at any point); null for the siege itself.</summary>
+        public RaidLeg RaidLeg;
+        public int RaidLegSequence;
+        public long RaidLegArrivedTick;
         public long MusterDeadlineTick;
         public bool MusterExtended;
         public int MusterExtensions;
@@ -991,7 +995,7 @@ public static partial class AutonomousRvrEventLayer
     }
 
     public sealed record RallyOrder(string TargetId, eRealm Attacker, eRealm Defender, int[] Slots, long RemainingMilliseconds,
-        bool HomeMuster = false);
+        bool HomeMuster = false, RaidLeg Leg = null);
 
     // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather; a keep muster then has up to three extensions (12, 6 and 6 minutes, owner 2026-11-10).
     public const long HomeMusterMilliseconds = 12 * 60_000;
@@ -1266,7 +1270,8 @@ public static partial class AutonomousRvrEventLayer
     {
         lock (Sync)
         {
-            if (!Events.TryGetValue(targetId, out var active) || active.BattleStarted || !active.Marching || active.Mustered.Count == 0)
+            if (!Events.TryGetValue(targetId, out var active) || active.Mustered.Count == 0 ||
+                !(active.RaidLeg?.Kind == RaidLegKind.March || !active.BattleStarted && active.Marching))
                 return null;
             long now = GameLoop.GameLoopTime;
             PromotePendingMarchSuccessor(active, now);
@@ -1368,7 +1373,7 @@ public static partial class AutonomousRvrEventLayer
     public static GameBot[] ArmyMembers(string targetId)
     {
         lock (Sync)
-            return Events.TryGetValue(targetId, out var active) && !active.BattleStarted
+            return Events.TryGetValue(targetId, out var active) && (!active.BattleStarted || active.RaidLeg?.Kind == RaidLegKind.March)
                 ? active.Mustered.Values.Select(entry => entry.Bot).Where(bot => IsLiveArmyMember(active, bot)).Distinct().ToArray()
                 : [];
     }
@@ -1454,6 +1459,11 @@ public static partial class AutonomousRvrEventLayer
         lock (Sync)
         {
             Expire(nowTick);
+            // Owner 2026-12-07: a raid's groups follow its current leg, also after the siege battle has started.
+            var leg = Events.Values.FirstOrDefault(entry => entry.RaidLeg != null && entry.AttackerRealm == realm &&
+                entry.Attackers.ContainsKey(forceId));
+            if (leg != null)
+                return new(leg.TargetId, leg.AttackerRealm, leg.DefenderRealm, [], 0, false, leg.RaidLeg);
             // Only an attacking army musters. Defenders and the third realm are patrols at the keep now (owner 2026-12-01).
             var active = Events.Values.FirstOrDefault(entry => !entry.BattleStarted && entry.AttackerRealm == realm &&
                 entry.Attackers.ContainsKey(forceId));
@@ -1924,7 +1934,8 @@ public static partial class AutonomousRvrEventLayer
                 ? "muster deadline reached; marching with the attackers gathered"
                 : "all assigned groups mustered by the deadline");
         }
-        foreach (var active in Events.Values.Where(entry => entry.BattleStarted && !entry.DefenseReaction).ToArray())
+        // Owner 2026-12-07: a raid on a leg has left the keep on purpose; the raid core owns its end and deadlines.
+        foreach (var active in Events.Values.Where(entry => entry.BattleStarted && !entry.DefenseReaction && entry.RaidLeg == null).ToArray())
         {
             // Only an army that reached the keep and was then driven off: a battle can begin before its attackers
             // arrive (continuous assault, deadline start), and an army still on the road is not repelled.
@@ -1932,7 +1943,7 @@ public static partial class AutonomousRvrEventLayer
             if (active.AttackersLastSeenTick > 0 && nowTick - active.AttackersLastSeenTick >= RepelMilliseconds)
                 EndEvent(active, nowTick, $"Siege defended: no attacker reached the keep for {RepelMilliseconds / 60_000} minutes", active.DefenderRealm);
         }
-        foreach (var active in Events.Values.Where(entry => entry.ExpiresTick <= nowTick).ToArray())
+        foreach (var active in Events.Values.Where(entry => entry.ExpiresTick <= nowTick && entry.RaidLeg == null).ToArray())
         {
             if (active.BattleStarted)
                 EndEvent(active, nowTick, active.DefenseReaction ? "Siege defended: four-hour defense response expired" : "Siege defended: four-hour battle timer expired");

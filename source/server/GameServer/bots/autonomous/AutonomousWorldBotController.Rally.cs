@@ -296,6 +296,8 @@ public sealed partial class AutonomousWorldBotController
     {
         // Only an attacking army receives a rally order; defenders and the third realm are patrol plans now.
         if (bot.Realm != order.Attacker) return true;
+        // Owner 2026-12-07: a raid leg (a march or a muster at any point) replaces the siege camp.
+        if (order.Leg != null) return HandleRaidLeg(bot, forceId, order);
         // The muster is the realm's portal outpost inside the target's frontier, so roamers already
         // there gather with the army too (see AutonomousRvrStaging.TryGetSiegeMuster).
         if (order.HomeMuster && HandleSiegeMuster(bot, forceId, order)) return true;
@@ -311,7 +313,7 @@ public sealed partial class AutonomousWorldBotController
                 keep.X, keep.Y, keep.Z, 1, false, true);
             _rvrSharedEvent = true;
         }
-        if (TryMarchWithArmy(bot, keep, order.TargetId)) return true;
+        if (TryMarchWithArmy(bot, MarchPoint.Of(keep), order.TargetId)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
         if (bot.CurrentRegionID == keep.Region &&
@@ -415,6 +417,43 @@ public sealed partial class AutonomousWorldBotController
         }
         SetRvrStatus(bot, "Traveling to siege rally", keep.Name,
             "Joining this realm's separate rally camp outside the keep");
+        return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-07 (relic raid, C4d): a raid leg. A march leg walks in the army column behind the march leader; a muster
+    /// leg (or a march with no column here yet) brings the group to the point, where its members wait and report attendance.
+    /// </summary>
+    private bool HandleRaidLeg(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
+    {
+        AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
+        string legId = $"raid-leg-{order.TargetId}-{leg.Sequence}";
+        if (_rvrDestination?.Id != legId)
+        {
+            _rvrDestination = new CampDestination(legId, leg.Name, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, 1, false, true);
+            _rvrSharedEvent = true;
+        }
+        var point = new MarchPoint(leg.Name, leg.Region, leg.X, leg.Y, leg.Z, null,
+            AutonomousRvrEventLayer.RaidLegArrivalRadius, true);
+        if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March && TryMarchWithArmy(bot, point, order.TargetId)) return true;
+        bool sameRegion = bot.CurrentRegionID == leg.Region;
+        float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(leg.X, leg.Y)) : float.MaxValue;
+        bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind);
+        if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster)
+            AutonomousRvrEventLayer.ReportRaidLegAttendance(order.TargetId, forceId, bot, atPoint, GameLoop.GameLoopTime);
+        if (atPoint)
+        {
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            SetRvrStatus(bot, leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster ? "Raid muster" : "Raid march: arrived",
+                leg.Name, "Waiting for the raid's next order");
+            return true;
+        }
+        if (_groupDirective?.IsDynamic == true && _groupDirective.Leader is { IsAlive: true } groupLeader && groupLeader != bot)
+            return FollowDynamicGroupLeader(bot, _groupDirective);
+        if (!sameRegion && TryFrontierTransport(bot, _rvrDestination)) return true;
+        FollowKeepTravel(bot, _rvrDestination);
+        SetRvrStatus(bot, "Raid: travelling to the next point", leg.Name, $"{(sameRegion ? (int)distance : 0)} units to go");
         return true;
     }
 
@@ -569,6 +608,9 @@ public sealed partial class AutonomousWorldBotController
     private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId) =>
         TryHelpGroupFighter(bot, keep.Name, targetId);
 
+    private bool TryHelpGroupFighter(GameBot bot, MarchPoint keep, string targetId) =>
+        TryHelpGroupFighter(bot, keep.Name, targetId);
+
     /// <summary>The same help for a travel that has no keep (PvE camp, patrol, relic, battleground, stable).</summary>
     private bool TryHelpGroupFighter(GameBot bot, string place, string targetId,
         eAutonomousObjectiveKind? objective = null, string goal = null)
@@ -623,7 +665,7 @@ public sealed partial class AutonomousWorldBotController
     /// Diagnostics (owner 2026-11-14: bots of a group walked the march alone, far behind): what the march leader is doing and how
     /// the column stands. One line per minute for the leader.
     /// </summary>
-    private void LogMarchLeader(GameBot bot, AbstractGameKeep keep, string targetId, string state, int near, int marching, int columnSize)
+    private void LogMarchLeader(GameBot bot, MarchPoint keep, string targetId, string state, int near, int marching, int columnSize)
     {
         long now = GameLoop.GameLoopTime;
         if (now < _nextMarchLeaderLog) return;
@@ -654,8 +696,10 @@ public sealed partial class AutonomousWorldBotController
     private long _marchDetourUntil, _nextMarchDetourCheck;
 
     /// <summary>The march leader's way around the first enemy keep ahead (AutonomousArmyDetour). True when it walks the detour.</summary>
-    private bool TryArmyDetour(GameBot bot, AbstractGameKeep keep, string targetId)
+    private bool TryArmyDetour(GameBot bot, MarchPoint keep, string targetId)
     {
+        // Owner 2026-12-07: a raid leg has no target keep to measure the hazards against; its march walks straight.
+        if (keep.Keep == null) return false;
         long now = GameLoop.GameLoopTime;
         Vector2 here = new(bot.X, bot.Y);
         if (_marchDetour is Vector3 detour)
@@ -674,7 +718,7 @@ public sealed partial class AutonomousWorldBotController
         if (now < _nextMarchDetourCheck) return false;
         _nextMarchDetourCheck = now + 20_000;
         Vector2? point = AutonomousArmyDetour.FirstDetour(here, new(keep.X, keep.Y),
-            AutonomousArmyDetour.HazardsFor(bot.CurrentRegionID, bot.Realm, keep));
+            AutonomousArmyDetour.HazardsFor(bot.CurrentRegionID, bot.Realm, keep.Keep));
         if (point == null) return false;
         Zone zone = bot.CurrentRegion?.GetZone((int)point.Value.X, (int)point.Value.Y);
         IPathfindingMgr nav = PathfindingProvider.Instance;
@@ -794,14 +838,24 @@ public sealed partial class AutonomousWorldBotController
     // The column slot this bot was last ordered to, so a terminal route failure can mark it (AutonomousMarchSlotMemory).
     private Vector3? _marchSlotOrdered;
 
-    private bool TryMarchWithArmy(GameBot bot, AbstractGameKeep keep, string targetId)
+    /// <summary>
+    /// Owner 2026-12-07 (relic raid, C4d): where an army marches. A keep (the siege camp, arrival within the camp radius) or a
+    /// raid leg (any point; arrival close to it, reported to the raid core instead of opening a battle).
+    /// </summary>
+    private sealed record MarchPoint(string Name, ushort Region, int X, int Y, int Z, AbstractGameKeep Keep, int ArrivalRadius, bool RaidLeg)
+    {
+        public static MarchPoint Of(AbstractGameKeep keep) =>
+            new(keep.Name, keep.Region, keep.X, keep.Y, keep.Z, keep, AutonomousRvrRally.CampRadius + 2500, false);
+    }
+
+    private bool TryMarchWithArmy(GameBot bot, MarchPoint keep, string targetId)
     {
         // Any march turn counts as leading, also while the leader is still travelling to the keep's region (run 3:
         // reporting only inside that region replaced every leader of a cross-realm march every 30 seconds).
         AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
         if (bot.CurrentRegionID != keep.Region) return false;
         Vector2 here = new(bot.X, bot.Y);
-        if (Vector2.Distance(here, new(keep.X, keep.Y)) <= AutonomousRvrRally.CampRadius + 2500)
+        if (Vector2.Distance(here, new(keep.X, keep.Y)) <= keep.ArrivalRadius)
         {
             // Run 19: the march ended here and handed over to rally posts the bots could not validate, so the army
             // stood still 11k from Bledmeer. The army's arrival opens the battle (owner: start once the threshold is
@@ -815,7 +869,7 @@ public sealed partial class AutonomousWorldBotController
                 GameBot[] column = AutonomousRvrEventLayer.ArmyMembers(targetId)
                     .Where(member => member.CurrentRegionID == bot.CurrentRegionID).ToArray();
                 int closed = column.Count(member => bot.IsWithinRadius(member, ArmyArrivalRadius) ||
-                    Vector2.Distance(new(member.X, member.Y), new(keep.X, keep.Y)) <= AutonomousRvrRally.CampRadius + 2500);
+                    Vector2.Distance(new(member.X, member.Y), new(keep.X, keep.Y)) <= keep.ArrivalRadius);
                 long tick = GameLoop.GameLoopTime;
                 if (_armyArrivalHoldSince == 0) _armyArrivalHoldSince = tick;
                 if (column.Length >= 8 && closed < column.Length * 6 / 10 && tick - _armyArrivalHoldSince < ArmyArrivalHoldMilliseconds)
@@ -825,7 +879,9 @@ public sealed partial class AutonomousWorldBotController
                     return true;
                 }
                 _armyArrivalHoldSince = 0;
-                AutonomousRvrEventLayer.ReportArmyArrived(targetId, tick);
+                // Owner 2026-12-07: a raid leg's arrival goes to the raid core; a keep's arrival opens the battle.
+                if (keep.RaidLeg) AutonomousRvrEventLayer.ReportRaidLegArrived(targetId, tick);
+                else AutonomousRvrEventLayer.ReportArmyArrived(targetId, tick);
             }
             return false;
         }
@@ -1000,7 +1056,7 @@ public sealed partial class AutonomousWorldBotController
 
         /// <summary>Owner 2026-11-27: a group member with no living leader or an unaligned directive waits with
         /// the party instead of taking an army slot. The log repeats at most once a minute.</summary>
-        void WaitForOwnGroupLeader(GameBot member, AbstractGameKeep targetKeep, string id, string why)
+        void WaitForOwnGroupLeader(GameBot member, MarchPoint targetKeep, string id, string why)
         {
             member.StopMovingOnPath();
             member.StopMoving();

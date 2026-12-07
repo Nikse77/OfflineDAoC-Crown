@@ -5,6 +5,13 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Raid core: raid legs, marches and musters at any point** (owner 2026-12-07)
+- A raid event can be given a leg: a march (the army walks in column behind its march leader) or a muster (groups gather within 600 units of the point) at any place. While it has a leg its groups get that order even after the siege battle has started, run no siege jobs, and the siege's repel and four-hour rules leave the event to the raid core.
+- The army march no longer needs a keep: it walks to a point. For ordinary sieges the point is the keep with the same arrival radius, so they march as before. A march leg is reached within 1,500 units and reported to the raid core instead of opening a battle; a march leg skips the detour around enemy keeps.
+- The raid core reads each leg's state: march arrived, groups whose leader is at the muster.
+- Nothing gives a leg yet: the relic raid arrives in a later step.
+- RvR impact: none yet; ordinary siege marches keep their rules.
+
 **Raid core: the raid army is a siege event with its opening muster** (owner 2026-12-07)
 - A raid opens a siege event on its relic keep whose attackers are exactly the groups the raid reserved, the King's group first (the coalition organizer). The roster is closed from the start and stays closed after the march order.
 - The opening muster at the realm's portal keep uses the siege muster as it is (posts, followers, snaps, attendance) and lasts `raid_muster_minutes` (20). The army marches as soon as the leader of every assigned group is there. At the deadline a missing group earns the next extension of `raid_muster_extensions` (10, 10, 5) only if a group arrived since the last deadline; otherwise the raid fails.
