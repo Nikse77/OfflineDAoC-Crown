@@ -238,7 +238,7 @@ public sealed class UT_RvrExpansion
         {
             Assert.That(AutonomousRvrEventLayer.OrdinaryAssaultCap, Is.EqualTo(40));
             Assert.That(AutonomousRvrEventLayer.RelicAssaultCap, Is.EqualTo(240));
-            Assert.That(AutonomousRvrEventLayer.RelicCarrierRealmCap, Is.EqualTo(240));
+            Assert.That(AutonomousRvrEventLayer.RelicChaseCap, Is.EqualTo(RaidProperties.RELIC_RAID_DEFENDERS));
         });
     }
 

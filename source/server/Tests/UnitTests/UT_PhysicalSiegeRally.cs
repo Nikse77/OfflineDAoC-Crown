@@ -113,27 +113,38 @@ public class UT_PhysicalSiegeRally
     }
 
     [Test]
-    public void RelicEscortInheritsReactingRealmsAndRemainingBattleClock()
+    public void RelicTheftEndsTheSiegeAndOnlyTheRobbedRealmHuntsTheThief()
     {
+        // Owner 2026-12-07 (C5c, b): the defenders hunt the thief; nobody escorts it and the third realm stays out.
         long now = GameLoop.GameLoopTime;
         var (target, forces) = Open(true, now, 22);
         long ready = now + RealmEventPolicy.EarliestAssaultMilliseconds;
         Attend(target, forces, 170, ready);
-        AddDefenders(target, 96, ready);
-        var reactors = new[] { eRealm.Midgard, eRealm.Hibernia }.Select(r => forces[0] with { GroupId = target.Id + r, Realm = r }).ToArray();
-        foreach (var force in reactors)
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [target with { UnderAttack = true }], ready + 1, 0)?.TargetId,
-                Is.EqualTo($"rvr-roam-{target.Id}"));
+        AddDefenders(target, 16, ready);
         string carrier = target.Id + "-carrier";
-        AutonomousRvrEventLayer.TransferToRelicCarrier(target.Id, carrier, ready + 60_000);
-        Assert.That(AutonomousRvrEventLayer.CarrierRemainingMilliseconds(carrier, ready + 60_000), Is.EqualTo(AutonomousRvrEventLayer.BattleLifetimeMilliseconds - (ready - now) - 60_000));
-        foreach (var force in forces.Concat(reactors)) Assert.That(AutonomousRvrEventLayer.IsForceCommitted(force.GroupId, ready + 60_001), Is.True);
-        foreach (var force in forces.Concat(reactors))
-            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [], ready + 60_001, 0)?.TargetId, Is.EqualTo(carrier),
-                "A partial route snapshot cannot disband the moving relic escort/interceptors.");
-        AutonomousRvrEventLayer.EndTarget(carrier, ready + 60_002);
-        foreach (var force in forces.Concat(reactors)) Assert.That(AutonomousRvrEventLayer.TryConsumeRelease(force.GroupId, ready + 60_003, out _), Is.True);
+        var anchor = target with { Id = carrier, Kind = AutonomousRvrEventLayer.Intent.HuntEnemy, OwningRealm = eRealm.Albion, IsRelicCarrier = true };
+        AutonomousRvrEventLayer.StartRelicChase(target.Id, carrier, eRealm.Hibernia, anchor, ready + 60_000);
+        Assert.That(AutonomousRvrEventLayer.CarrierRemainingMilliseconds(carrier, ready + 60_000), Is.EqualTo(AutonomousRvrEventLayer.RelicChaseMilliseconds));
+        var defenders = Enumerable.Range(0, 2).Select(g => new AutonomousRvrEventLayer.Force(target.Id + "-def-" + g, eRealm.Hibernia, 8, 50, 2)).ToArray();
+        foreach (var force in defenders)
+            Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(force, [], ready + 60_001, 0)?.TargetId, Is.EqualTo(carrier));
+        foreach (var force in forces)
+            Assert.That(AutonomousRvrEventLayer.TryConsumeRelease(force.GroupId, ready + 60_001, out _), Is.True, "The siege ended with the theft.");
+        var third = new AutonomousRvrEventLayer.Force(target.Id + "-mid", eRealm.Midgard, 8, 50, 2);
+        Assert.That(AutonomousRvrEventLayer.ChooseOrJoin(third, [anchor], ready + 60_002, 0)?.TargetId, Is.Not.EqualTo(carrier));
+        AutonomousRvrEventLayer.EndTarget(carrier, ready + 60_003);
+        foreach (var force in defenders) Assert.That(AutonomousRvrEventLayer.TryConsumeRelease(force.GroupId, ready + 60_004, out _), Is.True);
     }
+
+    [TestCase(eRealm.Albion, (ushort)200, false)]   // the thief is still in the region
+    [TestCase(eRealm.Albion, (ushort)1, true)]      // through its portal, home
+    [TestCase(eRealm.Hibernia, (ushort)200, true)]  // the robbed realm took it back
+    public void TheHuntEndsWhenTheThiefLeavesOrTheRelicIsTakenBack(eRealm carrierRealm, ushort carrierRegion, bool ends) =>
+        Assert.That(AutonomousRvrEventLayer.RelicChaseEnds(eRealm.Hibernia, 200, carrierRealm, carrierRegion), Is.EqualTo(ends));
+
+    [Test]
+    public void ADroppedRelicKeepsTheHuntGoing() =>
+        Assert.That(AutonomousRvrEventLayer.RelicChaseEnds(eRealm.Hibernia, 200, null, 0), Is.False);
 
     [TestCase(false)] [TestCase(true)]
     public void PendingEventFillsBeforeNewOneAndLateReinforcementsRespectCaps(bool relic)

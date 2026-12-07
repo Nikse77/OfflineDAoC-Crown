@@ -226,10 +226,10 @@ public static class AutonomousRvrDashboard
                 long remaining = AutonomousRvrEventLayer.CarrierRemainingMilliseconds(
                     AutonomousRvrEventLayer.RelicCarrierTargetId(relic), GameLoop.GameLoopTime);
                 return new Objective("Relic", relic.Name, relic.Realm == eRealm.None ? "In transit" : GlobalConstants.RealmToName(relic.Realm),
-                    carrier != null ? remaining > 0 ? "SIEGE — relic escort / interception" : "ESCORT / INTERCEPTION" : relic.IsMounted ? "At shrine" : "DROPPED — recoverable",
+                    carrier != null ? remaining > 0 ? "CARRIED — interception" : "CARRIED" : relic.IsMounted ? "At shrine" : "DROPPED — recoverable",
                     carrier?.CurrentZone?.Description ?? relic.CurrentZone?.Description ?? "Unknown", carrier?.Name ?? "",
                     $"Original realm: {GlobalConstants.RealmToName(relic.OriginalRealm)} · {relic.RelicType}" +
-                    (remaining > 0 ? $" · Battle: {(int)TimeSpan.FromMilliseconds(remaining).TotalMinutes}m left" : ""),
+                    (remaining > 0 ? $" · Hunt: {(int)TimeSpan.FromMilliseconds(remaining).TotalMinutes}m left" : ""),
                     AutonomousRvrEventLayer.RelicCarrierTargetId(relic), Attacker: carrier == null ? "" : GlobalConstants.RealmToName(carrier.Realm));
             });
             var forceTargets = AutonomousRvrEventLayer.ForceTargets();
@@ -337,15 +337,14 @@ public static class AutonomousRvrDashboard
             .Where(keep => keep.IsRelic)
             .OrderBy(keep => (long)(keep.X - pad.X) * (keep.X - pad.X) + (long)(keep.Y - pad.Y) * (keep.Y - pad.Y))
             .FirstOrDefault();
-        if (relicKeep != null)
-        {
-            GameRelic relic = changed.Relic;
-            GameLiving carrier = relic.CurrentCarrier;
-            string id = AutonomousRvrEventLayer.RelicCarrierTargetId(relic);
-            AutonomousRvrEventLayer.TransferToRelicCarrier($"rvr-keep-{relicKeep.KeepID}",
-                id, GameLoop.GameLoopTime, new(id, relic.Name, AutonomousRvrEventLayer.Intent.HuntEnemy,
-                    carrier?.Realm ?? relic.OriginalRealm, carrier?.CurrentRegionID ?? relic.CurrentRegionID,
-                    carrier?.X ?? relic.X, carrier?.Y ?? relic.Y, carrier?.Z ?? relic.Z, false, 1, 0, 0, 0, true));
-        }
+        // Owner 2026-12-07 (C5c, b): the realm whose shrine was robbed hunts the thief; nobody escorts it.
+        GameRelic relic = changed.Relic;
+        GameLiving carrier = relic.CurrentCarrier;
+        if (carrier == null || carrier.Realm == pad.Realm)
+            return;
+        string id = AutonomousRvrEventLayer.RelicCarrierTargetId(relic);
+        AutonomousRvrEventLayer.StartRelicChase(relicKeep != null ? $"rvr-keep-{relicKeep.KeepID}" : null,
+            id, pad.Realm, new(id, relic.Name, AutonomousRvrEventLayer.Intent.HuntEnemy,
+                carrier.Realm, carrier.CurrentRegionID, carrier.X, carrier.Y, carrier.Z, false, 1, 0, 0, 0, true), GameLoop.GameLoopTime);
     }
 }

@@ -41,7 +41,11 @@ public static partial class AutonomousRvrEventLayer
     private static long _deferredLoggedFor;
     public const int OrdinaryAssaultCap = 40;
     public const int RelicAssaultCap = 240;
-    public const int RelicCarrierRealmCap = 240;
+    /// <summary>Owner 2026-12-07 (C5c): only the robbed realm hunts a stolen relic, with as many bots as a relic raid's defenders.</summary>
+    public static int RelicChaseCap => Math.Max(1, RaidProperties.RELIC_RAID_DEFENDERS);
+
+    /// <summary>A relic chase ends at the latest this long after the theft.</summary>
+    public const long RelicChaseMilliseconds = 2 * 60 * 60_000L;
 
     public enum Intent { Roam, HuntEnemy, AssaultKeep, AssaultRelicKeep, DefendEvent }
 
@@ -164,6 +168,8 @@ public static partial class AutonomousRvrEventLayer
     private static readonly Dictionary<string, ActiveEvent> Events = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, (long ExpiresTick, Dictionary<eRealm, Dictionary<string, int>> Participants)> CarrierEvents = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, LiveObjective> CarrierTargets = new(StringComparer.Ordinal);
+    /// <summary>The region each relic chase began in: the carrier leaving it (through its portal) ends the chase.</summary>
+    private static readonly Dictionary<string, ushort> ChaseRegions = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, long> Cooldowns = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -546,10 +552,7 @@ public static partial class AutonomousRvrEventLayer
                     objective.IsRelicCarrier && !OnCooldown(objective.Id, nowTick));
                 if (carrier == null) return null;
                 return TryJoinCarrier(carrier, force, nowTick, roll)
-                    ? ToPlan(force.Realm == carrier.OwningRealm ? Intent.DefendEvent : Intent.HuntEnemy, carrier, true,
-                        force.Realm == carrier.OwningRealm
-                            ? "Escorting the live allied relic carrier with capped support."
-                            : "Contesting the live enemy relic carrier with capped three-realm participation.")
+                    ? ToPlan(Intent.HuntEnemy, carrier, true, "Hunting the thief of our relic before it reaches its portal.")
                     : null;
             }
 
@@ -620,7 +623,7 @@ public static partial class AutonomousRvrEventLayer
             // Owner 2026-11-02: "più assalti insieme, metti il numero in una costante facilmente modificabile, per ora 1".
             // A realm opens no more than MaximumAssaultsPerRealm assaults at once; a running carrier also keeps its
             // forces in patrol instead of opening a second empty rally.
-            if (CarrierEvents.Count != 0 || Events.Values.Count(active => !active.DefenseReaction &&
+            if (CarrierEvents.Values.Any(chase => chase.Participants.ContainsKey(force.Realm)) || Events.Values.Count(active => !active.DefenseReaction &&
                     (!SiegeScheduling || active.AttackerRealm == force.Realm)) >= MaximumAssaultsPerRealm)
                 return null;
 
@@ -969,11 +972,8 @@ public static partial class AutonomousRvrEventLayer
             LiveObjective target = objectives.FirstOrDefault(objective => objective.Id == entry.Key) ?? CarrierTargets.GetValueOrDefault(entry.Key);
             if (target == null)
                 continue;
-            TryJoin(realm.Value, force, RelicCarrierRealmCap);
-            return ToPlan(force.Realm == target.OwningRealm ? Intent.DefendEvent : Intent.HuntEnemy, target, true,
-                force.Realm == target.OwningRealm
-                    ? "This force remains committed to the relic escort through defeat and regrouping."
-                    : "This force remains committed to intercepting the relic through defeat and regrouping.");
+            TryJoin(realm.Value, force, RelicChaseCap);
+            return ToPlan(Intent.HuntEnemy, target, true, "This force remains committed to hunting the relic thief through defeat and regrouping.");
         }
         return null;
     }
@@ -2011,12 +2011,13 @@ public static partial class AutonomousRvrEventLayer
         foreach (var entry in CarrierEvents.Where(pair => pair.Value.ExpiresTick <= nowTick).ToArray())
         {
             foreach (eRealm realm in entry.Value.Participants.Keys)
-                RealmEventNotices.Queue(entry.Key, realm, $"Our time in the struggle for {CarrierTargets.GetValueOrDefault(entry.Key)?.Name ?? "the relic"} has run out. The escort and interception forces are standing down.");
-            RealmEventRecords.Finish(entry.Key, "Timed out", "Relic escort/interception: four-hour battle timer expired.");
+                RealmEventNotices.Queue(entry.Key, realm, $"The hunt for {CarrierTargets.GetValueOrDefault(entry.Key)?.Name ?? "the relic"} has run out of time. The hunters stand down.");
+            RealmEventRecords.Finish(entry.Key, "Timed out", "Relic hunt: its time ran out.");
             foreach (string force in entry.Value.Participants.Values.SelectMany(realm => realm.Keys))
-                ReleasedForces[force] = "Relic event ended: four-hour battle timer expired";
+                ReleasedForces[force] = "Relic hunt ended: its time ran out";
             CarrierEvents.Remove(entry.Key);
             CarrierTargets.Remove(entry.Key);
+            ChaseRegions.Remove(entry.Key);
             Cooldowns[entry.Key] = nowTick + TargetCooldownMilliseconds;
         }
     }
@@ -2111,21 +2112,16 @@ public static partial class AutonomousRvrEventLayer
     {
         // Owner 2026-11-12: a bot on its own never escorts or intercepts a relic either; only a group formed beforehand.
         if (!MayJoinEventAsForce(force.MemberCount)) return false;
+        // Owner 2026-12-07 (C5c, b): a theft opens a chase for the robbed realm only; no escort, no third realm.
         string carrierId = carrier.Id;
-        CarrierTargets[carrierId] = carrier;
-        if (!CarrierEvents.TryGetValue(carrierId, out var active))
-        {
-            active = (nowTick + BattleLifetimeMilliseconds, new Dictionary<eRealm, Dictionary<string, int>>());
-            CarrierEvents[carrierId] = active;
-            RealmEventRecords.Begin(carrierId, carrier.Name, "Relic", GlobalConstants.RealmToName(carrier.OwningRealm), "Relic escort / interception");
-            RealmEventRecords.Progress(carrierId, "Battle", "Relic escort / interception", 0, 0);
-        }
-        if (!active.Participants.TryGetValue(force.Realm, out Dictionary<string, int> realmParticipants))
-            active.Participants[force.Realm] = realmParticipants = new Dictionary<string, int>(StringComparer.Ordinal);
-        if (!realmParticipants.ContainsKey(force.GroupId) &&
-            !ShouldJoinActiveEvent(force, realmParticipants.Values.Sum(), RelicCarrierRealmCap, true, false, roll))
+        if (!CarrierEvents.TryGetValue(carrierId, out var active) ||
+            !active.Participants.TryGetValue(force.Realm, out Dictionary<string, int> realmParticipants))
             return false;
-        return TryJoin(realmParticipants, force, RelicCarrierRealmCap);
+        CarrierTargets[carrierId] = carrier;
+        if (!realmParticipants.ContainsKey(force.GroupId) &&
+            !ShouldJoinActiveEvent(force, realmParticipants.Values.Sum(), RelicChaseCap, true, false, roll))
+            return false;
+        return TryJoin(realmParticipants, force, RelicChaseCap);
     }
 
     private static void Cleanup(long nowTick, IReadOnlyCollection<LiveObjective> objectives)
@@ -2179,6 +2175,7 @@ public static partial class AutonomousRvrEventLayer
                 ReleasedForces[force] = "Relic captured or event no longer available";
             CarrierEvents.Remove(id);
             CarrierTargets.Remove(id);
+            ChaseRegions.Remove(id);
             Cooldowns[id] = nowTick + TargetCooldownMilliseconds;
         }
     }
@@ -2246,15 +2243,16 @@ public static partial class AutonomousRvrEventLayer
             if (CarrierEvents.TryGetValue(targetId, out var escort))
             {
                 string name = CarrierTargets.GetValueOrDefault(targetId)?.Name ?? "The relic";
-                foreach (eRealm realm in escort.Participants.Keys.Append(winner).Where(r => r != eRealm.None).Distinct())
+                foreach (eRealm realm in escort.Participants.Keys)
                     RealmEventNotices.Queue(targetId, realm, winner == eRealm.None
-                        ? $"{name} has been secured at a shrine. The struggle on the road has ended."
-                        : realm == winner ? $"{name} is safe in our shrine! Honour to its bearers and defenders."
-                        : $"{GlobalConstants.RealmToName(winner)} has secured {name} at a shrine. Our struggle on the road is over.");
+                        ? $"The hunt for {name} is over."
+                        : realm == winner ? $"{name} is safe in our shrine again! The hunt is over."
+                        : $"{GlobalConstants.RealmToName(winner)} has mounted {name} in its shrine. The hunt is over.");
             }
             bool removed = CarrierEvents.Remove(targetId, out var carrier);
-            if (removed) RealmEventRecords.Finish(targetId, "Captured / returned", "Relic mounted or recovered; escort/interception ended.");
+            if (removed) RealmEventRecords.Finish(targetId, "Ended", "Relic mounted, recovered or carried through its portal; the hunt ended.");
             CarrierTargets.Remove(targetId);
+            ChaseRegions.Remove(targetId);
             if (removed)
                 foreach (string force in carrier.Participants.Values.SelectMany(realm => realm.Keys))
                     ReleasedForces[force] = "Relic captured: event ended";
@@ -2263,35 +2261,53 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
-    public static void TransferToRelicCarrier(string keepId, string carrierId, long nowTick, LiveObjective carrierAnchor = null)
+    /// <summary>
+    /// Owner 2026-12-07 (C5c, b): a relic left a shrine in a thief's hands. The robbed realm hunts the carrier (at most
+    /// RelicChaseCap bots, RelicChaseMilliseconds) until it is mounted, recovered or carried out of the region (its portal).
+    /// The defenders of a siege at that relic keep join the hunt at once: a relic raid keeps its own event and goes on
+    /// with its legs; any other siege of the keep ends with the theft.
+    /// </summary>
+    public static void StartRelicChase(string keepId, string carrierId, eRealm robbed, LiveObjective carrierAnchor, long nowTick)
     {
+        if (robbed is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia) || carrierAnchor == null)
+            return;
         lock (Sync)
         {
-            if (!Events.TryGetValue(keepId, out var active) || active.ExpiresTick <= nowTick) return;
-            // Even if the relic left before the battle formally began, every side follows the relic now (owner
-            // 2026-10-07: all sides focus the relic wherever it is, carried with an escort or not).
-            if (!active.BattleStarted) active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + BattleLifetimeMilliseconds);
-            CarrierEvents[carrierId] = (active.ExpiresTick, new()
+            var hunters = new Dictionary<string, int>(StringComparer.Ordinal);
+            if (keepId != null && Events.TryGetValue(keepId, out var active) && active.DefenderRealm == robbed)
             {
-                [active.AttackerRealm] = new(active.Attackers, StringComparer.Ordinal),
-                [active.DefenderRealm] = new(active.Defenders, StringComparer.Ordinal),
-                [OtherRealm(active)] = new(active.ThirdRealm, StringComparer.Ordinal)
-            });
-            // Retain the last known native location through partial route
-            // snapshots. Capture/expiry still releases the whole escort.
-            CarrierTargets[carrierId] = carrierAnchor ?? active.Target with
-                { Id = carrierId, IsRelicCarrier = true, OwningRealm = active.AttackerRealm };
-            foreach (eRealm realm in new[] { active.AttackerRealm, active.DefenderRealm, OtherRealm(active) })
-                RealmEventNotices.Queue(keepId, realm, $"The relic has left {Place(active.Target.Name)}! The battle continues on the road; its fate is not yet decided.");
-            RealmEventRecords.Finish(keepId, "Relic taken", "Relic removed; the battle continued as an escort/interception event.");
-            RealmEventRecords.Begin(carrierId, carrierAnchor?.Name ?? active.Target.Name, "Relic", GlobalConstants.RealmToName(active.AttackerRealm), "Continued from " + active.Target.Name);
-            RealmEventRecords.Progress(carrierId, "Battle", "Relic escort / interception", active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum(), 0);
-            Events.Remove(keepId);
-            Cooldowns[keepId] = nowTick + TargetCooldownMilliseconds;
-            if (!active.DefenseReaction && !active.Forced)
-                AutonomousRvrCampaign.RecordConquest(active.AttackerRealm, nowTick,
-                    active.Conquest && !active.Target.IsRelicKeep ? active.Target.RegionId : (ushort?)null);
+                foreach (var defender in active.Defenders)
+                    hunters[defender.Key] = defender.Value;
+                active.Defenders.Clear();
+                if (active.RaidId == null)
+                    EndEvent(active, nowTick, "Relic taken: the siege ended", active.AttackerRealm);
+            }
+            CarrierEvents[carrierId] = (nowTick + RelicChaseMilliseconds, new() { [robbed] = hunters });
+            CarrierTargets[carrierId] = carrierAnchor;
+            ChaseRegions[carrierId] = carrierAnchor.RegionId;
+            Cooldowns.Remove(carrierId);
+            RealmEventNotices.Queue(carrierId, robbed, $"{carrierAnchor.Name} has been stolen! Hunt down the thief before they reach their portal.");
+            RealmEventRecords.Begin(carrierId, carrierAnchor.Name, "Relic", GlobalConstants.RealmToName(robbed), "Relic hunt");
+            RealmEventRecords.Progress(carrierId, "Battle", "Relic hunt", hunters.Values.Sum(), 0);
         }
+    }
+
+    /// <summary>Owner 2026-12-07 (C5c): when a chase ends without a mount; carrier: realm and region, null when nobody carries. Pure.</summary>
+    public static bool RelicChaseEnds(eRealm robbed, ushort chaseRegion, eRealm? carrierRealm, ushort carrierRegion) =>
+        carrierRealm.HasValue && (carrierRealm.Value == robbed || carrierRegion != chaseRegion);
+
+    /// <summary>Ends the hunts whose relic its own realm took back or whose thief left the region. Coordinator pulse, outside locks.</summary>
+    public static void PulseRelicChases(long nowTick)
+    {
+        var relics = RelicMgr.GetRelics().Select(relic => (Id: RelicCarrierTargetId(relic), relic.CurrentCarrier)).ToArray();
+        var ended = new List<string>();
+        lock (Sync)
+            foreach (var (id, carrier) in relics)
+                if (CarrierEvents.TryGetValue(id, out var chase) && ChaseRegions.TryGetValue(id, out ushort region) &&
+                    RelicChaseEnds(chase.Participants.Keys.FirstOrDefault(), region, carrier?.Realm, (ushort)(carrier?.CurrentRegionID ?? 0)))
+                    ended.Add(id);
+        foreach (string id in ended)
+            EndTarget(id, nowTick);
     }
 
     public static string RelicCarrierTargetId(GameRelic relic)

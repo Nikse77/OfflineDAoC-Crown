@@ -239,6 +239,7 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-12-07: raid ends queued by the siege layer release their groups here, outside both locks.
             RaidLifecycle.Pulse();
             RelicRaid.Pulse(now);
+            AutonomousRvrEventLayer.PulseRelicChases(now);
             AutonomousObjectiveAssignments.ReconcileIfDue();
             // Outside Sync: its group changes call back into OnMemberRemoved, which takes Sync.
             AutonomousBattlegroundSquads.Pulse(now);
