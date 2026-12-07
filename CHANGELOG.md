@@ -5,6 +5,10 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Frontier dungeons: closed to every RvR group, relic duty included** (owner 2026-12-07)
+- The 2026-11-01 exception that let a group on relic duty (relic keep siege, relic carrier) into Dodens Gruva, Marfach Caverns and the Hall of the Corrupt is gone: no RvR group ever enters a frontier dungeon, as a destination, a waypoint or a crossing. Relic raids, relic keep sieges and relic hunts stay on the surface. PvE groups are unchanged.
+- RvR impact: relic keep armies and relic hunters no longer route through the frontier dungeons; a march that used one now takes the surface road.
+
 **Relic thefts: only the robbed realm hunts the thief** (owner 2026-12-07)
 - A relic leaving a shrine in a thief's hands no longer turns the siege into a four-hour road battle of all three realms (240 bots each). Only the realm whose shrine was robbed hunts the carrier, with at most `relic_raid_defenders` bots (32): the defenders of a siege at that relic keep join at once, other groups of that realm through their objective menu. Nobody escorts the thief and the third realm stays out.
 - The hunt ends when the relic is mounted, when the robbed realm takes it back, when the thief leaves the region (through its portal) or after two hours; its groups are released. A dropped relic keeps the hunt going and the hunters go and take it back.

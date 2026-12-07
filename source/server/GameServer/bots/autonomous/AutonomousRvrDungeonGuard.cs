@@ -10,9 +10,9 @@ namespace DOL.GS;
 /// into a dungeon, and bots do not cross a zone point on their own - the party's camp is where the route comes from.
 /// The guard therefore has two halves: no dungeon camp is offered to an RvR party (ShouldStayOutOfDungeons), and any
 /// RvR bot still found inside is sent back to its realm's frontier keep with the marker RVR_DUNGEON_DIVERSION, which
-/// records where it came from. Owner 2026-11-01: the frontier dungeons that lead to Summoner's Hall stay open to a group
-/// on relic duty (relic keep assault, relic carrier escort) - that is the one reason a frontier group may be inside -
-/// and groups that carry a PvE objective are untouched.
+/// records where it came from. Groups that carry a PvE objective are untouched. Owner 2026-12-07: "io non voglio che
+/// nessun gruppo rvr possa mai entrare in un dungeon di frontiera per nessun motivo" - the relic duty exception of
+/// 2026-11-01 is gone; relic raids, relic keep sieges and relic hunts stay outdoors too.
 /// </summary>
 public static class AutonomousRvrDungeonGuard
 {
@@ -26,13 +26,12 @@ public static class AutonomousRvrDungeonGuard
 
     /// <summary>Pure rule: an RvR bot only fights outdoors, so a dungeon camp is never offered to it. This is the
     /// anticipatory half: with no dungeon camp there is no route into the dungeon in the first place.</summary>
-    public static bool ShouldStayOutOfDungeons(eAutonomousObjectiveKind objective, bool onRelicDuty) =>
-        objective == eAutonomousObjectiveKind.RvR && !onRelicDuty;
+    public static bool ShouldStayOutOfDungeons(eAutonomousObjectiveKind objective) =>
+        objective == eAutonomousObjectiveKind.RvR;
 
-    /// <summary>Pure rule: an RvR bot is sent home from a dungeon unless its group is on a relic operation, which is the
-    /// only reason a frontier group has to be inside one.</summary>
-    public static bool ShouldReturnToFrontier(eAutonomousObjectiveKind objective, bool onRelicDuty, ushort region) =>
-        ShouldStayOutOfDungeons(objective, onRelicDuty) && IsFrontierDungeon(region);
+    /// <summary>Pure rule: an RvR bot found in a frontier dungeon is sent home, whatever its group is doing.</summary>
+    public static bool ShouldReturnToFrontier(eAutonomousObjectiveKind objective, ushort region) =>
+        ShouldStayOutOfDungeons(objective) && IsFrontierDungeon(region);
 
     /// <summary>
     /// Owner 2026-11-01: "escludiamo i dungeon di frontiera da ogni cosa che riguarda l'rvr, tutto, non devono comparire
@@ -40,7 +39,7 @@ public static class AutonomousRvrDungeonGuard
     /// through the dungeon's zone point, the move was refused, the party replanned the same corner and stood there -
     /// 4,457 refusals in one session across 56 bots, whole groups frozen at the Marfach Caverns mouth until something
     /// killed them. The two methods below take the dungeon out of the choices themselves: never a destination, never a
-    /// waypoint, for a level-50 RvR party that is not on relic duty.
+    /// waypoint, for a level-50 RvR party.
     /// </summary>
     public static bool ExcludesRegion(GameBot bot, ushort region) =>
         bot != null && IsFrontierDungeon(region) && Excludes(bot);
@@ -51,8 +50,7 @@ public static class AutonomousRvrDungeonGuard
         (IsFrontierDungeon(point.SourceRegion) || IsFrontierDungeon(point.TargetRegion)) && Excludes(bot);
 
     private static bool Excludes(GameBot bot) =>
-        bot.Level >= 50 && ShouldStayOutOfDungeons(AutonomousObjectiveAssignments.KindFor(bot),
-            AutonomousRvrEventLayer.OnRelicDuty(AutonomousBotGroupCoordinator.RvrForceId(bot)));
+        bot.Level >= 50 && ShouldStayOutOfDungeons(AutonomousObjectiveAssignments.KindFor(bot));
 
     /// <summary>A goal refused at a dungeon edge this many times in a minute is abandoned, not retried.</summary>
     public const int RefusalsBeforeAbandon = 3;

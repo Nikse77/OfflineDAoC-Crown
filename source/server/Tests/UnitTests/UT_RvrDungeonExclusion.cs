@@ -5,7 +5,7 @@ namespace DOL.UnitTests
 {
     /// <summary>
     /// Owner 2026-11-01: the frontier dungeons are out of everything RvR - never a destination, never a waypoint - except
-    /// for a force on relic duty.
+    /// for a force on relic duty; owner 2026-12-07: no exception at all.
     /// </summary>
     [TestFixture]
     public class UT_RvrDungeonExclusion
@@ -25,12 +25,10 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrDungeonGuard.IsFrontierDungeon(region), Is.False);
 
         [Test]
-        public void AnRvRPartyOffRelicDutyStaysOutAndOnRelicDutyDoesNot()
+        public void AnRvRPartyAlwaysStaysOut()
         {
-            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(eAutonomousObjectiveKind.RvR, false), Is.True);
-            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(eAutonomousObjectiveKind.RvR, true), Is.False,
-                "relic duty is the one reason a frontier party enters");
-            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(eAutonomousObjectiveKind.GroupPve, false), Is.False,
+            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(eAutonomousObjectiveKind.RvR), Is.True);
+            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(eAutonomousObjectiveKind.GroupPve), Is.False,
                 "a PvE party is not an RvR party");
         }
 

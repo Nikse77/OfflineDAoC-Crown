@@ -1000,12 +1000,11 @@ public static partial class AutonomousBotGroupCoordinator
             crossing.SourceRegion == crossing.TargetRegion)
             return true;
 
-        // Owner 2026-11-01: the crossing itself is refused when the party is not on relic duty, so a stale
-        // directive cannot walk a frontier party into a dungeon even if the camp survived a restart.
-        if (AutonomousRvrDungeonGuard.ShouldReturnToFrontier(AutonomousObjectiveAssignments.KindFor(bot),
-                AutonomousRvrEventLayer.OnRelicDuty(RvrForceId(bot)), crossing.TargetRegion))
+        // Owner 2026-11-01: the crossing itself is refused, so a stale directive cannot walk a frontier party into a
+        // dungeon even if the camp survived a restart. Owner 2026-12-07: no exception, relic duty included.
+        if (AutonomousRvrDungeonGuard.ShouldReturnToFrontier(AutonomousObjectiveAssignments.KindFor(bot), crossing.TargetRegion))
         {
-            reason = "Relic duty required: this party fights in the frontier, not in a dungeon";
+            reason = "This party fights in the frontier, never in a dungeon";
             return false;
         }
 

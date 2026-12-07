@@ -350,7 +350,6 @@ namespace DOL.GS
                 {
                     _nextDungeonGuardTick = nowTick + 2_000 + bot.ObjectID % 500;
                     if (AutonomousRvrDungeonGuard.ShouldReturnToFrontier(AutonomousObjectiveAssignments.KindFor(bot),
-                            AutonomousRvrEventLayer.OnRelicDuty(AutonomousBotGroupCoordinator.RvrForceId(bot)),
                             bot.CurrentRegionID) &&
                         AutonomousRvrLogin.TryGetPoint(bot.Realm, bot.PersistentRecord?.BotId ?? 0,
                             out ushort homeRegion, out Vector3 homePoint))
@@ -4898,9 +4897,8 @@ namespace DOL.GS
                 camp.Reachable && camp.Realm == bot.Realm && camp.LiveMobCount > 0);
             // Owner 2026-11-01: a level-50 RvR party fights in the frontier, never in a dungeon; a dungeon camp is
             // what put ten of them inside Marfach Caverns and the Hall of the Corrupt, dying to the dungeon monsters
-            // and pulling Aidon the Archwizard at level 75. Only a force on relic duty may take one.
-            if (AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(AutonomousObjectiveAssignments.KindFor(bot),
-                    AutonomousRvrEventLayer.OnRelicDuty(AutonomousBotGroupCoordinator.RvrForceId(bot))))
+            // and pulling Aidon the Archwizard at level 75. Owner 2026-12-07: no exception, relic duty included.
+            if (AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(AutonomousObjectiveAssignments.KindFor(bot)))
                 legal = legal.Where(camp => !camp.IsDungeon &&
                                             !AutonomousRvrDungeonGuard.ExcludesRegion(bot, (ushort)camp.RegionId));
             // Owner 2026-11-01: a party refused the same doorway three times in a minute has no goal worth keeping - it is

@@ -4,8 +4,8 @@ using NUnit.Framework;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// Owner 2026-11-01: a level-50 RvR bot belongs in the frontier. The only reason a frontier group may be inside a
-    /// dungeon is a relic operation; everyone else is sent home. Counting needs a loaded world, so only the rule is
+    /// Owner 2026-11-01: a level-50 RvR bot belongs in the frontier. Owner 2026-12-07: no RvR group ever enters a frontier
+    /// dungeon, relic operations included; everyone is sent home. Counting needs a loaded world, so only the rule is
     /// pinned here.
     /// </summary>
     [TestFixture]
@@ -15,27 +15,25 @@ namespace DOL.UnitTests
         public void AnRvRBotInsideADungeonIsSentHome()
         {
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.RvR, false, (ushort)276), Is.True, "Marfach Caverns");
+                eAutonomousObjectiveKind.RvR, (ushort)276), Is.True, "Marfach Caverns");
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.RvR, false, (ushort)277), Is.True, "Hall of the Corrupt");
+                eAutonomousObjectiveKind.RvR, (ushort)277), Is.True, "Hall of the Corrupt");
         }
 
         [Test]
         public void AnRvRPartyTakesNoDungeonCamp()
         {
             Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(
-                eAutonomousObjectiveKind.RvR, false), Is.True, "a frontier party fights outdoors");
+                eAutonomousObjectiveKind.RvR), Is.True, "a frontier party fights outdoors");
             Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(
-                eAutonomousObjectiveKind.RvR, true), Is.False, "a relic operation may walk the approach");
-            Assert.That(AutonomousRvrDungeonGuard.ShouldStayOutOfDungeons(
-                eAutonomousObjectiveKind.GroupPve, false), Is.False, "a PvE party still gets its dungeon");
+                eAutonomousObjectiveKind.GroupPve), Is.False, "a PvE party still gets its dungeon");
         }
 
         [Test]
-        public void ARelicOperationMayBeInsideAFrontierDungeon()
+        public void NoRvRGroupIsEverAllowedInsideAFrontierDungeon()
         {
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.RvR, true, (ushort)276), Is.False, "a relic group uses the approach");
+                eAutonomousObjectiveKind.RvR, (ushort)246), Is.True, "Dodens Gruva, relic raid or not");
         }
 
         [Test]
@@ -45,7 +43,7 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrDungeonGuard.IsFrontierDungeon((ushort)101), Is.False, "Jordheim");
             Assert.That(AutonomousRvrDungeonGuard.IsFrontierDungeon((ushort)201), Is.False, "Tir na Nog");
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.RvR, false, (ushort)201), Is.False, "a level-50 bot trains in its capital");
+                eAutonomousObjectiveKind.RvR, (ushort)201), Is.False, "a level-50 bot trains in its capital");
             Assert.That(AutonomousRvrDungeonGuard.IsFrontierDungeon((ushort)246), Is.True, "Dodens Gruva");
         }
 
@@ -53,9 +51,9 @@ namespace DOL.UnitTests
         public void ADungeonGroupKeepsItsObjective()
         {
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.GroupPve, false, (ushort)276), Is.False, "a PvE group is in the dungeon on purpose");
+                eAutonomousObjectiveKind.GroupPve, (ushort)276), Is.False, "a PvE group is in the dungeon on purpose");
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.SoloPve, false, (ushort)249), Is.False, "Darkness Falls expedition");
+                eAutonomousObjectiveKind.SoloPve, (ushort)249), Is.False, "Darkness Falls expedition");
         }
 
         [Test]
@@ -65,7 +63,7 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrDungeonGuard.IsPatrolRegion(100), Is.True, "Odin's Gate");
             Assert.That(AutonomousRvrDungeonGuard.IsPatrolRegion(200), Is.True, "Emain Macha");
             Assert.That(AutonomousRvrDungeonGuard.ShouldReturnToFrontier(
-                eAutonomousObjectiveKind.RvR, false, (ushort)1), Is.False);
+                eAutonomousObjectiveKind.RvR, (ushort)1), Is.False);
         }
     }
 }
