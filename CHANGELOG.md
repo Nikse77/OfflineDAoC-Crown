@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Legendary Afanc lake throw chooses among the player-led party** (owner 2026-12-07)
+- The Legendary Afanc now rebuilds the throw candidates every cycle: non-GM players and every bot in a player-led group (temporary companions, persistent bots and autonomous gamebots grouped with the player) within 2,500 units. It picks one at random.
+- Only a player is displaced: a chosen bot makes the turn be skipped, with no fallback to the player and no falling damage. The next throw can still be scheduled. Pets and ungrouped autonomous gamebots are not candidates.
+- RvR impact: none; this is a PvE encounter only.
+
 **Non-tank companions never use taunt styles** (owner 2026-12-07)
 - A temporary companion whose class is not a tank no longer selects a melee style whose proc is StyleTaunt (the taunt styles a tank uses deliberately), including a taunt style already queued. It falls back to its best non-taunt style or a normal swing.
 - Tanks keep their deliberate taunt. Autonomous gamebots (including RvR groups) and persistent player-led bots are unchanged. Temporary companions in RvR also follow the new rule.

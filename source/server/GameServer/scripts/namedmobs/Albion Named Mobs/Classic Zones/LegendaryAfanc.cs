@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using DOL.AI.Brain;
 using DOL.Events;
 using DOL.GS;
@@ -129,7 +130,7 @@ namespace DOL.AI.Brain
 				}
 				if(CanPort == false)
                 {
-					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowPlayer), Util.Random(25000, 45000));
+					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowRandomTarget), Util.Random(25000, 45000));
 					CanPort = true;
                 }
 			}
@@ -142,39 +143,50 @@ namespace DOL.AI.Brain
 				player.Out.SendMessage(message, eChatType.CT_Broadcast, eChatLoc.CL_SystemWindow);
 			}
 		}
-		private List<GamePlayer> Port_Enemys = new List<GamePlayer>();
-		private int ThrowPlayer(ECSGameTimer timer)
-        {
-			if (HasAggro)
-            {
-				foreach(GamePlayer player in Body.GetPlayersInRadius(2500))
-                {
-					if(player != null)
-                    {
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1 && !Port_Enemys.Contains(player))
-							Port_Enemys.Add(player);
-                    }
-                }
-				if(Port_Enemys.Count > 0)
-                {
-					GamePlayer Target = Port_Enemys[Util.Random(0, Port_Enemys.Count - 1)];
-					if (Target != null && Target.IsAlive)
-                    {
-						// Hostile encounter displacement, not a party portal: keep helpers and pets at the fight.
-						if (DragonCombatGeometry.ThrowPlayer(Target, Body.CurrentRegionID, 451486, 393503, 2754, 2390))
-						{
-							if(Target.CharacterClass is not ClassDisciple)
-							{
-								Target.TakeDamage(Target, eDamageType.Falling, Target.MaxHealth / 5, 0);
-								Target.Out.SendMessage("You take falling damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
-							}
-						}
-                    }
-					CanPort = false;
+		/// <summary>Only a player can be displaced by the lake throw; a bot target makes the turn be skipped.</summary>
+		public static bool CanThrow(GameLiving target) => target is GamePlayer;
+
+		private int ThrowRandomTarget(ECSGameTimer timer)
+		{
+			// The cycle must be able to schedule the next throw even when this one is skipped.
+			CanPort = false;
+			if (!HasAggro)
+				return 0;
+
+			var candidates = new List<GameLiving>();
+			foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+			{
+				if (player != null && player.IsAlive && player.Client?.Account?.PrivLevel == 1)
+					candidates.Add(player);
+			}
+			foreach (GameBot bot in Body.GetNPCsInRadius(2500).OfType<GameBot>())
+			{
+				if (bot != null && bot.IsAlive && (bot.IsPlayerLedGroup || bot.IsTemporaryGroupHelper))
+					candidates.Add(bot);
+			}
+			if (candidates.Count == 0)
+				return 0;
+
+			GameLiving target = candidates[Util.Random(0, candidates.Count - 1)];
+			if (!CanThrow(target))
+			{
+				if (log.IsDebugEnabled)
+					log.Debug($"AFANC_LAKE_THROW_SKIPPED target=\"{target.Name}\" type={target.GetType().Name}");
+				return 0;
+			}
+
+			GamePlayer playerTarget = (GamePlayer)target;
+			// Hostile encounter displacement, not a party portal: only the player is moved.
+			if (DragonCombatGeometry.ThrowPlayer(playerTarget, Body.CurrentRegionID, 451486, 393503, 2754, 2390))
+			{
+				if (playerTarget.CharacterClass is not ClassDisciple)
+				{
+					playerTarget.TakeDamage(playerTarget, eDamageType.Falling, playerTarget.MaxHealth / 5, 0);
+					playerTarget.Out.SendMessage("You take falling damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
 				}
-            }
+			}
 			return 0;
-        }
+		}
 		public int Minions(ECSGameTimer timer)
 		{
 			if (HasAggro)

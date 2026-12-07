@@ -73,6 +73,15 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheLegendaryAfancLakeThrowOnlyDisplacesPlayers()
+        {
+            var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+            var companion = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+            Assert.That(DOL.AI.Brain.LegendaryAfancBrain.CanThrow(player), Is.True);
+            Assert.That(DOL.AI.Brain.LegendaryAfancBrain.CanThrow(companion), Is.False);
+        }
+
+        [Test]
         public void AnOrdinaryEpicBossHasNoBodyReach()
         {
             var boss = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameEpicBoss));
