@@ -611,7 +611,7 @@ public static partial class AutonomousRvrEventLayer
                 if (thirdPatrol == null) continue;
                 if (force.AverageLevel >= 50 && MayJoinEventAsForce(force.MemberCount) && (!active.BattleStarted || active.ThirdRealm.ContainsKey(force.GroupId) ||
                     ShouldJoinActiveEvent(force, active.ThirdRealm.Values.Sum(), Capacity(active), active.RelicKeep, false, roll)) &&
-                    TryJoin(active.ThirdRealm, force, SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active)))
+                    TryJoin(active.ThirdRealm, force, SiegeScheduling ? SiegeRealmCap(active, force.Realm) : Capacity(active)))
                     return ToPlan(Intent.DefendEvent, thirdPatrol, true,
                         "Third-realm patrol moving to the besieged keep under its own participation cap.");
             }
@@ -913,6 +913,9 @@ public static partial class AutonomousRvrEventLayer
     {
         if (!SiegeScheduling) return Capacity(active);
         if (active.DefenseReaction) return ResponseCap(true, active.DefenseScale);
+        // Owner 2026-12-07: a relic raid's siege takes relic_raid_defenders on every join path, not only the defense redirect.
+        if (active.RaidId != null)
+            return RaidRealmCap(true, RaidProperties.RELIC_RAID_DEFENDERS, RaidProperties.RELIC_RAID_THIRD_REALM);
 
         int cap = RealmEventPolicy.DefenderCap(active.RelicKeep, active.KeepDefenderCap);
 

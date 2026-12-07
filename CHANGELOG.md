@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Relic raid: the raid's defender and third-realm caps (relic_raid_defenders, relic_raid_third_realm) now apply on every join path. Before, only the defense redirect used them: defenders joining directly took the ordinary relic-keep cap, and the third realm joined even with relic_raid_third_realm = 0. RvR impact: only the siege of a relic raid; ordinary sieges are unchanged.
+
 **Relic raid documentation** (owner 2026-12-07)
 - New `docs/RELIC-RAID.md`: the rules, phases, carrier, thief hunt and porter rules, settings, the Relic Raid Herald, the dashboard test start, the database scripts, the log markers and the known limits. `docs/WORKFLOW-AND-COMMANDS.md` and `README.md` point to it.
 - RvR impact: none (documentation).
