@@ -428,7 +428,7 @@ public sealed partial class AutonomousWorldBotController
     {
         AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
         string legId = $"raid-leg-{order.TargetId}-{leg.Sequence}";
-        if (_rvrDestination?.Id != legId)
+        if (_rvrDestination?.Id != legId || _rvrDestination.RegionId != leg.Region || _rvrDestination.X != leg.X || _rvrDestination.Y != leg.Y)
         {
             _rvrDestination = new CampDestination(legId, leg.Name, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, 1, false, true);
             _rvrSharedEvent = true;

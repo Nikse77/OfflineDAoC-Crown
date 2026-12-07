@@ -126,6 +126,8 @@ public static partial class AutonomousRvrEventLayer
         public RaidLeg RaidLeg;
         public int RaidLegSequence;
         public long RaidLegArrivedTick;
+        /// <summary>Owner 2026-12-07 (C4e, D-B c): the bot the raid sets at the head of its column (the relic carrier).</summary>
+        public GameBot RaidArmyLeader;
         public long MusterDeadlineTick;
         public bool MusterExtended;
         public int MusterExtensions;
@@ -1274,6 +1276,20 @@ public static partial class AutonomousRvrEventLayer
                 !(active.RaidLeg?.Kind == RaidLegKind.March || !active.BattleStarted && active.Marching))
                 return null;
             long now = GameLoop.GameLoopTime;
+            // Owner 2026-12-07 (C4e): the leader the raid set (the relic carrier) leads while it lives, whatever its silence;
+            // once it falls the ordinary succession takes over from its group.
+            if (active.RaidArmyLeader != null)
+            {
+                if (RaidLeaderStands(active.RaidArmyLeader.IsAlive, active.RaidArmyLeader.ObjectState == GameObject.eObjectState.Active))
+                {
+                    active.MarchLeader = active.RaidArmyLeader;
+                    active.MarchLeaderHeartbeatTick = now;
+                    return active.MarchLeader;
+                }
+                var lostLog = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+                if (lostLog.IsInfoEnabled) lostLog.Info($"RAID_ARMY_LEADER_LOST raid={active.RaidId} leader=\"{active.RaidArmyLeader.Name}\"");
+                active.RaidArmyLeader = null;
+            }
             PromotePendingMarchSuccessor(active, now);
             if (IsLiveArmyMember(active, active.MarchLeader))
             {
@@ -1463,7 +1479,10 @@ public static partial class AutonomousRvrEventLayer
             var leg = Events.Values.FirstOrDefault(entry => entry.RaidLeg != null && entry.AttackerRealm == realm &&
                 entry.Attackers.ContainsKey(forceId));
             if (leg != null)
+            {
+                RefreshEscortLeg(leg);
                 return new(leg.TargetId, leg.AttackerRealm, leg.DefenderRealm, [], 0, false, leg.RaidLeg);
+            }
             // Only an attacking army musters. Defenders and the third realm are patrols at the keep now (owner 2026-12-01).
             var active = Events.Values.FirstOrDefault(entry => !entry.BattleStarted && entry.AttackerRealm == realm &&
                 entry.Attackers.ContainsKey(forceId));

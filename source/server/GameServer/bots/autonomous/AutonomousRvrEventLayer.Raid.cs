@@ -59,7 +59,68 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.</summary>
-    public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z);
+    public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z, GameLiving Follow = null);
+
+    /// <summary>An escort leg's point moves with the person it follows once they are this far from it (or in another region).</summary>
+    public const int EscortRefreshDistance = 500;
+
+    /// <summary>Whether the escort leg's point must move to the followed person. Pure.</summary>
+    public static bool EscortPointMoved(bool sameRegion, float distance) => !sameRegion || distance > EscortRefreshDistance;
+
+    /// <summary>Whether the leader the raid set still heads the column: alive and in the world. Pure.</summary>
+    public static bool RaidLeaderStands(bool alive, bool inWorld) => alive && inWorld;
+
+    /// <summary>
+    /// Owner 2026-12-07 (C4e, M3): a player carrying the relic leads as the one escorted. The march leg follows them: the
+    /// column, headed by its elected bot, walks to them and keeps with them.
+    /// </summary>
+    public static bool SetRaidEscortLeg(string raidId, string name, GameLiving follow, long now)
+    {
+        if (follow == null)
+            return false;
+        if (!SetRaidLeg(raidId, RaidLegKind.March, name, follow.CurrentRegionID, follow.X, follow.Y, follow.Z, now))
+            return false;
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active?.RaidLeg == null)
+                return false;
+            active.RaidLeg = active.RaidLeg with { Follow = follow };
+            return true;
+        }
+    }
+
+    /// <summary>Moves an escort leg's point to its person when they have moved far enough. Called under Sync.</summary>
+    private static void RefreshEscortLeg(ActiveEvent active)
+    {
+        RaidLeg leg = active.RaidLeg;
+        GameLiving follow = leg?.Follow;
+        if (follow == null || !follow.IsAlive || follow.ObjectState != GameObject.eObjectState.Active)
+            return;
+        bool sameRegion = follow.CurrentRegionID == leg.Region;
+        float distance = sameRegion ? System.Numerics.Vector2.Distance(new(follow.X, follow.Y), new(leg.X, leg.Y)) : float.MaxValue;
+        if (!EscortPointMoved(sameRegion, distance))
+            return;
+        active.RaidLeg = leg with { Region = follow.CurrentRegionID, X = follow.X, Y = follow.Y, Z = follow.Z };
+        active.RaidLegArrivedTick = 0;
+    }
+
+    /// <summary>Owner 2026-12-07 (C4e, D-B c): sets the head of the raid's column (the bot carrying the relic); null gives it back to the succession.</summary>
+    public static bool SetRaidArmyLeader(string raidId, GameBot leader, string forceId)
+    {
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active == null)
+                return false;
+            active.RaidArmyLeader = leader;
+            if (leader != null && !string.IsNullOrEmpty(forceId) && active.Attackers.ContainsKey(forceId))
+                active.Mustered[leader.DatabaseID] = (forceId, GameLoop.GameLoopTime, leader, new(leader.X, leader.Y, leader.Z));
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+            if (log.IsInfoEnabled) log.Info($"RAID_ARMY_LEADER raid={raidId} leader=\"{leader?.Name}\" force={forceId}");
+            return true;
+        }
+    }
 
     /// <summary>What the raid core reads of its current leg: the march arrived, and the groups whose leader is at a muster.</summary>
     public sealed record RaidLegStatus(int Sequence, RaidLegKind Kind, bool Arrived, int GroupsPresent, int GroupsAssigned, string[] PresentForces);

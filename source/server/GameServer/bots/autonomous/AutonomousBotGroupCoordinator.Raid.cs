@@ -102,7 +102,9 @@ public static partial class AutonomousBotGroupCoordinator
                     reason = "A planned group changed before the call. Nothing was reassigned; please retry.";
                     return false;
                 }
-                Session session = NewSession(group, ChooseLeader(group, members) ?? members[0], members.Length, eAutonomousObjectiveKind.RvR);
+                // Owner 2026-12-07 (C4e): the King leads his group, so the army (whose organizer is his group) follows him.
+                GameBot leader = plan.King is { IsAlive: true } king && members.Contains(king) ? king : ChooseLeader(group, members) ?? members[0];
+                Session session = NewSession(group, leader, members.Length, eAutonomousObjectiveKind.RvR);
                 if (session == null)
                 {
                     reason = "A planned group has no valid meeting point. Nothing was reassigned; please retry.";
@@ -197,6 +199,8 @@ public static partial class AutonomousBotGroupCoordinator
             AutonomousObjectiveAssignments.AssignRaid(bot, raidId, phase);
         }
         Sessions[group] = session;
+        if (session.Leader != null && group.LivingLeader != session.Leader)
+            group.MakeLeader(session.Leader);
         RaidRoster.Reserve(group, raidId);
         WriteSessionMetadata(session, members);
         Log.Info($"RAID_GROUP_RECRUITED raid={raidId} group={session.Id} previous={old?.Id} previousObjective={old?.ObjectiveKind} " +
