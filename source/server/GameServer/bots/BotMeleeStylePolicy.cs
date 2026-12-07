@@ -88,19 +88,28 @@ namespace DOL.GS
             return GameServer.ServerRules.IsObjectTypesEqual((eObjectType)style.WeaponTypeRequirement, type);
         }
 
+        /// <summary>Owner 2026-12-07: a temporary companion that is not a tank does not use an aggro (taunt) style.</summary>
+        public static bool AvoidsTauntStyles(GameBot bot) =>
+            bot?.IsTemporaryGroupHelper == true && !BotPartyRoles.IsTank(bot);
+
+        private static bool IsTauntStyle(GameBot bot, Style style) =>
+            style != null && bot?.StylesTaunt?.Contains(style) == true;
+
         public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued = true)
         {
             if (bot?.Styles == null || !BotWeaponStats.FitsConfiguredSlot(bot, bot.ActiveWeapon,
                     bot.ActiveWeaponSlot == eActiveWeaponSlot.TwoHanded ? eInventorySlot.TwoHandWeapon : eInventorySlot.RightHandWeapon) ||
                 bot.ActiveWeaponSlot == eActiveWeaponSlot.Distance)
                 return null;
+            bool avoidsTaunt = AvoidsTauntStyles(bot);
             // Preserve a deliberate tank taunt, but revalidate at the actual swing.
             Style queued = bot.styleComponent.NextCombatStyle;
-            if (preserveQueued && Usable(bot, queued, lastAttack)) return queued;
+            if (preserveQueued && Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued))) return queued;
             Style best = null;
             Style anytime = null;
             foreach (Style style in bot.Styles)
             {
+                if (avoidsTaunt && IsTauntStyle(bot, style)) continue;
                 if (!Usable(bot, style, lastAttack)) continue;
                 if (Better(style, best)) best = style;
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;

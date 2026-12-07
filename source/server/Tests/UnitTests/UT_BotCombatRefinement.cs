@@ -76,6 +76,35 @@ namespace DOL.UnitTests
         private static DbInventoryItem Weapon(eObjectType type, int slot = Slot.RIGHTHAND) =>
             GameInventoryItem.Create(new DbItemTemplate { Name = "test", Object_Type = (int)type, Item_Type = slot });
 
+        private static GameBot MeleeStyleBot()
+        {
+            var bot = (Assassin)RuntimeHelpers.GetUninitializedObject(typeof(Assassin));
+            bot.Level = 50; bot.Endurance = 100; bot.Inventory = new BotInventory();
+            var sword = GameInventoryItem.Create(new DbItemTemplate { Name = "sword", Object_Type = (int)eObjectType.Sword,
+                Item_Type = Slot.RIGHTHAND, DPS_AF = 150, SPD_ABS = 35, Quality = 99, Condition = 50000, MaxCondition = 50000 });
+            bot.Inventory.AddItem(eInventorySlot.RightHandWeapon, sword);
+            typeof(GameLiving).GetField("_activeWeapon", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(bot, sword);
+            bot.styleComponent = new NpcStyleComponent(bot);
+            typeof(GameLiving).GetField("m_effects", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(bot, new DOL.GS.Effects.GameEffectList(bot));
+            var enemy = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            enemy.attackComponent = new AttackComponent(enemy);
+            bot.TargetObject = enemy;
+            return bot;
+        }
+
+        private static void SetTemporaryGroupHelper(GameBot bot) =>
+            typeof(GameBot).GetField("<IsTemporaryGroupHelper>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(bot, true);
+
+        private static void SetTankClass(GameBot bot) =>
+            typeof(GameBot).GetField("m_characterClass", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(bot, new ClassArmsman());
+
+        private static void SetTauntStyles(GameBot bot, params Style[] styles) =>
+            typeof(GameBot).GetField("<StylesTaunt>k__BackingField", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(bot, styles.ToList());
+
         [TestCase(eObjectType.Sword)] [TestCase(eObjectType.Axe)] [TestCase(eObjectType.Hammer)]
         [TestCase(eObjectType.SlashingWeapon)] [TestCase(eObjectType.ThrustWeapon)] [TestCase(eObjectType.CrushingWeapon)]
         [TestCase(eObjectType.Blades)] [TestCase(eObjectType.Blunt)] [TestCase(eObjectType.Piercing)]
@@ -286,6 +315,47 @@ namespace DOL.UnitTests
 
             Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(anytime));
             Assert.That(bot.styleComponent.NextCombatBackupStyle, Is.SameAs(anytime));
+        }
+
+        [Test]
+        public void TemporaryNonTankCompanionsSkipTauntStyles()
+        {
+            var bot = MeleeStyleBot();
+            SetTemporaryGroupHelper(bot);
+            var taunt = Style((int)eObjectType.Sword, level: 20, growth: .9);
+            var normal = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            bot.Styles = new List<Style> { taunt, normal };
+            SetTauntStyles(bot, taunt);
+
+            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(normal));
+            bot.styleComponent.NextCombatStyle = taunt;
+            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(normal), "a queued taunt is not preserved");
+        }
+
+        [Test]
+        public void TemporaryTankCompanionsKeepTheirDeliberateTaunt()
+        {
+            var bot = MeleeStyleBot();
+            SetTemporaryGroupHelper(bot);
+            SetTankClass(bot);
+            var taunt = Style((int)eObjectType.Sword, level: 20, growth: .9);
+            var normal = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            bot.Styles = new List<Style> { taunt, normal };
+            SetTauntStyles(bot, taunt);
+
+            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(taunt));
+        }
+
+        [Test]
+        public void NonTemporaryBotsKeepTheirTauntStyle()
+        {
+            var bot = MeleeStyleBot();
+            var taunt = Style((int)eObjectType.Sword, level: 20, growth: .9);
+            var normal = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            bot.Styles = new List<Style> { taunt, normal };
+            SetTauntStyles(bot, taunt);
+
+            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(taunt));
         }
 
         [Test]

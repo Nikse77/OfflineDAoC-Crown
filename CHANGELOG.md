@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Non-tank companions never use taunt styles** (owner 2026-12-07)
+- A temporary companion whose class is not a tank no longer selects a melee style whose proc is StyleTaunt (the taunt styles a tank uses deliberately), including a taunt style already queued. It falls back to its best non-taunt style or a normal swing.
+- Tanks keep their deliberate taunt. Autonomous gamebots (including RvR groups) and persistent player-led bots are unchanged. Temporary companions in RvR also follow the new rule.
+- RvR impact: temporary player-led companions only; autonomous RvR bots are untouched. Combat, statistics and realm points are otherwise unchanged.
+
 **Legendary Afanc melee reach widened** (owner 2026-12-07)
 - The Legendary Afanc's body reach is now 300 units (from 200): a player's melee reach against it becomes 500, and companions stop at 300 from its center instead of inside the model. Its own attack reach, damage and bow/spell ranges are unchanged.
 - Its lake throw still moves only the player, never the companions or pets, which stay at the fight; the player still takes the falling damage.
