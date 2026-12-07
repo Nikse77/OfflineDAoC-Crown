@@ -59,7 +59,9 @@ def main():
         row = dict(zip(cols, porter))
         # DOL heading: 4096 per turn; the point in front at distance d is (X - sin(h) * d, Y + cos(h) * d). A quarter turn off it.
         angle = (row['Heading'] - 1024) * 2 * math.pi / 4096
-        row.update(Name=NAME, ClassType=CLASS, Flags=(row['Flags'] or 0) | 16, Mob_ID=str(uuid.uuid4()),
+        # Owner 2026-12-08: no porter brain (MainTeleporterBrain casts its body to OFTeleporter and the NPC was removed from the
+        # world) and level 100 for every herald (the Midgard porters are level 1, so their heralds showed grey).
+        row.update(Name=NAME, ClassType=CLASS, Flags=(row['Flags'] or 0) | 16, Mob_ID=str(uuid.uuid4()), Brain='', Level=100,
                    X=int(round(x - math.sin(angle) * OFFSET)), Y=int(round(y + math.cos(angle) * OFFSET)),
                    LastTimeRowUpdated='2026-12-07 00:00:00')
         rows.append(row)
