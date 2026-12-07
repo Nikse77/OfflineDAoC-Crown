@@ -206,7 +206,6 @@ public static partial class AutonomousRvrEventLayer
     private static readonly Dictionary<string, string> ReleasedForces = new(StringComparer.Ordinal);
     private static long _nextStragglerSweep;
     private static readonly HashSet<string> SelectedKeeps = new(StringComparer.Ordinal);
-    private static readonly HashSet<string> SelectedRelics = new(StringComparer.Ordinal);
 
     public static bool ForceStart(LiveObjective target, eRealm attacker, long now, out string reason)
     {
@@ -701,7 +700,7 @@ public static partial class AutonomousRvrEventLayer
                 RealmEventNotices.Queue(active.TargetId, force.Realm, StagedAssault
                     ? $"Warbands are gathering to assault {Place(selected.Name)}. Join them at the siege camp!"
                     : $"Warbands are marching on {Place(selected.Name)}. Reinforcements join the battle on arrival.");
-                (selected.IsRelicKeep ? SelectedRelics : SelectedKeeps).Add(selected.Id);
+                SelectedKeeps.Add(selected.Id);
                 return ToPlan(intent, selected, true,
                     $"Opening a time-limited {(selected.IsRelicKeep ? "relic-keep" : "keep")} assault; same-realm warbands may rally and defenders may answer.");
             }

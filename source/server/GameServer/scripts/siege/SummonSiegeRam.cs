@@ -34,7 +34,7 @@ namespace DOL.GS.Spells
             // Overwrite the target, since this is used like a potion.
             target = Caster.TargetObject as GameLiving;
 
-            if (target is not (GameKeepDoor or GameRelicDoor))
+            if (target is not GameKeepDoor)
             {
                 LogRefusedTarget("StartSpell", target);
                 MessageToCaster("You need to target a door!", eChatType.CT_SpellResisted);
@@ -146,7 +146,7 @@ namespace DOL.GS.Spells
 
         public override bool CheckBeginCast(GameLiving selectedTarget)
         {
-            if (selectedTarget is not (GameKeepDoor or GameRelicDoor))
+            if (selectedTarget is not GameKeepDoor)
             {
                 LogRefusedTarget("CheckBeginCast", selectedTarget);
                 MessageToCaster("You need to target a door!", eChatType.CT_SpellResisted);

@@ -81,8 +81,8 @@ namespace DOL.GS
 		public override void Aim()
 		{
 			if (Owner?.TargetObject == null) return;
-			//Only allow rams to attack keep or relic doors 
-			if (!(Owner.TargetObject is GameKeepDoor) && !(Owner.TargetObject is GameRelicDoor))
+			//Only allow rams to attack keep doors
+			if (!(Owner.TargetObject is GameKeepDoor))
 			{
 				OwnerOut?.SendMessage("Rams can only attack doors!", eChatType.CT_System, eChatLoc.CL_SystemWindow);
 				return;
@@ -144,8 +144,8 @@ namespace DOL.GS
 				return;
 			}
 
-			//Only allow rams to attack keep or relic doors 
-			if (!(target is GameKeepDoor) && !(target is GameRelicDoor))
+			//Only allow rams to attack keep doors
+			if (!(target is GameKeepDoor))
 			{
 				if(Owner != null)
 					OwnerOut?.SendMessage("Rams can only attack doors!", eChatType.CT_System, eChatLoc.CL_SystemWindow);

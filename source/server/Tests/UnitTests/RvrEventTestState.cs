@@ -15,7 +15,7 @@ internal static class RvrEventTestState
         // The draws are random in the game; the fixtures use the shortest patrol and conquest gap so their timelines are fixed.
         AutonomousRvrPatrolLock.Roll = () => 0d;
         AutonomousRvrCampaign.Roll = () => 0d;
-        foreach (string name in new[] { "Events", "CarrierEvents", "CarrierTargets", "Cooldowns", "ReleasedForces", "Avoided", "SelectedKeeps", "SelectedRelics", "DefenseAlarms", "DefenseWarnings", "KeepCombatPressure", "PatrolHeld", "OpenedTicks" })
+        foreach (string name in new[] { "Events", "CarrierEvents", "CarrierTargets", "Cooldowns", "ReleasedForces", "Avoided", "SelectedKeeps", "DefenseAlarms", "DefenseWarnings", "KeepCombatPressure", "PatrolHeld", "OpenedTicks" })
         {
             object value = typeof(AutonomousRvrEventLayer).GetField(name, BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             value.GetType().GetMethod("Clear").Invoke(value, null);
