@@ -483,7 +483,20 @@ namespace DOL.GS
         /// Caer Benowyc 15110603 sits 61 units from the flagged postern 15110604; Caer Sursbrooke 14078603
         /// and Dun Bolg 212006204/212006206 are the same pattern.</summary>
         internal static bool ShieldsLord(AbstractGameKeep keep, GameKeepDoor door) =>
-            door.IsAlive && door.IsAttackableDoor && door.State == eDoorState.Closed && !PosternLike(keep, door);
+            door.IsAlive && door.IsAttackableDoor && door.State == eDoorState.Closed && !PosternLike(keep, door) &&
+            RequiredForSiege(keep, door);
+
+        /// <summary>
+        /// Owner 2026-12-07 (D-D): in a relic keep only gate 1 and then one of the inner doors 10 and 11 stand between the
+        /// army and the shrine; doors 7-9 lead nowhere useful and door 2 is always open. Once 10 or 11 is open the other
+        /// is not needed. Every other keep needs all its doors as before. Pure.
+        /// </summary>
+        public static bool RelicDoorRequired(int doorNumber, bool innerPairOpen) =>
+            doorNumber == 1 || doorNumber is 10 or 11 && !innerPairOpen;
+
+        internal static bool RequiredForSiege(AbstractGameKeep keep, GameKeepDoor door) =>
+            keep is not RelicGameKeep || RelicDoorRequired(SiegeDoorNumber(door), keep.Doors.Values.Any(d =>
+                SiegeDoorNumber(d) is 10 or 11 && (!d.IsAlive || d.State == eDoorState.Open)));
 
         /// <summary>
         /// What each engine shoots at: rams the door; trebuchets the same door (triple damage against doors);

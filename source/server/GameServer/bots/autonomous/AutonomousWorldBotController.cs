@@ -3097,7 +3097,8 @@ namespace DOL.GS
                 .Where(AutonomousRvrKeepPolicy.IsSiegeObjective)
                 .Where(keep => keep.Realm != eRealm.None && keep.Realm != bot.Realm)
                 .Where(keep => objectiveId == null || objectiveId == $"rvr-keep-{keep.KeepID}")
-                .SelectMany(keep => keep.Doors.Values)
+                // Owner 2026-12-07: a relic keep's doors 7-9 (and the second of 10/11) never block its shrine.
+                .SelectMany(keep => keep.Doors.Values.Where(door => RequiredForSiege(keep, door)))
                 .Where(door => door.IsAlive && door.IsAttackableDoor && door.State == eDoorState.Closed)
                 .Where(door => bot.GetDistanceTo(door) <= TargetSearchRadius)
                 .OrderBy(door => bot.GetDistanceTo(door))
@@ -3135,7 +3136,9 @@ namespace DOL.GS
         private GameRelic FindInteractableRelic(GameBot bot) =>
             RelicMgr.GetRelics()
                 .Where(relic => relic.ObjectState is GameObject.eObjectState.Active && relic.CurrentRegionID == bot.CurrentRegionID)
-                .Where(relic => Distance(bot.X, bot.Y, relic.X, relic.Y) <= 600)
+                // Owner 2026-12-07 (M4): during a relic raid only the bot the raid chose takes its relic, from a little farther.
+                .Where(relic => RelicRaid.MayPickUp(bot, relic))
+                .Where(relic => Distance(bot.X, bot.Y, relic.X, relic.Y) <= (RelicRaid.IsDesignated(bot, relic) ? RelicRaid.CarrierReach : 600))
                 .Where(relic => !relic.IsMounted || relic.Realm != bot.Realm && RelicMgr.CanPickupRelicFromShrine(bot, relic))
                 // A nearby shrine is not reachable through an intact gate.
                 // Once breached this is checked again on the next AI turn.
@@ -3226,6 +3229,10 @@ namespace DOL.GS
                     // credit: every attacking realm routes to the same lord.
                     var lord = keep.Guards.Values.OfType<GuardLord>().FirstOrDefault(g => g.IsAlive);
                     if (lord != null) center = new(lord.X, lord.Y, lord.Z);
+                    // Owner 2026-12-07: a relic keep has no lord; with its gates open the army goes to the shrine.
+                    else if (keep.IsRelic && RelicMgr.GetPadsSnapshot().Where(p => p.CurrentRegionID == keep.Region)
+                                 .OrderBy(p => Vector2.DistanceSquared(new(p.X, p.Y), new(keep.X, keep.Y))).FirstOrDefault() is { } shrine)
+                        center = new(shrine.X, shrine.Y, shrine.Z);
                     var zone=bot.CurrentRegion.GetZone(destination.X,destination.Y);
                     var floor=nav.GetClosestPoint(zone,center,48,48,256,nav.DefaultFilters);
                     if(floor.HasValue && RvrKeepRoute.TryBuild(bot.CurrentRegion,nav,bot.Realm,actor,floor.Value,out _))

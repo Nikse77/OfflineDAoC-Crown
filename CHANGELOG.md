@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic keep sieges: gate 1, then door 10 or 11, then the shrine; the raid chooses its carrier** (owner 2026-12-07)
+- In a relic keep the bots need only gate 1 and then one of the inner doors 10 and 11 (once one is open the other no longer counts); doors 7-9 are never rammed and no longer block the pickup, which they did before (a closed door near the shrine stopped every bot from taking the relic). Ordinary keeps are unchanged.
+- With its gates open a relic keep has no lord to go to: the army goes to the shrine.
+- During a relic raid the raid chooses the bot that takes its relic up: a living raid bot within 1,500 units with two free backpack slots, outside the King's group when possible, the nearest first; the other bots of the realm leave it. A new one is chosen if it falls or leaves, and when the relic lies on the ground during the return. A player may still take it first.
+- RvR impact: every relic keep siege (including those forced from the dashboard): no more rams on doors 7-9 or on the second inner door, and the bots now reach the shrine and can take the relic.
+
 **Relic raid: the phases** (owner 2026-12-07)
 - New `RelicRaid`: `Start(realm, relic, starter)` checks the raid slot, that the relic lies on its own shrine and that the realm keeps its own relic of the same type at home, recruits the army (80) and opens its siege event; answers are English for the coming NPC.
 - Phases after the opening muster: siege (at most `relic_raid_siege_minutes`, 120, from the battle; the outbound march at most `raid_march_minutes`, 60); pickup (the carrier heads the army, a player carrier is escorted); regroup 2,500 units outside gate 1 (`relic_raid_regroup_minutes`, 10, early when every surviving group is there; absent groups leave); march to the origin portal keep; muster at the home border keep (`relic_raid_home_muster_minutes`, 20, same rule); march to the home shrine, where a bot carrier walks onto the pad and mounts the relic.
