@@ -5,6 +5,13 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Raid core: the raid army is a siege event with its opening muster** (owner 2026-12-07)
+- A raid opens a siege event on its relic keep whose attackers are exactly the groups the raid reserved, the King's group first (the coalition organizer). The roster is closed from the start and stays closed after the march order.
+- The opening muster at the realm's portal keep uses the siege muster as it is (posts, followers, snaps, attendance) and lasts `raid_muster_minutes` (20). The army marches as soon as the leader of every assigned group is there. At the deadline a missing group earns the next extension of `raid_muster_extensions` (10, 10, 5) only if a group arrived since the last deadline; otherwise the raid fails.
+- When a raid event ends, its groups are released by the raid core (not disbanded, fresh RvR task) and the raid slot starts its wait; this runs on the coordinator pulse, outside the siege lock.
+- Nothing starts a raid yet: the relic raid arrives in a later step. Ordinary sieges are unchanged; every new rule applies only to a raid event.
+- RvR impact: none yet.
+
 **Raid core: recruitment of whole groups** (owner 2026-12-07)
 - A raid takes whole existing bot groups of its realm (at least four members, all level-50 bots, no player, outside battlegrounds and PvE expeditions) whatever they are doing: the King's group first, then the groups closest to the muster, until the wanted number is reached (groups are never split, so 80 may become up to 87). With too few, the planner reports how many bots could answer.
 - A King without a group gets one formed around him from the free level-50 bots closest to him (usual roles when possible).

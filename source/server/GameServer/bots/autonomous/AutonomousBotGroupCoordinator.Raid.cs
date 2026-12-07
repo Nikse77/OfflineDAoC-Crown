@@ -140,6 +140,17 @@ public static partial class AutonomousBotGroupCoordinator
         }
     }
 
+    /// <summary>The raid's groups as siege forces (session id and bot count), the King's group first.</summary>
+    public static (string ForceId, int Members)[] RaidForces(string raidId, GameBot king)
+    {
+        lock (Sync)
+            return RaidRoster.GroupsOf(raidId)
+                .Select(group => (Group: group, Session: Sessions.TryGetValue(group, out Session s) ? s : null, Members: BotMembers(group)))
+                .Where(entry => entry.Session != null && entry.Members.Length > 0)
+                .OrderByDescending(entry => king != null && entry.Members.Contains(king))
+                .Select(entry => (entry.Session.Id, entry.Members.Length)).ToArray();
+    }
+
     /// <summary>Gives a raid group back to ordinary RvR life with a fresh task, without disbanding it.</summary>
     public static void ReleaseRaidGroup(Group group, string reason)
     {

@@ -118,6 +118,10 @@ public static partial class AutonomousRvrEventLayer
         /// <summary>Owner 2026-12-05: after the border-keep march order the assigned groups are the only
         /// attackers; a new group waits for the next event instead of joining the column late.</summary>
         public bool RosterClosed;
+        /// <summary>Owner 2026-12-07: the raid that owns this event (relic raid); null for every ordinary siege.</summary>
+        public string RaidId;
+        /// <summary>Groups at the raid muster at the last deadline: an extension needs a new arrival since then.</summary>
+        public int RaidGroupsAtLastDeadline;
         public long MusterDeadlineTick;
         public bool MusterExtended;
         public int MusterExtensions;
@@ -1127,6 +1131,12 @@ public static partial class AutonomousRvrEventLayer
     {
         if (active.Attackers.Count == 0)
             return false;
+        return AllGroupsAtMuster(active.Attackers.Keys.ToArray(), MusteredGroupLeaders(active, nowTick).ToArray());
+    }
+
+    /// <summary>The assigned attacking groups whose living leader stands at the muster now.</summary>
+    private static HashSet<string> MusteredGroupLeaders(ActiveEvent active, long nowTick)
+    {
         var leaders = new HashSet<string>(StringComparer.Ordinal);
         foreach (var entry in active.Mustered.Values)
         {
@@ -1140,7 +1150,30 @@ public static partial class AutonomousRvrEventLayer
                 continue;
             leaders.Add(entry.Force);
         }
-        return AllGroupsAtMuster(active.Attackers.Keys.ToArray(), leaders.ToArray());
+        return leaders;
+    }
+
+    public enum RaidMusterOutcome
+    {
+        March,
+        Extend,
+        Fail,
+    }
+
+    /// <summary>
+    /// Owner 2026-12-07 (Q1, T1): the raid's opening muster at its deadline. Every group there: march. Otherwise the next
+    /// extension, but only when a group arrived since the last deadline and an extension is left; else the raid fails. Pure.
+    /// </summary>
+    public static RaidMusterOutcome DecideRaidMuster(bool allPresent, int groupsPresent, int groupsAtLastDeadline,
+        int extensionsUsed, IReadOnlyList<int> extensions, out int minutes)
+    {
+        minutes = 0;
+        if (allPresent)
+            return RaidMusterOutcome.March;
+        if (extensions == null || extensionsUsed >= extensions.Count || groupsPresent <= groupsAtLastDeadline)
+            return RaidMusterOutcome.Fail;
+        minutes = extensions[extensionsUsed];
+        return RaidMusterOutcome.Extend;
     }
 
     /// <summary>Owner 2026-12-05: pure group-level check used by the border-keep march order.</summary>
@@ -1161,7 +1194,7 @@ public static partial class AutonomousRvrEventLayer
         active.Marching = true;
         // Owner 2026-12-05: the groups that depart are the assigned groups present at the border keep;
         // no new group joins this march after the order. Relic and player-forced sieges keep their old flow.
-        active.RosterClosed = !active.RelicKeep && !active.Forced && !active.Retake;
+        active.RosterClosed = active.RaidId != null || !active.RelicKeep && !active.Forced && !active.Retake;
         active.MarchedAttackers = MusterAttendance(active, nowTick);
         // A relic keep lies deep in the enemy realm: the Dun Dagda army (run 4) needed well over an hour from its
         // Emain Macha muster through the defenders on the way and failed at the one-hour mark.
@@ -1363,6 +1396,13 @@ public static partial class AutonomousRvrEventLayer
             if (active.Marching || !active.Attackers.ContainsKey(forceId)) return;
             if (inPosition) active.Mustered[botId] = (forceId, nowTick, bot, position);
             else active.Mustered.Remove(botId);
+            // Owner 2026-12-07: a raid marches as soon as the leader of every assigned group is at the muster.
+            if (active.RaidId != null)
+            {
+                if (AllAssignedGroupsMustered(active, nowTick))
+                    GiveMarchOrder(active, nowTick, "relic raid: every assigned group is at the muster");
+                return;
+            }
             int assigned = active.Attackers.Values.Sum();
             int gathered = MusterAttendance(active, nowTick);
             // Owner 2026-12-05: an automatic border-keep march starts only when every assigned group
@@ -1841,6 +1881,11 @@ public static partial class AutonomousRvrEventLayer
         }
         foreach (var active in Events.Values.Where(entry => !entry.Marching && nowTick >= entry.MusterDeadlineTick).ToArray())
         {
+            if (active.RaidId != null)
+            {
+                DecideRaidMusterDeadline(active, nowTick);
+                continue;
+            }
             // Run 15: the 20-minute deadline sent 21 of 64 to Caer Erasleigh while the rest were still on the
             // road (medallions, frontier teleporter); too few to ever start the battle. A thin muster waits
             // once more, ten minutes, for the army that is genuinely on its way.
@@ -1957,8 +2002,12 @@ public static partial class AutonomousRvrEventLayer
         RealmEventRecords.Finish(active.TargetId, reason.StartsWith("Rally failed") ? "Failed rally" : reason.StartsWith("Keep captured") ? "Captured" :
             reason.StartsWith("Siege defended") ? reason.Contains("expired") ? "Defended (timeout)" : "Defended" : SiegeEndOutcome(reason), reason,
             active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum());
-        foreach (string force in active.Attackers.Keys.Concat(active.Defenders.Keys).Concat(active.ThirdRealm.Keys))
+        // Owner 2026-12-07: a raid's groups go back through the raid core (outside this lock), not the siege release.
+        foreach (string force in (active.RaidId != null ? active.Defenders.Keys.Concat(active.ThirdRealm.Keys)
+                     : active.Attackers.Keys.Concat(active.Defenders.Keys).Concat(active.ThirdRealm.Keys)))
             ReleasedForces[force] = reason;
+        if (active.RaidId != null)
+            RaidLifecycle.QueueEnd(active.RaidId, false, reason);
         Events.Remove(active.TargetId);
         Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
         // Owner 2026-11-01: the gap of the realm runs from the end of its attempt, whichever way it ended; owner 2026-11-12: any automatic assault counts, a retake too.
