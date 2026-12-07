@@ -65,10 +65,10 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TheLegendaryAfancHasA200UnitBodyReach()
+        public void TheLegendaryAfancHasA300UnitBodyReach()
         {
             var afanc = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(LegendaryAfanc));
-            Assert.That(DragonCombatGeometry.TargetReach(afanc), Is.EqualTo(200));
+            Assert.That(DragonCombatGeometry.TargetReach(afanc), Is.EqualTo(300));
             Assert.That(afanc.MeleeAttackRange, Is.EqualTo(350), "its own attack reach is unchanged");
         }
 

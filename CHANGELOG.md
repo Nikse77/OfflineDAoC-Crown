@@ -5,6 +5,11 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Legendary Afanc melee reach widened** (owner 2026-12-07)
+- The Legendary Afanc's body reach is now 300 units (from 200): a player's melee reach against it becomes 500, and companions stop at 300 from its center instead of inside the model. Its own attack reach, damage and bow/spell ranges are unchanged.
+- Its lake throw still moves only the player, never the companions or pets, which stay at the fight; the player still takes the falling damage.
+- RvR impact: none; this is a PvE encounter only.
+
 **Six more Catacombs armor sets for the Bounty Reskin Master and companions** (owner 2026-12-06)
 - The Bounty Reskin Master offers six more armor looks (Royal Guard Plate, Chain and Cloth; Royal Studded Leather; Royal Reinforced Leather; Royal Scale Armor), visible on Catacombs figure models.
 - Companions show the set of their armor material.

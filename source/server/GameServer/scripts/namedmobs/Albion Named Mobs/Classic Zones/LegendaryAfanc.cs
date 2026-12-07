@@ -31,8 +31,8 @@ namespace DOL.GS
 
 		public override int MeleeAttackRange => 350;
 
-		/// <summary>Conservative body radius for melee reach and companion follow distance; the model is wider than its center.</summary>
-		public override int BodyReach => 200;
+		/// <summary>Body radius for melee reach and companion follow distance; the model is wider than its center.</summary>
+		public override int BodyReach => 300;
 
 		public override bool HasAbility(string keyName)
 		{
