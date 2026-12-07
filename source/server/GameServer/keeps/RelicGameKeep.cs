@@ -67,5 +67,17 @@ namespace DOL.GS.Keeps
 		{
 			return 0;
 		}
+
+		/// <summary>
+		/// Owner 2026-12-07: a relic keep never changes realm and stays at its level. The base reset (a lord kill, which a relic
+		/// keep has none of, or the GM /keep reset) would hand it to the killer and drop it to STARTING_KEEP_LEVEL, which also
+		/// changes the damage its gates take. Doors and components are still repaired.
+		/// </summary>
+		public override void Reset(eRealm realm)
+		{
+			byte level = Level;
+			base.Reset(OriginalRealm);
+			Level = level;
+		}
 	}
 }

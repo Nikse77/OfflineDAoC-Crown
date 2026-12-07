@@ -55,6 +55,20 @@ namespace DOL.GS.Keeps
 
         public bool IsRelic => Component.Keep.IsRelic;
 
+        /// <summary>
+        /// Owner 2026-12-07: door 2 of a relic keep (about 400 units behind the gate) is always open for everyone and cannot be
+        /// attacked. The navmesh has no door polygon there, so the bots walked through it closed while players met it shut.
+        /// </summary>
+        public bool IsAlwaysOpenRelicDoor => IsAlwaysOpenRelicDoorFor(Component?.Keep is RelicGameKeep, DoorId);
+
+        public static bool IsAlwaysOpenRelicDoorFor(bool relicKeep, int doorId) => relicKeep && doorId % 100 == 2;
+
+        public override eDoorState State
+        {
+            get => IsAlwaysOpenRelicDoor ? eDoorState.Open : base.State;
+            set => base.State = IsAlwaysOpenRelicDoor ? eDoorState.Open : value;
+        }
+
         public void UpdateLevel()
         {
             if (MaxHealth != _oldMaxHealth)
@@ -81,7 +95,7 @@ namespace DOL.GS.Keeps
                         return true;
                 }
                 else if (Component.Keep is GameKeep or RelicGameKeep)
-                    return !IsPostern;
+                    return !IsPostern && !IsAlwaysOpenRelicDoor;
 
                 return false;
             }
@@ -112,7 +126,7 @@ namespace DOL.GS.Keeps
                 if (IsAttackableDoor)
                     name = IsRelic ? "Relic Gate" : "Keep Door";
                 else
-                    name = "Postern Door";
+                    name = IsAlwaysOpenRelicDoor ? "Relic Gate" : "Postern Door";
 
                 if (Properties.ENABLE_DEBUG)
                     name += " ( C:" + ComponentID + " T:" + TemplateID + ")";

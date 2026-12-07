@@ -360,7 +360,8 @@ namespace DOL.GS
             if (zone == null)
                 return false;
 
-            ulong[] polyRefs = GetNearestPolys(zone, new(door.X, door.Y, door.Z), _doorMask, MAX_DOOR_POLYS);
+            ulong[] polyRefs = GetNearestPolys(zone, new(door.X, door.Y, door.Z), _doorMask, MAX_DOOR_POLYS,
+                DoorPolyHalfExtent(door is Keeps.GameKeepDoor { Component.Keep: Keeps.RelicGameKeep }));
 
             if (polyRefs.Length == 0)
                 return false;
@@ -715,7 +716,14 @@ namespace DOL.GS
             return (status & EDtStatus.DT_SUCCESS) == 0 || polyRef == 0 ? null : new(outVec[0] * INV_FACTOR, outVec[2] * INV_FACTOR, outVec[1] * INV_FACTOR);
         }
 
-        private static ulong[] GetNearestPolys(Zone zone, Vector3 point, EDtPolyFlags[] filters, int maxPolyCount)
+        /// <summary>
+        /// Half side of the box searched for a door's polygons. Owner 2026-12-07: 96 for the relic keep doors, 64 elsewhere.
+        /// Castle Myrddin's gate (12086801) has six door polygons and two of them lie 64-96 units from the door point: with 64
+        /// the closed gate did not stop the bots. Checked on the six relic keeps with the navmesh.
+        /// </summary>
+        public static float DoorPolyHalfExtent(bool relicKeepDoor) => relicKeepDoor ? 96f : 64f;
+
+        private static ulong[] GetNearestPolys(Zone zone, Vector3 point, EDtPolyFlags[] filters, int maxPolyCount, float halfExtent = 64f)
         {
             using QueryLease lease = RentQuery(zone);
             NavMeshQuery query = lease.Query;
@@ -726,7 +734,7 @@ namespace DOL.GS
             FillRecastFloats(point, center);
 
             Span<float> extents = stackalloc float[3];
-            FillRecastFloats(new(64f, 64f, 128f), extents);
+            FillRecastFloats(new(halfExtent, halfExtent, 128f), extents);
 
             Span<ulong> polyRefs = stackalloc ulong[maxPolyCount];
             EDtStatus status = GetPolysInBox(query, center, extents, filters, polyRefs, out int outputPolyCount, maxPolyCount);

@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Relic keep doors: door 2 always open, Myrddin gate blocks the bots, relic keeps never change realm** (owner 2026-12-07)
+- Door 2 of the six relic keeps (about 400 units behind the gate) is always open for everyone and cannot be attacked. The navmesh has no door polygon there, so the bots walked through it closed while players met it shut; the siege order now goes gate 1, then door 10 or 11.
+- Relic keep doors register their navmesh door polygons in a 96-unit box instead of 64 (every other door keeps 64). Castle Myrddin's gate has six door polygons, two of them 64-96 units from the door point, so the closed gate did not stop the bots; checked on all six relic keeps.
+- A relic keep reset (a lord kill, which relic keeps do not have, or the GM `/keep reset`) keeps its original realm and its level 10; doors and components are still repaired.
+- RvR impact: relic keeps only. Door 2 becomes an open passage for attackers and defenders; Castle Myrddin's closed gate now stops enemy bots until it is broken; a relic keep can no longer change hands through a reset.
+
 **Dead relic code removed** (owner 2026-12-07)
 - Removed code that never runs: the `relics/` folder (`DOL.GS.Relics`: Relic, RelicGate, RelicMgr, RelicPad, RelicPillar), the old relic-wall gates `GameRelicDoor` and their manager `RelicGateMgr` (never created), the `GameRelicDoor` checks in the ram, the trebuchet and the summoned ram, and the never-read `SelectedRelics` set of the RvR event layer.
 - The relic carrier handling of today's relic-keep sieges stays until the relic raid replaces it.
