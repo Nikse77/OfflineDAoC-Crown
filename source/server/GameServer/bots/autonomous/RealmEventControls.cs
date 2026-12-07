@@ -115,6 +115,15 @@ namespace DOL.GS
                 }
                 if (request.Action == "stop") { Complete(request, false, "Stop event is for dragon and epic dungeon expeditions; keep sieges end on their own."); return; }
                 if (request.Action != "start") { Complete(request, false, "Unknown action or missing confirmation."); return; }
+                // Owner 2026-12-07 (C8): a relic keep is no longer forced as a siege; the dashboard starts a relic raid on it, as a test.
+                if (keep.IsRelic)
+                {
+                    GameRelic relic = RelicRaid.RelicOfKeep(keep);
+                    if (relic == null) { Complete(request, false, $"{keep.Name} has no relic of its own on its shrine."); return; }
+                    bool started = RelicRaid.Start((eRealm)request.Realm, relic, "dashboard (test)", out string raidReason);
+                    Complete(request, started, raidReason);
+                    return;
+                }
                 var target = new AutonomousRvrEventLayer.LiveObjective(request.TargetId, keep.Name,
                     keep.IsRelic ? AutonomousRvrEventLayer.Intent.AssaultRelicKeep : AutonomousRvrEventLayer.Intent.AssaultKeep,
                     keep.Realm, keep.Region, keep.X, keep.Y, keep.Z, keep.IsRelic, 0, 0,

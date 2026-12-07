@@ -786,6 +786,7 @@
                 <RowDefinition Height="46" />
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
               </Grid.RowDefinitions>
 
               <TextBlock Grid.Row="0" Grid.ColumnSpan="3" Text="OPTIONS" FontSize="15" FontWeight="Bold"
@@ -891,7 +892,21 @@
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
               <TextBlock Grid.Row="22" Grid.Column="2" Text="Every bot, NPC and companion shows its realm's Yule hat instead of the worn helmet. With this off, companion cloth casters wear their realm's wizard hat and companion healers keep the cloak hood up." Style="{StaticResource OptionHelp}" />
 
-              <TextBlock Grid.Row="23" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
+              <TextBlock Grid.Row="23" Grid.Column="0" Text="REALM RAIDS" Style="{StaticResource OptionName}" Margin="0,12,0,0" />
+              <StackPanel Grid.Row="23" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
+                <StackPanel Orientation="Horizontal">
+                  <TextBlock Text="ATTACKERS" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
+                  <TextBox x:Name="RelicRaidAttackers" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="80" />
+                  <TextBlock Text="DEFENDERS" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
+                  <TextBox x:Name="RelicRaidDefenders" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="32" />
+                  <TextBlock Text="THIRD REALM" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
+                  <TextBox x:Name="RelicRaidThirdRealm" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="0" />
+                </StackPanel>
+                <TextBlock Margin="0,6,0,0" Style="{StaticResource OptionHelp}"
+                           Text="Relic raid army: level-50 bots of the raiding realm (8 to 240; the raid starts only with all of them), defenders of the relic's realm (0 to 240) and third-realm bots (0 to 240; 0 keeps them out). Saved with the server stopped; used from the next startup." />
+              </StackPanel>
+
+              <TextBlock Grid.Row="24" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"
                          Text="Rates are loaded from the saved server settings." Foreground="{StaticResource Muted}" />
             </Grid>
           </Border>

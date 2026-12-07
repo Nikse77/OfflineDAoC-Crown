@@ -195,7 +195,9 @@ internal sealed class SnapshotReader
             Sql.ReadServerRate(connection, "mana_regen_amount_modifier", 1),
             Sql.ReadServerRate(connection, "endurance_regen_amount_modifier", 1), mapPoints, wanted, streakRecords,
             Sql.ReadServerBoolean(connection, "fairplay_mode", true), sendAlliedBots, sendEnemyBots, clientVisibilityDistance,
-            Sql.ReadServerBoolean(connection, "yule_helmets", false), rulers, botRr3RpRate);
+            Sql.ReadServerBoolean(connection, "yule_helmets", false), rulers, botRr3RpRate,
+            Sql.ReadServerInteger(connection, "relic_raid_attackers", 80), Sql.ReadServerInteger(connection, "relic_raid_defenders", 32),
+            Sql.ReadServerInteger(connection, "relic_raid_third_realm", 0));
     }
 
     /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>

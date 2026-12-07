@@ -899,9 +899,15 @@ public static partial class AutonomousRvrEventLayer
                 : ResponseCap(realm == active.DefenderRealm, active.DefenseScale);
 
         if (realm == active.AttackerRealm) return Capacity(active);
+        // Owner 2026-12-07 (C8): a relic raid's siege takes the raid's own numbers for the defenders and the third realm.
+        if (active.RaidId != null)
+            return RaidRealmCap(realm == active.DefenderRealm, RaidProperties.RELIC_RAID_DEFENDERS, RaidProperties.RELIC_RAID_THIRD_REALM);
         if (realm == active.DefenderRealm) return DefenderCapFor(active);
         return SiegeScheduling ? RealmEventPolicy.ThirdRealmCap(active.RelicKeep) : Capacity(active);
     }
+
+    /// <summary>The cap of a relic raid's defenders or third realm (relic_raid_defenders / relic_raid_third_realm); 0 keeps a realm out. Pure.</summary>
+    public static int RaidRealmCap(bool defender, int defenders, int thirdRealm) => Math.Max(0, defender ? defenders : thirdRealm);
 
     private static int DefenderCapFor(ActiveEvent active)
     {

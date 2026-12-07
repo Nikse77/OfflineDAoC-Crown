@@ -236,10 +236,13 @@ wrapTab('events', async content => {
   const events = await call('/events');
   const target = events.find(e => e.id === f.selected);
   const confirmFor = (action, kind) => action === 'stop' ? 'STOP-EVENT' : action === 'reset-cooldown' ? 'RESET-COOLDOWN'
-    : ['Dragon', 'Epic dungeon', 'Neutral raid'].includes(kind) ? 'FORCE-EXPEDITION' : '';
+    : ['Dragon', 'Epic dungeon', 'Neutral raid'].includes(kind) ? 'FORCE-EXPEDITION'
+    : action === 'start' && kind === 'Relic keep' ? 'RELIC-RAID' : '';
   const button = (label, action, cls) => el('button', { type: 'button', class: cls, disabled: !target, onclick: async () => {
     const needed = confirmFor(action, target.kind);
-    const text = action === 'start' && needed ? 'Force this expedition? It needs 300 available level 50 bots and reassigns their ordinary tasks.'
+    const text = action === 'start' && needed === 'RELIC-RAID'
+      ? `Start a relic raid (test) on ${target.name}? It reserves the whole relic raid army out of level 50 groups and cannot be stopped from here.`
+      : action === 'start' && needed ? 'Force this expedition? It needs 300 available level 50 bots and reassigns their ordinary tasks.'
       : action === 'stop' ? `Stop the ${target.name} expedition now? The bots stop and return to their own goals.`
       : action === 'reset-cooldown' ? 'Reset this event\'s cooldown? Monsters might not have respawned yet.' : `Start ${target.name}?`;
     if (!await ask(label, text, needed || null)) return;

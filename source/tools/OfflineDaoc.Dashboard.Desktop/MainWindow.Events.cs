@@ -193,6 +193,11 @@ public partial class MainWindow
                 "The closest available bots are chosen first. Everyone travels to a safe service hub together, then formed parties advance to the encounter. The attack starts as soon as 200 have arrived (and a dragon has landed). A forced expedition has no time limit: it runs until the encounter is defeated or you press STOP EVENT.\n\n" +
                 "A forced expedition may run alongside another event in this realm, but cannot duplicate the same encounter. This explicit order can override the Bot Goals Setting percentages for its participants. Players, companions and mixed-level parties are excluded.",
                 "Force level-50 realm expedition", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (action == "start" && target.Kind == "Relic keep" && MessageBox.Show(this,
+                $"Start a relic raid (test) on {target.Name}? The acting realm's High King call is skipped: {target.Name}'s own relic becomes the target.\n\n" +
+                "The raid reserves its whole army (the relic raid attackers of the Options tab) out of whole level-50 groups, the King's first; their tasks are dropped. " +
+                "Only one raid runs on the server at a time. It cannot be stopped from here: it ends when the relic is mounted at home or lost, or when a deadline passes.",
+                "Start a relic raid (test)", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (action == "stop" && MessageBox.Show(this,
                 $"Stop the {target.Name} expedition now? The bots stop and return to their own goals. No cooldown is set, so it can be started again.",
                 "Stop event", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;

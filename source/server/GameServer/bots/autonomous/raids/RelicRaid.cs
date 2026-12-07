@@ -212,6 +212,30 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>
+        /// Owner 2026-12-07 (C8): the relic a dashboard test raid on a relic keep goes for - the keep realm's own relic on the
+        /// pad nearest the keep. Null when it is not there.
+        /// </summary>
+        public static GameRelic RelicOfKeep(AbstractGameKeep keep)
+        {
+            if (keep == null)
+                return null;
+            GameRelicPad pad = RelicMgr.GetPadsSnapshot().Where(p => p.CurrentRegionID == keep.Region)
+                .OrderBy(p => (long)(p.X - keep.X) * (p.X - keep.X) + (long)(p.Y - keep.Y) * (p.Y - keep.Y)).FirstOrDefault();
+            return pad == null ? null : OwnRelic(pad.MountedRelics, relic => relic.OriginalRealm, pad.Realm);
+        }
+
+        /// <summary>The relic of the pad's own realm among those mounted on it. Pure.</summary>
+        public static T OwnRelic<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm) where T : class =>
+            (mounted ?? []).FirstOrDefault(relic => relic != null && originalRealm(relic) == padRealm);
+
+        /// <summary>The dashboard's state of a relic keep while a raid on it runs ("Relic raid - Regroup"); null otherwise.</summary>
+        public static string StateOfKeep(AbstractGameKeep keep)
+        {
+            lock (Sync)
+                return _state != null && keep != null && _state.Keep == keep ? $"Relic raid - {_state.Phase}" : null;
+        }
+
         /// <summary>The raid core forgets the raid once its end ran (groups released, slot waiting).</summary>
         public static void Forget(string raidId)
         {

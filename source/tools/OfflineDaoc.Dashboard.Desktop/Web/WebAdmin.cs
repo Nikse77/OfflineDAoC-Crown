@@ -16,7 +16,8 @@ internal static class WebAdmin
 {
     public const string ConfirmStopServer = "STOP-SERVER", ConfirmForceClose = "FORCE-CLOSE-SERVER",
         ConfirmDeleteAllBots = "DELETE-ALL-BOTS", ConfirmResetKeeps = "RESET-KEEPS-RELICS", ConfirmDeleteRecords = "DELETE-ALL-RECORDS",
-        ConfirmStopEvent = "STOP-EVENT", ConfirmResetCooldown = "RESET-COOLDOWN", ConfirmForceExpedition = "FORCE-EXPEDITION";
+        ConfirmStopEvent = "STOP-EVENT", ConfirmResetCooldown = "RESET-COOLDOWN", ConfirmForceExpedition = "FORCE-EXPEDITION",
+        ConfirmRelicRaid = "RELIC-RAID";
 
     /// <summary>The key is at least this long (a generated one is 43 characters).</summary>
     public const int MinimumKeyLength = 32;
@@ -64,6 +65,7 @@ internal static class WebAdmin
         "stop" => ConfirmStopEvent,
         "reset-cooldown" => ConfirmResetCooldown,
         "start" when kind is "Dragon" or "Epic dungeon" or "Neutral raid" => ConfirmForceExpedition,
+        "start" when kind == "Relic keep" => ConfirmRelicRaid,
         _ => string.Empty,
     };
 

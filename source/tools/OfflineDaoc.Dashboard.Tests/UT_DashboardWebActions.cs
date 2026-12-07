@@ -70,6 +70,7 @@ namespace DOL.UnitTests
         [TestCase("stop", "Dragon", "STOP-EVENT")] [TestCase("reset-cooldown", "Keep", "RESET-COOLDOWN")]
         [TestCase("start", "Dragon", "FORCE-EXPEDITION")] [TestCase("start", "Epic dungeon", "FORCE-EXPEDITION")]
         [TestCase("start", "Neutral raid", "FORCE-EXPEDITION")] [TestCase("start", "Keep", "")] [TestCase("start", "Relic", "")]
+        [TestCase("start", "Relic keep", "RELIC-RAID")]
         public void AnEventActionAsksForTheTextTheDashboardAsksAQuestionFor(string action, string kind, string expected) =>
             Assert.That(WebAdmin.EventConfirmation(action, kind), Is.EqualTo(expected));
 

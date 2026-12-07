@@ -317,6 +317,45 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
+    /// <summary>The limits of the relic raid numbers in the Options tab: attackers, defenders, third realm.</summary>
+    public const int RelicRaidAttackersMinimum = 8, RelicRaidAttackersMaximum = 240, RelicRaidOthersMaximum = 240;
+
+    /// <summary>Owner 2026-12-07 (relic raid, C8): relic_raid_attackers / relic_raid_defenders / relic_raid_third_realm (80 / 32 / 0). Read at startup.</summary>
+    public void PersistRelicRaidNumbers(int attackers, int defenders, int thirdRealm)
+    {
+        if (attackers is < RelicRaidAttackersMinimum or > RelicRaidAttackersMaximum ||
+            defenders is < 0 or > RelicRaidOthersMaximum || thirdRealm is < 0 or > RelicRaidOthersMaximum)
+            throw new InvalidOperationException("Relic raid attackers must be 8 to 240; defenders and third realm 0 to 240.");
+
+        using var connection = Open();
+        using var transaction = connection.BeginTransaction();
+        foreach (var (key, defaultValue, value, description) in new[]
+                 {
+                     ("relic_raid_attackers", "80", attackers, "Relic raid: level-50 bots of the attacking realm (groups of eight, the High King's group included). The raid starts only with all of them."),
+                     ("relic_raid_defenders", "32", defenders, "Relic raid: level-50 bots of the relic's realm called to defend when the raid is seen."),
+                     ("relic_raid_third_realm", "0", thirdRealm, "Relic raid: level-50 bots of the third realm that join the fight. 0 keeps the third realm out."),
+                 })
+        {
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            command.CommandText = """
+                INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+                VALUES ('autonomous_rvr', @key, @description, @default, @value, @updated, @id)
+                ON CONFLICT(`Key`) DO UPDATE SET
+                    Value=excluded.Value,
+                    LastTimeRowUpdated=excluded.LastTimeRowUpdated
+                """;
+            command.Parameters.AddWithValue("@key", key);
+            command.Parameters.AddWithValue("@description", description);
+            command.Parameters.AddWithValue("@default", defaultValue);
+            command.Parameters.AddWithValue("@value", value.ToString(CultureInfo.InvariantCulture));
+            command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+            command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+            command.ExecuteNonQuery();
+        }
+        transaction.Commit();
+    }
+
     public void PersistGm(bool enabled)
     {
         string account = PortableCredentials.ReadOrCreate(_install.Runtime).Account;

@@ -18,6 +18,7 @@ public partial class MainWindow
     private bool _loadingOptions;
     private bool _savingOptions;
     private int _appliedLoginMinimum = 1, _appliedLoginMaximum, _appliedStartupRamp = 15, _appliedClientVisibilityDistance = 6000;
+    private int _appliedRelicRaidAttackers = 80, _appliedRelicRaidDefenders = 32, _appliedRelicRaidThirdRealm;
 
     private void SetUpOptions()
     {
@@ -45,6 +46,9 @@ public partial class MainWindow
         CommitOnLeave(LoginMaximumLevel, 0, 50, async () => await SaveLoginRangeAsync());
         CommitOnLeave(StartupRampMinutes, 0, 60, async () => await SaveStartupRampAsync());
         CommitOnLeave(ClientVisibilityDistance, 6000, 12000, async () => await SaveClientVisibilityDistanceAsync());
+        CommitOnLeave(RelicRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum, async () => await SaveRelicRaidNumbersAsync());
+        CommitOnLeave(RelicRaidDefenders, 0, ServerSettings.RelicRaidOthersMaximum, async () => await SaveRelicRaidNumbersAsync());
+        CommitOnLeave(RelicRaidThirdRealm, 0, ServerSettings.RelicRaidOthersMaximum, async () => await SaveRelicRaidNumbersAsync());
         CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
         CommitRegenOnLeave(EnduranceRegenModifier, "endurance_regen_amount_modifier");
         CommitBotRr3RpRateOnLeave(BotRr3RpRate);
@@ -122,6 +126,9 @@ public partial class MainWindow
             int applied = ReferenceEquals(box, LoginMinimumLevel) ? _appliedLoginMinimum
                 : ReferenceEquals(box, LoginMaximumLevel) ? _appliedLoginMaximum
                 : ReferenceEquals(box, ClientVisibilityDistance) ? _appliedClientVisibilityDistance
+                : ReferenceEquals(box, RelicRaidAttackers) ? _appliedRelicRaidAttackers
+                : ReferenceEquals(box, RelicRaidDefenders) ? _appliedRelicRaidDefenders
+                : ReferenceEquals(box, RelicRaidThirdRealm) ? _appliedRelicRaidThirdRealm
                 : _appliedStartupRamp;
             if (value == applied) return;
             await save();
@@ -162,6 +169,13 @@ public partial class MainWindow
             LoginMaximumLevel.IsEnabled = editable;
             StartupRampMinutes.IsEnabled = editable;
             ClientVisibilityDistance.IsEnabled = editable;
+            _appliedRelicRaidAttackers = Math.Clamp(snapshot.RelicRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum);
+            _appliedRelicRaidDefenders = Math.Clamp(snapshot.RelicRaidDefenders, 0, ServerSettings.RelicRaidOthersMaximum);
+            _appliedRelicRaidThirdRealm = Math.Clamp(snapshot.RelicRaidThirdRealm, 0, ServerSettings.RelicRaidOthersMaximum);
+            RelicRaidAttackers.Text = _appliedRelicRaidAttackers.ToString();
+            RelicRaidDefenders.Text = _appliedRelicRaidDefenders.ToString();
+            RelicRaidThirdRealm.Text = _appliedRelicRaidThirdRealm.ToString();
+            RelicRaidAttackers.IsEnabled = RelicRaidDefenders.IsEnabled = RelicRaidThirdRealm.IsEnabled = editable;
             PopulationState.Text = snapshot.PopulationEnabled ? "ON" : "OFF";
             MakeMeGm.IsChecked = snapshot.MakeMeGm;
             MakeMeGm.IsEnabled = editable;
@@ -529,6 +543,36 @@ public partial class MainWindow
             OptionsStatus.Text = $"APPLIED: objects and players are sent to clients within {distance} units. It will be used on the next server startup.";
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the client visibility distance"); }
+        finally
+        {
+            _savingOptions = false;
+            await RefreshDashboardAsync();
+        }
+    }
+
+    private async Task SaveRelicRaidNumbersAsync()
+    {
+        if (_loadingOptions || _savingOptions) return;
+        int attackers = Number(RelicRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum);
+        int defenders = Number(RelicRaidDefenders, 0, ServerSettings.RelicRaidOthersMaximum);
+        int thirdRealm = Number(RelicRaidThirdRealm, 0, ServerSettings.RelicRaidOthersMaximum);
+        if (_server.IsRunningOrPresent())
+        {
+            MessageBox.Show(this, "Stop the server before changing the relic raid numbers.", "Server is running");
+            await RefreshDashboardAsync();
+            return;
+        }
+
+        _savingOptions = true;
+        RelicRaidAttackers.IsEnabled = RelicRaidDefenders.IsEnabled = RelicRaidThirdRealm.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = $"APPLYING RELIC RAID NUMBERS {attackers}/{defenders}/{thirdRealm}...";
+        OptionsStatus.Foreground = Res("Ok");
+        try
+        {
+            await Task.Run(() => _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm));
+            OptionsStatus.Text = $"APPLIED: relic raids with {attackers} attackers, {defenders} defenders and {thirdRealm} third-realm bots. They will be used on the next server startup.";
+        }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the relic raid numbers"); }
         finally
         {
             _savingOptions = false;

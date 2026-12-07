@@ -5,6 +5,12 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+**Dashboard: relic raids as tests, and their numbers in the Options** (owner 2026-12-07)
+- START on a relic keep no longer forces a free siege: it starts a relic raid (test) of the acting realm on the keep realm's own relic, through every raid rule (one raid at a time, the wait between raids, the full army). The desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`. The relic keep row shows the raid's phase ("Relic raid - Regroup").
+- The siege of a relic raid now uses the raid's own caps: at most `relic_raid_defenders` (32) bots of the relic's realm and `relic_raid_third_realm` (0: none) of the third realm. Until now it used the ordinary relic keep caps.
+- New Options section "Realm raids": attackers (8-240, default 80), defenders (0-240, 32), third realm (0-240, 0). Saved with the server stopped, used from the next startup.
+- RvR impact: no more forced free sieges of relic keeps from the dashboard, only relic raid tests; a relic raid's siege has at most 32 defenders and no third realm by default.
+
 **Relic Raid Herald** (owner 2026-12-07)
 - New NPC `RelicRaidHerald`, beside the porter of each realm's portal keep in the enemy frontiers. Only the realm's High King may call a relic raid through it: it lists the relics mounted in that frontier ("[name] - type - takeable", or why not), asks to confirm ("[Call the raid on ...]") and then starts the raid, answering with its outcome (started, a raid under way, the wait between raids, not enough warriors). Other players of the realm hear "Only the High King may call a relic raid."; other realms get no answer.
 - New `tools/claude-version/add_relic_raid_heralds.py` adds the six heralds as copies of the porters, 200 units to one side (server stopped; `restore` removes them). Not run yet.

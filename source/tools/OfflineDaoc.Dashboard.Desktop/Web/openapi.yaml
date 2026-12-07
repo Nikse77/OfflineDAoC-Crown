@@ -421,7 +421,7 @@ paths:
               type: object
               properties:
                 actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
-                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid, RELIC-RAID to start a relic raid (test) on a relic keep; nothing to start a keep" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -441,7 +441,7 @@ paths:
               type: object
               properties:
                 actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
-                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid, RELIC-RAID to start a relic raid (test) on a relic keep; nothing to start a keep" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
@@ -461,7 +461,7 @@ paths:
               type: object
               properties:
                 actingRealm: { type: integer, enum: [1, 2, 3], default: 1, description: "The realm that acts (1 Albion, 2 Midgard, 3 Hibernia), as the dashboard's selector" }
-                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid; nothing to start a keep or a relic" }
+                confirm: { type: string, description: "STOP-EVENT to stop, RESET-COOLDOWN to reset a cooldown, FORCE-EXPEDITION to start a dragon, epic dungeon or neutral raid, RELIC-RAID to start a relic raid (test) on a relic keep; nothing to start a keep" }
       responses:
         "202": { description: The request was written for the server, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "401": { $ref: "#/components/responses/Unauthorized" }
