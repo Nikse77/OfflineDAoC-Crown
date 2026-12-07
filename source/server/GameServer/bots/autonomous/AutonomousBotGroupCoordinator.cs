@@ -3610,11 +3610,33 @@ public static partial class AutonomousBotGroupCoordinator
                 return PveCorpseDisposition.HoldForResurrection;
             string roleName = session.PveRoles.TryGetValue(MemberKey(deadBot), out BotPveGroupRole role)
                 ? BotPartyRoles.GroupRoleLabel(role) : "unknown";
-            Log.Warn($"AUTONOMOUS_GROUP_RESURRECTION_TIMEOUT group={session.Id} bot=\"{deadBot.Name}\" " +
-                     $"role=\"{roleName}\" combatClearSeconds={waitMilliseconds / 1000} action=release-and-rejoin " +
-                     $"corpse={deadBot.CurrentRegionID}:{deadBot.X},{deadBot.Y},{deadBot.Z} " +
-                     $"resurrectors=\"{string.Join(";", members.Where(m => m.ResurrectionSpell != null).Select(m =>
-                         $"{m.Name}:alive={m.IsAlive}:region={m.CurrentRegionID}:distance={m.GetDistanceTo(deadBot)}:mana={m.ManaPercent}:casting={m.IsCasting}:interrupted={m.IsBeingInterruptedByOther}"))}\"");
+            string ResurrectorState(GameBot member)
+            {
+                Spell spell = member.ResurrectionSpell;
+                int range = member.castingComponent?.CalculateSpellRange(spell) ?? 0;
+                return $"{member.Name}:alive={member.IsAlive}:region={member.CurrentRegionID}:" +
+                       $"distance={member.GetDistanceTo(deadBot)}:range={range}:mana={member.ManaPercent}:" +
+                       $"casting={member.IsCasting}:interrupted={member.IsBeingInterruptedByOther}";
+            }
+            string message = $"AUTONOMOUS_GROUP_RESURRECTION_TIMEOUT group={session.Id} bot=\"{deadBot.Name}\" " +
+                             $"role=\"{roleName}\" combatClearSeconds={waitMilliseconds / 1000} action=release-and-rejoin " +
+                             $"corpse={deadBot.CurrentRegionID}:{deadBot.X},{deadBot.Y},{deadBot.Z} " +
+                             $"resurrectors=\"{string.Join(";", members.Where(m => m.ResurrectionSpell != null).Select(ResurrectorState))}\"";
+            bool anyLivingResurrector = members.Any(m => m.IsAlive &&
+                m.ObjectState == GameObject.eObjectState.Active && m.ResurrectionSpell != null);
+            bool actionableMiss = members.Any(m => m.IsAlive &&
+                m.ObjectState == GameObject.eObjectState.Active && m.ResurrectionSpell is { } spell &&
+                m.CurrentRegionID == deadBot.CurrentRegionID &&
+                m.IsWithinRadius(deadBot, m.castingComponent?.CalculateSpellRange(spell) ?? 0) &&
+                m.Mana >= m.PowerCost(spell) &&
+                !m.IsCasting && !m.IsBeingInterruptedByOther &&
+                !m.IsStunned && !m.IsMezzed && !m.IsSilenced);
+            if (actionableMiss)
+                Log.Warn(message);
+            else if (anyLivingResurrector)
+                Log.Info(message);
+            // No living resurrector means the release is expected and there is
+            // nothing to diagnose. The action below is unchanged in every case.
             // A missed resurrection is a member-recovery problem, not a party
             // wipe.  The dead bot releases to bind and uses its normal
             // return-to-party route while the surviving PvE roster continues.
