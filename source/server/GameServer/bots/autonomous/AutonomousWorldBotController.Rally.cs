@@ -961,9 +961,12 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-11-15: the march leader helps as far as it holds for a fight (ArmyCombatHoldRadius); beyond ArmyAssistRadius it walks
         // to the fighter first, the others help within ArmyAssistRadius only.
         int helpRadius = ArmyHelpRadius(leader == bot);
+        // Owner 2026-12-08: a raid's march leader holds for and helps a fight of its column anywhere in the region.
+        bool raidMarch = keep.RaidSiege || keep.RaidLeg;
+        bool regionWide = AutonomousRvrEventLayer.RaidLeaderWatchesWholeColumn(raidMarch, leader == bot);
         GameBot fighting = pushing ? null : army.Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
             (member.InCombat || member.IsAttacking) && member.TargetObject is GameLiving foe && foe.IsAlive &&
-            foe.Realm != bot.Realm && !IgnoresTarget(foe) && bot.IsWithinRadius(member, helpRadius))
+            foe.Realm != bot.Realm && !IgnoresTarget(foe) && (regionWide || bot.IsWithinRadius(member, helpRadius)))
             .OrderBy(member => member.GetDistanceTo(bot)).FirstOrDefault();
         bool farFight = fighting != null && !bot.IsWithinRadius(fighting, ArmyAssistRadius);
         if (farFight && leader == bot && !bot.InCombat && !bot.IsAttacking)
@@ -1004,12 +1007,22 @@ public sealed partial class AutonomousWorldBotController
             // (AutonomousArmyPush, six minutes without progress). There is no other wait on the way: the stretched column
             // closes up through the members' own rules, and the leader waits for it at the keep (ArmyArrivalHoldMilliseconds).
             int fightingBehind = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID &&
-                (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
+                (member.InCombat || member.IsAttacking) && (regionWide || bot.IsWithinRadius(member, ArmyCombatHoldRadius)));
             if (!pushing && marching >= 8 && fightingBehind >= Math.Max(3, marching / 4))
             {
                 bot.StopMovingOnPath(); bot.StopMoving();
                 LogMarchLeader(bot, keep, targetId, "holding (column fighting)", near, marching, army.Length);
                 SetRvrStatus(bot, "Army holding for the column", keep.Name, $"{fightingBehind} of {marching} fighting behind the leader");
+                return true;
+            }
+            // Owner 2026-12-08 (first relic raid: the leader ran 28,000 units in a minute while the other groups buffed at the
+            // muster, then fought Midgard 90,000 units behind): a raid's leader does not walk on until 60% of the column is
+            // around it. Stuck fights still end through the push; the raid's own march deadline ends a march that never closes up.
+            if (!pushing && AutonomousRvrEventLayer.RaidColumnHolds(raidMarch, near, marching))
+            {
+                bot.StopMovingOnPath(); bot.StopMoving();
+                LogMarchLeader(bot, keep, targetId, "holding (raid column closing up)", near, marching, army.Length);
+                SetRvrStatus(bot, "Raid holding for the column", keep.Name, $"{near} of {marching} around the leader; 60% needed");
                 return true;
             }
             if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;

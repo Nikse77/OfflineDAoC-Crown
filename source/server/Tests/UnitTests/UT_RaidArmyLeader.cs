@@ -31,5 +31,20 @@ namespace DOL.UnitTests
         [TestCase("relic-albion-strength-1", false)]
         public void OnlyAnOrdinaryArmyDeploysSiegeEnginesBeforeTheBattle(string raidId, bool expected) =>
             Assert.That(SiegeJobsBeforeBattle(raidId), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-12-08: the raid's leader waits on the road for 60% of the column; ordinary marches do not.</summary>
+        [TestCase(true, 8, 78, true)]     // the first raid: 8 of 78 around the leader
+        [TestCase(true, 47, 78, false)]   // 60%
+        [TestCase(true, 46, 78, true)]
+        [TestCase(true, 1, 7, false)]     // too small a column to hold for
+        [TestCase(false, 8, 78, false)]   // an ordinary march walks on
+        public void TheRaidLeaderWaitsForSixtyPercentOfTheColumn(bool raidMarch, int near, int marching, bool expected) =>
+            Assert.That(RaidColumnHolds(raidMarch, near, marching), Is.EqualTo(expected));
+
+        [TestCase(true, true, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        public void OnlyTheRaidLeaderWatchesTheWholeColumn(bool raidMarch, bool isMarchLeader, bool expected) =>
+            Assert.That(RaidLeaderWatchesWholeColumn(raidMarch, isMarchLeader), Is.EqualTo(expected));
     }
 }

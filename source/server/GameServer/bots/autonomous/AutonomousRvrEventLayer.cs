@@ -1023,6 +1023,15 @@ public static partial class AutonomousRvrEventLayer
     /// marching army still deploys them on arrival. Pure.</summary>
     public static bool SiegeJobsBeforeBattle(string raidId) => raidId == null;
 
+    /// <summary>Owner 2026-12-08: a raid's march leader counts and helps a fighting column anywhere in its region, not only within
+    /// ArmyCombatHoldRadius. Pure.</summary>
+    public static bool RaidLeaderWatchesWholeColumn(bool raidMarch, bool isMarchLeader) => raidMarch && isMarchLeader;
+
+    /// <summary>Owner 2026-12-08: a raid's march leader waits on the road while fewer than 60% of the column (eight or more) is
+    /// around it; near includes the leader. Ordinary marches never wait on the road. Pure.</summary>
+    public static bool RaidColumnHolds(bool raidMarch, int near, int marching) =>
+        raidMarch && marching >= 8 && near * 10 < marching * 6;
+
     // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather; a keep muster then has up to three extensions (12, 6 and 6 minutes, owner 2026-11-10).
     public const long HomeMusterMilliseconds = 12 * 60_000;
     /// <summary>
