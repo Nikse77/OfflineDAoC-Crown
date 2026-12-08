@@ -789,6 +789,25 @@ namespace DOL.GS
 
             if (!_pathfinder.ShouldPath(zone, destination))
             {
+                // Owner 2026-12-08: an autonomous bot crosses into the destination's zone itself (AutonomousZoneCrossing).
+                if (Owner is GameBot { IsAutonomousWorldBot: true } crosser && zone != null &&
+                    (Owner.Flags & (GameNPC.eFlags.FLYING | GameNPC.eFlags.SWIMMING)) == 0)
+                {
+                    switch (AutonomousZoneCrossing.Next(crosser, _ownerPosition, destination, out Vector3 crossingPoint))
+                    {
+                        case AutonomousZoneCrossing.Move.ToInside when Owner.CurrentRegion.GetZone((int) crossingPoint.X, (int) crossingPoint.Y) == zone:
+                            PathToInternal(crossingPoint, speed, allowFloorRepair);
+                            return;
+                        case AutonomousZoneCrossing.Move.StepOver:
+                            UnsetFlag(MovementState.Pathfinding);
+                            WalkToInternal(crossingPoint, speed);
+                            return;
+                        case AutonomousZoneCrossing.Move.Deferred:
+                            if (IsMoving)
+                                UpdateMovement(0);
+                            return;
+                    }
+                }
                 if (IsPersistentAutonomous(this))
                     PauseMovement(this, destination);
                 else
