@@ -26,8 +26,8 @@ namespace DOL.GS
         public static string RAID_MUSTER_EXTENSIONS;
 
         // Owner 2026-12-08: "al regroup i presenti attorno al portatore devono partire con il portatore dopo al massimo 3 minuti".
-        // A new key, so the old relic_raid_regroup_minutes row (10) kept in the database does not override the new rule.
-        [ServerProperty("autonomous_rvr", "relic_raid_regroup_limit_minutes", "Relic raid: longest regroup around the carrier after the pickup, in minutes (it ends early when every group is around the carrier).", 3)]
+        // The database row is set to 3 at the install of this change.
+        [ServerProperty("autonomous_rvr", "relic_raid_regroup_minutes", "Relic raid: longest regroup around the carrier after the pickup, in minutes (it ends early when every group is around the carrier).", 3)]
         public static int RELIC_RAID_REGROUP_MINUTES;
 
         [ServerProperty("autonomous_rvr", "relic_raid_home_muster_minutes", "Relic raid: muster at the home border keep after the crossing, in minutes (it ends early when every surviving group is there).", 20)]

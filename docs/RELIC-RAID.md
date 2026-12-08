@@ -29,7 +29,7 @@ intended behaviour until a run confirms it.
 4. **Pickup:** the raid chooses the bot that takes the relic up - alive, within 1,500 units, two free backpack slots, outside
    the King's group if possible, the nearest first. The other bots leave it. A player may take it first. The native rules still
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
-5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_limit_minutes` (3). A group counts as present when its
+5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
    group is around the carrier, and the groups not around it at the limit leave the raid.
 6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go).
@@ -72,7 +72,7 @@ Server properties, category `autonomous_rvr`; read at startup.
 | `raid_muster_extensions` | 10,10,5 | extensions of the opening muster while groups arrive |
 | `raid_march_minutes` | 60 | march to the relic keep before the battle |
 | `relic_raid_siege_minutes` | 120 | siege without a pickup |
-| `relic_raid_regroup_limit_minutes` | 3 | longest regroup around the carrier outside the relic keep |
+| `relic_raid_regroup_minutes` | 3 | longest regroup around the carrier outside the relic keep |
 | `relic_raid_home_muster_minutes` | 20 | muster at the home border keep |
 | `raid_cooldown_success_minutes` | 30 | wait after a success |
 | `raid_cooldown_failure_minutes` | 10 | wait after a failure |
