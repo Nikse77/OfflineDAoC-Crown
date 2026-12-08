@@ -245,4 +245,15 @@ public class UT_AutonomousBattlegroundDoors
     {
         Assert.That(BoldiamGateBlocks(ax, ay, bx, by, forSight: false), Is.True);
     }
+
+    // Owner 2026-12-08: Dun Lamfhota's closed upper door 9 sits 368 above the gatehouse floor. A frontier move ignores it;
+    // a real crossing (within 67 on every frontier keep) and every sight line keep their checks.
+    [TestCase(false, true, 368, false, TestName = "A frontier walk under the upper door 9 does not cross it")]
+    [TestCase(false, true, 67, true, TestName = "A frontier walk through a door on a ramp crosses it")]
+    [TestCase(true, true, 368, true, TestName = "A frontier sight line past the upper door still counts it")]
+    [TestCase(false, false, 368, true, TestName = "A battleground walk keeps the wide height match")]
+    public void DoorHeightToleranceByUse(bool forSight, bool frontier, int gap, bool counts)
+    {
+        Assert.That(gap <= AutonomousBattlegroundDoors.DoorHeightTolerance(forSight, frontier), Is.EqualTo(counts));
+    }
 }

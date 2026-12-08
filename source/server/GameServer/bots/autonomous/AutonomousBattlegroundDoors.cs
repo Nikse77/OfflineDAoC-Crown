@@ -165,6 +165,18 @@ public static class AutonomousBattlegroundDoors
     // whole opening so a closed gate cannot be bypassed at its edge.
     private const int FrontierDoorMatchRadius = 640;
     private const int AttackWallTopTolerance = 400;
+    private const int FrontierMoveDoorHeightTolerance = 200;
+
+    /// <summary>
+    /// Owner 2026-12-08: how far above or below a closed door a line may pass and still count as crossing it. The 400 units
+    /// are for sight: a defender on the battlements shoots over the gate. A walking route crosses a door at its own floor:
+    /// at Dun Lamfhota the closed upper door 9, 368 above the gatehouse passage, refused every path from the broken main
+    /// gate to the courtyard and no ram reached the inner doors. Over the 33 frontier keeps' installed navmeshes
+    /// (UT_KeepDoorHeightProbe) real crossings stay within 67 units and the upper-floor ones start at 365; a frontier move
+    /// uses 200. Sight, attacks and battlegrounds keep 400 (their door data has doors 230-384 above the mesh floor).
+    /// </summary>
+    public static int DoorHeightTolerance(bool forSight, bool frontier) =>
+        !forSight && frontier ? FrontierMoveDoorHeightTolerance : AttackWallTopTolerance;
     private const int DoorPathCheckRadius = 3_500;
 
     /// <summary>
@@ -410,7 +422,7 @@ public static class AutonomousBattlegroundDoors
             if (distance > radius) continue;
             // A defender on the battlements shoots over the gate, not through it.
             double z = from.Z + t * (to.Z - from.Z);
-            if (Math.Abs(z - door.Z) > AttackWallTopTolerance) continue;
+            if (Math.Abs(z - door.Z) > DoorHeightTolerance(forSight, matchRadius == FrontierDoorMatchRadius)) continue;
             return true;
         }
         return false;
