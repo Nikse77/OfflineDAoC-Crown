@@ -1121,6 +1121,15 @@ public sealed partial class AutonomousWorldBotController
                 SetRvrStatus(bot, "Leading the army around an enemy keep", keep.Name, $"{near} of {marching} marching with the leader");
                 return true;
             }
+            // Owner 2026-12-08: near the portal keep the relic carrier walks the ordinary path to its porter (RelicRaid.WalksToPorter).
+            var porter = RelicRaid.CarrierMarchesToPortal(bot) ? AutonomousFrontierTransport.NearestPorter(bot) : null;
+            if (porter != null && RelicRaid.WalksToPorter(bot.GetDistanceTo(porter)))
+            {
+                IssuePath(bot, new(porter.X, porter.Y, porter.Z));
+                LogMarchLeader(bot, keep, targetId, "walking to the porter", near, marching, army.Length);
+                SetRvrStatus(bot, "Leading the army to the porter", keep.Name, $"{near} of {marching} marching with the leader");
+                return true;
+            }
             FollowKeepTravel(bot, _rvrDestination);
             LogMarchLeader(bot, keep, targetId, pushing ? "walking (pushing on)" : "walking", near, marching, army.Length);
             SetRvrStatus(bot, "Leading the army", keep.Name, $"{near} of {marching} marching with the leader");

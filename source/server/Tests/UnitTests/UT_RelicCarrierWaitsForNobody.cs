@@ -17,5 +17,15 @@ namespace DOL.UnitTests
 
         [Test]
         public void NoCarrierNoMarch() => Assert.That(RelicRaid.CarrierLeadsMarch(null), Is.False);
+
+        // Owner 2026-12-08: near the portal keep the carrier walks straight to the porter (it stood 1,900 units from it).
+        [TestCase(1_900, true)]
+        [TestCase(3_000, true)]
+        [TestCase(3_001, false)]
+        public void TheCarrierWalksToThePorterWhenNear(double distance, bool walks) =>
+            Assert.That(RelicRaid.WalksToPorter(distance), Is.EqualTo(walks));
+
+        [Test]
+        public void NoCarrierNoPortalWalk() => Assert.That(RelicRaid.CarrierMarchesToPortal(null), Is.False);
     }
 }

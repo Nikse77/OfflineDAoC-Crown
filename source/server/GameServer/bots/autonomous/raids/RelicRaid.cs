@@ -71,6 +71,23 @@ namespace DOL.GS
                 return bot != null && _state != null && _state.Carrier == bot && CarrierMarchPhase(_state.Phase);
         }
 
+        /// <summary>
+        /// Owner 2026-12-08: "trova una soluzione". On the march to the portal keep the carrier, once this near its realm's porter,
+        /// leaves the keep's exterior road (it ended outside the walls, 1,800 units from the leg point, and the raid stood still)
+        /// and walks the ordinary path to the porter, as the frontier transport does.
+        /// </summary>
+        public const int PorterApproachRadius = 3_000;
+
+        /// <summary>True for the raid's relic carrier on the march to the portal keep.</summary>
+        public static bool CarrierMarchesToPortal(GameLiving bot)
+        {
+            lock (Sync)
+                return bot != null && _state != null && _state.Carrier == bot && _state.Phase == Phase.MarchToPortal;
+        }
+
+        /// <summary>The carrier walks straight to the porter within <see cref="PorterApproachRadius"/>. Pure.</summary>
+        public static bool WalksToPorter(double distanceToPorter) => distanceToPorter <= PorterApproachRadius;
+
         /// <summary>The phases where the carrier walks on without waiting for anyone. Pure.</summary>
         public static bool CarrierMarchPhase(Phase phase) => phase is Phase.MarchToPortal or Phase.MarchHome;
 
