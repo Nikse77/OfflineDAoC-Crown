@@ -11,66 +11,76 @@ using NUnit.Framework;
 namespace DOL.UnitTests;
 
 /// <summary>
-/// Owner 2026-12-08 (generic zone crossing): read-only probe of the installed navmesh and seams.json. For the border spots of the
-/// relic raid's march (Cruachan Gorge 211 / Breifine 212 at x 385024) and the Emain Macha 214 / Breifine 212 border at y 352256,
-/// which crossing AutonomousZoneItinerary.TryNextStep gives and whether its inside point is reachable from the bot's spot.
+/// Tool (read only): a bot stopped 64 units from a zone border and failed three routes (2026-11-08: region 200 x=385088 beside
+/// Breifine's west border, region 100 x=720832 beside Jamtland Mountains' east border). For each line of the file
+/// OFFLINE_DAOC_CROSSINGS ("region,x,y,z,goalX,goalY") prints the zone step the route takes, the path from the stop to the step's
+/// inside point, and the path from the step's outside point to the goal. Env: OFFLINE_DAOC_NAV_ROOT, OFFLINE_DAOC_PROOF_OUT.
 /// </summary>
-[Explicit("Read-only installed navmesh probe: zone crossings (2026-12-08)"), NonParallelizable]
+[Explicit("Read-only installed navmesh probe: zone border crossing of the stopped marchers"), NonParallelizable]
 public class UT_ZoneCrossingProbe
 {
     [Test]
-    public void CrossingsAtTodaysBorders()
+    public void TheCrossingsOfTheStoppedMarchers()
     {
         string root = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
-        Assert.That(root, Is.Not.Null.And.Not.Empty, "Set OFFLINE_DAOC_NAV_ROOT to an install's runtime/server folder");
+        string file = Environment.GetEnvironmentVariable("OFFLINE_DAOC_CROSSINGS");
+        string output = Environment.GetEnvironmentVariable("OFFLINE_DAOC_PROOF_OUT");
+        Assume.That(root != null && file != null && output != null);
         string previous = Environment.CurrentDirectory;
+        var lines = new List<string>();
         var loaded = new List<Zone>();
-        IntPtr detour = NativeLibrary.Load(Path.Combine(root, "lib", "Detour.dll"));
         try
         {
             NativeLibrary.SetDllImportResolver(typeof(LocalPathfindingMgr).Assembly,
-                (name, asm, search) => name == "lib/Detour" ? detour : IntPtr.Zero);
+                (name, asm, search) => name == "lib/Detour" ? NativeLibrary.Load(Path.Combine(root, "lib", "Detour.dll")) : IntPtr.Zero);
             Environment.CurrentDirectory = root;
             using var db = new SQLiteConnection($"Data Source={Path.GetFullPath("../data/opendaoc.sqlite3.db")};Read Only=True;Pooling=False;");
             db.Open();
             var nav = PathfindingProvider.LocalPathfindingMgr;
-            Region region = (Region)typeof(UT_AuditedDungeonInstalledMesh)
-                .GetMethod("BuildRegion", BindingFlags.NonPublic | BindingFlags.Static)
-                .Invoke(null, new object[] { db, 200, loaded });
-            TestContext.WriteLine($"seams.json covers region 200: {AutonomousZoneSeams.Covers(200)}");
-            var nodes = new WrappedPathfindingNode[4096];
-            void Probe(string label, Vector3 from, Vector3 to)
+            var regions = new Dictionary<int, Region>();
+            foreach (string row in File.ReadAllLines(file))
             {
-                Zone a = region.GetZone((int)from.X, (int)from.Y), b = region.GetZone((int)to.X, (int)to.Y);
-                Vector3 start = nav.GetClosestPoint(a, from, 256, 256, 2048, nav.DefaultFilters) ?? from;
-                Vector3 goal = nav.GetClosestPoint(b, to, 256, 256, 2048, nav.DefaultFilters) ?? to;
-                var watch = System.Diagnostics.Stopwatch.StartNew();
-                bool found = AutonomousZoneItinerary.TryNextStep(region, a, b, start, goal, nav, out var step);
-                watch.Stop();
-                string reach = "-";
-                if (found)
-                {
-                    var path = nav.GetPathStraight(a, start, step.Inside, nav.DefaultFilters, nodes);
-                    int n = Math.Min(path.NodeCount, nodes.Length);
-                    float gap = n > 0 ? Vector3.Distance(nodes[n - 1].Position, step.Inside) : -1;
-                    reach = $"{path.Status} nodes={n} gapToInside={gap:0}";
-                }
-                TestContext.WriteLine($"{label}: zones {a.ID}->{b.ID} found={found} ms={watch.ElapsedMilliseconds} " +
-                    (found ? $"inside={step.Inside.X:0},{step.Inside.Y:0},{step.Inside.Z:0} outside={step.Outside.X:0},{step.Outside.Y:0},{step.Outside.Z:0} " +
-                             $"fromStart={Vector3.Distance(start, step.Inside):0} stepLength={Vector3.Distance(step.Inside, step.Outside):0} walk={reach}" : ""));
+                string[] p = row.Split(',');
+                if (p.Length < 6) continue;
+                int regionId = int.Parse(p[0]);
+                if (!regions.TryGetValue(regionId, out Region region))
+                    regions[regionId] = region = (Region)typeof(UT_AuditedDungeonInstalledMesh)
+                        .GetMethod("BuildRegion", BindingFlags.NonPublic | BindingFlags.Static).Invoke(null, new object[] { db, regionId, loaded });
+                Vector3 from = new(float.Parse(p[1]), float.Parse(p[2]), float.Parse(p[3]));
+                Zone fromZone = region.GetZone((int)from.X, (int)from.Y);
+                float gx = float.Parse(p[4]), gy = float.Parse(p[5]);
+                Zone goalZone = region.GetZone((int)gx, (int)gy);
+                Vector3? goalFloor = goalZone == null ? null : nav.GetClosestPoint(goalZone, new Vector3(gx, gy, 6000), 256, 256, 16000, nav.DefaultFilters);
+                lines.Add($"== region {regionId}: stop {from:0} (zone {fromZone?.ID}) -> goal {gx:0},{gy:0} (zone {goalZone?.ID}, floor {goalFloor:0})");
+                if (fromZone == null || goalZone == null || !goalFloor.HasValue) { lines.Add("   zone or goal floor missing"); continue; }
+                Vector3 goal = goalFloor.Value;
+                if (fromZone == goalZone) { lines.Add("   same zone"); continue; }
+                bool step = AutonomousZoneItinerary.TryNextStep(region, fromZone, goalZone, from, goal, nav,
+                    out AutonomousZoneBoundaryRouting.Step next, zone => true);
+                lines.Add($"   zone step ok={step} inside={next.Inside:0} outside={next.Outside:0}");
+                if (!step) continue;
+                lines.Add("   stop -> inside: " + Describe(nav, fromZone, from, next.Inside));
+                Zone nextZone = region.GetZone((int)next.Outside.X, (int)next.Outside.Y);
+                lines.Add($"   outside zone {nextZone?.ID}; outside -> goal: " + (nextZone == goalZone ? Describe(nav, nextZone, next.Outside, goal) : "another zone in between"));
+                if (nextZone == goalZone)
+                    lines.Add($"   the itinerary's own proof (up to 16 partial legs): complete={AutonomousZoneItinerary.HasDirectCorridor(nav, nextZone, next.Outside, goal)}, " +
+                              $"walk length {AutonomousZoneItinerary.CorridorLength(nav, nextZone, next.Outside, goal):0}");
             }
-            // 16:14 group leaders on the 211 side, their slots on the 212 side
-            Probe("Ranoorred 211->212", new(384960, 365037, 3500), new(387461, 364999, 3500));
-            Probe("Bereralfrey 211->212", new(384852, 365130, 3500), new(387354, 365007, 3500));
-            Probe("Wiloenbert back 212->211", new(387177, 364962, 3500), new(382574, 369754, 3500));
-            // Emain Macha / Breifine border by the slope of 430.8k
-            Probe("Emain 214->Breifine 212", new(430390, 352147, 3277), new(430300, 353200, 3300));
-            Probe("Breifine 212->Emain 214", new(430300, 353200, 3300), new(430816, 351536, 2931));
         }
         finally
         {
             foreach (var z in loaded) LocalPathfindingMgr.UnloadNavMesh(z);
             Environment.CurrentDirectory = previous;
         }
+        File.WriteAllLines(output, lines);
+        foreach (string l in lines) TestContext.Progress.WriteLine(l);
+    }
+
+    private static string Describe(IPathfindingMgr nav, Zone zone, Vector3 from, Vector3 to)
+    {
+        Span<WrappedPathfindingNode> nodes = stackalloc WrappedPathfindingNode[512];
+        PathfindingResult r = nav.GetPathStraight(zone, from, to, nav.DefaultFilters, nodes);
+        Vector3 last = r.NodeCount > 0 ? nodes[Math.Min(r.NodeCount, nodes.Length) - 1].Position : from;
+        return $"{r.Status}, {r.NodeCount} nodes, ends {Vector3.Distance(last, to):0} from the target (straight {Vector3.Distance(from, to):0})";
     }
 }
