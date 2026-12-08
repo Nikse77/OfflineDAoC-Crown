@@ -321,8 +321,8 @@ internal sealed class WebActions
             return (target, ActionOutcome.Refused("server-not-running", "The server must be running."));
         if (target.IsCatalogOnly || target.Kind == "Relic" || string.IsNullOrEmpty(target.Id))
             return (target, ActionOutcome.Refused("not-controllable", "This event cannot be controlled."));
-        if (action == "stop" && !(target.IsActiveEvent && target.Kind is "Dragon" or "Epic dungeon" or "Neutral raid"))
-            return (target, ActionOutcome.Refused("not-active", "Only a running expedition can be stopped."));
+        if (action == "stop" && !RelicRaidStatus.CanStop(target.Kind, target.State, target.IsActiveEvent))
+            return (target, ActionOutcome.Refused("not-active", "Only a running expedition or relic raid can be stopped."));
         return (target, null);
     }
 

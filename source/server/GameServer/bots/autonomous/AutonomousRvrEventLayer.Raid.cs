@@ -230,7 +230,8 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>What the raid core reads of its event: the siege battle and the march order, and the groups still in it.</summary>
-    public sealed record RaidEventInfo(string TargetId, bool BattleStarted, long BattleStartedTick, long MarchTick, string[] Forces);
+    public sealed record RaidEventInfo(string TargetId, bool BattleStarted, long BattleStartedTick, long MarchTick, string[] Forces,
+        bool Marching = false, long MusterDeadlineTick = 0);
 
     public static RaidEventInfo GetRaidEventInfo(string raidId)
     {
@@ -238,7 +239,7 @@ public static partial class AutonomousRvrEventLayer
         {
             ActiveEvent active = RaidEvent(raidId);
             return active == null ? null : new RaidEventInfo(active.TargetId, active.BattleStarted, active.BattleStartedTick,
-                active.RaidMarchTick, active.Attackers.Keys.ToArray());
+                active.RaidMarchTick, active.Attackers.Keys.ToArray(), active.Marching, active.MusterDeadlineTick);
         }
     }
 

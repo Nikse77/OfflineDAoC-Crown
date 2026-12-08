@@ -233,6 +233,64 @@ namespace DOL.GS
                 return _state != null && keep != null && _state.Keep == keep ? $"Relic raid - {_state.Phase}" : null;
         }
 
+        /// <summary>
+        /// Owner 2026-12-08: the dashboard's STOP on the relic keep under a raid. The raid ends as failed through the usual end (its
+        /// groups are released on the next pulse), with no wait before the next raid. Called from the coordinator's serial pulse.
+        /// </summary>
+        public static bool Stop(AbstractGameKeep keep, out string reason)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            if (state == null || keep == null || state.Keep != keep)
+            {
+                reason = "No relic raid is running on this keep.";
+                return false;
+            }
+            RaidLifecycle.MarkStopped(state.RaidId);
+            Finish(state, false, "Relic raid stopped from the dashboard", GameLoop.GameLoopTime);
+            reason = $"The relic raid on {keep.Name} was stopped: its groups are released, and a new raid may start at once.";
+            return true;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-08: the raid's own phase and time left for the dashboard's row of the relic keep; a negative time means the
+        /// phase has no deadline. Null when no raid runs on the keep.
+        /// </summary>
+        public static (string Phase, long RemainingMilliseconds)? DashboardPhase(AbstractGameKeep keep, long now)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            if (state == null || keep == null || state.Keep != keep)
+                return null;
+            var info = AutonomousRvrEventLayer.GetRaidEventInfo(state.RaidId);
+            return PhaseView(state.Phase, info?.Marching == true, info?.MusterDeadlineTick ?? 0, info?.MarchTick ?? 0,
+                info?.BattleStarted == true, info?.BattleStartedTick ?? 0, state.PhaseDeadline, now,
+                Math.Max(1, RaidProperties.RAID_MARCH_MINUTES) * 60_000L, Math.Max(1, RaidProperties.RELIC_RAID_SIEGE_MINUTES) * 60_000L);
+        }
+
+        /// <summary>
+        /// The phase text and time left of a raid phase, from the deadlines the raid really uses (the muster deadline with its
+        /// extensions, the march limit, the siege time, the regroup and home muster deadlines). -1: no deadline. Pure.
+        /// </summary>
+        public static (string Phase, long RemainingMilliseconds) PhaseView(Phase phase, bool marching, long musterDeadline, long marchTick,
+            bool battleStarted, long battleStartedTick, long phaseDeadline, long now, long marchMilliseconds, long siegeMilliseconds)
+        {
+            static long Left(long deadline, long now) => Math.Max(0, deadline - now);
+            return phase switch
+            {
+                Phase.Siege when battleStarted => ("Battle", Left(battleStartedTick + siegeMilliseconds, now)),
+                Phase.Siege when marching => ("Marching", marchTick > 0 ? Left(marchTick + marchMilliseconds, now) : -1),
+                Phase.Siege => ("Muster", musterDeadline > 0 ? Left(musterDeadline, now) : -1),
+                Phase.Regroup => ("Regroup", phaseDeadline == long.MaxValue ? -1 : Left(phaseDeadline, now)),
+                Phase.MusterHome => ("Home muster", phaseDeadline == long.MaxValue ? -1 : Left(phaseDeadline, now)),
+                Phase.MarchToPortal => ("March to portal", -1),
+                Phase.MarchHome => ("March home", -1),
+                _ => (phase.ToString(), -1),
+            };
+        }
+
         /// <summary>The raid core forgets the raid once its end ran (groups released, slot waiting).</summary>
         public static void Forget(string raidId)
         {

@@ -211,12 +211,14 @@ public static class AutonomousRvrDashboard
                         keep.CurrentRegion.Time - keep.LastAttackedByEnemyTick < 120_000) ||
                         keep.Guards.Values.Any(guard => guard.IsAlive && guard.LastAttackedByEnemyTick > 0 && guard.InCombat);
                     string forces = FormatForces(battle);
+                    // Owner 2026-12-08: a relic keep under a raid shows the raid's own phase and deadline, not the siege event's clock.
+                    var raidPhase = RelicRaid.DashboardPhase(keep, GameLoop.GameLoopTime);
                     return new Objective(keep.IsRelic ? "Relic keep" : "Keep", keep.Name, GlobalConstants.RealmToName(keep.Realm),
                         RelicRaid.StateOfKeep(keep) ?? battle?.Kind ?? (attacked ? "Under attack — no organized siege" : "Secure"), keep.CurrentRegion.Description,
                         "", forces, $"rvr-keep-{keep.KeepID}",
                         AutonomousRvrEventLayer.CooldownRemaining($"rvr-keep-{keep.KeepID}", GameLoop.GameLoopTime),
-                        battle?.RemainingMilliseconds ?? 0,
-                        battle == null ? "" : battle.BattleStarted ? "Battle" : battle.Marching ? "Marching" : "Muster",
+                        raidPhase?.RemainingMilliseconds ?? battle?.RemainingMilliseconds ?? 0,
+                        raidPhase?.Phase ?? (battle == null ? "" : battle.BattleStarted ? "Battle" : battle.Marching ? "Marching" : "Muster"),
                         // Owner 2026-11-20: the realm that attacks, for the OWNER column of an active event.
                         battle == null ? "" : GlobalConstants.RealmToName(battle.Attacker));
                 });

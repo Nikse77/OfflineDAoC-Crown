@@ -113,7 +113,18 @@ namespace DOL.GS
                     Complete(request, reset, reset ? "Event cooldown cleared. No monsters were respawned." : "An active event cannot have its cooldown reset.");
                     return;
                 }
-                if (request.Action == "stop") { Complete(request, false, "Stop event is for dragon and epic dungeon expeditions; keep sieges end on their own."); return; }
+                if (request.Action == "stop")
+                {
+                    // Owner 2026-12-08: a running relic raid can be stopped from the dashboard (confirmed); keep sieges end on their own.
+                    if (keep.IsRelic && request.Confirmed && RelicRaid.StateOfKeep(keep) != null)
+                    {
+                        bool stopped = RelicRaid.Stop(keep, out string stopReason);
+                        Complete(request, stopped, stopReason);
+                        return;
+                    }
+                    Complete(request, false, "Stop event is for expeditions and running relic raids; keep sieges end on their own.");
+                    return;
+                }
                 if (request.Action != "start") { Complete(request, false, "Unknown action or missing confirmation."); return; }
                 // Owner 2026-12-07 (C8): a relic keep is no longer forced as a siege; the dashboard starts a relic raid on it, as a test.
                 if (keep.IsRelic)

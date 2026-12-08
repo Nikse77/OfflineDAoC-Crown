@@ -9,6 +9,14 @@ namespace DOL.GS
     public static class RaidLifecycle
     {
         private static readonly ConcurrentQueue<(string RaidId, bool Success, string Reason)> Pending = new();
+        // Owner 2026-12-08: raids stopped from the dashboard end with no wait before the next raid (as the expeditions' STOP).
+        private static readonly ConcurrentDictionary<string, byte> Stopped = new();
+
+        public static void MarkStopped(string raidId)
+        {
+            if (!string.IsNullOrEmpty(raidId))
+                Stopped[raidId] = 0;
+        }
 
         public static void QueueEnd(string raidId, bool success, string reason)
         {
@@ -28,11 +36,15 @@ namespace DOL.GS
             Group[] groups = RaidRoster.GroupsOf(raidId);
             foreach (Group group in groups)
                 AutonomousBotGroupCoordinator.ReleaseRaidGroup(group, reason);
-            RaidSlot.End(success);
+            bool stopped = Stopped.TryRemove(raidId, out _);
+            if (stopped)
+                RaidSlot.Abort();
+            else
+                RaidSlot.End(success);
             RelicRaid.Forget(raidId);
             var log = DOL.Logging.LoggerManager.Create(typeof(RaidLifecycle));
             if (log.IsInfoEnabled)
-                log.Info($"RAID_ENDED raid={raidId} success={success} groupsReleased={groups.Length} reason=\"{reason}\"");
+                log.Info($"RAID_ENDED raid={raidId} success={success} stopped={stopped} groupsReleased={groups.Length} reason=\"{reason}\"");
         }
     }
 }

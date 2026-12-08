@@ -994,12 +994,16 @@ public static partial class AutonomousRvrEventLayer
         bool BattleStarted = false, int PresentAttackers = 0,
         bool Marching = false, int MusteredAttackers = 0, int MarchedAttackers = 0);
 
+    /// <summary>Whether the dashboard's snapshot lists an event: before its clock runs out, or always while it is a raid's. Pure.</summary>
+    public static bool SnapshotKeeps(long expiresTick, bool raid, long nowTick) => raid || expiresTick > nowTick;
+
     public static BattleNotice[] Snapshot()
     {
         lock (Sync)
         {
             Expire(GameLoop.GameLoopTime);
-            return Events.Values.Where(entry => entry.ExpiresTick > GameLoop.GameLoopTime)
+            // Owner 2026-12-08: a raid's event never expires on a leg (Expire skips it), so the dashboard keeps it past its clock.
+            return Events.Values.Where(entry => SnapshotKeeps(entry.ExpiresTick, entry.RaidId != null, GameLoop.GameLoopTime))
                 .Select(entry => new BattleNotice(entry.TargetId, entry.DefenseReaction ? "SIEGE — immediate defense response" : entry.BattleStarted ? "SIEGE — ongoing" : entry.RelicKeep ? "Relic siege rally" : "Keep siege rally",
                     entry.AttackerRealm, entry.DefenderRealm, entry.Attackers.Values.Sum(), entry.Defenders.Values.Sum(),
                     entry.ThirdRealm.Values.Sum(), Capacity(entry),

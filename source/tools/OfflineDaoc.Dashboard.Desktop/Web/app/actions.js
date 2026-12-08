@@ -241,8 +241,9 @@ wrapTab('events', async content => {
   const button = (label, action, cls) => el('button', { type: 'button', class: cls, disabled: !target, onclick: async () => {
     const needed = confirmFor(action, target.kind);
     const text = action === 'start' && needed === 'RELIC-RAID'
-      ? `Start a relic raid (test) on ${target.name}? It reserves the whole relic raid army out of level 50 groups and cannot be stopped from here.`
+      ? `Start a relic raid (test) on ${target.name}? It reserves the whole relic raid army out of level 50 groups; STOP EVENT ends it.`
       : action === 'start' && needed ? 'Force this expedition? It needs 300 available level 50 bots and reassigns their ordinary tasks.'
+      : action === 'stop' && target.kind === 'Relic keep' ? `Stop the relic raid on ${target.name} now? It ends as failed, its groups are released and a new raid can start at once. A relic already taken stays with its carrier.`
       : action === 'stop' ? `Stop the ${target.name} expedition now? The bots stop and return to their own goals.`
       : action === 'reset-cooldown' ? 'Reset this event\'s cooldown? Monsters might not have respawned yet.' : `Start ${target.name}?`;
     if (!await ask(label, text, needed || null)) return;

@@ -178,9 +178,9 @@ public partial class MainWindow
                        selected.Objective.Kind != "Relic" && !string.IsNullOrEmpty(selected.Id);
         EventStartButton.IsEnabled = enabled;
         EventResetButton.IsEnabled = enabled;
-        // Stop event: dragon and epic dungeon expeditions that are running (forced or automatic).
-        EventStopButton.IsEnabled = enabled && selected!.Objective.IsActiveEvent &&
-                                    selected.Objective.Kind is "Dragon" or "Epic dungeon" or "Neutral raid";
+        // Stop event: running expeditions (forced or automatic) and, owner 2026-12-08, a running relic raid.
+        EventStopButton.IsEnabled = enabled &&
+                                    RelicRaidStatus.CanStop(selected!.Objective.Kind, selected.Objective.State, selected.Objective.IsActiveEvent);
     }
 
     private async Task SendEventCommandAsync(string action)
@@ -197,10 +197,12 @@ public partial class MainWindow
         if (action == "start" && target.Kind == "Relic keep" && MessageBox.Show(this,
                 $"Start a relic raid (test) on {target.Name}? The acting realm's High King call is skipped: {target.Name}'s own relic becomes the target.\n\n" +
                 "The raid reserves its whole army (the relic raid attackers of the Options tab) out of whole level-50 groups, the King's first; their tasks are dropped. " +
-                "Only one raid runs on the server at a time. It cannot be stopped from here: it ends when the relic is mounted at home or lost, or when a deadline passes.",
+                "Only one raid runs on the server at a time. It ends when the relic is mounted at home or lost, when a deadline passes, or with STOP EVENT.",
                 "Start a relic raid (test)", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (action == "stop" && MessageBox.Show(this,
-                $"Stop the {target.Name} expedition now? The bots stop and return to their own goals. No cooldown is set, so it can be started again.",
+                target.Kind == "Relic keep"
+                    ? $"Stop the relic raid on {target.Name} now? It ends as failed and its groups are released to their own goals. No wait is set, so a new raid can start at once. A relic already taken stays with its carrier."
+                    : $"Stop the {target.Name} expedition now? The bots stop and return to their own goals. No cooldown is set, so it can be started again.",
                 "Stop event", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (action == "reset-cooldown" && MessageBox.Show(this,
                 "Reset this event's cooldown? Monsters might not have respawned yet. This does not respawn monsters or reset an active battle.",

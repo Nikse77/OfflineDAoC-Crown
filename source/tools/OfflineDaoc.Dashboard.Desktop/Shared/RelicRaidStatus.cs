@@ -11,4 +11,11 @@ internal static class RelicRaidStatus
 
     public static bool IsRelicRaid(string? state) =>
         state != null && state.StartsWith(Prefix, System.StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Owner 2026-12-08: STOP EVENT is for a running expedition (dragon, epic dungeon, neutral raid) and for a relic keep under a
+    /// running relic raid; keep sieges end on their own. Pure; the desktop and the web dashboard use the same rule.
+    /// </summary>
+    public static bool CanStop(string? kind, string? state, bool isActiveEvent) =>
+        isActiveEvent && (kind is "Dragon" or "Epic dungeon" or "Neutral raid" || kind == "Relic keep" && IsRelicRaid(state));
 }

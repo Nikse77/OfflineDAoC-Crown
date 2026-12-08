@@ -15,5 +15,16 @@ namespace DOL.UnitTests
         [TestCase(null, false)]
         public void ARelicRaidStateIsRecognised(string? state, bool expected) =>
             Assert.That(RelicRaidStatus.IsRelicRaid(state), Is.EqualTo(expected));
+
+        // Owner 2026-12-08: STOP EVENT for running expeditions and a relic keep under a running relic raid only.
+        [TestCase("Dragon", "Muster", true, true)]
+        [TestCase("Neutral raid", "Running", true, true)]
+        [TestCase("Relic keep", "Relic raid - Regroup", true, true)]
+        [TestCase("Relic keep", "SIEGE — ongoing", true, false)]
+        [TestCase("Keep", "SIEGE — ongoing", true, false)]
+        [TestCase("Relic keep", "Relic raid - Siege", false, false)]
+        [TestCase("Dragon", "Ready", false, false)]
+        public void OnlyRunningExpeditionsAndRelicRaidsCanBeStopped(string kind, string state, bool active, bool expected) =>
+            Assert.That(RelicRaidStatus.CanStop(kind, state, active), Is.EqualTo(expected));
     }
 }

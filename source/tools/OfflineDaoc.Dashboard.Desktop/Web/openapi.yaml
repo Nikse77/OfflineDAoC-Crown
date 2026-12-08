@@ -451,7 +451,7 @@ paths:
   /events/{id}/stop:
     post:
       tags: [Admin]
-      summary: STOP EVENT
+      summary: STOP EVENT (a running expedition, or a relic keep under a running relic raid)
       security: [ { adminKey: [] } ]
       parameters: [ { $ref: "#/components/parameters/EventId" } ]
       requestBody:
