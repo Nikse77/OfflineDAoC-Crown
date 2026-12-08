@@ -15,7 +15,6 @@ namespace DOL.GS
         private int _siegeSlot;
         private long _siegeNextAttempt, _siegeNextPosition, _siegeLastHitLog, _siegeLastProgress, _siegeRepairUntil;
         private long _siegeLastJobProgress;
-        private long _siegeGroupWaitLog;
         private Vector3? _siegeApproachDestination;
         private float _siegeApproachBestDistance;
         private const long SiegeEnRouteLeaseMs = 30_000;
@@ -39,18 +38,6 @@ namespace DOL.GS
         /// _siegeKind keeps its last value after a release, so the job flag is part of the test.</summary>
         internal static bool ShouldStandDownSiege(bool doorMissing, bool jobActive, bool holdsJob, bool ownsEngine) =>
             doorMissing && (jobActive || holdsJob || ownsEngine);
-
-        /// <summary>
-        /// Owner 2026-12-08 ("portando i gruppi verso la porta automaticamente vengono attaccati dalle guardie"): the groups go
-        /// to the door first and the guards engage them there; only then do the operators set up the engines. At Dun Lamfhota
-        /// the first ram hit its gate 54 s after the siege opened, with no group in front of it. An operator takes a new engine
-        /// job only once its group leader stands within <see cref="GroupAtDoorDistance"/> of the door (the groups' gate
-        /// approach is 400-900 units out); a bot already on a job or at an engine keeps it. Pure.
-        /// </summary>
-        public static bool SiegeOperatorMayMount(bool jobActive, bool ownsEngine, bool hasLeader, float leaderToDoor) =>
-            jobActive || ownsEngine || !hasLeader || leaderToDoor <= GroupAtDoorDistance;
-
-        public const float GroupAtDoorDistance = 1_000f;
 
         /// <summary>Owner 2026-12-05: a keep with no door that shields the lord is not a siege objective.</summary>
         internal static bool KeepHasSiegeDoor(GameBot bot, AbstractGameKeep keep) =>
@@ -180,20 +167,6 @@ namespace DOL.GS
             if (now < _siegeNextAttempt) return false;
             if (_siegeMoveTo.HasValue && _siegeWeapon != null)
                 return ContinueSiegeMove(bot,now);
-            // Owner 2026-12-08: the group reaches the door (and the guards engage it) before its operator sets up an engine.
-            GameLiving groupLeader = bot.Group?.LivingLeader;
-            bool hasLeader = groupLeader != null && groupLeader != bot && groupLeader.IsAlive &&
-                groupLeader.CurrentRegionID == bot.CurrentRegionID;
-            float leaderToDoor = hasLeader ? (float)groupLeader.GetDistanceTo(door) : 0f;
-            if (!SiegeOperatorMayMount(_siegeJobActive, ownedEngine != null || AutonomousSiegeJobs.Holds(bot), hasLeader, leaderToDoor))
-            {
-                if (now >= _siegeGroupWaitLog)
-                {
-                    _siegeGroupWaitLog = now + 60_000;
-                    SiegeLog(bot, "waiting_for_group", null, $"door={door.DoorId} leader=\"{groupLeader.Name}\" leaderToDoor={(int)leaderToDoor}");
-                }
-                return false;
-            }
             var nearby = bot.GetNPCsInRadius(6000).ToArray();
             var engines = nearby.OfType<GameSiegeWeapon>().Where(w => w.IsAlive && w.ObjectState == GameObject.eObjectState.Active).ToArray();
             bool enemyEngines = engines.Any(w => BotSiegeRuntime.LegalEnemy(bot, w));

@@ -2901,6 +2901,21 @@ namespace DOL.GS
                 (AutonomousBotGroupCoordinator.IsAssembling(bot) || AutonomousBotGroupCoordinator.IsInitialMeetup(bot)))
                 return FollowDynamicGroupLeader(bot, _groupDirective);
 
+            // Owner 2026-12-08: "l'operatore deve andare a montare le armi d'assedio con tutto il gruppo al seguito". The leader
+            // (and the party in formation behind it) goes with its operator to the engine and stays by it; with no operator
+            // walking to or working an engine the party goes back to its place in front of the door.
+            if (dynamicWarband && _groupDirective.Leader == bot && _rvrSharedEvent &&
+                _rvrDestination.Id.StartsWith("rvr-keep-", StringComparison.Ordinal) &&
+                AutonomousSiegeJobs.EscortedOperator(bot) is { } engineOperator)
+            {
+                Vector3 engineSide = new(engineOperator.X, engineOperator.Y, engineOperator.Z);
+                if (Vector3.DistanceSquared(new(bot.X, bot.Y, bot.Z), engineSide) > 120 * 120)
+                    IssuePath(bot, engineSide, retargetWhileMoving: true);
+                else { bot.StopMovingOnPath(); bot.StopMoving(); }
+                SetRvrStatus(bot, "Escorting the siege engine", _rvrDestination.MonsterName,
+                    $"{engineOperator.Name} sets up and works the engine; the party stays by it");
+                return true;
+            }
             Vector3 destination = new(_rvrDestination.X, _rvrDestination.Y, _rvrDestination.Z);
             if (IsKeepOrKeepPatrolDestination(_rvrDestination))
             {

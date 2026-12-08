@@ -41,6 +41,28 @@ namespace DOL.GS
             bool nearKeep, bool allowAcquire) =>
             eligible && assault && !tooFew && (holdsJob || allowAcquire && nearKeep);
 
+        /// <summary>
+        /// Owner 2026-12-08: "un gruppo può avere più arieti oppure 1 sola arma di altro tipo". The group goes with its operator
+        /// to the engine (EscortedOperator), so a group mans rams (both at the same door) or a single other engine, never a mix.
+        /// <paramref name="groupKinds"/> are the engines the bot's party mates already hold. Pure.
+        /// </summary>
+        public static bool GroupMayTake(IReadOnlyCollection<BotSiegeKind> groupKinds, BotSiegeKind kind) =>
+            groupKinds.Count == 0 || kind == BotSiegeKind.Ram && groupKinds.All(held => held == BotSiegeKind.Ram);
+
+        /// <summary>
+        /// Owner 2026-12-08: "l'operatore deve andare a montare le armi d'assedio con tutto il gruppo al seguito". The party
+        /// mate of this leader that is walking to its engine spot or working its engine, the nearest first; null when none.
+        /// </summary>
+        public static GameBot EscortedOperator(GameBot leader)
+        {
+            if (leader?.Group == null) return null;
+            return leader.Group.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(member => member != leader && member.IsAlive && member.CurrentRegionID == leader.CurrentRegionID &&
+                                 IsSiegeOperator(member))
+                .OrderBy(member => leader.GetDistanceTo(member))
+                .FirstOrDefault();
+        }
+
         public static bool Holds(GameBot bot) =>
             bot != null && bot.TempProperties.GetProperty<long>("SiegeJobUntil") > GameLoop.GameLoopTime;
 
@@ -97,12 +119,16 @@ namespace DOL.GS
                     bot.TempProperties.SetProperty("SiegeJobUntil", now + 120_000);
                     kind = existing.Value.Kind; slot = existing.Key.Slot; return true;
                 }
+                BotSiegeKind[] groupKinds = bot.Group == null ? [] : Jobs
+                    .Where(p => p.Value.Bot.TryGetTarget(out GameBot mate) && mate != bot && mate.Group == bot.Group)
+                    .Select(p => p.Value.Kind).ToArray();
                 foreach (int index in SlotOrder(Math.Min(Slots(present), 6), carried))
                 {
                     var key = (region, keep, bot.Realm, index);
                     if (Jobs.ContainsKey(key)) continue;
                     kind = SlotKind(index);
                     if (kind == BotSiegeKind.Ballista && !enemyEngines) continue;
+                    if (!GroupMayTake(groupKinds, kind)) continue;
                     Jobs[key] = new(new(bot), now + 120_000, kind);
                     bot.TempProperties.SetProperty("SiegeJobUntil", now + 120_000);
                     slot = index; return true;
