@@ -194,7 +194,8 @@ internal sealed record RvrObjective(string Kind, string Name, string Owner, stri
          State.StartsWith("ESCORT", StringComparison.OrdinalIgnoreCase) ||
          State.Equals("PATROL", StringComparison.OrdinalIgnoreCase) ||
          State.StartsWith("DROPPED", StringComparison.OrdinalIgnoreCase) ||
-         State.StartsWith("Under attack", StringComparison.OrdinalIgnoreCase));
+         State.StartsWith("Under attack", StringComparison.OrdinalIgnoreCase) ||
+         RelicRaidStatus.IsRelicRaid(State));
 
     public string Marker => Kind == "Dragon" ? "◆ DRAGON" : Kind == "Epic dungeon" ? "◆ DUNGEON" : Kind == "Neutral raid" ? "◆ NEUTRAL RAID"
         : Kind == "Relic" ? "◆ RELIC" : Kind == "Relic keep" ? "▣ RELIC KEEP" : "▣ KEEP";

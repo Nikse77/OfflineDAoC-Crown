@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Dashboard: a relic keep under a relic raid stays in the active events list in every phase of the raid, and its type column reads Battle. Its state "Relic raid - <phase>" was unknown to the active filter, so the raid vanished as soon as its army marched. RvR impact: none (display only).
+
 - Relic raid: the march leader keeps the column together on the road. It does not walk on while fewer than 60% of the column is around it, and it holds for (and goes back to help) a fight of its column anywhere in the region, not only within 8,000 units. In the first relic raid the leader ran 28,000 units in a minute while the other groups were still buffing at the muster, and seven of ten groups then fought Midgard 90,000 units behind. Stuck fights still end through the army push (six minutes), and the raid's march deadline ends a march that never closes up. RvR impact: only the marches of a relic raid; ordinary siege marches are unchanged.
 
 - Relic raid: the army stays with its march leader until the siege battle starts. Inside the keep's arrival radius the raiders keep their column places around the leader instead of taking siege-camp posts, and their siege operators no longer set up rams or engines before the battle (two raiders died to the gate guards while the leader waited for the column 16,000 units away). The battle still starts when 60% of the column has closed up or after the leader's 12-minute wait. RvR impact: only the siege of a relic raid; ordinary sieges keep their camp posts and early siege jobs.

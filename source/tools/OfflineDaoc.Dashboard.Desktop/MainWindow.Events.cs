@@ -40,7 +40,8 @@ internal sealed class EventView : INotifyPropertyChanged
         Objective.State.Contains("rally", StringComparison.OrdinalIgnoreCase) ? "Rally"
         : Objective.State.StartsWith("SIEGE", StringComparison.OrdinalIgnoreCase) ||
           Objective.State.StartsWith("DROPPED", StringComparison.OrdinalIgnoreCase) ||
-          Objective.State.StartsWith("RAID", StringComparison.OrdinalIgnoreCase) ? "Battle"
+          Objective.State.StartsWith("RAID", StringComparison.OrdinalIgnoreCase) ||
+          RelicRaidStatus.IsRelicRaid(Objective.State) ? "Battle"
         : Objective.State.StartsWith("ESCORT", StringComparison.OrdinalIgnoreCase) ||
           Objective.State.StartsWith("INTERCEPT", StringComparison.OrdinalIgnoreCase) ? "Carrier" : "";
 
