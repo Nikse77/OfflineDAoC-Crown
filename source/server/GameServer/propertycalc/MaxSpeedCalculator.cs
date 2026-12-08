@@ -64,13 +64,8 @@ namespace DOL.GS.PropertyCalc
                         speedIncrease = 0;
                 }
 
-                if (GameRelic.IsPlayerCarryingRelic(player))
-                {
-                    if (speedIncrease > 1.0)
-                        speedIncrease = 1.0;
-
-                    horseSpeed = 1.0;
-                }
+                // Owner 2026-12-08: carrying a relic no longer caps the speed (no speed buffs, no horse); the carrier moves like
+                // everyone else. The relic raid's carrier walked at 195 while its army ran at 488.
 
                 if (player.IsSprinting)
                     speedIncrease *= SPRINT;
@@ -130,8 +125,6 @@ namespace DOL.GS.PropertyCalc
             if (AppliesStealthSpeed(living))
                 speedIncrease *= StealthSpeedMultiplier(living);
 
-            if (living is GameBot && GameRelic.IsPlayerCarryingRelic(living))
-                speedIncrease = Math.Min(speedIncrease, 1.0);
             return (int) Math.Round(maxSpeedBase * speedIncrease);
         }
 
