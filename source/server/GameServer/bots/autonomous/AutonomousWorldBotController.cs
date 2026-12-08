@@ -3152,9 +3152,9 @@ namespace DOL.GS
         private GameRelic FindInteractableRelic(GameBot bot) =>
             RelicMgr.GetRelics()
                 .Where(relic => relic.ObjectState is GameObject.eObjectState.Active && relic.CurrentRegionID == bot.CurrentRegionID)
-                // Owner 2026-12-07 (M4): during a relic raid only the bot the raid chose takes its relic, from a little farther.
+                // Owner 2026-12-08: during a relic raid any bot of the raid takes its relic, the first to reach it.
                 .Where(relic => RelicRaid.MayPickUp(bot, relic))
-                .Where(relic => Distance(bot.X, bot.Y, relic.X, relic.Y) <= (RelicRaid.IsDesignated(bot, relic) ? RelicRaid.CarrierReach : 600))
+                .Where(relic => Distance(bot.X, bot.Y, relic.X, relic.Y) <= 600)
                 .Where(relic => !relic.IsMounted || relic.Realm != bot.Realm && RelicMgr.CanPickupRelicFromShrine(bot, relic))
                 // A nearby shrine is not reachable through an intact gate.
                 // Once breached this is checked again on the next AI turn.

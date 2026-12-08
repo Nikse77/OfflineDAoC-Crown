@@ -46,11 +46,7 @@ namespace DOL.GS
             public bool PickedUp;
             public GameLiving Carrier;
             public bool RecoveringRelic;
-            public GameBot Designated;
         }
-
-        /// <summary>The chosen carrier takes the relic from this far (others from the usual 600), and is chosen among the raid's bots this near it.</summary>
-        public const int CarrierReach = 1_500;
 
         /// <summary>Owner 2026-12-08: at the regroup after the pickup a group counts as present within this of the carrier.</summary>
         public const float RegroupRadius = 4_000f;
@@ -61,17 +57,6 @@ namespace DOL.GS
 
         /// <summary>A carrier needs this many free backpack slots (owner M4).</summary>
         public const int CarrierFreeSlots = 2;
-
-        /// <summary>A bot the raid could choose to carry its relic.</summary>
-        public sealed record CarrierCandidate(object Key, bool Alive, float Distance, int FreeSlots, bool KingGroup);
-
-        /// <summary>
-        /// Owner 2026-12-07 (M4): the carrier is a living raid bot within reach of the relic with two free backpack slots,
-        /// outside the King's group when there is one, the nearest first. Pure.
-        /// </summary>
-        public static CarrierCandidate PickCarrier(System.Collections.Generic.IEnumerable<CarrierCandidate> candidates) =>
-            (candidates ?? []).Where(c => c != null && c.Alive && c.Distance <= CarrierReach && c.FreeSlots >= CarrierFreeSlots)
-                .OrderBy(c => c.KingGroup).ThenBy(c => c.Distance).FirstOrDefault();
 
         /// <summary>
         /// Owner 2026-12-08: "l'esercito deve andare al portal keep senza aspettare nessuno. Stessa cosa anche dal regroup a casa fino
@@ -86,47 +71,34 @@ namespace DOL.GS
         /// <summary>The phases where the carrier walks on without waiting for anyone. Pure.</summary>
         public static bool CarrierMarchPhase(Phase phase) => phase is Phase.MarchToPortal or Phase.MarchHome;
 
-        /// <summary>Whether this bot may take this relic: during a relic raid only the chosen bot of the raiding realm takes its relic.</summary>
+        /// <summary>
+        /// Owner 2026-12-08: "la scelta del portatore: il primo che arriva la raccoglie". During a relic raid any bot of the raid takes
+        /// its relic, the first to reach it, if it has <see cref="CarrierFreeSlots"/> free backpack slots (owner M4); other bots of the
+        /// raiding realm leave it to the raid. Everyone else follows the native rules.
+        /// </summary>
         public static bool MayPickUp(GameBot bot, GameRelic relic)
         {
+            State state;
             lock (Sync)
-                return _state == null || relic != _state.Relic || bot?.Realm != _state.Realm || bot == _state.Designated;
+                state = _state;
+            if (state == null || relic != state.Relic || bot?.Realm != state.Realm)
+                return true;
+            return MayTake(RaidRoster.RaidOf(bot.Group) == state.RaidId,
+                bot.Inventory?.CountSlots(false, eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) ?? 0);
         }
 
-        public static bool IsDesignated(GameBot bot, GameRelic relic)
-        {
-            lock (Sync)
-                return _state != null && relic == _state.Relic && bot != null && bot == _state.Designated;
-        }
+        /// <summary>A bot of the raiding realm takes the raid's relic when it is in the raid and has room for it. Pure.</summary>
+        public static bool MayTake(bool inRaid, int freeSlots) => inRaid && freeSlots >= CarrierFreeSlots;
 
-        /// <summary>The raid's relic when this bot is chosen to take it up and nobody carries it; else null.</summary>
-        public static GameRelic DesignatedRelic(GameBot bot)
+        /// <summary>The raid's relic lying on the ground, for a bot of the raid that may take it; else null.</summary>
+        public static GameRelic FallenRelic(GameBot bot)
         {
+            GameRelic relic;
             lock (Sync)
-                return _state != null && bot != null && bot == _state.Designated && _state.Relic.CurrentCarrier == null &&
-                       _state.Relic.ObjectState == GameObject.eObjectState.Active ? _state.Relic : null;
-        }
-
-        /// <summary>Chooses (or keeps) the bot that takes the relic up while nobody carries it. Called by the pulse.</summary>
-        private static void Designate(State state)
-        {
-            GameRelic relic = state.Relic;
-            GameBot current = state.Designated;
-            if (current != null && current.IsAlive && current.ObjectState == GameObject.eObjectState.Active &&
-                current.CurrentRegionID == relic.CurrentRegionID && current.IsWithinRadius(relic, CarrierReach))
-                return;
-            GameBot king = RealmCrownTracker.Current?.King(state.Realm);
-            var bots = RaidRoster.GroupsOf(state.RaidId).SelectMany(g => g.GetMembersInTheGroup().OfType<GameBot>())
-                .Where(b => b.CurrentRegionID == relic.CurrentRegionID).ToArray();
-            CarrierCandidate pick = PickCarrier(bots.Select(b => new CarrierCandidate(b,
-                b.IsAlive && b.ObjectState == GameObject.eObjectState.Active, b.GetDistanceTo(relic),
-                b.Inventory?.CountSlots(false, eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) ?? 0,
-                king != null && b.Group != null && b.Group == king.Group)));
-            GameBot chosen = pick?.Key as GameBot;
-            lock (Sync)
-                state.Designated = chosen;
-            if (chosen != current)
-                Log($"RELIC_RAID_CARRIER_CHOSEN raid={state.RaidId} bot=\"{chosen?.Name}\" previous=\"{current?.Name}\"");
+                relic = _state?.Relic;
+            return relic != null && relic.CurrentCarrier == null && !relic.IsMounted &&
+                   relic.ObjectState == GameObject.eObjectState.Active && MayPickUp(bot, relic) &&
+                   RaidRoster.RaidOf(bot?.Group) != null ? relic : null;
         }
 
         private static readonly object Sync = new();
@@ -366,10 +338,6 @@ namespace DOL.GS
             }
             GameLiving carrier = relic.CurrentCarrier;
             bool ourCarrier = carrier != null && carrier.Realm == state.Realm && carrier.IsAlive;
-            if (carrier == null)
-                Designate(state);
-            else if (state.Designated != null)
-                lock (Sync) state.Designated = null;
             if (state.Phase == Phase.Siege)
             {
                 if (!ourCarrier)

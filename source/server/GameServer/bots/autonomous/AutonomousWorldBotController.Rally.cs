@@ -486,8 +486,8 @@ public sealed partial class AutonomousWorldBotController
     private bool HandleRaidLeg(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
-        // Owner 2026-12-07 (M4): the bot the raid chose to carry a fallen relic goes and takes it.
-        if (RelicRaid.DesignatedRelic(bot) is { } fallen && fallen.CurrentRegionID == bot.CurrentRegionID)
+        // Owner 2026-12-08: a fallen relic is taken by the first bot of the raid to reach it (any within 600 units goes for it).
+        if (RelicRaid.FallenRelic(bot) is { } fallen && fallen.CurrentRegionID == bot.CurrentRegionID && bot.IsWithinRadius(fallen, 600))
         {
             if (!bot.IsWithinRadius(fallen, WorldMgr.INTERACT_DISTANCE))
                 IssuePath(bot, new(fallen.X, fallen.Y, fallen.Z));

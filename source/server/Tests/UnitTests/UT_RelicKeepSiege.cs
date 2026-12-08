@@ -20,19 +20,13 @@ namespace DOL.UnitTests
         public void OnlyGateOneAndOneInnerDoor(int number, bool innerPairOpen, bool expected) =>
             Assert.That(AutonomousWorldBotController.RelicDoorRequired(number, innerPairOpen), Is.EqualTo(expected));
 
-        private static RelicRaid.CarrierCandidate C(string key, float distance, int slots = 5, bool king = false, bool alive = true) =>
-            new(key, alive, distance, slots, king);
+        [Test]
+        public void ARaidBotWithRoomTakesTheRelic() => Assert.That(RelicRaid.MayTake(true, 2), Is.True);
 
         [Test]
-        public void TheNearestOutsideTheKingsGroupIsChosen() =>
-            Assert.That(RelicRaid.PickCarrier(new[] { C("king-group", 100, king: true), C("far", 900), C("near", 400) })?.Key, Is.EqualTo("near"));
+        public void ABotOutsideTheRaidLeavesItToTheRaid() => Assert.That(RelicRaid.MayTake(false, 10), Is.False);
 
         [Test]
-        public void TheKingsGroupCarriesWhenNobodyElseCan() =>
-            Assert.That(RelicRaid.PickCarrier(new[] { C("king-group", 100, king: true), C("full", 50, slots: 1) })?.Key, Is.EqualTo("king-group"));
-
-        [Test]
-        public void NobodyDeadOrOutOfReachOrFull() =>
-            Assert.That(RelicRaid.PickCarrier(new[] { C("dead", 10, alive: false), C("far", 1_501), C("full", 10, slots: 1) }), Is.Null);
+        public void ARaidBotWithAFullBackpackLeavesItToTheNext() => Assert.That(RelicRaid.MayTake(true, 1), Is.False);
     }
 }

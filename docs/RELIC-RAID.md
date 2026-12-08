@@ -26,8 +26,8 @@ intended behaviour until a run confirms it.
 3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
    and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the
    doors' health). With the gates open the army goes to the shrine.
-4. **Pickup:** the raid chooses the bot that takes the relic up - alive, within 1,500 units, two free backpack slots, outside
-   the King's group if possible, the nearest first. The other bots leave it. A player may take it first. The native rules still
+4. **Pickup:** the first bot of the raid to reach the relic (within 600 units) takes it up, if it has two free backpack slots;
+   bots of the realm outside the raid leave it. A player may take it first. The native rules still
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
@@ -42,7 +42,7 @@ intended behaviour until a run confirms it.
 ### 1.2 Carrier, theft and the porter
 
 - The relic falls when its carrier dies, logs out, stealths or leaves the world, and goes back to its own shrine after 20 minutes
-  on the ground. A fallen relic draws the army to it; the raid chooses a new carrier, and whoever of the realm picks it up leads.
+  on the ground. A fallen relic draws the army to it; the first bot of the raid to reach it takes it, and whoever of the realm picks it up leads.
 - **Thieves are hunted by the robbed realm only:** every relic theft, in a raid or not, by a player or a bot, opens a hunt for
   the realm whose shrine was robbed, with at most `relic_raid_defenders` bots. Nobody escorts the thief and the third realm stays
   out. The hunt ends when the relic is mounted, when the robbed realm takes it back, when the thief leaves the region (through
@@ -121,7 +121,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
 | `RELIC_RAID_REGROUP_LEAVES`, `RELIC_RAID_HOME_MUSTER_LEAVES` | the regroup / home muster ended: groups present / groups of the raid |
-| `RELIC_RAID_CARRIER_CHOSEN`, `RELIC_RAID_CARRIER` | the bot chosen to take the relic up / who carries it now |
+| `RELIC_RAID_CARRIER` | who carries the relic now |
 | `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
 | `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |
 
