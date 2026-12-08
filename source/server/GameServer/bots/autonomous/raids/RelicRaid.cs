@@ -52,6 +52,13 @@ namespace DOL.GS
         /// <summary>The chosen carrier takes the relic from this far (others from the usual 600), and is chosen among the raid's bots this near it.</summary>
         public const int CarrierReach = 1_500;
 
+        /// <summary>Owner 2026-12-08: at the regroup after the pickup a group counts as present within this of the carrier.</summary>
+        public const float RegroupRadius = 4_000f;
+
+        /// <summary>A group is around the carrier: its own group, or one whose living leader is in its region within the radius. Pure.</summary>
+        public static bool AroundCarrier(bool carrierGroup, bool sameRegion, double distance, float radius) =>
+            carrierGroup || sameRegion && distance <= radius;
+
         /// <summary>A carrier needs this many free backpack slots (owner M4).</summary>
         public const int CarrierFreeSlots = 2;
 
@@ -394,12 +401,26 @@ namespace DOL.GS
             switch (state.Phase)
             {
                 case Phase.Regroup:
+                {
+                    // Owner 2026-12-08: the groups around the carrier leave with it, at the latest after the regroup limit (3 minutes);
+                    // the others are released. The fixed regroup point counted only leaders within 600 units that had reported in the
+                    // last 15 seconds, and leaders fighting near the keep never did: on 2026-12-08 nine of ten groups were released
+                    // after ten minutes and the carrier's group marched alone.
+                    string[] around = AutonomousBotGroupCoordinator.RaidForcesAround(state.RaidId, carrier, RegroupRadius);
+                    if (!SurvivorMusterLeaves(around.Length, info.Forces.Length, now, state.PhaseDeadline))
+                        return;
+                    foreach (string force in info.Forces.Except(around))
+                        AutonomousBotGroupCoordinator.ReleaseRaidForce(force, "not around the relic carrier at the end of the regroup");
+                    Log($"RELIC_RAID_REGROUP_LEAVES raid={state.RaidId} around={around.Length}/{info.Forces.Length} carrier=\"{carrier.Name}\"");
+                    EnterPhase(state, Phase.MarchToPortal, now);
+                    return;
+                }
                 case Phase.MusterHome:
                     if (leg == null || !SurvivorMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
                         return;
                     foreach (string force in info.Forces.Except(leg.PresentForces))
                         AutonomousBotGroupCoordinator.ReleaseRaidForce(force, $"missed the relic raid muster ({state.Phase})");
-                    EnterPhase(state, state.Phase == Phase.Regroup ? Phase.MarchToPortal : Phase.MarchHome, now);
+                    EnterPhase(state, Phase.MarchHome, now);
                     return;
                 case Phase.MarchToPortal:
                     // The column reached the portal keep (or the carrier already crossed home): muster at the home border keep.

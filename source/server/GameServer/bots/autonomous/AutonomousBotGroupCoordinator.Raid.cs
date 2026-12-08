@@ -162,6 +162,22 @@ public static partial class AutonomousBotGroupCoordinator
                 .Select(entry => (entry.Session.Id, entry.Members.Length)).ToArray();
     }
 
+    /// <summary>
+    /// Owner 2026-12-08: the raid's forces around the relic carrier: its own group, and every group whose living leader stands in
+    /// the carrier's region within <paramref name="radius"/> of it (RelicRaid.AroundCarrier).
+    /// </summary>
+    public static string[] RaidForcesAround(string raidId, GameLiving carrier, float radius)
+    {
+        if (carrier == null)
+            return [];
+        lock (Sync)
+            return RaidRoster.GroupsOf(raidId)
+                .Where(group => Sessions.ContainsKey(group))
+                .Where(group => group.LivingLeader is GameLiving leader && RelicRaid.AroundCarrier(group == carrier.Group,
+                    leader.CurrentRegionID == carrier.CurrentRegionID, leader.GetDistanceTo(carrier), radius))
+                .Select(group => Sessions[group].Id).ToArray();
+    }
+
     /// <summary>Releases the raid group whose task is this siege force (a group missing at a muster).</summary>
     public static void ReleaseRaidForce(string forceId, string reason)
     {
