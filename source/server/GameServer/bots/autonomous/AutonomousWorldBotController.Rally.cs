@@ -303,6 +303,20 @@ public sealed partial class AutonomousWorldBotController
     {
         // Only an attacking army receives a rally order; defenders and the third realm are patrol plans now.
         if (bot.Realm != order.Attacker) return true;
+        // Owner 2026-12-08: before the army marches, the leader of an event group fetches its released members waiting at a
+        // frontier keep, with the party behind it, as an ordinary RvR party does (TryFetchReleasedMember). Event groups never
+        // reached that step: on 2026-12-08 Rosoislyn waited 3,000 units from her leader Cederisred, the leader's frontier
+        // transport was refused for her ("released-member-waiting") and the relic raid failed its muster at 10 of 11 groups.
+        // Once the march order is given, nobody leaves the army.
+        if (IsLivingLeader(bot) && !AutonomousRvrEventLayer.ArmyHasMarched(order.TargetId) &&
+            !AutonomousGroupCombat.AnyHoldsGroup(bot.Group.GetMembersInTheGroup().OfType<GameBot>(), bot, GameLoop.GameLoopTime) &&
+            TryFetchReleasedMember(bot, out CampDestination musterFetch, waitingOnly: true))
+        {
+            SetRvrStatus(bot, "Fetching a released comrade before the march", musterFetch.MonsterName,
+                "The army has not marched yet; the party goes for its comrade waiting at the frontier keep");
+            if (TryRvrGroupTravel(bot, musterFetch)) return true;
+            return TravelRvrObjective(bot, musterFetch);
+        }
         // Owner 2026-12-07: a raid leg (a march or a muster at any point) replaces the siege camp.
         if (order.Leg != null) return HandleRaidLeg(bot, forceId, order);
         // The muster is the realm's portal outpost inside the target's frontier, so roamers already

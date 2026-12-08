@@ -3293,7 +3293,9 @@ namespace DOL.GS
         /// the whole party follows the leader there. Inside the radius the member walks the last stretch itself
         /// (ReleasedMemberInReach), so the fetch ends before the party drives onto the pad.
         /// </summary>
-        private bool TryFetchReleasedMember(GameBot bot, out CampDestination fetch)
+        /// <param name="waitingOnly">Owner 2026-12-08: before an event army marches only comrades really waiting at the keep are
+        /// fetched, not dead ones that have yet to release.</param>
+        private bool TryFetchReleasedMember(GameBot bot, out CampDestination fetch, bool waitingOnly = false)
         {
             fetch = null;
             if (bot.Group == null)
@@ -3305,7 +3307,7 @@ namespace DOL.GS
                 // say here. Earlier it also skipped a living comrade waiting at the keep, which left seven of Gisoenbeth's
                 // members piled on the keep point while the leader reported itself formed up twenty-eight thousand units
                 // away.
-                if (member == bot || member.IsAlive && !member.WaitingAtFrontierKeep)
+                if (member == bot || member.IsAlive && !member.WaitingAtFrontierKeep || waitingOnly && !member.IsAlive)
                     continue;
                 if (!AutonomousFrontierRelease.TryPoint(member.Realm, member.CurrentRegionID,
                         out ushort region, out Point3D keep))

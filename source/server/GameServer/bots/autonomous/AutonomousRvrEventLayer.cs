@@ -1580,6 +1580,19 @@ public static partial class AutonomousRvrEventLayer
     /// spent ninety minutes "Marching with the army" while its groups' rendezvous held them ("Meeting up with group",
     /// "Waiting for regroup leader"), some still in Midgard; the rendezvous stood aside only once a battle had begun.
     /// </summary>
+    /// <summary>
+    /// Owner 2026-12-08: "può andare a prendere i gruppi in attesa ma solo prima che la marcia dell'esercito inizi". True once the
+    /// event's army has had its march order or its battle has begun; an unknown target counts as marched, so nothing leaves it.
+    /// </summary>
+    public static bool ArmyHasMarched(string targetId)
+    {
+        lock (Sync)
+            return targetId == null || !Events.TryGetValue(targetId, out var active) || ArmyHasMarched(active.Marching, active.BattleStarted);
+    }
+
+    /// <summary>Pure form of <see cref="ArmyHasMarched(string)"/>.</summary>
+    public static bool ArmyHasMarched(bool marching, bool battleStarted) => marching || battleStarted;
+
     public static bool IsEventForce(string forceId, long nowTick)
     {
         lock (Sync)
