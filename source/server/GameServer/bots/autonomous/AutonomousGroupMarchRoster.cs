@@ -143,5 +143,13 @@ namespace DOL.GS
 
         /// <summary>On an army's march only the speed spell is kept up. Pure.</summary>
         public static bool ArmyMarchAllowsBuff(bool armyMarching, bool speedSpell) => !armyMarching || speedSpell;
+
+        /// <summary>
+        /// Owner 2026-12-08: "durante le marce degli eserciti i buff speed sono obbligatori". On an army's march an enemy only kept
+        /// in the aggro list (up to 6,000 units, unreachable keep guards included) no longer stops the speed: only a real fight
+        /// (combat flag or attacking) does. Off the march the aggro list counts as before. Pure.
+        /// </summary>
+        public static bool FightStopsSpeed(bool armyMarching, bool inCombat, bool hasAggro, bool attacking) =>
+            inCombat || attacking || hasAggro && !armyMarching;
     }
 }

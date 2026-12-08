@@ -2254,8 +2254,11 @@ namespace DOL.AI.Brain
             bool waitingForLeader = CompanionFollowPolicy.WaitingForLeaderToStop(bot);
             if (waitingForLeader && !CompanionFollowPolicy.CanStopForNativeTravelSpeed(bot))
                 return false;
-            if (bot == null || !bot.IsAlive || bot.IsOnStableMasterRoute || bot.InCombat || HasAggro ||
-                bot.IsAttacking || bot.IsCasting || bot.IsStunned || bot.IsMezzed || bot.IsSilenced ||
+            // Owner 2026-12-08: on an army's march the aggro list alone does not stop the upkeep (only the speed is cast there).
+            if (bot == null || !bot.IsAlive || bot.IsOnStableMasterRoute ||
+                AutonomousGroupMarchRoster.FightStopsSpeed(AutonomousGroupMarchRoster.IsArmyMarching(bot, GameLoop.GameLoopTime),
+                    bot.InCombat, HasAggro, bot.IsAttacking) ||
+                bot.IsCasting || bot.IsStunned || bot.IsMezzed || bot.IsSilenced ||
                 bot.castingComponent?.HasPendingSkillRequests == true ||
                 GameLoop.GameLoopTime < _nextMaintenanceBuffTick)
                 return false;
@@ -2632,7 +2635,9 @@ namespace DOL.AI.Brain
             // Enhanced rest already verifies actual attacks, aggro, harmful
             // casts and pet/group combat. A lingering combat flag after the
             // fight must not stop the resting performer's harmless songs.
-            bool immediateCombat = !bot.IsEnhancedResting && (bot.InCombat || HasAggro || bot.IsAttacking);
+            // Owner 2026-12-08: on an army's march the aggro list alone does not stop the speed song (FightStopsSpeed).
+            bool immediateCombat = !bot.IsEnhancedResting && AutonomousGroupMarchRoster.FightStopsSpeed(
+                AutonomousGroupMarchRoster.IsArmyMarching(bot, GameLoop.GameLoopTime), bot.InCombat, HasAggro, bot.IsAttacking);
             if (immediateCombat)
                 _lastSongCombatTick = GameLoop.GameLoopTime;
 
@@ -5114,8 +5119,11 @@ namespace DOL.AI.Brain
             (bot.MiscSpells ?? []).Concat(bot.InstantMiscSpells ?? []).Any(spell => spell != null && spell.SpellType == eSpellType.SpeedEnhancement &&
                 spell.IsPulsing && !spell.IsHarmful && spell.Target is eSpellTarget.GROUP && spell.Level <= bot.Level);
 
+        // Owner 2026-12-08: every speed (songs and casters' pulses) is kept on an army's march unless the bot really fights.
         private bool HoldsGroupSpeed(bool traveling) => BotMaintenancePulsePolicy.HoldsSpeed(traveling,
-            BotBody != null && (BotBody.InCombat || HasAggro || BotBody.IsAttacking), KnowsGroupSpeedPulse());
+            BotBody != null && AutonomousGroupMarchRoster.FightStopsSpeed(
+                AutonomousGroupMarchRoster.IsArmyMarching(BotBody, GameLoop.GameLoopTime), BotBody.InCombat, HasAggro, BotBody.IsAttacking),
+            KnowsGroupSpeedPulse());
 
         private bool IsMaintenanceTraveling() => BotBody is { } bot &&
             (bot.IsMoving || bot.IsReturningAfterRelease || bot.Group?.LivingLeader?.IsMoving == true ||

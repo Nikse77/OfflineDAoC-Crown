@@ -47,6 +47,14 @@ public class UT_PartyBuffHold
     public void AnArmyMarchKeepsOnlyTheSpeedSpell(bool armyMarching, bool speedSpell, bool expected) =>
         Assert.That(AutonomousGroupMarchRoster.ArmyMarchAllowsBuff(armyMarching, speedSpell), Is.EqualTo(expected));
 
+    [TestCase(true, false, true, false, false, TestName = "on the march an enemy only in the aggro list keeps the speed")]
+    [TestCase(true, true, false, false, true, TestName = "on the march the combat flag stops the speed")]
+    [TestCase(true, false, false, true, true, TestName = "on the march attacking stops the speed")]
+    [TestCase(false, false, true, false, true, TestName = "off the march the aggro list stops it as before")]
+    [TestCase(true, false, false, false, false, TestName = "on the march with no fight the speed is kept")]
+    public void SpeedIsKeptOnAnArmyMarch(bool armyMarching, bool inCombat, bool hasAggro, bool attacking, bool stops) =>
+        Assert.That(AutonomousGroupMarchRoster.FightStopsSpeed(armyMarching, inCombat, hasAggro, attacking), Is.EqualTo(stops));
+
     [TestCase(123_531f, 4_500, true, TestName = "far from the keep the army is marching")]
     [TestCase(4_501f, 4_500, true, TestName = "just outside the camp radius")]
     [TestCase(4_500f, 4_500, false, TestName = "inside the camp radius the buffs come back")]

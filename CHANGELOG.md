@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Army marches (sieges and raids): the speed is mandatory. An enemy kept only in the aggro list (up to 6,000 units) no longer stops the speed songs or the casters' speed pulses (Sorcerer, Theurgist and the like); only a real fight (combat flag or attacking) does. Off the march nothing changes. RvR impact: army marches.
 - Relic raid home muster: it leaves as soon as 4 groups are present (all of them when fewer survive), or at the deadline (20 minutes) as before. RvR impact: relic raids.
 - Relic raid march to the portal keep: within 3,000 units of its realm's porter the carrier leaves the keep's exterior road and walks the ordinary path to the porter. On 2026-12-08 the exterior road ended outside the walls, 1,800 units from the leg point, and the raid stood still. RvR impact: relic raids.
 - Relic raid carrier on the marches after the pickup: it waits again for its own group (600/300) and holds for a fighting column (a quarter of it); it still skips the raid column hold, the help detours and the arrival wait. On 2026-12-08 the carrier walked away from its group and its minstrel and marched without speed. RvR impact: relic raids.
