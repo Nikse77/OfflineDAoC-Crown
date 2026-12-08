@@ -26,6 +26,22 @@ public sealed partial class AutonomousWorldBotController
     private int _keepStrandedFailures;
 
     private void HandOverKeepTravel() => _keepTravelHandedOver = true;
+
+    /// <summary>
+    /// Drops the keep route for a fresh plan. Owner 2026-12-08 (first relic raid, march on Dun Lamfhota): the shorter leg
+    /// (<see cref="_keepHop"/>) belongs to the route that made it and goes with it. It was kept: after walking the detour
+    /// round Dun Bolg the march leader replanned toward the same seam point, took the old hop, 4,000 units past where the
+    /// detour began, walked the whole army back east to it, and the detour began again (three times, 10:21-10:25).
+    /// </summary>
+    private void ResetKeepTravelPlan()
+    {
+        _keepTravelPoints = null; _keepPlanning = null; _keepTravelIndex = 0;
+        _keepTravelRetry = 0; _keepTravelFailures = 0;
+        _keepStrandedSpot = null; _keepStrandedFailures = 0;
+        _keepHop = null;
+        _rvrApproachDestination = null;
+        _rvrTravelWaypoint = null; _patrolDestination = null;
+    }
     private void ResumeKeepTravel() => _keepTravelHandedOver = false;
 
     private static long KeepTravelGeometry(Region region, Zone destination, string targetId)
@@ -63,11 +79,7 @@ public sealed partial class AutonomousWorldBotController
             _keepPlanning != null && Vector3.DistanceSquared(current, _keepPlanningOrigin) > 96 * 96)
         {
             _keepTravelKey = key; _keepTravelGeometry = geometry;
-            _keepTravelPoints = null; _keepPlanning = null; _keepTravelIndex = 0;
-            _keepTravelRetry = 0; _keepTravelFailures = 0;
-            _keepStrandedSpot = null; _keepStrandedFailures = 0;
-            _rvrApproachDestination = null;
-            _rvrTravelWaypoint = null; _patrolDestination = null;
+            ResetKeepTravelPlan();
         }
         _keepTravelLastPosition = current;
         if (_keepTravelPoints == null)
