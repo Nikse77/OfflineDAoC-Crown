@@ -38,11 +38,12 @@ intended behaviour until a run confirms it.
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
    group is around the carrier, or at the limit with those around it; the others stay in the raid and follow the march.
 6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go). A bot
-   carrier waits for nobody: no hold for its group or the column, no detour to help a fight, no wait at the arrival.
+   carrier waits only for its own group and for a column fighting (a quarter of it): no hold for the column closing up, no
+   detour to help a fight, no wait at the arrival.
 7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
 8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as every surviving
    group is at the muster point, or at the deadline with those present; the others stay in the raid and follow the march.
-9. **March to the home shrine** of the relic's type; a bot carrier waits for nobody, walks onto the pad and mounts the relic.
+9. **March to the home shrine** of the relic's type; a bot carrier waits only for its own group and a fighting column, walks onto the pad and mounts the relic.
 
 ### 1.2 Carrier, theft and the porter
 

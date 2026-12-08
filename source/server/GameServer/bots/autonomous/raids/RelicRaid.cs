@@ -62,7 +62,8 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-12-08: "l'esercito deve andare al portal keep senza aspettare nessuno. Stessa cosa anche dal regroup a casa fino
-        /// al relic keep di casa": true for the raid's relic carrier on the march to the portal keep and on the march home.
+        /// al relic keep di casa": true for the raid's relic carrier on the march to the portal keep and on the march home (it skips
+        /// the raid column hold, the help detours and the arrival wait; it still waits for its own group and a fighting column).
         /// </summary>
         public static bool CarrierLeadsMarch(GameLiving bot)
         {
