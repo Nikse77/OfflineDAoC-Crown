@@ -313,7 +313,7 @@ public sealed partial class AutonomousWorldBotController
                 keep.X, keep.Y, keep.Z, 1, false, true);
             _rvrSharedEvent = true;
         }
-        if (TryMarchWithArmy(bot, MarchPoint.Of(keep), order.TargetId)) return true;
+        if (TryMarchWithArmy(bot, MarchPoint.Of(keep, order.RaidId != null), order.TargetId)) return true;
         // A distant responder must use the same bounded, retained keep route.
         // Do not run a fresh full-country reachability test for every rally slot.
         if (bot.CurrentRegionID == keep.Region &&
@@ -863,10 +863,11 @@ public sealed partial class AutonomousWorldBotController
     /// Owner 2026-12-07 (relic raid, C4d): where an army marches. A keep (the siege camp, arrival within the camp radius) or a
     /// raid leg (any point; arrival close to it, reported to the raid core instead of opening a battle).
     /// </summary>
-    private sealed record MarchPoint(string Name, ushort Region, int X, int Y, int Z, AbstractGameKeep Keep, int ArrivalRadius, bool RaidLeg)
+    private sealed record MarchPoint(string Name, ushort Region, int X, int Y, int Z, AbstractGameKeep Keep, int ArrivalRadius, bool RaidLeg,
+        bool RaidSiege = false)
     {
-        public static MarchPoint Of(AbstractGameKeep keep) =>
-            new(keep.Name, keep.Region, keep.X, keep.Y, keep.Z, keep, AutonomousRvrRally.CampRadius + 2500, false);
+        public static MarchPoint Of(AbstractGameKeep keep, bool raidSiege = false) =>
+            new(keep.Name, keep.Region, keep.X, keep.Y, keep.Z, keep, AutonomousRvrRally.CampRadius + 2500, false, raidSiege);
     }
 
     private bool TryMarchWithArmy(GameBot bot, MarchPoint keep, string targetId)
@@ -876,7 +877,12 @@ public sealed partial class AutonomousWorldBotController
         AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
         if (bot.CurrentRegionID != keep.Region) return false;
         Vector2 here = new(bot.X, bot.Y);
-        if (Vector2.Distance(here, new(keep.X, keep.Y)) <= keep.ArrivalRadius)
+        // Owner 2026-12-08: a raid's army stays with its leader at the camp edge until the siege battle starts; only the leader
+        // runs the arrival (its wait for the column, then the battle). Ordinary sieges hand over to their camp posts here.
+        GameBot raidLeader = keep.RaidSiege ? AutonomousRvrEventLayer.MarchLeader(targetId) : null;
+        bool staysWithLeader = AutonomousRvrEventLayer.RaidArmyStaysWithLeader(keep.RaidSiege,
+            raidLeader != null && raidLeader != bot && raidLeader.CurrentRegionID == bot.CurrentRegionID);
+        if (!staysWithLeader && Vector2.Distance(here, new(keep.X, keep.Y)) <= keep.ArrivalRadius)
         {
             // Run 19: the march ended here and handed over to rally posts the bots could not validate, so the army
             // stood still 11k from Bledmeer. The army's arrival opens the battle (owner: start once the threshold is

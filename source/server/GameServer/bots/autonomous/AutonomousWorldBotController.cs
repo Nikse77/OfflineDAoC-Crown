@@ -2538,7 +2538,9 @@ namespace DOL.GS
             // A marching army's siege operators set up rams, catapults and trebuchets as soon as they reach
             // the keep instead of waiting at rally posts for the battle to be declared. Siege jobs ran only
             // after the battle started, and no bot had ever deployed a siege weapon (logs since 2026-10-02).
-            if (rally != null && !rally.HomeMuster && rally.Leg == null && bot.Realm == rally.Attacker && TryRunSiegeJob(bot)) return true;
+            // Owner 2026-12-08: a raid's operators wait with the army for the battle (AutonomousRvrEventLayer.SiegeJobsBeforeBattle).
+            if (rally != null && !rally.HomeMuster && rally.Leg == null && bot.Realm == rally.Attacker &&
+                AutonomousRvrEventLayer.SiegeJobsBeforeBattle(rally.RaidId) && TryRunSiegeJob(bot)) return true;
             if (rally != null) return HandleSiegeRally(bot, forceId, rally);
             if (committedPlan == null && dynamicWarband && _groupDirective.Leader != bot && _groupDirective.Leader != null)
                 _rvrIntent = (AutonomousRvrEventLayer.Intent)_groupDirective.Leader.TempProperties

@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Relic raid: the army stays with its march leader until the siege battle starts. Inside the keep's arrival radius the raiders keep their column places around the leader instead of taking siege-camp posts, and their siege operators no longer set up rams or engines before the battle (two raiders died to the gate guards while the leader waited for the column 16,000 units away). The battle still starts when 60% of the column has closed up or after the leader's 12-minute wait. RvR impact: only the siege of a relic raid; ordinary sieges keep their camp posts and early siege jobs.
+
 - Relic raid: the raid's defender and third-realm caps (relic_raid_defenders, relic_raid_third_realm) now apply on every join path. Before, only the defense redirect used them: defenders joining directly took the ordinary relic-keep cap, and the third realm joined even with relic_raid_third_realm = 0. RvR impact: only the siege of a relic raid; ordinary sieges are unchanged.
 
 **Relic raid documentation** (owner 2026-12-07)

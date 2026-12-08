@@ -19,5 +19,17 @@ namespace DOL.UnitTests
         [TestCase(false, 0f, true)]
         public void TheEscortPointMovesPastTheThreshold(bool sameRegion, float distance, bool expected) =>
             Assert.That(EscortPointMoved(sameRegion, distance), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-12-08: the raid's army stays with its leader until the siege can begin; ordinary sieges take their posts.</summary>
+        [TestCase(true, true, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, true, false)]
+        public void TheRaidArmyStaysWithItsLeaderAtTheKeep(bool raidSiege, bool otherLeaderInRegion, bool expected) =>
+            Assert.That(RaidArmyStaysWithLeader(raidSiege, otherLeaderInRegion), Is.EqualTo(expected));
+
+        [TestCase(null, true)]
+        [TestCase("relic-albion-strength-1", false)]
+        public void OnlyAnOrdinaryArmyDeploysSiegeEnginesBeforeTheBattle(string raidId, bool expected) =>
+            Assert.That(SiegeJobsBeforeBattle(raidId), Is.EqualTo(expected));
     }
 }

@@ -1010,7 +1010,18 @@ public static partial class AutonomousRvrEventLayer
     }
 
     public sealed record RallyOrder(string TargetId, eRealm Attacker, eRealm Defender, int[] Slots, long RemainingMilliseconds,
-        bool HomeMuster = false, RaidLeg Leg = null);
+        bool HomeMuster = false, RaidLeg Leg = null, string RaidId = null);
+
+    /// <summary>
+    /// Owner 2026-12-08: "l'esercito deve stare con il caporaid fino a quando l'assedio non può cominciare". Before a raid's siege
+    /// battle starts, a raider inside the keep's arrival radius stays in the column behind the march leader instead of taking a
+    /// siege-camp post, whenever another march leader stands in its region. Ordinary sieges keep their posts. Pure.
+    /// </summary>
+    public static bool RaidArmyStaysWithLeader(bool raidSiege, bool otherLeaderInRegion) => raidSiege && otherLeaderInRegion;
+
+    /// <summary>Owner 2026-12-08: a raid's siege operators set up rams and engines only once the battle has started; an ordinary
+    /// marching army still deploys them on arrival. Pure.</summary>
+    public static bool SiegeJobsBeforeBattle(string raidId) => raidId == null;
 
     // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather; a keep muster then has up to three extensions (12, 6 and 6 minutes, owner 2026-11-10).
     public const long HomeMusterMilliseconds = 12 * 60_000;
@@ -1516,7 +1527,7 @@ public static partial class AutonomousRvrEventLayer
                 active.Slots[forceId] = slots;
             }
             return new(active.TargetId, active.AttackerRealm, active.DefenderRealm, slots, active.ExpiresTick - nowTick,
-                !active.Marching);
+                !active.Marching, null, active.RaidId);
         }
     }
 
