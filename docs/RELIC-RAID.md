@@ -29,11 +29,13 @@ intended behaviour until a run confirms it.
 4. **Pickup:** the raid chooses the bot that takes the relic up - alive, within 1,500 units, two free backpack slots, outside
    the King's group if possible, the nearest first. The other bots leave it. A player may take it first. The native rules still
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
-5. **Regroup** 2,500 units outside gate 1, `relic_raid_regroup_minutes` (10). The army leaves as soon as every surviving group is
-   there; a group missing at the deadline leaves the raid.
+5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_limit_minutes` (3). A group counts as present when its
+   living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
+   group is around the carrier, and the groups not around it at the limit leave the raid.
 6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go).
 7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
-8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20), same rule as the regroup.
+8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as every surviving
+   group is at the muster point; a group missing at the deadline leaves the raid.
 9. **March to the home shrine** of the relic's type; a bot carrier walks onto the pad and mounts the relic.
 
 ### 1.2 Carrier, theft and the porter
@@ -70,7 +72,7 @@ Server properties, category `autonomous_rvr`; read at startup.
 | `raid_muster_extensions` | 10,10,5 | extensions of the opening muster while groups arrive |
 | `raid_march_minutes` | 60 | march to the relic keep before the battle |
 | `relic_raid_siege_minutes` | 120 | siege without a pickup |
-| `relic_raid_regroup_minutes` | 10 | regroup outside the relic keep |
+| `relic_raid_regroup_limit_minutes` | 3 | longest regroup around the carrier outside the relic keep |
 | `relic_raid_home_muster_minutes` | 20 | muster at the home border keep |
 | `raid_cooldown_success_minutes` | 30 | wait after a success |
 | `raid_cooldown_failure_minutes` | 10 | wait after a failure |
@@ -117,6 +119,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
 | `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
+| `RELIC_RAID_REGROUP_LEAVES` | the regroup ended: groups around the carrier / groups of the raid |
 | `RELIC_RAID_CARRIER_CHOSEN`, `RELIC_RAID_CARRIER` | the bot chosen to take the relic up / who carries it now |
 | `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
 | `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |
