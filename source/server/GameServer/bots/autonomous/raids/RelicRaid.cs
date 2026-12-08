@@ -454,9 +454,9 @@ namespace DOL.GS
                     // Owner 2026-12-08: the home muster is round the border keep's placeholder (its frontier side).
                     if (ArmyMusterPoints.BorderSite(state.Realm) is { } border)
                     {
-                        Vector3 home = ArmyMusterPoints.Position(border);
+                        Vector3 musterPoint = ArmyMusterPoints.Position(border);
                         AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, border.Name,
-                            border.Region, (int)home.X, (int)home.Y, (int)home.Z, now);
+                            border.Region, (int)musterPoint.X, (int)musterPoint.Y, (int)musterPoint.Z, now);
                     }
                     break;
                 case Phase.MarchHome:
