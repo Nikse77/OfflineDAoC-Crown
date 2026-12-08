@@ -58,4 +58,21 @@ public class UT_ArmyMusterPoints
         Assert.That(ArmyMusterPoints.OpeningSite(eRealm.Hibernia, 200).Key, Is.EqualTo("border-hibernia"));
         Assert.That(ArmyMusterPoints.BorderSite(eRealm.Hibernia).Gate, Is.Null, "Druim Ligen: straight north");
     }
+
+    [Test]
+    public void ARelicRaidMarchesToTheMusterPointAndArrivesWithinSixHundred()
+    {
+        var (at, radius) = ArmyMusterPoints.MarchArrival(true, new Vector3(10, 20, 30), new Vector3(1000, 2000, 3000), 11_500);
+        Assert.That(at, Is.EqualTo(new Vector3(10, 20, 30)));
+        Assert.That(radius, Is.EqualTo(AutonomousRvrEventLayer.RaidLegMusterRadius));
+    }
+
+    [Test]
+    public void WithoutAPlaceholderOrOutsideARelicRaidTheKeepStays()
+    {
+        Assert.That(ArmyMusterPoints.MarchArrival(true, null, new Vector3(1000, 2000, 3000), 11_500),
+            Is.EqualTo((new Vector3(1000, 2000, 3000), 11_500)));
+        Assert.That(ArmyMusterPoints.MarchArrival(false, new Vector3(10, 20, 30), new Vector3(1000, 2000, 3000), 11_500),
+            Is.EqualTo((new Vector3(1000, 2000, 3000), 11_500)));
+    }
 }

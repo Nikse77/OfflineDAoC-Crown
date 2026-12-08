@@ -22,7 +22,9 @@ intended behaviour until a run confirms it.
 1. **Opening muster** at the realm's portal keep in the enemy frontier, under the King: `raid_muster_minutes` (20), extended by
    `raid_muster_extensions` (10, 10, 5) while groups keep arriving. The army leaves only when every assigned group is there;
    otherwise the raid fails.
-2. **March** to the enemy relic keep, at most `raid_march_minutes` (60) before the battle starts.
+2. **March** to the relic keep's army muster point (the same placeholder as the regroup, 2,000 units outside gate 1), at most
+   `raid_march_minutes` (60) before the battle starts. The army has arrived when the King is within 600 units of it; there
+   it waits for most of the column (60%, at most 12 minutes) and the siege starts.
 3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
    and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the
    doors' health). With the gates open the army goes to the shrine.

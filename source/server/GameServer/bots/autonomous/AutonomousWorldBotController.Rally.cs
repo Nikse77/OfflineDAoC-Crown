@@ -927,8 +927,16 @@ public sealed partial class AutonomousWorldBotController
     private sealed record MarchPoint(string Name, ushort Region, int X, int Y, int Z, AbstractGameKeep Keep, int ArrivalRadius, bool RaidLeg,
         bool RaidSiege = false)
     {
-        public static MarchPoint Of(AbstractGameKeep keep, bool raidSiege = false) =>
-            new(keep.Name, keep.Region, keep.X, keep.Y, keep.Z, keep, AutonomousRvrRally.CampRadius + 2500, false, raidSiege);
+        public static MarchPoint Of(AbstractGameKeep keep, bool raidSiege = false)
+        {
+            // Owner 2026-12-08: a relic raid's army marches to the relic keep's army muster point (ArmyMusterPoints.MarchArrival);
+            // before, it "arrived" 11,500 units from the keep's centre and the siege opened there with nobody at the keep.
+            Vector3? marker = raidSiege && keep.IsRelic && ArmyMusterPoints.TryPlaced(ArmyMusterPoints.RelicKeepSite(keep), out Vector3 at)
+                ? at : null;
+            var (point, radius) = ArmyMusterPoints.MarchArrival(raidSiege && keep.IsRelic, marker, new(keep.X, keep.Y, keep.Z),
+                AutonomousRvrRally.CampRadius + 2500);
+            return new(keep.Name, keep.Region, (int)point.X, (int)point.Y, (int)point.Z, keep, radius, false, raidSiege);
+        }
     }
 
     private bool TryMarchWithArmy(GameBot bot, MarchPoint keep, string targetId)

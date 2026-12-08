@@ -124,6 +124,25 @@ public static class ArmyMusterPoints
         return Place(site);
     }
 
+    /// <summary>The site's placeholder position when it is in the world (a lookup, no mesh work); else false.</summary>
+    public static bool TryPlaced(Site site, out Vector3 at)
+    {
+        at = default;
+        if (site == null || !Markers.TryGetValue(site.Key, out ArmyMusterMarker marker) ||
+            marker.ObjectState != GameObject.eObjectState.Active || marker.CurrentRegionID != site.Region)
+            return false;
+        at = new(marker.X, marker.Y, marker.Z);
+        return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-08: "l'esercito deve arrivare al army muster point". A relic raid's army marches to the relic keep's muster
+    /// placeholder and has arrived when its leader is within <see cref="AutonomousRvrEventLayer.RaidLegMusterRadius"/> of it;
+    /// without a placeholder, and for every other siege, the keep itself with the keep's arrival radius. Pure.
+    /// </summary>
+    public static (Vector3 At, int Radius) MarchArrival(bool relicRaidSiege, Vector3? marker, Vector3 keepCentre, int keepRadius) =>
+        relicRaidSiege && marker is { } at ? (at, AutonomousRvrEventLayer.RaidLegMusterRadius) : (keepCentre, keepRadius);
+
     /// <summary>The computed place put on the mesh and proven reachable from the site's borders; the raw point without a mesh.</summary>
     private static Vector3 Place(Site site)
     {
