@@ -37,6 +37,19 @@ namespace DOL.GS
         /// <summary>A follower walks straight after a leader that just crossed a zone border up to this far.</summary>
         public const int BorderWalkDistance = 600;
         public const long ReportIntervalMilliseconds = 5 * 60_000;
+        /// <summary>
+        /// Owner 2026-12-08 ("i gruppi tendono a bloccarsi sulle salite ripide"): on steep ground the navmesh breaks into
+        /// small cut-off scraps (the Emain Macha slope at 430.8k,351.5k: two to four cells with no way off). A member that
+        /// stands on one gets no path at all - its leader's spot gives PartialPathFound of length 0 - and stood until the
+        /// stall recovery moved it after 45-50 s, six times on 2026-12-08. Joined floor lies 56-62 units away. After
+        /// <see cref="ScrapStandingChecks"/> follow checks standing with a failed path the member looks for the nearest
+        /// floor with a way out (AutonomousNavigationSurface.TryNearestWalkableFloor, <see cref="ScrapStepRadius"/>) and
+        /// walks straight onto it, at most once every <see cref="ScrapProbeIntervalMilliseconds"/> (the search costs up to
+        /// about fifty navmesh queries).
+        /// </summary>
+        public const int ScrapStandingChecks = 2;
+        public const float ScrapStepRadius = 300f;
+        public const long ScrapProbeIntervalMilliseconds = 5_000;
 
         private sealed class State
         {
@@ -46,6 +59,8 @@ namespace DOL.GS
             public long RefreshedTick;
             public long TrailLeaderUntil;
             public bool StoodLastCheck;
+            public int FailedStandingChecks;
+            public long NextScrapProbe;
         }
 
         private static readonly ConditionalWeakTable<GameBot, State> States = new();
@@ -120,6 +135,44 @@ namespace DOL.GS
             return bot != null && States.TryGetValue(bot, out state) && state.Leader == target &&
                 GameLoop.GameLoopTime - state.RefreshedTick <= StateLifetimeMilliseconds &&
                 bot.Group != null && bot.Group == state.Leader.Group;
+        }
+
+        /// <summary>Pure: a formation follower that stood <see cref="ScrapStandingChecks"/> checks with a failed path looks
+        /// for joined floor, no more often than every <see cref="ScrapProbeIntervalMilliseconds"/>.</summary>
+        public static bool ShouldLookForJoinedFloor(int failedStandingChecks, long now, long nextProbe) =>
+            failedStandingChecks >= ScrapStandingChecks && now >= nextProbe;
+
+        /// <summary>Pure: the follow check counts as standing with a failed path.</summary>
+        public static bool StandsWithFailedPath(bool moving, PathfindingStatus status) =>
+            !moving && status is PathfindingStatus.PartialPathFound or PathfindingStatus.NoPathFound;
+
+        /// <summary>
+        /// For NpcMovementComponent.FollowTick: true with the floor to step onto when the follower stands on a cut-off
+        /// scrap of navmesh (see <see cref="ScrapStandingChecks"/>).
+        /// </summary>
+        public static bool TryStepOffScrap(GameNPC owner, Vector3 position, bool moving, PathfindingStatus status, out Vector3 step)
+        {
+            step = position;
+            if (owner is not GameBot bot || !States.TryGetValue(bot, out State state)) return false;
+            if (!StandsWithFailedPath(moving, status))
+            {
+                state.FailedStandingChecks = 0;
+                return false;
+            }
+            state.FailedStandingChecks++;
+            long now = GameLoop.GameLoopTime;
+            if (!ShouldLookForJoinedFloor(state.FailedStandingChecks, now, state.NextScrapProbe)) return false;
+            state.NextScrapProbe = now + ScrapProbeIntervalMilliseconds;
+            Zone zone = bot.CurrentZone;
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            if (zone == null || !nav.IsAvailable ||
+                !AutonomousNavigationSurface.TryNearestWalkableFloor(nav, zone, position, ScrapStepRadius, out step))
+                return false;
+            state.FailedStandingChecks = 0;
+            Log.Info($"AUTONOMOUS_FORMATION_SCRAP_STEP bot={bot.Name} id={bot.ObjectID} region={bot.CurrentRegionID} " +
+                     $"zone={zone.ID} position={position.X:0},{position.Y:0},{position.Z:0} step={step.X:0},{step.Y:0},{step.Z:0} " +
+                     $"distance={Vector3.Distance(position, step):0} leader={state.Leader?.Name} status={status}");
+            return true;
         }
 
         /// <summary>This follow is a live formation follow (a cast pauses it instead of ending it).</summary>

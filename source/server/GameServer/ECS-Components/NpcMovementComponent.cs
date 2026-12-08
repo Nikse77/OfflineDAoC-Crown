@@ -1033,20 +1033,28 @@ namespace DOL.GS
             // An autonomous party member keeps its formation slot around the leader (AutonomousGroupFormationFollow).
             bool formation = AutonomousGroupFormationFollow.TryGetSlot(Owner, target, out Vector3 formationSlot, out bool leaderWalking);
             bool crossBorder = false;
+            bool trailing = false;
             if (formation)
             {
+                // Standing on a cut-off scrap of navmesh (steep ground): no path leads anywhere from it, so step straight
+                // onto the nearest joined floor first (AutonomousGroupFormationFollow.ScrapStandingChecks).
+                if (AutonomousGroupFormationFollow.TryStepOffScrap(Owner, _ownerPosition, IsMoving, _pathfinder.PathfindingStatus, out Vector3 joinedFloor))
+                {
+                    UnsetFlag(MovementState.Pathfinding);
+                    WalkToInternal(joinedFloor, MaxSpeed);
+                    return AutonomousGroupFormationFollow.FollowCheckMilliseconds;
+                }
                 targetPos = formationSlot;
                 MinFollowDistance = 0;
-                // A slot the follower cannot reach: walk behind the leader for a while instead of standing.
-                if (leaderWalking)
+                // A slot the follower cannot reach: walk behind the leader for a while instead of standing - also while the
+                // leader stands waiting for it (owner 2026-12-08: members stood below their waiting leader on a slope).
+                bool slotUnreachable = !IsMoving && _pathfinder.PathfindingStatus is PathfindingStatus.PartialPathFound or PathfindingStatus.NoPathFound &&
+                    Vector3.DistanceSquared(_ownerPosition, formationSlot) > 120 * 120;
+                if (AutonomousGroupFormationFollow.TrailLeader(Owner, slotUnreachable))
                 {
-                    bool slotUnreachable = !IsMoving && _pathfinder.PathfindingStatus is PathfindingStatus.PartialPathFound or PathfindingStatus.NoPathFound &&
-                        Vector3.DistanceSquared(_ownerPosition, formationSlot) > 120 * 120;
-                    if (AutonomousGroupFormationFollow.TrailLeader(Owner, slotUnreachable))
-                    {
-                        targetPos = new(target.X, target.Y, target.Z);
-                        MinFollowDistance = AutonomousGroupFormationFollow.TrailLeaderDistance;
-                    }
+                    targetPos = new(target.X, target.Y, target.Z);
+                    MinFollowDistance = AutonomousGroupFormationFollow.TrailLeaderDistance;
+                    trailing = true;
                 }
                 // A slot over a zone border: paths are planned inside one zone, and an autonomous bot pauses on a
                 // destination in another zone, so followers stood at every border their party crossed until the slot
@@ -1085,7 +1093,7 @@ namespace DOL.GS
 
             // The way position is updated ensures that we never move past the destination, so we need to take potential small inaccuracies into account.
             // A formation follower of a standing leader settles within a few units of its slot instead of jittering onto it.
-            int arrived = formation && !leaderWalking ? AutonomousGroupFormationFollow.ArrivedTolerance : MinFollowDistance + 1;
+            int arrived = formation && !leaderWalking && !trailing ? AutonomousGroupFormationFollow.ArrivedTolerance : MinFollowDistance + 1;
             if (distanceSquared <= arrived * arrived)
             {
                 TurnTo(target);
