@@ -21,5 +21,14 @@ namespace DOL.UnitTests
         [TestCase(0, 0, 0L, 600_000L, true)]     // no surviving group: the carrier goes on alone
         public void SurvivorMusters(int present, int survivors, long now, long deadline, bool expected) =>
             Assert.That(RelicRaid.SurvivorMusterLeaves(present, survivors, now, deadline), Is.EqualTo(expected));
+
+        // Owner 2026-12-08: the home muster leaves with 4 groups, not all of them.
+        [TestCase(4, 13, 0L, 600_000L, true)]
+        [TestCase(3, 13, 0L, 600_000L, false)]
+        [TestCase(3, 13, 600_000L, 600_000L, true)] // deadline
+        [TestCase(2, 2, 0L, 600_000L, true)]        // fewer than 4 survive: all of them
+        [TestCase(1, 2, 0L, 600_000L, false)]
+        public void HomeMusterLeavesWithFourGroups(int present, int survivors, long now, long deadline, bool expected) =>
+            Assert.That(RelicRaid.HomeMusterLeaves(present, survivors, now, deadline), Is.EqualTo(expected));
     }
 }

@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Relic raid home muster: it leaves as soon as 4 groups are present (all of them when fewer survive), or at the deadline (20 minutes) as before. RvR impact: relic raids.
 - Relic raid march to the portal keep: within 3,000 units of its realm's porter the carrier leaves the keep's exterior road and walks the ordinary path to the porter. On 2026-12-08 the exterior road ended outside the walls, 1,800 units from the leg point, and the raid stood still. RvR impact: relic raids.
 - Relic raid carrier on the marches after the pickup: it waits again for its own group (600/300) and holds for a fighting column (a quarter of it); it still skips the raid column hold, the help detours and the arrival wait. On 2026-12-08 the carrier walked away from its group and its minstrel and marched without speed. RvR impact: relic raids.
 - Relic raid carrier from outside the raid: a bot outside the raid that takes the raid's relic brings its whole group into the raid, with itself as the group's leader (a new raid session added to the raid's attackers), so it follows the regroup, the porter order and the musters and leads the army; not a group with a player or already in a raid (`RELIC_RAID_CARRIER_GROUP_JOINED` / `_NOT_JOINED`). Before, such a carrier walked home alone with its group. RvR impact: relic raids.

@@ -42,8 +42,8 @@ intended behaviour until a run confirms it.
    detour to help a fight, no wait at the arrival. Within 3,000 units of its realm's porter it leaves the keep's exterior road and
    walks the ordinary path to the porter.
 7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
-8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as every surviving
-   group is at the muster point, or at the deadline with those present; the others stay in the raid and follow the march.
+8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as 4 groups (all of
+   them, when fewer survive) are at the muster point, or at the deadline with those present; the others stay in the raid and follow the march.
 9. **March to the home shrine** of the relic's type; a bot carrier waits only for its own group and a fighting column, walks onto the pad and mounts the relic.
 
 ### 1.2 Carrier, theft and the porter

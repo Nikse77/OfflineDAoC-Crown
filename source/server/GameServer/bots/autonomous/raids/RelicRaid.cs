@@ -337,6 +337,13 @@ namespace DOL.GS
         public static bool SurvivorMusterLeaves(int present, int survivors, long nowTick, long deadlineTick) =>
             survivors <= 0 || present >= survivors || nowTick >= deadlineTick;
 
+        /// <summary>Owner 2026-12-08: "bastano 4 gruppi, non servono tutti": the home muster leaves with this many groups present.</summary>
+        public const int HomeMusterGroups = 4;
+
+        /// <summary>The home muster: it leaves with <see cref="HomeMusterGroups"/> groups (all, when fewer survive) or at its deadline. Pure.</summary>
+        public static bool HomeMusterLeaves(int present, int survivors, long nowTick, long deadlineTick) =>
+            SurvivorMusterLeaves(present, Math.Min(survivors, HomeMusterGroups), nowTick, deadlineTick);
+
         /// <summary>The raid's turn: called by the coordinator's pulse outside every lock.</summary>
         public static void Pulse(long now)
         {
@@ -424,7 +431,7 @@ namespace DOL.GS
                 }
                 case Phase.MusterHome:
                     // Owner 2026-12-08: the home muster leaves with those present too; the missing groups stay in the raid.
-                    if (leg == null || !SurvivorMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
+                    if (leg == null || !HomeMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
                         return;
                     Log($"RELIC_RAID_HOME_MUSTER_LEAVES raid={state.RaidId} present={leg.GroupsPresent}/{info.Forces.Length} carrier=\"{carrier.Name}\"");
                     EnterPhase(state, Phase.MarchHome, now);
