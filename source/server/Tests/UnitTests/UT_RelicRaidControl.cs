@@ -42,6 +42,16 @@ namespace DOL.UnitTests
             Assert.That(reason, Is.Not.Empty);
         }
 
+        [Test]
+        public void AnUnmarkedRaidKeepsItsOwnWait()
+        {
+            Assert.That(RaidSlot.TryBegin(eRaidKind.Relic, eRealm.Albion, out _), Is.True);
+            RaidLifecycle.MarkStopped("relic-test-late");
+            RaidLifecycle.UnmarkStopped("relic-test-late");
+            RaidLifecycle.End("relic-test-late", false, "Relic raid failed");
+            Assert.That(RaidSlot.TryBegin(eRaidKind.Relic, eRealm.Midgard, out _), Is.False, "the raid that ended on its own still waits");
+        }
+
         private const long March = 60 * 60_000L, Siege = 120 * 60_000L, Now = 10_000_000;
 
         [Test]

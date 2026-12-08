@@ -248,7 +248,13 @@ namespace DOL.GS
                 return false;
             }
             RaidLifecycle.MarkStopped(state.RaidId);
-            Finish(state, false, "Relic raid stopped from the dashboard", GameLoop.GameLoopTime);
+            if (!Finish(state, false, "Relic raid stopped from the dashboard", GameLoop.GameLoopTime))
+            {
+                // The raid had already ended on its own (its end is queued): it keeps its own outcome and wait.
+                RaidLifecycle.UnmarkStopped(state.RaidId);
+                reason = "No relic raid is running on this keep.";
+                return false;
+            }
             reason = $"The relic raid on {keep.Name} was stopped: its groups are released, and a new raid may start at once.";
             return true;
         }
@@ -464,13 +470,16 @@ namespace DOL.GS
         private static GameRelicPad HomePad(State state) => RelicMgr.GetPadsSnapshot().FirstOrDefault(pad =>
             pad.Realm == state.Realm && pad.PadType == state.Relic.RelicType && pad.MountedRelics.Count < 3);
 
-        private static void Finish(State state, bool success, string reason, long now)
+        /// <summary>Ends the raid's event; false when it had already ended (nothing is announced then).</summary>
+        private static bool Finish(State state, bool success, string reason, long now)
         {
+            if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
+                return false;
             RealmEventNotices.Queue(state.TargetId, state.Realm, success
                 ? $"{state.Relic.Name} is mounted in our shrine! The relic raid is won."
                 : $"The relic raid has failed. {state.Relic.Name} is lost to us.");
             Log($"RELIC_RAID_ENDED raid={state.RaidId} success={success} reason=\"{reason}\"");
-            AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now);
+            return true;
         }
 
         /// <summary>

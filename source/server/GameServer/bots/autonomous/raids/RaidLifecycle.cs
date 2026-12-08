@@ -18,6 +18,13 @@ namespace DOL.GS
                 Stopped[raidId] = 0;
         }
 
+        /// <summary>Takes the stop mark back: the raid had already ended on its own before the dashboard's STOP.</summary>
+        public static void UnmarkStopped(string raidId)
+        {
+            if (!string.IsNullOrEmpty(raidId))
+                Stopped.TryRemove(raidId, out _);
+        }
+
         public static void QueueEnd(string raidId, bool success, string reason)
         {
             if (!string.IsNullOrEmpty(raidId))
