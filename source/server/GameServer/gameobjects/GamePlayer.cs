@@ -11291,6 +11291,9 @@ namespace DOL.GS
                     // for players, so they get the player rules. Other stealthed NPCs are unchanged.
                     if (enemy is GameBot stealthedBot)
                         return CanDetectStealthedBot(stealthedBot);
+                    // Owner 2026-12-08: an army muster placeholder is for GMs only (they return above); players never see it.
+                    if (enemy is DOL.GS.Scripts.ArmyMusterMarker)
+                        return false;
                     // Custom feature to make stealthed NPCs actually invisible.
                     // Currently disabled.
                     return true;

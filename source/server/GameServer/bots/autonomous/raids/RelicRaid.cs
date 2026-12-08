@@ -29,9 +29,6 @@ namespace DOL.GS
             Failure,
         }
 
-        /// <summary>The regroup point lies this far outside gate 1, on the line from the keep's centre through the gate.</summary>
-        public const int RegroupDistance = 2_500;
-
         /// <summary>A bot carrier this near the home pad mounts the relic (the native mount radius).</summary>
         public const int MountRadius = 250;
 
@@ -390,9 +387,13 @@ namespace DOL.GS
                         state.Portal.RegionId, (int)state.Portal.Position.X, (int)state.Portal.Position.Y, (int)state.Portal.Position.Z, now);
                     break;
                 case Phase.MusterHome:
-                    if (AutonomousRvrStaging.TryGetBorderKeep(state.Realm, out var border))
+                    // Owner 2026-12-08: the home muster is round the border keep's placeholder (its frontier side).
+                    if (ArmyMusterPoints.BorderSite(state.Realm) is { } border)
+                    {
+                        Vector3 home = ArmyMusterPoints.Position(border);
                         AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, border.Name,
-                            border.RegionId, (int)border.Position.X, (int)border.Position.Y, (int)border.Position.Z, now);
+                            border.Region, (int)home.X, (int)home.Y, (int)home.Z, now);
+                    }
                     break;
                 case Phase.MarchHome:
                     GameRelicPad home = HomePad(state);
@@ -414,23 +415,12 @@ namespace DOL.GS
             AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now);
         }
 
-        /// <summary>The regroup point: RegroupDistance outside gate 1, put on the navmesh; the gate itself when that fails.</summary>
-        private static Vector3 RegroupPoint(AbstractGameKeep keep)
-        {
-            GameKeepDoor gate = keep.Doors.Values.OfType<GameKeepDoor>().FirstOrDefault(d => d.DoorId % 100 == 1);
-            Vector3 center = new(keep.X, keep.Y, keep.Z);
-            Vector3 gatePoint = gate != null ? new(gate.X, gate.Y, gate.Z) : center;
-            Vector2 direction = new(gatePoint.X - center.X, gatePoint.Y - center.Y);
-            if (direction.LengthSquared() < 1f)
-                return gatePoint;
-            direction = Vector2.Normalize(direction);
-            Vector3 wanted = new(gatePoint.X + direction.X * RegroupDistance, gatePoint.Y + direction.Y * RegroupDistance, gatePoint.Z);
-            Zone zone = WorldMgr.GetRegion(keep.Region)?.GetZone((int)wanted.X, (int)wanted.Y);
-            IPathfindingMgr nav = PathfindingProvider.Instance;
-            Vector3? floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
-                ? nav.GetClosestPoint(zone, wanted, 1_500, 1_500, 3_000, nav.DefaultFilters) : null;
-            return floor ?? gatePoint;
-        }
+        /// <summary>
+        /// Owner 2026-12-08: the regroup point is the relic keep's muster placeholder (ArmyMusterPoints): placed once 2000 units
+        /// outside gate 1 and saved, moved by a GM when needed. Before, it was recomputed 2500 units out on every raid.
+        /// </summary>
+        private static Vector3 RegroupPoint(AbstractGameKeep keep) =>
+            ArmyMusterPoints.RelicKeepSite(keep) is { } site ? ArmyMusterPoints.Position(site) : new(keep.X, keep.Y, keep.Z);
 
         private static void Log(string message)
         {

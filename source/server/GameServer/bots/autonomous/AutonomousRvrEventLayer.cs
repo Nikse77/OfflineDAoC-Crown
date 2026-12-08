@@ -154,6 +154,8 @@ public static partial class AutonomousRvrEventLayer
         public readonly Dictionary<long, long> MarchTurns = new();
         public readonly Dictionary<long, (string Force, eRealm Realm, long Tick, GameBot Bot, Vector3 Position, ushort Region)> Present = new();
         public readonly Dictionary<string, int[]> Slots = new(StringComparer.Ordinal);
+        // Owner 2026-12-08: each group's place on the muster spiral (0, 1, 2, ...), see ArmyMusterPoints.SpiralPost.
+        public readonly Dictionary<string, int> MusterIndexes = new(StringComparer.Ordinal);
         public readonly Dictionary<long, (string Force, long ProgressTick, double BestDistance, Vector3 Position, ushort Region)> Travel = new();
         /// <summary>Next RVR_MUSTER_STATUS line (diagnostics only, once a minute while the army musters).</summary>
         public long NextMusterStatusTick;
@@ -1010,7 +1012,21 @@ public static partial class AutonomousRvrEventLayer
     }
 
     public sealed record RallyOrder(string TargetId, eRealm Attacker, eRealm Defender, int[] Slots, long RemainingMilliseconds,
-        bool HomeMuster = false, RaidLeg Leg = null, string RaidId = null);
+        bool HomeMuster = false, RaidLeg Leg = null, string RaidId = null, int MusterIndex = 0);
+
+    /// <summary>
+    /// Owner 2026-12-08: a group's place on the muster spiral: the one it already has, else the smallest no other group still in
+    /// the event holds. Consecutive places keep the spiral tight (the first slot of an eight-slot block put ten groups on half a ring).
+    /// </summary>
+    public static int MusterIndexFor(IDictionary<string, int> indexes, ICollection<string> forces, string forceId)
+    {
+        if (indexes.TryGetValue(forceId, out int own)) return own;
+        var used = indexes.Where(pair => pair.Key != forceId && forces.Contains(pair.Key)).Select(pair => pair.Value).ToHashSet();
+        int index = 0;
+        while (used.Contains(index)) index++;
+        indexes[forceId] = index;
+        return index;
+    }
 
     /// <summary>
     /// Owner 2026-12-08: "l'esercito deve stare con il caporaid fino a quando l'assedio non può cominciare". Before a raid's siege
@@ -1516,7 +1532,8 @@ public static partial class AutonomousRvrEventLayer
             if (leg != null)
             {
                 RefreshEscortLeg(leg);
-                return new(leg.TargetId, leg.AttackerRealm, leg.DefenderRealm, [], 0, false, leg.RaidLeg);
+                return new(leg.TargetId, leg.AttackerRealm, leg.DefenderRealm, [], 0, false, leg.RaidLeg,
+                    MusterIndex: MusterIndexFor(leg.MusterIndexes, leg.Attackers.Keys, forceId));
             }
             // Only an attacking army musters. Defenders and the third realm are patrols at the keep now (owner 2026-12-01).
             var active = Events.Values.FirstOrDefault(entry => !entry.BattleStarted && entry.AttackerRealm == realm &&
@@ -1536,7 +1553,7 @@ public static partial class AutonomousRvrEventLayer
                 active.Slots[forceId] = slots;
             }
             return new(active.TargetId, active.AttackerRealm, active.DefenderRealm, slots, active.ExpiresTick - nowTick,
-                !active.Marching, null, active.RaidId);
+                !active.Marching, null, active.RaidId, MusterIndexFor(active.MusterIndexes, active.Attackers.Keys, forceId));
         }
     }
 

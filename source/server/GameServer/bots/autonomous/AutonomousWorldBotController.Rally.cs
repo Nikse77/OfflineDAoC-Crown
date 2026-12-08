@@ -14,6 +14,12 @@ public sealed partial class AutonomousWorldBotController
     private long _nextRallyProjection;
 
     private string _musterKey;
+    // Owner 2026-12-08: the group's place on the spiral of a raid leg's muster, for the leg it was computed for.
+    private string _raidLegPostKey;
+    private Vector3 _raidLegPost;
+    // A group this near a raid leg's muster heads for its own place on the spiral instead of the muster's centre.
+    private const float RaidLegPostApproach = 4000f;
+    private const float RaidLegPostReached = 120f;
     private Vector3? _musterPost;
 
     /// <summary>
@@ -151,15 +157,18 @@ public sealed partial class AutonomousWorldBotController
     private bool HandleSiegeMuster(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         if (bot.Realm != order.Attacker) return false;
-        if (!AutonomousRvrStaging.TryGetSiegeMuster(bot.Realm, _rvrDestination.RegionId, out AutonomousRvrStaging.BorderKeep home))
-            return false;
+        // Owner 2026-12-08: the army musters around its placeholder outside the portal keep (or the border keep at home).
+        ArmyMusterPoints.Site site = ArmyMusterPoints.OpeningSite(bot.Realm, _rvrDestination.RegionId);
+        if (site == null) return false;
+        var home = new AutonomousRvrStaging.BorderKeep(site.Region, ArmyMusterPoints.Position(site), site.Name);
         var members = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().OrderBy(member => member.DatabaseID).ToArray() ?? [bot];
         int memberIndex = Array.IndexOf(members, bot);
         if (memberIndex < 0 || memberIndex >= order.Slots.Length) return true;
         // Owner 2026-11-09: one post per GROUP (the post of its first slot), proven once and reused by every bot with the same keep,
         // realm and slot for ten minutes. Only the leader (or a bot without a leader here) walks to it; the members follow their
         // leader, and count as present when the leader stands on the post and they are near it - not each on a point of its own.
-        int groupSlot = order.Slots[0];
+        // Owner 2026-12-08: the group's place on the tight muster spiral (0, 1, 2, ...), no longer the first slot of its block.
+        int groupSlot = order.MusterIndex;
         string key = $"{order.TargetId}:{forceId}:{groupSlot}";
         if (_musterKey != key)
         {
@@ -216,14 +225,12 @@ public sealed partial class AutonomousWorldBotController
             postDeferred = true;
         else if (!_musterPost.HasValue && region != null)
         {
-            // A sunflower spread around the keep: every group its own spot, 120 units per ring.
-            double angle = groupSlot * 2.39996323;
-            float radius = 450 + 120 * MathF.Sqrt(groupSlot);
-            var raw = home.Position + new Vector3((float)Math.Cos(angle) * radius, (float)Math.Sin(angle) * radius, 0);
+            // Owner 2026-12-08: a tight spiral round the muster placeholder; posts at least 208 units apart, so groups never overlap.
+            var raw = ArmyMusterPoints.SpiralPost(home.Position, groupSlot);
             Zone zone = region.GetZone((int)raw.X, (int)raw.Y);
             var nav = PathfindingProvider.Instance;
             Vector3? floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
-                ? nav.GetClosestPoint(zone, raw, 160, 160, 800, nav.DefaultFilters) : raw;
+                ? nav.GetClosestPoint(zone, raw, 64, 64, 800, nav.DefaultFilters) : raw;
             // Owner 2026-11-04: the nearest floor may be a piece of mesh with no way in; keep only a post the army can reach.
             Vector3 wanted = floor ?? home.Position;
             Zone homeZone = region.GetZone((int)home.Position.X, (int)home.Position.Y);
@@ -424,6 +431,44 @@ public sealed partial class AutonomousWorldBotController
     /// Owner 2026-12-07 (relic raid, C4d): a raid leg. A march leg walks in the army column behind the march leader; a muster
     /// leg (or a march with no column here yet) brings the group to the point, where its members wait and report attendance.
     /// </summary>
+    /// <summary>
+    /// Owner 2026-12-08: at a raid leg's muster (outside the relic keep, at home) each group stands at its own place on the tight
+    /// spiral round the muster placeholder: the leader walks to it, the members keep with their leader. Before, every bot stopped
+    /// wherever it came within 600 units of the centre.
+    /// </summary>
+    private bool HandleRaidLegPost(GameBot bot, AutonomousRvrEventLayer.RaidLeg leg, string legId, int musterIndex)
+    {
+        if (_groupDirective?.IsDynamic == true && _groupDirective.Leader is { IsAlive: true } groupLeader && groupLeader != bot)
+        {
+            FollowDynamicGroupLeader(bot, _groupDirective);
+            SetRvrStatus(bot, "Raid muster", leg.Name, "With its leader at the group's place round the raid muster");
+            return true;
+        }
+        string key = $"{legId}:{musterIndex}:{leg.Region}:{leg.X},{leg.Y}";
+        if (_raidLegPostKey != key)
+        {
+            _raidLegPostKey = key;
+            Vector3 center = new(leg.X, leg.Y, leg.Z);
+            Vector3 raw = ArmyMusterPoints.SpiralPost(center, musterIndex);
+            Zone zone = bot.CurrentRegion?.GetZone((int)raw.X, (int)raw.Y);
+            var nav = PathfindingProvider.Instance;
+            Vector3 floor = zone != null && nav.IsAvailable && nav.HasNavmesh(zone)
+                ? nav.GetClosestPoint(zone, raw, 64, 64, 800, nav.DefaultFilters) ?? raw : raw;
+            _raidLegPost = AutonomousReachablePost.Resolve(nav, zone, center, floor);
+        }
+        if (Vector2.Distance(new(bot.X, bot.Y), new(_raidLegPost.X, _raidLegPost.Y)) <= RaidLegPostReached)
+        {
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            SetRvrStatus(bot, "Raid muster", leg.Name, "At the group's place round the raid muster; waiting for the raid's next order");
+            return true;
+        }
+        IssuePath(bot, _raidLegPost);
+        SetRvrStatus(bot, "Raid: going to the group's place at the muster", leg.Name,
+            $"{(int)Vector2.Distance(new(bot.X, bot.Y), new(_raidLegPost.X, _raidLegPost.Y))} units to go");
+        return true;
+    }
+
     private bool HandleRaidLeg(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
@@ -462,6 +507,8 @@ public sealed partial class AutonomousWorldBotController
         bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind);
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster)
             AutonomousRvrEventLayer.ReportRaidLegAttendance(order.TargetId, forceId, bot, atPoint, GameLoop.GameLoopTime);
+        if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster && sameRegion && distance <= RaidLegPostApproach)
+            return HandleRaidLegPost(bot, leg, legId, order.MusterIndex);
         if (atPoint)
         {
             bot.StopMovingOnPath();

@@ -239,6 +239,8 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-12-07: raid ends queued by the siege layer release their groups here, outside both locks.
             RaidLifecycle.Pulse();
             RelicRaid.Pulse(now);
+            // Owner 2026-12-08: the army muster placeholders missing after start are placed once, here (serial tick).
+            ArmyMusterPoints.Pulse();
             AutonomousRvrEventLayer.PulseRelicChases(now);
             AutonomousObjectiveAssignments.ReconcileIfDue();
             // Outside Sync: its group changes call back into OnMemberRemoved, which takes Sync.
