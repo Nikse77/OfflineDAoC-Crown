@@ -31,7 +31,8 @@ intended behaviour until a run confirms it.
    opens (posterns 3-6, doors 7-9), also when they were already open at server start or at the raid's start; when gate 1, or
    both 10 and 11, close again every other door closes, except a door still broken (10% health or less).
 4. **Pickup:** the first bot of the raiding realm to reach the relic (within 600 units) takes it up, if it has two free backpack
-   slots, in the raid or not; it becomes the carrier and the raid goes on with it. A player may take it first. The native rules still
+   slots, in the raid or not. A bot from outside the raid brings its whole group into the raid (it leads it), unless the group
+   has a player or is in another raid; the carrier then leads the army. A player may take it first. The native rules still
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
@@ -126,6 +127,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
 | `RELIC_RAID_REGROUP_LEAVES`, `RELIC_RAID_HOME_MUSTER_LEAVES` | the regroup / home muster ended: groups present / groups of the raid |
 | `RELIC_RAID_CARRIER` | who carries the relic now |
+| `RELIC_RAID_CARRIER_GROUP_JOINED`, `RELIC_RAID_CARRIER_GROUP_NOT_JOINED` | the group of a carrier from outside the raid joined it / could not (reason) |
 | `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
 | `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |
 

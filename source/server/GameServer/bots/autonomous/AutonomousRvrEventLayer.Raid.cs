@@ -52,6 +52,21 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
+    /// <summary>Owner 2026-12-08: adds a group to a running raid's attackers (the relic carrier's group from outside the raid).</summary>
+    public static bool AddRaidForce(string raidId, string forceId, int members)
+    {
+        if (string.IsNullOrEmpty(raidId) || string.IsNullOrEmpty(forceId))
+            return false;
+        lock (Sync)
+        {
+            ActiveEvent active = Events.Values.FirstOrDefault(entry => entry.RaidId == raidId);
+            if (active == null)
+                return false;
+            active.Attackers[forceId] = members;
+            return true;
+        }
+    }
+
     public enum RaidLegKind
     {
         March,

@@ -46,6 +46,8 @@ namespace DOL.GS
             public bool PickedUp;
             public GameLiving Carrier;
             public bool RecoveringRelic;
+            /// <summary>The last carrier from outside the raid whose group was brought in (tried once per carrier).</summary>
+            public GameBot JoinTried;
         }
 
         /// <summary>Owner 2026-12-08: at the regroup after the pickup a group counts as present within this of the carrier.</summary>
@@ -340,6 +342,10 @@ namespace DOL.GS
             }
             GameLiving carrier = relic.CurrentCarrier;
             bool ourCarrier = carrier != null && carrier.Realm == state.Realm && carrier.IsAlive;
+            // Owner 2026-12-08: a bot carrier from outside the raid brings its group into the raid before it leads the army.
+            if (ourCarrier && carrier is GameBot carrierBot && carrierBot != state.JoinTried &&
+                RaidRoster.RaidOf(carrierBot.Group) != state.RaidId)
+                JoinCarrierGroup(state, carrierBot);
             if (state.Phase == Phase.Siege)
             {
                 if (!ourCarrier)
@@ -416,6 +422,16 @@ namespace DOL.GS
                         relic.RelicPadTakesOver(home, false);
                     return;
             }
+        }
+
+        private static void JoinCarrierGroup(State state, GameBot carrier)
+        {
+            state.JoinTried = carrier;
+            var joined = AutonomousBotGroupCoordinator.JoinCarrierGroup(state.RaidId, carrier, out string reason);
+            if (joined is { } force && AutonomousRvrEventLayer.AddRaidForce(state.RaidId, force.ForceId, force.Members))
+                Log($"RELIC_RAID_CARRIER_GROUP_JOINED raid={state.RaidId} carrier=\"{carrier.Name}\" force={force.ForceId} members={force.Members}");
+            else
+                Log($"RELIC_RAID_CARRIER_GROUP_NOT_JOINED raid={state.RaidId} carrier=\"{carrier.Name}\" reason=\"{reason ?? "the raid event is gone"}\"");
         }
 
         private static void EnterPhase(State state, Phase phase, long now)

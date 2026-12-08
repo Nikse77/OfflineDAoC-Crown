@@ -178,6 +178,30 @@ public static partial class AutonomousBotGroupCoordinator
                 .Select(group => Sessions[group].Id).ToArray();
     }
 
+    /// <summary>
+    /// Owner 2026-12-08: "il suo gruppo entra nel raid". A bot outside the raid that takes the raid's relic brings its whole group into
+    /// the raid, with itself as the leader: a raid session (new force id), reserved like a recruited group. Not a group already in a
+    /// raid or a realm raid, nor one with a player. Returns the force and its bot count, or null with the reason.
+    /// </summary>
+    public static (string ForceId, int Members)? JoinCarrierGroup(string raidId, GameBot carrier, out string reason)
+    {
+        reason = null;
+        lock (Sync)
+        {
+            Group group = carrier?.Group;
+            if (group == null) { reason = "the carrier has no group"; return null; }
+            if (RaidRoster.IsReserved(group)) { reason = "its group is already in a raid"; return null; }
+            if (AutonomousRealmRaid.GetView(group) != null) { reason = "its group is in a realm raid"; return null; }
+            var all = group.GetMembersInTheGroup();
+            if (all.Any(member => member is not GameBot)) { reason = "a player is in its group"; return null; }
+            GameBot[] members = all.OfType<GameBot>().ToArray();
+            Session session = NewSession(group, carrier, members.Length, eAutonomousObjectiveKind.RvR);
+            if (session == null) { reason = "no meeting point for its group"; return null; }
+            SwapToRaidSession(raidId, group, members, session, "Relic raid: the relic carrier's group joins");
+            return (session.Id, members.Length);
+        }
+    }
+
     /// <summary>Releases the raid group whose task is this siege force (a group missing at a muster).</summary>
     public static void ReleaseRaidForce(string forceId, string reason)
     {
