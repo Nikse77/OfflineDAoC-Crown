@@ -11,7 +11,8 @@ namespace DOL.GS.Keeps
     /// </summary>
     public class GameKeepDoor : GameDoorBase, IKeepItem
     {
-        private const int DOOR_CLOSE_THRESHOLD = 15;
+        // Owner 2026-12-08: a broken keep door closes again above 10% (was 15%).
+        public const int DOOR_CLOSE_THRESHOLD = 10;
         // Owner 2026-12-04: Cathal's Albion portal-keep doors sit on the raised 4,963
         // threshold while the courtyard is at 4,899. Teleporting at the door Z and
         // only 150 units sideways dropped the player between the two leaves.
@@ -656,7 +657,9 @@ namespace DOL.GS.Keeps
             }
         }
 
-        protected const int REPAIR_INTERVAL = 30 * 60 * 1000;
+        // Owner 2026-12-08: a keep door repairs 5% every 5 minutes (was every 30): a door broken by one relic raid stood open
+        // at 14.98% when the next raid came, two hours later.
+        protected const int REPAIR_INTERVAL = 5 * 60 * 1000;
 
         protected override int HealthRegenerationTimerCallback(ECSGameTimer timer)
         {
@@ -664,8 +667,8 @@ namespace DOL.GS.Keeps
                 return 0;
 
             // Not while enemies are still at the keep (2026-10-30 livestream: a broken relic temple door crossed the
-            // 15% close line on this tick and shut behind a raid fighting guards inside; a keep is only "in combat"
-            // for 5 minutes after a door or lord hit, and relic temples have no lord). Same 5% per 30 minutes otherwise.
+            // close line on this tick and shut behind a raid fighting guards inside; a keep is only "in combat"
+            // for 5 minutes after a door or lord hit, and relic temples have no lord). Same 5% per 5 minutes otherwise.
             if (!Component.Keep.InCombat && !EnemiesNear())
                 Repair(MaxHealth / 100 * 5);
 

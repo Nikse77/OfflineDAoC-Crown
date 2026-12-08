@@ -32,5 +32,11 @@ namespace DOL.UnitTests
 
         [Test]
         public void AnIntactDoorOpenedByTheRuleClosesAgain() => Assert.That(RelicKeepDoors.ClosesAgain(true, 100), Is.True);
+
+        [Test]
+        public void ADoorAboveTenPercentIsNoLongerBroken() => Assert.That(RelicKeepDoors.ClosesAgain(true, 11), Is.True);
+
+        [Test]
+        public void TheCloseThresholdIsTenPercent() => Assert.That(DOL.GS.Keeps.GameKeepDoor.DOOR_CLOSE_THRESHOLD, Is.EqualTo(10));
     }
 }

@@ -17,7 +17,7 @@ namespace DOL.GS.Keeps
         private static readonly HashSet<GameKeepDoor> Opened = new();
         private static bool _updating;
 
-        public const int ClosedThresholdPercent = 15;
+        public const int ClosedThresholdPercent = GameKeepDoor.DOOR_CLOSE_THRESHOLD;
 
         /// <summary>Door number inside its keep (the last two digits of the door id).</summary>
         public static int Number(GameKeepDoor door) => door.DoorId % 100;
@@ -28,7 +28,7 @@ namespace DOL.GS.Keeps
         /// <summary>A door that decides the rule: gate 1 and the inner doors 10 and 11. Pure.</summary>
         public static bool IsDeciding(int number) => number is 1 or 10 or 11;
 
-        /// <summary>A door opened by the rule closes again unless it is really broken (an attackable door at or below 15%). Pure.</summary>
+        /// <summary>A door opened by the rule closes again unless it is really broken (an attackable door at or below the close threshold, 10%). Pure.</summary>
         public static bool ClosesAgain(bool attackable, int healthPercent) => !attackable || healthPercent > ClosedThresholdPercent;
 
         private static bool IsOpen(GameKeepDoor door) => !door.IsAlive || door.State == eDoorState.Open;
