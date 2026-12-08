@@ -72,9 +72,10 @@ namespace DOL.GS
         public static bool CarrierMarchPhase(Phase phase) => phase is Phase.MarchToPortal or Phase.MarchHome;
 
         /// <summary>
-        /// Owner 2026-12-08: "la scelta del portatore: il primo che arriva la raccoglie". During a relic raid any bot of the raid takes
-        /// its relic, the first to reach it, if it has <see cref="CarrierFreeSlots"/> free backpack slots (owner M4); other bots of the
-        /// raiding realm leave it to the raid. Everyone else follows the native rules.
+        /// Owner 2026-12-08: "la scelta del portatore: il primo che arriva la raccoglie". During a relic raid any bot of the raiding
+        /// realm takes its relic, the first to reach it, if it has <see cref="CarrierFreeSlots"/> free backpack slots (owner M4); since
+        /// the later 2026-12-08 change a bot outside the raid may take it too (a party outside the raid stood on the Dun Lamfhota pad
+        /// while the raid had no path up). Everyone else follows the native rules.
         /// </summary>
         public static bool MayPickUp(GameBot bot, GameRelic relic)
         {
@@ -83,12 +84,11 @@ namespace DOL.GS
                 state = _state;
             if (state == null || relic != state.Relic || bot?.Realm != state.Realm)
                 return true;
-            return MayTake(RaidRoster.RaidOf(bot.Group) == state.RaidId,
-                bot.Inventory?.CountSlots(false, eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) ?? 0);
+            return MayTake(bot.Inventory?.CountSlots(false, eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) ?? 0);
         }
 
-        /// <summary>A bot of the raiding realm takes the raid's relic when it is in the raid and has room for it. Pure.</summary>
-        public static bool MayTake(bool inRaid, int freeSlots) => inRaid && freeSlots >= CarrierFreeSlots;
+        /// <summary>A bot of the raiding realm takes the raid's relic when it has room for it. Pure.</summary>
+        public static bool MayTake(int freeSlots) => freeSlots >= CarrierFreeSlots;
 
         /// <summary>The raid's relic lying on the ground, for a bot of the raid that may take it; else null.</summary>
         public static GameRelic FallenRelic(GameBot bot)
@@ -192,6 +192,8 @@ namespace DOL.GS
                     RaidId = raidId, Realm = realm, Relic = relic, Keep = keep, TargetId = targetId, Portal = portal,
                     Regroup = RegroupPoint(keep), Phase = Phase.Siege,
                 };
+            // Owner 2026-12-08: doors already open when the raid starts (broken by an earlier raid) apply the all-doors rule now.
+            Keeps.RelicKeepDoors.Refresh(keep);
             string realmName = GlobalConstants.RealmToName(realm);
             RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at the portal keep under the King, then marches on {keep.Name} for {relic.Name}!");
             RealmEventNotices.Queue(targetId, keep.Realm, $"{realmName} gathers a relic raid against {keep.Name}! Guard {relic.Name}!");

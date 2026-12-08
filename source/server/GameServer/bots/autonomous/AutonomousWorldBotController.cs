@@ -3152,7 +3152,7 @@ namespace DOL.GS
         private GameRelic FindInteractableRelic(GameBot bot) =>
             RelicMgr.GetRelics()
                 .Where(relic => relic.ObjectState is GameObject.eObjectState.Active && relic.CurrentRegionID == bot.CurrentRegionID)
-                // Owner 2026-12-08: during a relic raid any bot of the raid takes its relic, the first to reach it.
+                // Owner 2026-12-08: during a relic raid any bot of the raiding realm takes its relic, the first to reach it.
                 .Where(relic => RelicRaid.MayPickUp(bot, relic))
                 .Where(relic => Distance(bot.X, bot.Y, relic.X, relic.Y) <= 600)
                 .Where(relic => !relic.IsMounted || relic.Realm != bot.Realm && RelicMgr.CanPickupRelicFromShrine(bot, relic))

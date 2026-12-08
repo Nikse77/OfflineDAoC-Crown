@@ -241,6 +241,8 @@ public static partial class AutonomousBotGroupCoordinator
             RelicRaid.Pulse(now);
             // Owner 2026-12-08: the army muster placeholders missing after start are placed once, here (serial tick).
             ArmyMusterPoints.Pulse();
+            // Owner 2026-12-08: once after start, relic keeps whose gate 1 and door 10 or 11 were loaded open open every door.
+            Keeps.RelicKeepDoors.CheckAllOnce();
             AutonomousRvrEventLayer.PulseRelicChases(now);
             AutonomousObjectiveAssignments.ReconcileIfDue();
             // Outside Sync: its group changes call back into OnMemberRemoved, which takes Sync.

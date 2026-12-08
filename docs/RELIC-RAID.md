@@ -27,9 +27,11 @@ intended behaviour until a run confirms it.
    it waits for most of the column (60%, at most 12 minutes) and the siege starts.
 3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
    and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the
-   doors' health). With the gates open the army goes to the shrine.
-4. **Pickup:** the first bot of the raid to reach the relic (within 600 units) takes it up, if it has two free backpack slots;
-   bots of the realm outside the raid leave it. A player may take it first. The native rules still
+   doors' health). With the gates open the army goes to the shrine. Once gate 1 and door 10 or 11 are open every other door
+   opens (posterns 3-6, doors 7-9), also when they were already open at server start or at the raid's start; when gate 1, or
+   both 10 and 11, close again every other door closes, except a door still broken (10% health or less).
+4. **Pickup:** the first bot of the raiding realm to reach the relic (within 600 units) takes it up, if it has two free backpack
+   slots, in the raid or not; it becomes the carrier and the raid goes on with it. A player may take it first. The native rules still
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every

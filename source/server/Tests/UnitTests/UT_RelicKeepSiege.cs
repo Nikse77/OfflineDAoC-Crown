@@ -21,12 +21,12 @@ namespace DOL.UnitTests
             Assert.That(AutonomousWorldBotController.RelicDoorRequired(number, innerPairOpen), Is.EqualTo(expected));
 
         [Test]
-        public void ARaidBotWithRoomTakesTheRelic() => Assert.That(RelicRaid.MayTake(true, 2), Is.True);
+        public void ABotWithRoomTakesTheRelic() => Assert.That(RelicRaid.MayTake(2), Is.True);
 
         [Test]
-        public void ABotOutsideTheRaidLeavesItToTheRaid() => Assert.That(RelicRaid.MayTake(false, 10), Is.False);
+        public void ABotWithPlentyOfRoomTakesItWhetherInTheRaidOrNot() => Assert.That(RelicRaid.MayTake(10), Is.True);
 
         [Test]
-        public void ARaidBotWithAFullBackpackLeavesItToTheNext() => Assert.That(RelicRaid.MayTake(true, 1), Is.False);
+        public void ABotWithAFullBackpackLeavesItToTheNext() => Assert.That(RelicRaid.MayTake(1), Is.False);
     }
 }
