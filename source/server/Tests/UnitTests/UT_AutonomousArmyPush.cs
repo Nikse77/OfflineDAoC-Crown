@@ -56,6 +56,36 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AGroupLeaderMadeMarchLeaderStartsTheClockAnew()
+        {
+            var state = new AutonomousArmyPush.State();
+            Vector2 spot = new(440_000, 338_000);
+            long t = 1_000;
+            // Five minutes of a group fight in one place under the plain rule.
+            for (int minute = 0; minute <= 5; minute++)
+                AutonomousArmyPush.Update(ref state, spot, t + minute * 60_000L, true, out _);
+            // Made march leader of the raid: one more minute is not six of its own.
+            long promoted = t + 6 * 60_000L;
+            Assert.That(AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105, promoted, true, out _), Is.False);
+            Assert.That(AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105, promoted + AutonomousArmyPush.StallMilliseconds - 1, true, out _), Is.False);
+            Assert.That(AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105, promoted + AutonomousArmyPush.StallMilliseconds, true, out bool started), Is.True);
+            Assert.That(started, Is.True);
+        }
+
+        [Test]
+        public void AMarchLeaderMadeGroupLeaderStartsTheClockAnew()
+        {
+            var state = new AutonomousArmyPush.State();
+            Vector2 spot = new(440_000, 338_000);
+            long t = 1_000;
+            for (int minute = 0; minute <= 5; minute++)
+                AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105, t + minute * 60_000L, true, out _);
+            long demoted = t + 6 * 60_000L;
+            Assert.That(AutonomousArmyPush.Update(ref state, spot, demoted, true, out _), Is.False);
+            Assert.That(AutonomousArmyPush.Update(ref state, spot, demoted + AutonomousArmyPush.StallMilliseconds - 1, true, out _), Is.False);
+        }
+
+        [Test]
         public void ARaidLeaderWithoutAFightNeverPushes()
         {
             var state = new AutonomousArmyPush.State();

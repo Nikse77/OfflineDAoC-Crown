@@ -31,6 +31,9 @@ public static class AutonomousArmyPush
         public long LastFighting;
         /// <summary>The distance to the target at the anchor (UpdateTowardTarget only).</summary>
         public float AnchorToTarget;
+        /// <summary>True while UpdateTowardTarget keeps the state. A bot that changes role (a group leader made march leader, or the
+        /// reverse) switches rule, and the clock starts anew instead of inheriting the other rule's anchor.</summary>
+        public bool TowardTarget;
     }
 
     /// <summary>
@@ -42,9 +45,10 @@ public static class AutonomousArmyPush
         started = false;
         if (fighting)
             state.LastFighting = now;
-        if (state.Since == 0 || Vector2.Distance(here, state.Anchor) > StallDistance ||
+        if (state.Since == 0 || state.TowardTarget || Vector2.Distance(here, state.Anchor) > StallDistance ||
             state.LastFighting == 0 || now - state.LastFighting > FightGraceMilliseconds)
         {
+            state.TowardTarget = false;
             state.Anchor = here;
             state.Since = now;
         }
@@ -70,9 +74,10 @@ public static class AutonomousArmyPush
         started = false;
         if (fighting)
             state.LastFighting = now;
-        if (state.Since == 0 || state.AnchorToTarget - toTarget > StallDistance ||
+        if (state.Since == 0 || !state.TowardTarget || state.AnchorToTarget - toTarget > StallDistance ||
             state.LastFighting == 0 || now - state.LastFighting > FightGraceMilliseconds)
         {
+            state.TowardTarget = true;
             state.AnchorToTarget = toTarget;
             state.Since = now;
         }

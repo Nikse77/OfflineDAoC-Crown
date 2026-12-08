@@ -971,10 +971,10 @@ public sealed partial class AutonomousWorldBotController
         if (leader == bot)
         {
             // Only a stuck fight can start a push (owner 2026-11-14): the leader or the column near it is fighting.
-            // Owner 2026-12-08: a raid's leader counts a fight of its column anywhere in the region (as it holds and helps for it) and
-            // measures progress toward the target (AutonomousArmyPush.UpdateTowardTarget).
+            // Owner 2026-12-08: a raid's march leader measures progress toward the target (AutonomousArmyPush.UpdateTowardTarget); the
+            // fight counted is still the one near it, so a leader waiting for a group fighting far away never pushes (owner 2026-11-14).
             bool fightingNow = bot.InCombat || bot.IsAttacking || army.Any(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
-                (member.InCombat || member.IsAttacking) && (raidMarch || bot.IsWithinRadius(member, ArmyCombatHoldRadius)));
+                (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
             bool started;
             if (raidMarch)
                 AutonomousArmyPush.UpdateTowardTarget(ref _armyPush, Vector2.Distance(here, new(keep.X, keep.Y)), now, fightingNow, out started);
