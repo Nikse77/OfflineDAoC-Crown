@@ -533,7 +533,33 @@ namespace DOL.GS
             finally { _probeTrace = null; }
         }
 
+        // A height difference this small is already accepted by the corridor proof (48 units to the end).
+        private const float ColumnFloorRetryHeight = 48f;
+
+        /// <summary>
+        /// Owner 2026-12-08: armies stopped and walked back and forth on the Emain Macha / Breifine border. The goal (the
+        /// leader or a formation slot) and the start carry the actor's stored height, which drifts 300-1,100 units off the
+        /// ground on hills; the corridor proof needs the end within 48 units, so every crossing failed (NoSafeZoneSeam) and
+        /// the failure was remembered for the whole group. Probe on the live meshes: the same goal XY plans at the floor's
+        /// height and fails 100 units above it; 5 of 6 logged failures plan with the goal on the floor, the 6th with the
+        /// start on it. A plan that fails is tried once more from and to the floor in the same XY column.
+        /// </summary>
         private static bool TryNextStep(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal, IPathfindingMgr nav,
+            out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed, ZoneStepBudget budget)
+        {
+            if (TryNextStepOnce(topology, from, to, start, goal, nav, out step, allowed, budget)) return true;
+            if (budget?.Deferred == true) return false;
+            bool startMoved = AutonomousNavigationSurface.TryColumnFloor(nav, from, start, out Vector3 startFloor) &&
+                MathF.Abs(startFloor.Z - start.Z) > ColumnFloorRetryHeight;
+            bool goalMoved = AutonomousNavigationSurface.TryColumnFloor(nav, to, goal, out Vector3 goalFloor) &&
+                MathF.Abs(goalFloor.Z - goal.Z) > ColumnFloorRetryHeight;
+            if (!startMoved && !goalMoved) return false;
+            _probeTrace?.Add($"retry on the column floor start={(startMoved ? startFloor : start)} goal={(goalMoved ? goalFloor : goal)}");
+            return TryNextStepOnce(topology, from, to, startMoved ? startFloor : start, goalMoved ? goalFloor : goal,
+                nav, out step, allowed, budget);
+        }
+
+        private static bool TryNextStepOnce(Topology topology, Zone from, Zone to, Vector3 start, Vector3 goal, IPathfindingMgr nav,
             out AutonomousZoneBoundaryRouting.Step step, Func<Zone, bool> allowed, ZoneStepBudget budget)
         {
             step = default;

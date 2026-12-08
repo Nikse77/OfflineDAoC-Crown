@@ -107,6 +107,29 @@ public static class AutonomousNavigationSurface
         return true;
     }
 
+    // Owner 2026-12-08 (Emain Macha / Breifine border): a moving actor's stored height follows the straight line between
+    // its path corners, not the ground, so on hilly frontier it drifts 300-1,100 units above or below the floor.
+    public const float MaximumColumnFloorOffset = 1536f;
+
+    /// <summary>
+    /// The walkable floor in the same XY column nearest to <paramref name="position"/>'s height, up to
+    /// <see cref="MaximumColumnFloorOffset"/> above or below it. For route planning only, as a retry after a plan from
+    /// the raw height failed; the actor is never moved there and every leg from it is still proven.
+    /// </summary>
+    public static bool TryColumnFloor(IPathfindingMgr nav, Zone zone, Vector3 position, out Vector3 floor)
+    {
+        floor = position;
+        if (zone == null || nav == null || !nav.IsAvailable || !nav.HasNavmesh(zone)) return false;
+        Vector3? candidate = nav.GetClosestPoint(zone, position, 2, 2, MaximumColumnFloorOffset, nav.DefaultFilters);
+        if (!candidate.HasValue || !float.IsFinite(candidate.Value.X) || !float.IsFinite(candidate.Value.Y) ||
+            !float.IsFinite(candidate.Value.Z) ||
+            Vector2.DistanceSquared(new(position.X, position.Y), new(candidate.Value.X, candidate.Value.Y)) > 4 ||
+            MathF.Abs(candidate.Value.Z - position.Z) > MaximumColumnFloorOffset)
+            return false;
+        floor = candidate.Value;
+        return true;
+    }
+
     public static bool IsLocalFloor(Vector3 position, Vector3 floor) =>
         float.IsFinite(floor.X) && float.IsFinite(floor.Y) && float.IsFinite(floor.Z) &&
         Vector2.DistanceSquared(new(position.X, position.Y), new(floor.X, floor.Y)) <= 4 &&
