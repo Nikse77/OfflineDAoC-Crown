@@ -631,6 +631,7 @@ namespace DOL.GS.Keeps
             State = eDoorState.Open;
             BroadcastDoorStatus();
             SaveIntoDatabase();
+            RelicKeepDoors.Update(this);
         }
 
         /// <summary>
@@ -640,6 +641,7 @@ namespace DOL.GS.Keeps
         {
             State = eDoorState.Closed;
             BroadcastDoorStatus();
+            RelicKeepDoors.Update(this);
         }
 
         /// <summary>
