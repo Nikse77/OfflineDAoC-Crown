@@ -118,5 +118,30 @@ namespace DOL.GS
         /// </summary>
         public static bool IsMarching(GameBot bot, long now) =>
             bot != null && Marching.TryGetValue(bot, out MarchMark mark) && now - mark.Tick < FormationMarkMilliseconds;
+
+        private static readonly ConditionalWeakTable<GameBot, MarchMark> ArmyMarching = new();
+
+        /// <summary>
+        /// Owner 2026-12-08: "niente buff tra la partenza e l'arrivo" on every army march (sieges and raids), the speed spell excepted.
+        /// Every turn of an army's march outside the target's camp refreshes this mark (leader, group leaders and members alike); the
+        /// buff upkeep reads it (BotBrain). The second relic raid on Dun Lamfhota stood five minutes at its first halt because a
+        /// Theurgist of the march leader's party recast a bladeturn without end and the party's buff wait ran to its cap.
+        /// </summary>
+        public static void MarkArmyMarching(GameBot bot, long now)
+        {
+            if (bot == null)
+                return;
+            ArmyMarching.GetOrCreateValue(bot).Tick = now;
+        }
+
+        /// <summary>True while the bot is on an army's march (the mark lapses like the formation mark).</summary>
+        public static bool IsArmyMarching(GameBot bot, long now) =>
+            bot != null && ArmyMarching.TryGetValue(bot, out MarchMark mark) && now - mark.Tick < FormationMarkMilliseconds;
+
+        /// <summary>The march runs until the bot is inside the target's camp radius; there the buffs come back. Pure.</summary>
+        public static bool OnArmyMarch(float distanceToTarget, int arrivalRadius) => distanceToTarget > arrivalRadius;
+
+        /// <summary>On an army's march only the speed spell is kept up. Pure.</summary>
+        public static bool ArmyMarchAllowsBuff(bool armyMarching, bool speedSpell) => !armyMarching || speedSpell;
     }
 }

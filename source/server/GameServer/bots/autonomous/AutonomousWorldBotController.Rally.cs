@@ -924,6 +924,9 @@ public sealed partial class AutonomousWorldBotController
         AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
         if (bot.CurrentRegionID != keep.Region) return false;
         Vector2 here = new(bot.X, bot.Y);
+        // Owner 2026-12-08: no buffs between departure and arrival on an army's march, the speed spell excepted (BotBrain upkeep).
+        if (AutonomousGroupMarchRoster.OnArmyMarch(Vector2.Distance(here, new(keep.X, keep.Y)), keep.ArrivalRadius))
+            AutonomousGroupMarchRoster.MarkArmyMarching(bot, GameLoop.GameLoopTime);
         // Owner 2026-12-08: a raid's army stays with its leader at the camp edge until the siege battle starts; only the leader
         // runs the arrival (its wait for the column, then the battle). Ordinary sieges hand over to their camp posts here.
         GameBot raidLeader = keep.RaidSiege ? AutonomousRvrEventLayer.MarchLeader(targetId) : null;
@@ -1080,7 +1083,9 @@ public sealed partial class AutonomousWorldBotController
                 return true;
             }
             if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
-            if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
+            // Owner 2026-12-08: no wait for buffs on an army's march (AutonomousGroupMarchRoster.MarkArmyMarching); a wait begun
+            // before the march is closed.
+            EndBuffHold(bot);
             bool detouring = TryArmyDetour(bot, keep, targetId);
             bot.TempProperties.SetProperty(ArmyDetourProperty, detouring);
             if (detouring)
@@ -1165,7 +1170,8 @@ public sealed partial class AutonomousWorldBotController
 
         // A group leader that is not the march leader waits for its own members too, through the same helper.
         if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
-        if (!pushing && HoldForBuffsAtStop(bot, "march")) return true;
+        // Owner 2026-12-08: no wait for buffs on an army's march either for a group leader.
+        EndBuffHold(bot);
 
         Vector3 center = leader.IsMoving ? AutonomousGroupMotion.PredictLeader(leader) : new(leader.X, leader.Y, leader.Z);
         int side = (int)((uint)(bot.Group?.GetHashCode() ?? (int)bot.DatabaseID) % 6U);

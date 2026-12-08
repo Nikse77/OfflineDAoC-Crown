@@ -2299,10 +2299,13 @@ namespace DOL.AI.Brain
             // Owner 2026-11-15: a gamebot with a group speed pulse keeps it fixed whenever it is not fighting, standing or walking.
             bool holdsSpeed = HoldsGroupSpeed(traveling);
             int maintenancePulse = BotMaintenancePulsePolicy.Choose(known, holdsSpeed);
+            // Owner 2026-12-08: "niente buff tra la partenza e l'arrivo" on an army's march (sieges and raids), speed excepted.
+            bool armyMarching = AutonomousGroupMarchRoster.IsArmyMarching(bot, GameLoop.GameLoopTime);
             IEnumerable<Spell> candidates = known
                 .Where(spell => BotMaintenancePulsePolicy.CanMaintain(spell, maintenancePulse))
                 .Where(spell => spell.SpellType != eSpellType.SpeedEnhancement || holdsSpeed)
                 .Where(spell => !leaderMoving || spell.SpellType == eSpellType.SpeedEnhancement)
+                .Where(spell => AutonomousGroupMarchRoster.ArmyMarchAllowsBuff(armyMarching, spell.SpellType == eSpellType.SpeedEnhancement))
                 .OrderBy(spell => BotBuffRules.CastingStep(bot.CharacterClass, spell, holdsSpeed, LivingHasEffect(bot, spell)))
                 .ThenByDescending(spell => spell.Value)
                 .ThenByDescending(spell => spell.Level);

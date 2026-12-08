@@ -39,4 +39,23 @@ public class UT_PartyBuffHold
     [TestCase(1_000L, 500L, 61_001L, false, TestName = "an old empty scan no longer counts")]
     public void ACasterIsSettledAfterAnEmptyScanAndNoCastSince(long idle, long cast, long now, bool expected) =>
         Assert.That(BotBrain.BuffsSettled(idle, cast, now), Is.EqualTo(expected));
+
+    /// <summary>Owner 2026-12-08: no buffs between departure and arrival on an army's march, the speed spell excepted.</summary>
+    [TestCase(true, true, true, TestName = "on the march the speed spell is kept up")]
+    [TestCase(true, false, false, TestName = "on the march no other buff is cast")]
+    [TestCase(false, false, true, TestName = "off the march every buff as before")]
+    public void AnArmyMarchKeepsOnlyTheSpeedSpell(bool armyMarching, bool speedSpell, bool expected) =>
+        Assert.That(AutonomousGroupMarchRoster.ArmyMarchAllowsBuff(armyMarching, speedSpell), Is.EqualTo(expected));
+
+    [TestCase(123_531f, 4_500, true, TestName = "far from the keep the army is marching")]
+    [TestCase(4_501f, 4_500, true, TestName = "just outside the camp radius")]
+    [TestCase(4_500f, 4_500, false, TestName = "inside the camp radius the buffs come back")]
+    public void TheMarchEndsAtTheCampRadius(float toTarget, int arrivalRadius, bool expected) =>
+        Assert.That(AutonomousGroupMarchRoster.OnArmyMarch(toTarget, arrivalRadius), Is.EqualTo(expected));
+
+    [Test]
+    public void NoBotIsNotOnAnArmyMarch()
+    {
+        Assert.That(AutonomousGroupMarchRoster.IsArmyMarching(null, 1_000), Is.False);
+    }
 }
