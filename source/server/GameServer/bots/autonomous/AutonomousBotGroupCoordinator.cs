@@ -2389,6 +2389,13 @@ public static partial class AutonomousBotGroupCoordinator
         GameBot leader = ChooseLeader(session, members);
         if (leader == null && raidView == null)
         {
+            // Owner 2026-12-08: a raid group all dead before the raid leaves its muster stays in the raid; its members rise and come back.
+            if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR && AutonomousRvrEventLayer.IsRaidForceBeforeDeparture(session.Id))
+            {
+                session.Phase = "Siege in progress";
+                WriteSessionMetadata(session, members);
+                return true;
+            }
             FinishGroupTask(session, "No living group leader remains");
             return false;
         }
@@ -2580,8 +2587,11 @@ public static partial class AutonomousBotGroupCoordinator
         // Its muster and march too (run 8: the Dun Dagda army waited 90 minutes in group rendezvous).
         // Owner 2026-11-03: a group wiped out in a siege leaves it and goes back to patrol; the members wait at the portal keep
         // of their frontier and the ordinary regroup follows.
+        // Owner 2026-12-08: not for a raid group before the raid leaves its muster (albion-32bafd-177/178 were recruited while their
+        // members waited at the portal keep, read as wiped and put out of the relic raid in the same second).
         if (session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
             AutonomousRvrEventLayer.IsEventForce(session.Id, GameLoop.GameLoopTime) &&
+            !AutonomousRvrEventLayer.IsRaidForceBeforeDeparture(session.Id) &&
             AutonomousGroupRecoveryState.IsWiped(RecoveryMembers(session, members, false)) &&
             AutonomousRvrEventLayer.WithdrawWipedForce(session.Id, GameLoop.GameLoopTime))
         {
@@ -3420,7 +3430,8 @@ public static partial class AutonomousBotGroupCoordinator
             return;
         session.Ending = true;
         GameBot[] members = AllBotMembers(session.Group);
-        // Owner 2026-12-07: a raid group that falls apart (too few members, no living leader) leaves the raid.
+        // A raid group whose task ends (it fell apart) leaves the raid; before the raid leaves its muster a wiped or leaderless
+        // raid group is kept (owner 2026-12-08), so only a group that really breaks up gets here then.
         string raidId = RaidRoster.RaidOf(session.Group);
         if (raidId != null && RaidRoster.Drop(session.Group))
             Log.Info($"RAID_GROUP_LOST raid={raidId} group={session.Id} size={members.Length} reason=\"{reason}\"");

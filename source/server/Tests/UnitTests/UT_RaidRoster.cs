@@ -8,7 +8,25 @@ namespace DOL.UnitTests
     [TestFixture]
     public class UT_RaidRoster
     {
-        private static RaidRoster.Candidate C(string key, int size, double distance, bool king = false) => new(key, size, distance, king);
+        private static RaidRoster.Candidate C(string key, int size, double distance, bool king = false, bool busy = false) => new(key, size, distance, king, busy);
+
+        // Owner 2026-12-08: the free groups come before the busy ones (fighting, in a siege or defense), which fill in only when needed.
+        [Test]
+        public void FreeGroupsComeBeforeBusyOnes()
+        {
+            var picked = RaidRoster.PickGroups(new[] { C("busy-near", 8, 10, busy: true), C("free-far", 8, 9000), C("king", 8, 50000, true, true),
+                C("free-mid", 8, 2000), C("busy-mid", 8, 500, busy: true) }, 32, out int available);
+            Assert.That(picked.Select(c => c.Key), Is.EqualTo(new[] { "king", "free-mid", "free-far", "busy-near" }));
+            Assert.That(available, Is.EqualTo(40));
+        }
+
+        // Owner 2026-12-08: a raid keeps every assigned group, whatever happens to it, until it leaves its muster.
+        [TestCase(true, false, true, true)]
+        [TestCase(true, true, true, false)]
+        [TestCase(false, false, true, false)]
+        [TestCase(true, false, false, false)]
+        public void ARaidKeepsItsGroupsUntilTheMarch(bool raidEvent, bool marching, bool assigned, bool kept) =>
+            Assert.That(AutonomousRvrEventLayer.KeepsRaidForce(raidEvent, marching, assigned), Is.EqualTo(kept));
 
         [Test]
         public void TheKingsGroupComesFirstThenTheClosest()

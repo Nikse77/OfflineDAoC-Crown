@@ -233,6 +233,21 @@ public static partial class AutonomousRvrEventLayer
     public sealed record RaidEventInfo(string TargetId, bool BattleStarted, long BattleStartedTick, long MarchTick, string[] Forces,
         bool Marching = false, long MusterDeadlineTick = 0);
 
+    /// <summary>
+    /// Owner 2026-12-08: a group assigned to a raid is never put out of it before the raid leaves its muster (no wipe, no leaderless
+    /// end): true while the force is an attacker of a raid's event that has not marched yet.
+    /// </summary>
+    public static bool IsRaidForceBeforeDeparture(string forceId)
+    {
+        if (string.IsNullOrEmpty(forceId))
+            return false;
+        lock (Sync)
+            return Events.Values.Any(active => KeepsRaidForce(active.RaidId != null, active.Marching, active.Attackers.ContainsKey(forceId)));
+    }
+
+    /// <summary>A raid keeps its assigned group whatever happens to it until the march order. Pure.</summary>
+    public static bool KeepsRaidForce(bool raidEvent, bool marching, bool assigned) => raidEvent && assigned && !marching;
+
     public static RaidEventInfo GetRaidEventInfo(string raidId)
     {
         lock (Sync)

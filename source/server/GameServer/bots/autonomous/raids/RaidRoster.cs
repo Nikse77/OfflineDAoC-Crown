@@ -13,7 +13,8 @@ namespace DOL.GS
     public static class RaidRoster
     {
         /// <summary>A group the raid could take: its bot count, its distance to the muster and whether it is the King's.</summary>
-        public sealed record Candidate(object Key, int Size, double Distance, bool King);
+        /// <summary>Busy (owner 2026-12-08): a member fights, or the group is in a siege or a defense; busy groups come after the free ones.</summary>
+        public sealed record Candidate(object Key, int Size, double Distance, bool King, bool Busy = false);
 
         private static readonly object Sync = new();
         private static readonly Dictionary<Group, string> Reserved = new();
@@ -26,7 +27,7 @@ namespace DOL.GS
         public static Candidate[] PickGroups(IEnumerable<Candidate> candidates, int target, out int available)
         {
             Candidate[] ordered = (candidates ?? []).Where(c => c != null && c.Size > 0)
-                .OrderByDescending(c => c.King).ThenBy(c => c.Distance).ToArray();
+                .OrderByDescending(c => c.King).ThenBy(c => c.Busy).ThenBy(c => c.Distance).ToArray();
             available = ordered.Sum(c => c.Size);
             if (target <= 0)
                 return [];

@@ -35,7 +35,16 @@ public static partial class AutonomousBotGroupCoordinator
                !(TryGetSession(group, out Session session) && session.Ending);
     }
 
-    /// <summary>Plans the raid's groups without changing anything: the King's group first, then the closest to the muster point.</summary>
+    /// <summary>
+    /// Owner 2026-12-08: a group in a fight or in a siege or defense is taken only when the free groups are not enough
+    /// (albion-32bafd-184 was recruited in a fight and lost seven of eight at once). Called under Sync.
+    /// </summary>
+    private static bool IsBusyForRaid(Group group, GameBot[] members) =>
+        members.Any(bot => bot.InCombat || bot.IsAttacking || (bot.Brain as DOL.AI.Brain.BotBrain)?.HasAggro == true) ||
+        TryGetSession(group, out Session session) && session.ObjectiveKind == eAutonomousObjectiveKind.RvR &&
+        AutonomousRvrEventLayer.IsEventForce(session.Id, GameLoop.GameLoopTime);
+
+    /// <summary>Plans the raid's groups without changing anything: the King's group first, then the free groups, then the closest to the muster point.</summary>
     public static RaidRecruitment PlanRaidRecruitment(eRealm realm, ushort musterRegion, Vector3 musterPoint, int target)
     {
         GameBot king = RealmCrownTracker.Current?.King(realm);
@@ -50,7 +59,7 @@ public static partial class AutonomousBotGroupCoordinator
                 GameBot leader = ChooseLeader(group, members) ?? members[0];
                 candidates.Add(new RaidRoster.Candidate(group, members.Length,
                     ForcedRecruitDistance(leader.CurrentRegionID, leader.X, leader.Y, musterRegion, musterPoint),
-                    king != null && members.Contains(king)));
+                    king != null && members.Contains(king), IsBusyForRaid(group, members)));
             }
             // D-A: a King without a group gets one formed around him from the free level-50 bots closest to him.
             if (king != null && king.IsAlive && king.Group == null && king.Realm == realm && AutonomousRealmRaid.IsEligible(king) &&
