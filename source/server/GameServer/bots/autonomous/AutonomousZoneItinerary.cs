@@ -391,9 +391,11 @@ namespace DOL.GS
                     (int)goal.X >> 11, (int)goal.Y >> 11, allowedMask);
                 long now = GameLoop.GameLoopTime;
                 if (FailedSteps.TryGetValue(key, out long until) && now < until) return false;
-                if (SolvedSteps.TryGetValue(key, out var solved) && now < solved.Until)
+                AutonomousZoneStepStore.EnsureLoaded(SolvedSteps);
+                if (SolvedSteps.TryGetValue(key, out var solved))
                 {
                     step = solved.Step;
+                    SolvedSteps[key] = (solved.Step, now);
                     return true;
                 }
                 // Owner 2026-11-29: the exact-key cache above is too narrow for a group. Members a few
@@ -407,18 +409,19 @@ namespace DOL.GS
                     return false;
                 if (TryNextStepCore(region, from, to, start, goal, nav, out step, allowed, budget))
                 {
-                    if (SolvedSteps.Count > 50_000) SolvedSteps.Clear();
-                    SolvedSteps[key] = (step, now + SolvedStepMemoryMilliseconds);
+                    SolvedSteps[key] = (step, now);
+                    AutonomousZoneStepStore.Trim(SolvedSteps);
+                    AutonomousZoneStepStore.MaybeSave(SolvedSteps, now);
                     if (hasBorderKey) FailedBorders.TryRemove(borderKey, out _);
                     return true;
                 }
                 if (budget?.Deferred == true)
                     return false;
-                if (FailedSteps.Count > 50_000) FailedSteps.Clear();
+                if (FailedSteps.Count > 50_000) AutonomousZoneStepStore.DropExpired(FailedSteps, now);
                 FailedSteps[key] = now + FailedStepMemoryMilliseconds;
                 if (hasBorderKey)
                 {
-                    if (FailedBorders.Count > 50_000) FailedBorders.Clear();
+                    if (FailedBorders.Count > 50_000) AutonomousZoneStepStore.DropExpired(FailedBorders, now);
                     FailedBorders[borderKey] = now + FailedStepMemoryMilliseconds;
                 }
                 return false;
@@ -439,9 +442,12 @@ namespace DOL.GS
         // Solved steps are shared the same way: a muster or raid sends dozens of bots from one town
         // toward one place, and each re-ran the same corridor proofs (zone steps were the main cost of
         // 113 of 138 AI turns over 300 ms in run 10).
-        public const long SolvedStepMemoryMilliseconds = 120_000;
+        // Owner 2026-12-08: a zone crossing is fixed ground, so a solved step is kept for good (the value is the tick it was last
+        // used), saved beside seams.json and read back at start (AutonomousZoneStepStore).
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort, ushort, ushort, int, int, int, int, int, int),
-            (AutonomousZoneBoundaryRouting.Step Step, long Until)> SolvedSteps = new();
+            (AutonomousZoneBoundaryRouting.Step Step, long LastUsed)> SolvedSteps = new();
+
+        public static int SolvedStepCount => SolvedSteps.Count;
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ushort, ushort, ushort, int, int, int, int, int, int), long>
             FailedSteps = new();
 

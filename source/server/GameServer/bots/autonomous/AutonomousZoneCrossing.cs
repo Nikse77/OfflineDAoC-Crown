@@ -150,7 +150,7 @@ namespace DOL.GS
             state.RetryAt = now + RetryMilliseconds;
             if (now < state.NextNoneLog) return;
             state.NextNoneLog = now + NoneLogMilliseconds;
-            Log.Info($"AUTONOMOUS_ZONE_CROSSING_NONE bot={bot.Name} id={bot.ObjectID} region={region.ID} zone={from.ID}->{to.ID} " +
+            if (Log.IsInfoEnabled) Log.Info($"AUTONOMOUS_ZONE_CROSSING_NONE bot={bot.Name} id={bot.ObjectID} region={region.ID} zone={from.ID}->{to.ID} " +
                      $"position={position.X:0},{position.Y:0},{position.Z:0} destination={destination.X:0},{destination.Y:0},{destination.Z:0} " +
                      $"why=\"{why}\" activity=\"{bot.PersistentRecord?.Activity}\"");
         }
