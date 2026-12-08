@@ -938,6 +938,9 @@ public sealed partial class AutonomousWorldBotController
         AutonomousRvrEventLayer.ReportMarchLeading(targetId, bot);
         if (bot.CurrentRegionID != keep.Region) return false;
         Vector2 here = new(bot.X, bot.Y);
+        // Owner 2026-12-08: on the relic raid's marches after the pickup the carrier leads and waits for nobody: no hold for its group
+        // or the column, no detour to help or defend it, no wait for the column at the arrival. Its own defence stays with the game.
+        bool carrierLeads = RelicRaid.CarrierLeadsMarch(bot);
         // Owner 2026-12-08: no buffs between departure and arrival on an army's march, the speed spell excepted (BotBrain upkeep).
         if (AutonomousGroupMarchRoster.OnArmyMarch(Vector2.Distance(here, new(keep.X, keep.Y)), keep.ArrivalRadius))
             AutonomousGroupMarchRoster.MarkArmyMarching(bot, GameLoop.GameLoopTime);
@@ -963,7 +966,7 @@ public sealed partial class AutonomousWorldBotController
                     Vector2.Distance(new(member.X, member.Y), new(keep.X, keep.Y)) <= keep.ArrivalRadius);
                 long tick = GameLoop.GameLoopTime;
                 if (_armyArrivalHoldSince == 0) _armyArrivalHoldSince = tick;
-                if (column.Length >= 8 && closed < column.Length * 6 / 10 && tick - _armyArrivalHoldSince < ArmyArrivalHoldMilliseconds)
+                if (!carrierLeads && column.Length >= 8 && closed < column.Length * 6 / 10 && tick - _armyArrivalHoldSince < ArmyArrivalHoldMilliseconds)
                 {
                     bot.StopMovingOnPath(); bot.StopMoving();
                     SetRvrStatus(bot, "Army closing up before the assault", keep.Name, $"{closed} of {column.Length} at the camp");
@@ -1035,7 +1038,7 @@ public sealed partial class AutonomousWorldBotController
         int helpRadius = ArmyHelpRadius(leader == bot);
         // Owner 2026-12-08: a raid's march leader holds for and helps a fight of its column anywhere in the region.
         bool regionWide = AutonomousRvrEventLayer.RaidLeaderWatchesWholeColumn(raidMarch, leader == bot);
-        GameBot fighting = pushing ? null : army.Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
+        GameBot fighting = pushing || carrierLeads ? null : army.Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
             (member.InCombat || member.IsAttacking) && member.TargetObject is GameLiving foe && foe.IsAlive &&
             foe.Realm != bot.Realm && !IgnoresTarget(foe) && (regionWide || bot.IsWithinRadius(member, helpRadius)))
             .OrderBy(member => member.GetDistanceTo(bot)).FirstOrDefault();
@@ -1079,7 +1082,7 @@ public sealed partial class AutonomousWorldBotController
             // closes up through the members' own rules, and the leader waits for it at the keep (ArmyArrivalHoldMilliseconds).
             int fightingBehind = army.Count(member => member.CurrentRegionID == bot.CurrentRegionID &&
                 (member.InCombat || member.IsAttacking) && (regionWide || bot.IsWithinRadius(member, ArmyCombatHoldRadius)));
-            if (!pushing && marching >= 8 && fightingBehind >= Math.Max(3, marching / 4))
+            if (!pushing && !carrierLeads && marching >= 8 && fightingBehind >= Math.Max(3, marching / 4))
             {
                 bot.StopMovingOnPath(); bot.StopMoving();
                 LogMarchLeader(bot, keep, targetId, "holding (column fighting)", near, marching, army.Length);
@@ -1089,14 +1092,14 @@ public sealed partial class AutonomousWorldBotController
             // Owner 2026-12-08 (first relic raid: the leader ran 28,000 units in a minute while the other groups buffed at the
             // muster, then fought Midgard 90,000 units behind): a raid's leader does not walk on until 60% of the column is
             // around it. Stuck fights still end through the push; the raid's own march deadline ends a march that never closes up.
-            if (!pushing && AutonomousRvrEventLayer.RaidColumnHolds(raidMarch, near, marching))
+            if (!pushing && !carrierLeads && AutonomousRvrEventLayer.RaidColumnHolds(raidMarch, near, marching))
             {
                 bot.StopMovingOnPath(); bot.StopMoving();
                 LogMarchLeader(bot, keep, targetId, "holding (raid column closing up)", near, marching, army.Length);
                 SetRvrStatus(bot, "Raid holding for the column", keep.Name, $"{near} of {marching} around the leader; 60% needed");
                 return true;
             }
-            if (!pushing && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
+            if (!pushing && !carrierLeads && TryRvrMarchGroupTravel(bot, keep, targetId)) return true;
             // Owner 2026-12-08: no wait for buffs on an army's march (AutonomousGroupMarchRoster.MarkArmyMarching); a wait begun
             // before the march is closed.
             EndBuffHold(bot);

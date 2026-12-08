@@ -31,12 +31,13 @@ intended behaviour until a run confirms it.
    apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
-   group is around the carrier, and the groups not around it at the limit leave the raid.
-6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go).
+   group is around the carrier, or at the limit with those around it; the others stay in the raid and follow the march.
+6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go). A bot
+   carrier waits for nobody: no hold for its group or the column, no detour to help a fight, no wait at the arrival.
 7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
 8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as every surviving
-   group is at the muster point; a group missing at the deadline leaves the raid.
-9. **March to the home shrine** of the relic's type; a bot carrier walks onto the pad and mounts the relic.
+   group is at the muster point, or at the deadline with those present; the others stay in the raid and follow the march.
+9. **March to the home shrine** of the relic's type; a bot carrier waits for nobody, walks onto the pad and mounts the relic.
 
 ### 1.2 Carrier, theft and the porter
 
@@ -119,7 +120,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
 | `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
-| `RELIC_RAID_REGROUP_LEAVES` | the regroup ended: groups around the carrier / groups of the raid |
+| `RELIC_RAID_REGROUP_LEAVES`, `RELIC_RAID_HOME_MUSTER_LEAVES` | the regroup / home muster ended: groups present / groups of the raid |
 | `RELIC_RAID_CARRIER_CHOSEN`, `RELIC_RAID_CARRIER` | the bot chosen to take the relic up / who carries it now |
 | `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
 | `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |

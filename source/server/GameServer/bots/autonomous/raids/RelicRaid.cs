@@ -73,6 +73,19 @@ namespace DOL.GS
             (candidates ?? []).Where(c => c != null && c.Alive && c.Distance <= CarrierReach && c.FreeSlots >= CarrierFreeSlots)
                 .OrderBy(c => c.KingGroup).ThenBy(c => c.Distance).FirstOrDefault();
 
+        /// <summary>
+        /// Owner 2026-12-08: "l'esercito deve andare al portal keep senza aspettare nessuno. Stessa cosa anche dal regroup a casa fino
+        /// al relic keep di casa": true for the raid's relic carrier on the march to the portal keep and on the march home.
+        /// </summary>
+        public static bool CarrierLeadsMarch(GameLiving bot)
+        {
+            lock (Sync)
+                return bot != null && _state != null && _state.Carrier == bot && CarrierMarchPhase(_state.Phase);
+        }
+
+        /// <summary>The phases where the carrier walks on without waiting for anyone. Pure.</summary>
+        public static bool CarrierMarchPhase(Phase phase) => phase is Phase.MarchToPortal or Phase.MarchHome;
+
         /// <summary>Whether this bot may take this relic: during a relic raid only the chosen bot of the raiding realm takes its relic.</summary>
         public static bool MayPickUp(GameBot bot, GameRelic relic)
         {
@@ -406,20 +419,20 @@ namespace DOL.GS
                     // the others are released. The fixed regroup point counted only leaders within 600 units that had reported in the
                     // last 15 seconds, and leaders fighting near the keep never did: on 2026-12-08 nine of ten groups were released
                     // after ten minutes and the carrier's group marched alone.
+                    // Owner 2026-12-08 (later): "i gruppi devono partire con i presenti!!! No rilasciati!!": nobody leaves the raid here;
+                    // the groups not around the carrier stay in it and follow the march.
                     string[] around = AutonomousBotGroupCoordinator.RaidForcesAround(state.RaidId, carrier, RegroupRadius);
                     if (!SurvivorMusterLeaves(around.Length, info.Forces.Length, now, state.PhaseDeadline))
                         return;
-                    foreach (string force in info.Forces.Except(around))
-                        AutonomousBotGroupCoordinator.ReleaseRaidForce(force, "not around the relic carrier at the end of the regroup");
                     Log($"RELIC_RAID_REGROUP_LEAVES raid={state.RaidId} around={around.Length}/{info.Forces.Length} carrier=\"{carrier.Name}\"");
                     EnterPhase(state, Phase.MarchToPortal, now);
                     return;
                 }
                 case Phase.MusterHome:
+                    // Owner 2026-12-08: the home muster leaves with those present too; the missing groups stay in the raid.
                     if (leg == null || !SurvivorMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
                         return;
-                    foreach (string force in info.Forces.Except(leg.PresentForces))
-                        AutonomousBotGroupCoordinator.ReleaseRaidForce(force, $"missed the relic raid muster ({state.Phase})");
+                    Log($"RELIC_RAID_HOME_MUSTER_LEAVES raid={state.RaidId} present={leg.GroupsPresent}/{info.Forces.Length} carrier=\"{carrier.Name}\"");
                     EnterPhase(state, Phase.MarchHome, now);
                     return;
                 case Phase.MarchToPortal:
