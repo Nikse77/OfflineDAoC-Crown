@@ -967,16 +967,24 @@ public sealed partial class AutonomousWorldBotController
         // A column stuck in a fight it cannot finish pushes on (AutonomousArmyPush). The push is kept as the time it ends, so the
         // push of a leader that stopped leading (fallen, replaced) runs out by itself.
         GameBot groupLeader = bot.Group?.LivingLeader as GameBot;
+        bool raidMarch = keep.RaidSiege || keep.RaidLeg;
         if (leader == bot)
         {
             // Only a stuck fight can start a push (owner 2026-11-14): the leader or the column near it is fighting.
+            // Owner 2026-12-08: a raid's leader counts a fight of its column anywhere in the region (as it holds and helps for it) and
+            // measures progress toward the target (AutonomousArmyPush.UpdateTowardTarget).
             bool fightingNow = bot.InCombat || bot.IsAttacking || army.Any(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
-                (member.InCombat || member.IsAttacking) && bot.IsWithinRadius(member, ArmyCombatHoldRadius));
-            AutonomousArmyPush.Update(ref _armyPush, here, now, fightingNow, out bool started);
+                (member.InCombat || member.IsAttacking) && (raidMarch || bot.IsWithinRadius(member, ArmyCombatHoldRadius)));
+            bool started;
+            if (raidMarch)
+                AutonomousArmyPush.UpdateTowardTarget(ref _armyPush, Vector2.Distance(here, new(keep.X, keep.Y)), now, fightingNow, out started);
+            else
+                AutonomousArmyPush.Update(ref _armyPush, here, now, fightingNow, out started);
             bot.TempProperties.SetProperty(ArmyPushProperty, _armyPush.PushUntil);
             if (started)
                 Log.Info($"RVR_MARCH_PUSH target={targetId} leader={bot.Name} at={(int)bot.X},{(int)bot.Y} " +
-                         $"stalledSeconds={AutonomousArmyPush.StallMilliseconds / 1000} column={army.Length}");
+                         $"stalledSeconds={AutonomousArmyPush.StallMilliseconds / 1000} column={army.Length} " +
+                         $"toTarget={(int)Vector2.Distance(here, new(keep.X, keep.Y))} raid={raidMarch}");
         }
         else if (groupLeader == bot)
         {
@@ -1009,7 +1017,6 @@ public sealed partial class AutonomousWorldBotController
         // to the fighter first, the others help within ArmyAssistRadius only.
         int helpRadius = ArmyHelpRadius(leader == bot);
         // Owner 2026-12-08: a raid's march leader holds for and helps a fight of its column anywhere in the region.
-        bool raidMarch = keep.RaidSiege || keep.RaidLeg;
         bool regionWide = AutonomousRvrEventLayer.RaidLeaderWatchesWholeColumn(raidMarch, leader == bot);
         GameBot fighting = pushing ? null : army.Where(member => member != bot && member.CurrentRegionID == bot.CurrentRegionID &&
             (member.InCombat || member.IsAttacking) && member.TargetObject is GameLiving foe && foe.IsAlive &&
@@ -1219,6 +1226,23 @@ public sealed partial class AutonomousWorldBotController
                     FollowDynamicGroupLeader(bot, _groupDirective);
                     SetRvrStatus(bot, "Marching with the army", keep.Name,
                         "The place beside the leader is out of reach; following its group leader");
+                    return true;
+                }
+                // Owner 2026-12-08: a raid's group leader walks to the march leader itself and never passes it on the keep route
+                // (AutonomousRvrEventLayer.RaidUnreachableSlotGoesToLeader). The leader's own spot is not a column slot, so a failed
+                // route there marks nothing (AutonomousMarchSlotMemory).
+                Vector2 keepAt = new(keep.X, keep.Y);
+                if (AutonomousRvrEventLayer.RaidUnreachableSlotGoesToLeader(raidMarch,
+                        bot.CurrentZone != null && bot.CurrentZone == leader.CurrentZone,
+                        Vector2.Distance(new(bot.X, bot.Y), keepAt), Vector2.Distance(new(leader.X, leader.Y), keepAt)))
+                {
+                    if (AutonomousMarchRepath.ShouldReplan(bot.IsMoving, now, _nextMarchRepath))
+                    {
+                        _nextMarchRepath = now + AutonomousMarchRepath.NextDelayMilliseconds(bot.ObjectID);
+                        _marchSlotOrdered = null;
+                        IssuePath(bot, new(leader.X, leader.Y, leader.Z), retargetWhileMoving: true);
+                    }
+                    SetRvrStatus(bot, "Marching with the army", keep.Name, $"The place beside {leader.Name} is out of reach; walking to the leader");
                     return true;
                 }
                 FollowKeepTravel(bot, _rvrDestination);

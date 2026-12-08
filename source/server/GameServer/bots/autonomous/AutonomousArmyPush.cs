@@ -29,6 +29,8 @@ public static class AutonomousArmyPush
         public long Since;
         public long PushUntil;
         public long LastFighting;
+        /// <summary>The distance to the target at the anchor (UpdateTowardTarget only).</summary>
+        public float AnchorToTarget;
     }
 
     /// <summary>
@@ -50,6 +52,34 @@ public static class AutonomousArmyPush
         {
             state.PushUntil = now + PushMilliseconds;
             state.Anchor = here;
+            state.Since = now;
+            started = true;
+        }
+        return now < state.PushUntil;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-08 (relic raid on Dun Lamfhota: the column fought Midgard groups that came back from their keep for 20+ minutes
+    /// and followed the fight 28,000 units away from the target; the fight moved a few thousand units every few minutes, so
+    /// <see cref="Update"/> restarted its clock and never pushed): the same rule for a raid's march leader, with progress measured as
+    /// getting <see cref="StallDistance"/> closer to the target instead of moving anywhere. A walk away from the target, such as going
+    /// to a fight behind, never restarts the clock.
+    /// </summary>
+    public static bool UpdateTowardTarget(ref State state, float toTarget, long now, bool fighting, out bool started)
+    {
+        started = false;
+        if (fighting)
+            state.LastFighting = now;
+        if (state.Since == 0 || state.AnchorToTarget - toTarget > StallDistance ||
+            state.LastFighting == 0 || now - state.LastFighting > FightGraceMilliseconds)
+        {
+            state.AnchorToTarget = toTarget;
+            state.Since = now;
+        }
+        else if (now >= state.PushUntil && now - state.Since >= StallMilliseconds)
+        {
+            state.PushUntil = now + PushMilliseconds;
+            state.AnchorToTarget = toTarget;
             state.Since = now;
             started = true;
         }

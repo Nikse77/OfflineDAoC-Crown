@@ -1052,6 +1052,13 @@ public static partial class AutonomousRvrEventLayer
     public static bool RaidColumnHolds(bool raidMarch, int near, int marching) =>
         raidMarch && marching >= 8 && near * 10 < marching * 6;
 
+    /// <summary>Owner 2026-12-08 (relic raid on Dun Lamfhota: 9 of 11 group leaders found their place beside the leader out of reach
+    /// and walked the keep route alone, one to 3,368 units from the keep while the leader stood 93,000 away): a raid's group leader
+    /// whose place is out of reach walks to the march leader itself. Only from another zone, while it is still farther from the
+    /// target than the leader, does it keep the keep route; it never passes the leader. Pure.</summary>
+    public static bool RaidUnreachableSlotGoesToLeader(bool raidMarch, bool sameZone, float botToTarget, float leaderToTarget) =>
+        raidMarch && (sameZone || botToTarget <= leaderToTarget);
+
     // Quicker rallies (owner 2026-10-07: relic rallies took over an hour): 12 minutes to gather; a keep muster then has up to three extensions (12, 6 and 6 minutes, owner 2026-11-10).
     public const long HomeMusterMilliseconds = 12 * 60_000;
     /// <summary>

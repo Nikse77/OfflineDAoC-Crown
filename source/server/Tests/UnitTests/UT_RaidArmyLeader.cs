@@ -46,5 +46,14 @@ namespace DOL.UnitTests
         [TestCase(false, true, false)]
         public void OnlyTheRaidLeaderWatchesTheWholeColumn(bool raidMarch, bool isMarchLeader, bool expected) =>
             Assert.That(RaidLeaderWatchesWholeColumn(raidMarch, isMarchLeader), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-12-08: a raid's group leader whose place is out of reach walks to the march leader, never past it.</summary>
+        [TestCase(true, true, 89_585f, 91_105f, true)]    // same zone: to the leader
+        [TestCase(true, true, 120_000f, 91_105f, true)]
+        [TestCase(true, false, 3_368f, 93_122f, true)]    // Roseorlyn, ahead in another zone: back to the leader
+        [TestCase(true, false, 120_000f, 91_105f, false)] // behind in another zone: the keep route
+        [TestCase(false, true, 3_368f, 93_122f, false)]   // an ordinary march keeps the keep route
+        public void ARaidGroupLeaderWithNoPlaceWalksToTheLeader(bool raidMarch, bool sameZone, float botToTarget, float leaderToTarget, bool expected) =>
+            Assert.That(RaidUnreachableSlotGoesToLeader(raidMarch, sameZone, botToTarget, leaderToTarget), Is.EqualTo(expected));
     }
 }

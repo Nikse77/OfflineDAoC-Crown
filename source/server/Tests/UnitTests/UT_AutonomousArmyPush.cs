@@ -24,6 +24,47 @@ namespace DOL.UnitTests
             Assert.That(AutonomousArmyPush.Update(ref state, ridge, pushEnd, true, out _), Is.False);
         }
 
+        /// <summary>Owner 2026-12-08: the Dun Lamfhota raid followed a fight that moved a few thousand units every few minutes; a raid's
+        /// leader counts only progress toward the target.</summary>
+        [Test]
+        public void ARaidFightThatMovesButGetsNoCloserPushesOn()
+        {
+            var moving = new AutonomousArmyPush.State();
+            var raid = new AutonomousArmyPush.State();
+            long t = 1_000;
+            float toKeep = 91_105;
+            bool pushedMoving = false, pushedRaid = false;
+            for (int minute = 0; minute <= 6; minute++)
+            {
+                long now = t + minute * 60_000L;
+                // Three thousand units north each minute, away from the keep.
+                pushedMoving |= AutonomousArmyPush.Update(ref moving, new Vector2(442_000, 342_000 - minute * 3_000), now, true, out _);
+                pushedRaid |= AutonomousArmyPush.UpdateTowardTarget(ref raid, toKeep + minute * 3_000, now, true, out _);
+            }
+            Assert.That(pushedMoving, Is.False, "the plain rule restarts its clock on every move");
+            Assert.That(pushedRaid, Is.True, "six minutes of fighting without getting closer to the keep");
+        }
+
+        [Test]
+        public void ARaidLeaderGettingCloserToTheTargetDoesNotPush()
+        {
+            var state = new AutonomousArmyPush.State();
+            long t = 1_000;
+            for (int minute = 0; minute <= 12; minute++)
+                Assert.That(AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105 - minute * 2_500, t + minute * 60_000L, true, out _),
+                    Is.False, "2,500 units closer each minute is progress");
+        }
+
+        [Test]
+        public void ARaidLeaderWithoutAFightNeverPushes()
+        {
+            var state = new AutonomousArmyPush.State();
+            long t = 1_000;
+            for (int minute = 0; minute <= 20; minute++)
+                Assert.That(AutonomousArmyPush.UpdateTowardTarget(ref state, 91_105, t + minute * 60_000L, false, out bool started) || started,
+                    Is.False);
+        }
+
         [Test]
         public void TheMarchLeaderHelpsAsFarAsItHoldsForAFightTheOthersNear()
         {
