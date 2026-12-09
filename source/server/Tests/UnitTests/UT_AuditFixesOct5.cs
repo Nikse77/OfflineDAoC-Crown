@@ -13,11 +13,12 @@ namespace DOL.UnitTests
         public void SiegeSlotsPreferTheKitTheBotAlreadyCarries()
         {
             Assert.That(AutonomousSiegeJobs.SlotKind(0), Is.EqualTo(BotSiegeKind.Ram));
+            Assert.That(AutonomousSiegeJobs.SlotKind(1), Is.EqualTo(BotSiegeKind.Ram));
             Assert.That(AutonomousSiegeJobs.SlotKind(2), Is.EqualTo(BotSiegeKind.Trebuchet));
-            Assert.That(AutonomousSiegeJobs.SlotKind(3), Is.EqualTo(BotSiegeKind.Catapult));
-            Assert.That(AutonomousSiegeJobs.SlotKind(4), Is.EqualTo(BotSiegeKind.Ballista));
-            Assert.That(AutonomousSiegeJobs.SlotOrder(6, BotSiegeKind.Catapult).First(), Is.EqualTo(3));
-            Assert.That(AutonomousSiegeJobs.SlotOrder(6, null), Is.EqualTo(new[] { 0, 1, 2, 3, 4, 5 }));
+            Assert.That(AutonomousSiegeJobs.SlotKind(3), Is.EqualTo(BotSiegeKind.Trebuchet));
+            Assert.That(AutonomousSiegeJobs.Slots(64), Is.EqualTo(4));
+            Assert.That(AutonomousSiegeJobs.SlotOrder(4, BotSiegeKind.Trebuchet).First(), Is.EqualTo(2));
+            Assert.That(AutonomousSiegeJobs.SlotOrder(4, null), Is.EqualTo(new[] { 0, 1, 2, 3 }));
         }
 
         [Test]

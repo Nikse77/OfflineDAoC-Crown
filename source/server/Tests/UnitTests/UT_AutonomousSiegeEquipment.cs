@@ -83,7 +83,7 @@ namespace DOL.UnitTests
             var target=new Target { X=distance };
             Assert.That(AutonomousWorldBotController.InSiegeRange(weapon,target),Is.EqualTo(valid));
         }
-        [TestCase(0,0)] [TestCase(3,0)] [TestCase(4,1)] [TestCase(7,1)] [TestCase(8,3)] [TestCase(23,3)] [TestCase(24,5)] [TestCase(63,5)] [TestCase(64,6)] [TestCase(300,6)]
+        [TestCase(0,0)] [TestCase(3,0)] [TestCase(4,1)] [TestCase(7,1)] [TestCase(8,3)] [TestCase(23,3)] [TestCase(24,4)] [TestCase(63,4)] [TestCase(64,4)] [TestCase(300,4)]
         public void EquipmentJobsAreBoundedByArrivedTroops(int present,int slots) => Assert.That(AutonomousSiegeJobs.Slots(present),Is.EqualTo(slots));
 
         [TestCase(true, true, false, true, false, false, true, TestName = "A job holder keeps the engine away from the keep")]

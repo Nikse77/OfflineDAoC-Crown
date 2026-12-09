@@ -12,9 +12,9 @@ namespace DOL.GS
         private static readonly object Gate = new();
         private static readonly Dictionary<(ushort Region, string Keep, eRealm Realm, int Slot), Lease> Jobs = new();
         // Run 2026-10-07 (Midgard on Caer Erasleigh): 17 attackers got two jobs, a carried catapult took one, and a
-        // single ram wore the gate down 3% a minute. A small force still brings one ram; an army brings both rams and
-        // the trebuchet.
-        public static int Slots(int present) => present < 4 ? 0 : present < 8 ? 1 : present < 24 ? 3 : present < 64 ? 5 : 6;
+        // single ram wore the gate down 3% a minute. The bot army brings two rams and two trebuchets: the trebuchet
+        // fires at the door (a stationary target) and cannot move, so it does not chase moving defenders.
+        public static int Slots(int present) => present < 4 ? 0 : present < 8 ? 1 : present < 24 ? 3 : 4;
         public static bool CanOperate(eCharacterClass characterClass) => characterClass is
             eCharacterClass.Armsman or eCharacterClass.Mercenary or eCharacterClass.Paladin or eCharacterClass.Reaver or eCharacterClass.Scout or
             eCharacterClass.Warrior or eCharacterClass.Berserker or eCharacterClass.Savage or eCharacterClass.Thane or
@@ -22,10 +22,10 @@ namespace DOL.GS
         public static bool Eligible(GameBot bot) => bot is { IsAutonomousWorldBot: true, IsPlayerLedGroup: false, IsAlive: true } &&
             bot.CharacterClass != null && CanOperate((eCharacterClass)bot.CharacterClass.ID);
 
-        /// <summary>Attackers: two rams, the trebuchet (triple damage against doors), a catapult, ballistas.
+        /// <summary>Attackers: two rams and two trebuchets (triple damage against doors).
         /// Defense no longer uses siege jobs: defenders patrol the keep with their normal class AI.</summary>
         public static BotSiegeKind SlotKind(int index) =>
-            index < 2 ? BotSiegeKind.Ram : index == 2 ? BotSiegeKind.Trebuchet : index == 3 ? BotSiegeKind.Catapult : BotSiegeKind.Ballista;
+            index < 2 ? BotSiegeKind.Ram : BotSiegeKind.Trebuchet;
 
         /// <summary>Slot search order: slots matching a kit the bot already carries come first.</summary>
         public static int[] SlotOrder(int count, BotSiegeKind? carried) =>
