@@ -1335,13 +1335,6 @@ namespace DOL.GS.ServerProperties
 		public static string BG_ZONES_CLOSED_MESSAGE;
 
 		/// <summary>
-		/// How many players are required on the relic pad to trigger the pillar?
-		/// </summary>
-		// 8 for the offline game (was 16; owner 2026-10-15). Players, gamebots and a player's companion bots count.
-		[ServerProperty("pvp", "relic_players_required_on_pad", "How many players are required on the relic pad to trigger the pillar?", 8)]
-		public static int RELIC_PLAYERS_REQUIRED_ON_PAD;
-
-		/// <summary>
 		/// Ignore too long outcoming packet or not
 		/// </summary>
 		[ServerProperty("pvp", "enable_minotaur_relics", "Shall we enable Minotaur Relics ?", false)]

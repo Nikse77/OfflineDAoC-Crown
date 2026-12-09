@@ -124,17 +124,8 @@ namespace DOL.GS
                 }
             }
 
-            if (player is not GamePlayer human || (ePrivLevel)human.Client.Account.PrivLevel == ePrivLevel.Player)
-            {
-                int onPad = IsMounted ? CurrentRelicPad.GetEnemiesOnPad() : 0;
-                if (IsMounted && onPad < Properties.RELIC_PLAYERS_REQUIRED_ON_PAD)
-                {
-                    OutputOf(player).SendMessage($"You must have {Properties.RELIC_PLAYERS_REQUIRED_ON_PAD} players nearby the pad before taking a relic " +
-                        $"({onPad} of {Properties.RELIC_PLAYERS_REQUIRED_ON_PAD} there now; your companions count when alive, not hidden and within reach of the pad).",
-                        eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                    return false;
-                }
-            }
+            // Owner 2026-12-09: "togli questa regola". A relic is taken from its pad with no count of attackers around it
+            // (it took relic_players_required_on_pad, 8, of another realm within 500 units).
 
             if (!InventoryOf(player).AddItem(eInventorySlot.FirstEmptyBackpack, _item))
             {

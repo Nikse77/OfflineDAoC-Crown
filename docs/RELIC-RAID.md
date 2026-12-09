@@ -33,7 +33,8 @@ intended behaviour until a run confirms it.
 4. **Pickup:** the first bot of the raiding realm to reach the relic (within 600 units) takes it up, if it has two free backpack
    slots, in the raid or not. A bot from outside the raid brings its whole group into the raid (it leads it), unless the group
    has a player or is in another raid; the carrier then leads the army. A player may take it first. The native rules still
-   apply: enough enemies near the pad, and the realm keeps its own relic of the same type at home.
+   apply: the realm keeps its own relic of the same type at home. No count of attackers near the pad is required (removed
+   2026-12-09).
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
    group is around the carrier, or at the limit with those around it; the others stay in the raid and follow the march.
