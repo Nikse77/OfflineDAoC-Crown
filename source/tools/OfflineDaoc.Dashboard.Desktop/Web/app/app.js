@@ -71,7 +71,7 @@ function clockCell(text) {
 // columns: { label, get(row) -> string|Node, sort(row) -> comparable (optional), cls(row) -> class (optional), key (the server's name of the column) }
 // A list the server cuts into pages passes `server` ({ sort, desc, onSort(key, desc) }): the server sorts the whole list, so the table shows the rows as
 // they come and a click on a header asks the server again; sorting here would only reorder the page on screen.
-function table(columns, rows, { rowClass, onPick, selected, actions, server, sortable = true } = {}) {
+function table(columns, rows, { rowClass, onPick, selected, actions, server, sortable = true, groups = null } = {}) {
   // The ACTIONS column (actions.js) appears only when the actions are unlocked.
   if (actions && typeof canAct === 'function' && canAct()) columns = [...columns, { label: 'ACTIONS', get: actions, sort: () => 0 }];
   let sortIndex = -1, descending = false;
@@ -88,13 +88,25 @@ function table(columns, rows, { rowClass, onPick, selected, actions, server, sor
         return descending ? -result : result;
       });
     }
-    body.replaceChildren(...ordered.map(row => {
+    const rowFor = row => {
       const tr = el('tr', { class: [rowClass?.(row) || '', onPick ? 'pick' : '', selected?.(row) ? 'selected' : ''].join(' ').trim() },
         columns.map(col => el('td', { class: col.cls?.(row) || '' }, col.get(row))));
       tr._row = row; // the actions add their buttons to the rows (actions.js)
       if (onPick) tr.addEventListener('click', () => onPick(row));
       return tr;
-    }));
+    };
+    const shown = [];
+    if (groups) {
+      for (const group of groups) {
+        const grouped = ordered.filter(group.match);
+        if (!grouped.length) continue;
+        shown.push(el('tr', { class: 'event-group' }, el('th', { colspan: columns.length }, `${group.label} (${grouped.length})`)));
+        for (const row of grouped) shown.push(rowFor(row));
+      }
+    } else {
+      for (const row of ordered) shown.push(rowFor(row));
+    }
+    body.replaceChildren(...shown);
     [...head.children].forEach((th, i) => {
       const base = th.dataset.headerClass || '';
       const sorted = i === sortIndex ? 'sorted' + (descending ? ' desc' : '') : '';
@@ -440,20 +452,27 @@ async function renderEvents() {
     } catch (error) { holder.replaceChildren(el('p', { class: 'error' }, error.message)); }
   };
   showBots(f.selected);
-  // The patrols, relics (with the relic keeps), dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); picking a row in any list shows its bots below.
+  // Owner 2026-12-09: one table with group headers, in the same order as the desktop dashboard.
+  const isKind = (e, kind) => e.kind.toLowerCase() === kind;
+  const EVENT_GROUPS = [
+    { label: '▣ RELIC KEEP', match: e => isKind(e, 'relic keep') },
+    { label: '▣ KEEP', match: e => isKind(e, 'keep') },
+    { label: '◆ DRAGON', match: e => isKind(e, 'dragon') },
+    { label: '◆ EPIC DUNGEON', match: e => isKind(e, 'epic dungeon') },
+    { label: '◆ RELIC', match: e => isKind(e, 'relic') },
+    { label: '▣ PATROL', match: e => isKind(e, 'patrol') },
+    { label: '◆ NEUTRAL RAID', match: e => isKind(e, 'neutral raid') },
+  ];
   const eventTable = rows => table([
     { label: 'KIND', get: e => e.kind }, { label: 'NAME', get: e => e.name },
     { label: 'OWNER', get: e => e.attacker ? `${e.owner} (attacked by ${e.attacker})` : e.owner, cls: e => realmClass(e.owner) + '-t' }, { label: 'STATE', get: e => e.state },
     { label: 'PHASE', get: e => e.phase }, { label: 'LOCATION', get: e => e.location }, { label: 'CARRIER', get: e => e.carrier },
     { label: 'PRESENT / ASSIGNED', get: e => e.forces, cls: () => 'forces' }, { label: 'COOLDOWN', get: e => remaining(e.cooldownMs), sort: e => e.cooldownMs },
     { label: 'PHASE LEFT', get: e => remaining(e.phaseRemainingMs), sort: e => e.phaseRemainingMs },
-  ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected });
-  const isKind = (e, kind) => e.kind.toLowerCase() === kind;
-  const OWN_LISTS = [[['patrol'], 'PATROLS'], [['relic', 'relic keep'], 'RELICS'], [['dragon'], 'DRAGONS'], [['epic dungeon'], 'EPIC DUNGEONS'], [['neutral raid'], 'NEUTRAL RAIDS']];
+  ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected, groups: EVENT_GROUPS });
   return el('div', null,
     el('div', { class: 'toolbar' }, el('label', null, el('input', { type: 'checkbox', checked: f.activeOnly, onchange: e => { f.activeOnly = e.target.checked; show(); } }), 'Active events only')),
-    eventTable(events.filter(e => !OWN_LISTS.some(([kinds]) => kinds.some(kind => isKind(e, kind))))),
-    OWN_LISTS.flatMap(([kinds, title]) => [el('h2', null, title), eventTable(events.filter(e => kinds.some(kind => isKind(e, kind))))]),
+    eventTable(events),
     el('h2', null, 'BOTS ASSIGNED'), holder);
 }
 

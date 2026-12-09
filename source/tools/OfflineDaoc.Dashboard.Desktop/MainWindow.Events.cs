@@ -3,6 +3,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -36,6 +37,22 @@ internal sealed class EventView : INotifyPropertyChanged
     public string Carrier => Objective.Carrier;
     public long CooldownMilliseconds => Objective.CooldownMilliseconds;
     public long PhaseRemainingMilliseconds => Objective.PhaseRemainingMilliseconds;
+
+    // Owner 2026-12-09: the order of the groups in the tab and in the kind filter.
+    public int TypeOrder => Objective.Kind switch
+    {
+        "Relic keep" => 1,
+        "Keep" => 2,
+        "Dragon" => 3,
+        "Epic dungeon" => 4,
+        "Relic" => 5,
+        "Patrol" => 6,
+        "Neutral raid" => 7,
+        _ => 8,
+    };
+    public string TypeGroup => TypeOrder.ToString("00");
+    public string TypeLabel => Objective.Kind;
+    public bool IsActive => Objective.IsActiveEvent;
 
     public string StatusKind =>
         Objective.State.Contains("rally", StringComparison.OrdinalIgnoreCase) ? "Rally"
@@ -81,7 +98,7 @@ public partial class MainWindow
     private void SetUpEvents()
     {
         EventRealm.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
-        EventKind.ItemsSource = new[] { "All events", "Keep", "Relic keep", "Relic", "Dragon", "Epic dungeon", "Neutral raid", "Patrol" };
+        EventKind.ItemsSource = new[] { "All events", "Relic keep", "Keep", "Dragon", "Epic dungeon", "Relic", "Patrol", "Neutral raid" };
         EventActingRealm.ItemsSource = new[] { "Albion", "Midgard", "Hibernia" };
         EventRealm.SelectedIndex = EventKind.SelectedIndex = EventActingRealm.SelectedIndex = 0;
         EventActiveOnly.IsChecked = true; // owner 2026-11-20: only the active events at first
@@ -184,12 +201,20 @@ public partial class MainWindow
                 (realm == "All realms" || o.Owner == realm || o.Forces.Contains(realm, StringComparison.OrdinalIgnoreCase)) &&
                 (kind == "All events" || o.Kind == kind) &&
                 (search.Length == 0 || $"{o.Name} {o.Location} {o.State}".Contains(search, StringComparison.OrdinalIgnoreCase) || matches.Contains(o.Id)))
-            .OrderByDescending(o => o.State.StartsWith("RAID") || o.State.StartsWith("SIEGE") || o.State.StartsWith("ESCORT") || o.State.StartsWith("DROPPED"))
-            .ThenBy(o => o.Owner).ThenBy(o => o.Kind).ThenBy(o => o.Name)
             .Select(o => new EventView(o, EventElapsedMilliseconds))
+            .OrderBy(view => view.TypeOrder)
+            .ThenByDescending(view => view.IsActive)
+            .ThenBy(view => view.Owner)
+            .ThenBy(view => view.Name)
             .ToList();
         _redrawingEvents = true;
-        SetGridItems(EventGrid, _shownEvents);
+        var view = new ListCollectionView(_shownEvents);
+        view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(EventView.TypeGroup)));
+        view.SortDescriptions.Add(new SortDescription(nameof(EventView.TypeOrder), ListSortDirection.Ascending));
+        view.SortDescriptions.Add(new SortDescription(nameof(EventView.IsActive), ListSortDirection.Descending));
+        view.SortDescriptions.Add(new SortDescription(nameof(EventView.Owner), ListSortDirection.Ascending));
+        view.SortDescriptions.Add(new SortDescription(nameof(EventView.Name), ListSortDirection.Ascending));
+        SetGridItems(EventGrid, view);
         foreach (DataGrid grid in EventGrids)
             grid.SelectedItem = grid.Items.OfType<EventView>().FirstOrDefault(view => view.Id == _pickedEventId);
         _redrawingEvents = false;
