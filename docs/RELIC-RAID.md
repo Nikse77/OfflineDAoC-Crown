@@ -49,7 +49,7 @@ intended behaviour until a run confirms it.
 
 ### 1.2 Carrier, theft and the porter
 
-- The relic falls when its carrier dies, logs out, stealths or leaves the world, and goes back to its own shrine after 20 minutes
+- The relic falls when its carrier (a player or a bot) dies, logs out, stealths or leaves the world, and goes back to its own shrine after 20 minutes
   on the ground. A fallen relic draws the army to it; the first bot of the raid to reach it takes it, and whoever of the realm picks it up leads.
 - **Thieves are hunted by the robbed realm only:** every relic theft, in a raid or not, by a player or a bot, opens a hunt for
   the realm whose shrine was robbed, with at most `relic_raid_defenders` bots. Nobody escorts the thief and the third realm stays

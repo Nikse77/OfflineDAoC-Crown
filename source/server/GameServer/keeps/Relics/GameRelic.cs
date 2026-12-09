@@ -461,23 +461,32 @@ namespace DOL.GS
             return RELIC_EFFECT_INTERVAL;
         }
 
+        /// <summary>The events that end a carry: the player events apply to a player only.</summary>
+        private static readonly DOLEvent[] CarrierEvents =
+        [
+            GamePlayerEvent.Quit,
+            GameLivingEvent.Dying,
+            GamePlayerEvent.StealthStateChanged,
+            GamePlayerEvent.Linkdeath,
+            PlayerInventoryEvent.ItemDropped
+        ];
+
+        /// <summary>
+        /// Owner 2026-12-09: "la reliquia deve cadere alla morte del portatore". A bot carrier is not a GamePlayer: the
+        /// player events threw on it, so neither the death handler nor the carrier timer was ever set and a bot that died
+        /// kept the relic (Berifrey, raid of 2026-12-09 15:26). Only the events valid for the carrier are hooked. Pure.
+        /// </summary>
+        public static DOLEvent[] CarrierEventsFor(object carrier) =>
+            carrier == null ? [] : CarrierEvents.Where(e => e.IsValidFor(carrier)).ToArray();
+
         protected virtual void SetHandlers(GameLiving player, bool activate)
         {
-            if (activate)
+            foreach (DOLEvent e in CarrierEventsFor(player))
             {
-                GameEventMgr.AddHandler(player, GamePlayerEvent.Quit, new(PlayerAbsence));
-                GameEventMgr.AddHandler(player, GameLivingEvent.Dying, new(PlayerAbsence));
-                GameEventMgr.AddHandler(player, GamePlayerEvent.StealthStateChanged, new(PlayerAbsence));
-                GameEventMgr.AddHandler(player, GamePlayerEvent.Linkdeath, new(PlayerAbsence));
-                GameEventMgr.AddHandler(player, PlayerInventoryEvent.ItemDropped, new(PlayerAbsence));
-            }
-            else
-            {
-                GameEventMgr.RemoveHandler(player, GamePlayerEvent.Quit, new(PlayerAbsence));
-                GameEventMgr.RemoveHandler(player, GameLivingEvent.Dying, new(PlayerAbsence));
-                GameEventMgr.RemoveHandler(player, GamePlayerEvent.StealthStateChanged, new(PlayerAbsence));
-                GameEventMgr.RemoveHandler(player, GamePlayerEvent.Linkdeath, new(PlayerAbsence));
-                GameEventMgr.RemoveHandler(player, PlayerInventoryEvent.ItemDropped, new(PlayerAbsence));
+                if (activate)
+                    GameEventMgr.AddHandler(player, e, new(PlayerAbsence));
+                else
+                    GameEventMgr.RemoveHandler(player, e, new(PlayerAbsence));
             }
         }
 
