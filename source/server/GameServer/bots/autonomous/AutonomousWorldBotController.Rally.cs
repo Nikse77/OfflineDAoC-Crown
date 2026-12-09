@@ -1125,12 +1125,16 @@ public sealed partial class AutonomousWorldBotController
                 return true;
             }
             // Owner 2026-12-08: near the portal keep the relic carrier walks the ordinary path to its porter (RelicRaid.WalksToPorter).
+            // Owner 2026-12-09: near the home shrine it walks the ordinary path to the pad (the leg's point) the same way.
             var porter = RelicRaid.CarrierMarchesToPortal(bot) ? AutonomousFrontierTransport.NearestPorter(bot) : null;
-            if (porter != null && RelicRaid.WalksToPorter(bot.GetDistanceTo(porter)))
+            Vector3? straight = porter != null ? new Vector3(porter.X, porter.Y, porter.Z)
+                : RelicRaid.CarrierMarchesHome(bot) ? new Vector3(keep.X, keep.Y, keep.Z) : null;
+            if (straight is { } point && RelicRaid.WalksToPorter(Vector3.Distance(new(bot.X, bot.Y, bot.Z), point)))
             {
-                IssuePath(bot, new(porter.X, porter.Y, porter.Z));
-                LogMarchLeader(bot, keep, targetId, "walking to the porter", near, marching, army.Length);
-                SetRvrStatus(bot, "Leading the army to the porter", keep.Name, $"{near} of {marching} marching with the leader");
+                IssuePath(bot, point);
+                string to = porter != null ? "the porter" : "the home shrine";
+                LogMarchLeader(bot, keep, targetId, $"walking to {to}", near, marching, army.Length);
+                SetRvrStatus(bot, $"Leading the army to {to}", keep.Name, $"{near} of {marching} marching with the leader");
                 return true;
             }
             FollowKeepTravel(bot, _rvrDestination);

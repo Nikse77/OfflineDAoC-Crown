@@ -85,7 +85,17 @@ namespace DOL.GS
                 return bot != null && _state != null && _state.Carrier == bot && _state.Phase == Phase.MarchToPortal;
         }
 
-        /// <summary>The carrier walks straight to the porter within <see cref="PorterApproachRadius"/>. Pure.</summary>
+        /// <summary>
+        /// True for the raid's relic carrier on the march home. Owner 2026-12-09: the same exterior road stopped the carrier 1,800
+        /// units from its home shrine's pad; within <see cref="PorterApproachRadius"/> of the pad it walks the ordinary path to it.
+        /// </summary>
+        public static bool CarrierMarchesHome(GameLiving bot)
+        {
+            lock (Sync)
+                return bot != null && _state != null && _state.Carrier == bot && _state.Phase == Phase.MarchHome;
+        }
+
+        /// <summary>The carrier walks straight to the porter (or the home pad) within <see cref="PorterApproachRadius"/>. Pure.</summary>
         public static bool WalksToPorter(double distanceToPorter) => distanceToPorter <= PorterApproachRadius;
 
         /// <summary>The phases where the carrier walks on without waiting for anyone. Pure.</summary>

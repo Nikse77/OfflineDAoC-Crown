@@ -27,5 +27,8 @@ namespace DOL.UnitTests
 
         [Test]
         public void NoCarrierNoPortalWalk() => Assert.That(RelicRaid.CarrierMarchesToPortal(null), Is.False);
+
+        [Test]
+        public void NoCarrierNoHomeWalk() => Assert.That(RelicRaid.CarrierMarchesHome(null), Is.False);
     }
 }
