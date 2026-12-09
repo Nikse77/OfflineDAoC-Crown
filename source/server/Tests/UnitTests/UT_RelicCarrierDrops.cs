@@ -76,6 +76,25 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ARealPlayerHasAnInventoryForTheRelic()
+        {
+            var player = (TestPlayer)RuntimeHelpers.GetUninitializedObject(typeof(TestPlayer));
+            player.Inventory = DispatchProxy.Create<IGameInventory, UT_UnobservedConcentration.EmptyReads>();
+            Assert.That(GameRelic.InventoryOf(player), Is.Not.Null.And.SameAs(player.Inventory));
+            Assert.That(GameRelic.InventoryOf(null), Is.Null);
+        }
+
+        // Owner 2026-12-09: a bot carrier out of the world for its own move (the porter) keeps the relic.
+        [TestCase(true, true, false, false, false)]
+        [TestCase(false, true, false, false, true)]
+        [TestCase(true, true, true, false, true)]
+        [TestCase(true, false, false, false, true)]
+        [TestCase(true, false, false, true, false)]
+        [TestCase(false, false, false, true, true)]
+        public void CarrierLostOnDeathStealthOrLeavingTheWorld(bool alive, bool active, bool stealthed, bool moving, bool lost) =>
+            Assert.That(GameRelic.CarrierLost(alive, active, stealthed, moving), Is.EqualTo(lost));
+
+        [Test]
         public void NoCarrierNoHook() => Assert.That(GameRelic.CarrierEventsFor(null), Is.Empty);
     }
 }

@@ -37,7 +37,8 @@ namespace DOL.GS
         public GameRelicPad CurrentRelicPad { get; private set; }
         public GameLiving CurrentCarrier { get; private set; }
         private readonly object _custodyLock = new();
-        private static IGameInventory InventoryOf(GameLiving living) => (living as IGamePlayer)?.Inventory;
+        /// <summary>Owner 2026-12-09: a GamePlayer is not an IGamePlayer either; a player got no inventory and could never pick a relic up.</summary>
+        public static IGameInventory InventoryOf(GameLiving living) => living is GamePlayer player ? player.Inventory : (living as IGamePlayer)?.Inventory;
         /// <summary>
         /// Owner 2026-12-09: GamePlayer is not an IGamePlayer, so a real player got null here. The carrier timer sent the relic's
         /// glow to the players around a bot carrier, threw, and the timer service took the bot out of the world: every bot that
@@ -73,7 +74,7 @@ namespace DOL.GS
 
         private bool PickupCore(GameLiving player)
         {
-            if (player is not IGamePlayer || InventoryOf(player) == null)
+            if (player is not (IGamePlayer or GamePlayer) || InventoryOf(player) == null)
                 return false;
 
             // A carried relic is out of the world. One that is in the world with a carrier still recorded is a broken
@@ -384,15 +385,26 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>
+        /// Whether the carrier timer drops the relic. Owner 2026-12-09: the porter moves a bot carrier from a timer that runs in
+        /// parallel with this one; a bot out of the world for its own move (a porter crossing) is not "left-world". Pure.
+        /// </summary>
+        public static bool CarrierLost(bool alive, bool active, bool stealthed, bool movingOnPurpose) =>
+            !alive || stealthed || !active && !movingOnPurpose;
+
         private int CarrierTimerTick(ECSGameTimer timer)
         {
             if (CurrentCarrier == null)
                 return 0;
-            if (!CurrentCarrier.IsAlive || CurrentCarrier.ObjectState != eObjectState.Active || CurrentCarrier.IsStealthed)
+            bool movingOnPurpose = CurrentCarrier is GameBot { IsIntentionalWorldMove: true };
+            if (CarrierLost(CurrentCarrier.IsAlive, CurrentCarrier.ObjectState == eObjectState.Active, CurrentCarrier.IsStealthed, movingOnPurpose))
             {
                 DropFromCarrier(CurrentCarrier, !CurrentCarrier.IsAlive ? "dead" : CurrentCarrier.IsStealthed ? "stealthed" : "left-world");
                 return 0;
             }
+            // Mid-crossing: look again next tick, once the bot is in the world on the far side.
+            if (CurrentCarrier.ObjectState != eObjectState.Active)
+                return RELIC_EFFECT_INTERVAL;
             Update();
 
             // A bot carrier (a /raid or group companion, which the pad's area never sees) captures the relic at its
