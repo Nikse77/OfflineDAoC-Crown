@@ -129,8 +129,8 @@ namespace DOL.GS
                 // Owner 2026-12-07 (C8): a relic keep is no longer forced as a siege; the dashboard starts a relic raid on it, as a test.
                 if (keep.IsRelic)
                 {
-                    GameRelic relic = RelicRaid.RelicOfKeep(keep);
-                    if (relic == null) { Complete(request, false, $"{keep.Name} has no relic of its own on its shrine."); return; }
+                    GameRelic relic = RelicRaid.RelicOfKeep(keep, (eRealm)request.Realm);
+                    if (relic == null) { Complete(request, false, $"{keep.Name} has no relic on its shrine to take."); return; }
                     bool started = RelicRaid.Start((eRealm)request.Realm, relic, "dashboard (test)", out string raidReason);
                     Complete(request, started, raidReason);
                     return;

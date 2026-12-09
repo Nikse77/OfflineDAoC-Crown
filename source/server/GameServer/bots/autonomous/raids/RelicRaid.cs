@@ -157,21 +157,33 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Whether the realm could take this relic now: it lies on its own pad in its realm's relic keep, and the realm keeps
-        /// its own relic of the same type at home (the native pickup rule). The reason is English, for the NPC.
+        /// Whether the realm could take this relic now: an enemy relic on its own pad in its realm's relic keep, while the realm
+        /// keeps its own relic of the same type at home (the native pickup rule); or, owner 2026-12-09, the realm's own relic
+        /// mounted on another realm's pad (a recovery: the native rule lets a realm always take its own relic). English, for the NPC.
         /// </summary>
         public static bool IsTakeable(eRealm realm, GameRelic relic, out string reason)
         {
-            reason = null;
             if (relic == null || realm is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia))
+            {
                 reason = "Unknown relic or realm.";
-            else if (relic.OriginalRealm == realm)
-                reason = "This relic belongs to your realm.";
-            else if (!relic.IsMounted || relic.CurrentRelicPad?.Realm != relic.OriginalRealm)
-                reason = "This relic is not on its own shrine.";
-            else if (!RelicMgr.GetRelics().Any(r => r.OriginalRealm == realm && r.Realm == realm && r.RelicType == relic.RelicType && r.IsMounted))
-                reason = $"Your {relic.RelicType} relic is not at home.";
+                return false;
+            }
+            bool ownAtHome = RelicMgr.GetRelics().Any(r => r.OriginalRealm == realm && r.Realm == realm && r.RelicType == relic.RelicType && r.IsMounted);
+            reason = TakeableReason(realm, relic.OriginalRealm, relic.IsMounted, relic.CurrentRelicPad?.Realm ?? eRealm.None, relic.RelicType, ownAtHome);
             return reason == null;
+        }
+
+        /// <summary>Why the realm cannot take the relic, or null when it can (see <see cref="IsTakeable"/>). Pure.</summary>
+        public static string TakeableReason(eRealm realm, eRealm originalRealm, bool mounted, eRealm padRealm, eRelicType type, bool ownSameTypeAtHome)
+        {
+            if (originalRealm == realm)
+                return !mounted ? "This relic is not on a shrine."
+                    : padRealm == realm ? "This relic is already at home."
+                    : padRealm == eRealm.None ? "This relic is not on a shrine."
+                    : null;
+            if (!mounted || padRealm != originalRealm)
+                return "This relic is not on its own shrine.";
+            return ownSameTypeAtHome ? null : $"Your {type} relic is not at home.";
         }
 
         /// <summary>Starts a relic raid of the realm on this relic; the reason says why not (English, for the NPC).</summary>
@@ -247,16 +259,22 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-12-07 (C8): the relic a dashboard test raid on a relic keep goes for - the keep realm's own relic on the
-        /// pad nearest the keep. Null when it is not there.
+        /// pad nearest the keep. Owner 2026-12-09: the acting realm's own relic first, when it is mounted there (a recovery).
+        /// Null when neither is there.
         /// </summary>
-        public static GameRelic RelicOfKeep(AbstractGameKeep keep)
+        public static GameRelic RelicOfKeep(AbstractGameKeep keep, eRealm actingRealm)
         {
             if (keep == null)
                 return null;
             GameRelicPad pad = RelicMgr.GetPadsSnapshot().Where(p => p.CurrentRegionID == keep.Region)
                 .OrderBy(p => (long)(p.X - keep.X) * (p.X - keep.X) + (long)(p.Y - keep.Y) * (p.Y - keep.Y)).FirstOrDefault();
-            return pad == null ? null : OwnRelic(pad.MountedRelics, relic => relic.OriginalRealm, pad.Realm);
+            return pad == null ? null : RaidTargetOnPad(pad.MountedRelics, relic => relic.OriginalRealm, pad.Realm, actingRealm);
         }
+
+        /// <summary>The acting realm's own relic on another realm's pad, else the pad realm's own relic. Pure.</summary>
+        public static T RaidTargetOnPad<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm,
+            eRealm actingRealm) where T : class =>
+            (actingRealm != padRealm ? OwnRelic(mounted, originalRealm, actingRealm) : null) ?? OwnRelic(mounted, originalRealm, padRealm);
 
         /// <summary>The relic of the pad's own realm among those mounted on it. Pure.</summary>
         public static T OwnRelic<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm) where T : class =>
