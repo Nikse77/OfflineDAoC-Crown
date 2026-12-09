@@ -228,9 +228,10 @@ public static class AutonomousFrontierTransport
         if (!RelicPassageAllowed(bot.Realm, porter.CurrentRegionID, request?.Passage?.Medallion))
             return false;
         long now = GameLoop.GameLoopTime;
+        // Owner 2026-12-09: the carrier waits (at most CarrierBoardWaitMilliseconds) for every living member still on this side,
+        // not only those already at the porter: Edaiswin, 156 units from the carrier, was not counted and crossed 90 seconds late.
         int companions = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Count(member => member != bot && member.IsAlive &&
-            member.CurrentRegion == porter.CurrentRegion && member.IsWithinRadius(porter, PartyWalkEndRadius) &&
-            member.TempProperties.GetProperty<Request>(RequestKey)?.Passage?.Region == request.Passage.Region) ?? 0;
+            member.CurrentRegion == porter.CurrentRegion) ?? 0;
         long since = bot.TempProperties.GetProperty<long>(CarrierWaitKey);
         if (since <= 0 || now - since > CarrierWaitStaleMilliseconds)
             bot.TempProperties.SetProperty(CarrierWaitKey, since = now);
@@ -254,6 +255,30 @@ public static class AutonomousFrontierTransport
         Passage canonical = Destination(realm, passage.Region);
         if (canonical == null || canonical.Medallion != passage.Medallion) return false;
         return objective == eAutonomousObjectiveKind.RvR || passage.Medallion == "home_necklace";
+    }
+
+    /// <summary>
+    /// Owner 2026-12-09: a member of the relic carrier's group that crosses after the carrier is marked (RelicRaid.LateCrossingKey)
+    /// so the carrier does not stop for it on the march home; it chases the carrier. The carrier's own crossing logs the members
+    /// it leaves on the far side and their state, to show why they were not ready.
+    /// </summary>
+    private static void MarkRelicCrossing(GameBot member, OFTeleporter porter)
+    {
+        GameBot[] mates = member.Group?.GetMembersInTheGroup().OfType<GameBot>().Where(mate => mate != member).ToArray() ?? [];
+        if (GameRelic.IsPlayerCarryingRelic(member))
+        {
+            var behind = mates.Where(mate => mate.IsAlive && mate.CurrentRegion == porter.CurrentRegion).Select(mate =>
+                $"{mate.Name}(porter={(int)mate.GetDistanceTo(porter)} request={mate.TempProperties.GetProperty<Request>(RequestKey) != null} " +
+                $"combat={mate.InCombat} attacking={mate.IsAttacking} aggro={(mate.Brain as BotBrain)?.HasAggro == true} " +
+                $"moving={mate.IsMoving})").ToArray();
+            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousFrontierTransport));
+            if (log.IsInfoEnabled)
+                log.Info($"RELIC_CARRIER_CROSSED carrier=\"{member.Name}\" porter=\"{porter.Name}\" leftBehind={behind.Length} " +
+                         $"members=\"{string.Join(", ", behind)}\"");
+            return;
+        }
+        if (RelicRaid.CrossedAfterCarrier(mates.Any(mate => GameRelic.IsPlayerCarryingRelic(mate) && mate.CurrentRegionID == member.CurrentRegionID)))
+            member.TempProperties.SetProperty(RelicRaid.LateCrossingKey, true);
     }
 
     public static void Depart(OFTeleporter porter)
@@ -330,6 +355,7 @@ public static class AutonomousFrontierTransport
                 member.StopMovingOnPath(); member.StopMoving();
                 if (!member.MoveTo(request.Passage.Location)) continue;
                 departed++;
+                MarkRelicCrossing(member, porter);
                 member.Inventory.RemoveItem(ticket);
                 member.TempProperties.RemoveProperty(RequestKey);
                 member.TempProperties.RemoveProperty(BlockedSinceKey);

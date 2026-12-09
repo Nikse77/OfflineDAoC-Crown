@@ -30,5 +30,18 @@ namespace DOL.UnitTests
 
         [Test]
         public void NoCarrierNoHomeWalk() => Assert.That(RelicRaid.CarrierMarchesHome(null), Is.False);
+
+        // Owner 2026-12-09: a member that crossed the porter after the carrier does not stop the carrier's march; it chases it.
+        [TestCase(true, true, false)]
+        [TestCase(true, false, true)]
+        [TestCase(false, true, true)]
+        [TestCase(false, false, true)]
+        public void ALateCrosserDoesNotHoldTheCarrier(bool lateCrossing, bool carrierLeads, bool holds) =>
+            Assert.That(RelicRaid.HoldsTheCarrier(lateCrossing, carrierLeads), Is.EqualTo(holds));
+
+        [TestCase(true, true)]
+        [TestCase(false, false)]
+        public void AMemberCrossesLateWhenTheCarrierIsAlreadyThere(bool carrierThere, bool late) =>
+            Assert.That(RelicRaid.CrossedAfterCarrier(carrierThere), Is.EqualTo(late));
     }
 }

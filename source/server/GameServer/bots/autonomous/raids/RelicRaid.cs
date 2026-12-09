@@ -95,6 +95,18 @@ namespace DOL.GS
                 return bot != null && _state != null && _state.Carrier == bot && _state.Phase == Phase.MarchHome;
         }
 
+        /// <summary>
+        /// Owner 2026-12-09: a member of the carrier's group that crossed the porter after the carrier carries this mark; the carrier
+        /// does not hold for it on its marches, and the mark ends once the member is back beside the carrier.
+        /// </summary>
+        public const string LateCrossingKey = "RelicRaidLateCrossing";
+
+        /// <summary>The member crossed after the carrier when the carrier is already on the far side. Pure.</summary>
+        public static bool CrossedAfterCarrier(bool carrierAlreadyThere) => carrierAlreadyThere;
+
+        /// <summary>A late crosser does not hold the leading carrier; everyone else counts as before. Pure.</summary>
+        public static bool HoldsTheCarrier(bool lateCrossing, bool carrierLeads) => !(lateCrossing && carrierLeads);
+
         /// <summary>The carrier walks straight to the porter (or the home pad) within <see cref="PorterApproachRadius"/>. Pure.</summary>
         public static bool WalksToPorter(double distanceToPorter) => distanceToPorter <= PorterApproachRadius;
 

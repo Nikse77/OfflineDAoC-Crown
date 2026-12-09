@@ -41,7 +41,8 @@ intended behaviour until a run confirms it.
    carrier waits only for its own group and for a column fighting (a quarter of it): no hold for the column closing up, no
    detour to help a fight, no wait at the arrival. Within 3,000 units of its realm's porter it leaves the keep's exterior road and
    walks the ordinary path to the porter.
-7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for them).
+7. **Porter:** the carrier's group crosses first, then the carrier (it waits at most one minute for every living member still
+   on the near side). A member that crosses after the carrier does not stop the carrier's march home: it chases it.
 8. **Home muster** at the realm's border keep, `relic_raid_home_muster_minutes` (20). The army leaves as soon as 4 groups (all of
    them, when fewer survive) are at the muster point, or at the deadline with those present; the others stay in the raid and follow the march.
 9. **March to the home shrine** of the relic's type; a bot carrier waits only for its own group and a fighting column; within 3,000 units of the pad it leaves the keep's exterior road, walks onto the pad and mounts the relic.
@@ -130,6 +131,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RELIC_RAID_REGROUP_LEAVES`, `RELIC_RAID_HOME_MUSTER_LEAVES` | the regroup / home muster ended: groups present / groups of the raid |
 | `RELIC_RAID_CARRIER` | who carries the relic now |
 | `RELIC_RAID_CARRIER_GROUP_JOINED`, `RELIC_RAID_CARRIER_GROUP_NOT_JOINED` | the group of a carrier from outside the raid joined it / could not (reason) |
+| `RELIC_CARRIER_CROSSED` | the carrier took the porter: the members of its group left on the near side and their state (distance to the porter, passage request, combat, aggro, moving) |
 | `RELIC_RAID_RELIC_DROPPED` | the relic is on the ground, where |
 | `RELIC_RAID_ENDED`, `RAID_ENDED` | the raid ended (success and reason) / its groups were released and the slot waits |
 

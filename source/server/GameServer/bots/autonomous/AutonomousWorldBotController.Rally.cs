@@ -600,12 +600,19 @@ public sealed partial class AutonomousWorldBotController
         bool waitingDoesNotCount = rvr || kind == eAutonomousObjectiveKind.Battleground;
         GameBot[] members = bot.Group.GetMembersInTheGroup().OfType<GameBot>().ToArray();
         float farthest = 0;
+        bool carrierLeads = RelicRaid.CarrierLeadsMarch(bot);
         foreach (GameBot member in members)
         {
             if (member == bot || !member.IsAlive || member.CurrentRegionID != bot.CurrentRegionID) continue;
             if (AutonomousSiegeJobs.IsSiegeOperator(member)) continue;
             if (!AutonomousBotGroupCoordinator.CountsForPull(waitingDoesNotCount, member.IsAlive, member.WaitingAtFrontierKeep)) continue;
             float distance = member.GetDistanceTo(bot);
+            // Owner 2026-12-09: a member that crossed the porter after the relic carrier chases it; the carrier does not stop for
+            // it. The mark ends once the member is back beside the carrier.
+            bool lateCrossing = member.TempProperties.GetProperty<bool>(RelicRaid.LateCrossingKey);
+            if (lateCrossing && distance <= AutonomousGroupPace.StallRadius(compact: true))
+                member.TempProperties.RemoveProperty(RelicRaid.LateCrossingKey);
+            else if (!RelicRaid.HoldsTheCarrier(lateCrossing, carrierLeads)) continue;
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;
             farthest = Math.Max(farthest, distance);
         }
