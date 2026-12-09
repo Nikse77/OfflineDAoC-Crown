@@ -1,4 +1,5 @@
 using System.Linq;
+using System.Numerics;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -72,6 +73,39 @@ namespace DOL.UnitTests
             Assert.That(RaidRoster.Drop(group), Is.True);
             Assert.That(RaidRoster.IsReserved(group), Is.False);
             Assert.That(RaidRoster.Drop(group), Is.False);
+        }
+
+        // Owner 2026-12-09: a group outside the muster's region is ranked by its distance to its realm's porter there,
+        // its home frontier before an enemy frontier, and anywhere else last.
+        [Test]
+        public void RecruitPlaceRanksByRegionThenPorterDistance()
+        {
+            var muster = new Vector2(475835, 343661);
+            var porter = new Vector2(584285, 477200);
+            Assert.That(RaidRoster.RecruitPlace(200, new Vector2(475835, 344661), 200, muster, 1, true, null),
+                Is.EqualTo((RaidRoster.TierMusterRegion, 1000d)));
+            Assert.That(RaidRoster.RecruitPlace(1, new Vector2(584285, 477700), 200, muster, 1, true, porter),
+                Is.EqualTo((RaidRoster.TierHomeFrontier, 500d)));
+            Assert.That(RaidRoster.RecruitPlace(100, new Vector2(596364, 632509), 200, muster, 1, true, new Vector2(596364, 631509)),
+                Is.EqualTo((RaidRoster.TierEnemyFrontier, 1000d)));
+            Assert.That(RaidRoster.RecruitPlace(1, new Vector2(584285, 477700), 200, muster, 1, true, null).Tier,
+                Is.EqualTo(RaidRoster.TierElsewhere));
+            Assert.That(RaidRoster.RecruitPlace(10, new Vector2(1, 1), 200, muster, 1, false, porter).Tier,
+                Is.EqualTo(RaidRoster.TierElsewhere));
+        }
+
+        [Test]
+        public void HomeFrontierNearThePorterIsTakenBeforeAnEnemyFrontier()
+        {
+            var picked = RaidRoster.PickGroups(new[]
+            {
+                new RaidRoster.Candidate("odin", 8, 100, false, false, RaidRoster.TierEnemyFrontier),
+                new RaidRoster.Candidate("elsewhere", 8, double.MaxValue, false, false, RaidRoster.TierElsewhere),
+                new RaidRoster.Candidate("hadrian-far", 8, 20000, false, false, RaidRoster.TierHomeFrontier),
+                new RaidRoster.Candidate("hadrian-near", 8, 300, false, false, RaidRoster.TierHomeFrontier),
+                new RaidRoster.Candidate("emain", 8, 60000, false, false, RaidRoster.TierMusterRegion),
+            }, 32, out _);
+            Assert.That(picked.Select(c => c.Key), Is.EqualTo(new[] { "emain", "hadrian-near", "hadrian-far", "odin" }));
         }
     }
 }

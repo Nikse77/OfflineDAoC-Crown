@@ -24,6 +24,13 @@ public static class AutonomousFrontierTransport
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<OFTeleporter, byte> Porters = new();
     public static void Register(OFTeleporter porter) => Porters[porter] = 0;
     public static void Unregister(OFTeleporter porter) => Porters.TryRemove(porter, out _);
+
+    /// <summary>Owner 2026-12-09: where the nearest active porter of the realm stands in that region; null when none.</summary>
+    public static Vector2? PorterPosition(eRealm realm, ushort region, float x, float y) => Porters.Keys
+        .Where(p => p != null && p.ObjectState == GameObject.eObjectState.Active && p.Realm == realm && p.CurrentRegionID == region)
+        .Select(p => (Vector2?)new Vector2(p.X, p.Y))
+        .OrderBy(p => Vector2.DistanceSquared(p.Value, new Vector2(x, y)))
+        .FirstOrDefault();
     public static OFTeleporter NearestPorter(GameBot bot) => Porters.Keys
         .Where(p => p.ObjectState == GameObject.eObjectState.Active && p.CurrentRegion == bot.CurrentRegion && p.Realm == bot.Realm)
         .OrderBy(bot.GetDistanceTo).FirstOrDefault();

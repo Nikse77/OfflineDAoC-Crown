@@ -12,7 +12,9 @@ intended behaviour until a run confirms it.
   realm's portal keep in each enemy frontier. The dashboard can start one as a test (section 4). The King (bot) does not start
   raids yet.
 - **The army:** whole level-50 groups of the realm, whatever their task, the King's group first and then the nearest, until
-  `relic_raid_attackers` bots (80) are reserved. With fewer available the raid does not start. Players are not part of the army:
+  `relic_raid_attackers` bots (80) are reserved. "Nearest" is the distance to the muster for a group in the muster's region;
+  any other group is ranked after them by its distance to its realm's porter in its own region, the home frontier before an
+  enemy frontier, and groups in no frontier or with no porter of their realm last. With fewer available the raid does not start. Players are not part of the army:
   they may follow it and fight, and a player who carries the relic leads it.
 - **Defenders:** the relic's realm defends the siege with at most `relic_raid_defenders` bots (32); the third realm sends
   `relic_raid_third_realm` (0: none).

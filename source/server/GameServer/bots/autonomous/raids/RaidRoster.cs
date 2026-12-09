@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 
 namespace DOL.GS
 {
@@ -14,7 +15,33 @@ namespace DOL.GS
     {
         /// <summary>A group the raid could take: its bot count, its distance to the muster and whether it is the King's.</summary>
         /// <summary>Busy (owner 2026-12-08): a member fights, or the group is in a siege or a defense; busy groups come after the free ones.</summary>
-        public sealed record Candidate(object Key, int Size, double Distance, bool King, bool Busy = false);
+        /// <summary>Tier (owner 2026-12-09): where the group stands, see <see cref="RecruitPlace"/>; a lower tier comes first.</summary>
+        public sealed record Candidate(object Key, int Size, double Distance, bool King, bool Busy = false, int Tier = 0);
+
+        /// <summary>The leader stands in the muster's region: distance to the muster.</summary>
+        public const int TierMusterRegion = 0;
+        /// <summary>The leader stands in its realm's home frontier: distance to its realm's porter there.</summary>
+        public const int TierHomeFrontier = 1;
+        /// <summary>The leader stands in an enemy frontier: distance to its realm's porter there.</summary>
+        public const int TierEnemyFrontier = 2;
+        /// <summary>Anywhere else, or no porter of its realm in that region.</summary>
+        public const int TierElsewhere = 3;
+
+        /// <summary>
+        /// Owner 2026-12-09: "bisogna migliorare il 'in un'altra regione' perche vengano presi gruppi vicini al keep portale".
+        /// A leader outside the muster's region was "infinitely far" and every such group tied (a group in Odin's Gate was
+        /// taken before one at the Albion porter). Its distance is now to its realm's porter in its own region, and its home
+        /// frontier comes before an enemy one. Pure.
+        /// </summary>
+        public static (int Tier, double Distance) RecruitPlace(ushort leaderRegion, Vector2 leader, ushort musterRegion,
+            Vector2 muster, ushort homeFrontier, bool inFrontier, Vector2? porter)
+        {
+            if (leaderRegion == musterRegion)
+                return (TierMusterRegion, Vector2.Distance(leader, muster));
+            if (!inFrontier || porter is not Vector2 at)
+                return (TierElsewhere, double.MaxValue);
+            return (leaderRegion == homeFrontier ? TierHomeFrontier : TierEnemyFrontier, Vector2.Distance(leader, at));
+        }
 
         private static readonly object Sync = new();
         private static readonly Dictionary<Group, string> Reserved = new();
@@ -27,7 +54,7 @@ namespace DOL.GS
         public static Candidate[] PickGroups(IEnumerable<Candidate> candidates, int target, out int available)
         {
             Candidate[] ordered = (candidates ?? []).Where(c => c != null && c.Size > 0)
-                .OrderByDescending(c => c.King).ThenBy(c => c.Busy).ThenBy(c => c.Distance).ToArray();
+                .OrderByDescending(c => c.King).ThenBy(c => c.Busy).ThenBy(c => c.Tier).ThenBy(c => c.Distance).ToArray();
             available = ordered.Sum(c => c.Size);
             if (target <= 0)
                 return [];

@@ -57,9 +57,12 @@ public static partial class AutonomousBotGroupCoordinator
                 if (!IsRaidGroupCandidate(group, realm, out GameBot[] members))
                     continue;
                 GameBot leader = ChooseLeader(group, members) ?? members[0];
-                candidates.Add(new RaidRoster.Candidate(group, members.Length,
-                    ForcedRecruitDistance(leader.CurrentRegionID, leader.X, leader.Y, musterRegion, musterPoint),
-                    king != null && members.Contains(king), IsBusyForRaid(group, members)));
+                ushort region = leader.CurrentRegionID;
+                (int tier, double distance) = RaidRoster.RecruitPlace(region, new Vector2(leader.X, leader.Y), musterRegion,
+                    new Vector2(musterPoint.X, musterPoint.Y), AutonomousFrontierTransport.HomeRegion(realm),
+                    region is 1 or 100 or 200, AutonomousFrontierTransport.PorterPosition(realm, region, leader.X, leader.Y));
+                candidates.Add(new RaidRoster.Candidate(group, members.Length, distance,
+                    king != null && members.Contains(king), IsBusyForRaid(group, members), tier));
             }
             // D-A: a King without a group gets one formed around him from the free level-50 bots closest to him.
             if (king != null && king.IsAlive && king.Group == null && king.Realm == realm && AutonomousRealmRaid.IsEligible(king) &&
