@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
 
@@ -108,6 +109,7 @@ public partial class MainWindow
         EventActiveOnly.Click += (_, _) => RenderRealmEvents();
         foreach (DataGrid grid in EventGrids)
             grid.SelectionChanged += (_, _) => OnEventPicked(grid);
+        EventGrid.PreviewMouseLeftButtonDown += EventGrid_PreviewMouseLeftButtonDown;
         EventStartButton.Click += async (_, _) => await SendEventCommandAsync("start");
         EventResetButton.Click += async (_, _) => await SendEventCommandAsync("reset-cooldown");
         EventStopButton.Click += async (_, _) => await SendEventCommandAsync("stop");
@@ -186,6 +188,20 @@ public partial class MainWindow
         RenderEventParticipants();
     }
 
+    /// <summary>Owner 2026-12-09: a second click on the selected row deselects it and hides the members table again.</summary>
+    private void EventGrid_PreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (EventGrid.SelectedItem is not EventView selected) return;
+        DependencyObject? source = e.OriginalSource as DependencyObject;
+        while (source != null && source is not DataGridRow)
+            source = VisualTreeHelper.GetParent(source);
+        if (source is not DataGridRow row || !ReferenceEquals(row.Item, selected)) return;
+        EventGrid.SelectedItem = null;
+        _pickedEventId = null;
+        RenderEventParticipants();
+        e.Handled = true;
+    }
+
     private EventView? PickedEvent => _shownEvents.FirstOrDefault(view => view.Id == _pickedEventId);
 
     private void RenderRealmEvents()
@@ -226,6 +242,10 @@ public partial class MainWindow
     {
         if (EventMembers == null) return;
         EventView? selected = PickedEvent;
+        bool hasSelection = selected != null;
+        EventMembers.Visibility = hasSelection ? Visibility.Visible : Visibility.Collapsed;
+        EventGridRow.Height = hasSelection ? new GridLength(60, GridUnitType.Star) : new GridLength(1, GridUnitType.Star);
+        EventMembersRow.Height = hasSelection ? new GridLength(40, GridUnitType.Star) : new GridLength(0);
         SetGridItems(EventMembers, _rvrWorld?.Participants?.Where(p => p.EventId == selected?.Id)
             .OrderBy(p => p.Realm).ThenBy(p => p.GroupId).ThenBy(p => p.Name).ToList());
         bool enabled = !_eventRequestPending && _rvrServerRunning && selected?.Objective.IsCatalogOnly == false &&

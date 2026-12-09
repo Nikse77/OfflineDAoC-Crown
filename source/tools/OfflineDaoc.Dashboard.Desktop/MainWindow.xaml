@@ -468,9 +468,9 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="60*" />
+            <RowDefinition x:Name="EventGridRow" Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="40*" />
+            <RowDefinition x:Name="EventMembersRow" Height="0" />
           </Grid.RowDefinitions>
           <Border x:Name="EventStatusBanner" Grid.Row="0" Visibility="Collapsed" Margin="2,0,0,8" Padding="10,7" CornerRadius="3" BorderThickness="1">
             <TextBlock x:Name="EventStatus" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Gold2}" />
@@ -521,7 +521,7 @@
               <Button x:Name="EventStopButton" Content="STOP EVENT…" Style="{StaticResource FlatButton}" MinWidth="130" />
             </StackPanel>
           </StackPanel>
-          <DataGrid Grid.Row="5" x:Name="EventMembers" RowStyle="{StaticResource RealmRowStyle}">
+          <DataGrid Grid.Row="5" x:Name="EventMembers" Visibility="Collapsed" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="150" />
               <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="90"

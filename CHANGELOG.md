@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Desktop REALM EVENTS: the event members table is hidden until an event is selected; a second click on the selected row deselects it and hides the table again, and the event grid fills the tab. Web, server and bots unchanged.
 - Desktop and web REALM EVENTS: the types are grouped under headers in the order Relic keep, Keep, Dragon, Epic dungeon, Relic, Patrol, Neutral raid; the desktop shows the group name and count in the grid and keeps the kind filter in the same order, the web shows the same header rows in one table. Server and bots unchanged.
 - Desktop dashboard REALM EVENTS: one filterable grid replaces the six stacked lists and the outer ScrollViewer, so the tab has a single event scroll; the kind filter now includes Patrol. Web, server and bots unchanged.
 - Desktop dashboard REALM EVENTS: the server's answer to START, RESET COOLDOWN and STOP EVENT appears in a colored banner at the top of the tab (green applied, red refused, amber no answer) for 12 seconds instead of the muted line at the bottom; the web dashboard keeps its toast. Server and bots unchanged.
