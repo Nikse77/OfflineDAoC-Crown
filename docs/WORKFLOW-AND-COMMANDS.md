@@ -512,7 +512,7 @@ E
 
 `source/tools/OfflineDaoc.Dashboard.Desktop` is the dashboard, a WPF window (see its README); it replaced the old launcher on 2026-11-11:
 the live bot snapshot, server start and stop, the options (saved only with the server stopped), the groups, RvR and battleground views,
-the Realm Exchange, the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
+the event records and the bot goals, and ENTER REALM. It compiles three server files directly into itself
 (`BotGoalSettings.cs`, `RealmEventRecordStore.cs`, `BotAiDelayReport.cs`, see the `.csproj`) and takes its version from `Version.props`
 (the `VERSION` base plus the `VERSION.DASHBOARD` counter). The client-only program has its own `VERSION.CLIENT` counter and therefore its
 own version, independent of the dashboard.

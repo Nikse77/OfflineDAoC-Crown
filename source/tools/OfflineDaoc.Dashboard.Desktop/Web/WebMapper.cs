@@ -79,11 +79,6 @@ internal static class WebMapper
     public static StreakRecordDto StreakRecord(StreakRecordRow item) => new(item.Position, item.Name, item.Realm, item.Kind, item.ClassName,
         item.Streak, item.When, item.State, item.RealmPosition);
 
-    public static ListingDto Listing(AuctionRow item) => new(item.ItemName, item.Seller, item.ItemLevel, item.Quantity, item.CurrentBid,
-        item.Buyout, item.BuyoutCopper, item.Expires, item.State);
-
-    public static SaleDto Sale(SaleRow item) => new(item.Sold, item.Realm, item.ItemName, item.Quantity, item.Seller, item.Buyer, item.Price);
-
     public static RecordDto Record(RealmEventRecord item) => new(item.Id, item.EventId, item.Name, item.Kind, item.Realm,
         OrNull(item.StartedUtc), OrNull(item.EndedUtc), item.Phase, item.Outcome, item.Details, item.Assigned, item.Present);
 

@@ -61,7 +61,6 @@ paths:
       summary: REFRESH (writes bot-world.request, waits for the server's picture)
       description: |
         The same reading the dashboard's REFRESH button makes. Calls that arrive while a reading runs share its result.
-        It also renews the exchange listings and the sales.
       responses:
         "200": { description: The new picture, content: { application/json: { schema: { $ref: "#/components/schemas/Status" } } } }
         "503": { description: The dashboard could not read the world (the last picture is kept), content: { application/json: { schema: { $ref: "#/components/schemas/Problem" } } } }
@@ -228,25 +227,6 @@ paths:
         - { name: desc, in: query, schema: { type: boolean, default: false } }
       responses:
         "200": { description: OK, content: { application/json: { schema: { $ref: "#/components/schemas/RecordPage" } } } }
-  /exchange/listings:
-    get:
-      tags: [Realm]
-      summary: Realm Exchange, what is for sale
-      parameters:
-        - { name: realm, in: query, schema: { type: string, enum: [Albion, Midgard, Hibernia] } }
-        - { name: q, in: query, description: Item or seller contains, schema: { type: string } }
-        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
-        - { name: pageSize, in: query, schema: { type: integer, minimum: 1, maximum: 1000, default: 200 } }
-        - { name: sort, in: query, description: The column to sort the whole list by before it is cut into pages, schema: { type: string, enum: [item, seller, level, quantity, price, expires] } }
-        - { name: desc, in: query, schema: { type: boolean, default: false } }
-      responses:
-        "200": { description: OK, content: { application/json: { schema: { type: object, properties: { total: { type: integer }, page: { type: integer }, pageSize: { type: integer }, listings: { type: array, items: { $ref: "#/components/schemas/Listing" } } } } } } }
-  /exchange/sales:
-    get:
-      tags: [Realm]
-      summary: The 50 most recent sales
-      responses:
-        "200": { description: OK, content: { application/json: { schema: { type: array, items: { $ref: "#/components/schemas/Sale" } } } } }
   /options:
     get:
       tags: [Settings]
@@ -852,28 +832,6 @@ components:
         streak: { type: integer }
         when: { type: string, description: When the streak was first reached, local time of the server PC }
         state: { type: string, enum: [Online, Offline, Retired] }
-    Listing:
-      type: object
-      properties:
-        itemName: { type: string }
-        seller: { type: string }
-        itemLevel: { type: integer }
-        quantity: { type: integer }
-        currentBid: { type: string }
-        buyout: { type: string }
-        buyoutCopper: { type: integer, format: int64 }
-        expires: { type: string }
-        realm: { type: string }
-    Sale:
-      type: object
-      properties:
-        sold: { type: string }
-        realm: { type: string }
-        itemName: { type: string }
-        quantity: { type: integer }
-        seller: { type: string }
-        buyer: { type: string }
-        price: { type: string }
     RecordPage:
       type: object
       properties:

@@ -892,43 +892,6 @@
         </ScrollViewer>
       </TabItem>
 
-      <!-- REALM EXCHANGE -->
-      <TabItem Header="REALM EXCHANGE">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <DockPanel Grid.Row="0" Margin="0,0,0,10">
-            <Button x:Name="ExchangeRefresh" DockPanel.Dock="Right" Content="REFRESH REALM EXCHANGE" Style="{StaticResource GoldButton}" Margin="6,0,0,0" />
-            <Button x:Name="ExchangeSales" DockPanel.Dock="Right" Content="50 MOST RECENTLY SOLD" Style="{StaticResource GoldButton}" />
-            <TextBlock Text="✦  THE REALM EXCHANGE  ✦    Camelot • Jordheim • Tir na Nog" Style="{StaticResource SectionLabel}" FontSize="13"
-                       VerticalAlignment="Center" />
-          </DockPanel>
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBox x:Name="ExchangeSearch" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,10,0"
-                     ToolTip="Search item, seller or state" />
-            <Button x:Name="ExchangeAlbion" Content="Albion" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
-            <Button x:Name="ExchangeMidgard" Content="Midgard" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
-            <Button x:Name="ExchangeHibernia" Content="Hibernia" Style="{StaticResource FlatButton}" Margin="0,0,12,0" />
-            <TextBlock Text="Listings expire after 24h • startup/manual refresh only" Style="{StaticResource MutedText}" VerticalAlignment="Center" FontStyle="Italic" />
-          </StackPanel>
-          <DataGrid Grid.Row="2" x:Name="ExchangeGrid">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="ITEM" Binding="{Binding ItemName}" SortMemberPath="ItemName" Width="*" />
-              <DataGridTextColumn Header="SELLER" Binding="{Binding Seller}" SortMemberPath="Seller" Width="160" />
-              <DataGridTextColumn Header="LEVEL" Binding="{Binding ItemLevel}" SortMemberPath="ItemLevel" Width="70" />
-              <DataGridTextColumn Header="QTY" Binding="{Binding Quantity}" SortMemberPath="Quantity" Width="60" />
-              <DataGridTextColumn Header="SALE TYPE" Binding="{Binding CurrentBid}" SortMemberPath="CurrentBid" Width="115" />
-              <DataGridTextColumn Header="PRICE" Binding="{Binding Buyout}" SortMemberPath="BuyoutCopper" Width="130" />
-              <DataGridTextColumn Header="EXPIRES / REMAINING" Binding="{Binding Expires}" SortMemberPath="Expires" Width="230" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding State}" SortMemberPath="State" Width="95" />
-            </DataGrid.Columns>
-          </DataGrid>
-        </Grid>
-      </TabItem>
-
       <!-- SERVER LOG: the console log the launcher keeps -->
       <TabItem Header="SERVER LOG">
         <Grid>

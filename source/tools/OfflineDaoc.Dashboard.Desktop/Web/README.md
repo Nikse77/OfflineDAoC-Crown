@@ -21,7 +21,7 @@ The dashboard does not refresh by itself (owner 2026-11-11), and neither does th
 
 - `GET` calls return the last picture with its time (`updatedUtc`). They never read the server.
 - `POST /refresh` is the REFRESH button: it runs `SnapshotReader.ReadDashboard()` (writes `bot-world.request`, waits for the matching
-  `bot-world.json`), then renews the exchange listings and the sales. Calls that arrive while a reading runs share its result.
+  `bot-world.json`). Calls that arrive while a reading runs share its result.
 - The picture is one for every browser. The desktop window keeps its own copy.
 - The clocks (`task`) are deadlines: the app computes the time left, as the dashboard does every second.
 

@@ -1,8 +1,7 @@
 namespace OfflineDaoc.Dashboard.Desktop.Web;
 
-/// <summary>What one REFRESH read: the roster and world, the exchange listings and the last sales.</summary>
-internal sealed record Picture(DashboardSnapshot Snapshot, IReadOnlyList<AuctionRow> Auctions, IReadOnlyList<SaleRow> Sales,
-    DateTime UpdatedUtc);
+/// <summary>What one REFRESH read: the roster and the world.</summary>
+internal sealed record Picture(DashboardSnapshot Snapshot, DateTime UpdatedUtc);
 
 /// <summary>
 /// The last picture the web service holds, and the way to renew it. The dashboard does not refresh by itself (owner 2026-11-11), and
@@ -33,9 +32,7 @@ internal sealed class WebPicture
         Picture picture = await Task.Run(() =>
         {
             DashboardSnapshot snapshot = _reader.ReadDashboard();
-            List<AuctionRow> auctions = _reader.ReadRealmExchange();
-            List<SaleRow> sales = _reader.ReadSales();
-            return new Picture(snapshot, auctions, sales, DateTime.UtcNow);
+            return new Picture(snapshot, DateTime.UtcNow);
         });
         _current = picture;
         return picture;

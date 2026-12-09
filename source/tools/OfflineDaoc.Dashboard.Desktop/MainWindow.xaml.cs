@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private const int ServerReadinessPollMilliseconds = 500;
 
     private const int TabPopulation = 0, TabGroups = 1, TabRvr = 2, TabBattlegrounds = 3, TabEvents = 4,
-        TabRecords = 5, TabOptions = 6, TabGoals = 7, TabExchange = 8, TabLog = 9;
+        TabRecords = 5, TabOptions = 6, TabGoals = 7, TabLog = 8;
 
     private readonly Install _install;
     private readonly ServerControl _server;
@@ -62,7 +62,6 @@ public partial class MainWindow : Window
         SetUpRecords();
         SetUpOptions();
         SetUpGoals();
-        SetUpExchange();
         SetUpLog();
         SetUpWeb();
 
@@ -99,7 +98,6 @@ public partial class MainWindow : Window
                 "--tab=records" => TabRecords,
                 "--tab=options" => TabOptions,
                 "--tab=goals" => TabGoals,
-                "--tab=exchange" => TabExchange,
                 "--tab=log" => TabLog,
                 _ => -1,
             };
@@ -109,7 +107,6 @@ public partial class MainWindow : Window
         ContentRendered += async (_, _) =>
         {
             await RefreshDashboardAsync();
-            await RefreshRealmExchangeAsync();
             _displayClock.Start();
             OnTabChanged();
             // A server that was already running when this window opened (the previous dashboard was closed): follow it until it is ready.
@@ -228,7 +225,7 @@ public partial class MainWindow : Window
             RenderActiveGroups();
             RenderActiveRvr();
             await RefreshLogAsync();
-            SetFooter($"Realm Exchange {_auctions.Count:N0} listings • Memory {snapshot.ServerMemoryMb:0} MB • Bot status updated {DateTime.Now:T}");
+            SetFooter($"Memory {snapshot.ServerMemoryMb:0} MB • Bot status updated {DateTime.Now:T}");
         }
         catch (Exception exception)
         {

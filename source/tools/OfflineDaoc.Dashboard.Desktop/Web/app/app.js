@@ -167,7 +167,6 @@ const TABS = [
   { id: 'classes', title: 'CLASS SKILLS', render: renderClasses },
   { id: 'options', title: 'OPTIONS', render: renderOptions },
   { id: 'goals', title: 'BOT GOALS', render: renderGoals },
-  { id: 'exchange', title: 'REALM EXCHANGE', render: renderExchange },
 ];
 // On a phone (the width where the tabs become a menu) the menu shows only the tabs that have a `phone` position, in that order (owner 2026-11-20).
 // Active Population is first there and shows only its summary: the roster table is too wide for a phone (owner 2026-12-02).
@@ -552,28 +551,6 @@ async function renderGoals() {
       { label: 'BG BOTS', get: r => r[1].battlegrounds, sort: r => r[1].battlegrounds },
     ], rows),
     el('p', { class: 'note' }, 'Read only. The percentages and fixed BG counts are changed in the desktop dashboard.'));
-}
-
-/* ---------- realm exchange ---------- */
-
-async function renderExchange() {
-  const f = filters('exchange', { realm: 'Albion', q: '', page: 1, sort: '', desc: false });
-  const [listings, sales] = await Promise.all([
-    call('/exchange/listings' + query({ realm: f.realm, q: f.q, page: f.page, pageSize: 200, sort: f.sort, desc: f.desc })), call('/exchange/sales')]);
-  const search = searchBox('Search item or seller', f.q, text => { f.q = text; f.page = 1; show(); });
-  return el('div', null,
-    el('div', { class: 'toolbar' }, REALMS.map(r => el('button', { type: 'button', class: r === f.realm ? 'on' : '', onclick: () => { f.realm = r; f.page = 1; show(); } }, r)), search),
-    table([
-      { label: 'ITEM', key: 'item', get: l => l.itemName }, { label: 'SELLER', key: 'seller', get: l => l.seller }, { label: 'LVL', key: 'level', get: l => l.itemLevel },
-      { label: 'QTY', key: 'quantity', get: l => l.quantity }, { label: 'PRICE', key: 'price', get: l => l.buyout },
-      { label: 'EXPIRES', key: 'expires', get: l => l.expires },
-    ], listings.listings, { server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; show(); } } }),
-    pager(listings.page, listings.pageSize, listings.total, p => { f.page = p; show(); }),
-    el('h2', null, 'LATEST SALES'),
-    sales.length ? table([
-      { label: 'SOLD', get: s => s.sold }, { label: 'REALM', get: s => s.realm, cls: s => realmClass(s.realm) + '-t' }, { label: 'ITEM', get: s => s.itemName },
-      { label: 'QTY', get: s => s.quantity, sort: s => s.quantity }, { label: 'SELLER', get: s => s.seller }, { label: 'BUYER', get: s => s.buyer }, { label: 'PRICE', get: s => s.price },
-    ], sales) : el('p', { class: 'note' }, 'No sales yet.'));
 }
 
 /* ---------- header and refresh ---------- */

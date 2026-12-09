@@ -8,7 +8,7 @@ Run it from `runtime\dashboard\OfflineDaoc.Dashboard.Desktop.exe` (or `START DAS
 source folder, which builds on first run). It finds the installation by walking up from its own
 folder; `--runtime=<folder>` or the `OFFLINEDAOC_RUNTIME` variable override that. `--tab=<name>`
 opens a tab (`population`, `groups`, `rvr`, `battlegrounds`, `events`, `records`, `options`,
-`goals`, `exchange`, `log`).
+`goals`, `log`).
 
 ## The client-only program (`OfflineDaoc.Dashboard.Client`)
 
@@ -39,7 +39,6 @@ flag, never the game password. If the server's web dashboard is off, the box sta
 | Realm Records | The event ledger (`realm-event-records.sqlite3`), filterable, paged, with DELETE ALL RECORDS |
 | Options | Player and bot XP, GM access, the client GM account (saved at once, server running or not), announcements, bot login level range, startup ramp, mana and endurance regen multipliers; the other options are saved only with the server fully stopped |
 | Bot Goals Setting | The twelve goal percentages (`bot-goals.json`) and the dashboard-owned AUTO POPULATION parameters (target, caps, total cap, cycles and batch); a start is refused while there are unsaved edits |
-| Realm Exchange | What is for sale, by realm, plus the 50 most recent sales |
 | Server Log | The tail of `runtime\logs\server-console.log` |
 
 Header and footer: START SERVER, STOP SERVER, ENTER REALM,
@@ -77,7 +76,7 @@ The normal window can also serve the dashboard to a browser on the local network
 
 - the files of the web dashboard (`web\`, next to the program; plain HTML, CSS and JavaScript, copied from `Web\app\`), at `/`;
 - the services of the contract in `Web\openapi.yaml`, at `/api/v1/...`: the data the tabs show (population, groups, RvR, frontiers,
-  events, records, exchange, options, goals, and the realm maps of the MAPS tab with the bots and players as of the last refresh; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
+  events, records, options, goals, and the realm maps of the MAPS tab with the bots and players as of the last refresh; no server log). They return the last picture; `POST /api/v1/refresh` is the REFRESH button.
 
 Reading needs no key. The actions (start and stop the server, create and delete bots, events, options, goals, keeps and relics, records) are
 off until the OPTIONS tab's "Web actions" box is ticked; the dashboard then makes one random key (shown there with COPY and REGENERATE) that
@@ -100,7 +99,7 @@ Core/ServerAddress.cs      runtime\server-address.txt
 Core/ClientCredentials.cs  runtime\account.txt
 Core/Models.cs             the roster row (with its clocks), groups, events, objectives, snapshots
 Web/                       the web service (Kestrel), its contract (openapi.yaml) and the web dashboard files (app/)
-Core/SnapshotReader.cs     the roster, the live snapshot request, the realm-at-war file, the exchange
+Core/SnapshotReader.cs     the roster, the live snapshot request, the realm-at-war file
 Core/ServerControl.cs      start, stop and recognise the server
 Core/ServerSettings.cs     the options written to the world database
 Core/RosterAdmin.cs        create, delete and teleport characters
@@ -108,7 +107,6 @@ Core/ClientLauncher.cs     ENTER REALM for the classic client
 MainWindow.xaml            the window; MainWindow.*.cs one partial per tab, plus the shell
 (the small client-only window is in `../OfflineDaoc.Dashboard.Client`, which shares Install, ClientLauncher, ServerAddress, ClientCredentials and the theme with this program)
 Shared/                    code shared inside the program and with the tests (see above)
-SalesWindow.xaml           the 50 most recent sales
 Theme.xaml                 palette and control styles
 ```
 

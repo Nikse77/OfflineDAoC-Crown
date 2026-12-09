@@ -258,11 +258,6 @@ internal sealed record RulerLine(string Realm, string HighKing, string King);
 internal sealed record StreakRecordRow(int Position, string Name, string Realm, string Kind, string ClassName, int Streak,
     string When, string State, int RealmPosition = 0);
 
-internal sealed record AuctionRow(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid,
-    string Buyout, long BuyoutCopper, string Expires, string State);
-
-internal sealed record SaleRow(string Sold, string Realm, string ItemName, int Quantity, string Seller, string Buyer, string Price);
-
 /// <summary>The "BATTLEGROUNDS" tab rows, exactly as the launcher builds them.</summary>
 internal sealed record BattlegroundRow(string Battleground, string Levels, string CentralKeep, string HeldBy,
     int Albion, int Midgard, int Hibernia, int Total, string OnTheirWay);

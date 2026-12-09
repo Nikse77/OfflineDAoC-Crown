@@ -57,15 +57,5 @@ namespace DOL.UnitTests
             Assert.That(Names(WebPaging.Order(bots, "task", false, WebSorting.Bots, bot => bot.Name)), Is.EqualTo(new[] { "Group", "Late", "None", "Off" }));
         }
 
-        [Test] public void TheExchangeListingsSortByPriceInCopperNotByItsText()
-        {
-            var listings = new[]
-            {
-                new ListingDto("Sword", "A", 10, 1, "", "9s", 900, "1d", "Albion"),
-                new ListingDto("Axe", "B", 10, 1, "", "1g", 10000, "2d", "Albion"),
-                new ListingDto("Bow", "C", 10, 1, "", "50c", 50, "3d", "Albion"),
-            };
-            Assert.That(WebPaging.Order(listings, "price", false, WebSorting.Listings, l => l.ItemName).Select(l => l.ItemName), Is.EqualTo(new[] { "Bow", "Sword", "Axe" }));
-        }
     }
 }

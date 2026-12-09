@@ -476,23 +476,6 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
-        api.MapGet("/exchange/listings", (string? realm, string? q, int? page, int? pageSize, string? sort, bool? desc) =>
-        {
-            Picture? picture = _picture.Current;
-            if (picture == null) return NoPicture;
-            List<AuctionRow> rows = picture.Auctions
-                .Where(row => string.IsNullOrEmpty(realm) || row.State.Equals(realm, StringComparison.OrdinalIgnoreCase))
-                .Where(row => WebPaging.Matches(q, row.ItemName, row.Seller)).ToList();
-            var slice = WebPaging.Slice(WebPaging.Order(rows.Select(WebMapper.Listing), sort, desc == true, WebSorting.Listings, listing => listing.ItemName), page, pageSize);
-            return Json(new { total = slice.Total, page = slice.Page, pageSize = slice.PageSize, listings = slice.Items });
-        });
-
-        api.MapGet("/exchange/sales", () =>
-        {
-            Picture? picture = _picture.Current;
-            return picture == null ? NoPicture : Json(picture.Sales.Select(WebMapper.Sale).ToList());
-        });
-
         api.MapGet("/options", () =>
         {
             Picture? picture = _picture.Current;

@@ -75,11 +75,6 @@ internal sealed record WantedDto(int Position, string Name, string Realm, string
 internal sealed record StreakRecordDto(int Position, string Name, string Realm, string Kind, string ClassName, int Streak, string When,
     string State, int RealmPosition);
 
-internal sealed record ListingDto(string ItemName, string Seller, int ItemLevel, int Quantity, string CurrentBid, string Buyout,
-    long BuyoutCopper, string Expires, string Realm);
-
-internal sealed record SaleDto(string Sold, string Realm, string ItemName, int Quantity, string Seller, string Buyer, string Price);
-
 internal sealed record RecordDto(string Id, string EventId, string Name, string Kind, string Realm, string? StartedUtc, string? EndedUtc,
     string Phase, string Outcome, string Details, int Assigned, int Present);
 

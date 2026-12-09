@@ -23,16 +23,6 @@ internal static class WebSorting
         ["phase"] = bot => bot.Objective.Phase,
     };
 
-    public static readonly IReadOnlyDictionary<string, Func<ListingDto, IComparable>> Listings = new Dictionary<string, Func<ListingDto, IComparable>>
-    {
-        ["item"] = listing => listing.ItemName,
-        ["seller"] = listing => listing.Seller,
-        ["level"] = listing => listing.ItemLevel,
-        ["quantity"] = listing => listing.Quantity,
-        ["price"] = listing => listing.BuyoutCopper,
-        ["expires"] = listing => listing.Expires,
-    };
-
     private static IComparable TaskEnd(BotDto bot)
     {
         if (bot.State != "Online") return long.MaxValue;
