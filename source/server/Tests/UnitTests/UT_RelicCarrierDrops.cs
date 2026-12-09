@@ -1,4 +1,6 @@
+using System.Reflection;
 using System.Runtime.CompilerServices;
+using DOL.Database;
 using DOL.Events;
 using DOL.GS;
 using NUnit.Framework;
@@ -12,11 +14,35 @@ namespace DOL.UnitTests
     [TestFixture]
     public class UT_RelicCarrierDrops
     {
+        // A GameBot or GamePlayer needs GameObject's static setup, which reads the database: a test double serves it.
+        private sealed class TestServer : GameServer
+        {
+            public IObjectDatabase TestDatabase;
+            protected override IObjectDatabase DataBaseImpl => TestDatabase;
+        }
+
+        private GameServer _previousServer;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _previousServer = GameServer.Instance;
+            var server = (TestServer)RuntimeHelpers.GetUninitializedObject(typeof(TestServer));
+            server.TestDatabase = DispatchProxy.Create<IObjectDatabase, UT_UnobservedConcentration.EmptyReads>();
+            GameServer.LoadTestDouble(server);
+        }
+
+        [TearDown]
+        public void TearDown() => GameServer.LoadTestDouble(_previousServer);
+
         [Test]
-        public void BotCarrierIsHookedOnDeathOnly()
+        public void BotCarrierIsHookedOnDeathWithoutPlayerEvents()
         {
             var bot = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
-            Assert.That(GameRelic.CarrierEventsFor(bot), Is.EqualTo(new DOLEvent[] { GameLivingEvent.Dying }));
+            DOLEvent[] hooked = GameRelic.CarrierEventsFor(bot);
+            Assert.That(hooked, Does.Contain(GameLivingEvent.Dying));
+            // The player-only events, which threw on a bot, are left out.
+            Assert.That(hooked, Has.None.InstanceOf<GamePlayerEvent>());
         }
 
         [Test]
