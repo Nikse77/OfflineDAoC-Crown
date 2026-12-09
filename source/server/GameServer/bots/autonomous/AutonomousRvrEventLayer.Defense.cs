@@ -331,6 +331,9 @@ namespace DOL.GS
                             now - active.BattleStartedTick < RealmEventPolicy.ThirdRealmDelayMilliseconds)) continue;
                         int cap = active.DefenseReaction ? ResponseCap(force.Realm == active.DefenderRealm, active.DefenseScale) : SiegeRealmCap(active, force.Realm);
                         if (!TryJoin(Participants(active, force.Realm), force, cap)) continue;
+                        // Owner 2026-12-09: a raid's reinforcement is released by the event's end, not by the raid core (EndReleases).
+                        if (active.RaidId != null && force.Realm == active.AttackerRealm)
+                            active.RaidReinforcements.Add(force.GroupId);
                         if (previous != null)
                         {
                             Participants(previous, force.Realm).Remove(force.GroupId);

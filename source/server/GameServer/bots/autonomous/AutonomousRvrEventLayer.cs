@@ -124,6 +124,12 @@ public static partial class AutonomousRvrEventLayer
         public bool RosterClosed;
         /// <summary>Owner 2026-12-07: the raid that owns this event (relic raid); null for every ordinary siege.</summary>
         public string RaidId;
+        /// <summary>
+        /// Owner 2026-12-09: the attackers that joined a raid's event as reinforcements. They are not in the raid's roster, so the
+        /// raid core never released them: 17 of 30 groups stayed "Siege in progress" after the relic raid of 21:52, and those with a
+        /// paused regroup (albion-979774-039, -155, -148) stood "Holding group formation" for 20 minutes.
+        /// </summary>
+        public readonly HashSet<string> RaidReinforcements = new(StringComparer.Ordinal);
         /// <summary>Groups at the raid muster at the last deadline: an extension needs a new arrival since then.</summary>
         public int RaidGroupsAtLastDeadline;
         /// <summary>Owner 2026-12-07 (C4d): the raid's current leg (a march or a muster at any point); null for the siege itself.</summary>
@@ -1514,6 +1520,14 @@ public static partial class AutonomousRvrEventLayer
     private static eRealm OtherRealm(ActiveEvent active) =>
         new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia }.First(realm => realm != active.AttackerRealm && realm != active.DefenderRealm);
 
+    /// <summary>
+    /// The forces an ending event releases: every one for a siege; for a raid, its defenders, its third realm and its
+    /// reinforcements still in it (the raid core releases its roster). Pure.
+    /// </summary>
+    public static IEnumerable<string> EndReleases(bool raid, IEnumerable<string> attackers, IEnumerable<string> defenders,
+        IEnumerable<string> thirdRealm, IReadOnlySet<string> reinforcements) =>
+        (raid ? attackers.Where(reinforcements.Contains) : attackers).Concat(defenders).Concat(thirdRealm).ToArray();
+
     private static Dictionary<string, int> Participants(ActiveEvent active, eRealm realm) =>
         realm == active.AttackerRealm ? active.Attackers : realm == active.DefenderRealm ? active.Defenders : active.ThirdRealm;
 
@@ -2120,8 +2134,9 @@ public static partial class AutonomousRvrEventLayer
             reason.StartsWith("Siege defended") ? reason.Contains("expired") ? "Defended (timeout)" : "Defended" : SiegeEndOutcome(reason), reason,
             active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum());
         // Owner 2026-12-07: a raid's groups go back through the raid core (outside this lock), not the siege release.
-        foreach (string force in (active.RaidId != null ? active.Defenders.Keys.Concat(active.ThirdRealm.Keys)
-                     : active.Attackers.Keys.Concat(active.Defenders.Keys).Concat(active.ThirdRealm.Keys)))
+        // Owner 2026-12-09: its reinforcements are not the raid core's: they are released here, as at the end of a siege.
+        foreach (string force in EndReleases(active.RaidId != null, active.Attackers.Keys, active.Defenders.Keys, active.ThirdRealm.Keys,
+                     active.RaidReinforcements))
             ReleasedForces[force] = reason;
         if (active.RaidId != null)
             RaidLifecycle.QueueEnd(active.RaidId, active.RaidSuccess, reason);
