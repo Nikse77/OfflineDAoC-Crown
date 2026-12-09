@@ -951,8 +951,11 @@ public sealed partial class AutonomousWorldBotController
         // came back the same evening (its minstrel stayed behind and the carrier walked without speed). Its own defence stays.
         bool carrierLeads = RelicRaid.CarrierLeadsMarch(bot);
         // Owner 2026-12-08: no buffs between departure and arrival on an army's march, the speed spell excepted (BotBrain upkeep).
+        // Owner 2026-12-09: the mark stands for the whole march and ends at the camp (AutonomousGroupMarchRoster.IsArmyMarching).
         if (AutonomousGroupMarchRoster.OnArmyMarch(Vector2.Distance(here, new(keep.X, keep.Y)), keep.ArrivalRadius))
-            AutonomousGroupMarchRoster.MarkArmyMarching(bot, GameLoop.GameLoopTime);
+            AutonomousGroupMarchRoster.MarkArmyMarching(bot, targetId, GameLoop.GameLoopTime);
+        else
+            AutonomousGroupMarchRoster.EndArmyMarching(bot);
         // Owner 2026-12-08: a raid's army stays with its leader at the camp edge until the siege battle starts; only the leader
         // runs the arrival (its wait for the column, then the battle). Ordinary sieges hand over to their camp posts here.
         GameBot raidLeader = keep.RaidSiege ? AutonomousRvrEventLayer.MarchLeader(targetId) : null;

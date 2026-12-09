@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
@@ -119,7 +120,13 @@ namespace DOL.GS
         public static bool IsMarching(GameBot bot, long now) =>
             bot != null && Marching.TryGetValue(bot, out MarchMark mark) && now - mark.Tick < FormationMarkMilliseconds;
 
-        private static readonly ConditionalWeakTable<GameBot, MarchMark> ArmyMarching = new();
+        private sealed class ArmyMarchMark
+        {
+            public string TargetId;
+            public long Checked;
+        }
+
+        private static readonly ConditionalWeakTable<GameBot, ArmyMarchMark> ArmyMarching = new();
 
         /// <summary>
         /// Owner 2026-12-08: "niente buff tra la partenza e l'arrivo" on every army march (sieges and raids), the speed spell excepted.
@@ -127,16 +134,44 @@ namespace DOL.GS
         /// buff upkeep reads it (BotBrain). The second relic raid on Dun Lamfhota stood five minutes at its first halt because a
         /// Theurgist of the march leader's party recast a bladeturn without end and the party's buff wait ran to its cap.
         /// </summary>
-        public static void MarkArmyMarching(GameBot bot, long now)
+        public static void MarkArmyMarching(GameBot bot, string targetId, long now)
         {
             if (bot == null)
                 return;
-            ArmyMarching.GetOrCreateValue(bot).Tick = now;
+            ArmyMarchMark mark = ArmyMarching.GetOrCreateValue(bot);
+            mark.TargetId = targetId;
+            mark.Checked = now;
         }
 
-        /// <summary>True while the bot is on an army's march (the mark lapses like the formation mark).</summary>
-        public static bool IsArmyMarching(GameBot bot, long now) =>
-            bot != null && ArmyMarching.TryGetValue(bot, out MarchMark mark) && now - mark.Tick < FormationMarkMilliseconds;
+        /// <summary>The bot reached the target's camp: the march, and its ban on buffs, is over.</summary>
+        public static void EndArmyMarching(GameBot bot)
+        {
+            if (bot != null)
+                ArmyMarching.Remove(bot);
+        }
+
+        /// <summary>
+        /// Owner 2026-12-09: "bisogna disattivare i buff durante le marce degli eserciti anche in caso di eventi che li riattivano
+        /// temporaneamente". The mark no longer lapses when the march turns stop for a while (a fight, a help detour, a recovery
+        /// beside the leader): it stands until the bot reaches the camp (EndArmyMarching) or is no longer in that army's column,
+        /// checked at most once per <see cref="FormationMarkMilliseconds"/>.
+        /// </summary>
+        public static bool IsArmyMarching(GameBot bot, long now)
+        {
+            if (bot == null || !ArmyMarching.TryGetValue(bot, out ArmyMarchMark mark))
+                return false;
+            bool recent = now - mark.Checked < FormationMarkMilliseconds;
+            bool stands = ArmyMarkStands(recent, () => AutonomousRvrEventLayer.IsInArmyColumn(mark.TargetId, bot));
+            if (!stands)
+                ArmyMarching.Remove(bot);
+            else if (!recent)
+                mark.Checked = now;
+            return stands;
+        }
+
+        /// <summary>A mark checked recently stands; an older one stands while the bot is still in the army's column. Pure.</summary>
+        public static bool ArmyMarkStands(bool checkedRecently, Func<bool> stillInColumn) =>
+            checkedRecently || stillInColumn();
 
         /// <summary>The march runs until the bot is inside the target's camp radius; there the buffs come back. Pure.</summary>
         public static bool OnArmyMarch(float distanceToTarget, int arrivalRadius) => distanceToTarget > arrivalRadius;

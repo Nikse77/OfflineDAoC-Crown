@@ -66,4 +66,11 @@ public class UT_PartyBuffHold
     {
         Assert.That(AutonomousGroupMarchRoster.IsArmyMarching(null, 1_000), Is.False);
     }
+
+    // Owner 2026-12-09: the army march mark no longer lapses after a pause; it stands while the bot is in the column.
+    [TestCase(true, false, true, TestName = "a mark checked recently stands")]
+    [TestCase(false, true, true, TestName = "an older mark stands while the bot is in the column")]
+    [TestCase(false, false, false, TestName = "out of the column the mark ends")]
+    public void TheArmyMarchMarkStandsForTheWholeMarch(bool recent, bool inColumn, bool stands) =>
+        Assert.That(AutonomousGroupMarchRoster.ArmyMarkStands(recent, () => inColumn), Is.EqualTo(stands));
 }

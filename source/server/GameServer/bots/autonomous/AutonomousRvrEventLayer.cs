@@ -1456,6 +1456,16 @@ public static partial class AutonomousRvrEventLayer
                 : [];
     }
 
+    /// <summary>True while the bot is in the marching column of that army (the same rule as <see cref="ArmyMembers"/>).</summary>
+    public static bool IsInArmyColumn(string targetId, GameBot bot)
+    {
+        if (bot == null || string.IsNullOrEmpty(targetId))
+            return false;
+        lock (Sync)
+            return Events.TryGetValue(targetId, out var active) && (!active.BattleStarted || active.RaidLeg?.Kind == RaidLegKind.March) &&
+                   active.Mustered.Values.Any(entry => entry.Bot == bot) && IsLiveArmyMember(active, bot);
+    }
+
     private static bool IsLiveArmyMember(ActiveEvent active, GameBot bot) =>
         bot != null && CountsInTheColumn(bot.IsAlive, bot.ObjectState == GameObject.eObjectState.Active,
             active.Attackers.ContainsKey(bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}"),
