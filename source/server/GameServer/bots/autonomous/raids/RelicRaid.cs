@@ -362,9 +362,16 @@ namespace DOL.GS
         /// <summary>Owner 2026-12-08: "bastano 4 gruppi, non servono tutti": the home muster leaves with this many groups present.</summary>
         public const int HomeMusterGroups = 4;
 
-        /// <summary>The home muster: it leaves with <see cref="HomeMusterGroups"/> groups (all, when fewer survive) or at its deadline. Pure.</summary>
-        public static bool HomeMusterLeaves(int present, int survivors, long nowTick, long deadlineTick) =>
-            SurvivorMusterLeaves(present, Math.Min(survivors, HomeMusterGroups), nowTick, deadlineTick);
+        /// <summary>
+        /// The home muster: it leaves with <see cref="HomeMusterGroups"/> groups (all, when fewer survive) or at its deadline, and
+        /// never without the carrier. Owner 2026-12-09: "Raduno a casa deve valere per il portatore, non può finire senza di lui": groups
+        /// already at home made it end before the carrier crossed (4/27 at 19:22, 4/30 at 21:49). Pure.
+        /// </summary>
+        public static bool HomeMusterLeaves(bool carrierThere, int present, int survivors, long nowTick, long deadlineTick) =>
+            carrierThere && SurvivorMusterLeaves(present, Math.Min(survivors, HomeMusterGroups), nowTick, deadlineTick);
+
+        /// <summary>The carrier is at the home muster: in its region, within <see cref="RegroupRadius"/> of its point. Pure.</summary>
+        public static bool CarrierAtHomeMuster(bool sameRegion, double distance) => sameRegion && distance <= RegroupRadius;
 
         /// <summary>The raid's turn: called by the coordinator's pulse outside every lock.</summary>
         public static void Pulse(long now)
@@ -453,7 +460,12 @@ namespace DOL.GS
                 }
                 case Phase.MusterHome:
                     // Owner 2026-12-08: the home muster leaves with those present too; the missing groups stay in the raid.
-                    if (leg == null || !HomeMusterLeaves(leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
+                    // Owner 2026-12-09: only once the carrier is there (no muster site: as before, no carrier check).
+                    ArmyMusterPoints.Site musterSite = ArmyMusterPoints.BorderSite(state.Realm);
+                    Vector3 musterAt = ArmyMusterPoints.Position(musterSite);
+                    bool carrierThere = musterSite == null || CarrierAtHomeMuster(carrier.CurrentRegionID == musterSite.Region,
+                        Vector2.Distance(new(carrier.X, carrier.Y), new(musterAt.X, musterAt.Y)));
+                    if (leg == null || !HomeMusterLeaves(carrierThere, leg.GroupsPresent, info.Forces.Length, now, state.PhaseDeadline))
                         return;
                     Log($"RELIC_RAID_HOME_MUSTER_LEAVES raid={state.RaidId} present={leg.GroupsPresent}/{info.Forces.Length} carrier=\"{carrier.Name}\"");
                     EnterPhase(state, Phase.MarchHome, now);

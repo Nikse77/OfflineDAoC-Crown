@@ -29,6 +29,21 @@ namespace DOL.UnitTests
         [TestCase(2, 2, 0L, 600_000L, true)]        // fewer than 4 survive: all of them
         [TestCase(1, 2, 0L, 600_000L, false)]
         public void HomeMusterLeavesWithFourGroups(int present, int survivors, long now, long deadline, bool expected) =>
-            Assert.That(RelicRaid.HomeMusterLeaves(present, survivors, now, deadline), Is.EqualTo(expected));
+            Assert.That(RelicRaid.HomeMusterLeaves(true, present, survivors, now, deadline), Is.EqualTo(expected));
+
+        // Owner 2026-12-09: the home muster never ends without the carrier (4/30 groups at home at 21:49, the carrier not yet across).
+        [TestCase(4, 30, 0L, 600_000L)]
+        [TestCase(30, 30, 0L, 600_000L)]
+        [TestCase(4, 30, 600_000L, 600_000L)] // not even at the deadline
+        [TestCase(0, 0, 0L, 600_000L)]        // nor with no surviving group
+        public void HomeMusterWaitsForTheCarrier(int present, int survivors, long now, long deadline) =>
+            Assert.That(RelicRaid.HomeMusterLeaves(false, present, survivors, now, deadline), Is.False);
+
+        [TestCase(true, 0d, true)]
+        [TestCase(true, 4_000d, true)]
+        [TestCase(true, 4_001d, false)]
+        [TestCase(false, 0d, false)] // still across the porter
+        public void TheCarrierIsAtTheHomeMuster(bool sameRegion, double distance, bool expected) =>
+            Assert.That(RelicRaid.CarrierAtHomeMuster(sameRegion, distance), Is.EqualTo(expected));
     }
 }
