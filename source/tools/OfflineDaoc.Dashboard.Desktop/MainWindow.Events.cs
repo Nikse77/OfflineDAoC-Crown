@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
@@ -64,6 +65,18 @@ public partial class MainWindow
 {
     private List<EventView> _shownEvents = [];
     private bool _eventRequestPending;
+    private DispatcherTimer? _eventStatusTimer;
+
+    // A command result stays readable for a few seconds in the banner at the top of the tab.
+    private static readonly Brush EventSuccessBackground = new SolidColorBrush(Color.FromRgb(31, 58, 31));
+    private static readonly Brush EventSuccessBorder = new SolidColorBrush(Color.FromRgb(76, 175, 80));
+    private static readonly Brush EventSuccessText = new SolidColorBrush(Color.FromRgb(200, 230, 201));
+    private static readonly Brush EventFailureBackground = new SolidColorBrush(Color.FromRgb(58, 31, 31));
+    private static readonly Brush EventFailureBorder = new SolidColorBrush(Color.FromRgb(224, 82, 82));
+    private static readonly Brush EventFailureText = new SolidColorBrush(Color.FromRgb(255, 205, 210));
+    private static readonly Brush EventNeutralBackground = new SolidColorBrush(Color.FromRgb(58, 50, 31));
+    private static readonly Brush EventNeutralBorder = new SolidColorBrush(Color.FromRgb(201, 162, 39));
+    private static readonly Brush EventNeutralText = new SolidColorBrush(Color.FromRgb(245, 233, 200));
 
     private void SetUpEvents()
     {
@@ -82,6 +95,30 @@ public partial class MainWindow
         EventResetButton.Click += async (_, _) => await SendEventCommandAsync("reset-cooldown");
         EventStopButton.Click += async (_, _) => await SendEventCommandAsync("stop");
         EventStartButton.IsEnabled = EventResetButton.IsEnabled = EventStopButton.IsEnabled = false;
+    }
+
+    private void ShowEventStatus(string message, bool? success)
+    {
+        (EventStatusBanner.Background, EventStatusBanner.BorderBrush, EventStatus.Foreground) = success switch
+        {
+            true => (EventSuccessBackground, EventSuccessBorder, EventSuccessText),
+            false => (EventFailureBackground, EventFailureBorder, EventFailureText),
+            _ => (EventNeutralBackground, EventNeutralBorder, EventNeutralText),
+        };
+        EventStatus.Text = message;
+        EventStatusBanner.Visibility = Visibility.Visible;
+        if (_eventStatusTimer == null)
+        {
+            _eventStatusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(12) };
+            _eventStatusTimer.Tick += (_, _) =>
+            {
+                _eventStatusTimer.Stop();
+                EventStatusBanner.Visibility = Visibility.Collapsed;
+                EventStatus.Text = string.Empty;
+            };
+        }
+        _eventStatusTimer.Stop();
+        _eventStatusTimer.Start();
     }
 
     // The event catalogue must not disappear merely because the last saved snapshot predates PvE raids, or
@@ -210,18 +247,18 @@ public partial class MainWindow
 
         _eventRequestPending = true;
         RenderEventParticipants();
-        EventStatus.Text = "Sending request…";
+        ShowEventStatus("Sending request…", null);
         try
         {
             (bool? success, string message) = await RealmEventCommands.SendAsync(_install, action, target.Id,
                 EventActingRealm.SelectedIndex + 1, action is "reset-cooldown" or "stop", () => !IsLoaded);
             if (!IsLoaded) return;
-            EventStatus.Text = success switch { true => "Applied: " + message, false => "Not applied: " + message, _ => message };
+            ShowEventStatus(success switch { true => "Applied: " + message, false => "Not applied: " + message, _ => message }, success);
             if (success != null) RefreshRvrSnapshot();
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            EventStatus.Text = "Could not send request: " + exception.Message;
+            ShowEventStatus("Could not send request: " + exception.Message, false);
         }
         finally
         {

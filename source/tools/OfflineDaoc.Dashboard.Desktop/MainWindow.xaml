@@ -467,12 +467,16 @@
           <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="60*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="40*" />
           </Grid.RowDefinitions>
-          <TextBlock Grid.Row="0" x:Name="EventsUpdated" Style="{StaticResource SectionLabel}" FontSize="12" Margin="2,0,0,8" />
-          <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,8">
+          <Border x:Name="EventStatusBanner" Grid.Row="0" Visibility="Collapsed" Margin="2,0,0,8" Padding="10,7" CornerRadius="3" BorderThickness="1">
+            <TextBlock x:Name="EventStatus" FontWeight="SemiBold" FontSize="13" TextWrapping="Wrap" Foreground="{StaticResource Gold2}" />
+          </Border>
+          <TextBlock Grid.Row="1" x:Name="EventsUpdated" Style="{StaticResource SectionLabel}" FontSize="12" Margin="2,0,0,8" />
+          <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,0,0,8">
             <ComboBox x:Name="EventRealm" Width="120" Margin="0,0,8,0" />
             <ComboBox x:Name="EventKind" Width="130" Margin="0,0,8,0" />
             <TextBox x:Name="EventSearch" Style="{StaticResource SearchBox}" Width="240" Margin="0,0,10,0"
@@ -480,7 +484,7 @@
             <CheckBox x:Name="EventActiveOnly" Content="Active Events" VerticalAlignment="Center" Foreground="{StaticResource Gold2}" Margin="0,0,12,0" />
             <TextBlock Text="Select an event to inspect its assigned bots below" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
           </StackPanel>
-          <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto">
+          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
           <StackPanel Margin="0,0,6,0">
             <DataGrid x:Name="EventGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
             <DataGrid.Columns>
@@ -573,7 +577,7 @@
             </DataGrid>
           </StackPanel>
           </ScrollViewer>
-          <StackPanel Grid.Row="3" Margin="0,10,0,10">
+          <StackPanel Grid.Row="4" Margin="0,10,0,10">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Acting realm:" Foreground="{StaticResource Gold2}" VerticalAlignment="Center" Margin="0,0,8,0" />
               <ComboBox x:Name="EventActingRealm" Width="120" Margin="0,0,10,0" />
@@ -581,9 +585,8 @@
               <Button x:Name="EventResetButton" Content="RESET COOLDOWN…" Style="{StaticResource GoldButton}" Margin="0,0,6,0" MinWidth="150" />
               <Button x:Name="EventStopButton" Content="STOP EVENT…" Style="{StaticResource FlatButton}" MinWidth="130" />
             </StackPanel>
-            <TextBlock x:Name="EventStatus" Style="{StaticResource MutedText}" Margin="2,8,0,0" TextWrapping="Wrap" />
           </StackPanel>
-          <DataGrid Grid.Row="4" x:Name="EventMembers" RowStyle="{StaticResource RealmRowStyle}">
+          <DataGrid Grid.Row="5" x:Name="EventMembers" RowStyle="{StaticResource RealmRowStyle}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="NAME" Binding="{Binding Name}" SortMemberPath="Name" Width="150" />
               <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="90"
