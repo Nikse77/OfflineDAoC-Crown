@@ -484,99 +484,20 @@
             <CheckBox x:Name="EventActiveOnly" Content="Active Events" VerticalAlignment="Center" Foreground="{StaticResource Gold2}" Margin="0,0,12,0" />
             <TextBlock Text="Select an event to inspect its assigned bots below" Style="{StaticResource MutedText}" VerticalAlignment="Center" />
           </StackPanel>
-          <ScrollViewer Grid.Row="3" VerticalScrollBarVisibility="Auto">
-          <StackPanel Margin="0,0,6,0">
-            <DataGrid x:Name="EventGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="PATROLS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,10,0,6" />
-            <DataGrid x:Name="PatrolGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="RELICS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,10,0,6" />
-            <DataGrid x:Name="RelicGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="DRAGONS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,10,0,6" />
-            <DataGrid x:Name="DragonGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="EPIC DUNGEONS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,10,0,6" />
-            <DataGrid x:Name="EpicDungeonGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-            <TextBlock Text="NEUTRAL RAIDS" Style="{StaticResource SectionLabel}" FontSize="12.5" Margin="2,10,0,6" />
-            <DataGrid x:Name="NeutralRaidGrid" MaxHeight="230" RowStyle="{StaticResource EventRowStyle}">
-            <DataGrid.Columns>
-              <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
-              <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
-              <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
-              <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
-                                  ElementStyle="{StaticResource StatusCell}" />
-              <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
-              <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
-              <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
-              <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
-              <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
-            </DataGrid.Columns>
-            </DataGrid>
-          </StackPanel>
-          </ScrollViewer>
+          <DataGrid Grid.Row="3" x:Name="EventGrid" RowStyle="{StaticResource EventRowStyle}">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="TYPE" Binding="{Binding Marker}" SortMemberPath="Marker" Width="120" />
+            <DataGridTextColumn Header="OBJECTIVE" Binding="{Binding Name}" SortMemberPath="Name" Width="180" />
+            <DataGridTextColumn Header="REALM" Binding="{Binding Owner}" SortMemberPath="Owner" Width="90" />
+            <DataGridTextColumn Header="BATTLE STATUS" Binding="{Binding State}" SortMemberPath="State" Width="200"
+                                ElementStyle="{StaticResource StatusCell}" />
+            <DataGridTextColumn Header="COOLDOWN" Binding="{Binding CooldownText}" SortMemberPath="CooldownMilliseconds" Width="100" />
+            <DataGridTextColumn Header="STAGE / BATTLE" Binding="{Binding StageText}" SortMemberPath="PhaseRemainingMilliseconds" Width="150" />
+            <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="120" />
+            <DataGridTextColumn Header="PRESENT / ASSIGNED" Binding="{Binding Forces}" SortMemberPath="Forces" Width="*" />
+            <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="110" />
+          </DataGrid.Columns>
+          </DataGrid>
           <StackPanel Grid.Row="4" Margin="0,10,0,10">
             <StackPanel Orientation="Horizontal">
               <TextBlock Text="Acting realm:" Foreground="{StaticResource Gold2}" VerticalAlignment="Center" Margin="0,0,8,0" />

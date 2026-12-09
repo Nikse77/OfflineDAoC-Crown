@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Desktop dashboard REALM EVENTS: one filterable grid replaces the six stacked lists and the outer ScrollViewer, so the tab has a single event scroll; the kind filter now includes Patrol. Web, server and bots unchanged.
 - Desktop dashboard REALM EVENTS: the server's answer to START, RESET COOLDOWN and STOP EVENT appears in a colored banner at the top of the tab (green applied, red refused, amber no answer) for 12 seconds instead of the muted line at the bottom; the web dashboard keeps its toast. Server and bots unchanged.
 - Army marches (sieges and raids): the speed is mandatory. An enemy kept only in the aggro list (up to 6,000 units) no longer stops the speed songs or the casters' speed pulses (Sorcerer, Theurgist and the like); only a real fight (combat flag or attacking) does. Off the march nothing changes. RvR impact: army marches.
 - Relic raid home muster: it leaves as soon as 4 groups are present (all of them when fewer survive), or at the deadline (20 minutes) as before. RvR impact: relic raids.

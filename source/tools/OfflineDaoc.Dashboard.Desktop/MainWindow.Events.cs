@@ -81,7 +81,7 @@ public partial class MainWindow
     private void SetUpEvents()
     {
         EventRealm.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
-        EventKind.ItemsSource = new[] { "All events", "Keep", "Relic keep", "Relic", "Dragon", "Epic dungeon", "Neutral raid" };
+        EventKind.ItemsSource = new[] { "All events", "Keep", "Relic keep", "Relic", "Dragon", "Epic dungeon", "Neutral raid", "Patrol" };
         EventActingRealm.ItemsSource = new[] { "Albion", "Midgard", "Hibernia" };
         EventRealm.SelectedIndex = EventKind.SelectedIndex = EventActingRealm.SelectedIndex = 0;
         EventActiveOnly.IsChecked = true; // owner 2026-11-20: only the active events at first
@@ -153,13 +153,10 @@ public partial class MainWindow
         _rvrServerRunning && _rvrWorld?.Running == true
             ? (long)Math.Max(0, (DateTime.UtcNow - _rvrWorld.UpdatedUtc.ToUniversalTime()).TotalMilliseconds) : 0;
 
-    // Relics, dragons, epic dungeons, neutral raids and patrols have a list each (owner 2026-11-20); the event picked in any of the lists is the one the commands and the bots list use.
-    private DataGrid[] EventGrids => [EventGrid, PatrolGrid, RelicGrid, DragonGrid, EpicDungeonGrid, NeutralRaidGrid];
-    private static readonly string[] OwnListKinds = ["Relic", "Relic keep", "Dragon", "Epic dungeon", "Neutral raid", "Patrol"];
+    // Owner 2026-12-09: one filterable grid replaces the six stacked lists; the kind filter selects the category.
+    private DataGrid[] EventGrids => [EventGrid];
     private string? _pickedEventId;
     private bool _redrawingEvents;
-
-    private static bool HasOwnList(RvrObjective objective) => OwnListKinds.Contains(objective.Kind);
 
     private void OnEventPicked(DataGrid grid)
     {
@@ -192,12 +189,7 @@ public partial class MainWindow
             .Select(o => new EventView(o, EventElapsedMilliseconds))
             .ToList();
         _redrawingEvents = true;
-        SetGridItems(EventGrid, _shownEvents.Where(view => !HasOwnList(view.Objective)).ToList());
-        SetGridItems(RelicGrid, _shownEvents.Where(view => view.Objective.Kind is "Relic" or "Relic keep").ToList());
-        SetGridItems(DragonGrid, _shownEvents.Where(view => view.Objective.Kind == "Dragon").ToList());
-        SetGridItems(EpicDungeonGrid, _shownEvents.Where(view => view.Objective.Kind == "Epic dungeon").ToList());
-        SetGridItems(NeutralRaidGrid, _shownEvents.Where(view => view.Objective.Kind == "Neutral raid").ToList());
-        SetGridItems(PatrolGrid, _shownEvents.Where(view => view.Objective.Kind == "Patrol").ToList());
+        SetGridItems(EventGrid, _shownEvents);
         foreach (DataGrid grid in EventGrids)
             grid.SelectedItem = grid.Items.OfType<EventView>().FirstOrDefault(view => view.Id == _pickedEventId);
         _redrawingEvents = false;
