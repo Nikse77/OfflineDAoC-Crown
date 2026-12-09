@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Relic raid porter: the carrier does not wait for a released member waiting at its frontier keep, and a late crosser's mark ends once the carrier no longer leads (relic mounted or raid over). RvR impact: relic raids.
 - Relic raid porter: the carrier waits (at most one minute, as before) for every living member of its group still on the near side, not only those already at the porter. A member that crosses after the carrier no longer stops the carrier's march home (it chases it), and the carrier's crossing logs the members left behind and their state (RELIC_CARRIER_CROSSED). On 2026-12-09 a member crossed 90 seconds late and the carrier waited two minutes in the home frontier. RvR impact: relic raids.
 - Relic raid march home: within 3,000 units of the home shrine's pad the carrier leaves the keep's exterior road and walks the ordinary path to the pad. On 2026-12-09 the road ended outside the walls, 1,800 units from the pad, and the carrier stood still. RvR impact: relic raids.
 - Army marches: the ban on buffs (speed excepted) lasts for the whole march. The march mark no longer lapses after 5 seconds without march turns (a fight, a help detour, a recovery beside the leader); it ends when the bot reaches the target's camp or leaves that army's column. RvR impact: army marches.

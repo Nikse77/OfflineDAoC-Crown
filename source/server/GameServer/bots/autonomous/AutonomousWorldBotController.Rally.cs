@@ -609,8 +609,9 @@ public sealed partial class AutonomousWorldBotController
             float distance = member.GetDistanceTo(bot);
             // Owner 2026-12-09: a member that crossed the porter after the relic carrier chases it; the carrier does not stop for
             // it. The mark ends once the member is back beside the carrier.
+            // Owner 2026-12-09 (later): the mark also ends once the carrier no longer leads (the relic is mounted, or the raid ended).
             bool lateCrossing = member.TempProperties.GetProperty<bool>(RelicRaid.LateCrossingKey);
-            if (lateCrossing && distance <= AutonomousGroupPace.StallRadius(compact: true))
+            if (lateCrossing && (!carrierLeads || distance <= AutonomousGroupPace.StallRadius(compact: true)))
                 member.TempProperties.RemoveProperty(RelicRaid.LateCrossingKey);
             else if (!RelicRaid.HoldsTheCarrier(lateCrossing, carrierLeads)) continue;
             if (AutonomousGroupMemberStall.Release(member, bot, distance, AutonomousGroupPace.StallRadius(compact: true), now)) continue;

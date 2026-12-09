@@ -230,8 +230,9 @@ public static class AutonomousFrontierTransport
         long now = GameLoop.GameLoopTime;
         // Owner 2026-12-09: the carrier waits (at most CarrierBoardWaitMilliseconds) for every living member still on this side,
         // not only those already at the porter: Edaiswin, 156 units from the carrier, was not counted and crossed 90 seconds late.
+        // Owner 2026-12-09 (later): a released member waiting at its frontier keep is not waited for (until the relic is mounted).
         int companions = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Count(member => member != bot && member.IsAlive &&
-            member.CurrentRegion == porter.CurrentRegion) ?? 0;
+            member.CurrentRegion == porter.CurrentRegion && !member.WaitingAtFrontierKeep) ?? 0;
         long since = bot.TempProperties.GetProperty<long>(CarrierWaitKey);
         if (since <= 0 || now - since > CarrierWaitStaleMilliseconds)
             bot.TempProperties.SetProperty(CarrierWaitKey, since = now);
