@@ -11,7 +11,8 @@ intended behaviour until a run confirms it.
 - **Who starts it:** only the realm's **High King** (a player), at the **Relic Raid Herald** that stands beside the porter of the
   realm's portal keep in each enemy frontier. The dashboard can start one as a test (section 4). The King (bot) does not start
   raids yet.
-- **The army:** whole level-50 groups of the realm, whatever their task, the King's group first and then the nearest, until
+- **The army:** whole level-50 groups of the realm, whatever their task, the King's group first (only when the King is in a group: a King with no group stays out of the army
+  and no group is formed around him) and then the nearest, until
   `relic_raid_attackers` bots (80) are reserved. "Nearest" is the distance to the muster for a group in the muster's region;
   any other group is ranked after them by its distance to its realm's porter in its own region, the home frontier before an
   enemy frontier, and groups in no frontier or with no porter of their realm last. With fewer available the raid does not start. Players are not part of the army:
@@ -21,11 +22,11 @@ intended behaviour until a run confirms it.
 
 ### 1.1 The phases
 
-1. **Opening muster** at the realm's portal keep in the enemy frontier, under the King: `raid_muster_minutes` (20), extended by
+1. **Opening muster** at the realm's portal keep in the enemy frontier, under the army's leader: `raid_muster_minutes` (20), extended by
    `raid_muster_extensions` (10, 10, 5) while groups keep arriving. The army leaves only when every assigned group is there;
    otherwise the raid fails.
 2. **March** to the relic keep's army muster point (the same placeholder as the regroup, 2,000 units outside gate 1), at most
-   `raid_march_minutes` (60) before the battle starts. The army has arrived when the King is within 600 units of it; there
+   `raid_march_minutes` (60) before the battle starts. The army has arrived when its leader is within 600 units of it; there
    it waits for most of the column (60%, at most 12 minutes) and the siege starts.
 3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
    and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the

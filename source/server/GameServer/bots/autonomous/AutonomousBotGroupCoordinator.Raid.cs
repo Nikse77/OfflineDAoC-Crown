@@ -13,11 +13,10 @@ public static partial class AutonomousBotGroupCoordinator
 {
     /// <summary>
     /// The groups a raid would take, or why it cannot: <see cref="Groups"/> is null when the realm has fewer than the wanted
-    /// bots in eligible groups. <see cref="KingCompanions"/> is set when the King has no group and one is to be formed around him.
+    /// bots in eligible groups. Owner 2026-12-09: "aggiungi il gruppo del re solo se il re ha un gruppo, altrimenti niente re":
+    /// a King with no group is not in the army and no group is formed around him.
     /// </summary>
-    public sealed record RaidRecruitment(eRealm Realm, Group[] Groups, int Available, int Target, GameBot King, GameBot[] KingCompanions);
-
-    public const int RaidKingCompanionWindow = 64;
+    public sealed record RaidRecruitment(eRealm Realm, Group[] Groups, int Available, int Target, GameBot King);
 
     /// <summary>A group the raid may take: at least four bots, all level-50 autonomous bots of the realm, no player, outside battlegrounds and PvE expeditions.</summary>
     private static bool IsRaidGroupCandidate(Group group, eRealm realm, out GameBot[] members)
@@ -51,7 +50,6 @@ public static partial class AutonomousBotGroupCoordinator
         lock (Sync)
         {
             var candidates = new List<RaidRoster.Candidate>();
-            GameBot[] kingCompanions = null;
             foreach (Group group in AutonomousBotRegistry.Snapshot().Select(bot => bot.Group).Where(g => g != null).Distinct())
             {
                 if (!IsRaidGroupCandidate(group, realm, out GameBot[] members))
@@ -64,32 +62,10 @@ public static partial class AutonomousBotGroupCoordinator
                 candidates.Add(new RaidRoster.Candidate(group, members.Length, distance,
                     king != null && members.Contains(king), IsBusyForRaid(group, members), tier));
             }
-            // D-A: a King without a group gets one formed around him from the free level-50 bots closest to him.
-            if (king != null && king.IsAlive && king.Group == null && king.Realm == realm && AutonomousRealmRaid.IsEligible(king) &&
-                !BattlegroundBrackets.IsBattlegroundRegion(king.CurrentRegionID))
-            {
-                kingCompanions = PlanKingCompanions(king);
-                if (kingCompanions != null)
-                    candidates.Add(new RaidRoster.Candidate(king, kingCompanions.Length + 1, 0, true));
-            }
             RaidRoster.Candidate[] picked = RaidRoster.PickGroups(candidates, target, out int available);
             Group[] groups = picked?.Select(c => c.Key).OfType<Group>().ToArray();
-            bool kingGroupPicked = picked?.Any(c => ReferenceEquals(c.Key, king) && kingCompanions != null) == true;
-            return new RaidRecruitment(realm, groups, available, target, king, kingGroupPicked ? kingCompanions : null);
+            return new RaidRecruitment(realm, groups, available, target, king);
         }
-    }
-
-    /// <summary>Up to seven free level-50 bots near the King with the usual roles when possible, at least three; null when too few. Called under Sync.</summary>
-    private static GameBot[] PlanKingCompanions(GameBot king)
-    {
-        GameBot[] pool = AutonomousBotRegistry.Snapshot().Where(b => b != king && b.Realm == king.Realm && b.Group == null &&
-                b.IsAlive && AutonomousRealmRaid.IsEligible(b) && b.PersistentRecord != null && b.CurrentRegion != null &&
-                !BattlegroundBrackets.IsBattlegroundRegion(b.CurrentRegionID) && !AutonomousRealmRaid.IsReserved(b))
-            .OrderBy(b => ForcedRecruitDistance(b.CurrentRegionID, b.X, b.Y, king.CurrentRegionID, new Vector3(king.X, king.Y, king.Z)))
-            .Take(RaidKingCompanionWindow).ToArray();
-        if (TryBuildPveRoster(king, pool, out GameBot[] others, out _))
-            return others;
-        return pool.Length >= AutonomousRvrCoalition.MinimumGroupMembers - 1 ? pool.Take(7).ToArray() : null;
     }
 
     /// <summary>
@@ -124,32 +100,10 @@ public static partial class AutonomousBotGroupCoordinator
                 }
                 fresh.Add((group, members, session));
             }
-            if (plan.KingCompanions != null)
-            {
-                GameBot[] members = new[] { plan.King }.Concat(plan.KingCompanions).ToArray();
-                if (members.Any(b => b.Group != null || !b.IsAlive || AutonomousRealmRaid.IsReserved(b)))
-                {
-                    reason = "The King's companions changed before the call. Nothing was reassigned; please retry.";
-                    return false;
-                }
-                var kingGroup = new Group(plan.King);
-                GroupMgr.AddGroup(kingGroup);
-                foreach (GameBot bot in members)
-                    kingGroup.AddMember(bot);
-                Session session = kingGroup.MemberCount == members.Length
-                    ? NewSession(kingGroup, plan.King, members.Length, eAutonomousObjectiveKind.RvR) : null;
-                if (session == null)
-                {
-                    kingGroup.DisbandGroup();
-                    reason = "No group could be formed around the King. Nothing was reassigned; please retry.";
-                    return false;
-                }
-                fresh.Add((kingGroup, members, session));
-            }
             foreach ((Group group, GameBot[] members, Session session) in fresh)
                 SwapToRaidSession(raidId, group, members, session, "Relic raid: called to the muster");
             Log.Info($"RAID_RECRUITED raid={raidId} groups={fresh.Count} bots={fresh.Sum(f => f.Members.Length)} target={plan.Target} " +
-                     $"king=\"{plan.King?.Name}\" kingGroupFormed={plan.KingCompanions != null}");
+                     $"king=\"{plan.King?.Name}\"");
             return true;
         }
     }

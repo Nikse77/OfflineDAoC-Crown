@@ -237,11 +237,11 @@ namespace DOL.GS
             // Owner 2026-12-08: doors already open when the raid starts (broken by an earlier raid) apply the all-doors rule now.
             Keeps.RelicKeepDoors.Refresh(keep);
             string realmName = GlobalConstants.RealmToName(realm);
-            RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at the portal keep under the King, then marches on {keep.Name} for {relic.Name}!");
+            RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at the portal keep, then marches on {keep.Name} for {relic.Name}!");
             RealmEventNotices.Queue(targetId, keep.Realm, $"{realmName} gathers a relic raid against {keep.Name}! Guard {relic.Name}!");
             Log($"RELIC_RAID_STARTED raid={raidId} realm={realmName} relic=\"{relic.Name}\" keep=\"{keep.Name}\" starter=\"{starter}\" " +
-                $"groups={plan.Groups.Length + (plan.KingCompanions != null ? 1 : 0)} available={plan.Available} king=\"{plan.King?.Name}\"");
-            reason = $"The call goes out. Your army gathers here under the King: {relic.Name} at {keep.Name}.";
+                $"groups={plan.Groups.Length} available={plan.Available} king=\"{plan.King?.Name}\"");
+            reason = $"The call goes out. Your army gathers here: {relic.Name} at {keep.Name}.";
             return true;
         }
 

@@ -72,7 +72,7 @@ namespace DOL.GS.Scripts
             }
             if (!confirmed)
             {
-                Reply(player, $"Call a relic raid on {relic.Name}? Our army will gather here under the King.\n\n[{ConfirmPrefix}{relic.Name}]");
+                Reply(player, $"Call a relic raid on {relic.Name}? Our army will gather here.\n\n[{ConfirmPrefix}{relic.Name}]");
                 return true;
             }
             RelicRaid.Start(player.Realm, relic, player.Name, out reason);
