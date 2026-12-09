@@ -166,6 +166,15 @@ public static partial class AutonomousRvrEventLayer
     public static bool IsAtRaidLeg(bool sameRegion, float distance, RaidLegKind kind) =>
         sameRegion && distance <= (kind == RaidLegKind.Muster ? RaidLegMusterRadius : RaidLegArrivalRadius);
 
+    /// <summary>The relic carrier stops walking to the home pad within this distance of it, height included.</summary>
+    public const int CarrierPadStopDistance = 150;
+
+    /// <summary>
+    /// Whether the relic carrier still walks on to the home pad. Pure. Owner 2026-12-09: the distance counts the height; Yselisbeth
+    /// stood on the stairs 120 units from the Castle Excalibur pad on the map but 541 below it, out of the 250 units the deposit needs.
+    /// </summary>
+    public static bool CarrierWalksOnToPad(bool sameRegion, float distance) => sameRegion && distance > CarrierPadStopDistance;
+
     private static ActiveEvent RaidEvent(string raidId) =>
         raidId == null ? null : Events.Values.FirstOrDefault(entry => entry.RaidId == raidId);
 

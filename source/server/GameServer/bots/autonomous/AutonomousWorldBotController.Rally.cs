@@ -512,10 +512,12 @@ public sealed partial class AutonomousWorldBotController
         bool sameRegion = bot.CurrentRegionID == leg.Region;
         float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(leg.X, leg.Y)) : float.MaxValue;
         // Owner 2026-12-07 (C5a): on the leg to the home shrine the relic carrier walks onto the pad itself.
-        if (leg.CarrierToPoint && sameRegion && distance > 150 && GameRelic.IsPlayerCarryingRelic(bot))
+        // Owner 2026-12-09: height included, as the deposit measures it (a pad above the stairs).
+        float padDistance = sameRegion ? Vector3.Distance(new(bot.X, bot.Y, bot.Z), new(leg.X, leg.Y, leg.Z)) : float.MaxValue;
+        if (leg.CarrierToPoint && AutonomousRvrEventLayer.CarrierWalksOnToPad(sameRegion, padDistance) && GameRelic.IsPlayerCarryingRelic(bot))
         {
             IssuePath(bot, new(leg.X, leg.Y, leg.Z));
-            SetRvrStatus(bot, "Carrying the relic to the home shrine", leg.Name, $"{(int)distance} units to go");
+            SetRvrStatus(bot, "Carrying the relic to the home shrine", leg.Name, $"{(int)padDistance} units to go");
             return true;
         }
         bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind);

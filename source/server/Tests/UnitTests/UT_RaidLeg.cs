@@ -16,5 +16,18 @@ namespace DOL.UnitTests
         [TestCase(false, 0f, RaidLegKind.March, false)]
         public void AtTheLeg(bool sameRegion, float distance, RaidLegKind kind, bool expected) =>
             Assert.That(IsAtRaidLeg(sameRegion, distance, kind), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-12-09: Yselisbeth under the Castle Excalibur pad, 120 units away on the map and 541 below it.</summary>
+        [Test]
+        public void TheCarrierUnderThePadWalksOn()
+        {
+            float distance = System.Numerics.Vector3.Distance(new(601430, 430694, 5955), new(601545, 430727, 6496));
+            Assert.Multiple(() =>
+            {
+                Assert.That(CarrierWalksOnToPad(true, distance), Is.True);
+                Assert.That(CarrierWalksOnToPad(true, 150f), Is.False);
+                Assert.That(CarrierWalksOnToPad(false, distance), Is.False);
+            });
+        }
     }
 }
