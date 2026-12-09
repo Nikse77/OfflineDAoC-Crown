@@ -38,7 +38,12 @@ namespace DOL.GS
         public GameLiving CurrentCarrier { get; private set; }
         private readonly object _custodyLock = new();
         private static IGameInventory InventoryOf(GameLiving living) => (living as IGamePlayer)?.Inventory;
-        private static IPacketLib OutputOf(GameLiving living) => (living as IGamePlayer)?.Out;
+        /// <summary>
+        /// Owner 2026-12-09: GamePlayer is not an IGamePlayer, so a real player got null here. The carrier timer sent the relic's
+        /// glow to the players around a bot carrier, threw, and the timer service took the bot out of the world: every bot that
+        /// picked the relic up vanished 4 seconds later and dropped it. A player gets its own packet lib, a bot its dummy one.
+        /// </summary>
+        public static IPacketLib OutputOf(GameLiving living) => living is GamePlayer player ? player.Out : (living as IGamePlayer)?.Out;
         public bool IsMounted => CurrentRelicPad != null;
         public static int ReturnRelicInterval => Properties.RELIC_RETURN_TIME * 1000;
 

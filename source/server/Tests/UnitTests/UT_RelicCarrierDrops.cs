@@ -3,6 +3,7 @@ using System.Runtime.CompilerServices;
 using DOL.Database;
 using DOL.Events;
 using DOL.GS;
+using DOL.GS.PacketHandler;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
@@ -54,6 +55,24 @@ namespace DOL.UnitTests
                 GamePlayerEvent.Quit, GameLivingEvent.Dying, GamePlayerEvent.StealthStateChanged,
                 GamePlayerEvent.Linkdeath, PlayerInventoryEvent.ItemDropped
             }));
+        }
+
+        // Owner 2026-12-09: a real player's packets were looked up as an IGamePlayer, which GamePlayer is not; the glow sent by
+        // the carrier timer threw and the timer service removed the bot carrier from the world.
+        private sealed class TestPlayer : GamePlayer
+        {
+            public TestPlayer() : base(null, null) { } // never run: the test builds it uninitialized
+            public IPacketLib TestOut;
+            public override IPacketLib Out => TestOut;
+        }
+
+        [Test]
+        public void ARealPlayerGetsItsOwnPackets()
+        {
+            var player = (TestPlayer)RuntimeHelpers.GetUninitializedObject(typeof(TestPlayer));
+            player.TestOut = DispatchProxy.Create<IPacketLib, UT_UnobservedConcentration.EmptyReads>();
+            Assert.That(GameRelic.OutputOf(player), Is.SameAs(player.TestOut));
+            Assert.That(GameRelic.OutputOf(null), Is.Null);
         }
 
         [Test]
