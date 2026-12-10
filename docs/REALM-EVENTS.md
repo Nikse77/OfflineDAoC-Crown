@@ -307,8 +307,8 @@ file the owner can edit.
 | Pulse caller | `GameServer/bots/autonomous/AutonomousBotGroupCoordinator.cs` |
 | Bot registry | `GameServer/bots/autonomous/AutonomousBotRegistry.cs` |
 | King lookup | `GameServer/bots/autonomous/RealmCrownTracker.cs` |
-| Keep capture hooks (planned) | `GameServer/serverrules/NormalServerRules.cs`, `PvPServerRules.cs` |
-| Keep chat (planned) | `GameServer/bots/autonomous/KeepCaptureChat.cs`, `keep-chat.json` |
+| Keep capture hooks | `GameServer/serverrules/NormalServerRules.cs`, `PvPServerRules.cs` |
+| Keep chat | `GameServer/bots/autonomous/KeepCaptureChat.cs`, `keep-chat.json` |
 
 ## 12. Checklist
 

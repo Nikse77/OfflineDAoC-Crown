@@ -39,7 +39,7 @@ companion bots. It is built on OpenDAoC through the original Offline DAoC projec
 
 ## Build Commands
 
-> These commands are run by the install flow on "installa". Do not run them for a commit-only request; a commit authorizes only the commit.
+> The build and test commands below are run by the install flow on "installa". Do not run them for a commit-only request; a commit authorizes only the commit. `dotnet run` starts the server and is not part of a commit, a build or a test request.
 
 ```bash
 # Build the solution (Debug)

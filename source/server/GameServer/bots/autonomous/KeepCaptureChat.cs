@@ -114,7 +114,7 @@ public static class KeepCaptureChat
             }
             Log.Info($"KEEP_CHAT loaded pools={pools.Count} bots={file.MinBots}-{file.MaxBots}");
         }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
+        catch (Exception exception)
         {
             lock (Sync)
             {
@@ -211,6 +211,14 @@ public static class KeepCaptureChat
     private static bool IsPlayerRealm(eRealm realm) =>
         realm is eRealm.Albion or eRealm.Midgard or eRealm.Hibernia;
 
+    /// <summary>Draws up to <paramref name="count"/> distinct lines from a pool; exposed for the pool-selection test.</summary>
+    public static IReadOnlyList<string> DrawPool(string[] pool, int count)
+    {
+        if (pool == null || pool.Length == 0 || count <= 0)
+            return Array.Empty<string>();
+        return new ShuffleBag(pool).Draw(count);
+    }
+
     private static IEnumerable<Line> ChooseNormal(eRealm realm, string poolKey,
         IReadOnlyDictionary<string, string> tokens)
     {
@@ -269,6 +277,10 @@ public static class KeepCaptureChat
             text = text.Replace(pair.Key, pair.Value, StringComparison.OrdinalIgnoreCase);
         return text;
     }
+
+    /// <summary>Fills one line with the keep tokens; used by the scheduled pools and by tests.</summary>
+    public static string Format(string text, eRealm audience, eRealm loserRealm, eRealm winnerRealm, string keepName) =>
+        Fill(text, Tokens(audience, loserRealm, winnerRealm, keepName));
 
     /// <summary>Sends the lines whose time has come. Called from the population-wide coordinator pulse.</summary>
     public static void Pulse(long now)
