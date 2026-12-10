@@ -359,7 +359,10 @@ namespace DOL.GS.ServerRules
 		public override void ResetKeep(GuardLord lord, GameObject killer)
 		{
 			base.ResetKeep(lord, killer);
-			lord.Component.Keep.Reset((eRealm)killer.Realm);
+			eRealm realm = (eRealm)killer.Realm;
+			eRealm previousRealm = lord.Component.Keep.Realm;
+			lord.Component.Keep.Reset(realm);
+			KeepCaptureChat.Schedule(lord.Component.Keep, previousRealm, realm);
 		}
 	}
 }

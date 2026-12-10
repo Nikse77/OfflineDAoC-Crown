@@ -512,7 +512,9 @@ namespace DOL.GS.ServerRules
 					realm = (eRealm)group.Leader.Realm;
 				else realm = (eRealm)killer.Realm;
 			}
+			eRealm previousRealm = lord.Component.Keep.Realm;
 			lord.Component.Keep.Reset(realm);
+			KeepCaptureChat.Schedule(lord.Component.Keep, previousRealm, realm);
 		}
 	}
 }
