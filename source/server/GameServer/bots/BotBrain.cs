@@ -407,6 +407,28 @@ namespace DOL.AI.Brain
             return CleanUpAggroListAndGetHighestModifiedThreat();
         }
 
+        /// <summary>Owner 2026-12-10: companions without a player order choose their default target by the RvR
+        /// kill-order heuristic, among the enemies already in their aggro list. Explicit orders and the other
+        /// forced targets still win in the combat decision.</summary>
+        private GameLiving CalculateCompanionTarget()
+        {
+            if (!RvrTargetPriority.RVR_TARGET_PRIORITY_ENABLED || BotBody?.IsPlayerLedGroup != true ||
+                BotBody.CurrentZone?.IsRvR != true)
+                return CalculateNextAttackTarget();
+
+            GameLiving[] candidates = AggroList.Keys
+                .Where(candidate => candidate != null && candidate != Body && CanDefendAgainst(candidate))
+                .OrderBy(candidate => Body.GetDistanceTo(candidate))
+                .ToArray();
+            if (candidates.Length == 0)
+                return CalculateNextAttackTarget();
+
+            int warbandSize = Body.Group?.GetMembersInTheGroup().OfType<GameBot>().Count() ?? 1;
+            int window = Math.Min(candidates.Length, Math.Max(2, warbandSize));
+            return RvrTargetPriority.PickTarget(BotBody, candidates.Take(window).ToArray()) ??
+                   CalculateNextAttackTarget();
+        }
+
         public virtual bool CanAggroTarget(GameLiving target)
         {
             if (!CompanionEngagementMode.Allows(Body, target)) return false;
@@ -3593,7 +3615,7 @@ namespace DOL.AI.Brain
             // Owner 2026-11-25: a pet on a healer of the group is the one pet a member may take, and only to stun it (MeleePetToControl
             // returns it for a few seconds); every other pet is ignored in favour of any player or bot (rule 1).
             GameLiving meleePet = MeleePetToControl();
-            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateNextAttackTarget();
+            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateCompanionTarget();
             // The explicit order of a player is the only exception to the pet rule, so a forced target is never swapped; the pet being
             // stunned is kept even when a player is near, or the stun would never land.
             if (forcedTarget == null && picked != meleePet)
