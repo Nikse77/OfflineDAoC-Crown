@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using DOL.AI.Brain;
+using DOL.Database;
 using DOL.GS;
 using DOL.GS.PlayerClass;
 using NUnit.Framework;
@@ -132,7 +133,7 @@ namespace DOL.UnitTests
         [Test]
         public void FactsOfGameBotIsNotAPetAndKeepsItsClass()
         {
-            var bot = NewNpc<GameBot>();
+            var bot = NewNpc<TestGameBot>();
             SetClass(bot, new ClassWizard());
 
             var facts = RvrTargetPriority.FactsOf(bot, bot);
@@ -148,7 +149,7 @@ namespace DOL.UnitTests
         {
             var owner = NewNpc<GameBot>();
             SetClass(owner, new ClassNecromancer());
-            var servant = NewNpc<NecromancerPet>();
+            var servant = NewNpc<TestNecromancerPet>();
             typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(servant, new NecromancerPetBrain(owner));
 
@@ -158,6 +159,18 @@ namespace DOL.UnitTests
                 Assert.That(facts.IsPet, Is.False);
                 Assert.That(facts.Class, Is.EqualTo(eCharacterClass.Necromancer));
             });
+        }
+
+        private sealed class TestGameBot : GameBot
+        {
+            public TestGameBot() : base((OfflineWorldBotRecord)null) { }
+            public override byte HealthPercent => 100;
+        }
+
+        private sealed class TestNecromancerPet : NecromancerPet
+        {
+            public TestNecromancerPet() : base((INpcTemplate)null) { }
+            public override byte HealthPercent => 100;
         }
 
         private static T NewNpc<T>() where T : GameNPC
