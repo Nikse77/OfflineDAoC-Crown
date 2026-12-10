@@ -3067,6 +3067,29 @@ namespace DOL.GS
             return candidates[AutonomousRvrStaging.TargetIndex(actorKey, candidates.Length, warbandSize)];
         }
 
+        // Owner 2026-12-10: kill-order target pick for the open-field threat scan
+        // (RvrTargetPriority, adapted from LivingServer, GPL-3).
+        private static GameLiving SelectRvrThreatTarget(GameBot bot, GameLiving[] candidates)
+        {
+            if (!RvrTargetPriority.RVR_TARGET_PRIORITY_ENABLED)
+                return SelectDistributedRvrTarget(bot, candidates);
+            if (bot == null || candidates == null || candidates.Length == 0)
+                return null;
+
+            int warbandSize = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().Count() ?? 1;
+            long actorKey = bot.DatabaseID > 0 ? bot.DatabaseID : bot.ObjectID;
+            // Some attackers focus the objective carrier; the others fight its screen.
+            if (unchecked((ulong)actorKey) % 3 == 0)
+            {
+                GameLiving carrier = candidates.FirstOrDefault(GameRelic.IsPlayerCarryingRelic);
+                if (carrier != null)
+                    return carrier;
+            }
+
+            int window = Math.Min(candidates.Length, Math.Max(2, warbandSize));
+            return RvrTargetPriority.PickTarget(bot, candidates.Take(window).ToArray());
+        }
+
         private bool TryEngageSharedDungeonOpponent(BotBrain brain, GameBot bot)
         {
             // Shared frontier dungeons use the early bounded threat check;

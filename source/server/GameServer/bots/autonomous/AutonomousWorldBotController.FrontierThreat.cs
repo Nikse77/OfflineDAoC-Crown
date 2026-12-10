@@ -372,7 +372,7 @@ public sealed partial class AutonomousWorldBotController
         var visibleTargets = AutonomousPetTargeting.WithoutPetsWhenPlayersPresent(visible.ToArray(), AutonomousPetTargeting.IsPlayerPet).ToArray();
         var operatorThreats=visibleTargets.Where(target=>target.IsAttacking && target.TargetObject is GameBot friendly &&
             friendly.Realm==bot.Realm && bot.IsWithinRadius(friendly,1000) && BotSiegeRuntime.HoldingPosition(friendly)).ToArray();
-        GameLiving enemy = SelectDistributedRvrTarget(bot, operatorThreats.Length>0 ? operatorThreats : visibleTargets);
+        GameLiving enemy = SelectRvrThreatTarget(bot, operatorThreats.Length>0 ? operatorThreats : visibleTargets);
         if (enemy == null || !Eligible(enemy)) return false;
 
         if (defending)

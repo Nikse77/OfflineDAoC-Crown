@@ -6,6 +6,9 @@ The project's AI-developed additions do not remove upstream attribution.
 
 - Dawn of Light / OpenDAoC: server emulator foundation. See source/server/LICENSE,
   gpl.txt, gplheader.txt and source headers.
+- DAoC - Living Server (chris4aker/OfflineDAoC-LivingServer, GPL-3.0):
+  source/server/GameServer/bots/autonomous/RvrTargetPriority.cs adapts their
+  RvrTargetPriority.cs (kill-order table, realm variants and wound bonus).
 - Navigation builder: see source/development-tools/OpenDAoC-BuildNav/LICENSE and
   the native pathing dependencies' notices.
 - Asset tool: see tools/asset-tool/THIRD PARTY NOTICES.
