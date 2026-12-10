@@ -49,30 +49,29 @@ namespace DOL.GS
             info.Add("");
             info.Add("+ WHAT IT IS DOING");
             OfflineWorldBotRecord record = bot.PersistentRecord;
+            if (record != null)
+                info.Add($"Activity:  {Or(record.Activity)}");
+            info.Add($"Target now:  {Describe(bot.TargetObject)}" +
+                     (bot.TargetObject != null ? $"  |  distance {bot.GetDistanceTo(bot.TargetObject)}" : string.Empty));
+            info.Add($"In combat:  {bot.InCombat}  |  attacking {bot.IsAttacking}  |  casting {bot.IsCasting}" +
+                     (bot.IsCasting ? $" ({bot.CurrentSpellHandler?.Spell?.Name ?? "?"})" : string.Empty));
+            if (bot.Brain is BotBrain brain)
+                info.Add($"Aggression:  {brain.AggressionState}  |  walk {brain.WalkState}  |  has aggro {brain.HasAggro}" +
+                         $"  |  highest threat {Describe(brain.LastHighestThreatInAttackRange)}");
+            info.Add($"Moving:  {bot.IsMoving}  |  speed {bot.movementComponent.CurrentSpeed} / {bot.movementComponent.MaxSpeed}  |  sitting {bot.IsSitting}  |  client seated {bot.IsSittingForClient}");
+            if (bot.Brain is BotBrain waiting && waiting.BotBody?.IsAutonomousWorldBot == true &&
+                waiting.MerchantServiceWaitMilliseconds > 0)
+                info.Add($"Waiting for a merchant service:  {waiting.MerchantServiceWaitMilliseconds / 1000} s");
             if (record == null)
             {
                 info.Add("Objective:  no saved record (companion or helper)");
             }
             else
             {
-                info.Add($"Activity:  {Or(record.Activity)}");
-                info.Add($"Goal:  {Or(record.CurrentGoal)}");
-                info.Add($"Objective:  {record.ObjectiveKind}  |  phase {Or(record.ObjectivePhase)}  |  PvE mode {Or(record.ObjectivePveMode)}");
-                info.Add($"Objective target:  {Or(record.TargetName)}  |  travelling to {Or(record.TravelDestination)}");
                 info.Add($"Progress:  {Or(record.ObjectiveProgress)}  |  kills {record.ObjectivePveKills} / {record.ObjectivePveKillTarget}");
+                info.Add($"Objective target:  {Or(record.TargetName)}  |  travelling to {Or(record.TravelDestination)}");
+                info.Add($"Objective:  {record.ObjectiveKind}  |  phase {Or(record.ObjectivePhase)}  |  PvE mode {Or(record.ObjectivePveMode)}");
             }
-            info.Add($"Target now:  {Describe(bot.TargetObject)}" +
-                     (bot.TargetObject != null ? $"  |  distance {bot.GetDistanceTo(bot.TargetObject)}" : string.Empty));
-            info.Add($"In combat:  {bot.InCombat}  |  attacking {bot.IsAttacking}  |  casting {bot.IsCasting}" +
-                     (bot.IsCasting ? $" ({bot.CurrentSpellHandler?.Spell?.Name ?? "?"})" : string.Empty));
-            if (bot.Brain is BotBrain brain)
-            {
-                info.Add($"Aggression:  {brain.AggressionState}  |  walk {brain.WalkState}  |  has aggro {brain.HasAggro}" +
-                         $"  |  highest threat {Describe(brain.LastHighestThreatInAttackRange)}");
-                if (brain.BotBody?.IsAutonomousWorldBot == true && brain.MerchantServiceWaitMilliseconds > 0)
-                    info.Add($"Waiting for a merchant service:  {brain.MerchantServiceWaitMilliseconds / 1000} s");
-            }
-            info.Add($"Moving:  {bot.IsMoving}  |  speed {bot.movementComponent.CurrentSpeed} / {bot.movementComponent.MaxSpeed}  |  sitting {bot.IsSitting}  |  client seated {bot.IsSittingForClient}");
             if (bot.Brain is BotBrain { AutonomousController: { } controller })
             {
                 string[] lines = controller.DescribeForCheck().ToArray();
@@ -82,6 +81,8 @@ namespace DOL.GS
                     foreach (string line in lines) info.Add("  " + line);
                 }
             }
+            if (record != null)
+                info.Add($"Goal:  {Or(record.CurrentGoal)}");
         }
 
         private static void AddState(List<string> info, GameBot bot)
