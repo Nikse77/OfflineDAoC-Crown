@@ -164,8 +164,9 @@ namespace DOL.GS
                 return;
             }
             List<GameLiving> members = group.GetMembersInTheGroup();
-            info.Add($"{members.Count} members  |  leader {group.LivingLeader?.Name ?? "?"}  |  " +
-                     AutonomousRvrRoster.Summary(members.OfType<GameBot>().Select(AutonomousRvrRoster.RolesOf)));
+            info.Add($"{members.Count} members  |  leader {group.LivingLeader?.Name ?? "?"}");
+            string roles = AutonomousRvrRoster.Summary(members.OfType<GameBot>().Select(AutonomousRvrRoster.RolesOf));
+            if (!string.IsNullOrWhiteSpace(roles)) info.Add(roles);
             foreach (GameLiving member in members)
             {
                 string memberClass = (member as GameBot)?.ClassName ?? (member as GamePlayer)?.CharacterClass?.Name ?? "?";
