@@ -168,13 +168,6 @@ namespace DOL.GS
             }
         }
 
-        [GameServerStoppedEvent]
-        public static void OnServerStopped(DOLEvent e, object sender, EventArgs args)
-        {
-            _chatTimer?.Dispose();
-            _chatTimer = null;
-        }
-
         private static void Load()
         {
             AutomaticGuilds.Clear();
@@ -412,107 +405,6 @@ namespace DOL.GS
         /// <summary>The guild name before the bot enters the world (no broadcast needed).</summary>
         public static string GuildNameFor(GameBot bot) => ShownGuild(bot)?.Name ?? string.Empty;
 
-        #region Guild chat
-
-        private static System.Threading.Timer _chatTimer;
-        private static readonly ConcurrentDictionary<string, long> LastGuildChat = new();
-        private static readonly ConcurrentDictionary<string, long> LastGuildReply = new();
-
-        private static readonly string[] JoinLines =
-        [
-            "Glad to be here. Thanks for the invite!", "Happy to ride with this guild.", "Thanks for having me, everyone.",
-            "Proud to wear the colors. Call on me anytime.",
-        ];
-
-        private static readonly string[] GuildOpeners =
-        [
-            "Evening, guild. Anyone out hunting?", "Good hunting to all of you today.", "Does anyone need a hand with anything?",
-            "Anyone want to group up later?", "Just checking in. All well with everyone?", "The roads have been busy today.",
-            "Anyone heading to the frontier tonight?", "If anyone needs company for a dungeon, let me know.",
-            "Nice to see the guild active today.", "Remember to train when you level, everyone.", "Stay safe out there, guild.",
-            "Found a decent camp earlier. Anyone hunting nearby?",
-        ];
-
-        private static readonly string[] GuildReplies =
-        [
-            "Doing well, thanks.", "Out hunting myself right now.", "I could join a bit later.", "Same here, all quiet.",
-            "Good to hear from you.", "Count me in if a group forms.", "Busy for now, but I will check back.",
-            "Safe travels.", "Sounds good to me.", "Let me know where you end up.",
-        ];
-
-        private static string Pick(string[] lines) => lines[Random.Shared.Next(lines.Length)];
-
-        /// <summary>A guild message in the same format players use (/gu).</summary>
-        public static void SpeakInGuild(GameBot bot, Guild guild, string message)
-        {
-            if (bot == null || guild == null || string.IsNullOrWhiteSpace(message) || IsAutomatic(guild)) return;
-            guild.SendMessageToGuildMembers($"[Guild] {bot.Name}: \"{message.Trim()}\"", eChatType.CT_Guild, eChatLoc.CL_ChatWindow);
-        }
-
-        private static bool CanTalk(GameBot bot) =>
-            bot is { IsAlive: true, InCombat: false, IsCasting: false } && bot.ObjectState == GameObject.eObjectState.Active;
-
-        /// <summary>Now and then a gamebot member opens a line in its guild's chat when a player of the guild is online.</summary>
-        private static void AmbientGuildChat()
-        {
-            long now = GameLoop.GameLoopTime;
-            foreach (string guildId in Members.Values.Select(m => m.GuildID).Distinct().ToArray())
-            {
-                Guild guild = GuildMgr.GetGuildByGuildID(guildId);
-                if (guild == null || IsAutomatic(guild) || guild.GetListOfOnlineMembers().Count == 0) continue;
-                if (LastGuildChat.TryGetValue(guildId, out long last) && now - last < 240_000) continue;
-                if (Random.Shared.NextDouble() > 0.35) continue;
-                GameBot[] talkers = OnlineMembers(guild).Where(CanTalk).ToArray();
-                if (talkers.Length == 0) continue;
-                LastGuildChat[guildId] = now;
-                GameBot starter = talkers[Random.Shared.Next(talkers.Length)];
-                SpeakInGuild(starter, guild, Pick(GuildOpeners));
-                ScheduleReplies(guild, starter, null, Random.Shared.Next(0, 3));
-            }
-        }
-
-        /// <summary>A player spoke in guild chat: gamebot members may answer (one directed answer when named).</summary>
-        public static void OnPlayerGuildChat(GamePlayer player, string message)
-        {
-            Guild guild = player?.Guild;
-            if (guild == null || string.IsNullOrWhiteSpace(message) || !Members.Values.Any(m => m.GuildID == guild.GuildID)) return;
-            long now = GameLoop.GameLoopTime;
-            if (LastGuildReply.TryGetValue(guild.GuildID, out long last) && now - last < 10_000) return;
-            LastGuildReply[guild.GuildID] = now;
-            GameBot[] talkers = OnlineMembers(guild).Where(CanTalk).ToArray();
-            GameBot named = talkers.FirstOrDefault(bot => AutonomousBotChatCoordinator.ContainsMention(message, bot.Name));
-            if (named != null)
-            {
-                ScheduleReply(named, guild, AutonomousBotChatCoordinator.GenerateFactionReply(message), 1_400);
-                return;
-            }
-            ScheduleReplies(guild, null, message, AutonomousBotChatCoordinator.RollResponseCount(Math.Min(2, talkers.Length)));
-        }
-
-        private static void ScheduleReplies(Guild guild, GameBot starter, string incoming, int count)
-        {
-            GameBot[] talkers = OnlineMembers(guild).Where(bot => bot != starter && CanTalk(bot))
-                .OrderBy(_ => Random.Shared.Next()).Take(count).ToArray();
-            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (int index = 0; index < talkers.Length; index++)
-            {
-                string reply = incoming != null ? AutonomousBotChatCoordinator.GenerateFactionReply(incoming) : Pick(GuildReplies);
-                if (!used.Add(reply)) continue;
-                ScheduleReply(talkers[index], guild, reply, 1_800 + index * 2_000 + Random.Shared.Next(1_200));
-            }
-        }
-
-        private static void ScheduleReply(GameBot bot, Guild guild, string reply, int delay)
-        {
-            new ECSGameTimer(bot, _ =>
-            {
-                if (CanTalk(bot) && GuildOf(bot.DatabaseID) == guild)
-                    SpeakInGuild(bot, guild, reply);
-                return 0;
-            }, delay);
-        }
-
-        #endregion
     }
 
     /// <summary>A guild the gamebots founded on their own (<see cref="AutonomousBotGuilds.IsAutomatic"/>).</summary>

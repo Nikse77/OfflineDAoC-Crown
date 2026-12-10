@@ -681,8 +681,6 @@ namespace DOL.AI.Brain
         private long _leaderLastActiveTick;
         private long _temporaryCompanionLastActionTick;
         private bool _ambientWanderMovement;
-        private DateTime _lastIdleRoleplayUtc = DateTime.MinValue;
-        private long _nextAmbientChatCheckTick;
         private long _nextExchangeCheckTick;
         private long _nextMerchantServiceTick;
         private long _pendingExchangeListTick;
@@ -698,7 +696,6 @@ namespace DOL.AI.Brain
         public GamePlayer AssistedPlayer => BotBody?.PlayerGroupLeader ?? BotBody?.Owner;
         public override int ThinkInterval { get; set; } = 500;
 
-        private const int LEADER_IDLE_WANDER_DELAY_MS = 30_000;
         private const int IDLE_WANDER_CYCLE_MS = 12_000;
 
         public BotBrain() : base()
@@ -1105,20 +1102,6 @@ namespace DOL.AI.Brain
                 BotRestRecovery.HasAnyResourceDeficit(bot.Health, bot.MaxHealth,
                     bot.Mana, bot.MaxMana, bot.Endurance, bot.MaxEndurance));
 
-        private bool CanAmbientWander =>
-            BotBody?.IsPlayerLedGroup == true &&
-            AssistedPlayer?.IsAlive == true &&
-            !BotBody.IsRecoveryResting &&
-            !AutonomousRestPolicy.NeedsRecovery(
-                Body.HealthPercent,
-                Body.ManaPercent,
-                Body.EndurancePercent,
-                Body.MaxMana > 0) &&
-            !AssistedPlayer.IsMoving &&
-            !AssistedPlayer.InCombat &&
-            !AssistedPlayer.IsAttacking &&
-            GameLoop.GameLoopTime - _leaderLastActiveTick >= LEADER_IDLE_WANDER_DELAY_MS;
-
         public void EnforceCompanionEngagementRange()
         {
             if (CompanionEngagementMode.DefensiveLeader(Body) == null) return;
@@ -1338,35 +1321,6 @@ namespace DOL.AI.Brain
             else if (!Body.IsMoving)
                 _ambientWanderMovement = false;
         }
-
-        private void MaybeIdleRoleplay()
-        {
-            if (!CanAmbientWander || Body.IsMoving || Body.IsCasting || Body.InCombat)
-                return;
-
-            DateTime now = DateTime.UtcNow;
-            if (!AutonomousBotChat.ShouldSpeak(now, _lastIdleRoleplayUtc, false))
-                return;
-
-            GameNPC nearbyMonster = Body.GetNPCsInRadius(1200)
-                .Where(npc => npc != Body && npc.IsAlive && npc.Realm == eRealm.None && CanAggroTarget(npc))
-                .OrderBy(Body.GetDistanceTo)
-                .FirstOrDefault();
-            var context = new AutonomousBotChat.Context(
-                BotBody.Name,
-                BotBody.ClassName,
-                Body.CurrentZone?.Description,
-                nearbyMonster?.Name,
-                string.Empty,
-                string.Empty,
-                string.Empty,
-                BotBody.Level,
-                Math.Max(1, (int)(Body.Group?.MemberCount ?? 1)),
-                BotBody.Realm);
-            if (AutonomousBotChatCoordinator.TryStartAmbient(BotBody, context))
-                _lastIdleRoleplayUtc = now;
-        }
-
 
         private void OnOwnerAttacked(DOLEvent e, object sender, EventArgs args)
         {
@@ -1882,32 +1836,6 @@ namespace DOL.AI.Brain
 
                 npc.OnAutonomousBotNearby();
             }
-        }
-
-        private void MaybeAutonomousWorldChat()
-        {
-            GameBot bot = BotBody;
-            long nowTick = GameLoop.GameLoopTime;
-            if (bot?.IsAutonomousWorldBot != true || bot.IsTemporaryGroupHelper || bot.IsPlayerLedGroup ||
-                nowTick < _nextAmbientChatCheckTick)
-                return;
-            _nextAmbientChatCheckTick = nowTick + 15_000 + Random.Shared.Next(20_001) + bot.ObjectID % 4_000;
-
-            DateTime now = DateTime.UtcNow;
-            if (!AutonomousBotChat.ShouldSpeak(now, _lastIdleRoleplayUtc,
-                    bot.InCombat || bot.IsAttacking || bot.IsCasting || bot.IsOnStableMasterRoute))
-                return;
-
-            OfflineWorldBotRecord record = bot.PersistentRecord;
-            string item = bot.Inventory?.AllItems
-                .FirstOrDefault(entry => entry != null && entry.SlotPosition >= (int)eInventorySlot.FirstBackpack &&
-                                         entry.SlotPosition <= (int)eInventorySlot.LastBackpack)?.Name ?? string.Empty;
-            var context = new AutonomousBotChat.Context(
-                bot.Name, bot.ClassName, bot.CurrentZone?.Description,
-                record?.TargetName, record?.TravelDestination, item, string.Empty,
-                bot.Level, Math.Max(1, (int)(bot.Group?.MemberCount ?? 1)), bot.Realm);
-            if (AutonomousBotChatCoordinator.TryStartAmbient(bot, context))
-                _lastIdleRoleplayUtc = now;
         }
 
         private string _lastBetweenTaskPurchaseAssignment = string.Empty; // Ordinary vendor purchase throttle only.

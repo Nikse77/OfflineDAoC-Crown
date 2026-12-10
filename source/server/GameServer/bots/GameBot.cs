@@ -112,7 +112,6 @@ namespace DOL.GS
         private ushort _lastBindReleaseRegion;
         private long _lastBindReleaseTick;
         private int _bindQuickReturns;
-        private long _nextReturnRoleplayTick;
         private AutonomousStableRoutePlanner.Choice _stableReturnPlan;
         // GameObject.MoveTo removes and re-adds an actor. GameNPC.RemoveFromWorld
         // stops its brain, and brain shutdown can itself request a MoveTo. Keep a
@@ -1516,7 +1515,6 @@ namespace DOL.GS
                          $"leader={(Group?.LivingLeader is GameLiving groupLeader ? groupLeader.Name : "none")} followTarget={followTarget} returnToParty={returnToParty} " +
                          $"waitingAtKeep={WaitingAtFrontierKeep} returning={IsReturningAfterRelease} groupAssembling={groupAssembling} stranded={stranded}");
             if (returnToParty) AutonomousRealmRaid.RejoinAfterRelease(this);
-            _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
             Brain?.Start();
 
@@ -1926,35 +1924,6 @@ namespace DOL.GS
                 ? null
                 : AutonomousStableRoutePlanner.FindBest(this, new Vector3(destination.X, destination.Y, destination.Z));
         }
-
-        private void MaybeExplainReturn(string stage)
-        {
-            if (GameLoop.GameLoopTime < _nextReturnRoleplayTick || IsCasting || InCombat)
-                return;
-            _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(60_000, 120_000);
-            Say(ReturnDialogue(stage));
-        }
-
-        private string ReturnDialogue(string stage) => stage switch
-        {
-            "release" => Random.Shared.Next(3) switch
-            {
-                0 => "No resurrection is coming. I have released, and I am making my way back.",
-                1 => "I woke at the bindstone. Hold the road; I will return on foot.",
-                _ => "The healers could not reach me. I am alive again and starting the journey back."
-            },
-            "stable" => "The stable is on my route. A horse should save time from here.",
-            "mount" => $"I found a faster horse route toward {StableRouteDestination}. I am taking it now.",
-            "dismount" => "Off the horse. I will cover the rest of the road on foot.",
-            "arrive" => "I have caught up. Returning to formation.",
-            _ => Random.Shared.Next(4) switch
-            {
-                0 => "Still on the road. I am avoiding the stronger creatures along the way.",
-                1 => "I know the direction now. Keep going; I will catch up.",
-                2 => "The road is longer than it looked from the bindstone, but I am making progress.",
-                _ => $"I am crossing {CurrentZone?.Description ?? "the wilds"} and heading back to the group."
-            }
-        };
 
         private static long DistanceSquared(int ax, int ay, int bx, int by)
         {
