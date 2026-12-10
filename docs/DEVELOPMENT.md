@@ -31,8 +31,11 @@ A playable folder has:
 
 ## Build and test
 
-You need the **.NET 10 SDK** on Windows. The playable download bundles only the runtime. **Compile and run the tests only with the
-server stopped** (it holds about 6.5 GB; a build started beside it was killed for lack of memory on the 15 GB server PC).
+You need the **.NET 10 SDK** on Windows. The playable download bundles only the runtime. **Compile and run the tests only inside
+`installa`, with the server stopped** (it holds about 6.5 GB; a build started beside it was killed for lack of memory on the 15 GB server PC).
+
+> Build and tests are run by `install.ps1` on `installa`. Do not run them for a commit-only request; a commit authorizes only the
+> commit. The dashboard/client-only tests are the only exception.
 
 ```bash
 # one-time on a fresh checkout: the build only needs this file to exist

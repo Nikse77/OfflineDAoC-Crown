@@ -16,6 +16,8 @@
 > 3. Ogni altra modifica fuori dall'installazione richiede il "sì".
 > 4. **Commit (owner 2026-11-25):** un commit fa sempre parte della modifica concordata e si fa **alla fine della modifica**,
 > senza chiedere un permesso separato. Non si committano mai modifiche non concordate.
+> **Build/test e "installa".** Non eseguire `dotnet build` o `dotnet test` sul server per una richiesta di solo commit:
+> compilazione e test fanno parte di "installa", con il server fermo. Un commit autorizza solo il commit.
 > La regola completa è in cima al [AGENTS.md](../../AGENTS.md) principale.
 
 This file provides guidance for AI coding agents working in the server folder (`source/server`). The project rules (the owner's
@@ -36,6 +38,8 @@ The server of Offline DAoC Crown: a .NET 10 Dark Age of Camelot server emulator 
 companion bots. It is built on OpenDAoC through the original Offline DAoC project (see [README.md](README.md)).
 
 ## Build Commands
+
+> These commands are run by the install flow on "installa". Do not run them for a commit-only request; a commit authorizes only the commit.
 
 ```bash
 # Build the solution (Debug)

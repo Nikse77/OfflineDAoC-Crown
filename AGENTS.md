@@ -23,6 +23,10 @@
 > 4. **Commit (owner 2026-11-25):** un commit fa sempre parte della modifica concordata e si fa **alla fine della modifica**,
 > senza chiedere un permesso separato. Non si committano mai modifiche non concordate.
 >
+> **Build e test fanno parte di "installa".** Fuori dal flusso di installazione non eseguire `dotnet build` o `dotnet test` sul
+> server. Un commit ("committa") autorizza solo il commit: non autorizza build, test, stop/start del server, copia del build o
+> push. "procedi", "completa" e "fai" non sono "installa". L'eccezione dashboard/client-only è l'unica.
+>
 > **Questa regola è la prima da leggere.**
 
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
@@ -95,6 +99,8 @@ In a playable folder:
 - **Don't start, stop or deploy without permission.**
   - Never start or stop a server, or copy builds over a running install, without asking. The word "installa" is the standing permission:
     it covers stopping the server, building and testing, installing, starting (unless "non avviare") and pushing.
+  - **A commit is not an install.** "committa" authorizes only the commit; it never authorizes `dotnet build`, `dotnet test`,
+    stopping/starting the server, copying a build or pushing. Build and tests are part of `installa`.
   - **Every other change too:** source, tests, docs, configuration, database and memory edits need the owner's explicit "sì" first (the
     absolute rule at the top). "Installa" authorizes the install flow, never an unapproved code or content change.
   - Selecting an option in a question, saying "prova", "fai", "sistemalo" or approving a plan is **not** permission. Only an explicit
@@ -103,11 +109,11 @@ In a playable folder:
     the components from what changed, then run it with `-Components server`, `-Components dashboard` or `-Components both`. It bumps
     the counters itself; never run `version.ps1 bump` before it. The exact procedure, decision table and failure codes are in
     [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), section 6.
-  - Compile and run the tests only with the server stopped. Exception (owner 2026-11-24): the dashboard, the client-only program and the
+  - Compile and run the tests only inside the `installa` flow, with the server stopped. Exception (owner 2026-11-24): the dashboard, the client-only program and the
     dashboard's own tests (`source/tools/OfflineDaoc.Dashboard.Tests`) are small and build nothing of the server, so a dashboard-only
     install builds and tests them beside a running server.
   - Only one server can use port 10300 at a time.
-- **Build and test separately.** Deploy only tested outputs, with no backup copy of `GameServer.dll`/`.pdb` (owner decision):
+- **Deploy only tested outputs.** Build and test inside the `installa` flow, then deploy only tested outputs, with no backup copy of `GameServer.dll`/`.pdb` (owner decision):
   `GameServer.dll` goes to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. `install.ps1` does the copies and the
   hash check; it also copies `CoreBase`/`CoreDatabase`/`CoreServer` when their source changed.
 - **Client files:**

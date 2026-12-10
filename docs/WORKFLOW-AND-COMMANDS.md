@@ -242,6 +242,8 @@ The database is not in Git: the world is a fixed base plus numbered world SQL sc
 
 All commands from `source/server`. The build writes into `source/server/build/...` (ignored by Git).
 
+> **Build and tests are part of `installa`.** Do not run these commands for a commit-only request. `installa` stops the server, builds, tests, installs, restarts and pushes; the dashboard/client-only tests are the only exception.
+
 ```bash
 cd "$REPO/source/server"
 # one-time on a fresh checkout: the build needs CoreServer/config/serverconfig.xml to exist (it is local and git-ignored)
@@ -309,6 +311,9 @@ The close creates the annotated tag `v<current base>` at HEAD (the last commit o
 reopen the dashboard for a dashboard install, start the server, and push. It allows nothing else. Without that word (or an explicit
 request to install), do not start, stop or copy a build. The change must be committed and the working tree clean; `install.ps1` refuses
 to run otherwise.
+
+A commit is not an install. "committa" authorizes only the commit; it does not authorize `dotnet build`, `dotnet test`, stopping/starting
+the server, copying a build or pushing. Build and tests run inside `installa`, with the server stopped.
 
 The owner does **not** choose the components. The assistant decides them from what changed, says which ones, then runs one command.
 
