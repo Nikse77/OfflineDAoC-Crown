@@ -11,15 +11,59 @@ namespace DOL.GS
     /// </summary>
     public static class AutonomousBotCheck
     {
+        // The DetailWindow packet carries at most 2048 bytes (PacketLib168.MAX_PACKET_LENGTH).
+        // Keep a small margin for the packet header; the client lines are trimmed from the end whole.
+        private const int ClientPacketLimit = 2040;
+
         public static List<string> Describe(GameBot bot)
         {
             var info = new List<string>();
             AddIdentity(info, bot);
-            AddDoing(info, bot);
-            AddState(info, bot);
-            AddGroup(info, bot);
-            AddProgress(info, bot);
+            AddDoing(info, bot, blankBefore: true);
+            AddState(info, bot, blankBefore: true);
+            AddGroup(info, bot, blankBefore: true, compactMembers: false);
+            AddProgress(info, bot, blankBefore: true, compactResources: false);
             return info;
+        }
+
+        /// <summary>The compact in-game window: no blank lines, short member rows and money/RP on one row.</summary>
+        public static List<string> DescribeForClient(GameBot bot)
+        {
+            var info = new List<string>();
+            AddIdentity(info, bot);
+            AddDoing(info, bot, blankBefore: false);
+            AddState(info, bot, blankBefore: false);
+            AddGroup(info, bot, blankBefore: false, compactMembers: true);
+            AddProgress(info, bot, blankBefore: false, compactResources: true);
+            return info;
+        }
+
+        /// <summary>Removes whole lines from the end until the DetailWindow packet fits.</summary>
+        public static List<string> FitForClient(IReadOnlyList<string> lines, string caption)
+        {
+            var fitted = new List<string>(lines);
+            while (fitted.Count > 0 && ClientPacketSize(fitted, caption) > ClientPacketLimit)
+                fitted.RemoveAt(fitted.Count - 1);
+            return fitted;
+        }
+
+        private static int ClientPacketSize(IReadOnlyList<string> lines, string caption)
+        {
+            int size = 1 + Math.Min(byte.MaxValue, caption?.Length ?? 0) + 1; // caption + trailing zero
+            foreach (string line in lines)
+            {
+                size += 1; // line number
+                int length = line?.Length ?? 0;
+                while (length > byte.MaxValue)
+                {
+                    size += 1 + byte.MaxValue;
+                    length -= byte.MaxValue;
+                    size += 1; // line number of the continuation
+                }
+                size += 1 + length;
+                if (size > ClientPacketLimit) break;
+            }
+            return size;
         }
 
         private static string Percent(GameLiving living) => $"{living.HealthPercent}%";
@@ -44,10 +88,10 @@ namespace DOL.GS
             info.Add($"Alive:  {bot.IsAlive}  |  Database id:  {bot.DatabaseID}  |  Stance:  {bot.Stance}");
         }
 
-        private static void AddDoing(List<string> info, GameBot bot)
+        private static void AddDoing(List<string> info, GameBot bot, bool blankBefore)
         {
-            info.Add("");
-            info.Add("+ WHAT IT IS DOING");
+            if (blankBefore) info.Add("");
+            info.Add("+ DOING");
             OfflineWorldBotRecord record = bot.PersistentRecord;
             if (record != null)
                 info.Add($"Activity:  {Or(record.Activity)}");
@@ -85,12 +129,12 @@ namespace DOL.GS
                 info.Add($"Goal:  {Or(record.CurrentGoal)}");
         }
 
-        private static void AddState(List<string> info, GameBot bot)
+        private static void AddState(List<string> info, GameBot bot, bool blankBefore)
         {
-            info.Add("");
+            if (blankBefore) info.Add("");
             info.Add("+ STATE");
             info.Add($"Position:  region {bot.CurrentRegionID}  |  zone {bot.CurrentZone?.Description ?? "?"}  |  x {bot.X}  y {bot.Y}  z {bot.Z}");
-            info.Add($"Health:  {Percent(bot)}  |  mana {bot.ManaPercent}%  |  endurance {bot.EndurancePercent}%");
+            info.Add($"Health:  {Percent(bot)}  |  mana {bot.ManaPercent}%  |  endu {bot.EndurancePercent}%");
             var effects = new List<string>();
             if (bot.IsStunned) effects.Add("stunned");
             if (bot.IsMezzed) effects.Add("mezzed");
@@ -98,9 +142,8 @@ namespace DOL.GS
             if (bot.IsDisarmed) effects.Add("disarmed");
             info.Add($"Held by:  {(effects.Count == 0 ? "nothing" : string.Join(", ", effects))}");
             GameNPC pet = bot.ControlledBrain?.Body;
-            info.Add(pet == null
-                ? "Pet:  none"
-                : $"Pet:  {pet.Name}  |  {(pet.IsAlive ? $"health {pet.HealthPercent}%" : "dead")}  |  target {Describe(pet.TargetObject)}");
+            if (pet != null)
+                info.Add($"Pet:  {pet.Name}  |  {(pet.IsAlive ? $"health {pet.HealthPercent}%" : "dead")}  |  target {Describe(pet.TargetObject)}");
             var flags = new List<string>();
             if (bot.WaitingAtFrontierKeep) flags.Add("waiting at the frontier keep");
             if (bot.IsReturningAfterRelease) flags.Add("returning after release");
@@ -110,9 +153,9 @@ namespace DOL.GS
             if (flags.Count > 0) info.Add($"Also:  {string.Join(", ", flags)}");
         }
 
-        private static void AddGroup(List<string> info, GameBot bot)
+        private static void AddGroup(List<string> info, GameBot bot, bool blankBefore, bool compactMembers)
         {
-            info.Add("");
+            if (blankBefore) info.Add("");
             info.Add("+ GROUP");
             Group group = bot.Group;
             if (group == null)
@@ -126,18 +169,28 @@ namespace DOL.GS
             foreach (GameLiving member in members)
             {
                 string memberClass = (member as GameBot)?.ClassName ?? (member as GamePlayer)?.CharacterClass?.Name ?? "?";
-                info.Add($"  {member.Name} ({memberClass}, level {member.Level}): health {member.HealthPercent}%, " +
-                         $"{(member.IsAlive ? "alive" : "dead")}, distance {(member == bot ? 0 : bot.GetDistanceTo(member))}" +
-                         (member.InCombat ? ", in combat" : string.Empty));
+                if (compactMembers)
+                {
+                    string health = member.IsAlive ? $"{member.HealthPercent}%" : "dead";
+                    string distance = (member == bot ? 0 : bot.GetDistanceTo(member)).ToString();
+                    info.Add($"  {member.Name} {memberClass} L{member.Level} {health} dist {distance}" +
+                             (member.InCombat ? " combat" : string.Empty));
+                }
+                else
+                {
+                    info.Add($"  {member.Name} ({memberClass}, level {member.Level}): health {member.HealthPercent}%, " +
+                             $"{(member.IsAlive ? "alive" : "dead")}, distance {(member == bot ? 0 : bot.GetDistanceTo(member))}" +
+                             (member.InCombat ? ", in combat" : string.Empty));
+                }
             }
             string session = AutonomousBotGroupCoordinator.DescribeSession(group);
             if (session != null) info.Add($"Plan:  {session}");
         }
 
-        private static void AddProgress(List<string> info, GameBot bot)
+        private static void AddProgress(List<string> info, GameBot bot, bool blankBefore, bool compactResources)
         {
-            info.Add("");
-            info.Add("+ PROGRESS AND RESOURCES");
+            if (blankBefore) info.Add("");
+            info.Add("+ PROGRESS");
             OfflineWorldBotRecord record = bot.PersistentRecord;
             if (record == null)
             {
@@ -146,8 +199,13 @@ namespace DOL.GS
             }
             info.Add($"Assigned:  {LocalTime(record.ObjectiveAssignedUtc)}  |  expires {LocalTime(record.ObjectiveExpiresUtc)}");
             info.Add($"Last progress:  {LocalTime(record.LastMeaningfulProgressUtc)}  |  recoveries {record.RecoveryCount}  |  deaths {record.DeathCount}");
-            info.Add($"Money:  {Money.GetString(record.MoneyCopper)}");
-            info.Add($"Realm points:  {bot.AutonomousRealmPoints}  |  unspent spec points {record.UnspentSpecPoints}");
+            if (compactResources)
+                info.Add($"Money/RP:  {Money.GetPlatinum(record.MoneyCopper)}p {Money.GetGold(record.MoneyCopper)}g  |  RP {bot.AutonomousRealmPoints}  |  spec {record.UnspentSpecPoints}");
+            else
+            {
+                info.Add($"Money:  {Money.GetString(record.MoneyCopper)}");
+                info.Add($"Realm points:  {bot.AutonomousRealmPoints}  |  unspent spec points {record.UnspentSpecPoints}");
+            }
         }
 
         /// <summary>Owner 2026-11-17: a time saved in UTC, shown in the server's local time like the rest of the check. Pure.</summary>

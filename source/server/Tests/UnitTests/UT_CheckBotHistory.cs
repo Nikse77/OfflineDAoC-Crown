@@ -19,10 +19,10 @@ public class UT_CheckBotHistory
     }
 
     [Test]
-    public void AnEntryHasTheTimeTheAskerTheBotAndTheCheck()
+    public void AnEntryHasTheTimeTheBotAndTheCheck()
     {
-        string entry = AutonomousBotCheckHistory.Format(new DateTime(2026, 11, 17, 7, 30, 5), "Andrea", "Wilaishelm", new[] { "Who: x", "Place: y" });
-        Assert.That(entry, Does.StartWith("===== 2026-11-17 07:30:05  Wilaishelm  (asked by Andrea) ====="));
+        string entry = AutonomousBotCheckHistory.Format(new DateTime(2026, 11, 17, 7, 30, 5), "Wilaishelm", new[] { "Who: x", "Place: y" });
+        Assert.That(entry, Does.StartWith("===== 2026-11-17 07:30:05  Wilaishelm ====="));
         Assert.That(entry, Does.Contain("Who: x").And.Contain("Place: y"));
     }
 }

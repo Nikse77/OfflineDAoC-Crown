@@ -18,9 +18,9 @@ namespace DOL.GS
         private static readonly object Sync = new();
         private static readonly LinkedList<string> Entries = new();
 
-        public static void Record(GameClient asker, GameBot bot, IReadOnlyList<string> lines)
+        public static void Record(GameBot bot, IReadOnlyList<string> lines)
         {
-            string entry = Format(DateTime.Now, asker?.Player?.Name, bot.Name, lines);
+            string entry = Format(DateTime.Now, bot.Name, lines);
             lock (Sync)
             {
                 Push(Entries, entry);
@@ -37,9 +37,9 @@ namespace DOL.GS
             }
         }
 
-        /// <summary>One saved entry: a header line with the time, the asker and the bot, then the check itself. Pure.</summary>
-        public static string Format(DateTime when, string asker, string bot, IEnumerable<string> lines) =>
-            $"===== {when:yyyy-MM-dd HH:mm:ss}  {bot}  (asked by {asker ?? "?"}) ====={Environment.NewLine}" +
+        /// <summary>One saved entry: a header line with the time and the bot, then the check itself. Pure.</summary>
+        public static string Format(DateTime when, string bot, IEnumerable<string> lines) =>
+            $"===== {when:yyyy-MM-dd HH:mm:ss}  {bot} ====={Environment.NewLine}" +
             string.Join(Environment.NewLine, lines) + Environment.NewLine;
 
         /// <summary>Newest first; the oldest entries beyond the capacity are dropped. Pure.</summary>
