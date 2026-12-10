@@ -299,6 +299,23 @@ public static partial class AutonomousBotGroupCoordinator
         return null;
     }
 
+    /// <summary>
+    /// Read-only member count for the faction-chat representative. The announcer prefers the largest force when
+    /// several parties follow the same objective; zero means no session by that id.
+    /// </summary>
+    public static int GroupSizeOf(string groupId)
+    {
+        if (string.IsNullOrEmpty(groupId))
+            return 0;
+        lock (Sync)
+        {
+            foreach (Session session in Sessions.Values)
+                if (string.Equals(session.Id, groupId, StringComparison.Ordinal))
+                    return BotMembers(session.Group).Length;
+        }
+        return 0;
+    }
+
     /// <summary>Owner 2026-11-17 (/checkbot): the plan of a party in one line, read only; null when no session runs it.</summary>
     public static string DescribeSession(Group group)
     {
