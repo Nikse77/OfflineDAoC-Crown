@@ -115,6 +115,10 @@ public partial class MainWindow : Window
         };
         Closing += (_, _) =>
         {
+            // Owner 2026-12-10: WPF can hang in Text Services shutdown after the window is already gone
+            // (TextServicesHost.DeactivateThreadManager -> ITfThreadMgr.Deactivate); never leave a headless
+            // process that blocks the next installation.
+            ShutdownWatchdog.Arm();
             // Owner 2026-11-24: the server no longer depends on this window, so closing it is always allowed and asks nothing: an
             // installation closes the dashboard to replace it while the server keeps running.
             _serverReadinessPoll.Stop();
