@@ -68,6 +68,15 @@ public static class RvrTargetPriority
     /// <summary>How far a bot's scores wobble either way.</summary>
     public const double Wobble = 0.20;
 
+    /// <summary>Whether a player-led companion may use this pick: the switch is on, it has a player leader and it is
+    /// in RvR. Pure.</summary>
+    public static bool CompanionUsesKillOrder(bool enabled, bool playerLed, bool rvr) =>
+        enabled && playerLed && rvr;
+
+    /// <summary>Only another player realm is a companion RvR target here; PvE mobs (realm None) stay out. Pure.</summary>
+    public static bool IsEnemyRealmTarget(eRealm actor, eRealm target) =>
+        target is (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia) && target != actor;
+
     /// <summary>The kill role of a class. Pure.</summary>
     public static RvrKillRole KillRole(eCharacterClass characterClass) => characterClass switch
     {

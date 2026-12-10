@@ -412,12 +412,14 @@ namespace DOL.AI.Brain
         /// forced targets still win in the combat decision.</summary>
         private GameLiving CalculateCompanionTarget()
         {
-            if (!RvrTargetPriority.RVR_TARGET_PRIORITY_ENABLED || BotBody?.IsPlayerLedGroup != true ||
-                BotBody.CurrentZone?.IsRvR != true)
+            if (!RvrTargetPriority.CompanionUsesKillOrder(RvrTargetPriority.RVR_TARGET_PRIORITY_ENABLED,
+                    BotBody?.IsPlayerLedGroup == true, BotBody?.CurrentZone?.IsRvR == true))
                 return CalculateNextAttackTarget();
 
             GameLiving[] candidates = AggroList.Keys
-                .Where(candidate => candidate != null && candidate != Body && CanDefendAgainst(candidate))
+                .Where(candidate => candidate != null && candidate != Body &&
+                    RvrTargetPriority.IsEnemyRealmTarget(BotBody.Realm, candidate.Realm) &&
+                    CanDefendAgainst(candidate))
                 .OrderBy(candidate => Body.GetDistanceTo(candidate))
                 .ToArray();
             if (candidates.Length == 0)

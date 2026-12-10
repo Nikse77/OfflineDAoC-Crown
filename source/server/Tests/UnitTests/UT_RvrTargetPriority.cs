@@ -115,6 +115,20 @@ namespace DOL.UnitTests
             Assert.That(RvrTargetPriority.Pick(1, new[] { Enemy(eCharacterClass.Wizard) }, new long[0]), Is.EqualTo(-1));
         }
 
+        [TestCase(true, true, true, true)]
+        [TestCase(false, true, true, false)]
+        [TestCase(true, false, true, false)]
+        [TestCase(true, true, false, false)]
+        public void CompanionKillOrderNeedsTheSwitchAPlayerLeaderAndRvR(bool enabled, bool playerLed, bool rvr, bool expected) =>
+            Assert.That(RvrTargetPriority.CompanionUsesKillOrder(enabled, playerLed, rvr), Is.EqualTo(expected));
+
+        [TestCase(eRealm.Albion, eRealm.Midgard, true)]
+        [TestCase(eRealm.Albion, eRealm.Hibernia, true)]
+        [TestCase(eRealm.Albion, eRealm.Albion, false)]
+        [TestCase(eRealm.Albion, eRealm.None, false)]
+        public void CompanionTargetsOnlyAnotherPlayerRealm(eRealm actor, eRealm target, bool expected) =>
+            Assert.That(RvrTargetPriority.IsEnemyRealmTarget(actor, target), Is.EqualTo(expected));
+
         [Test]
         public void FactsOfGameBotIsNotAPetAndKeepsItsClass()
         {
