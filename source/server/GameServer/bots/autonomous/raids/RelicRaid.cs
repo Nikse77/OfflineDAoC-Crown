@@ -433,8 +433,6 @@ namespace DOL.GS
                 state.PickedUp = true;
                 state.Carrier = carrier;
                 Log($"RELIC_RAID_CARRIER raid={state.RaidId} carrier=\"{carrier.Name}\" player={carrier is GamePlayer}");
-                RealmEventNotices.Queue(state.TargetId, state.Realm, $"{relic.Name} is ours! Regroup outside {state.Keep.Name}.");
-                RealmEventNotices.Queue(state.TargetId, state.Keep.Realm, $"{relic.Name} has been taken from {state.Keep.Name}!");
                 EnterPhase(state, Phase.Regroup, now);
             }
             // Carrier changes: a bot carrier heads the column, a player carrier is escorted wherever they go.
