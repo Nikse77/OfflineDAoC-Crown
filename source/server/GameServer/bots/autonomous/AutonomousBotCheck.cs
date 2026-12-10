@@ -31,10 +31,10 @@ namespace DOL.GS
         {
             var info = new List<string>();
             AddIdentity(info, bot);
-            AddDoing(info, bot, blankBefore: false);
-            AddState(info, bot, blankBefore: false);
-            AddGroup(info, bot, blankBefore: false, compactMembers: true);
-            AddProgress(info, bot, blankBefore: false, compactResources: true);
+            AddDoing(info, bot, blankBefore: true);
+            AddState(info, bot, blankBefore: true);
+            AddGroup(info, bot, blankBefore: true, compactMembers: true);
+            AddProgress(info, bot, blankBefore: true, compactResources: true);
             return info;
         }
 
