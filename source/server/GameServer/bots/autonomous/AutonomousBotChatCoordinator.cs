@@ -64,18 +64,11 @@ public static class AutonomousBotChatCoordinator
 
     public static void OnPlayerFactionChat(GamePlayer player, string message)
     {
-        // Owner 2026-11-01: bots no longer start conversations or advertise on the faction chat, but they still answer
-        // when the player writes there - that is the one exchange the channel keeps.
+        // The player's faction message is still delivered to the realm. Bot replies are disabled at the source:
+        // only the RvR leader announcements and the realm event notices speak here now.
         if (player == null || string.IsNullOrWhiteSpace(message))
             return;
         BroadcastFaction(player.Name, player.Realm, message);
-        lock (Sync)
-        {
-            if (LastFactionPlayerResponse.TryGetValue(player.Realm, out long last) && GameLoop.GameLoopTime - last < 12_000)
-                return;
-            LastFactionPlayerResponse[player.Realm] = GameLoop.GameLoopTime;
-        }
-        SchedulePlayerReplies(player, message, true);
     }
 
     public static void OnPlayerLocalChat(GamePlayer player, string message)

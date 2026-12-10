@@ -166,8 +166,6 @@ namespace DOL.GS
             {
                 Log.Error("Could not load gamebot guild memberships", exception);
             }
-            _chatTimer?.Dispose();
-            _chatTimer = new System.Threading.Timer(_ => NpcService.Instance.Post<int>(_ => AmbientGuildChat(), 0), null, 60_000, 60_000);
         }
 
         [GameServerStoppedEvent]
@@ -295,12 +293,6 @@ namespace DOL.GS
             Present(bot);
             guild.SendMessageToGuildMembers($"{bot.Name} has joined the guild!", eChatType.CT_Group, eChatLoc.CL_SystemWindow);
             Log.Info($"BOT_GUILD_JOIN bot={bot.Name} id={bot.DatabaseID} guild=\"{guild.Name}\" invitedBy={inviter.Name}");
-            new ECSGameTimer(bot, _ =>
-            {
-                if (GuildOf(bot.DatabaseID) == guild && bot.IsAlive)
-                    SpeakInGuild(bot, guild, Pick(JoinLines));
-                return 0;
-            }, 2_500);
             return true;
         }
 

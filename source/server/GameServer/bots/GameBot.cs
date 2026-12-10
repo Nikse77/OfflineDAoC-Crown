@@ -1519,8 +1519,6 @@ namespace DOL.GS
             _nextReturnRoleplayTick = GameLoop.GameLoopTime + Util.Random(45_000, 90_000);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
             Brain?.Start();
-            if (walksBack)
-                Say(ReturnDialogue("release"));
 
             if (PersistentRecord != null)
             {
@@ -1591,12 +1589,6 @@ namespace DOL.GS
                 TryReturnTemporaryCompanionToLeader(true);
             Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
             Brain?.Start();
-            Say(Random.Shared.Next(3) switch
-            {
-                0 => $"My thanks, {caster?.Name ?? "friend"}. I am ready to continue.",
-                1 => "That was too close. Give me a moment, then I will fall back into formation.",
-                _ => "Back among the living. I will stay nearer the group this time."
-            });
             BotEmotes.Thank(this, caster);
         }
 
@@ -1821,7 +1813,6 @@ namespace DOL.GS
                 IsReturningAfterRelease = false;
                 _stableReturnPlan = null;
                 CompleteStableMasterRoute();
-                Say(ReturnDialogue("arrive"));
                 Brain?.FSM?.SetCurrentState(eFSMStateType.FOLLOW);
                 return false;
             }
@@ -1834,7 +1825,6 @@ namespace DOL.GS
                 if (!TryCompleteStableMasterRouteAfterArrival())
                     return true;
                 _stableReturnPlan = null;
-                Say(ReturnDialogue("dismount"));
             }
 
             _stableReturnPlan ??= FindFasterStableRoute(destination);
@@ -1843,7 +1833,6 @@ namespace DOL.GS
                 if (!IsWithinRadius(_stableReturnPlan.Master, 225))
                 {
                     WalkReturnStep(new Point3D(_stableReturnPlan.Master.X, _stableReturnPlan.Master.Y, _stableReturnPlan.Master.Z));
-                    MaybeExplainReturn("stable");
                     return true;
                 }
 
@@ -1868,7 +1857,6 @@ namespace DOL.GS
                     return true;
                 }
                 _stableReturnPlan = null;
-                Say(ReturnDialogue("mount"));
                 return true;
             }
 
@@ -1881,7 +1869,6 @@ namespace DOL.GS
                          $"inGroup={Group != null} waitingAtKeep={WaitingAtFrontierKeep}");
             }
             WalkReturnStep(destination);
-            MaybeExplainReturn("walk");
             return true;
         }
 

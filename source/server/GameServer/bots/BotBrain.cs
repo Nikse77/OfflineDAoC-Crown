@@ -1763,8 +1763,6 @@ namespace DOL.AI.Brain
             if (BotBody?.IsAutonomousWorldBot == true && BotBody.IsPlayerLedGroup)
                 AutonomousBotGroupCoordinator.Pulse(BotBody);
 
-            MaybeAutonomousWorldChat();
-
             if (TryHandleAutonomousMerchantService())
                 return;
 
@@ -3435,14 +3433,12 @@ namespace DOL.AI.Brain
                 }
 
                 // Idle bots stand in formation; there is no idle wandering (it walked
-                // at 40% speed). Idle chat around a resting leader is kept.
+                // at 40% speed). Bot chat is disabled at the source.
                 _brain.FollowFormation();
                 // Owner 2026-11-29: a companion standing with a quiet party tops up
                 // the members below 99% too; the follow state had only the normal heals.
                 if (_brain.TopUpQuietParty())
                     return;
-                if (_brain.CanAmbientWander && !_brain.Body.IsCasting)
-                    _brain.MaybeIdleRoleplay();
             }
 
             public override void Exit()

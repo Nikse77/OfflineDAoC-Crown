@@ -7567,7 +7567,6 @@ namespace DOL.GS
                 return false;
             Out.SendMessage(LanguageMgr.GetTranslation(Client.Account.Language, "GamePlayer.Say.YouSay", str), eChatType.CT_Say,
                 eChatLoc.CL_ChatWindow);
-            AutonomousBotChatCoordinator.OnPlayerLocalChat(this, str);
             return true;
         }
 
