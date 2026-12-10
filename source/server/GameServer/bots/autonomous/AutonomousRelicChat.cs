@@ -96,14 +96,15 @@ public static class AutonomousRelicChat
             _nextRealmDue = new();
         }
 
-        if (!File.Exists(path))
-        {
-            Log.Warn($"RELIC_CHAT file missing: relic messages disabled ({path})");
-            return;
-        }
-
         try
         {
+            EnsureDefaultFile(path);
+            if (!File.Exists(path))
+            {
+                Log.Warn($"RELIC_CHAT file missing: relic messages disabled ({path})");
+                return;
+            }
+
             RelicChatFile file = JsonSerializer.Deserialize<RelicChatFile>(File.ReadAllText(path), JsonOptions);
             if (file == null || file.Version != 1)
                 throw new InvalidDataException("Unsupported relic chat version.");
@@ -142,6 +143,29 @@ public static class AutonomousRelicChat
             }
             Log.Error($"RELIC_CHAT could not load {path}; relic messages disabled", exception);
         }
+    }
+
+    /// <summary>
+    /// Writes the embedded default next to the server only when the file is missing. An existing
+    /// file, edited by the owner, is never overwritten.
+    /// </summary>
+    private static void EnsureDefaultFile(string path)
+    {
+        if (File.Exists(path))
+            return;
+
+        var assembly = typeof(AutonomousRelicChat).Assembly;
+        string resource = assembly.GetManifestResourceNames()
+            .FirstOrDefault(name => name.EndsWith(FileName, StringComparison.OrdinalIgnoreCase));
+        if (resource == null)
+            return;
+
+        using Stream source = assembly.GetManifestResourceStream(resource);
+        if (source == null)
+            return;
+        using FileStream destination = File.Create(path);
+        source.CopyTo(destination);
+        Log.Info($"RELIC_CHAT default file written: {path}");
     }
 
     private static void OnRelicStolen(DOLEvent e, object sender, EventArgs args)

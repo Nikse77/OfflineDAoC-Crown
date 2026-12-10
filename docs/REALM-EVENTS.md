@@ -12,7 +12,8 @@ requires it.
 `AutonomousRelicChat` reacts to `RelicPadEvent.RelicStolen` and `RelicPadEvent.RelicMounted`:
 
 - it identifies the **capturer realm** and the **loser realm**;
-- it loads texts from `relic-chat.json` in the server directory;
+- it loads texts from `relic-chat.json` in the server directory; if the file is missing, the
+  embedded default is written first;
 - for each interested realm it chooses 3-5 alive bots and, when present, the realm King;
 - it schedules the lines with a small delay, a per-realm queue gap and a bounded pending list;
 - `Pulse(now)` sends the due lines as **faction chat**;
@@ -127,14 +128,56 @@ Rules for the file:
 - tokens are explicit (`{keep}`, `{realm}`, `{winnerRealm}`, `{loserRealm}`, ...);
 - missing or invalid file: log, disable only this chat, keep the server running.
 
-Decide how the file is delivered. The relic file is a runtime file in the server directory. For a
-new event either:
+### 4.1 Deliver the JSON as an embedded default
 
-- copy a source-controlled default during installation, or
-- embed a default in the server and write it to the server directory only if missing, then load it.
+Use the same pattern as `keep-chat.json` and `relic-chat.json`:
 
-The second option keeps a fresh install working and still lets the owner edit the file later. Never
-overwrite an existing edited file.
+1. keep the editable JSON in the repository under `GameServer/bots/autonomous/data/<event>-chat.json`;
+2. add it to `GameServer.csproj`:
+   ```xml
+   <EmbeddedResource Include=".\bots\autonomous\data\<event>-chat.json" />
+   ```
+3. in the chat class, call `EnsureDefaultFile(path)` at the start of `Load`, inside the try:
+   - if the runtime file exists, do nothing;
+   - otherwise find the embedded resource by suffix, copy it to `AppContext.BaseDirectory`, and log;
+   - never overwrite an existing file;
+4. load the runtime file.
+
+```csharp
+private static void EnsureDefaultFile(string path)
+{
+    if (File.Exists(path))
+        return;
+
+    var assembly = typeof(MyEventChat).Assembly;
+    string resource = assembly.GetManifestResourceNames()
+        .FirstOrDefault(name => name.EndsWith(FileName, StringComparison.OrdinalIgnoreCase));
+    if (resource == null)
+        return;
+
+    using Stream source = assembly.GetManifestResourceStream(resource);
+    if (source == null)
+        return;
+    using FileStream destination = File.Create(path);
+    source.CopyTo(destination);
+}
+```
+
+Do **not** copy the JSON with `install.ps1`. When the repository file changes, the installer would
+overwrite the owner's edited live file. The embedded default travels inside `GameServer.dll`; the
+live file stays the owner's copy.
+
+### 4.2 Updating a live JSON
+
+- The loader reads the file at server start.
+- An existing `relic-chat.json` or `keep-chat.json` is never overwritten.
+- To change the default for future installs: edit the repository file, commit and install; the new
+  DLL carries it.
+- To apply a new default to an existing install: back up the live file, remove or rename it, and
+  restart the server. The embedded default is written again.
+- To keep local edits: edit the live file directly and restart; do not remove it.
+- A missing or invalid file logs a warning/error and disables only that chat; the server keeps
+  running.
 
 ## 5. Step 4: implement the chat class
 
@@ -293,6 +336,8 @@ file the owner can edit.
 - **Do not reuse the relic file or pools.** A new event gets its own file and pool names.
 - **Do not write the Realm Records ledger for chat.** It is a separate system; chat does not need
   it.
+- **Do not copy a chat JSON with `install.ps1`.** It can overwrite the owner's edited live file; embed
+  the default and extract it only when the live file is missing.
 - **Do not weaken a test** to hide a bad message. If the event changes a documented rule, update the
   test and say why.
 
@@ -301,20 +346,22 @@ file the owner can edit.
 | Purpose | File |
 |---|---|
 | Reference chat class | `GameServer/bots/autonomous/AutonomousRelicChat.cs` |
-| Reference chat JSON | `<server directory>/relic-chat.json` |
+| Reference chat JSON (default) | `GameServer/bots/autonomous/data/relic-chat.json` |
+| Reference chat JSON (live) | `<server directory>/relic-chat.json` |
 | Reference chat hook | `GameServer/keeps/Relics/GameRelicPad.cs`, `GameRelic.cs` |
 | Chat delivery | `GameServer/bots/autonomous/AutonomousBotChatCoordinator.cs` |
 | Pulse caller | `GameServer/bots/autonomous/AutonomousBotGroupCoordinator.cs` |
 | Bot registry | `GameServer/bots/autonomous/AutonomousBotRegistry.cs` |
 | King lookup | `GameServer/bots/autonomous/RealmCrownTracker.cs` |
 | Keep capture hooks | `GameServer/serverrules/NormalServerRules.cs`, `PvPServerRules.cs` |
-| Keep chat | `GameServer/bots/autonomous/KeepCaptureChat.cs`, `keep-chat.json` |
+| Keep chat | `GameServer/bots/autonomous/KeepCaptureChat.cs`, `GameServer/bots/autonomous/data/keep-chat.json` |
 
 ## 12. Checklist
 
 - [ ] Trigger and interested realms defined.
 - [ ] One hook, called once after success, old/new context captured.
 - [ ] New JSON file with version, bot counts, delays and pools.
+- [ ] JSON embedded as `EmbeddedResource`; extracted only when missing; owner edits preserved.
 - [ ] Chat class loads at start, clears at stop, checks `Enabled`.
 - [ ] Normal bots and King selected correctly; King excluded from normal pool.
 - [ ] Only interested realms; no observer unless intended.
