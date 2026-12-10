@@ -184,7 +184,34 @@ namespace DOL.GS
                 }
             }
             string session = AutonomousBotGroupCoordinator.DescribeSession(group);
-            if (session != null) info.Add($"Plan:  {session}");
+            if (session != null) info.AddRange(FormatPlan(session));
+        }
+
+        /// <summary>The plan line is split in two balanced lines: it is too long for one row in the window.</summary>
+        private static IEnumerable<string> FormatPlan(string session)
+        {
+            string[] parts = session.Split(" | ", StringSplitOptions.None);
+            if (parts.Length <= 1)
+            {
+                yield return $"Plan:  {session}";
+                yield break;
+            }
+
+            int split = 1;
+            int bestDifference = int.MaxValue;
+            for (int i = 1; i < parts.Length; i++)
+            {
+                int firstLength = string.Join(" | ", parts.Take(i)).Length;
+                int secondLength = string.Join(" | ", parts.Skip(i)).Length;
+                int difference = Math.Abs(firstLength - secondLength);
+                if (difference < bestDifference)
+                {
+                    bestDifference = difference;
+                    split = i;
+                }
+            }
+            yield return $"Plan:  {string.Join(" | ", parts.Take(split))}";
+            yield return $"       {string.Join(" | ", parts.Skip(split))}";
         }
 
         private static void AddProgress(List<string> info, GameBot bot, bool blankBefore, bool compactResources)
