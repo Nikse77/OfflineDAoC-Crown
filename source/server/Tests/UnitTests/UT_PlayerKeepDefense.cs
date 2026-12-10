@@ -144,6 +144,14 @@ namespace DOL.GS.Tests
             Assert.That(AutonomousRvrEventLayer.PlayerInstigator(null), Is.Null);
         }
 
+        [TestCase(eRealm.Albion, 0, 220)]
+        [TestCase(eRealm.Midgard, 0, 218)]
+        [TestCase(eRealm.Hibernia, 0, 219)]
+        [TestCase(eRealm.None, 0, 0)]
+        [TestCase(eRealm.Albion, 219, 219)] // an explicit override still wins
+        public void DefenseHornFollowsTheDefendingRealmUnlessOverridden(eRealm defender, int configured, int expected) =>
+            Assert.That(AutonomousRvrEventLayer.DefenseHornFor(defender, configured), Is.EqualTo(expected));
+
         [TestCase(true, true, false, true)]
         [TestCase(true, true, true, false)]
         [TestCase(false, true, false, false)]

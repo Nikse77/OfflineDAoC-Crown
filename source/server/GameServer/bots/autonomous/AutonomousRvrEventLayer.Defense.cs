@@ -46,11 +46,25 @@ namespace DOL.GS
         };
 
         // A war horn, once to the attacking player when the defense is first raised and again only when the force grows
-        // into a bigger tier; never repeated per hit. Client sound id (cc_sounds.csv). Default 219 (RelicTaken_Hibernia.wav,
-        // a swelling low horn call); 0 turns it off.
+        // into a bigger tier; never repeated per hit. Client sound id (cc_sounds.csv). The default follows the defending
+        // realm (Albion 220, Midgard 218, Hibernia 219); a positive value forces one fixed sound for every realm.
         [ServerProperties.ServerProperty("autonomous", "player_keep_defense_horn_sound",
-            "Client sound id played once to a player whose keep attack raises a realm defense (0 = none).", 219)]
-        public static int DefenseHornSound = 219;
+            "Client sound id played once to a player whose keep attack raises a realm defense (0 = the defending realm's cue, >0 = fixed override).", 0)]
+        public static int DefenseHornSound;
+
+        /// <summary>The defense horn for a keep: the defending realm's cue, unless a positive override is configured. Pure.</summary>
+        public static int DefenseHornFor(eRealm defender, int configured)
+        {
+            if (configured > 0)
+                return configured;
+            return defender switch
+            {
+                eRealm.Albion => 220,
+                eRealm.Midgard => 218,
+                eRealm.Hibernia => 219,
+                _ => 0,
+            };
+        }
         private sealed record ResponseForce(Force Force, GameBot[] Members);
         private sealed record Warning(GamePlayer Player, string Text, long Until, long Next);
         private static readonly ConcurrentDictionary<string, Alarm> DefenseAlarms = new();
@@ -227,7 +241,8 @@ namespace DOL.GS
                             ? $"Your attack on {alarm.Keep.Name} has raised the alarm! {rally}"
                             : $"{GlobalConstants.RealmToName(alarm.Keep.Realm)} answers your growing army at {alarm.Keep.Name}! {rally}";
                         DefenseWarnings[pair.Key] = new(alarm.Player, text, now + 15_000, now);
-                        if (DefenseHornSound > 0) alarm.Player.Out.SendSoundEffect((ushort)DefenseHornSound, 0, 0, 0, 0, 0);
+                        int horn = DefenseHornFor(alarm.Keep.Realm, DefenseHornSound);
+                        if (horn > 0) alarm.Player.Out.SendSoundEffect((ushort)horn, 0, 0, 0, 0, 0);
                         DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer)).Info(
                             $"PLAYER_KEEP_DEFENSE_SIZED event={pair.Key} keep=\"{alarm.Keep.Name}\" force={alarm.ForceSize} scale={active.DefenseScale} " +
                             $"defenders={ResponseCap(true, active.DefenseScale)} helpers={ResponseCap(false, active.DefenseScale)} first={firstAlarm}");
