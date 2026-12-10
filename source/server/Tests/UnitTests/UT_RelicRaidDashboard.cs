@@ -40,18 +40,30 @@ namespace DOL.UnitTests
         public void TheOwnRelicAloneStillTargetsTheKeepsRelicWhenNoneIsCaptured() =>
             Assert.That(RelicRaid.RaidTargetOnPad(new[] { "scabbard:1" }, OriginOf, eRealm.Albion, eRealm.Hibernia), Is.EqualTo("scabbard:1"));
 
-        // Owner 2026-12-09: a realm may raid to recover its own relic; the enemy relic rules stay as they were.
+        [Test]
+        public void AStolenRelicIsATargetWhenThePadHasNoOwnRelic() =>
+            Assert.That(RelicRaid.RaidTargetOnPad(new[] { "merlin:1" }, OriginOf, eRealm.Midgard, eRealm.Hibernia), Is.EqualTo("merlin:1"));
+
+        [Test]
+        public void ThePadsOwnRelicIsPreferredOverAStolenOne() =>
+            Assert.That(RelicRaid.RaidTargetOnPad(new[] { "merlin:1", "horn:2" }, OriginOf, eRealm.Midgard, eRealm.Hibernia), Is.EqualTo("horn:2"));
+
+        // Owner 2026-12-09: a realm may raid to recover its own relic. Owner 2026-12-10: an enemy relic is takeable from any enemy shrine.
         [TestCase(eRealm.Hibernia, true, eRealm.Albion, false, null)]                                  // recovery, even with its own not at home
         [TestCase(eRealm.Hibernia, true, eRealm.Hibernia, true, "This relic is already at home.")]
         [TestCase(eRealm.Hibernia, false, eRealm.None, false, "This relic is not on a shrine.")]       // carried or on the ground
         public void TheOwnRelicIsTakeableOnAnotherRealmsPad(eRealm original, bool mounted, eRealm padRealm, bool ownAtHome, string expected) =>
             Assert.That(RelicRaid.TakeableReason(eRealm.Hibernia, original, mounted, padRealm, eRelicType.Strength, ownAtHome), Is.EqualTo(expected));
 
+        // Owner 2026-12-10: a relic stolen by another realm is still on an enemy shrine; a third realm may take it if its own same-type relic is at home.
         [TestCase(true, eRealm.Albion, true, null)]                                   // enemy relic on its own shrine, ours at home
         [TestCase(true, eRealm.Albion, false, "Your Strength relic is not at home.")] // the 22:17 refusal on the Scabbard
-        [TestCase(true, eRealm.Midgard, true, "This relic is not on its own shrine.")]
-        [TestCase(false, eRealm.None, true, "This relic is not on its own shrine.")]
-        public void TheEnemyRelicRulesAreUnchanged(bool mounted, eRealm padRealm, bool ownAtHome, string expected) =>
+        [TestCase(true, eRealm.Midgard, true, null)]                                  // stolen relic on a third realm's shrine
+        [TestCase(true, eRealm.Midgard, false, "Your Strength relic is not at home.")] // same, but our own is missing
+        [TestCase(true, eRealm.Hibernia, true, "This relic is already at home.")]      // enemy relic on our own shrine
+        [TestCase(true, eRealm.None, true, "This relic is not on a shrine.")]         // a mounted relic with no realm
+        [TestCase(false, eRealm.None, true, "This relic is not on a shrine.")]        // carried or on the ground
+        public void EnemyRelicsCanBeTakenFromAnyEnemyShrine(bool mounted, eRealm padRealm, bool ownAtHome, string expected) =>
             Assert.That(RelicRaid.TakeableReason(eRealm.Hibernia, eRealm.Albion, mounted, padRealm, eRelicType.Strength, ownAtHome), Is.EqualTo(expected));
     }
 }

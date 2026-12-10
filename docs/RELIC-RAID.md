@@ -36,8 +36,8 @@ intended behaviour until a run confirms it.
 4. **Pickup:** the first bot of the raiding realm to reach the relic (within 600 units) takes it up, if it has two free backpack
    slots, in the raid or not. A bot from outside the raid brings its whole group into the raid (it leads it), unless the group
    has a player or is in another raid; the carrier then leads the army. A player may take it first. The native rules still
-   apply: the realm keeps its own relic of the same type at home. No count of attackers near the pad is required (removed
-   2026-12-09).
+   apply: the realm keeps its own relic of the same type at home. A relic stolen by another realm and held on an enemy pad is
+   a valid target too, as in the original game. No count of attackers near the pad is required (removed 2026-12-09).
 5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
    group is around the carrier, or at the limit with those around it; the others stay in the raid and follow the march.
@@ -106,7 +106,8 @@ keeps of the enemy frontiers.
 ## 4. Starting a test raid from the dashboard
 
 In the realm events tab, select a relic keep, choose the acting realm and press START. Instead of a free siege this starts a
-relic raid of that realm on the keep realm's own relic, with every rule of section 1 (the slot, the wait, the whole army). The
+relic raid of that realm on the keep realm's own relic (or, when that relic is not there, on a relic stolen from a third realm
+and held on its pad), with every rule of section 1 (the slot, the wait, the whole army). The
 desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`. The relic keep row shows the raid's phase
 ("Relic raid - Regroup"). A raid cannot be stopped from the dashboard.
 

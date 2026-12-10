@@ -115,17 +115,19 @@ namespace DOL.GS
 
         /// <summary>
         /// Owner 2026-12-08: "la scelta del portatore: il primo che arriva la raccoglie". During a relic raid any bot of the raiding
-        /// realm takes its relic, the first to reach it, if it has <see cref="CarrierFreeSlots"/> free backpack slots (owner M4); since
-        /// the later 2026-12-08 change a bot outside the raid may take it too (a party outside the raid stood on the Dun Lamfhota pad
-        /// while the raid had no path up). Everyone else follows the native rules.
+        /// realm takes the raid's relic, the first to reach it, if it has <see cref="CarrierFreeSlots"/> free backpack slots (owner M4);
+        /// a bot outside the raid may take it too (a party outside the raid stood on the Dun Lamfhota pad while the raid had no path
+        /// up). A raiding bot ignores other relics on the same pad; everyone else follows the native rules.
         /// </summary>
         public static bool MayPickUp(GameBot bot, GameRelic relic)
         {
             State state;
             lock (Sync)
                 state = _state;
-            if (state == null || relic != state.Relic || bot?.Realm != state.Realm)
+            if (state == null || bot?.Realm != state.Realm)
                 return true;
+            if (relic != state.Relic)
+                return RaidRoster.RaidOf(bot.Group) != state.RaidId;
             return MayTake(bot.Inventory?.CountSlots(false, eInventorySlot.FirstBackpack, eInventorySlot.LastBackpack) ?? 0);
         }
 
@@ -157,9 +159,9 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// Whether the realm could take this relic now: an enemy relic on its own pad in its realm's relic keep, while the realm
-        /// keeps its own relic of the same type at home (the native pickup rule); or, owner 2026-12-09, the realm's own relic
-        /// mounted on another realm's pad (a recovery: the native rule lets a realm always take its own relic). English, for the NPC.
+        /// Whether the realm could take this relic now: its own relic wherever it is mounted (a recovery); or an enemy relic on
+        /// any enemy shrine, while the realm keeps its own relic of the same type at home (the classic pickup rule). A relic
+        /// stolen by another realm is still on an enemy shrine, so a third realm may take it too. English, for the NPC.
         /// </summary>
         public static bool IsTakeable(eRealm realm, GameRelic relic, out string reason)
         {
@@ -181,8 +183,10 @@ namespace DOL.GS
                     : padRealm == realm ? "This relic is already at home."
                     : padRealm == eRealm.None ? "This relic is not on a shrine."
                     : null;
-            if (!mounted || padRealm != originalRealm)
-                return "This relic is not on its own shrine.";
+            if (!mounted || padRealm == eRealm.None)
+                return "This relic is not on a shrine.";
+            if (padRealm == realm)
+                return "This relic is already at home.";
             return ownSameTypeAtHome ? null : $"Your {type} relic is not at home.";
         }
 
@@ -260,7 +264,7 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-12-07 (C8): the relic a dashboard test raid on a relic keep goes for - the keep realm's own relic on the
         /// pad nearest the keep. Owner 2026-12-09: the acting realm's own relic first, when it is mounted there (a recovery).
-        /// Null when neither is there.
+        /// A third realm's relic held on that pad is the last fallback. Null when none is there.
         /// </summary>
         public static GameRelic RelicOfKeep(AbstractGameKeep keep, eRealm actingRealm)
         {
@@ -271,14 +275,23 @@ namespace DOL.GS
             return pad == null ? null : RaidTargetOnPad(pad.MountedRelics, relic => relic.OriginalRealm, pad.Realm, actingRealm);
         }
 
-        /// <summary>The acting realm's own relic on another realm's pad, else the pad realm's own relic. Pure.</summary>
+        /// <summary>
+        /// The acting realm's own relic on another realm's pad, else the pad realm's own relic, else a relic stolen from a
+        /// third realm and held there. Pure.
+        /// </summary>
         public static T RaidTargetOnPad<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm,
             eRealm actingRealm) where T : class =>
-            (actingRealm != padRealm ? OwnRelic(mounted, originalRealm, actingRealm) : null) ?? OwnRelic(mounted, originalRealm, padRealm);
+            (actingRealm != padRealm ? OwnRelic(mounted, originalRealm, actingRealm) : null)
+            ?? OwnRelic(mounted, originalRealm, padRealm)
+            ?? (actingRealm != padRealm ? StolenRelic(mounted, originalRealm, padRealm) : null);
 
         /// <summary>The relic of the pad's own realm among those mounted on it. Pure.</summary>
         public static T OwnRelic<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm) where T : class =>
             (mounted ?? []).FirstOrDefault(relic => relic != null && originalRealm(relic) == padRealm);
+
+        /// <summary>A relic on the pad that does not belong to the pad realm, i.e. one stolen and held there. Pure.</summary>
+        public static T StolenRelic<T>(System.Collections.Generic.IEnumerable<T> mounted, Func<T, eRealm> originalRealm, eRealm padRealm) where T : class =>
+            (mounted ?? []).FirstOrDefault(relic => relic != null && originalRealm(relic) != padRealm);
 
         /// <summary>The dashboard's state of a relic keep while a raid on it runs ("Relic raid - Regroup"); null otherwise.</summary>
         public static string StateOfKeep(AbstractGameKeep keep)
