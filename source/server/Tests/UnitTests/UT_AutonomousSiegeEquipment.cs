@@ -32,7 +32,7 @@ namespace DOL.UnitTests
             public override ICharacterClass CharacterClass => new DOL.GS.PlayerClass.ClassArmsman();
         }
 
-        [TestCase(6)]
+        [TestCase(4)] // two rams and two trebuchets
         public void AttackersShareDestinationCapacityAndRetainTheirReservedEquipment(int capacity)
         {
             var bots = new Bot[capacity + 1];
