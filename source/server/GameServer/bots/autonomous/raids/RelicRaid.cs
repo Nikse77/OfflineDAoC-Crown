@@ -570,9 +570,9 @@ namespace DOL.GS
         {
             if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
                 return false;
-            RealmEventNotices.Queue(state.TargetId, state.Realm, success
-                ? $"{state.Relic.Name} is mounted in our shrine! The relic raid is won."
-                : $"The relic raid has failed. {state.Relic.Name} is lost to us.");
+            if (!success)
+                RealmEventNotices.Queue(state.TargetId, state.Realm,
+                    $"The relic raid has failed. {state.Relic.Name} is lost to us.");
             Log($"RELIC_RAID_ENDED raid={state.RaidId} success={success} reason=\"{reason}\"");
             return true;
         }

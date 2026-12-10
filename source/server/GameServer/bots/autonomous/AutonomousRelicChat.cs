@@ -201,7 +201,7 @@ public static class AutonomousRelicChat
                 GameBot king = RealmCrownTracker.Current?.King(realm);
                 var tokens = Tokens(realm, loserRealm, loserKeep, capturerRealm, capturer, relic, destinationKeep);
                 var lines = new List<Line>();
-                lines.AddRange(ChooseNormal(realm, normalKey, king, tokens));
+                lines.AddRange(ChooseNormal(realm, normalKey, tokens));
                 if (ChooseKing(kingKey, king, tokens) is { } kingLine)
                     lines.Add(kingLine);
                 if (lines.Count > 0)
@@ -225,7 +225,7 @@ public static class AutonomousRelicChat
         }
     }
 
-    private static IEnumerable<Line> ChooseNormal(eRealm realm, string poolKey, GameBot king,
+    private static IEnumerable<Line> ChooseNormal(eRealm realm, string poolKey,
         IReadOnlyDictionary<string, string> tokens)
     {
         if (!_pools.TryGetValue(poolKey, out string[] pool) || pool.Length == 0 ||
@@ -234,7 +234,7 @@ public static class AutonomousRelicChat
 
         GameBot[] bots = AutonomousBotRegistry.Snapshot()
             .Where(bot => bot != null && bot.Realm == realm && bot.IsAutonomousWorldBot &&
-                          !bot.IsTemporaryGroupHelper && !ReferenceEquals(bot, king) &&
+                          !bot.IsTemporaryGroupHelper && !RealmCrownTracker.IsKing(bot) &&
                           bot.IsAlive && bot.ObjectState == GameObject.eObjectState.Active)
             .ToArray();
         if (bots.Length == 0) return Array.Empty<Line>();
