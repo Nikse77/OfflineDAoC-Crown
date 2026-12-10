@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -164,6 +165,50 @@ namespace DOL.UnitTests
             brain.OnGroupMemberAttacked(victim, Attack(victim, eAttackResult.Any));
 
             AssertUnchanged(helper, brain);
+        }
+
+        [Test]
+        public void CompanionCollectorSkipsAControlledEnemyWhenAFreeOneExists()
+        {
+            RestingBot bot = Bot();
+            bot.attackComponent = new AttackComponent(bot);
+            BotBrain brain = Brain(bot);
+            Attacker free = Enemy();
+            Attacker controlled = Enemy();
+            controlled.IsMezzed = true;
+
+            var aggro = (ConcurrentDictionary<GameLiving, BotBrain.AggroAmount>)typeof(BotBrain)
+                .GetProperty("AggroList", PrivateInstance).GetValue(brain);
+            aggro[free] = new BotBrain.AggroAmount(100);
+            aggro[controlled] = new BotBrain.AggroAmount(200);
+
+            var candidates = new List<GameLiving>();
+            var collect = typeof(BotBrain).GetMethod("CollectAggroCandidates", PrivateInstance);
+            var highest = (GameLiving)collect.Invoke(brain, new object[] { candidates });
+
+            Assert.That(candidates, Is.EquivalentTo(new[] { free }));
+            Assert.That(highest, Is.SameAs(free));
+        }
+
+        [Test]
+        public void NormalCleanupStillPrefersTheCurrentTargetOnTie()
+        {
+            RestingBot bot = Bot();
+            bot.attackComponent = new AttackComponent(bot);
+            BotBrain brain = Brain(bot);
+            Attacker first = Enemy();
+            Attacker second = Enemy();
+
+            var aggro = (ConcurrentDictionary<GameLiving, BotBrain.AggroAmount>)typeof(BotBrain)
+                .GetProperty("AggroList", PrivateInstance).GetValue(brain);
+            aggro[first] = new BotBrain.AggroAmount(100);
+            aggro[second] = new BotBrain.AggroAmount(100);
+            bot.TargetObject = second;
+
+            var cleanup = typeof(BotBrain).GetMethod("CleanUpAggroListAndGetHighestModifiedThreat", PrivateInstance);
+            var highest = (GameLiving)cleanup.Invoke(brain, null);
+
+            Assert.That(highest, Is.SameAs(second));
         }
 
         private (RestingBot Helper, BotBrain Brain, RestingBot Victim) GroupedBots()

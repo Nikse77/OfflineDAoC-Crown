@@ -324,8 +324,15 @@ namespace DOL.AI.Brain
             return living.effectListComponent.ContainsEffectForEffectType(eEffect.Shade);
         }
 
-        protected virtual GameLiving CleanUpAggroListAndGetHighestModifiedThreat()
+        protected virtual GameLiving CleanUpAggroListAndGetHighestModifiedThreat() =>
+            CollectAggroCandidates(null);
+
+        /// <summary>Owner 2026-12-10: one cleanup shared by the normal aggro pick and the companion
+        /// kill-order. <paramref name="candidates"/> is null on the normal path and a reusable list for a
+        /// companion; it receives the targets that passed every filter.</summary>
+        private GameLiving CollectAggroCandidates(List<GameLiving> candidates)
         {
+            candidates?.Clear();
             OrderedAggroList.Clear();
 
             int attackRange = Body.attackComponent.AttackRange;
@@ -366,6 +373,7 @@ namespace DOL.AI.Brain
 
                 if (Body.TargetObject == living)
                     currentTarget = pair;
+                candidates?.Add(living);
 
                 AggroAmount aggroAmount = pair.Value;
                 double distance = Body.GetDistanceTo(living);
@@ -416,19 +424,19 @@ namespace DOL.AI.Brain
                     BotBody?.IsPlayerLedGroup == true, BotBody?.CurrentZone?.IsRvR == true))
                 return CalculateNextAttackTarget();
 
-            GameLiving[] candidates = AggroList.Keys
-                .Where(candidate => candidate != null && candidate != Body &&
-                    RvrTargetPriority.IsEnemyRealmTarget(BotBody.Realm, candidate.Realm) &&
-                    CanDefendAgainst(candidate))
-                .OrderBy(candidate => Body.GetDistanceTo(candidate))
-                .ToArray();
-            if (candidates.Length == 0)
-                return CalculateNextAttackTarget();
+            GameLiving highest = CollectAggroCandidates(_companionCandidates);
+            for (int i = _companionCandidates.Count - 1; i >= 0; i--)
+                if (!RvrTargetPriority.IsEnemyRealmTarget(BotBody.Realm, _companionCandidates[i].Realm))
+                    _companionCandidates.RemoveAt(i);
+            if (_companionCandidates.Count == 0)
+                return highest;
 
             int warbandSize = Body.Group?.GetMembersInTheGroup().OfType<GameBot>().Count() ?? 1;
-            int window = Math.Min(candidates.Length, Math.Max(2, warbandSize));
-            return RvrTargetPriority.PickTarget(BotBody, candidates.Take(window).ToArray()) ??
-                   CalculateNextAttackTarget();
+            int window = Math.Min(_companionCandidates.Count, Math.Max(2, warbandSize));
+            _companionCandidates.Sort((left, right) => Body.GetDistanceTo(left).CompareTo(Body.GetDistanceTo(right)));
+            if (_companionCandidates.Count > window)
+                _companionCandidates.RemoveRange(window, _companionCandidates.Count - window);
+            return RvrTargetPriority.PickTarget(BotBody, _companionCandidates) ?? highest;
         }
 
         public virtual bool CanAggroTarget(GameLiving target)
@@ -652,6 +660,7 @@ namespace DOL.AI.Brain
         private bool _reactionFightStarted, _reactionHurtSeen;
         private long _engageReadyAt, _healReadyAt, _retargetReadyAt;
         private GameLiving _forcedTarget;
+        private readonly List<GameLiving> _companionCandidates = new();
 
         /// <summary>
         /// Owner 2026-11-16: the bot takes <paramref name="target"/> and keeps it, over its aggro list, its stickiness and whoever
