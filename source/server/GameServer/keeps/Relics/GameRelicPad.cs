@@ -131,6 +131,33 @@ namespace DOL.GS
             }
         }
 
+        /// <summary>
+        /// The client sound the keep capture uses for a realm; the relic announcement uses the same
+        /// cue. Zero means no sound (unknown realm).
+        /// </summary>
+        public static ushort RelicAnnouncementSound(eRealm realm) => realm switch
+        {
+            eRealm.Albion => 220,
+            eRealm.Midgard => 218,
+            eRealm.Hibernia => 219,
+            _ => 0,
+        };
+
+        /// <summary>
+        /// Sends the large centre-screen line and the realm cue. Capture, theft and return all use it;
+        /// the message itself is translated by the caller.
+        /// </summary>
+        private static void AnnounceRelic(GamePlayer player, string message, eRealm soundRealm)
+        {
+            if (player == null || string.IsNullOrWhiteSpace(message))
+                return;
+
+            player.Out.SendMessage(message, eChatType.CT_ScreenCenter, eChatLoc.CL_SystemWindow);
+            ushort sound = RelicAnnouncementSound(soundRealm);
+            if (sound != 0)
+                player.Out.SendSoundEffect(sound, 0, 0, 0, 0, 0);
+        }
+
         public bool MountRelic(GameRelic relic, bool returning)
         {
             lock (_mountLock) return MountRelicCore(relic, returning);
@@ -160,7 +187,9 @@ namespace DOL.GS
 
                 foreach (GamePlayer otherPlayer in GameWideAnnouncements.Enabled(AnnouncementKind.RvrBattleground) ? ClientService.Instance.GetPlayers() : [])
                 {
-                    otherPlayer.Out.SendMessage(LanguageMgr.GetTranslation(otherPlayer.Client.Account.Language, "GameRelicPad.MountRelic.Captured", GlobalConstants.RealmToName(relic.CurrentCarrier.Realm), relic.Name), eChatType.CT_ScreenCenterSmaller, eChatLoc.CL_SystemWindow);
+                    AnnounceRelic(otherPlayer,
+                        LanguageMgr.GetTranslation(otherPlayer.Client.Account.Language, "GameRelicPad.MountRelic.Captured", GlobalConstants.RealmToName(relic.CurrentCarrier.Realm), relic.Name),
+                        relic.CurrentCarrier.Realm);
                     otherPlayer.Out.SendMessage($"{message}\n{message}\n{message}", eChatType.CT_Important, eChatLoc.CL_SystemWindow);
                 }
 
@@ -183,7 +212,10 @@ namespace DOL.GS
                 string message = $"The {relic.Name} has been returned to {Name}.";
 
                 foreach (GamePlayer otherPlayer in GameWideAnnouncements.Enabled(AnnouncementKind.RvrBattleground) ? ClientService.Instance.GetPlayers() : [])
+                {
+                    AnnounceRelic(otherPlayer, message, Realm);
                     otherPlayer.Out.SendMessage($"{message}\n{message}\n{message}", eChatType.CT_Important, eChatLoc.CL_SystemWindow);
+                }
             }
 
             relic.Realm = Realm;
@@ -212,7 +244,10 @@ namespace DOL.GS
                 string message = LanguageMgr.GetTranslation(ServerProperties.Properties.SERV_LANGUAGE, "GameRelicPad.RemoveRelic.Removed", relic.CurrentCarrier.Name, GlobalConstants.RealmToName((eRealm)relic.CurrentCarrier.Realm), relic.Name, Name);
 
                 foreach (GamePlayer otherPlayer in GameWideAnnouncements.Enabled(AnnouncementKind.RvrBattleground) ? ClientService.Instance.GetPlayers() : [])
+                {
+                    AnnounceRelic(otherPlayer, message, relic.CurrentCarrier.Realm);
                     otherPlayer.Out.SendMessage($"{message}\n{message}\n{message}", eChatType.CT_Important, eChatLoc.CL_SystemWindow);
+                }
 
                 NewsMgr.CreateNews(message, relic.CurrentCarrier.Realm, eNewsType.RvRGlobal, false);
 
