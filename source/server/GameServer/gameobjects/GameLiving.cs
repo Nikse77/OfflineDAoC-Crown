@@ -1430,6 +1430,10 @@ namespace DOL.GS
 		{
 			base.TakeDamage(source, damageType, damageAmount, criticalAmount);
 
+			// Owner 2026-12-11: hidden combat text for the player. The original source is read here, before pets are
+			// credited to their owner below (a pet's damage must not produce a D line).
+			CombatTextLines.OnDamage(this, source, damageAmount, criticalAmount);
+
 			double damageDealt = damageAmount + criticalAmount;
 
 			// Pets attribute damage to their owner. Independent playerbots also
@@ -2015,6 +2019,9 @@ namespace DOL.GS
 
 				Health += changeAmount;
 				int healthChanged = Health - oldHealth;
+
+				// Owner 2026-12-11: hidden heal lines for the player (health really gained; regeneration is not a heal).
+				CombatTextLines.OnHealthChanged(this, changeSource, healthChangeType, healthChanged);
 
 				//Notify our enemies that we were healed by other means than
 				//natural regeneration, this allows for aggro on healers!
