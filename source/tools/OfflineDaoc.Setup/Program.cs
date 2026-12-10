@@ -8,6 +8,7 @@ using DOL.Database;
 using DOL.Database.Attributes;
 using DOL.Database.Connection;
 using DOL.GS;
+using OfflineDaoc.BotChat;
 
 internal static class Program
 {
@@ -28,6 +29,10 @@ internal static class Program
                 EnsureColumn(migrationConnection, "offline_world_bots", "ObjectivePveMode", "TEXT NOT NULL DEFAULT ''");
                 EnsureColumn(migrationConnection, "offline_world_bots", "ObjectivePveKillTarget", "INTEGER NOT NULL DEFAULT 0");
                 EnsureColumn(migrationConnection, "offline_world_bots", "ObjectivePveKills", "INTEGER NOT NULL DEFAULT 0");
+                EnsureColumn(migrationConnection, "offline_world_bots", "chat_style", "TEXT NOT NULL DEFAULT ''");
+                int migratedChatStyles = BackfillChatStyles(migrationConnection);
+                if (migratedChatStyles > 0)
+                    Console.WriteLine($"Assigned a weighted chat style to {migratedChatStyles:N0} existing bots.");
                 ApplyClassic165SpawnProfile(migrationConnection);
                 RestoreClassic165ShroudedIslesAndDarknessFallsSpawns(migrationConnection);
                 RestoreConservativeClassic165FrontierAndAlbionSpawns(migrationConnection);
@@ -192,6 +197,7 @@ internal static class Program
                 ObjectivePveMode TEXT NOT NULL DEFAULT '',
                 ObjectivePveKillTarget INTEGER NOT NULL DEFAULT 0,
                 ObjectivePveKills INTEGER NOT NULL DEFAULT 0,
+                chat_style TEXT NOT NULL DEFAULT '',
                 X INTEGER,
                 Y INTEGER,
                 Z INTEGER
@@ -321,6 +327,10 @@ internal static class Program
         EnsureColumn(connection, "offline_world_bots", "ObjectivePveMode", "TEXT NOT NULL DEFAULT ''");
         EnsureColumn(connection, "offline_world_bots", "ObjectivePveKillTarget", "INTEGER NOT NULL DEFAULT 0");
         EnsureColumn(connection, "offline_world_bots", "ObjectivePveKills", "INTEGER NOT NULL DEFAULT 0");
+        EnsureColumn(connection, "offline_world_bots", "chat_style", "TEXT NOT NULL DEFAULT ''");
+        int backfilledChatStyles = BackfillChatStyles(connection);
+        if (backfilledChatStyles > 0)
+            Console.WriteLine($"Assigned a weighted chat style to {backfilledChatStyles:N0} existing bots.");
         EnsureColumn(connection, "offline_runtime_status", "ServerMemoryMb", "REAL NOT NULL DEFAULT 0");
         EnsureColumn(connection, "offline_runtime_status", "TickP95Ms", "REAL NOT NULL DEFAULT 0");
         EnsureColumn(connection, "offline_runtime_status", "AiWorkQueue", "INTEGER NOT NULL DEFAULT 0");
@@ -762,6 +772,37 @@ internal static class Program
             reader.GetInt32(6) != 6 || reader.GetInt32(7) != 0)
             throw new InvalidOperationException("Classic 1.65 spawn or Realm Exchange verification failed.");
         Console.WriteLine($"Verified: 1.65 spawn profile, {ExpectedTotalRestoredSpawnCount:N0} source-checked restored monsters, 3 wealthy exchange brokers, and 6 capital-themed exchange guards.");
+    }
+
+    /// <summary>
+    /// Gives every bot without a chat style the same weighted, name-stable style the dashboard uses
+    /// when it creates a bot. Existing non-empty styles are never overwritten.
+    /// </summary>
+    private static int BackfillChatStyles(SQLiteConnection connection)
+    {
+        var pending = new List<(long BotId, string Name)>();
+        using (var select = connection.CreateCommand())
+        {
+            select.CommandText = "SELECT BotId, Name FROM offline_world_bots WHERE chat_style IS NULL OR trim(chat_style) = ''";
+            using var reader = select.ExecuteReader();
+            while (reader.Read())
+                pending.Add((reader.GetInt64(0), reader.GetString(1)));
+        }
+        if (pending.Count == 0)
+            return 0;
+
+        using var transaction = connection.BeginTransaction();
+        foreach ((long botId, string name) in pending)
+        {
+            using var update = connection.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE offline_world_bots SET chat_style=@style WHERE BotId=@id AND (chat_style IS NULL OR trim(chat_style) = '')";
+            update.Parameters.AddWithValue("@style", BotChatStyle.FromName(name));
+            update.Parameters.AddWithValue("@id", botId);
+            update.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return pending.Count;
     }
 
     private static void EnsureColumn(SQLiteConnection connection, string table, string column, string definition)

@@ -32,7 +32,8 @@ internal static class WebMapper
         bot.ZoneName, bot.Activity, bot.State, bot.CanDelete,
         bot.GroupId.Length == 0 ? null : new GroupRefDto(bot.GroupId, bot.GroupPhase, bot.GroupGoal, bot.GroupStatus, bot.GroupLeaderName,
             bot.GroupRendezvousName, bot.GroupPullerName, bot.GroupRole),
-        new ObjectiveRefDto(bot.ObjectiveKind, bot.ObjectiveAssignmentId, bot.ObjectiveAssignedUtc, bot.ObjectivePhase), Task(bot));
+        new ObjectiveRefDto(bot.ObjectiveKind, bot.ObjectiveAssignmentId, bot.ObjectiveAssignedUtc, bot.ObjectivePhase), Task(bot),
+        bot.ChatStyle);
 
     /// <summary>A party is an RvR one when its members are on an RvR task.</summary>
     public static string GroupKind(GroupRow group) =>

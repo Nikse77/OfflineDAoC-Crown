@@ -29,7 +29,8 @@ internal sealed record TaskDto(string? ObjectiveExpiresUtc, string? GroupTaskExp
 internal sealed record ObjectiveRefDto(string Kind, string AssignmentId, string AssignedUtc, string Phase);
 
 internal sealed record BotDto(long? Id, string Name, string Realm, string RaceName, string Gender, string ClassName, int Level,
-    string ZoneName, string Activity, string State, bool CanDelete, GroupRefDto? Group, ObjectiveRefDto Objective, TaskDto Task);
+    string ZoneName, string Activity, string State, bool CanDelete, GroupRefDto? Group, ObjectiveRefDto Objective, TaskDto Task,
+    string ChatStyle);
 
 internal sealed record BotPageDto(DateTime UpdatedUtc, int Total, int Page, int PageSize, IReadOnlyList<BotDto> Bots,
     PopulationSummaryDto? Summary = null);

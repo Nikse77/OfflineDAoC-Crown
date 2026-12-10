@@ -2,6 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using OfflineDaoc.BotChat;
 using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
@@ -34,6 +35,9 @@ public partial class MainWindow
         ParkedOnlyCheck.Click += (_, _) => ApplyFilter();
         PopulationBreakdownGrid.SelectionChanged += (_, _) => OnPopulationBandSelected();
         DeleteBotButton.Click += async (_, _) => await DeleteSelectedBotAsync();
+        ChatStyleBox.ItemsSource = BotChatStyle.All;
+        ChatStyleBox.SelectedItem = BotChatStyle.Veteran;
+        SetChatStyleButton.Click += async (_, _) => await SetChatStyleSelectedAsync();
         BotGrid.SelectionChanged += (_, _) => UpdateDeleteButtons();
 
         BotBatchClass.ItemsSource = new[] { new BotClassChoice(null, null, "Any class") }
@@ -219,6 +223,33 @@ public partial class MainWindow
         {
             _generatingBot = false;
             SetRealmGenerationEnabled(true);
+        }
+    }
+
+    private async Task SetChatStyleSelectedAsync()
+    {
+        string style = ChatStyleBox.SelectedItem as string ?? BotChatStyle.Veteran;
+        long[] ids = BotGrid.SelectedItems.OfType<BotRow>()
+            .Where(bot => bot.BotId.HasValue)
+            .Select(bot => bot.BotId!.Value)
+            .Distinct()
+            .ToArray();
+        if (ids.Length == 0)
+        {
+            SetFooter("Select at least one roster bot (Ctrl-click for several) before setting its chat style.");
+            return;
+        }
+
+        try
+        {
+            int changed = await Task.Run(() => _roster.SetChatStyles(ids, style, _server.IsRunningOrPresent()));
+            await RefreshDashboardAsync();
+            SetFooter($"Chat style '{style}' set for {changed} bot(s)." +
+                (_server.IsRunningOrPresent() ? " The running server will apply it to live bots too." : string.Empty));
+        }
+        catch (Exception exception)
+        {
+            MessageBox.Show(this, exception.Message, "Unable to set chat style", MessageBoxButton.OK, MessageBoxImage.Error);
         }
     }
 

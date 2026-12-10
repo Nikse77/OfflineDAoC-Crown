@@ -13,7 +13,8 @@ internal sealed class BotRow : INotifyPropertyChanged
     public BotRow(long? botId, string name, string realm, string raceName, string gender, string className, int level,
         string zoneName, string activity, bool isOnline, bool canDelete, bool deletionQueued,
         string groupId, string groupPhase, string groupGoal, string groupStatus,
-        string objectiveKind, string objectiveAssignmentId, string objectiveAssignedUtc, string objectivePhase)
+        string objectiveKind, string objectiveAssignmentId, string objectiveAssignedUtc, string objectivePhase,
+        string chatStyle)
     {
         BotId = botId;
         Name = name;
@@ -35,6 +36,7 @@ internal sealed class BotRow : INotifyPropertyChanged
         ObjectiveAssignmentId = objectiveAssignmentId;
         ObjectiveAssignedUtc = objectiveAssignedUtc;
         ObjectivePhase = objectivePhase;
+        ChatStyle = chatStyle;
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -59,6 +61,7 @@ internal sealed class BotRow : INotifyPropertyChanged
     public string ObjectiveAssignmentId { get; }
     public string ObjectiveAssignedUtc { get; }
     public string ObjectivePhase { get; }
+    public string ChatStyle { get; }
 
     public string ObjectiveExpiresUtc { get; init; } = string.Empty;
     public bool HasGroupTaskClock { get; init; }

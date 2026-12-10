@@ -12,6 +12,7 @@ using DOL.GS.Commands;
 using DOL.GS.GameEvents;
 using DOL.GS.PacketHandler;
 using DOL.Logging;
+using OfflineDaoc.BotChat;
 
 namespace DOL.GS;
 
@@ -409,10 +410,34 @@ public static class AutonomousPopulationController
             .SelectObjects(DB.Column("IsRetired").IsEqualTo(false))
             .OrderBy(record => record.BotId)
             .ToArray();
+        BackfillChatStyles(_cachedRoster);
         _cachedDesiredParked = AutonomousBotParking.DesiredParked();
         // A gamebot taken off the roster (launcher removal, retirement, test-roster rollback) leaves its guild.
         long[] rosterIds = _cachedRoster.Select(record => record.BotId).ToArray();
         NpcService.Instance.Post<long[]>(ids => AutonomousBotGuilds.Reconcile(ids), rosterIds);
+    }
+
+    /// <summary>
+    /// Bots created by an older launcher, or by a database upgraded without Setup, have an empty
+    /// chat_style. Give them the same weighted, name-stable style the dashboard uses on creation.
+    /// A non-empty style is never overwritten.
+    /// </summary>
+    private static void BackfillChatStyles(OfflineWorldBotRecord[] roster)
+    {
+        OfflineWorldBotRecord[] missing = roster
+            .Where(record => string.IsNullOrWhiteSpace(record.chat_style))
+            .ToArray();
+        if (missing.Length == 0)
+            return;
+
+        foreach (OfflineWorldBotRecord record in missing)
+        {
+            record.chat_style = BotChatStyle.FromName(record.Name);
+            record.Dirty = true;
+        }
+        lock (AutonomousBotStatusPersistence.DatabaseWriteLock)
+            GameServer.Database.SaveObject(missing.Cast<DataObject>());
+        Log.Info($"BOT_CHAT_STYLE backfilled={missing.Length}");
     }
 
     private static volatile bool _populationSatisfied;
@@ -503,6 +528,19 @@ public static class AutonomousPopulationController
             else if (string.Equals(command.CommandType, ResumeCommandType, StringComparison.OrdinalIgnoreCase))
             {
                 AutonomousBotParking.Resume(command.BotId);
+            }
+            else if (command.CommandType.StartsWith(BotChatStyle.CommandPrefix, StringComparison.OrdinalIgnoreCase))
+            {
+                string style = BotChatStyle.Normalize(command.CommandType[BotChatStyle.CommandPrefix.Length..]);
+                OfflineWorldBotRecord record = AutonomousBotRegistry.TryGet(command.BotId, out GameBot live) && live?.PersistentRecord != null
+                    ? live.PersistentRecord
+                    : DOLDB<OfflineWorldBotRecord>.SelectObject(DB.Column("BotId").IsEqualTo(command.BotId));
+                if (record != null)
+                {
+                    record.chat_style = style;
+                    record.Dirty = true;
+                    GameServer.Database.SaveObject(record);
+                }
             }
             else
             {

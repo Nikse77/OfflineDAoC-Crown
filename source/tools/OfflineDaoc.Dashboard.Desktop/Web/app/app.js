@@ -274,6 +274,7 @@ async function renderPopulation() {
     { label: 'ZONE', key: 'zone', get: b => b.zoneName },
     { label: 'TASK LEFT', key: 'task', get: b => clockCell(() => taskText(b)) },
     { label: 'ACTIVITY', key: 'activity', get: b => activityCell(b.activity), cls: () => 'activity' },
+    { label: 'CHAT', key: 'chatStyle', get: b => b.chatStyle || 'veteran' },
     { label: 'STATE', key: 'state', get: b => b.state, cls: b => b.state === 'Online' ? 'ok' : 'muted' },
   ];
   const summary = populationSummary(data.summary?.rows || [], f, redraw);

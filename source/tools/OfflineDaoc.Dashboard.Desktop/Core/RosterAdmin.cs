@@ -1,5 +1,6 @@
 using System.Data.SQLite;
 using System.IO;
+using OfflineDaoc.BotChat;
 using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
@@ -139,6 +140,51 @@ internal sealed class RosterAdmin
         return identities;
     }
 
+    /// <summary>Changes the chat style for one or more bots, including parked ones.</summary>
+    public int SetChatStyles(IReadOnlyCollection<long> botIds, string style, bool notifyServer)
+    {
+        if (!BotChatStyle.IsValid(style))
+            throw new ArgumentOutOfRangeException(nameof(style), "Unknown bot chat style.");
+        string normalized = BotChatStyle.Normalize(style);
+        long[] ids = (botIds ?? Array.Empty<long>()).Distinct().Where(id => id > 0).ToArray();
+        if (ids.Length == 0) return 0;
+
+        using var connection = Sql.OpenWritable(_install.Database);
+        using (var busy = connection.CreateCommand())
+        {
+            busy.CommandText = "PRAGMA busy_timeout=10000;";
+            busy.ExecuteNonQuery();
+        }
+        bool canQueue = notifyServer && Sql.TableExists(connection, "offline_bot_commands");
+        using var transaction = connection.BeginTransaction();
+        string now = DateTime.UtcNow.ToString("O");
+        int changed = 0;
+        foreach (long id in ids)
+        {
+            using var update = connection.CreateCommand();
+            update.Transaction = transaction;
+            update.CommandText = "UPDATE offline_world_bots SET chat_style=@style WHERE BotId=@id";
+            update.Parameters.AddWithValue("@style", normalized);
+            update.Parameters.AddWithValue("@id", id);
+            if (update.ExecuteNonQuery() == 0) continue;
+            changed++;
+
+            if (!canQueue) continue;
+            using var queue = connection.CreateCommand();
+            queue.Transaction = transaction;
+            queue.CommandText = """
+                INSERT INTO offline_bot_commands (BotId, CommandType, RequestedUtc, State)
+                VALUES (@id, @command, @now, 'Pending')
+                """;
+            queue.Parameters.AddWithValue("@id", id);
+            queue.Parameters.AddWithValue("@command", BotChatStyle.CommandPrefix + normalized);
+            queue.Parameters.AddWithValue("@now", now);
+            queue.ExecuteNonQuery();
+        }
+        transaction.Commit();
+        return changed;
+    }
+
     private static void InsertIdentity(SQLiteConnection connection, SQLiteTransaction transaction,
         BotCharacterGenerator.Identity identity, int level, ICollection<BotCharacterGenerator.Identity> identities)
     {
@@ -153,12 +199,12 @@ internal sealed class RosterAdmin
                 (Name, Realm, ClassId, ClassName, RaceId, RaceName, Gender, Level, Experience, RealmPoints,
                  ZoneName, Activity, IsOnline, IsAlive, LastUpdateUtc, MoneyCopper, InventoryRevision,
                  ZoneId, X, Y, Z, RegionId, Health, Mana, Endurance, BindRegionId, BindX, BindY, BindZ,
-                 CurrentGoal, ObjectiveProgress, LastMeaningfulProgressUtc, IsRetired)
+                 CurrentGoal, ObjectiveProgress, LastMeaningfulProgressUtc, IsRetired, chat_style)
             VALUES
                 (@name, @realm, @classId, @className, @raceId, @raceName, @gender, @level, @xp, 0,
                  @zoneName, 'Queued at randomized starting location', 0, 1, @now, @money, 0,
                  @zoneId, @x, @y, @z, @region, 1, 0, 0, @region, @x, @y, @z,
-                 'Awaiting staggered login queue', @placement, @now, 0)
+                 'Awaiting staggered login queue', @placement, @now, 0, @chatStyle)
             """;
         insert.Parameters.AddWithValue("@name", identity.Name);
         insert.Parameters.AddWithValue("@level", level);
@@ -181,6 +227,7 @@ internal sealed class RosterAdmin
             : "Classic starting area");
         insert.Parameters.AddWithValue("@placement",
             $"Launcher assigned a realm/race/class-valid random start in region {start.RegionId} before server startup");
+        insert.Parameters.AddWithValue("@chatStyle", BotChatStyle.FromName(identity.Name));
         insert.ExecuteNonQuery();
         if (level == 50)
         {

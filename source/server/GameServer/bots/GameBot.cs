@@ -17,6 +17,7 @@ using DOL.GS.PropertyCalc;
 using DOL.GS.Realm;
 using DOL.GS.RealmAbilities;
 using DOL.GS.Styles;
+using OfflineDaoc.BotChat;
 using static DOL.GS.GamePlayer;
 
 namespace DOL.GS
@@ -55,6 +56,8 @@ namespace DOL.GS
         internal int EquipmentLevelFloor { get; private set; }
         internal int EquipmentLevelCap { get; private set; }
         public OfflineWorldBotRecord PersistentRecord { get; private set; }
+        /// <summary>The chat personality loaded with the persistent record; veteran when absent or invalid.</summary>
+        public string ChatStyle => PersistentRecord?.ChatStyle ?? BotChatStyle.Veteran;
         internal AutonomousGoalAttempt GoalDiagnosticAttempt;
         private byte _lastAutonomousTrainedLevel = 1;
         private long _nextLevel50EquipmentCheckTick;

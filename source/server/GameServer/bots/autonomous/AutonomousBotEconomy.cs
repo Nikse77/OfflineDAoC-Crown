@@ -4,10 +4,12 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Serialization;
 using System.Threading;
 using DOL.Database;
 using DOL.Database.Attributes;
 using DOL.Logging;
+using OfflineDaoc.BotChat;
 
 namespace DOL.GS;
 
@@ -1140,4 +1142,12 @@ public sealed class OfflineWorldBotRecord : DataObject
     [DataElement(AllowDbNull = false)] public string ObjectivePveMode { get; set; } = string.Empty;
     [DataElement(AllowDbNull = false)] public int ObjectivePveKillTarget { get; set; }
     [DataElement(AllowDbNull = false)] public int ObjectivePveKills { get; set; }
+    /// <summary>Chat personality for the local LLM. The database column is chat_style.</summary>
+    [DataElement(AllowDbNull = false)] public string chat_style { get; set; } = BotChatStyle.Veteran;
+    [JsonIgnore]
+    public string ChatStyle
+    {
+        get => BotChatStyle.Normalize(chat_style);
+        set => chat_style = BotChatStyle.Normalize(value);
+    }
 }

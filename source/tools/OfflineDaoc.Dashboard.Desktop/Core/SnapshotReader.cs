@@ -3,6 +3,7 @@ using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using DOL.GS;
+using OfflineDaoc.BotChat;
 using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
@@ -68,7 +69,9 @@ internal sealed class SnapshotReader
                 : "'' AS ObjectiveKind, '' AS ObjectiveAssignmentId, '' AS ObjectiveAssignedUtc, '' AS ObjectivePhase";
             objectiveColumns += Sql.ColumnExists(connection, "offline_world_bots", "ObjectiveExpiresUtc")
                 ? ", COALESCE(ObjectiveExpiresUtc, '')" : ", '' AS ObjectiveExpiresUtc";
-            command.CommandText = $"SELECT BotId, Name, Realm, RaceName, Gender, ClassName, Level, COALESCE(ZoneName, '—'), Activity, CurrentGoal, TargetName, TravelDestination, ObjectiveProgress, IsOnline, IsRetired, COALESCE(ItineraryJson, ''), {objectiveColumns} FROM offline_world_bots ORDER BY Realm, Level DESC, Name";
+            string chatStyle = Sql.ColumnExists(connection, "offline_world_bots", "chat_style")
+                ? "COALESCE(chat_style, '')" : "''";
+            command.CommandText = $"SELECT BotId, Name, Realm, RaceName, Gender, ClassName, Level, COALESCE(ZoneName, '—'), Activity, CurrentGoal, TargetName, TravelDestination, ObjectiveProgress, IsOnline, IsRetired, COALESCE(ItineraryJson, ''), {objectiveColumns}, {chatStyle} FROM offline_world_bots ORDER BY Realm, Level DESC, Name";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -99,7 +102,7 @@ internal sealed class SnapshotReader
                 bots.Add(new BotRow(botId, reader.GetString(1), Text.RealmName(reader.GetInt32(2)), reader.GetString(3),
                     Text.GenderName(reader.GetInt32(4)), reader.GetString(5), level, zoneName, activity, isOnline, true, deletionQueued,
                     group?.GroupId ?? string.Empty, group?.Phase ?? string.Empty, group?.SharedGoal ?? string.Empty, group?.Status ?? string.Empty,
-                    objectiveKind, assignmentId, assignedUtc, objectivePhase)
+                    objectiveKind, assignmentId, assignedUtc, objectivePhase, BotChatStyle.Normalize(reader.GetString(21)))
                 {
                     ObjectiveExpiresUtc = objectiveExpiresUtc,
                     HasGroupTaskClock = group?.HasTaskClock == true,
@@ -141,7 +144,7 @@ internal sealed class SnapshotReader
                 var classInfo = Text.ClassInfo(classId);
                 bots.Add(new BotRow(null, reader.GetString(0), classInfo.Realm, "—", "—", classInfo.Name, reader.GetInt32(2),
                     "With owner", "Companion", running && reader.GetBoolean(3), false, false, string.Empty, string.Empty,
-                    string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty));
+                    string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, BotChatStyle.Veteran));
             }
         }
 

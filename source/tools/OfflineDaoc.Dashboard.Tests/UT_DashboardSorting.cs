@@ -11,7 +11,7 @@ namespace DOL.UnitTests
     {
         private static BotDto Bot(string name, int level = 1, string state = "Online", string? objectiveEnd = null, string? groupEnd = null, bool groupClock = false) =>
             new(1, name, "Albion", "Briton", "Male", "Cleric", level, "Camelot Hills", "Idle", state, false, null,
-                new ObjectiveRefDto("PvE", "x", "", "Leveling"), new TaskDto(objectiveEnd, groupEnd, groupClock, false, 0, null));
+                new ObjectiveRefDto("PvE", "x", "", "Leveling"), new TaskDto(objectiveEnd, groupEnd, groupClock, false, 0, null), "veteran");
 
         private static string[] Names(System.Collections.Generic.IEnumerable<BotDto> bots) => bots.Select(bot => bot.Name).ToArray();
 

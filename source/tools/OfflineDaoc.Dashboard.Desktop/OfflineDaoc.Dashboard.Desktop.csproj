@@ -46,6 +46,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\..\server\GameServer\bots\autonomous\BotGoalSettings.cs" Link="Shared\Server\BotGoalSettings.cs" />
+    <Compile Include="..\..\server\GameServer\bots\autonomous\BotChatStyle.cs" Link="Shared\Server\BotChatStyle.cs" />
     <Compile Include="..\..\server\GameServer\bots\autonomous\RealmEventRecordStore.cs" Link="Shared\Server\RealmEventRecordStore.cs" />
     <Compile Include="..\..\server\GameServer\Managers\GameLoop\BotAiDelayReport.cs" Link="Shared\Server\BotAiDelayReport.cs" />
     <Compile Include="..\..\server\GameServer\serverrules\BountyHuntRules.cs" Link="Shared\Server\BountyHuntRules.cs" />

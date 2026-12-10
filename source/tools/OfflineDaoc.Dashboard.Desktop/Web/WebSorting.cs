@@ -18,6 +18,7 @@ internal static class WebSorting
         ["zone"] = bot => bot.ZoneName,
         ["task"] = TaskEnd,
         ["activity"] = bot => bot.Activity,
+        ["chatStyle"] = bot => bot.ChatStyle,
         ["state"] = bot => bot.State,
         ["formation"] = bot => bot.Group == null ? "Solo roamer" : $"Warband {bot.Group.Id}",
         ["phase"] = bot => bot.Objective.Phase,

@@ -302,6 +302,10 @@
             <TextBox x:Name="SearchBox" Style="{StaticResource SearchBox}" Width="300" Margin="0,0,8,0"
                      ToolTip="Search name, class, zone or activity" />
             <Button x:Name="DeleteBotButton" Content="DELETE CHARACTER…" Style="{StaticResource FlatButton}" Margin="0,0,12,0" IsEnabled="False" />
+            <ComboBox x:Name="ChatStyleBox" Width="115" Margin="0,0,4,0"
+                      ToolTip="Chat personality: veteran, newbie, joker or grumpy" />
+            <Button x:Name="SetChatStyleButton" Content="SET CHAT STYLE" Style="{StaticResource FlatButton}" Margin="0,0,12,0"
+                    ToolTip="Apply the selected chat style to every selected bot (Ctrl-click for more than one)." />
             <CheckBox x:Name="OnlineOnlyCheck" Content="ONLINE ONLY" VerticalAlignment="Center" FontWeight="SemiBold"
                       Foreground="{StaticResource Gold2}"
                       ToolTip="Show only online bots in the current realm and search results. Uncheck to show all bots." />
@@ -309,7 +313,8 @@
                       Foreground="{StaticResource Gold2}" Margin="12,0,0,0"
                       ToolTip="Show only bots marked as parked, including those waiting for a safe town-idle pause." />
           </StackPanel>
-          <DataGrid Grid.Row="3" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True">
+          <DataGrid Grid.Row="3" x:Name="BotGrid" RowStyle="{StaticResource BotRowStyle}" CanUserSortColumns="True"
+                    SelectionMode="Extended">
             <DataGrid.ContextMenu>
               <ContextMenu>
                 <MenuItem x:Name="TeleportItem" Header="Teleport to" ToolTipService.ShowOnDisabled="True" />
@@ -326,6 +331,7 @@
               <DataGridTextColumn Header="ZONE" Binding="{Binding ZoneName}" SortMemberPath="ZoneName" Width="140" />
               <DataGridTextColumn Header="TASK LEFT" Binding="{Binding TaskRemaining}" SortMemberPath="TaskSortKey" Width="115" />
               <DataGridTextColumn Header="ACTIVITY" Binding="{Binding Activity}" SortMemberPath="Activity" Width="*" />
+              <DataGridTextColumn Header="CHAT" Binding="{Binding ChatStyle}" SortMemberPath="ChatStyle" Width="90" />
               <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="85" />
             </DataGrid.Columns>
           </DataGrid>
