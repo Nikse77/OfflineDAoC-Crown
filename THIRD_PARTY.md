@@ -9,6 +9,10 @@ The project's AI-developed additions do not remove upstream attribution.
 - DAoC - Living Server (chris4aker/OfflineDAoC-LivingServer, GPL-3.0):
   source/server/GameServer/bots/autonomous/RvrTargetPriority.cs adapts their
   RvrTargetPriority.cs (kill-order table, realm variants and wound bonus).
+- Midwinter festival (joej/opendaoc-seasonal, GPL-2.0-or-later):
+  source/server/GameServer/scripts/Midwinter/Midwinter.cs is their
+  midwinter/Midwinter.cs; this fork starts the season on 8 December instead of
+  15 December.
 - Navigation builder: see source/development-tools/OpenDAoC-BuildNav/LICENSE and
   the native pathing dependencies' notices.
 - Asset tool: see tools/asset-tool/THIRD PARTY NOTICES.
