@@ -1273,6 +1273,18 @@ public static partial class AutonomousRvrEventLayer
             active.Mustered.Values.Select(entry => (entry.Force, entry.Bot?.Group?.LivingLeader == entry.Bot)));
     }
 
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid review): a raid on a boss never starts a siege battle, so the siege clock would end it 60
+    /// minutes after the march order (Cleanup ends every event past its clock), also while it waits for the landing or fights. Its
+    /// end belongs to the raid (the boss slain, the march too slow, the army fallen, STOP); the clock is only a safety net of
+    /// <see cref="BossRaidLifetimeMilliseconds"/>, finite because the rally order turns the time left into a TimeSpan.
+    /// </summary>
+    public const long BossRaidLifetimeMilliseconds = 24 * 60 * 60_000L;
+
+    /// <summary>How long an event lives after its march order: a boss raid's safety net, a relic keep's long march, else one hour. Pure.</summary>
+    public static long MarchExpiryMilliseconds(bool relicKeep, bool bossTarget) =>
+        bossTarget ? BossRaidLifetimeMilliseconds : relicKeep ? RelicMarchMilliseconds : RealmEventPolicy.RecruitmentMilliseconds;
+
     private static void GiveMarchOrder(ActiveEvent active, long nowTick, string reason)
     {
         if (active.Marching) return;
@@ -1285,8 +1297,7 @@ public static partial class AutonomousRvrEventLayer
         active.MarchedAttackers = MusterAttendance(active, nowTick);
         // A relic keep lies deep in the enemy realm: the Dun Dagda army (run 4) needed well over an hour from its
         // Emain Macha muster through the defenders on the way and failed at the one-hour mark.
-        active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + (active.RelicKeep ? RelicMarchMilliseconds
-            : RealmEventPolicy.RecruitmentMilliseconds));
+        active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + MarchExpiryMilliseconds(active.RelicKeep, active.BossTarget));
         RealmEventNotices.Queue(active.TargetId, active.AttackerRealm, active.BossTarget
             ? $"The army marches on {active.Target.Name}!"
             : $"The army marches on {Place(active.Target.Name)}! Form up at the siege camp.");

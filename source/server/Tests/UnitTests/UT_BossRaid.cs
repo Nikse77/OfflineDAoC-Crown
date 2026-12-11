@@ -1,3 +1,4 @@
+using System;
 using DOL.GS;
 using NUnit.Framework;
 using static DOL.GS.AutonomousRvrEventLayer;
@@ -11,6 +12,17 @@ namespace DOL.UnitTests
     [TestFixture]
     public class UT_BossRaid
     {
+        // Owner 2026-12-11 (dragon raid review): a boss raid is not ended by the siege clock an hour after its march order.
+        [Test]
+        public void ABossRaidOutlivesTheSiegeClockAfterItsMarch() => Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousRvrEventLayer.MarchExpiryMilliseconds(false, true), Is.EqualTo(AutonomousRvrEventLayer.BossRaidLifetimeMilliseconds));
+            Assert.That(AutonomousRvrEventLayer.BossRaidLifetimeMilliseconds, Is.GreaterThanOrEqualTo(12 * 60 * 60_000L));
+            Assert.That(TimeSpan.FromMilliseconds(AutonomousRvrEventLayer.BossRaidLifetimeMilliseconds).TotalHours, Is.EqualTo(24));
+            Assert.That(AutonomousRvrEventLayer.MarchExpiryMilliseconds(true, false), Is.EqualTo(AutonomousRvrEventLayer.RelicMarchMilliseconds));
+            Assert.That(AutonomousRvrEventLayer.MarchExpiryMilliseconds(false, false), Is.EqualTo(RealmEventPolicy.RecruitmentMilliseconds));
+        });
+
         [TestCase(false, true, true, true)]
         [TestCase(false, false, true, false)]
         [TestCase(false, true, false, false)]
