@@ -10,3 +10,4 @@
 - [ ] Evento: drago in frontiera
 - [ ] King Raid: invasione reame nemico
 - [ ] Inchino ai re in capitale
+- [ ] Elmo Yule: visualizzazione condizionata all'8 dicembre - 6 gennaio, come gli alberi di Natale
