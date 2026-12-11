@@ -113,7 +113,7 @@ namespace DOL.UnitTests
             Assert.That(BotChantRotation.DelayAfter(0, 4), Is.EqualTo(1_000));
             Assert.That(BotChantRotation.DelayAfter(2, 4), Is.EqualTo(1_000));
             Assert.That(BotChantRotation.DelayAfter(3, 4), Is.EqualTo(4_000), "after endurance regen, before armor again");
-            Assert.That(BotChantRotation.DelayAfter(2, 3), Is.EqualTo(4_000), "a companion has three chants");
+            Assert.That(BotChantRotation.DelayAfter(2, 3), Is.EqualTo(4_000), "after the last of three steps");
             Assert.That(BotChantRotation.NextStep(3, 4), Is.EqualTo(0));
             Assert.That(BotChantRotation.NextStep(0, 4), Is.EqualTo(1));
             Assert.That(BotChantRotation.NextStep(0, 0), Is.EqualTo(0));
@@ -123,10 +123,9 @@ namespace DOL.UnitTests
         public void ThePaladinChantRotationFollowsTheOwnersOrder()
         {
             // Owner 2026-11-04 (replaces the solo Paladin anchor): in combat armor, damage add, combat heal, endurance regen.
-            Assert.That(BotChantRotation.Order(false), Is.EqualTo(new[]
+            // Owner 2026-12-11: companions use the same order again, armor chant included.
+            Assert.That(BotChantRotation.Order(), Is.EqualTo(new[]
                 { eSpellType.SpecArmorFactorBuff, eSpellType.DamageAdd, eSpellType.CombatHeal, eSpellType.EnduranceRegenBuff }));
-            Assert.That(BotChantRotation.Order(true), Is.EqualTo(new[]
-                { eSpellType.DamageAdd, eSpellType.CombatHeal, eSpellType.EnduranceRegenBuff }), "a companion leaves the armor chant out");
         }
     }
 }

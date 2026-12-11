@@ -2815,8 +2815,8 @@ namespace DOL.AI.Brain
         /// <summary>
         /// Owner 2026-11-04: in combat the Paladin casts armor, damage add, combat heal and endurance regen one after the other
         /// (one second apart, four seconds before it starts again); out of combat it holds the endurance chant and nothing
-        /// else. A companion leaves the armor chant out (its wings and sphere on every member at every cast). A chant still
-        /// on its reuse timer is waited for, one it has no power for is skipped, the one already pulsing is not cast again.
+        /// else. Owner 2026-12-11: companions use the same order again, armor chant included; its visual is evaluated in play.
+        /// A chant still on its reuse timer is waited for, one it has no power for is skipped, the one already pulsing is not cast again.
         /// </summary>
         private void RotatePaladinChants(GameBot bot, List<Spell> chants, Spell active)
         {
@@ -2835,8 +2835,7 @@ namespace DOL.AI.Brain
                 return;
             }
 
-            bool companion = bot.IsTemporaryGroupHelper && !bot.IsAutonomousWorldBot;
-            List<Spell> sequence = BotChantRotation.Order(companion)
+            List<Spell> sequence = BotChantRotation.Order()
                 .Select(type => chants.FirstOrDefault(spell => spell.SpellType == type))
                 .Where(spell => spell != null).ToList();
             if (sequence.Count == 0) return;

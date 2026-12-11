@@ -83,16 +83,14 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TemporaryCompanionPaladinsLeaveTheArmorChantOutOfTheirTwist()
+        public void TemporaryCompanionPaladinsKeepTheArmorChantInTheirTwist()
         {
             Assert.Multiple(() =>
             {
-                Assert.That(CompanionChantAnimation.SkipsInGroupTwist(true, false, eSpellType.SpecArmorFactorBuff), Is.True,
-                    "a /spawn Paladin skips Crusader's Ward");
-                Assert.That(CompanionChantAnimation.SkipsInGroupTwist(true, false, eSpellType.DamageAdd), Is.False,
+                Assert.That(BotChantRotation.Order(), Does.Contain(eSpellType.SpecArmorFactorBuff),
+                    "a /spawn Paladin casts Crusader's Ward again");
+                Assert.That(BotChantRotation.Order(), Does.Contain(eSpellType.DamageAdd),
                     "it keeps its other chants");
-                Assert.That(CompanionChantAnimation.SkipsInGroupTwist(false, true, eSpellType.SpecArmorFactorBuff), Is.False,
-                    "autonomous Paladins keep the armor chant");
             });
         }
 
