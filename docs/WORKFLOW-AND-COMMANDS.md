@@ -495,7 +495,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "$Repo\tools\dev-workflow\st
    saved bot rows from the database. This part is the dashboard program (section 9) and needs its own build and install.
 
 START on a relic keep starts a relic raid as a test, not a free siege, and the Options tab has a "Realm raids" section (attackers,
-defenders, third realm). See [RELIC-RAID.md](RELIC-RAID.md).
+defenders, third realm, dragon attackers). See [RELIC-RAID.md](RELIC-RAID.md). START on a dragon row starts a dragon raid
+as a test; see [DRAGON-RAID.md](DRAGON-RAID.md).
 
 Look at the data without the dashboard:
 
@@ -622,6 +623,7 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 | `AUTONOMOUS_GROUP_NO_SHOW` | a member missed the meetup; the JSON carries its slot, the distance to slot, rendezvous and leader |
 | `RVR_DUNGEON_CROSSING_REFUSED`, `SIEGE_RAM_REFUSED` | an RvR bot was refused a frontier dungeon (they are excluded from RvR, relic raids and hunts included) / a siege ram summon was refused |
 | `RELIC_RAID_*`, `RAID_*` | relic raids: start, groups, legs, phases, carrier, end; the full list is in [RELIC-RAID.md](RELIC-RAID.md), section 6 |
+| `DRAGON_RAID_*` | dragon raids: start, phases, army falling, end; see [DRAGON-RAID.md](DRAGON-RAID.md), section 6 |
 
 Fairplay Mode (server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server stopped;
 `AutonomousFairplay`): while it is on, a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that

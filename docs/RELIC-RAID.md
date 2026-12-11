@@ -154,7 +154,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 
 - Nothing of this has been built or played yet.
 - The King (bot) does not call raids; epic dungeons, Darkness Falls and Summoner's Hall still run on the old PvE system.
-- The dragon raid runs on this core (its own muster site, the march to the post before the lair, an engage leg that attacks the
+- The dragon raid runs on this core ([DRAGON-RAID.md](DRAGON-RAID.md); its own muster site, the march to the post before the lair, an engage leg that attacks the
   dragon; `RAID_EVENT_STARTED` then ends with `boss=True`). The old dragon expeditions were removed (C8): AutonomousRealmRaid now runs only
   dungeons (epic dungeons, Darkness Falls, Summoner's Hall).
 - A defender already in the siege before the raid caps applied is not removed.

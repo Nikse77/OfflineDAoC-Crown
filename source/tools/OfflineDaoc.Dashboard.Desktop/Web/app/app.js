@@ -484,7 +484,7 @@ async function renderRecords() {
   const when = iso => iso ? new Date(iso).toLocaleString() : 'Unknown / not ended';
   const details = el('pre', { class: 'details' }, 'Select a record to see its details.');
   const search = searchBox('Search name or details', f.q, text => { f.q = text; f.page = 1; show(); });
-  const kinds = ['Raid', 'Dragon', 'Epic dungeon', 'Neutral raid', 'Keep', 'Relic keep', 'Relic'];
+  const kinds = ['Raid', 'Relic raid', 'Dragon', 'Epic dungeon', 'Neutral raid', 'Keep', 'Relic keep', 'Relic'];
   const outcomes = ['In progress', 'Boss defeated', 'Failed rally', 'Stopped by player', 'Route blocked', 'Timed out', 'Defended (timeout)',
     'Captured', 'Captured / returned', 'Relic taken', 'Interrupted', 'Ended (unconfirmed)', 'Encounter unavailable'];
   return el('div', null,

@@ -1,0 +1,110 @@
+# Dragon raids
+
+A dragon raid is a realm's army of autonomous bots that hunts its own realm's dragon (Golestandt in Albion, Gjalpinulva in
+Midgard, Cuuldurach in Hibernia). It runs on the relic raid's core: the same slot, recruitment, opening muster and legs
+([RELIC-RAID.md](RELIC-RAID.md)). Written on 2026-12-11 with the code (commits 3d206f19 to aac00378 on `main`); **not built,
+tested or played yet**. Read it as the intended behaviour until a run confirms it.
+
+## 1. Rules of the game
+
+- **One raid at a time on the whole server**, relic raids included. After a raid the slot waits 30 minutes after a success and
+  10 after a failure; a raid stopped from the dashboard leaves no wait.
+- **Who starts it:** only the realm's **High King** (a player), at the **Dragon Raid Herald** of the realm's dragon hub
+  (section 3), and only on the realm's own dragon. The dragon must be alive. The dashboard can start one as a test (section 4).
+  The King (bot) does not start raids.
+- **The army:** whole level-50 groups of the realm, the King's group first and then the nearest, until `dragon_raid_attackers`
+  bots (80) are reserved, as for a relic raid. With fewer available the raid does not start ("Not enough warriors").
+- **No defenders and no third realm:** the dragon is the only enemy.
+
+### 1.1 The phases
+
+1. **Muster** at the realm's inland hub: Yarley's Farm (Albion), West Skona (Midgard), Innis Carthaig (Hibernia). The groups use
+   the opening muster of the raid core: `raid_muster_minutes` with its extensions, and it may march with at most
+   `raid_muster_missing_groups` groups missing. On the way, a group leader in the hub's region may take a town teleporter.
+2. **March** to the post before the lair ("before Golestandt's lair", and so on). The march fails after `raid_march_minutes`.
+3. **Wait** before the lair until the dragon has landed: not flying, and at its lair (within 2,000 units) or fighting.
+4. **Fight:** the army gets an engage leg on the dragon and attacks it. If the dragon takes off again (flying and out of combat),
+   the army goes back to the post before the lair and waits for the next landing.
+
+The muster and the post before the lair are invisible placeholders (`ArmyMusterMarker`, saved in the database at the owner's
+coordinates at the first start); a GM may move them with `/mob movehere`, and the moved place is kept.
+
+### 1.2 Success and failure
+
+- **Success:** the dragon dies during the fight. The raid's bots near it (within visibility range) share the loot, and the roster
+  that killed it keeps it for one minute after the end.
+- **Failure:**
+  - the army does not reach the post before the lair within `raid_march_minutes`;
+  - the dragon dies before the fight (killed by someone else);
+  - the army falls: after the first 2 minutes of the fight, fewer than 25% of the army that marched are alive within 7,000 units
+    of the dragon, for 60 seconds in a row.
+- The realm's players hear the call, the attack and the end ("... is slain! Our army returns in triumph." or "The dragon raid has
+  failed. ... still rules its lair."). The groups are then released to their own tasks.
+
+## 2. Settings
+
+Server properties, category `autonomous_rvr`; read at startup.
+
+| Property | Default | Meaning |
+|---|---|---|
+| `dragon_raid_attackers` | 80 | bots of the realm; the raid starts only with all of them |
+| `raid_muster_minutes` | 20 | opening muster (shared with relic raids) |
+| `raid_muster_extensions` | 10,10,5 | extensions of the opening muster while groups arrive (shared) |
+| `raid_muster_missing_groups` | 2 | groups that may be missing when the opening muster marches (shared) |
+| `raid_march_minutes` | 60 | march to the post before the lair (shared) |
+| `raid_cooldown_success_minutes` | 30 | wait after a success (shared) |
+| `raid_cooldown_failure_minutes` | 10 | wait after a failure (shared) |
+
+`dragon_raid_attackers` (DRAGON ATTACKERS) and `raid_muster_missing_groups` are in the desktop dashboard's Options tab, section
+"Realm raids" (server stopped). The fight rules of section 1.2 (25%, 7,000 units, 60 seconds, 2 minutes) are constants in
+`DragonRaid`.
+
+## 3. The Dragon Raid Herald
+
+`DOL.GS.Scripts.DragonRaidHerald`, dressed as a guard of its realm (Veteran Guardsman, Sentry, Celtic Guardian), beside the town
+teleporter of each dragon hub. It cannot be attacked and has no AI.
+
+- Players of other realms get no answer; players of the realm who are not the High King hear "Only the High King may call a
+  dragon raid."
+- The High King hears "[Cuuldurach] awaits in its lair. Shall our army hunt it, my liege?" with "[Call the raid on Cuuldurach]",
+  or "Cuuldurach is not in its lair. No raid can be called now." while it is dead. The confirmation starts the raid and the
+  herald answers with the outcome (started, slot busy, wait, not enough warriors).
+
+## 4. Starting a test raid from the dashboard
+
+In the realm events tab, select a dragon row and press START: the dragon's own realm hunts it, whatever realm acts, without the
+High King's call. The desktop dashboard asks first; the web admin needs the confirmation `DRAGON-RAID`. The row shows "Dragon
+raid - <phase>" with the muster or march deadline (no limit while waiting for the landing and in battle) and the size of the
+army, else Available, Respawning (with its time) or Encounter unavailable; the raid's bots are listed under it. STOP EVENT aborts
+the raid: its groups are released and the next raid may start at once. The cooldown reset is refused (the raid has no cooldown
+of its own). In the Records tab the raid is of the kind "Raid".
+
+## 5. Database script
+
+It needs the server stopped and is run once, on the owner's word:
+
+```bash
+python -I tools/claude-version/add_dragon_raid_heralds.py     # the three heralds; 'restore' removes them
+```
+
+The herald spots are the owner's coordinates (taken in game with `/gloc`).
+
+## 6. Log markers
+
+| Marker | Meaning |
+|---|---|
+| `DRAGON_RAID_STARTED` | a dragon raid started: realm, dragon, who called it, groups, available bots, the King, muster and front |
+| `DRAGON_RAID_PHASE` | the raid entered a phase (Wait, Fight) and why (before the lair, landed, took off) |
+| `DRAGON_RAID_ARMY_FALLING` | fewer than 25% of the army are near the dragon: the 60-second count started |
+| `DRAGON_RAID_ENDED` | the raid ended: success, phase, reason |
+| `RAID_EVENT_STARTED` ... `boss=True` | the raid core opened the muster of a raid on a boss |
+| `RAID_GROUP_*`, `RAID_MUSTER_*`, `RAID_LEG*`, `RAID_ENDED` | the raid core's markers, as for relic raids ([RELIC-RAID.md](RELIC-RAID.md), section 6) |
+| `AUTONOMOUS_TOWN_TELEPORT` | a group leader took a town teleporter on the way to the muster |
+| `ARMY_MUSTER_MARKER_PLACED` ... `gate=fixed point` | a dragon muster or front placeholder was created at the owner's point |
+
+## 7. Known limits
+
+- Nothing of this has been built or played yet.
+- Whether dead raiders are released and rejoin as in a siege is to be checked in the first run.
+- Epic dungeons, Darkness Falls and Summoner's Hall still run on the old PvE expeditions (`AutonomousRealmRaid`); the old dragon
+  expeditions were removed.
