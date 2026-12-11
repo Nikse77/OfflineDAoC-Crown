@@ -54,7 +54,7 @@ def main():
             sys.exit(f'{guard_name} (realm {realm}, model {model}) not found.')
         row = dict(zip(cols, guard))
         row.update(Name=NAME, ClassType=CLASS, Flags=(row['Flags'] or 0) | 16, Mob_ID=str(uuid.uuid4()), Brain='', Level=100,
-                   NPCTemplateID=-1, AggroLevel=0, AggroRange=0, RoamingRange=0, PathID='', PackageID='', Guild='',
+                   NPCTemplateID=-1, AggroLevel=0, AggroRange=0, RoamingRange=0, PathID='', PackageID='', Guild='Herald of the High King',
                    Region=region, X=x, Y=y, Z=z, Heading=heading, LastTimeRowUpdated='2026-12-11 00:00:00')
         rows.append(row)
     with con:

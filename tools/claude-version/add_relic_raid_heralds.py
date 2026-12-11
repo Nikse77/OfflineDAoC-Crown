@@ -61,7 +61,9 @@ def main():
         angle = (row['Heading'] - 1024) * 2 * math.pi / 4096
         # Owner 2026-12-08: no porter brain (MainTeleporterBrain casts its body to OFTeleporter and the NPC was removed from the
         # world) and level 100 for every herald (the Midgard porters are level 1, so their heralds showed grey).
+        # Owner 2026-12-12: every raid herald shows <Herald of the High King> under its name.
         row.update(Name=NAME, ClassType=CLASS, Flags=(row['Flags'] or 0) | 16, Mob_ID=str(uuid.uuid4()), Brain='', Level=100,
+                   Guild='Herald of the High King',
                    X=int(round(x - math.sin(angle) * OFFSET)), Y=int(round(y + math.cos(angle) * OFFSET)),
                    LastTimeRowUpdated='2026-12-07 00:00:00')
         rows.append(row)
