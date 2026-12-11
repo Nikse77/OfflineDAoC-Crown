@@ -551,7 +551,8 @@ namespace DOL.GS
                                     else if (spell.IsHarmful)
                                         EffectHelper.SendSpellAnimation(spellEffect);
                                 }
-                                else
+                                // A re-enabled effect (for example an aura disabled by an incompatible buff) must not replay its cast animation.
+                                else if (!spellEffect.IsEnabling)
                                     EffectHelper.SendSpellAnimation(spellEffect);
                             }
                         }
