@@ -32,8 +32,11 @@ public static class ArmyMusterPoints
 
     public const double GoldenAngleDegrees = 137.508;
 
-    /// <summary>One muster place: its key, its keep's centre, and the outer gate (null: straight north of the centre).</summary>
-    public sealed record Site(string Key, string Name, ushort Region, eRealm Realm, Vector3 Center, Vector3? Gate);
+    /// <summary>
+    /// One muster place: its key, its keep's centre, and the outer gate (null: straight north of the centre). Owner 2026-12-11
+    /// (dragon raid C4): a site with a fixed point is placed exactly there (the owner's coordinates), not computed from a gate.
+    /// </summary>
+    public sealed record Site(string Key, string Name, ushort Region, eRealm Realm, Vector3 Center, Vector3? Gate, Vector3? Fixed = null);
 
     // Verified in the database 2026-12-08: each portal keep has two gates on one line from its centre; the farther is the outer one.
     private static readonly Site[] PortalSites =
@@ -55,6 +58,29 @@ public static class ArmyMusterPoints
         new("border-midgard", "Svasud Faste", 100, eRealm.Midgard, new(766235, 669173, 5736), new(766382, 668602, 5736)),
         new("border-hibernia", "Druim Ligen", 200, eRealm.Hibernia, new(333229, 419539, 5336), null),
     ];
+
+    // Owner 2026-12-11 (dragon raid C4): the dragon raid's muster at the realm's inland hub and its post before the dragon's lair,
+    // at the owner's coordinates (/gloc in game). The front lies 3,850 to 5,700 units from the lair, the march 73,000 to 99,000.
+    private static readonly Site[] DragonSites =
+    [
+        Fixed("dragon-muster-albion", "Yarley's Farm", 1, eRealm.Albion, new(372962, 678352, 5751)),
+        Fixed("dragon-front-albion", "before Golestandt's lair", 1, eRealm.Albion, new(390975, 749650, 372)),
+        Fixed("dragon-muster-midgard", "West Skona", 100, eRealm.Midgard, new(711526, 919086, 5032)),
+        Fixed("dragon-front-midgard", "before Gjalpinulva's lair", 100, eRealm.Midgard, new(712974, 1017781, 2840)),
+        Fixed("dragon-muster-hibernia", "Innis Carthaig", 200, eRealm.Hibernia, new(340953, 721407, 4632)),
+        Fixed("dragon-front-hibernia", "before Cuuldurach's lair", 200, eRealm.Hibernia, new(412233, 705038, 2760)),
+    ];
+
+    private static Site Fixed(string key, string name, ushort region, eRealm realm, Vector3 at) => new(key, name, region, realm, at, null, at);
+
+    /// <summary>Owner 2026-12-11 (dragon raid C4): where a realm's dragon raid musters (its inland hub); null for no realm.</summary>
+    public static Site DragonMusterSite(eRealm realm) => DragonSites.FirstOrDefault(site => site.Realm == realm && site.Key.StartsWith("dragon-muster-", StringComparison.Ordinal));
+
+    /// <summary>Owner 2026-12-11 (dragon raid C4): where a realm's dragon raid waits before the lair; null for no realm.</summary>
+    public static Site DragonFrontSite(eRealm realm) => DragonSites.FirstOrDefault(site => site.Realm == realm && site.Key.StartsWith("dragon-front-", StringComparison.Ordinal));
+
+    /// <summary>The first place of a site before any mesh work: its fixed point, else the computed point out from its gate. Pure.</summary>
+    public static Vector3 WantedPoint(Site site) => site.Fixed ?? DefaultPoint(site.Center, site.Gate);
 
     private static readonly ConcurrentDictionary<string, ArmyMusterMarker> Markers = new(StringComparer.Ordinal);
     private static bool _ensured;
@@ -146,6 +172,9 @@ public static class ArmyMusterPoints
     /// <summary>The computed place put on the mesh and proven reachable from the site's borders; the raw point without a mesh.</summary>
     private static Vector3 Place(Site site)
     {
+        // Owner 2026-12-11 (dragon raid C4): the owner stood on this point; it is used as it is.
+        if (site.Fixed is { } at)
+            return at;
         Vector3 wanted = DefaultPoint(site.Center, site.Gate);
         Region region = WorldMgr.GetRegion(site.Region);
         Zone zone = region?.GetZone((int)wanted.X, (int)wanted.Y);
@@ -166,7 +195,7 @@ public static class ArmyMusterPoints
         _ensured = true;
         try
         {
-            var sites = PortalSites.Concat(BorderSites).ToList();
+            var sites = PortalSites.Concat(BorderSites).Concat(DragonSites).ToList();
             foreach (ushort regionId in new ushort[] { 1, 100, 200 })
                 foreach (AbstractGameKeep keep in GameServer.KeepManager.GetKeepsOfRegion(regionId).Where(k => k.IsRelic))
                     if (RelicKeepSite(keep) is { } site) sites.Add(site);
@@ -208,6 +237,6 @@ public static class ArmyMusterPoints
         }
         marker.SaveIntoDatabase();
         Log.Info($"ARMY_MUSTER_MARKER_PLACED key={site.Key} site=\"{site.Name}\" region={site.Region} at={(int)place.X},{(int)place.Y},{(int)place.Z} " +
-                 $"wanted={(int)DefaultPoint(site.Center, site.Gate).X},{(int)DefaultPoint(site.Center, site.Gate).Y} gate={(site.Gate.HasValue ? "outer gate" : "none (north)")}");
+                 $"wanted={(int)WantedPoint(site).X},{(int)WantedPoint(site).Y} gate={(site.Fixed.HasValue ? "fixed point" : site.Gate.HasValue ? "outer gate" : "none (north)")}");
     }
 }
