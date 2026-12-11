@@ -545,14 +545,14 @@ namespace DOL.GS
                                     // It should prevent double animations too (only checking 'IsHarmful' and 'RenewEffect' would make resist chants play twice).
                                     if (spellEffect is ECSPulseEffect)
                                     {
-                                        if (!spell.IsHarmful && spell.SpellType is not eSpellType.Charm && !spellEffect.IsEnabling)
+                                        if (!spell.IsHarmful && spell.SpellType is not eSpellType.Charm && !spellEffect.IsReenabling)
                                             EffectHelper.SendSpellAnimation(spellEffect);
                                     }
                                     else if (spell.IsHarmful)
                                         EffectHelper.SendSpellAnimation(spellEffect);
                                 }
                                 // A re-enabled effect (for example an aura disabled by an incompatible buff) must not replay its cast animation.
-                                else if (!spellEffect.IsEnabling)
+                                else if (!spellEffect.IsReenabling)
                                     EffectHelper.SendSpellAnimation(spellEffect);
                             }
                         }
@@ -1060,7 +1060,14 @@ namespace DOL.GS
 
             public void Process()
             {
-                _action(_effect, _state);
+                try
+                {
+                    _action(_effect, _state);
+                }
+                finally
+                {
+                    _effect.IsReenabling = false;
+                }
                 // Its original start callback may have been queued before a
                 // second singer refreshed it. Do not re-register that old child.
                 if (_effect is SpeedEnhancementECSEffect { IsSuperseded: true })

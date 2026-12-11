@@ -45,6 +45,19 @@ namespace DOL.UnitTests
             protected override IObjectDatabase DataBaseImpl => EmptyDatabase;
         }
 
+        private sealed class ProbeEffect : ECSGameSpellEffect
+        {
+            public bool SawReenabling;
+
+            public ProbeEffect(in ECSGameEffectInitParams initParams) : base(initParams) { }
+
+            public override void OnStartEffect()
+            {
+                SawReenabling = IsReenabling;
+                base.OnStartEffect();
+            }
+        }
+
         private static readonly IObjectDatabase EmptyDatabase = DispatchProxy.Create<IObjectDatabase, EmptyReads>();
         public class EmptyReads : DispatchProxy
         {
@@ -111,6 +124,25 @@ namespace DOL.UnitTests
         {
             Clock.SetValue(null, effect.NextTick);
             TickSpellEffect.Invoke(null, new object[] { effect });
+        }
+
+        [Test]
+        public void ReenablingSurvivesFinalizeStateUntilTheStartCallback()
+        {
+            UnobservedBot bot = Actor<UnobservedBot>();
+            Spell spell = new(new DbSpell { SpellID = 3151, Name = "Test re-enable", Type = "BaseArmorFactorBuff",
+                Target = "Realm", Duration = 0, Value = 6, Range = 1500 }, 1);
+            SpellHandler handler = new(bot, spell, new SpellLine("Augmentation", "Augmentation", "Augmentation", true));
+            ProbeEffect effect = new(new(bot, 0, 1, handler));
+            effect.FinalizeState(EffectListComponent.AddEffectResult.Disabled);
+
+            Assert.That(effect.Enable(), Is.True);
+            Assert.That(effect.IsReenabling, Is.True, "the flag must survive until the queued callback");
+
+            bot.effectListComponent.BeginTick();
+
+            Assert.That(effect.SawReenabling, Is.True, "the start callback must still see the re-enable");
+            Assert.That(effect.IsReenabling, Is.False, "the flag is cleared after the callback");
         }
 
         [TestCase(eRealm.Albion, false)] [TestCase(eRealm.Midgard, false)] [TestCase(eRealm.Hibernia, false)]
