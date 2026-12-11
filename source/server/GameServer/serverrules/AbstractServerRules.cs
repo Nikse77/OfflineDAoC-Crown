@@ -1084,7 +1084,9 @@ namespace DOL.GS.ServerRules
 
             // Snapshot the nearby expedition before completion can detach parties.
             // Support bots earn the same kill credit without duplicating XP awards.
-            var expeditionOwner = AutonomousRealmRaid.LootOwner(killedNpc, botCountAndDamage.Keys) as RealmRaidLootOwner;
+            // Owner 2026-12-11 (dragon raid C5): the raid core's dragon raid shares its dragon's loot the same way.
+            var expeditionOwner = (AutonomousRealmRaid.LootOwner(killedNpc, botCountAndDamage.Keys) ??
+                DragonRaid.LootOwner(killedNpc, botCountAndDamage.Keys)) as RealmRaidLootOwner;
             var expeditionMembers = expeditionOwner?.Members.ToHashSet();
             foreach (var pair in botCountAndDamage)
             {

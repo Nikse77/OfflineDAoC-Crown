@@ -13,6 +13,10 @@ namespace DOL.GS
         [ServerProperty("autonomous_rvr", "relic_raid_attackers", "Relic raid: level-50 bots of the attacking realm (groups of eight, the High King's group included). The raid starts only with all of them.", 80)]
         public static int RELIC_RAID_ATTACKERS;
 
+        // Owner 2026-12-11 (dragon raid plan, D3): the dragon raid's army, as the relic raid's.
+        [ServerProperty("autonomous_rvr", "dragon_raid_attackers", "Dragon raid: level-50 bots of the realm (groups of eight, the High King's group included). The raid starts only with all of them.", 80)]
+        public static int DRAGON_RAID_ATTACKERS;
+
         [ServerProperty("autonomous_rvr", "relic_raid_defenders", "Relic raid: level-50 bots of the relic's realm called to defend when the raid is seen.", 32)]
         public static int RELIC_RAID_DEFENDERS;
 

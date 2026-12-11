@@ -1,0 +1,83 @@
+using DOL.GS;
+using NUnit.Framework;
+using static DOL.GS.DragonRaid;
+
+namespace DOL.UnitTests
+{
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid C5): the army waits before the lair until the dragon lands, fights it, goes back to the post
+    /// when it takes off, fails when fewer than 25% of the army that marched are still at the dragon for a minute, and wins only
+    /// by killing it in the fight.
+    /// </summary>
+    [TestFixture]
+    public class UT_DragonRaid
+    {
+        [TestCase(false, true, false, true)]
+        [TestCase(false, false, true, true)]
+        [TestCase(false, false, false, false)]
+        [TestCase(true, true, false, false)]
+        [TestCase(true, true, true, false)]
+        public void TheDragonCountsAsLanded(bool flying, bool nearLair, bool inCombat, bool expected) =>
+            Assert.That(Landed(flying, nearLair, inCombat), Is.EqualTo(expected));
+
+        [TestCase(true, false, true)]
+        [TestCase(true, true, false)]
+        [TestCase(false, false, false)]
+        public void TheDragonTookOffOnlyFlyingAndOutOfCombat(bool flying, bool inCombat, bool expected) =>
+            Assert.That(TookOff(flying, inCombat), Is.EqualTo(expected));
+
+        [TestCase(19, 80, true)]
+        [TestCase(20, 80, false)]
+        [TestCase(0, 80, true)]
+        [TestCase(0, 0, false)]
+        [TestCase(14, 56, false)]
+        [TestCase(13, 56, true)]
+        public void TheArmyIsWipedOutUnderAQuarterOfThoseWhoMarched(int near, int army, bool expected) =>
+            Assert.That(ArmyWipedOut(near, army), Is.EqualTo(expected));
+
+        [TestCase(0L, false, 9_999_999L, false)]
+        [TestCase(1_000L, false, 3_601_000L, true)]
+        [TestCase(1_000L, false, 3_600_999L, false)]
+        [TestCase(1_000L, true, 9_999_999L, false)]
+        public void TheMarchTimesOutOnlyAfterTheOrderAndBeforeArrival(long marchTick, bool arrived, long now, bool expected) =>
+            Assert.That(MarchTimedOut(marchTick, arrived, now, 3_600_000L), Is.EqualTo(expected));
+
+        [TestCase(Phase.Fight, true)]
+        [TestCase(Phase.Wait, false)]
+        [TestCase(Phase.Gather, false)]
+        public void OnlyADeathInTheFightIsASuccess(Phase phase, bool expected) =>
+            Assert.That(DeathIsSuccess(phase), Is.EqualTo(expected));
+
+        [Test]
+        public void EachRealmHuntsItsOwnDragon() => Assert.Multiple(() =>
+        {
+            Assert.That(DragonName(eRealm.Albion), Is.EqualTo("Golestandt"));
+            Assert.That(DragonName(eRealm.Midgard), Is.EqualTo("Gjalpinulva"));
+            Assert.That(DragonName(eRealm.Hibernia), Is.EqualTo("Cuuldurach"));
+            Assert.That(DragonName(eRealm.None), Is.Null);
+            Assert.That(DragonRegion(eRealm.Albion), Is.EqualTo((ushort)1));
+            Assert.That(DragonRegion(eRealm.Midgard), Is.EqualTo((ushort)100));
+            Assert.That(DragonRegion(eRealm.Hibernia), Is.EqualTo((ushort)200));
+        });
+
+        [Test]
+        public void TheRaidSlotNamesADragonRaid()
+        {
+            RaidSlot.Clock = () => 1_000_000;
+            RaidSlot.PveRaidRunning = () => false;
+            RaidSlot.ResetForTests();
+            try
+            {
+                Assert.That(RaidSlot.TryBegin(eRaidKind.Dragon, eRealm.Albion, out _), Is.True);
+                Assert.That(RaidSlot.TryBegin(eRaidKind.Relic, eRealm.Midgard, out string reason), Is.False);
+                Assert.That(reason, Does.Contain("dragon raid of Albion"));
+            }
+            finally
+            {
+                RaidSlot.ResetForTests();
+                RaidSlot.Clock = () => GameLoop.GameLoopTime;
+                RaidSlot.PveRaidRunning = () => AutonomousRealmRaid.AnyRunning;
+            }
+        }
+    }
+}

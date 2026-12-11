@@ -241,6 +241,8 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-12-07: raid ends queued by the siege layer release their groups here, outside both locks.
             RaidLifecycle.Pulse();
             RelicRaid.Pulse(now);
+            // Owner 2026-12-11 (dragon raid C5): the dragon raid's phases and end, on the same serial tick.
+            DragonRaid.Pulse(now);
             // Owner 2026-12-08: the army muster placeholders missing after start are placed once, here (serial tick).
             ArmyMusterPoints.Pulse();
             // Owner 2026-12-08: once after start, relic keeps whose gate 1 and door 10 or 11 were loaded open open every door.

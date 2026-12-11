@@ -60,6 +60,7 @@ namespace DOL.GS
             else
                 RaidSlot.End(success);
             RelicRaid.Forget(raidId);
+            DragonRaid.Forget(raidId);
             var log = DOL.Logging.LoggerManager.Create(typeof(RaidLifecycle));
             if (log.IsInfoEnabled)
                 log.Info($"RAID_ENDED raid={raidId} success={success} stopped={stopped} groupsReleased={groups.Length} reason=\"{reason}\"");

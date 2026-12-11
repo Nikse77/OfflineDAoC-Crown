@@ -5,6 +5,8 @@ namespace DOL.GS
     public enum eRaidKind
     {
         Relic,
+        /// <summary>Owner 2026-12-11 (dragon raid C5): the realm's army hunts its own realm's dragon.</summary>
+        Dragon,
     }
 
     /// <summary>

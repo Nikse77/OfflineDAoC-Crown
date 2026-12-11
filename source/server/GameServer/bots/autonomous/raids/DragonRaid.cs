@@ -1,0 +1,338 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid plan, C5): the realm's army hunts its own realm's dragon, one raid at a time on the server. The
+    /// High King's call (C6) or the dashboard (C7) starts it. It runs on the relic raid's core: the slot, the recruitment, the raid
+    /// event's opening muster (at the inland hub's placeholder) and march (to the placeholder before the lair). This class waits there
+    /// for the dragon to land, sends the army at it with an engage leg, and ends the raid: success when the dragon dies in the
+    /// fight; failure when the army does not reach the lair in time, when it is wiped out, or when the dragon dies before the fight.
+    /// </summary>
+    public static class DragonRaid
+    {
+        public enum Phase
+        {
+            /// <summary>The opening muster and the march to the lair (the raid event's own work).</summary>
+            Gather,
+            /// <summary>Before the lair, waiting for the dragon to land.</summary>
+            Wait,
+            /// <summary>The army attacks the dragon.</summary>
+            Fight,
+        }
+
+        /// <summary>The dragon is at home within this distance of its lair (the old expedition's rule).</summary>
+        public const int LairRadius = 2_000;
+
+        /// <summary>Owner 2026-12-11 (c): raid bots alive within this distance of the dragon count as the army still fighting.</summary>
+        public const int WipeRadius = 5_000;
+
+        /// <summary>Owner 2026-12-11 (c): the raid fails when fewer than this share (per cent) of the army that marched is still there...</summary>
+        public const int WipePercent = 25;
+
+        /// <summary>...for this long in a row.</summary>
+        public const long WipeMilliseconds = 60_000;
+
+        /// <summary>The wipe is not judged before the army has had this long to reach the dragon from the post before the lair.</summary>
+        public const long FightGraceMilliseconds = 120_000;
+
+        /// <summary>The roster of a raid that killed its dragon keeps the loot this long (the death callback can follow the end).</summary>
+        public const long CompletedLootMilliseconds = 60_000;
+
+        private sealed class State
+        {
+            public string RaidId;
+            public eRealm Realm;
+            public GameNPC Dragon;
+            public string TargetId;
+            public ArmyMusterPoints.Site Front;
+            public Phase Phase;
+            public long PhaseSince;
+            public int ArmySize;
+            public long WipeSince;
+            public readonly RealmRaidLootOwner.Ledger Ledger = new();
+        }
+
+        private sealed record FinishedLoot(GameNPC Dragon, GameBot[] Members, RealmRaidLootOwner.Ledger Ledger, long Expires);
+
+        private static readonly object Sync = new();
+        private static State _state;
+        private static FinishedLoot _finished;
+
+        /// <summary>The raid under way, for the NPC and the dashboard: its realm, dragon and phase; null when none.</summary>
+        public static (string RaidId, eRealm Realm, string Dragon, Phase Phase)? Current
+        {
+            get
+            {
+                lock (Sync)
+                    return _state == null ? null : (_state.RaidId, _state.Realm, _state.Dragon?.Name, _state.Phase);
+            }
+        }
+
+        /// <summary>The name of the realm's dragon, also while it is dead (for the herald's refusal). Pure.</summary>
+        public static string DragonName(eRealm realm) => realm switch
+        {
+            eRealm.Albion => "Golestandt",
+            eRealm.Midgard => "Gjalpinulva",
+            eRealm.Hibernia => "Cuuldurach",
+            _ => null,
+        };
+
+        /// <summary>The region of the realm's dragon. Pure.</summary>
+        public static ushort DragonRegion(eRealm realm) => realm switch
+        {
+            eRealm.Albion => 1,
+            eRealm.Midgard => 100,
+            eRealm.Hibernia => 200,
+            _ => 0,
+        };
+
+        /// <summary>The realm's dragon when it is alive in the world; null while it is dead (respawning).</summary>
+        public static GameNPC FindDragon(eRealm realm) =>
+            WorldMgr.GetRegion(DragonRegion(realm))?.Objects.OfType<GameNPC>().FirstOrDefault(npc => IsDragonOf(realm, npc) &&
+                npc.IsAlive && npc.ObjectState == GameObject.eObjectState.Active);
+
+        private static bool IsDragonOf(eRealm realm, GameNPC npc) => realm switch
+        {
+            eRealm.Albion => npc is AlbGolestandt,
+            eRealm.Midgard => npc is MidGjalpinulva,
+            eRealm.Hibernia => npc is HibCuuldurach,
+            _ => false,
+        };
+
+        /// <summary>
+        /// Whether the dragon counts as landed: not flying, and at home by its lair or fighting (the old expedition's rule). Pure.
+        /// </summary>
+        public static bool Landed(bool flying, bool nearLair, bool inCombat) => !flying && (nearLair || inCombat);
+
+        /// <summary>Owner 2026-12-11 (b): the dragon took off again during the fight: flying and not fighting. Pure.</summary>
+        public static bool TookOff(bool flying, bool inCombat) => flying && !inCombat;
+
+        /// <summary>Owner 2026-12-11 (c): fewer than <see cref="WipePercent"/>% of the army that marched is near the dragon. Pure.</summary>
+        public static bool ArmyWipedOut(int nearAlive, int armySize) => armySize > 0 && nearAlive * 100 < armySize * WipePercent;
+
+        /// <summary>The army has not reached the lair within the march time (no deadline before the march order). Pure.</summary>
+        public static bool MarchTimedOut(long marchTick, bool arrived, long now, long marchMilliseconds) =>
+            marchTick > 0 && !arrived && now - marchTick >= marchMilliseconds;
+
+        /// <summary>Owner 2026-12-11 (a): the dragon's death is a success only when the army was fighting it. Pure.</summary>
+        public static bool DeathIsSuccess(Phase phase) => phase == Phase.Fight;
+
+        /// <summary>Starts the realm's dragon raid, or explains in English why it cannot start.</summary>
+        public static bool Start(eRealm realm, string starter, out string reason)
+        {
+            long now = GameLoop.GameLoopTime;
+            string name = DragonName(realm);
+            ArmyMusterPoints.Site muster = ArmyMusterPoints.DragonMusterSite(realm);
+            ArmyMusterPoints.Site front = ArmyMusterPoints.DragonFrontSite(realm);
+            if (name == null || muster == null || front == null)
+            {
+                reason = "Only a realm can call a dragon raid.";
+                return false;
+            }
+            GameNPC dragon = FindDragon(realm);
+            if (dragon == null)
+            {
+                reason = $"{name} is not in its lair. No raid can be called now.";
+                return false;
+            }
+            lock (Sync)
+            {
+                if (_state != null)
+                {
+                    reason = $"A dragon raid is already under way: {_state.Dragon?.Name}, {_state.Phase}.";
+                    return false;
+                }
+            }
+            if (!RaidSlot.TryBegin(eRaidKind.Dragon, realm, out reason))
+                return false;
+            string raidId = $"dragon-{GlobalConstants.RealmToName(realm).ToLowerInvariant()}-{now}";
+            int target = Math.Max(1, RaidProperties.DRAGON_RAID_ATTACKERS);
+            Vector3 musterAt = ArmyMusterPoints.Position(muster);
+            var plan = AutonomousBotGroupCoordinator.PlanRaidRecruitment(realm, muster.Region, musterAt, target);
+            if (plan.Groups == null)
+            {
+                RaidSlot.Abort();
+                reason = $"Not enough warriors: only {plan.Available} of {target} can answer the call.";
+                return false;
+            }
+            if (!AutonomousBotGroupCoordinator.CommitRaidRecruitment(raidId, plan, out reason))
+            {
+                RaidSlot.Abort();
+                return false;
+            }
+            string targetId = $"raid-dragon-{GlobalConstants.RealmToName(realm).ToLowerInvariant()}";
+            Point3D lair = DragonLairPlacement.Home(realm);
+            var objective = new AutonomousRvrEventLayer.LiveObjective(targetId, dragon.Name, AutonomousRvrEventLayer.Intent.Roam,
+                eRealm.None, dragon.CurrentRegionID, lair.X, lair.Y, lair.Z, false, 0, 0, 0, 0);
+            Vector3 frontAt = ArmyMusterPoints.Position(front);
+            var marchLeg = new AutonomousRvrEventLayer.RaidLeg(0, AutonomousRvrEventLayer.RaidLegKind.March, front.Name, front.Region,
+                (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z);
+            if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King),
+                    now, out reason, muster, marchLeg))
+            {
+                foreach (Group group in RaidRoster.GroupsOf(raidId))
+                    AutonomousBotGroupCoordinator.ReleaseRaidGroup(group, "The dragon raid could not open its event");
+                RaidSlot.Abort();
+                return false;
+            }
+            lock (Sync)
+                _state = new State
+                {
+                    RaidId = raidId, Realm = realm, Dragon = dragon, TargetId = targetId, Front = front, Phase = Phase.Gather, PhaseSince = now,
+                };
+            RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at {muster.Name}, then hunts {dragon.Name} in its lair!");
+            Log($"DRAGON_RAID_STARTED raid={raidId} realm={GlobalConstants.RealmToName(realm)} dragon=\"{dragon.Name}\" starter=\"{starter}\" " +
+                $"groups={plan.Groups.Length} available={plan.Available} king=\"{plan.King?.Name}\" muster=\"{muster.Name}\" front=\"{front.Name}\"");
+            reason = "The call goes out. Your army gathers here.";
+            return true;
+        }
+
+        /// <summary>Called by the coordinator's pulse outside its lock: phases and the end of the raid.</summary>
+        public static void Pulse(long now)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            if (state == null)
+                return;
+            var info = AutonomousRvrEventLayer.GetRaidEventInfo(state.RaidId);
+            if (info == null)
+                return; // the event ended; RaidLifecycle releases the groups and forgets the raid
+            GameNPC dragon = state.Dragon;
+            if (dragon == null || !dragon.IsAlive || dragon.ObjectState != GameObject.eObjectState.Active)
+            {
+                bool success = DeathIsSuccess(state.Phase);
+                Finish(state, success, success
+                    ? $"Dragon raid succeeded: {dragon?.Name} is slain"
+                    : $"Dragon raid failed: {dragon?.Name} was slain before the army fought it", now);
+                return;
+            }
+            if (state.ArmySize == 0 && info.Marching)
+                state.ArmySize = ArmyBots(state.RaidId).Length;
+            bool flying = (dragon.Flags & GameNPC.eFlags.FLYING) != 0;
+            bool landed = Landed(flying, dragon.IsWithinRadius(DragonLairPlacement.Home(state.Realm), LairRadius), dragon.InCombat);
+            var leg = AutonomousRvrEventLayer.GetRaidLegStatus(state.RaidId, now);
+            switch (state.Phase)
+            {
+                case Phase.Gather:
+                    long march = Math.Max(1, RaidProperties.RAID_MARCH_MINUTES) * 60_000L;
+                    if (MarchTimedOut(info.MarchTick, leg?.Arrived == true, now, march))
+                    {
+                        Finish(state, false, $"Dragon raid failed: the army did not reach {dragon.Name}'s lair in time", now);
+                        return;
+                    }
+                    if (leg?.Kind == AutonomousRvrEventLayer.RaidLegKind.March && leg.Arrived)
+                        EnterPhase(state, Phase.Wait, now, landed ? "the army is before the lair" : "the army is before the lair; the dragon is in the air");
+                    return;
+                case Phase.Wait:
+                    if (!landed)
+                        return;
+                    AutonomousRvrEventLayer.SetRaidEngageLeg(state.RaidId, dragon.Name, dragon, now);
+                    state.WipeSince = 0;
+                    EnterPhase(state, Phase.Fight, now, "the dragon is on the ground");
+                    RealmEventNotices.Queue(state.TargetId, state.Realm, $"Our army attacks {dragon.Name}!");
+                    return;
+                case Phase.Fight:
+                    if (TookOff(flying, dragon.InCombat))
+                    {
+                        Vector3 frontAt = ArmyMusterPoints.Position(state.Front);
+                        AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March, state.Front.Name,
+                            state.Front.Region, (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z, now);
+                        EnterPhase(state, Phase.Wait, now, "the dragon took off; the army waits before the lair");
+                        return;
+                    }
+                    if (now - state.PhaseSince < FightGraceMilliseconds)
+                        return;
+                    int near = ArmyBots(state.RaidId).Count(bot => bot.IsAlive && bot.ObjectState == GameObject.eObjectState.Active &&
+                        bot.CurrentRegionID == dragon.CurrentRegionID && bot.IsWithinRadius(dragon, WipeRadius));
+                    if (!ArmyWipedOut(near, state.ArmySize))
+                    {
+                        state.WipeSince = 0;
+                        return;
+                    }
+                    if (state.WipeSince == 0)
+                    {
+                        state.WipeSince = now;
+                        Log($"DRAGON_RAID_ARMY_FALLING raid={state.RaidId} near={near} army={state.ArmySize}");
+                        return;
+                    }
+                    if (now - state.WipeSince >= WipeMilliseconds)
+                        Finish(state, false, $"Dragon raid failed: the army fell before {dragon.Name} ({near} of {state.ArmySize} still fighting)", now);
+                    return;
+            }
+        }
+
+        /// <summary>
+        /// The loot of the raid's dragon: the raid's bots near it share it (as the old expeditions did); briefly after the end, the
+        /// roster that killed it. Null for any other kill.
+        /// </summary>
+        public static IGameStaticItemOwner LootOwner(GameNPC victim, IEnumerable<GameBot> contributors)
+        {
+            if (victim == null)
+                return null;
+            State state;
+            FinishedLoot finished;
+            lock (Sync)
+            {
+                state = _state;
+                finished = _finished;
+            }
+            if (state != null && state.Dragon == victim)
+            {
+                GameBot[] nearby = ArmyBots(state.RaidId).Where(bot => bot.CurrentRegionID == victim.CurrentRegionID &&
+                    bot.IsWithinRadius(victim, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
+                return nearby.Length == 0 ? null : new RealmRaidLootOwner(nearby, state.Ledger);
+            }
+            if (finished != null && finished.Dragon == victim && finished.Expires > GameLoop.GameLoopTime &&
+                contributors != null && contributors.Any(bot => finished.Members.Contains(bot)))
+                return new RealmRaidLootOwner(finished.Members, finished.Ledger);
+            return null;
+        }
+
+        /// <summary>The raid core forgets the raid once its end ran (groups released, slot waiting).</summary>
+        public static void Forget(string raidId)
+        {
+            lock (Sync)
+                if (_state?.RaidId == raidId)
+                    _state = null;
+        }
+
+        private static GameBot[] ArmyBots(string raidId) => RaidRoster.GroupsOf(raidId)
+            .SelectMany(group => group.GetMembersInTheGroup().OfType<GameBot>()).Distinct().ToArray();
+
+        private static void EnterPhase(State state, Phase phase, long now, string why)
+        {
+            state.Phase = phase;
+            state.PhaseSince = now;
+            Log($"DRAGON_RAID_PHASE raid={state.RaidId} phase={phase} why=\"{why}\"");
+        }
+
+        private static void Finish(State state, bool success, string reason, long now)
+        {
+            if (success)
+            {
+                GameBot[] members = ArmyBots(state.RaidId).Where(bot => bot.CurrentRegionID == state.Dragon.CurrentRegionID &&
+                    bot.IsWithinRadius(state.Dragon, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
+                lock (Sync)
+                    _finished = new FinishedLoot(state.Dragon, members, state.Ledger, now + CompletedLootMilliseconds);
+            }
+            if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
+                return;
+            RealmEventNotices.Queue(state.TargetId, state.Realm, success
+                ? $"{state.Dragon?.Name} is slain! Our army returns in triumph."
+                : $"The dragon raid has failed. {state.Dragon?.Name} still rules its lair.");
+            Log($"DRAGON_RAID_ENDED raid={state.RaidId} success={success} phase={state.Phase} reason=\"{reason}\"");
+        }
+
+        private static void Log(string message)
+        {
+            var log = DOL.Logging.LoggerManager.Create(typeof(DragonRaid));
+            if (log.IsInfoEnabled)
+                log.Info(message);
+        }
+    }
+}
