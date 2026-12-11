@@ -23,8 +23,9 @@ intended behaviour until a run confirms it.
 ### 1.1 The phases
 
 1. **Opening muster** at the realm's portal keep in the enemy frontier, under the army's leader: `raid_muster_minutes` (20), extended by
-   `raid_muster_extensions` (10, 10, 5) while groups keep arriving. The army leaves only when every assigned group is there;
-   otherwise the raid fails.
+   `raid_muster_extensions` (10, 10, 5) while groups keep arriving. At each deadline: every assigned group there -> march; at most
+   `raid_muster_missing_groups` (2) missing and at least one present -> march with those present, and the missing groups leave the raid
+   (released to ordinary RvR); a larger shortfall -> extend only after a new arrival, else the raid fails. `0` keeps the old all-groups rule.
 2. **March** to the relic keep's army muster point (the same placeholder as the regroup, 2,000 units outside gate 1), at most
    `raid_march_minutes` (60) before the battle starts. The army has arrived when its leader is within 600 units of it; there
    it waits for most of the column (60%, at most 12 minutes) and the siege starts.
@@ -38,7 +39,7 @@ intended behaviour until a run confirms it.
    has a player or is in another raid; the carrier then leads the army. A player may take it first. The native rules still
    apply: the realm keeps its own relic of the same type at home. A relic stolen by another realm and held on an enemy pad is
    a valid target too, as in the original game. No count of attackers near the pad is required (removed 2026-12-09).
-5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (3). A group counts as present when its
+5. **Regroup** 2,500 units outside gate 1, at most `relic_raid_regroup_minutes` (2). A group counts as present when its
    living leader is within 4,000 units of the carrier (the carrier's own group always counts); the army leaves as soon as every
    group is around the carrier, or at the limit with those around it; the others stay in the raid and follow the march.
 6. **March back** to the portal keep, the carrier at the head of the column (a player carrier is escorted wherever they go). A bot
@@ -83,15 +84,16 @@ Server properties, category `autonomous_rvr`; read at startup.
 | `relic_raid_third_realm` | 0 | bots of the third realm in the siege |
 | `raid_muster_minutes` | 20 | opening muster |
 | `raid_muster_extensions` | 10,10,5 | extensions of the opening muster while groups arrive |
+| `raid_muster_missing_groups` | 2 | groups that may be missing when the opening muster marches (0 to 10); the missing groups leave the raid. 0 keeps the old all-groups rule |
 | `raid_march_minutes` | 60 | march to the relic keep before the battle |
 | `relic_raid_siege_minutes` | 120 | siege without a pickup |
-| `relic_raid_regroup_minutes` | 3 | longest regroup around the carrier outside the relic keep |
+| `relic_raid_regroup_minutes` | 2 | longest regroup around the carrier outside the relic keep |
 | `relic_raid_home_muster_minutes` | 20 | muster at the home border keep |
 | `raid_cooldown_success_minutes` | 30 | wait after a success |
 | `raid_cooldown_failure_minutes` | 10 | wait after a failure |
 | `relic_doors_health` | 33333 | health of relic keep doors |
 
-The first three are in the desktop dashboard's Options tab, section "Realm raids" (server stopped).
+The first three and `raid_muster_missing_groups` are in the desktop dashboard's Options tab, section "Realm raids" (server stopped).
 
 ## 3. The Relic Raid Herald
 
@@ -109,7 +111,8 @@ In the realm events tab, select a relic keep, choose the acting realm and press 
 relic raid of that realm on the keep realm's own relic (or, when that relic is not there, on a relic stolen from a third realm
 and held on its pad), with every rule of section 1 (the slot, the wait, the whole army). The
 desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`. The relic keep row shows the raid's phase
-("Relic raid - Regroup"). A raid cannot be stopped from the dashboard.
+("Relic raid - Regroup"). STOP EVENT ends a running expedition (dragon, epic dungeon, neutral raid) and a running relic raid; a
+stopped relic raid is aborted, its groups are released, and the next raid may start at once. Keep sieges end on their own.
 
 ## 5. Database scripts
 
@@ -130,6 +133,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_GROUP_RECRUITED` / `RAID_GROUP_RELEASED` / `RAID_GROUP_LOST` | a group joined the raid / was given back to ordinary RvR / broke up during it |
 | `RAID_EVENT_STARTED` | the raid's siege event opened its muster |
 | `RAID_MUSTER_EXTENDED` | the opening muster got an extension |
+| `RAID_MUSTER_LEAVES_WITHOUT` | the opening muster marched with at most `raid_muster_missing_groups` groups missing: present/assigned and the forces left behind |
 | `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
 | `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |

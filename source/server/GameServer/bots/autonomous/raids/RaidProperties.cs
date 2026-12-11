@@ -25,6 +25,9 @@ namespace DOL.GS
         [ServerProperty("autonomous_rvr", "raid_muster_extensions", "Extensions of the opening muster in minutes, comma separated, used one after the other while groups are still missing.", "10,10,5")]
         public static string RAID_MUSTER_EXTENSIONS;
 
+        [ServerProperty("autonomous_rvr", "raid_muster_missing_groups", "Opening muster of a raid: how many assigned groups may be missing when it marches (0 to 10). The missing groups leave the raid; 0 keeps the old rule that every group must be there.", 2)]
+        public static int RAID_MUSTER_MISSING_GROUPS;
+
         // Owner 2026-12-09: "dopo la presa della reliquia il portatore aspetta al massimo 2 minuti i gruppi del raid entro 4.000 unità,
         // poi riparte con quelli presenti; se arrivano tutti prima, parte prima". The database row is set to 2.
         [ServerProperty("autonomous_rvr", "relic_raid_regroup_minutes", "Relic raid: longest regroup around the carrier after the pickup, in minutes (it ends early when every group is around the carrier).", 2)]

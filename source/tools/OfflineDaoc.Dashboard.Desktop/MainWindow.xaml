@@ -848,6 +848,12 @@
                 </StackPanel>
                 <TextBlock Margin="0,6,0,0" Style="{StaticResource OptionHelp}"
                            Text="Relic raid army: level-50 bots of the raiding realm (8 to 240; the raid starts only with all of them), defenders of the relic's realm (0 to 240) and third-realm bots (0 to 240; 0 keeps them out). Saved with the server stopped; used from the next startup." />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                  <TextBlock Text="MISSING GROUPS" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
+                  <TextBox x:Name="RelicRaidMusterMissingGroups" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="2" />
+                </StackPanel>
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
+                           Text="Opening muster: at most this many assigned groups may be missing when the raid marches (0 to 10); the missing groups leave the raid. 0 keeps the old rule that every group must be there. Saved with the server stopped; used from the next startup." />
               </StackPanel>
 
               <TextBlock Grid.Row="24" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"

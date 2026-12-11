@@ -1228,20 +1228,27 @@ public static partial class AutonomousRvrEventLayer
     public enum RaidMusterOutcome
     {
         March,
+        MarchWithPresent,
         Extend,
         Fail,
     }
 
     /// <summary>
-    /// Owner 2026-12-07 (Q1, T1): the raid's opening muster at its deadline. Every group there: march. Otherwise the next
-    /// extension, but only when a group arrived since the last deadline and an extension is left; else the raid fails. Pure.
+    /// Owner 2026-12-07 (Q1, T1): the raid's opening muster at its deadline. Every group there: march. Otherwise, at most
+    /// <paramref name="missingGroupsTolerance"/> groups missing with at least one present: march with those present. A larger
+    /// shortfall takes the next extension, but only when a group arrived since the last deadline and an extension is left;
+    /// else the raid fails. <paramref name="missingGroupsTolerance"/> 0 keeps the old all-groups rule. Pure.
     /// </summary>
-    public static RaidMusterOutcome DecideRaidMuster(bool allPresent, int groupsPresent, int groupsAtLastDeadline,
-        int extensionsUsed, IReadOnlyList<int> extensions, out int minutes)
+    public static RaidMusterOutcome DecideRaidMuster(bool allPresent, int groupsAssigned, int groupsPresent,
+        int groupsAtLastDeadline, int missingGroupsTolerance, int extensionsUsed, IReadOnlyList<int> extensions, out int minutes)
     {
         minutes = 0;
         if (allPresent)
             return RaidMusterOutcome.March;
+        int missing = Math.Max(0, groupsAssigned - groupsPresent);
+        int tolerance = Math.Max(0, missingGroupsTolerance);
+        if (tolerance > 0 && groupsPresent > 0 && missing <= tolerance)
+            return RaidMusterOutcome.MarchWithPresent;
         if (extensions == null || extensionsUsed >= extensions.Count || groupsPresent <= groupsAtLastDeadline)
             return RaidMusterOutcome.Fail;
         minutes = extensions[extensionsUsed];
@@ -1891,19 +1898,25 @@ public static partial class AutonomousRvrEventLayer
             // goes back to roaming may be given another ambush rectangle, and a held point of the old one would send it across the map).
             PatrolHeld.Remove(forceId);
             foreach (var active in Events.Values)
-            {
-                active.Attackers.Remove(forceId);
-                active.Defenders.Remove(forceId);
-                active.ThirdRealm.Remove(forceId);
-                active.Slots.Remove(forceId);
-                foreach (long id in active.Travel.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
-                    active.Travel.Remove(id);
-                foreach (long id in active.Present.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
-                    active.Present.Remove(id);
-            }
+                RemoveForceFromEvent(active, forceId);
             foreach (var active in CarrierEvents.Values)
                 foreach (var realm in active.Participants.Values) realm.Remove(forceId);
         }
+    }
+
+    /// <summary>Removes one force from an event's participant and muster bookkeeping. Called under Sync.</summary>
+    private static void RemoveForceFromEvent(ActiveEvent active, string forceId)
+    {
+        active.Attackers.Remove(forceId);
+        active.Defenders.Remove(forceId);
+        active.ThirdRealm.Remove(forceId);
+        active.Slots.Remove(forceId);
+        foreach (long id in active.Travel.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
+            active.Travel.Remove(id);
+        foreach (long id in active.Present.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
+            active.Present.Remove(id);
+        foreach (long id in active.Mustered.Where(pair => pair.Value.Force == forceId).Select(pair => pair.Key).ToArray())
+            active.Mustered.Remove(id);
     }
 
     public static long CarrierRemainingMilliseconds(string targetId, long nowTick)
