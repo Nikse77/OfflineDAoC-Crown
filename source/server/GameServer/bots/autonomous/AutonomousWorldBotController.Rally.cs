@@ -289,6 +289,10 @@ public sealed partial class AutonomousWorldBotController
                 "Gathering with the realm's army; it marches on the keep together once enough have assembled");
             return true;
         }
+        // Owner 2026-12-11 (dragon raid C3b, every muster): in the muster's region a group leader (or a bot alone) takes a town
+        // teleporter or a border-keep apprentice when that clearly beats walking; before, the walk inside one region never tried
+        // one (Castle Sauvage to Yarley's Farm is about 295,000 units). Another region already tries them (TravelAcrossRegions).
+        if (TryTownTeleportToMuster(bot, home, post)) return true;
         // A plain point, not the target keep's id: with "rvr-keep-N" the walk took the keep-assault
         // approach planner (gates of a keep in another region) and nobody reached the muster (run 10).
         TravelRvrObjective(bot, _rvrDestination with { Id = $"rvr-muster-{home.RegionId}", RegionId = home.RegionId,
@@ -299,6 +303,24 @@ public sealed partial class AutonomousWorldBotController
                 "Walking to the army's muster at the border keep before the march on the siege target");
         return true;
     }
+
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid C3b): the town-teleporter try on the way to a muster in the bot's own region. The usual rules
+    /// apply (TryTownTeleport: own realm, the leader of an assembled group only, never in combat or with a relic, a clear saving).
+    /// </summary>
+    private bool TryTownTeleportToMuster(GameBot bot, AutonomousRvrStaging.BorderKeep home, Vector3 post)
+    {
+        if (!MusterTriesTownTeleport(bot.CurrentRegionID == home.RegionId))
+            return false;
+        float distance = Vector3.Distance(new(bot.X, bot.Y, bot.Z), post);
+        return TryTownTeleport(bot, home.RegionId, post, MusterWalkSeconds(distance, (int)bot.MaxSpeed));
+    }
+
+    /// <summary>A muster in the bot's own region tries the town teleporters here; one in another region tries them on the region crossing. Pure.</summary>
+    public static bool MusterTriesTownTeleport(bool sameRegion) => sameRegion;
+
+    /// <summary>The on-foot estimate to the muster post, as the stable routes count it (at least 150 units a second). Pure.</summary>
+    public static double MusterWalkSeconds(float distance, int maxSpeed) => distance / (double)Math.Max(150, maxSpeed);
 
     private bool HandleSiegeRally(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
