@@ -24,7 +24,9 @@ public class UT_RealmExpeditionAttendance
         public override bool InCombat => false;
         public override bool IsAttacking => false;
         public override byte Level { get => 50; set { } }
-        public override ushort CurrentRegionID { get => 1; set { } }
+        // Owner 2026-12-11 (dragon raid C8): the first hub is no longer Yarley's Farm in region 1; the members stand in the hub's region.
+        public ushort RegionId = 1;
+        public override ushort CurrentRegionID { get => RegionId; set { } }
         public override int X => (int)Position.X;
         public override int Y => (int)Position.Y;
         public override int Z => (int)Position.Z;
@@ -40,7 +42,7 @@ public class UT_RealmExpeditionAttendance
         var hub = RealmRaidMuster.Hubs[0];
         var bots = Enumerable.Range(0,8).Select(i => {
             var b=(Member)RuntimeHelpers.GetUninitializedObject(typeof(Member));
-            b.Alive=true; b.DatabaseID=900000+i; b.Position=hub.Center;
+            b.Alive=true; b.DatabaseID=900000+i; b.Position=hub.Center; b.RegionId=hub.Region;
             b.ObjectState=GameObject.eObjectState.Active;
             typeof(GameNPC).GetField("m_brains",Hidden).SetValue(b,new ArrayList());
             typeof(GameBot).GetField("<IsAutonomousWorldBot>k__BackingField",Hidden).SetValue(b,true);
@@ -51,7 +53,7 @@ public class UT_RealmExpeditionAttendance
         foreach(var b in bots) b.Group=group;
         void R(string field,object value)=>raid.GetType().GetField(field).SetValue(raid,value);
         void P(string field,object value)=>party.GetType().GetField(field).SetValue(party,value);
-        var muster=new AutonomousRealmRaid.View("test-attendance","Muster",new("test","boss","hub",1,(int)hub.Center.X,(int)hub.Center.Y,(int)hub.Center.Z,false,false,50),true,true);
+        var muster=new AutonomousRealmRaid.View("test-attendance","Muster",new("test","boss","hub",hub.Region,(int)hub.Center.X,(int)hub.Center.Y,(int)hub.Center.Z,false,false,50),true,true);
         var final=muster with { State="Final staging", Muster=false, Camp=muster.Camp with {X=muster.Camp.X+10000} };
         R("Hub",hub); R("Definition",AutonomousRealmRaid.Definitions[0]);
         P("Members",bots.Cast<GameBot>().ToArray()); P("HubPost",hub.Center); P("View",muster); P("DestinationView",final);
