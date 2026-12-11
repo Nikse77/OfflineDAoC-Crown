@@ -136,6 +136,12 @@ public static partial class AutonomousRvrEventLayer
         public RaidLeg RaidLeg;
         public int RaidLegSequence;
         public long RaidLegArrivedTick;
+        /// <summary>Owner 2026-12-11 (dragon raid, C3): the raid's target is a boss, not a keep; its muster and first march come from the raid.</summary>
+        public bool BossTarget;
+        /// <summary>Owner 2026-12-11 (dragon raid, C3): where the raid's opening muster stands; null for the portal keep (relic raids, sieges).</summary>
+        public ArmyMusterPoints.Site MusterSite;
+        /// <summary>Owner 2026-12-11 (dragon raid, C3): the leg the army takes at its march order; a boss has no keep to march on.</summary>
+        public RaidLeg MarchLeg;
         /// <summary>Owner 2026-12-07 (C4e, D-B c): the bot the raid sets at the head of its column (the relic carrier).</summary>
         public GameBot RaidArmyLeader;
         /// <summary>Owner 2026-12-07 (C5a): set when the raid ends in success, read by EndEvent for the raid slot's wait.</summary>
@@ -1022,7 +1028,7 @@ public static partial class AutonomousRvrEventLayer
     }
 
     public sealed record RallyOrder(string TargetId, eRealm Attacker, eRealm Defender, int[] Slots, long RemainingMilliseconds,
-        bool HomeMuster = false, RaidLeg Leg = null, string RaidId = null, int MusterIndex = 0);
+        bool HomeMuster = false, RaidLeg Leg = null, string RaidId = null, int MusterIndex = 0, ArmyMusterPoints.Site MusterSite = null);
 
     /// <summary>
     /// Owner 2026-12-08: a group's place on the muster spiral: the one it already has, else the smallest no other group still in
@@ -1281,9 +1287,18 @@ public static partial class AutonomousRvrEventLayer
         // Emain Macha muster through the defenders on the way and failed at the one-hour mark.
         active.ExpiresTick = Math.Max(active.ExpiresTick, nowTick + (active.RelicKeep ? RelicMarchMilliseconds
             : RealmEventPolicy.RecruitmentMilliseconds));
-        RealmEventNotices.Queue(active.TargetId, active.AttackerRealm, $"The army marches on {Place(active.Target.Name)}! Form up at the siege camp.");
+        RealmEventNotices.Queue(active.TargetId, active.AttackerRealm, active.BossTarget
+            ? $"The army marches on {active.Target.Name}!"
+            : $"The army marches on {Place(active.Target.Name)}! Form up at the siege camp.");
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RVR_SIEGE_MARCH target={active.TargetId} mustered={MusterAttendance(active, nowTick)} reason=\"{reason}\"");
+        // Owner 2026-12-11 (dragon raid, C3): a boss has no keep to march on; the raid's first leg starts with the march order,
+        // so the army never stands without an order between the muster and the raid's next pulse.
+        if (active.MarchLeg is { } leg)
+        {
+            active.MarchLeg = null;
+            InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow);
+        }
     }
 
     /// <summary>
@@ -1595,7 +1610,8 @@ public static partial class AutonomousRvrEventLayer
                 active.Slots[forceId] = slots;
             }
             return new(active.TargetId, active.AttackerRealm, active.DefenderRealm, slots, active.ExpiresTick - nowTick,
-                !active.Marching, null, active.RaidId, MusterIndexFor(active.MusterIndexes, active.Attackers.Keys, forceId));
+                !active.Marching, null, active.RaidId, MusterIndexFor(active.MusterIndexes, active.Attackers.Keys, forceId),
+                active.MusterSite);
         }
     }
 

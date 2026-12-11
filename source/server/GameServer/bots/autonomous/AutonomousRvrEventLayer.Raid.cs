@@ -9,32 +9,43 @@ namespace DOL.GS;
 /// groups the raid core reserved, the roster is closed from the start, and the opening muster at the realm's portal keep
 /// marches when every group is there or at most raid_muster_missing_groups are missing; at the deadline a larger shortfall
 /// extends only after a new arrival, else the raid fails.
+/// Owner 2026-12-11 (dragon raid, C3): the target may also be a boss instead of a relic keep. The raid then gives the muster
+/// site and the first march leg itself, and sends the army at the boss with an engage leg.
 /// </summary>
 public static partial class AutonomousRvrEventLayer
 {
-    /// <summary>Opens the raid's event on a relic keep with its reserved groups (force id and bot count, the organizer first).</summary>
+    /// <summary>
+    /// Opens the raid's event with its reserved groups (force id and bot count, the organizer first): on an enemy relic keep, or
+    /// (owner 2026-12-11, dragon raid C3) on a boss when the raid gives its muster site and first march leg.
+    /// </summary>
     public static bool StartRaidEvent(LiveObjective target, eRealm attacker, string raidId,
-        IReadOnlyList<(string ForceId, int Members)> groups, long now, out string reason)
+        IReadOnlyList<(string ForceId, int Members)> groups, long now, out string reason,
+        ArmyMusterPoints.Site musterSite = null, RaidLeg marchLeg = null)
     {
         lock (Sync)
         {
-            if (target == null || !target.IsRelicKeep || attacker is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia) ||
-                target.OwningRealm == attacker || string.IsNullOrEmpty(raidId) || groups == null || groups.Count == 0)
+            bool relic = target?.IsRelicKeep == true;
+            bool boss = target != null && IsBossRaidTarget(relic, musterSite != null, marchLeg != null);
+            if (target == null || !(relic || boss) || attacker is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia) ||
+                relic && target.OwningRealm == attacker || string.IsNullOrEmpty(raidId) || groups == null || groups.Count == 0)
             {
-                reason = "A relic raid needs an enemy relic keep, an attacking realm and its groups.";
+                reason = musterSite == null && marchLeg == null
+                    ? "A relic raid needs an enemy relic keep, an attacking realm and its groups."
+                    : "A raid on a boss needs the boss, its muster site, its march leg, an attacking realm and its groups.";
                 return false;
             }
             if (Events.ContainsKey(target.Id))
             {
-                reason = "This relic keep already has an event.";
+                reason = boss ? "This raid target already has an event." : "This relic keep already has an event.";
                 return false;
             }
             long muster = Math.Max(1, RaidProperties.RAID_MUSTER_MINUTES) * 60_000L;
             var active = new ActiveEvent
             {
                 TargetId = target.Id, Target = target, AttackerRealm = attacker, DefenderRealm = target.OwningRealm,
-                RelicKeep = true, Forced = true, CreatedTick = now, RaidId = raidId, RosterClosed = true,
+                RelicKeep = relic, Forced = true, CreatedTick = now, RaidId = raidId, RosterClosed = true,
                 ExpiresTick = now + muster + RealmEventPolicy.RecruitmentMilliseconds,
+                BossTarget = boss, MusterSite = boss ? musterSite : null, MarchLeg = boss ? marchLeg : null,
             };
             // Insertion order makes the first group (the King's) the organizer of the coalition.
             foreach ((string forceId, int members) in groups)
@@ -42,16 +53,33 @@ public static partial class AutonomousRvrEventLayer
             active.Marching = false;
             active.MusterDeadlineTick = now + muster;
             Events[target.Id] = active;
-            RealmEventNotices.Queue(target.Id, attacker, $"The relic raid gathers at the portal keep, then marches on {Place(target.Name)}!");
-            RealmEventRecords.Begin(target.Id, target.Name, "Relic raid", GlobalConstants.RealmToName(attacker),
-                $"Relic raid {raidId}: {groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at the portal keep");
+            if (boss)
+            {
+                RealmEventNotices.Queue(target.Id, attacker, $"The raid gathers at {musterSite.Name}, then marches on {target.Name}!");
+                RealmEventRecords.Begin(target.Id, target.Name, "Raid", GlobalConstants.RealmToName(attacker),
+                    $"Raid {raidId}: {groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at {musterSite.Name}");
+            }
+            else
+            {
+                RealmEventNotices.Queue(target.Id, attacker, $"The relic raid gathers at the portal keep, then marches on {Place(target.Name)}!");
+                RealmEventRecords.Begin(target.Id, target.Name, "Relic raid", GlobalConstants.RealmToName(attacker),
+                    $"Relic raid {raidId}: {groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at the portal keep");
+            }
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
             if (log.IsInfoEnabled) log.Info($"RAID_EVENT_STARTED raid={raidId} target={target.Id} keep=\"{target.Name}\" " +
-                $"attacker={GlobalConstants.RealmToName(attacker)} groups={groups.Count} bots={groups.Sum(g => g.Members)} musterMinutes={muster / 60_000}");
+                $"attacker={GlobalConstants.RealmToName(attacker)} groups={groups.Count} bots={groups.Sum(g => g.Members)} musterMinutes={muster / 60_000}" +
+                (boss ? $" boss=True muster=\"{musterSite.Name}\" march=\"{marchLeg.Name}\"" : ""));
             reason = null;
             return true;
         }
     }
+
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid, C3): a raid target that is not a relic keep is a boss, and only with the muster site and the
+    /// first march leg the raid gives (the siege layer has no keep to take them from). Pure.
+    /// </summary>
+    public static bool IsBossRaidTarget(bool relicKeep, bool hasMusterSite, bool hasMarchLeg) =>
+        !relicKeep && hasMusterSite && hasMarchLeg;
 
     /// <summary>Owner 2026-12-08: adds a group to a running raid's attackers (the relic carrier's group from outside the raid).</summary>
     public static bool AddRaidForce(string raidId, string forceId, int members)
@@ -72,6 +100,8 @@ public static partial class AutonomousRvrEventLayer
     {
         March,
         Muster,
+        /// <summary>Owner 2026-12-11 (dragon raid, C3): the army attacks the boss the leg follows.</summary>
+        Engage,
     }
 
     /// <summary>Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.</summary>
@@ -92,6 +122,34 @@ public static partial class AutonomousRvrEventLayer
             return true;
         }
     }
+
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid, C3): the army attacks a boss. The leg's point follows the boss as an escort leg follows its
+    /// person; every raid bot within <see cref="RaidEngageRadius"/> of the boss takes it as its target when it fights nothing else.
+    /// </summary>
+    public static bool SetRaidEngageLeg(string raidId, string name, GameLiving boss, long now)
+    {
+        if (boss == null)
+            return false;
+        lock (Sync)
+        {
+            ActiveEvent active = RaidEvent(raidId);
+            if (active == null)
+                return false;
+            InstallRaidLeg(active, RaidLegKind.Engage, name, boss.CurrentRegionID, boss.X, boss.Y, boss.Z, boss);
+            return true;
+        }
+    }
+
+    /// <summary>A raid bot this near the boss of an engage leg attacks it (the army column's assist radius).</summary>
+    public const int RaidEngageRadius = 2_500;
+
+    /// <summary>
+    /// Whether a raid bot takes the engage leg's boss as its target: in the boss's region, within <see cref="RaidEngageRadius"/>,
+    /// allowed to attack it, and not already fighting (adds or enemies first, then the boss). Pure.
+    /// </summary>
+    public static bool EngagesRaidBoss(bool sameRegion, float distance, bool allowed, bool fighting) =>
+        sameRegion && distance <= RaidEngageRadius && allowed && !fighting;
 
     /// <summary>An escort leg's point moves with the person it follows once they are this far from it (or in another region).</summary>
     public const int EscortRefreshDistance = 500;
@@ -187,18 +245,24 @@ public static partial class AutonomousRvrEventLayer
             ActiveEvent active = RaidEvent(raidId);
             if (active == null)
                 return false;
-            active.RaidLegSequence++;
-            active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z);
-            active.RaidLegArrivedTick = 0;
-            active.Marching = true;
-            active.MarchLeader = null;
-            if (kind == RaidLegKind.Muster)
-                active.Mustered.Clear();
-            var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-            if (log.IsInfoEnabled) log.Info($"RAID_LEG raid={raidId} target={active.TargetId} leg={active.RaidLegSequence} kind={kind} " +
-                $"place=\"{name}\" region={region} at={x},{y},{z}");
+            InstallRaidLeg(active, kind, name, region, x, y, z, null);
             return true;
         }
+    }
+
+    /// <summary>Gives the raid's event a new leg (the march order's first leg, or the raid core's next one). Called under Sync.</summary>
+    private static void InstallRaidLeg(ActiveEvent active, RaidLegKind kind, string name, ushort region, int x, int y, int z, GameLiving follow)
+    {
+        active.RaidLegSequence++;
+        active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z, follow);
+        active.RaidLegArrivedTick = 0;
+        active.Marching = true;
+        active.MarchLeader = null;
+        if (kind == RaidLegKind.Muster)
+            active.Mustered.Clear();
+        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+        if (log.IsInfoEnabled) log.Info($"RAID_LEG raid={active.RaidId} target={active.TargetId} leg={active.RaidLegSequence} kind={kind} " +
+            $"place=\"{name}\" region={region} at={x},{y},{z}");
     }
 
     /// <summary>Ends the raid's leg: its groups go back to the siege of the keep.</summary>

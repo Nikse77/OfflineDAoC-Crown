@@ -158,7 +158,8 @@ public sealed partial class AutonomousWorldBotController
     {
         if (bot.Realm != order.Attacker) return false;
         // Owner 2026-12-08: the army musters around its placeholder outside the portal keep (or the border keep at home).
-        ArmyMusterPoints.Site site = ArmyMusterPoints.OpeningSite(bot.Realm, _rvrDestination.RegionId);
+        // Owner 2026-12-11 (dragon raid, C3): a raid on a boss names its own muster site.
+        ArmyMusterPoints.Site site = order.MusterSite ?? ArmyMusterPoints.OpeningSite(bot.Realm, _rvrDestination.RegionId);
         if (site == null) return false;
         var home = new AutonomousRvrStaging.BorderKeep(site.Region, ArmyMusterPoints.Position(site), site.Name);
         var members = bot.Group?.GetMembersInTheGroup().OfType<GameBot>().OrderBy(member => member.DatabaseID).ToArray() ?? [bot];
@@ -506,6 +507,8 @@ public sealed partial class AutonomousWorldBotController
             _rvrDestination = new CampDestination(legId, leg.Name, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, 1, false, true);
             _rvrSharedEvent = true;
         }
+        // Owner 2026-12-11 (dragon raid, C3): on an engage leg the army attacks the boss; away from it, it travels as on any leg.
+        if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Engage && TryEngageRaidBoss(bot, leg)) return true;
         var point = new MarchPoint(leg.Name, leg.Region, leg.X, leg.Y, leg.Z, null,
             AutonomousRvrEventLayer.RaidLegArrivalRadius, true);
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March && TryMarchWithArmy(bot, point, order.TargetId)) return true;
@@ -538,6 +541,40 @@ public sealed partial class AutonomousWorldBotController
         if (!sameRegion && TryFrontierTransport(bot, _rvrDestination)) return true;
         FollowKeepTravel(bot, _rvrDestination);
         SetRvrStatus(bot, "Raid: travelling to the next point", leg.Name, $"{(sameRegion ? (int)distance : 0)} units to go");
+        return true;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-11 (dragon raid, C3): a raid bot near the engage leg's boss takes it as its target when it fights nothing
+    /// else (as a marcher helps the column), or holds there while it fights; true when the turn is used. Far from the boss it
+    /// returns false and travels with the leg.
+    /// </summary>
+    private bool TryEngageRaidBoss(GameBot bot, AutonomousRvrEventLayer.RaidLeg leg)
+    {
+        GameLiving boss = leg.Follow;
+        if (boss == null || !boss.IsAlive || boss.ObjectState != GameObject.eObjectState.Active)
+        {
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            SetRvrStatus(bot, "Raid: the target is gone", leg.Name, "Waiting for the raid's next order");
+            return true;
+        }
+        bool sameRegion = bot.CurrentRegionID == boss.CurrentRegionID;
+        float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(boss.X, boss.Y)) : float.MaxValue;
+        if (!sameRegion || distance > AutonomousRvrEventLayer.RaidEngageRadius || bot.Brain is not BotBrain brain)
+            return false;
+        if (AutonomousRvrEventLayer.EngagesRaidBoss(sameRegion, distance, GameServer.ServerRules.IsAllowedToAttack(bot, boss, true),
+                brain.HasAggro))
+        {
+            bot.TargetObject = boss;
+            brain.AddToAggroList(boss, Math.Max(100, boss.EffectiveLevel * 12));
+            brain.FSM.SetCurrentState(eFSMStateType.AGGRO);
+            SetRvrStatus(bot, "Raid: attacking", boss.Name, "The raid's army fights its target");
+            return true;
+        }
+        SetRvrStatus(bot, "Raid: at the target", boss.Name, brain.HasAggro
+            ? "Fighting what stands in the way first"
+            : "The target cannot be attacked now; waiting beside it");
         return true;
     }
 

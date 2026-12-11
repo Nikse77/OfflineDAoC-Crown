@@ -135,7 +135,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_MUSTER_EXTENDED` | the opening muster got an extension |
 | `RAID_MUSTER_LEAVES_WITHOUT` | the opening muster marched with at most `raid_muster_missing_groups` groups missing: present/assigned and the forces left behind |
 | `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
-| `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march or muster point) / reached it |
+| `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march, muster point, or engage: attack the boss the leg follows) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |
 | `RELIC_RAID_REGROUP_LEAVES`, `RELIC_RAID_HOME_MUSTER_LEAVES` | the regroup / home muster ended: groups present / groups of the raid |
 | `RELIC_RAID_CARRIER` | who carries the relic now |
@@ -148,4 +148,6 @@ The herald spots (200 units to one side of each porter) are not checked against 
 
 - Nothing of this has been built or played yet.
 - The King (bot) does not call raids; the other raid kinds (dragons, Darkness Falls) still run on the old PvE system.
+- The raid core can already take a boss as target (its own muster site, the first march leg given at the march order, and an
+  engage leg that attacks the boss; `RAID_EVENT_STARTED` then ends with `boss=True`), but no raid uses it yet: the dragon raid will.
 - A defender already in the siege before the raid caps applied is not removed.
