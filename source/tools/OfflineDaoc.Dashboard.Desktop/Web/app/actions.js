@@ -236,13 +236,17 @@ wrapTab('events', async content => {
   const events = await call('/events');
   const target = events.find(e => e.id === f.selected);
   const confirmFor = (action, kind) => action === 'stop' ? 'STOP-EVENT' : action === 'reset-cooldown' ? 'RESET-COOLDOWN'
-    : ['Dragon', 'Epic dungeon', 'Neutral raid'].includes(kind) ? 'FORCE-EXPEDITION'
+    : kind === 'Dragon' ? 'DRAGON-RAID'
+    : ['Epic dungeon', 'Neutral raid'].includes(kind) ? 'FORCE-EXPEDITION'
     : action === 'start' && kind === 'Relic keep' ? 'RELIC-RAID' : '';
   const button = (label, action, cls) => el('button', { type: 'button', class: cls, disabled: !target, onclick: async () => {
     const needed = confirmFor(action, target.kind);
     const text = action === 'start' && needed === 'RELIC-RAID'
       ? `Start a relic raid (test) on ${target.name}? It reserves the whole relic raid army out of level 50 groups; STOP EVENT ends it.`
+      : action === 'start' && needed === 'DRAGON-RAID'
+      ? `Start a dragon raid (test) on ${target.name}? The dragon's own realm hunts it whatever realm acts; it reserves the whole dragon raid army out of level 50 groups; STOP EVENT ends it.`
       : action === 'start' && needed ? 'Force this expedition? It needs 300 available level 50 bots and reassigns their ordinary tasks.'
+      : action === 'stop' && target.kind === 'Dragon' ? `Stop the dragon raid on ${target.name} now? It ends as failed, its groups are released and a new raid can start at once.`
       : action === 'stop' && target.kind === 'Relic keep' ? `Stop the relic raid on ${target.name} now? It ends as failed, its groups are released and a new raid can start at once. A relic already taken stays with its carrier.`
       : action === 'stop' ? `Stop the ${target.name} expedition now? The bots stop and return to their own goals.`
       : action === 'reset-cooldown' ? 'Reset this event\'s cooldown? Monsters might not have respawned yet.' : `Start ${target.name}?`;

@@ -297,7 +297,9 @@ namespace DOL.GS
                     if (Random.Shared.NextDouble() >= RealmRaidRecruitmentPolicy.NewEventChance) return false;
                     if (AutonomousBotRegistry.Snapshot().Count(b => IsEligible(b) && b.Realm == leader.Realm &&
                         AutonomousObjectiveAssignments.Is(b, eAutonomousObjectiveKind.GroupPve)) < RealmRaidRecruitmentPolicy.AutonomousMinimumPresent) return false;
+                    // Owner 2026-12-11 (dragon raid plan, C7): the dragons are hunted only by the dragon raid (the High King's call).
                     var definition = Definitions.Where(d => d.Realm == leader.Realm && Available(d.Id) &&
+                            DragonRaid.RealmOfRowId(d.Id) == eRealm.None &&
                             MayStartAutomatic(d.Id, LastAutomatic.GetValueOrDefault(leader.Realm)))
                         .OrderBy(_ => Random.Shared.Next()).FirstOrDefault();
                     if (definition == null || !Start(definition.Id, leader.Realm, out _)) return false;

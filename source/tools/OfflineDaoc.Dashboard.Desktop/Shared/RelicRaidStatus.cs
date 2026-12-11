@@ -12,6 +12,12 @@ internal static class RelicRaidStatus
     public static bool IsRelicRaid(string? state) =>
         state != null && state.StartsWith(Prefix, System.StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>Owner 2026-12-11 (dragon raid plan, C7): a dragon's row under a dragon raid publishes "Dragon raid - &lt;phase&gt;".</summary>
+    public const string DragonPrefix = "Dragon raid";
+
+    public static bool IsDragonRaid(string? state) =>
+        state != null && state.StartsWith(DragonPrefix, System.StringComparison.OrdinalIgnoreCase);
+
     /// <summary>
     /// Owner 2026-12-08: STOP EVENT is for a running expedition (dragon, epic dungeon, neutral raid) and for a relic keep under a
     /// running relic raid; keep sieges end on their own. Pure; the desktop and the web dashboard use the same rule.

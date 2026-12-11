@@ -115,6 +115,11 @@ desktop dashboard asks first; the web admin needs the confirmation `RELIC-RAID`.
 ("Relic raid - Regroup"). STOP EVENT ends a running expedition (dragon, epic dungeon, neutral raid) and a running relic raid; a
 stopped relic raid is aborted, its groups are released, and the next raid may start at once. Keep sieges end on their own.
 
+A dragon row starts the dragon raid of the dragon's own realm (whatever realm acts), as a test without the High King's call; the
+desktop dashboard asks first and the web admin needs `DRAGON-RAID`. The row shows "Dragon raid - <phase>" with the muster or march
+deadline (no limit while waiting for the landing and in battle), else Available, Respawning (with its time) or Encounter
+unavailable; STOP EVENT aborts it like a relic raid. The army size is DRAGON ATTACKERS in the Options tab (`dragon_raid_attackers`).
+
 ## 5. Database scripts
 
 Both need the server stopped and are run once, on the owner's word:
@@ -148,7 +153,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 ## 7. Known limits
 
 - Nothing of this has been built or played yet.
-- The King (bot) does not call raids; the other raid kinds (dragons, Darkness Falls) still run on the old PvE system.
-- The raid core can already take a boss as target (its own muster site, the first march leg given at the march order, and an
-  engage leg that attacks the boss; `RAID_EVENT_STARTED` then ends with `boss=True`), but no raid uses it yet: the dragon raid will.
+- The King (bot) does not call raids; epic dungeons, Darkness Falls and Summoner's Hall still run on the old PvE system.
+- The dragon raid runs on this core (its own muster site, the march to the post before the lair, an engage leg that attacks the
+  dragon; `RAID_EVENT_STARTED` then ends with `boss=True`). The old dragon expeditions no longer start, automatic or forced.
 - A defender already in the siege before the raid caps applied is not removed.

@@ -83,6 +83,26 @@ namespace DOL.GS
             {
                 if (request.CreatedUtc < DateTime.UtcNow.AddMinutes(-2))
                 { Complete(request, false, "The queued request expired before execution; please try again."); return; }
+                // Owner 2026-12-11 (dragon raid plan, C7): a dragon row starts and stops the realm's dragon raid on the raid core, as a
+                // test (no High King call; the dragon's own realm always hunts it). The old dragon expedition is no longer started here.
+                eRealm dragonRealm = DragonRaid.RealmOfRowId(request.TargetId);
+                if (dragonRealm != eRealm.None)
+                {
+                    if (request.Action == "start")
+                    {
+                        bool started = DragonRaid.Start(dragonRealm, "dashboard (test)", out string dragonReason);
+                        Complete(request, started, dragonReason);
+                    }
+                    else if (request.Action == "stop" && request.Confirmed)
+                    {
+                        bool stopped = DragonRaid.Stop(dragonRealm, out string stopReason);
+                        Complete(request, stopped, stopReason);
+                    }
+                    else if (request.Action == "reset-cooldown")
+                        Complete(request, false, "A dragon raid has no cooldown of its own: it waits only for the raid slot and for the dragon to be alive.");
+                    else Complete(request, false, "Unknown action or missing confirmation.");
+                    return;
+                }
                 if (AutonomousRealmRaid.Definitions.Any(d => d.Id == request.TargetId))
                 {
                     if (request.Action == "reset-cooldown" && request.Confirmed)

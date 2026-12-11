@@ -323,13 +323,14 @@ internal sealed class ServerSettings
     /// <summary>The opening-muster tolerance in the Options tab: how many assigned groups may be missing.</summary>
     public const int RaidMusterMissingGroupsMinimum = 0, RaidMusterMissingGroupsMaximum = 10;
 
-    /// <summary>Owner 2026-12-07 (relic raid, C8): relic_raid_attackers / relic_raid_defenders / relic_raid_third_realm (80 / 32 / 0). Owner 2026-12-11: raid_muster_missing_groups (2). Read at startup.</summary>
-    public void PersistRelicRaidNumbers(int attackers, int defenders, int thirdRealm, int musterMissingGroups)
+    /// <summary>Owner 2026-12-07 (relic raid, C8): relic_raid_attackers / relic_raid_defenders / relic_raid_third_realm (80 / 32 / 0). Owner 2026-12-11: raid_muster_missing_groups (2) and dragon_raid_attackers (80). Read at startup.</summary>
+    public void PersistRelicRaidNumbers(int attackers, int defenders, int thirdRealm, int musterMissingGroups, int dragonAttackers)
     {
         if (attackers is < RelicRaidAttackersMinimum or > RelicRaidAttackersMaximum ||
+            dragonAttackers is < RelicRaidAttackersMinimum or > RelicRaidAttackersMaximum ||
             defenders is < 0 or > RelicRaidOthersMaximum || thirdRealm is < 0 or > RelicRaidOthersMaximum ||
             musterMissingGroups is < RaidMusterMissingGroupsMinimum or > RaidMusterMissingGroupsMaximum)
-            throw new InvalidOperationException("Relic raid attackers must be 8 to 240; defenders and third realm 0 to 240; missing groups at the muster 0 to 10.");
+            throw new InvalidOperationException("Relic and dragon raid attackers must be 8 to 240; defenders and third realm 0 to 240; missing groups at the muster 0 to 10.");
 
         using var connection = Open();
         using var transaction = connection.BeginTransaction();
@@ -339,6 +340,7 @@ internal sealed class ServerSettings
                      ("relic_raid_defenders", "32", defenders, "Relic raid: level-50 bots of the relic's realm called to defend when the raid is seen."),
                      ("relic_raid_third_realm", "0", thirdRealm, "Relic raid: level-50 bots of the third realm that join the fight. 0 keeps the third realm out."),
                      ("raid_muster_missing_groups", "2", musterMissingGroups, "Opening muster: how many assigned groups may be missing when the raid marches (0 to 10); the missing groups leave the raid. 0 keeps the old rule that every group must be there."),
+                     ("dragon_raid_attackers", "80", dragonAttackers, "Dragon raid: level-50 bots of the realm that hunt its dragon (groups of eight, the High King's group included)."),
                  })
         {
             using var command = connection.CreateCommand();

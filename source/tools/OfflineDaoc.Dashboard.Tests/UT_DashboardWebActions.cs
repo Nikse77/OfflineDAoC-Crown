@@ -53,7 +53,8 @@ namespace DOL.UnitTests
         [Test] public void EveryDestructiveActionHasItsOwnConfirmText()
         {
             string[] texts = [WebAdmin.ConfirmStopServer, WebAdmin.ConfirmForceClose, WebAdmin.ConfirmDeleteAllBots, WebAdmin.ConfirmResetKeeps,
-                WebAdmin.ConfirmDeleteRecords, WebAdmin.ConfirmStopEvent, WebAdmin.ConfirmResetCooldown, WebAdmin.ConfirmForceExpedition];
+                WebAdmin.ConfirmDeleteRecords, WebAdmin.ConfirmStopEvent, WebAdmin.ConfirmResetCooldown, WebAdmin.ConfirmForceExpedition,
+                WebAdmin.ConfirmRelicRaid, WebAdmin.ConfirmDragonRaid];
             Assert.That(texts, Is.Unique);
             Assert.That(texts.All(text => text == text.ToUpperInvariant() && text.Length > 6), Is.True);
         }
@@ -68,7 +69,7 @@ namespace DOL.UnitTests
             Assert.That(WebAdmin.ValidateCreate(realm, count, level) == null, Is.EqualTo(ok));
 
         [TestCase("stop", "Dragon", "STOP-EVENT")] [TestCase("reset-cooldown", "Keep", "RESET-COOLDOWN")]
-        [TestCase("start", "Dragon", "FORCE-EXPEDITION")] [TestCase("start", "Epic dungeon", "FORCE-EXPEDITION")]
+        [TestCase("start", "Dragon", "DRAGON-RAID")] [TestCase("start", "Epic dungeon", "FORCE-EXPEDITION")]
         [TestCase("start", "Neutral raid", "FORCE-EXPEDITION")] [TestCase("start", "Keep", "")] [TestCase("start", "Relic", "")]
         [TestCase("start", "Relic keep", "RELIC-RAID")]
         public void AnEventActionAsksForTheTextTheDashboardAsksAQuestionFor(string action, string kind, string expected) =>

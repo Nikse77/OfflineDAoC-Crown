@@ -16,6 +16,22 @@ namespace DOL.UnitTests
         public void ARelicRaidStateIsRecognised(string? state, bool expected) =>
             Assert.That(RelicRaidStatus.IsRelicRaid(state), Is.EqualTo(expected));
 
+        // Owner 2026-12-11 (dragon raid plan, C7): a dragon's row under a dragon raid is an active event in every phase.
+        [TestCase("Dragon raid - Gather", true)]
+        [TestCase("Dragon raid - Wait", true)]
+        [TestCase("dragon raid - Fight", true)]
+        [TestCase("Available", false)]
+        [TestCase("Respawning", false)]
+        [TestCase(null, false)]
+        public void ADragonRaidStateIsRecognised(string? state, bool expected) =>
+            Assert.That(RelicRaidStatus.IsDragonRaid(state), Is.EqualTo(expected));
+
+        // The dragon row is an active event exactly while its state is a dragon raid's (Models.cs: IsActiveEvent).
+        [TestCase("Dragon raid - Wait", true)]
+        [TestCase("Available", false)]
+        public void ADragonUnderARaidCanBeStopped(string state, bool expected) =>
+            Assert.That(RelicRaidStatus.CanStop("Dragon", state, RelicRaidStatus.IsDragonRaid(state)), Is.EqualTo(expected));
+
         // Owner 2026-12-08: STOP EVENT for running expeditions and a relic keep under a running relic raid only.
         [TestCase("Dragon", "Muster", true, true)]
         [TestCase("Neutral raid", "Running", true, true)]

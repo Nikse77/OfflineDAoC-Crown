@@ -60,7 +60,7 @@ internal sealed class EventView : INotifyPropertyChanged
         : Objective.State.StartsWith("SIEGE", StringComparison.OrdinalIgnoreCase) ||
           Objective.State.StartsWith("DROPPED", StringComparison.OrdinalIgnoreCase) ||
           Objective.State.StartsWith("RAID", StringComparison.OrdinalIgnoreCase) ||
-          RelicRaidStatus.IsRelicRaid(Objective.State) ? "Battle"
+          RelicRaidStatus.IsRelicRaid(Objective.State) || RelicRaidStatus.IsDragonRaid(Objective.State) ? "Battle"
         : Objective.State.StartsWith("ESCORT", StringComparison.OrdinalIgnoreCase) ||
           Objective.State.StartsWith("INTERCEPT", StringComparison.OrdinalIgnoreCase) ? "Carrier" : "";
 
@@ -68,6 +68,7 @@ internal sealed class EventView : INotifyPropertyChanged
         : Objective.CooldownMilliseconds > 0 ? $"{Math.Ceiling(Objective.CooldownMilliseconds / 60000d)} min"
         : Objective.State == "Encounter unavailable" ? "Not ready"
         : Objective.Kind == "Relic" || Objective.State.StartsWith("RAID") || Objective.State.StartsWith("SIEGE") ||
+          RelicRaidStatus.IsDragonRaid(Objective.State) ||
           Objective.State.Contains("rally", StringComparison.OrdinalIgnoreCase) ? "—" : "Ready";
 
     // Forced expeditions publish -1: they have no clock and run until stopped.
@@ -263,7 +264,14 @@ public partial class MainWindow
             view.Objective.IsCatalogOnly || string.IsNullOrEmpty(view.Id))
             return;
         RvrObjective target = view.Objective;
-        if (action == "start" && target.Kind is "Dragon" or "Epic dungeon" or "Neutral raid" && MessageBox.Show(this,
+        // Owner 2026-12-11 (dragon raid plan, C7): a dragon row starts the dragon raid of the dragon's own realm, as a test.
+        if (action == "start" && target.Kind == "Dragon" && MessageBox.Show(this,
+                $"Start a dragon raid (test) on {target.Name}? The High King's call is skipped, and {target.Owner} hunts its own dragon whatever realm acts.\n\n" +
+                "The raid reserves its whole army (the dragon attackers of the Options tab) out of whole level-50 groups, the King's first; their tasks are dropped. " +
+                "The army musters at the realm's inland hub, marches before the lair and attacks when the dragon has landed. " +
+                "Only one raid runs on the server at a time. It ends when the dragon dies, when the army is wiped out or late, or with STOP EVENT.",
+                "Start a dragon raid (test)", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
+        if (action == "start" && target.Kind is "Epic dungeon" or "Neutral raid" && MessageBox.Show(this,
                 "Force this expedition? This requires 300 available level-50 autonomous bots and reassigns their ordinary tasks. Bots already assigned or reserved for another expedition or siege are protected. Departure requires 200 individually present bots; late arrivals join directly.\n\n" +
                 "The closest available bots are chosen first. Everyone travels to a safe service hub together, then formed parties advance to the encounter. The attack starts as soon as 200 have arrived (and a dragon has landed). A forced expedition has no time limit: it runs until the encounter is defeated or you press STOP EVENT.\n\n" +
                 "A forced expedition may run alongside another event in this realm, but cannot duplicate the same encounter. This explicit order can override the Bot Goals Setting percentages for its participants. Players, companions and mixed-level parties are excluded.",
@@ -276,6 +284,8 @@ public partial class MainWindow
         if (action == "stop" && MessageBox.Show(this,
                 target.Kind == "Relic keep"
                     ? $"Stop the relic raid on {target.Name} now? It ends as failed and its groups are released to their own goals. No wait is set, so a new raid can start at once. A relic already taken stays with its carrier."
+                    : target.Kind == "Dragon"
+                    ? $"Stop the dragon raid on {target.Name} now? It ends as failed and its groups are released to their own goals. No wait is set, so a new raid can start at once."
                     : $"Stop the {target.Name} expedition now? The bots stop and return to their own goals. No cooldown is set, so it can be started again.",
                 "Stop event", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes) return;
         if (action == "reset-cooldown" && MessageBox.Show(this,

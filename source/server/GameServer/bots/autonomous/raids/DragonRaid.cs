@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
+using System.Threading;
 
 namespace DOL.GS
 {
@@ -64,6 +65,15 @@ namespace DOL.GS
         private static readonly object Sync = new();
         private static State _state;
         private static FinishedLoot _finished;
+        // Owner 2026-12-11 (C7): each realm's dragon as last found, also while it is dead and respawning (for the dashboard).
+        private static readonly GameNPC[] Known = new GameNPC[4];
+
+        /// <summary>The prefix of a dragon raid's state on the dashboard ("Dragon raid - Fight").</summary>
+        public const string DashboardStatePrefix = "Dragon raid";
+
+        /// <summary>One dragon's row on the dashboard's events tab.</summary>
+        public sealed record DashboardRow(string Id, string Name, eRealm Realm, string State, string Location, string Forces,
+            long RespawnMilliseconds, long PhaseRemainingMilliseconds, string Phase);
 
         /// <summary>The raid under way, for the NPC and the dashboard: its realm, dragon and phase; null when none.</summary>
         public static (string RaidId, eRealm Realm, string Dragon, Phase Phase)? Current
@@ -92,6 +102,120 @@ namespace DOL.GS
             eRealm.Hibernia => 200,
             _ => 0,
         };
+
+        /// <summary>The dashboard's id of the realm's dragon row ("dragon-albion"); null for no realm. Pure.</summary>
+        public static string RowId(eRealm realm) => realm switch
+        {
+            eRealm.Albion => "dragon-albion",
+            eRealm.Midgard => "dragon-midgard",
+            eRealm.Hibernia => "dragon-hibernia",
+            _ => null,
+        };
+
+        /// <summary>The realm of a dashboard dragon row id; eRealm.None for any other id. Pure.</summary>
+        public static eRealm RealmOfRowId(string id) => id switch
+        {
+            "dragon-albion" => eRealm.Albion,
+            "dragon-midgard" => eRealm.Midgard,
+            "dragon-hibernia" => eRealm.Hibernia,
+            _ => eRealm.None,
+        };
+
+        /// <summary>
+        /// The dashboard's row id for a raid event's target ("raid-dragon-albion" gives "dragon-albion"), so that the raid's bots are
+        /// listed under the dragon's row; any other target is returned as it is. Pure.
+        /// </summary>
+        public static string RowIdOfTarget(string targetId) =>
+            targetId != null && targetId.StartsWith("raid-dragon-", StringComparison.Ordinal) && RealmOfRowId(targetId.Substring(5)) != eRealm.None
+                ? targetId.Substring(5) : targetId;
+
+        /// <summary>
+        /// The phase text and time left of a dragon raid for the dashboard, from the deadlines the raid really uses (the opening
+        /// muster's deadline, the march limit); -1: the phase has no deadline (waiting for the landing, the fight). Pure.
+        /// </summary>
+        public static (string Phase, long RemainingMilliseconds) PhaseView(Phase phase, bool marching, long musterDeadline, long marchTick,
+            long now, long marchMilliseconds)
+        {
+            static long Left(long deadline, long now) => Math.Max(0, deadline - now);
+            return phase switch
+            {
+                Phase.Gather when marching => ("Marching", marchTick > 0 ? Left(marchTick + marchMilliseconds, now) : -1),
+                Phase.Gather => ("Muster", musterDeadline > 0 ? Left(musterDeadline, now) : -1),
+                Phase.Wait => ("Waiting for landing", -1),
+                _ => ("Battle", -1),
+            };
+        }
+
+        /// <summary>
+        /// Owner 2026-12-11 (C7): the three dragons' rows for the dashboard: the raid's phase while one runs on the dragon, else
+        /// "Available", "Respawning" (with its time) or "Encounter unavailable".
+        /// </summary>
+        public static DashboardRow[] DashboardRows(long now)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            var info = state == null ? null : AutonomousRvrEventLayer.GetRaidEventInfo(state.RaidId);
+            return new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia }.Select(realm =>
+            {
+                GameNPC dragon = KnownDragon(realm);
+                string name = dragon?.Name ?? DragonName(realm);
+                string location = dragon?.CurrentZone?.Description ?? name;
+                if (state != null && state.Realm == realm)
+                {
+                    var view = PhaseView(state.Phase, info?.Marching == true, info?.MusterDeadlineTick ?? 0, info?.MarchTick ?? 0, now,
+                        Math.Max(1, RaidProperties.RAID_MARCH_MINUTES) * 60_000L);
+                    return new DashboardRow(RowId(realm), name, realm, $"{DashboardStatePrefix} - {state.Phase}", location,
+                        $"{ArmyBots(state.RaidId).Length} bots in the army", 0, view.RemainingMilliseconds, view.Phase);
+                }
+                long respawn = dragon != null && !dragon.IsAlive ? dragon.RespawnRemainingMilliseconds : 0;
+                string idle = dragon == null ? "Encounter unavailable"
+                    : dragon.IsAlive && dragon.ObjectState == GameObject.eObjectState.Active ? "Available"
+                    : respawn > 0 ? "Respawning" : "Encounter unavailable";
+                return new DashboardRow(RowId(realm), name, realm, idle, location, "", respawn, 0, "");
+            }).ToArray();
+        }
+
+        /// <summary>The realm's dragon as last found in its region, also while it respawns; found again once it left the world.</summary>
+        private static GameNPC KnownDragon(eRealm realm)
+        {
+            int index = (int)realm;
+            if (index < 1 || index > 3)
+                return null;
+            GameNPC known = Volatile.Read(ref Known[index]);
+            if (known != null && (known.ObjectState == GameObject.eObjectState.Active || known.IsRespawning))
+                return known;
+            known = WorldMgr.GetRegion(DragonRegion(realm))?.Objects.OfType<GameNPC>().FirstOrDefault(npc => IsDragonOf(realm, npc));
+            Volatile.Write(ref Known[index], known);
+            return known;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-11 (C7): the dashboard's STOP on the realm's dragon raid. The raid ends as failed through the usual end (its
+        /// groups are released on the next pulse), with no wait before the next raid. Called from the coordinator's serial pulse.
+        /// </summary>
+        public static bool Stop(eRealm realm, out string reason)
+        {
+            State state;
+            lock (Sync)
+                state = _state;
+            string name = DragonName(realm) ?? "this dragon";
+            if (state == null || state.Realm != realm)
+            {
+                reason = $"No dragon raid is running on {name}.";
+                return false;
+            }
+            RaidLifecycle.MarkStopped(state.RaidId);
+            if (!Finish(state, false, "Dragon raid stopped from the dashboard", GameLoop.GameLoopTime))
+            {
+                // The raid had already ended on its own (its end is queued): it keeps its own outcome and wait.
+                RaidLifecycle.UnmarkStopped(state.RaidId);
+                reason = $"No dragon raid is running on {name}.";
+                return false;
+            }
+            reason = $"The dragon raid on {name} was stopped: its groups are released, and a new raid may start at once.";
+            return true;
+        }
 
         /// <summary>The realm's dragon when it is alive in the world; null while it is dead (respawning).</summary>
         public static GameNPC FindDragon(eRealm realm) =>
@@ -314,7 +438,7 @@ namespace DOL.GS
             Log($"DRAGON_RAID_PHASE raid={state.RaidId} phase={phase} why=\"{why}\"");
         }
 
-        private static void Finish(State state, bool success, string reason, long now)
+        private static bool Finish(State state, bool success, string reason, long now)
         {
             if (success)
             {
@@ -324,11 +448,12 @@ namespace DOL.GS
                     _finished = new FinishedLoot(state.Dragon, members, state.Ledger, now + CompletedLootMilliseconds);
             }
             if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
-                return;
+                return false;
             RealmEventNotices.Queue(state.TargetId, state.Realm, success
                 ? $"{state.Dragon?.Name} is slain! Our army returns in triumph."
                 : $"The dragon raid has failed. {state.Dragon?.Name} still rules its lair.");
             Log($"DRAGON_RAID_ENDED raid={state.RaidId} success={success} phase={state.Phase} reason=\"{reason}\"");
+            return true;
         }
 
         private static void Log(string message)

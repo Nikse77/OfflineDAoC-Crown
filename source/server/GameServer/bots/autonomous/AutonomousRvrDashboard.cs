@@ -235,10 +235,14 @@ public static class AutonomousRvrDashboard
                     AutonomousRvrEventLayer.RelicCarrierTargetId(relic), Attacker: carrier == null ? "" : GlobalConstants.RealmToName(carrier.Realm));
             });
             var forceTargets = AutonomousRvrEventLayer.ForceTargets();
-            var raids = AutonomousRealmRaid.Snapshot().Select(r => new Objective(r.Id.StartsWith("epic-") ? "Epic dungeon" : r.Id.StartsWith("summoners-") || r.Id.StartsWith("darkness-") ? "Neutral raid" : "Dragon", r.Name, r.Realm, r.State,
+            // Owner 2026-12-11 (dragon raid plan, C7): the dragons' rows come from the dragon raid, not from the old expeditions.
+            var raids = AutonomousRealmRaid.Snapshot().Where(r => DragonRaid.RealmOfRowId(r.Id) == eRealm.None).Select(r => new Objective(r.Id.StartsWith("epic-") ? "Epic dungeon" : r.Id.StartsWith("summoners-") || r.Id.StartsWith("darkness-") ? "Neutral raid" : "Dragon", r.Name, r.Realm, r.State,
                 r.Name, "", $"{r.Present}/{r.Assigned} · start at {r.Suggested}",
                 r.Id, r.State is "Respawning" or "Event cooldown" ? r.Remaining : 0,
                 r.Phase.Length > 0 ? r.Remaining : 0, r.Phase));
+            var dragons = DragonRaid.DashboardRows(GameLoop.GameLoopTime).Select(d => new Objective("Dragon", d.Name,
+                GlobalConstants.RealmToName(d.Realm), d.State, d.Location, "", d.Forces, d.Id, d.RespawnMilliseconds,
+                d.PhaseRemainingMilliseconds, d.Phase));
             var participants = AutonomousBotRegistry.Snapshot().Where(AutonomousRealmRaid.IsEligible).Select(bot =>
             {
                 string force = bot.TempProperties.GetProperty<string>("RvrEventForce") ?? $"rvr-{bot.DatabaseID}";
@@ -246,7 +250,7 @@ public static class AutonomousRvrDashboard
                 if (raid != null) return new Participant(raid.EventId, $"Party: {bot.Group?.LivingLeader?.Name}", bot.Name,
                     GlobalConstants.RealmToName(bot.Realm), bot.CurrentZone?.Description ?? "Unknown", bot.PersistentRecord?.Activity ?? "", bot.X, bot.Y, bot.Z);
                 return forceTargets.TryGetValue(force, out string target)
-                    ? new Participant(target, force, bot.Name, GlobalConstants.RealmToName(bot.Realm), bot.CurrentZone?.Description ?? "Unknown",
+                    ? new Participant(DragonRaid.RowIdOfTarget(target), force, bot.Name, GlobalConstants.RealmToName(bot.Realm), bot.CurrentZone?.Description ?? "Unknown",
                         bot.PersistentRecord?.Activity ?? "", bot.X, bot.Y, bot.Z) : null;
             }).Where(p => p != null).ToArray();
             // Owner 2026-11-01: groups on patrol are in no siege, so they were in no list. Each patrol zone is a row of its own.
@@ -275,7 +279,7 @@ public static class AutonomousRvrDashboard
                     "", forces, $"rvr-patrol-{region}-{patrolZone.Zone}");
             }).ToArray();
             string json = JsonSerializer.Serialize(new Snapshot(DateTime.UtcNow, true,
-                keeps.Concat(relics).Concat(raids).Concat(patrolRows).ToArray(), participants.Concat(onPatrol).ToArray(), BattlegroundStatus()));
+                keeps.Concat(relics).Concat(raids).Concat(dragons).Concat(patrolRows).ToArray(), participants.Concat(onPatrol).ToArray(), BattlegroundStatus()));
             File.WriteAllText(FilePath + ".tmp", json);
             OfflineDaoc.ServerChannel.SnapshotFile.Replace(FilePath + ".tmp", FilePath);
         }

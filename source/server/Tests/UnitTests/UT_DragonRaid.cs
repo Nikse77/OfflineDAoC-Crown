@@ -72,6 +72,40 @@ namespace DOL.UnitTests
             Assert.That(DragonRegion(eRealm.Hibernia), Is.EqualTo((ushort)200));
         });
 
+        // Owner 2026-12-11 (C7): the dashboard's dragon rows and the raid's bots under them.
+        [TestCase(eRealm.Albion, "dragon-albion")]
+        [TestCase(eRealm.Midgard, "dragon-midgard")]
+        [TestCase(eRealm.Hibernia, "dragon-hibernia")]
+        public void EachDragonRowHasItsRealm(eRealm realm, string id)
+        {
+            Assert.That(RowId(realm), Is.EqualTo(id));
+            Assert.That(RealmOfRowId(id), Is.EqualTo(realm));
+            Assert.That(RowIdOfTarget("raid-" + id), Is.EqualTo(id));
+        }
+
+        [TestCase("epic-albion")]
+        [TestCase("rvr-keep-50")]
+        [TestCase("dragon-mordor")]
+        [TestCase("")]
+        [TestCase(null)]
+        public void OtherIdsAreNoDragonRows(string id)
+        {
+            Assert.That(RealmOfRowId(id), Is.EqualTo(eRealm.None));
+            Assert.That(RowIdOfTarget(id), Is.EqualTo(id));
+            Assert.That(RowId(eRealm.None), Is.Null);
+        }
+
+        [Test]
+        public void TheDashboardShowsTheRaidsOwnDeadlines() => Assert.Multiple(() =>
+        {
+            Assert.That(PhaseView(Phase.Gather, false, 70_000, 0, 10_000, 600_000), Is.EqualTo(("Muster", 60_000L)));
+            Assert.That(PhaseView(Phase.Gather, false, 0, 0, 10_000, 600_000), Is.EqualTo(("Muster", -1L)));
+            Assert.That(PhaseView(Phase.Gather, true, 70_000, 100_000, 400_000, 600_000), Is.EqualTo(("Marching", 300_000L)));
+            Assert.That(PhaseView(Phase.Gather, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Marching", 0L)));
+            Assert.That(PhaseView(Phase.Wait, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Waiting for landing", -1L)));
+            Assert.That(PhaseView(Phase.Fight, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Battle", -1L)));
+        });
+
         [Test]
         public void TheRaidSlotNamesADragonRaid()
         {
