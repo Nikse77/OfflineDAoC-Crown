@@ -1,0 +1,2 @@
+# Archived quest sources are kept byte-for-byte for restore (no EOL conversion).
+attic/atlas-quests-2026-12-11/**/*.cs -text
