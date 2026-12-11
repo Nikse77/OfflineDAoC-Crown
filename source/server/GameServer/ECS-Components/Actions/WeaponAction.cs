@@ -354,6 +354,9 @@ namespace DOL.GS
             // Notify the target of our attack (sends damage messages, should be before damage).
             target.OnAttackedByEnemy(attackData);
 
+            // Owner 2026-12-11: hidden @@DMG O/I for a negated swing; one call per MakeAttack (main, off hand and Savage).
+            CombatTextLines.OnNegated(target, attackData.Attacker, attackData.AttackResult, attackData.IsSpellResisted);
+
             // Deal damage and start effects.
             // `AttackData` doesn't contain the armor / shield hit, so we must again fetch it from the target's inventory.
             if (attackData.AttackResult is eAttackResult.HitUnstyled or eAttackResult.HitStyle)

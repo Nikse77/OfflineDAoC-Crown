@@ -138,6 +138,8 @@ namespace DOL.GS.Spells
 				// check for bladeturn miss
 				if (ad.AttackResult == eAttackResult.Missed)
 				{
+					// Owner 2026-12-11: hidden @@DMG O/I for a bladeturn miss.
+					CombatTextLines.OnNegated(target, ad.Attacker, ad.AttackResult, ad.IsSpellResisted);
 					return 0;
 				}
 
@@ -147,6 +149,8 @@ namespace DOL.GS.Spells
 					m_handler.MessageToCaster("You miss!", eChatType.CT_YouHit);
 					m_handler.MessageToLiving(target, caster.GetName(0, false) + " missed!", eChatType.CT_Missed);
 					target.OnAttackedByEnemy(ad);
+					// Owner 2026-12-11: hidden @@DMG O/I for a missed arrow.
+					CombatTextLines.OnNegated(target, ad.Attacker, ad.AttackResult, ad.IsSpellResisted);
 					target.StartInterruptTimer(target.SpellInterruptDuration, ad.AttackType, caster);
 					if (target is GameNPC)
 					{
@@ -207,6 +211,8 @@ namespace DOL.GS.Spells
 							if (blockchance >= Util.Random(1, 100))
 							{
 								arrowBlock = true;
+								// Owner 2026-12-11: hidden @@DMG O/I for a shield-blocked arrow; DamageTarget later reports the hit.
+								CombatTextLines.OnNegated(target, caster, eAttackResult.Blocked, false);
 								m_handler.MessageToLiving(player, "You block " + caster.GetName(0, false) + "'s arrow!", eChatType.CT_System);
 
 								if (m_handler.Spell.Target != eSpellTarget.AREA)

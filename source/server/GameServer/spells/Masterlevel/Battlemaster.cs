@@ -422,6 +422,8 @@ namespace DOL.GS.Spells
 
             // send animation before dealing damage else dead livings show no animation
             ad.Target.OnAttackedByEnemy(ad);
+            // Owner 2026-12-11: hidden @@DMG O/I for a negated Throw Weapon.
+            CombatTextLines.OnNegated(ad.Target, ad.Attacker, ad.AttackResult, ad.IsSpellResisted);
             ad.Attacker.DealDamage(ad);
         }
 

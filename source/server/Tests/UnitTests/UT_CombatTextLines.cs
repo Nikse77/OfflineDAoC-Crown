@@ -1,3 +1,5 @@
+using System;
+using System.Linq;
 using System.Reflection;
 using DOL.GS;
 using DOL.GS.ServerProperties;
@@ -6,8 +8,8 @@ using NUnit.Framework;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// Owner 2026-12-11: hidden combat-text lines sent to the client (@@DMG D/T/H/G). The tests cover the pure formatting
-    /// and decision parts; the damage/heal hooks themselves are not exercised here.
+    /// Owner 2026-12-11: hidden combat-text lines sent to the client (@@DMG D/T/H/G/O/I). The tests cover the pure
+    /// formatting and decision parts; the damage/heal/negated hooks themselves are not exercised here.
     /// </summary>
     [TestFixture]
     public class UT_CombatTextLines
@@ -56,6 +58,69 @@ namespace DOL.UnitTests
         [TestCase(false, true, false, false, 1, false)]
         public void GivenHealOnlyForAPlayerHealingAnother(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, bool regenerated, int healthChanged, bool expected) =>
             Assert.That(CombatTextLines.SendsGivenHeal(enabled, sourceIsPlayer, sourceIsTarget, regenerated, healthChanged), Is.EqualTo(expected));
+
+        [TestCase(eAttackResult.Missed, false, "Miss")]
+        [TestCase(eAttackResult.Missed, true, "Resist")]
+        [TestCase(eAttackResult.Evaded, false, "Evade")]
+        [TestCase(eAttackResult.Blocked, false, "Block")]
+        [TestCase(eAttackResult.Parried, false, "Parry")]
+        [TestCase(eAttackResult.Fumbled, false, "Fumble")]
+        [TestCase(eAttackResult.Bodyguarded, false, "Guard")]
+        [TestCase(eAttackResult.Phaseshift, false, "Phase")]
+        [TestCase(eAttackResult.Grappled, false, "Grapple")]
+        [TestCase(eAttackResult.Any, false, null)]
+        [TestCase(eAttackResult.HitUnstyled, false, null)]
+        [TestCase(eAttackResult.HitStyle, false, null)]
+        [TestCase(eAttackResult.NotAllowed_ServerRules, false, null)]
+        [TestCase(eAttackResult.NoTarget, false, null)]
+        [TestCase(eAttackResult.TargetDead, false, null)]
+        [TestCase(eAttackResult.OutOfRange, false, null)]
+        [TestCase(eAttackResult.NoValidTarget, false, null)]
+        [TestCase(eAttackResult.TargetNotVisible, false, null)]
+        public void NegatedOutcomeWords(eAttackResult result, bool spellResisted, string expected) =>
+            Assert.That(CombatTextLines.NegatedWord(result, spellResisted), Is.EqualTo(expected));
+
+        [Test]
+        public void OnlyTheEightNegatedResultsHaveWords()
+        {
+            eAttackResult[] withWords = Enum.GetValues<eAttackResult>()
+                .Where(result => CombatTextLines.NegatedWord(result, false) != null)
+                .ToArray();
+
+            Assert.That(withWords, Is.EquivalentTo(new[]
+            {
+                eAttackResult.Missed,
+                eAttackResult.Evaded,
+                eAttackResult.Blocked,
+                eAttackResult.Parried,
+                eAttackResult.Fumbled,
+                eAttackResult.Bodyguarded,
+                eAttackResult.Phaseshift,
+                eAttackResult.Grappled,
+            }));
+        }
+
+        [TestCase('O', "Miss", "@@DMG O Miss")]
+        [TestCase('O', "Guard", "@@DMG O Guard")]
+        [TestCase('I', "Resist", "@@DMG I Resist")]
+        [TestCase('I', "Grapple", "@@DMG I Grapple")]
+        public void FormatsTheNegatedLine(char kind, string word, string expected) =>
+            Assert.That(CombatTextLines.Format(kind, word), Is.EqualTo(expected));
+
+        [TestCase(true, true, false, "Block", true)]
+        [TestCase(true, false, false, "Block", false)] // a pet or controlled NPC attacked: no O line
+        [TestCase(true, true, true, "Block", false)]   // source == target: no O line
+        [TestCase(true, true, false, null, false)]
+        [TestCase(false, true, false, "Block", false)]
+        public void OutgoingNegatedDecision(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, string word, bool expected) =>
+            Assert.That(CombatTextLines.SendsOutgoingNegated(enabled, sourceIsPlayer, sourceIsTarget, word), Is.EqualTo(expected));
+
+        [TestCase(true, true, "Evade", true)]
+        [TestCase(true, false, "Evade", false)] // a living that is not a player
+        [TestCase(true, true, null, false)]
+        [TestCase(false, true, "Evade", false)]
+        public void IncomingNegatedDecision(bool enabled, bool targetIsPlayer, string word, bool expected) =>
+            Assert.That(CombatTextLines.SendsIncomingNegated(enabled, targetIsPlayer, word), Is.EqualTo(expected));
 
         [Test]
         public void TheToggleIsOnByDefault()

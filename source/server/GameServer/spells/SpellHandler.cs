@@ -2629,6 +2629,8 @@ namespace DOL.GS.Spells
 			ad.AttackResult = eAttackResult.Missed;
 			ad.IsSpellResisted = true;
 			target.OnAttackedByEnemy(ad);
+			// Owner 2026-12-11: hidden @@DMG O/I for a resisted spell.
+			CombatTextLines.OnNegated(target, ad.Attacker, ad.AttackResult, ad.IsSpellResisted);
 			Caster.OnAttackEnemy(ad);
 		}
 

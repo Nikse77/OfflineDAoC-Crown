@@ -198,6 +198,8 @@ namespace DOL.GS.Spells
                 ad.AttackResult = eAttackResult.Missed;
 				ad.SpellHandler = this;
                 target.OnAttackedByEnemy(ad);
+                // Owner 2026-12-11: this handler's own resist path; the attack is a resisted spell.
+                CombatTextLines.OnNegated(target, ad.Attacker, ad.AttackResult, true);
                 target.StartInterruptTimer(target.SpellInterruptDuration, ad.AttackType, Caster);
             }
             else if (Spell.CastTime > 0)

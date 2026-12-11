@@ -8,15 +8,16 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-12-11: hidden floating combat-text lines for the client (custom skin window). The client hides every
     /// line starting with "@@DMG ". A D line is damage the player himself dealt (never his pets or controlled NPCs),
-    /// a T line damage a player took, an H line health a player really gained and a G line health a player really gave
-    /// to someone else. Doors, keep components, moving objects and siege engines are left out, and regeneration is not
-    /// a heal. Display only: nothing here changes damage, healing, aggro or XP.
+    /// a T line damage a player took, an H line health a player really gained, a G line health a player really gave
+    /// to someone else, an O line a negated attack the player himself made (never his pets) and an I line a negated
+    /// attack on the player. Doors, keep components, moving objects and siege engines are left out, and regeneration
+    /// is not a heal. Display only: nothing here changes damage, healing, aggro or XP.
     /// </summary>
     public static class CombatTextLines
     {
         /// <summary>On: the server sends the hidden @@DMG lines. Off: none. Read at start-up.</summary>
         [ServerProperty("client", "combat_text_lines_enabled",
-            "Hidden floating combat-text lines for the client (@@DMG D/T/H/G). False: none.", true)]
+            "Hidden floating combat-text lines for the client (@@DMG D/T/H/G/O/I). False: none.", true)]
         public static bool ENABLED;
 
         public const string Prefix = "@@DMG ";
@@ -27,6 +28,9 @@ namespace DOL.GS
             string number = amount.ToString(CultureInfo.InvariantCulture);
             return critical ? $"{Prefix}{kind} {number} c" : $"{Prefix}{kind} {number}";
         }
+
+        /// <summary>The exact word line for a negated attack. Pure.</summary>
+        public static string Format(char kind, string word) => $"{Prefix}{kind} {word}";
 
         /// <summary>Damage the player dealt himself. Pure.</summary>
         public static bool SendsDealtDamage(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, int amount) =>
@@ -43,6 +47,31 @@ namespace DOL.GS
         /// <summary>Health a player really gave to another living, regeneration excluded; a pet is not the giver. Pure.</summary>
         public static bool SendsGivenHeal(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, bool regenerated, int healthChanged) =>
             enabled && sourceIsPlayer && !sourceIsTarget && !regenerated && healthChanged > 0;
+
+        /// <summary>
+        /// Owner 2026-12-11: the word the client reads for a negated attack result, or null for a hit, a hit style or a
+        /// result that is not a negation. The words are the owner's exact spellings. Pure.
+        /// </summary>
+        public static string NegatedWord(eAttackResult result, bool spellResisted) => result switch
+        {
+            eAttackResult.Missed => spellResisted ? "Resist" : "Miss",
+            eAttackResult.Evaded => "Evade",
+            eAttackResult.Blocked => "Block",
+            eAttackResult.Parried => "Parry",
+            eAttackResult.Fumbled => "Fumble",
+            eAttackResult.Bodyguarded => "Guard",
+            eAttackResult.Phaseshift => "Phase",
+            eAttackResult.Grappled => "Grapple",
+            _ => null,
+        };
+
+        /// <summary>A player attacked and the attack was negated; never a pet or controlled NPC. Pure.</summary>
+        public static bool SendsOutgoingNegated(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, string word) =>
+            enabled && sourceIsPlayer && !sourceIsTarget && !string.IsNullOrEmpty(word);
+
+        /// <summary>A player was the target of a negated attack, from any source. Pure.</summary>
+        public static bool SendsIncomingNegated(bool enabled, bool targetIsPlayer, string word) =>
+            enabled && targetIsPlayer && !string.IsNullOrEmpty(word);
 
         /// <summary>Called from GameLiving.TakeDamage with the original source, before pets are credited to their owner.</summary>
         public static void OnDamage(GameLiving target, GameObject source, int damageAmount, int criticalAmount)
@@ -75,7 +104,27 @@ namespace DOL.GS
                 Send(healer, Format('G', healthChanged, false));
         }
 
-        /// <summary>Doors, keep components, moving objects and siege engines: none of their damage or health is shown.</summary>
+        /// <summary>
+        /// Owner 2026-12-11: called from the weapon, spell and special attack dispatch sites with the original source.
+        /// One O line to a player attacker (never his pets or controlled NPCs) and one I line to a player target.
+        /// </summary>
+        public static void OnNegated(GameLiving target, GameObject source, eAttackResult result, bool spellResisted)
+        {
+            if (target == null || IsExcluded(target) || IsExcluded(source))
+                return;
+
+            string word = NegatedWord(result, spellResisted);
+            if (word == null)
+                return;
+
+            if (source is GamePlayer attacker && SendsOutgoingNegated(ENABLED, true, ReferenceEquals(attacker, target), word))
+                Send(attacker, Format('O', word));
+
+            if (target is GamePlayer victim && SendsIncomingNegated(ENABLED, true, word))
+                Send(victim, Format('I', word));
+        }
+
+        /// <summary>Doors, keep components, moving objects and siege engines: none of their damage, health or attacks is shown.</summary>
         private static bool IsExcluded(GameObject living) =>
             living is GameDoorBase or GameKeepComponent or GameMovingObject;
 
