@@ -3,7 +3,8 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-12-08: in a relic keep, gate 1 and door 10 or 11 open open every door of the keep.</summary>
+    /// <summary>Owner 2026-12-11: in a relic keep, gate 1 and door 10 or 11 open open every door of the keep, both inner doors
+    /// included.</summary>
     [TestFixture]
     public class UT_RelicKeepAllDoors
     {
@@ -23,6 +24,14 @@ namespace DOL.UnitTests
         [TestCase(7, false)]
         public void OnlyGateOneAndTheInnerDoorsDecide(int number, bool deciding) =>
             Assert.That(RelicKeepDoors.IsDeciding(number), Is.EqualTo(deciding));
+
+        [TestCase(1, false)]
+        [TestCase(3, true)]
+        [TestCase(7, true)]
+        [TestCase(10, true)]
+        [TestCase(11, true)]
+        public void BothInnerDoorsFollowTheRule(int number, bool follows) =>
+            Assert.That(RelicKeepDoors.FollowsTheRule(number), Is.EqualTo(follows));
 
         [Test]
         public void APosternOpenedByTheRuleClosesAgain() => Assert.That(RelicKeepDoors.ClosesAgain(false, 0), Is.True);

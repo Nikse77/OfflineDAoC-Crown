@@ -6,9 +6,10 @@ namespace DOL.GS.Keeps
     /// <summary>
     /// Owner 2026-12-08: "se le due porte designate sono aperte allora tutte le porte del keep sono aperte". In a relic keep, once
     /// gate 1 and one of the inner doors 10 and 11 are open (broken or opened), every other door of the keep opens too: posterns
-    /// 3-6 and doors 7-9. On 2026-12-08 the raid at Dun Lamfhota had both open, and the bots massed at the east posterns and below
-    /// the shrine with no path to the relic pad. When the condition stops holding (a repaired gate, a keep reset or retaken) every
-    /// other door closes, unless it is really broken. Also applied once after start and at a relic raid's start (doors loaded open).
+    /// 3-6, doors 7-9 and, since 2026-12-11, the other inner door (both 10 and 11 are open). On 2026-12-08 the raid at Dun
+    /// Lamfhota had both open, and the bots massed at the east posterns and below the shrine with no path to the relic pad. When
+    /// the condition stops holding (a repaired gate, a keep reset or retaken) every door that follows it closes, unless it is
+    /// really broken. Also applied once after start and at a relic raid's start (doors loaded open).
     /// </summary>
     public static class RelicKeepDoors
     {
@@ -27,6 +28,10 @@ namespace DOL.GS.Keeps
 
         /// <summary>A door that decides the rule: gate 1 and the inner doors 10 and 11. Pure.</summary>
         public static bool IsDeciding(int number) => number is 1 or 10 or 11;
+
+        /// <summary>Gate 1 only decides the rule; every other door follows it, both inner doors 10 and 11 included. Door 2 is
+        /// always open and is skipped separately. Pure.</summary>
+        public static bool FollowsTheRule(int number) => number != 1;
 
         /// <summary>
         /// Owner 2026-12-08: when the rule stops holding every other door closes, unless it is really broken (an attackable door at or
@@ -73,7 +78,7 @@ namespace DOL.GS.Keeps
                     var touched = new List<int>();
                     foreach (GameKeepDoor door in doors)
                     {
-                        if (IsDeciding(Number(door)) || door.IsAlwaysOpenRelicDoor)
+                        if (!FollowsTheRule(Number(door)) || door.IsAlwaysOpenRelicDoor)
                             continue;
                         if (open && door.State != eDoorState.Open)
                         {

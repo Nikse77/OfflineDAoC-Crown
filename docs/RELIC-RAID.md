@@ -31,9 +31,10 @@ intended behaviour until a run confirms it.
    it waits for most of the column (60%, at most 12 minutes) and the siege starts.
 3. **Siege**, as at any keep, at most `relic_raid_siege_minutes` (120) from the start of the battle. In a relic keep only gate 1
    and then one of the inner doors 10 or 11 are rammed (never 7-9; door 2 is always open; `relic_doors_health`, 33,333, is the
-   doors' health). With the gates open the army goes to the shrine. Once gate 1 and door 10 or 11 are open every other door
-   opens (posterns 3-6, doors 7-9), also when they were already open at server start or at the raid's start; when gate 1, or
-   both 10 and 11, close again every other door closes, except a door still broken (10% health or less).
+   doors' health). With the gates open the army goes to the shrine. Once gate 1 and door 10 or 11 are open, the other inner door
+   opens too and so does every other door (posterns 3-6, doors 7-9), also when they were already open at server start or at the
+   raid's start; when the condition stops holding every door that follows the rule closes again, except a door still broken
+   (10% or less).
 4. **Pickup:** the first bot of the raiding realm to reach the relic (within 600 units) takes it up, if it has two free backpack
    slots, in the raid or not. A bot from outside the raid brings its whole group into the raid (it leads it), unless the group
    has a player or is in another raid; the carrier then leads the army. A player may take it first. The native rules still
