@@ -10,7 +10,8 @@ using DOL.GS.ServerProperties;
 namespace DOL.GS;
 
 /// <summary>
-/// The free town teleporters (LiveTeleporter: Master Visur, Stor Gothi Annark, Channeler Glasny) used by
+/// The free town teleporters (LiveTeleporter: Master Visur, Stor Gothi Annark, Channeler Glasny; and the
+/// border-keep InlandTeleporter apprentices: Visurs Apprentice, Annarks Apprentice, Glasnys Apprentice) used by
 /// gamebots the way players use them: walk to the realm's own teleporter, wait through the channel and
 /// arrive at one of that realm's listed destinations (never another realm's). A plan is only taken when
 /// it beats walking (and the caller's stable-master estimate) clearly. Housing, battleground and epic
@@ -114,14 +115,17 @@ public static class AutonomousTownTeleporters
     private sealed record PorterCache(long Until, GameNPC[] Porters);
     private static readonly ConcurrentDictionary<ushort, PorterCache> PortersByRegion = new();
 
+    /// <summary>The NPC types the town-teleporter planner may use: the city LiveTeleporter and the border-keep InlandTeleporter apprentice.</summary>
+    public static bool IsBotTeleporter(GameNPC npc) => npc is LiveTeleporter or InlandTeleporter;
+
     public static GameNPC[] Porters(Region region)
     {
         if (region == null) return [];
         long now = GameLoop.GameLoopTime;
         if (PortersByRegion.TryGetValue(region.ID, out var cached) && now < cached.Until) return cached.Porters;
-        GameNPC[] porters = region.Objects.OfType<LiveTeleporter>()
-            .Where(npc => npc.ObjectState == GameObject.eObjectState.Active && npc.Realm != eRealm.None)
-            .Cast<GameNPC>().ToArray();
+        GameNPC[] porters = region.Objects.OfType<GameNPC>()
+            .Where(npc => IsBotTeleporter(npc) && npc.ObjectState == GameObject.eObjectState.Active && npc.Realm != eRealm.None)
+            .ToArray();
         PortersByRegion[region.ID] = new(now + 600_000, porters);
         return porters;
     }

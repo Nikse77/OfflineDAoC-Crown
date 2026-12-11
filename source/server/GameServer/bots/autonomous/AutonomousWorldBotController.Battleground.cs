@@ -976,7 +976,8 @@ namespace DOL.GS
                 .FirstOrDefault();
             if (local != null)
             {
-                bool currentUsable = current is LiveTeleporter && current.ObjectState == GameObject.eObjectState.Active &&
+                bool currentUsable = AutonomousTownTeleporters.IsBotTeleporter(current) &&
+                                     current.ObjectState == GameObject.eObjectState.Active &&
                                      current.Realm == bot.Realm && current.CurrentRegionID == bot.CurrentRegionID;
                 return ChooseTeleporter(current, local, currentUsable);
             }

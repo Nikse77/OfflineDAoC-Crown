@@ -1,5 +1,7 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using DOL.GS;
+using DOL.GS.Scripts;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
@@ -74,6 +76,22 @@ namespace DOL.UnitTests
                 new[] { new Vector3(0, 10_000, 0), new Vector3(12_000, 10_000, 0) }, new Vector3(12_000, 0, 0));
             Assert.That(length, Is.EqualTo(32_000).Within(1));
         }
+
+        [Test]
+        public void BotTownTeleportersAcceptLiveAndInlandTeleportersOnly()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousTownTeleporters.IsBotTeleporter(Uninitialized<LiveTeleporter>()), Is.True);
+                Assert.That(AutonomousTownTeleporters.IsBotTeleporter(Uninitialized<InlandTeleporter>()), Is.True);
+                Assert.That(AutonomousTownTeleporters.IsBotTeleporter(Uninitialized<OFTeleporter>()), Is.False);
+                Assert.That(AutonomousTownTeleporters.IsBotTeleporter(Uninitialized<GameNPC>()), Is.False);
+                Assert.That(AutonomousTownTeleporters.IsBotTeleporter(null), Is.False);
+            });
+        }
+
+        private static T Uninitialized<T>() where T : class =>
+            (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
 
         [Test]
         public void AFailedDoorDetourWaitsUntilItsTimeIsUpOrTheTargetMoves()
