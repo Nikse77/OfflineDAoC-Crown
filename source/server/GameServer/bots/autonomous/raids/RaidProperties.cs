@@ -5,8 +5,8 @@ using DOL.GS.ServerProperties;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-12-07 (relic raid plan): sizes and times of the raids run by the raid core. The dashboard Options tab will
-    /// set them; every value is read when it is needed, so a change applies to the next raid or phase.
+    /// Owner 2026-12-07 (relic raid plan): sizes and times of the raids run by the raid core. The dashboard Options tab
+    /// sets them with the server stopped; every value is read at startup.
     /// </summary>
     public static class RaidProperties
     {

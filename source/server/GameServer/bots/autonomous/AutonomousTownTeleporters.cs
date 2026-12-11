@@ -14,10 +14,11 @@ namespace DOL.GS;
 /// border-keep InlandTeleporter apprentices: Visurs Apprentice, Annarks Apprentice, Glasnys Apprentice) used by
 /// gamebots the way players use them: walk to the realm's own teleporter, wait through the channel and
 /// arrive at one of that realm's listed destinations (never another realm's). A plan is only taken when
-/// it beats walking (and the caller's stable-master estimate) clearly. Housing, battleground and epic
-/// dungeon destinations are never planned. On by default (owner, 2026-10-07, after run 14: camps reached
-/// about 40% sooner); the server property bot_use_town_teleporters switches it off. A new key, because the
-/// first test build stored the old off-by-default key (bot_town_teleporters) as False.
+/// it beats walking (and the caller's stable-master estimate) clearly. Housing and epic dungeon
+/// destinations are never planned; battleground trips use the battleground destination list. On by default
+/// (owner, 2026-10-07, after run 14: camps reached about 40% sooner); the server property bot_use_town_teleporters
+/// switches it off. A new key, because the first test build stored the old off-by-default key
+/// (bot_town_teleporters) as False.
 /// </summary>
 public static class AutonomousTownTeleporters
 {

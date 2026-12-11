@@ -69,8 +69,8 @@ intended behaviour until a run confirms it.
 
 - **Success:** the relic is mounted on a shrine of the raiding realm.
 - **Failure:** after the pickup the relic is mounted by any other realm (it went home after 20 minutes on the ground, or another
-  realm took it), or the opening muster, the march or the siege runs out of time. While the carrier lives the raid goes on,
-  even with the army gone.
+  realm took it), or the opening muster fails (too many groups missing at a deadline), the march or the siege runs out of
+  time. While the carrier lives the raid goes on, even with the army gone.
 - The relic keep never changes owner.
 
 ## 2. Settings

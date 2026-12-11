@@ -307,7 +307,7 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
-    /// <summary>The raid's muster deadline: march, extend after a new arrival, or fail. Called under Sync.</summary>
+    /// <summary>The raid's muster deadline: march with every group or within tolerance, extend after a new arrival, or fail. Called under Sync.</summary>
     private static void DecideRaidMusterDeadline(ActiveEvent active, long nowTick)
     {
         HashSet<string> presentForces = MusteredGroupLeaders(active, nowTick);
