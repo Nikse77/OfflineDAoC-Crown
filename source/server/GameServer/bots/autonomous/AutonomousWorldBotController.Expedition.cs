@@ -13,12 +13,6 @@ public sealed partial class AutonomousWorldBotController
     private ushort _expeditionRegion;
     private Vector3 _expeditionGoal;
     private Vector3? _expeditionLastPosition;
-    private RvrPlanningNavigation _dragonRallyPlanning;
-    private Vector3[] _dragonRallyRoute;
-    private Vector3 _dragonRallyOrigin, _dragonRallyGoal;
-    private int _dragonRallyLeg;
-    private string _dragonRallyEvent;
-    private long _dragonRallyRetry;
     private bool TravelRealmExpedition(GameBot bot, AutonomousRealmRaid.View order)
     {
         if (GameLoop.GameLoopTime < _expeditionRouteRetry) return true;
@@ -31,11 +25,6 @@ public sealed partial class AutonomousWorldBotController
             HoldForOwnGroup(bot, c.MonsterName, order.EventId, eAutonomousObjectiveKind.GroupPve,
                 $"Raid: {c.MonsterName}"))
             return true;
-        if (AutonomousRealmRaid.TryPendingDragonRally(bot,out var home) && bot.CurrentRegionID == c.RegionId &&
-            Vector2.DistanceSquared(new(bot.X,bot.Y),new(home.X,home.Y)) <= DragonRallyRoute.ApproachRadius*DragonRallyRoute.ApproachRadius &&
-            Vector2.DistanceSquared(new(c.X,c.Y),new(home.X,home.Y)) <= DragonRallyRoute.ApproachRadius*DragonRallyRoute.ApproachRadius)
-            return TravelDragonRally(bot,order,home);
-        _dragonRallyPlanning=null; _dragonRallyRoute=null; _dragonRallyEvent=null;
         // After repeated exterior-corridor failures from one spot (a stable landing whose
         // corridor never proves, Vindsaul Faste 2026-10-06) the ordinary region travel below
         // takes over for a while; it has the usual route and pocket recovery.
@@ -101,60 +90,6 @@ public sealed partial class AutonomousWorldBotController
         bot.StopMovingOnPath();
         bot.StopMoving();
         SetStatus(bot,order.State,c.MonsterName,"Present at expedition staging; waiting for the expedition order");
-        return true;
-    }
-
-    private bool TravelDragonRally(GameBot bot, AutonomousRealmRaid.View order, Vector3 home)
-    {
-        long now=GameLoop.GameLoopTime;
-        Vector3 current=new(bot.X,bot.Y,bot.Z), goal=new(order.Camp.X,order.Camp.Y,order.Camp.Z);
-        if (_dragonRallyEvent!=order.EventId || _dragonRallyGoal!=goal ||
-            _dragonRallyPlanning!=null && Vector3.DistanceSquared(current,_dragonRallyOrigin)>96*96)
-        {
-            _dragonRallyEvent=order.EventId; _dragonRallyGoal=goal;
-            _dragonRallyPlanning=null; _dragonRallyRoute=null; _dragonRallyRetry=0;
-        }
-        if(now<_dragonRallyRetry) return true;
-        if(_dragonRallyRoute==null)
-        {
-            if(_dragonRallyPlanning==null)
-            {
-                bot.StopMovingOnPath();bot.StopMoving();
-                _dragonRallyOrigin=current;
-                _dragonRallyPlanning=new RvrPlanningNavigation(PathfindingProvider.Instance);
-            }
-            var work=_dragonRallyPlanning; work.BeginSlice();
-            bool found=false;
-            try
-            {
-                found=DragonRallyRoute.TryBuild(work,bot.CurrentZone,_dragonRallyOrigin,goal,home,out var route);
-                if(found) _dragonRallyRoute=route;
-            }
-            catch(RvrPlanningNavigation.Yield)
-            { _dragonRallyRetry=now+250; SetStatus(bot,"Planning safe dragon rally route",order.Camp.MonsterName,"Routing around the dragon; normal defense remains active"); return true; }
-            catch(RvrPlanningNavigation.Limit) { }
-            finally { work.EndSlice(); }
-            _dragonRallyPlanning=null;
-            if(!found)
-            {
-                _dragonRallyRoute=null;_dragonRallyRetry=now+30_000;
-                SetStatus(bot,"Dragon rally route retry",order.Camp.MonsterName,"No verified approach outside dragon aggro; not charging through the boss");
-                Log.Warn($"DRAGON_RALLY_ROUTE_RETRY bot={bot.Name} event={order.EventId} from={current} goal={goal} queries={work.Queries}");
-                return true;
-            }
-            _dragonRallyLeg=0;
-        }
-        while(_dragonRallyLeg<_dragonRallyRoute.Length && Vector3.DistanceSquared(current,_dragonRallyRoute[_dragonRallyLeg])<=80*80)
-            _dragonRallyLeg++;
-        if(_dragonRallyLeg==_dragonRallyRoute.Length)
-        {
-            bot.StopMovingOnPath();bot.StopMoving();
-            SetStatus(bot,order.State,order.Camp.MonsterName,"At safe dragon staging; waiting for the expedition order");
-            return true;
-        }
-        if(!IssuePath(bot,_dragonRallyRoute[_dragonRallyLeg],preciseArrival:true))
-        { _dragonRallyRoute=null;_dragonRallyRetry=now+15_000;bot.StopMovingOnPath();bot.StopMoving(); }
-        else SetStatus(bot,"Traveling to dragon rally",order.Camp.MonsterName,"Following a checked route outside the dragon's aggro area");
         return true;
     }
 

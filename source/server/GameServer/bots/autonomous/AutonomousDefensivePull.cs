@@ -325,9 +325,6 @@ namespace DOL.GS
 
         private static bool TryBeginCore(GameBot shooter, GameLiving target, bool flyingHandoff, bool companionPull = false)
         {
-            // Suppress only a new scripted pull of this expedition's dragon.
-            // Attacked-by-enemy and shared defense paths are unchanged.
-            if (AutonomousRealmRaid.IsPendingDragonTarget(shooter,target)) return true;
             if (shooter?.CharacterClass != null &&
                 SavageBotCombatPolicy.MustMeleePull((eCharacterClass)shooter.CharacterClass.ID))
                 return false;

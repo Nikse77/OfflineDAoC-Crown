@@ -235,8 +235,8 @@ public static class AutonomousRvrDashboard
                     AutonomousRvrEventLayer.RelicCarrierTargetId(relic), Attacker: carrier == null ? "" : GlobalConstants.RealmToName(carrier.Realm));
             });
             var forceTargets = AutonomousRvrEventLayer.ForceTargets();
-            // Owner 2026-12-11 (dragon raid plan, C7): the dragons' rows come from the dragon raid, not from the old expeditions.
-            var raids = AutonomousRealmRaid.Snapshot().Where(r => DragonRaid.RealmOfRowId(r.Id) == eRealm.None).Select(r => new Objective(r.Id.StartsWith("epic-") ? "Epic dungeon" : r.Id.StartsWith("summoners-") || r.Id.StartsWith("darkness-") ? "Neutral raid" : "Dragon", r.Name, r.Realm, r.State,
+            // Owner 2026-12-11 (dragon raid plan, C7/C8): the dragons' rows come from the dragon raid; the old expeditions are dungeons.
+            var raids = AutonomousRealmRaid.Snapshot().Select(r => new Objective(r.Id.StartsWith("epic-") ? "Epic dungeon" : "Neutral raid", r.Name, r.Realm, r.State,
                 r.Name, "", $"{r.Present}/{r.Assigned} · start at {r.Suggested}",
                 r.Id, r.State is "Respawning" or "Event cooldown" ? r.Remaining : 0,
                 r.Phase.Length > 0 ? r.Remaining : 0, r.Phase));

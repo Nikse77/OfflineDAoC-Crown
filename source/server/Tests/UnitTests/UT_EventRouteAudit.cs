@@ -14,9 +14,8 @@ namespace DOL.UnitTests
     /// planner (AutonomousZoneItinerary.ProbeNextStep); inside a zone the walk is Detour, continued from the end of a
     /// partial path as the mover continues it (up to 24 segments), with the zone road route for a far-short partial.
     /// Env: OFFLINE_DAOC_NAV_ROOT, OFFLINE_DAOC_PROOF_OUT, OFFLINE_DAOC_ZONES ("id:x:y:w:h;..."), OFFLINE_DAOC_REGION,
-    /// AUDIT_TRIPS = "name=x,y,z>x,y,z>...;..." and optionally AUDIT_DRAGON = "hub x,y,z>home x,y,z": all raid parties'
-    /// muster posts at the hub and staging posts round the lair (the server's own TryPost / TryDragonPost), then
-    /// hub -> every staging post and every staging post -> its lair approach. Read only.
+    /// AUDIT_TRIPS = "name=x,y,z>x,y,z>...;...". Read only. (Owner 2026-12-11, dragon raid plan C8: the AUDIT_DRAGON staging
+    /// audit went with the old dragon expeditions; the dragon raid uses fixed muster points.)
     /// </summary>
     [TestFixture, Explicit("Event route audit tool"), NonParallelizable]
     public class UT_EventRouteAudit
@@ -49,29 +48,6 @@ namespace DOL.UnitTests
             try
             {
                 foreach (Zone zone in zones) LocalPathfindingMgr.LoadNavMesh(zone);
-                if (Environment.GetEnvironmentVariable("AUDIT_DRAGON") is string dragon)
-                {
-                    Vector3 hub = Point(dragon.Split('>')[0]), home = Point(dragon.Split('>')[1]);
-                    Zone hubZone = At(hub), lairZone = At(home);
-                    var hubRecord = new RealmRaidMuster.Hub("audit", "audit hub", region, hubZone.ID, 0, 0, hub);
-                    var hubPosts = new List<Vector3>();
-                    var stagingPosts = new List<Vector3>();
-                    for (int slot = 0; slot < RealmRaidRecruitmentPolicy.MaximumParties; slot++)
-                    {
-                        if (RealmRaidMuster.TryPost(nav, hubZone, hubRecord, slot, hubPosts, out Vector3 post)) hubPosts.Add(post);
-                        else lines.Add($"hub post {slot}: NONE");
-                        if (RealmRaidStaging.TryDragonPost(nav, lairZone, home, slot, stagingPosts, out Vector3 staging)) { stagingPosts.Add(staging); if (slot < 3) lines.Add($"staging post {slot}: {P(staging)}"); }
-                        else lines.Add($"staging post {slot}: NONE");
-                    }
-                    lines.Add($"dragon hub posts {hubPosts.Count}/{RealmRaidRecruitmentPolicy.MaximumParties}, staging posts {stagingPosts.Count}/{RealmRaidRecruitmentPolicy.MaximumParties}");
-                    for (int i = 0; i < stagingPosts.Count; i++)
-                    {
-                        trips.Add(($"hub>staging{i}", [hub, stagingPosts[i]]));
-                        if (AutonomousZonePointApproach.TryResolve(nav, lairZone, stagingPosts[i], home, 300, out Vector3 approach))
-                            trips.Add(($"staging{i}>lair", [stagingPosts[i], approach]));
-                        else { lines.Add($"staging{i}>lair: NO APPROACH to {P(home)} from {P(stagingPosts[i])}"); failed++; }
-                    }
-                }
                 foreach (var (name, points) in trips)
                 {
                     if (name.StartsWith("raw:"))

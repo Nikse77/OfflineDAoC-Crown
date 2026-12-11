@@ -19,7 +19,8 @@ public partial class MainWindow
     private void SetUpRecords()
     {
         RecordRealm.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
-        RecordKind.ItemsSource = new[] { "All events", "Dragon", "Epic dungeon", "Neutral raid", "Keep", "Relic keep", "Relic" };
+        // Owner 2026-12-11 (dragon raid plan, C8): "Raid" is the kind the raid core records for a raid on a boss (the dragon raid).
+        RecordKind.ItemsSource = new[] { "All events", "Raid", "Dragon", "Epic dungeon", "Neutral raid", "Keep", "Relic keep", "Relic" };
         RecordOutcome.ItemsSource = new[]
         {
             "All outcomes", "In progress", "Boss defeated", "Failed rally", "Stopped by player", "Route blocked", "Timed out",

@@ -29,8 +29,8 @@ namespace DOL.UnitTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(AutonomousRealmRaid.MayStartAutomatic("dragon-midgard", "dragon-midgard"), Is.False);
-                Assert.That(AutonomousRealmRaid.MayStartAutomatic("epic-midgard", "dragon-midgard"), Is.True);
+                Assert.That(AutonomousRealmRaid.MayStartAutomatic("epic-midgard", "epic-midgard"), Is.False);
+                Assert.That(AutonomousRealmRaid.MayStartAutomatic("darkness-midgard", "epic-midgard"), Is.True);
                 Assert.That(AutonomousRealmRaid.MayStartAutomatic("epic-midgard", null), Is.True, "first event of the run");
             });
         }

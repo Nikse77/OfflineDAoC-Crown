@@ -47,15 +47,6 @@ namespace DOL.UnitTests
             try
             {
                 foreach (Zone zone in zones) LocalPathfindingMgr.LoadNavMesh(zone);
-                // OFFLINE_DAOC_DRAGON = "x,y,z": the dragon raid's staging posts (RealmRaidStaging) for the first parties.
-                if (Environment.GetEnvironmentVariable("OFFLINE_DAOC_DRAGON") is string dragon)
-                {
-                    Vector3 home = Point(dragon);
-                    var posts = new List<Vector3>();
-                    for (int slot = 0; slot < 4; slot++)
-                        if (RealmRaidStaging.TryDragonPost(nav, At(home), home, slot, posts, out Vector3 post)) posts.Add(post);
-                    lines.Add("dragon staging " + string.Join(" ", posts.Select(p => $"{(int)p.X},{(int)p.Y},{(int)p.Z}")));
-                }
                 foreach (string trip in tripSpec.Split(';', StringSplitOptions.RemoveEmptyEntries))
                 {
                     string name = trip.Split('=')[0];

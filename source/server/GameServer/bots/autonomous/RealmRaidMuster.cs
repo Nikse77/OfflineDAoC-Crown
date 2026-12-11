@@ -63,9 +63,6 @@ public static class RealmRaidMuster
     // Z comes from service NPCs, not the occasionally stale Area records.
     public static readonly Hub[] Hubs =
     [
-        new("dragon-albion", "Yarley's farm", 1, 6, 43, 77, new(370140,680047,5531)),
-        new("dragon-midgard", "West Skona", 100, 106, 84,110, new(711984,924337,5062)),
-        new("dragon-hibernia", "Innis Carthaig", 200,204,35,83,new(334820,719979,4296),new(361354,750434,4944)),
         new("epic-albion", "Fort Gwyntell",51,53,46,46,new(426905,416817,5712)),
         new("epic-midgard", "Hagall",151,154,44,40,new(379260,385996,7752)),
         new("epic-hibernia", "Dalniver's service settlement (World's End)",181,185,42,28,new(368881,263409,3472)),

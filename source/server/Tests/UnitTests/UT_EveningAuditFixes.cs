@@ -89,13 +89,7 @@ namespace DOL.UnitTests
             });
         }
 
-        // 2. Dragons: a grounded dragon in a fight counts as landed anywhere; flights end.
-        [TestCase(false, true, false, true)]
-        [TestCase(false, false, true, true)]    // dragged out of the lair circle mid-fight
-        [TestCase(false, false, false, false)]  // wandered off and idle
-        [TestCase(true, true, true, false)]     // airborne is never landed
-        public void DragonLandedRule(bool flying, bool nearLair, bool inCombat, bool landed) =>
-            Assert.That(RealmRaidStaging.DragonCountsAsLanded(flying, nearLair, inCombat), Is.EqualTo(landed));
+        // 2. Dragons: the landing rule moved to the dragon raid (UT_DragonRaid.TheDragonCountsAsLanded, C8).
 
         [Test]
         public void DragonFlightAlwaysEndsInALanding()

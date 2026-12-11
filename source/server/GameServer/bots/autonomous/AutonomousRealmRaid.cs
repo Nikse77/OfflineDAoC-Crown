@@ -159,9 +159,6 @@ namespace DOL.GS
             bot.Level, bot.IsAutonomousWorldBot, bot.IsTemporaryGroupHelper, bot.IsPlayerLedGroup);
         public static readonly Definition[] Definitions =
         [
-            new("dragon-albion", "Golestandt", eRealm.Albion, 1, "AlbGolestandt", 200),
-            new("dragon-midgard", "Gjalpinulva", eRealm.Midgard, 100, "MidGjalpinulva", 200),
-            new("dragon-hibernia", "Cuuldurach", eRealm.Hibernia, 200, "HibCuuldurach", 200),
             new("epic-albion", "Caer Sidi", eRealm.Albion, 60, "ApocInitializator", 200),
             new("epic-midgard", "Tuscaran Glacier", eRealm.Midgard, 160, "KingTuscar", 200),
             new("epic-hibernia", "Galladoria", eRealm.Hibernia, 191, "Olcasgean", 200),
@@ -216,8 +213,6 @@ namespace DOL.GS
                                 foreach (var b in p.Members.Where(b => !IsAtHub(raid, p, b))) p.CatchingUp.Add(b.DatabaseID);
                                 p.Departed = true;
                             }
-                    if (!raid.Definition.IsDungeon && (!raid.Boss.IsAlive || raid.Boss.ObjectState != GameObject.eObjectState.Active))
-                    { End(raid, now, "The dragon encounter has ended; checking actual respawn before the next expedition."); continue; }
                     if (raid.Started && raid.Definition.IsNeutral)
                         RealmRaidNeutralEvents.ApplyEncounterLevels(raid.Definition.Region, raid.Definition.Objectives);
                     raid.DungeonRoute?.ObserveCompletion();
@@ -240,7 +235,7 @@ namespace DOL.GS
                             raid.StagingBest = present;
                             raid.StagingArrivalTick = now;
                         }
-                        if (RealmRaidRecruitmentPolicy.Ready(raid.Forced, now - raid.Created, present, DragonLanded(raid)))
+                        if (RealmRaidRecruitmentPolicy.Ready(raid.Forced, now - raid.Created, present, true))
                         {
                             raid.Started = true;
                             raid.Deadline = raid.Forced ? long.MaxValue : now + RealmRaidRecruitmentPolicy.BattleMilliseconds;
@@ -248,9 +243,9 @@ namespace DOL.GS
                             RealmEventNotices.Queue(raid.Definition.Id, raid.Definition.Realm,
                                 $"The {raid.Definition.Name} expedition is advancing with {present} staged level-50 adventurers.");
                         }
-                        else if (RealmRaidRecruitmentPolicy.StagingExpired(raid.Forced, now, raid.Created, raid.HubDepartedTick, present, DragonLanded(raid),
+                        else if (RealmRaidRecruitmentPolicy.StagingExpired(raid.Forced, now, raid.Created, raid.HubDepartedTick, present, true,
                                      raid.StagingArrivalTick))
-                        { End(raid, now, $"Staging failed: {present} adventurers arrived; no undersized or airborne assault was ordered."); continue; }
+                        { End(raid, now, $"Staging failed: {present} adventurers arrived; no undersized assault was ordered."); continue; }
                     }
                     if (raid.Started && raid.DungeonRoute != null)
                     {
@@ -297,9 +292,7 @@ namespace DOL.GS
                     if (Random.Shared.NextDouble() >= RealmRaidRecruitmentPolicy.NewEventChance) return false;
                     if (AutonomousBotRegistry.Snapshot().Count(b => IsEligible(b) && b.Realm == leader.Realm &&
                         AutonomousObjectiveAssignments.Is(b, eAutonomousObjectiveKind.GroupPve)) < RealmRaidRecruitmentPolicy.AutonomousMinimumPresent) return false;
-                    // Owner 2026-12-11 (dragon raid plan, C7): the dragons are hunted only by the dragon raid (the High King's call).
                     var definition = Definitions.Where(d => d.Realm == leader.Realm && Available(d.Id) &&
-                            DragonRaid.RealmOfRowId(d.Id) == eRealm.None &&
                             MayStartAutomatic(d.Id, LastAutomatic.GetValueOrDefault(leader.Realm)))
                         .OrderBy(_ => Random.Shared.Next()).FirstOrDefault();
                     if (definition == null || !Start(definition.Id, leader.Realm, out _)) return false;
@@ -398,11 +391,11 @@ namespace DOL.GS
                 }
                 if (raid == null) return false;
                 Raids[id] = raid;
-                RealmEventRecords.Begin(id, definition.Name, definition.IsNeutral ? "Neutral raid" : definition.IsDungeon ? "Epic dungeon" : "Dragon",
+                RealmEventRecords.Begin(id, definition.Name, definition.IsNeutral ? "Neutral raid" : "Epic dungeon",
                     GlobalConstants.RealmToName(realm), (forced ? "Forced" : "Automatic") + " rally via " + raid.Hub.Name);
                 raid.ForcedParties.AddRange(recruits);
                 foreach (GameBot bot in recruits.SelectMany(p => p)) Reservations[bot.DatabaseID] = id;
-                string startCondition = ForcedStartCondition(definition.IsDungeon);
+                string startCondition = ForcedStartCondition();
                 // One quiet top-of-screen line for the realm's players (automatic and launcher-forced alike),
                 // so a player can join the bots at the rally point.
                 RealmEventNotices.QueueScreen(id, realm, $"A {definition.Name} raid is forming at {raid.Hub.Name}.", AnnouncementKind.PveRealmEvent);
@@ -415,18 +408,9 @@ namespace DOL.GS
             }
         }
 
-        // Epic dungeons have no landing to wait for; only dragon rallies mention it.
-        public static string ForcedStartCondition(bool isDungeon) => isDungeon
-            ? "At least 200 must arrive before the dungeon assault."
-            : "At least 200 must arrive and the dragon must land.";
-
-        // A grounded dragon that is fighting counts as landed wherever the fight
-        // dragged it. Requiring the 2,000-unit lair circle parked most of a raid
-        // on "Waiting for dragon landing" while a few bots fought on (Cuuldurach
-        // took 2 h 20 min on 2026-10-02).
-        private static bool DragonLanded(Raid raid) => raid.Definition.IsDungeon ||
-            RealmRaidStaging.DragonCountsAsLanded((raid.Boss.Flags & GameNPC.eFlags.FLYING) != 0,
-                raid.Boss.IsWithinRadius(DragonLairPlacement.Home(raid.Definition.Realm), 2000), raid.Boss.InCombat);
+        // Owner 2026-12-11 (dragon raid plan, C8): the dragons left these expeditions for the dragon raid; every expedition here
+        // is a dungeon (epic dungeons, Darkness Falls, Summoner's Hall), with no landing to wait for.
+        public static string ForcedStartCondition() => "At least 200 must arrive before the dungeon assault.";
 
         private static int PresentAtHub(Raid raid, Party party) => party.Members.Count(b => IsAtHub(raid, party, b));
 
@@ -458,33 +442,8 @@ namespace DOL.GS
                 b.CurrentRegionID == (raid.Definition.IsDungeon ? raid.DungeonRoute.Entrance.SourceRegion : raid.Definition.Region) &&
                 AtStaging(raid, b)));
 
-        private static bool AtStaging(Raid raid, GameBot bot)
-        {
-            var home = raid.Definition.IsDungeon ? null : DragonLairPlacement.Home(raid.Definition.Realm);
-            return DragonRallyRoute.AtAssembly(new(bot.X,bot.Y,bot.Z), raid.StagingPosts.Values,
-                home == null ? null : new Vector3(home.X,home.Y,home.Z));
-        }
-
-        public static bool TryPendingDragonRally(GameBot bot, out Vector3 home)
-        {
-            home=default;
-            if (bot?.IsAutonomousWorldBot != true || bot.Group == null) return false;
-            lock(Sync)
-            {
-                if (!Membership.TryGetValue(bot.Group,out var raid) || raid.Started || raid.Definition.IsDungeon ||
-                    !raid.HubDeparted || bot.CurrentRegionID != raid.Definition.Region) return false;
-                var point=DragonLairPlacement.Home(raid.Definition.Realm);
-                home=new(point.X,point.Y,point.Z);
-                return true;
-            }
-        }
-
-        public static bool IsPendingDragonTarget(GameBot bot, GameLiving target)
-        {
-            if(bot?.IsAutonomousWorldBot != true || bot.Group == null || target == null) return false;
-            lock(Sync) return Membership.TryGetValue(bot.Group,out var raid) && !raid.Started &&
-                !raid.Definition.IsDungeon && ReferenceEquals(raid.Boss,target);
-        }
+        private static bool AtStaging(Raid raid, GameBot bot) =>
+            RealmRaidStaging.AtAssembly(new(bot.X,bot.Y,bot.Z), raid.StagingPosts.Values);
 
         // Called outside the raid lock by the single coordinator. At most one
         // party per running expedition is rebuilt per five seconds (it was one in
@@ -687,14 +646,7 @@ namespace DOL.GS
                 }
                 return false;
             }
-            Point3D home = DragonLairPlacement.Home(raid.Definition.Realm);
-            Region region = WorldMgr.GetRegion(raid.Definition.Region);
-            if (RealmRaidStaging.TryDragonPost(nav, region?.GetZone(home.X, home.Y), new(home.X, home.Y, home.Z), slot,
-                raid.StagingPosts.Values.ToArray(), out staging))
-            {
-                raid.StagingPosts[slot] = staging;
-                return true;
-            }
+            // Owner 2026-12-11 (dragon raid plan, C8): every expedition has a dungeon route; the dragons' lair posts are gone.
             return false;
         }
 
@@ -760,14 +712,12 @@ namespace DOL.GS
                         raid.Started ? route.TargetLevel : 50), !raid.Started || route.Hold || queued);
                 return;
             }
-            bool landed = DragonLanded(raid);
-            bool hold = !raid.Started || !landed;
+            // Owner 2026-12-11 (dragon raid plan, C8): an expedition without a dungeon route (none today) holds or fights at its boss.
+            bool hold = !raid.Started;
             Vector3 point = hold ? party.Staging : new(raid.Boss.X, raid.Boss.Y, raid.Boss.Z);
             if (!hold && !TryBattlePost(raid, party, point, raid.Definition.Region, out point))
             { point = party.Anchor ?? party.Staging; hold = true; }
-            string state = !raid.Started ? !landed
-                ? "Raid rally — dragon airborne" : "Raid rally"
-                : !landed ? "Waiting for dragon landing" : hold ? "RAID — waiting for a clear formation post" : "RAID — fighting";
+            string state = !raid.Started ? "Raid rally" : hold ? "RAID — waiting for a clear formation post" : "RAID — fighting";
             party.DestinationView = new(raid.Definition.Id, state,
                 new($"realm-event-{raid.Definition.Id}", raid.Boss.Name, raid.Boss.CurrentZone?.Description ?? raid.Definition.Name,
                     raid.Definition.Region, (int)point.X, (int)point.Y, (int)point.Z, false, false, raid.Boss.Level), hold);
@@ -1111,7 +1061,7 @@ namespace DOL.GS
                     End(automatic, GameLoop.GameLoopTime, $"{StoppedByPlayer}: superseded by the forced {forcedId} expedition.");
         }
 
-        /// <summary>Launcher "Stop event": ends an active dragon or epic dungeon expedition now.</summary>
+        /// <summary>Launcher "Stop event": ends an active epic dungeon or neutral raid expedition now.</summary>
         public static bool Stop(string id, out string reason)
         {
             lock (Sync)
@@ -1134,10 +1084,10 @@ namespace DOL.GS
             lock (Sync) return Definitions.Select(d =>
             {
                 if (Raids.TryGetValue(d.Id, out var r)) return new Summary(d.Id, d.Name, GlobalConstants.RealmToName(d.Realm),
-                    r.Started ? "RAID — " + (r.DungeonRoute?.Status ?? (DragonLanded(r) ? "underway" : "waiting for dragon landing")) :
+                    r.Started ? "RAID — " + (r.DungeonRoute?.Status ?? "underway") :
                     $"Raid rally — {(r.Forced ? "forced" : "automatic")} — {(r.HubDeparted ? "travel/final staging" : r.Hub.Name)}" +
-                        (r.Forced ? " — starts when 200 are staged" + (!DragonLanded(r) ? " and the dragon lands" : "") :
-                        GameLoop.GameLoopTime >= r.Deadline ? !DragonLanded(r) ? " — waiting for dragon landing" : " — waiting for arrivals" : ""),
+                        (r.Forced ? " — starts when 200 are staged" :
+                        GameLoop.GameLoopTime >= r.Deadline ? " — waiting for arrivals" : ""),
                     r.Support.Length + r.ForcedParties.Sum(p => p.Count(IsEligible)),
                     !r.HubDeparted ? r.Parties.Values.Sum(p => PresentAtHub(r,p)) : !r.Started ? PresentAtStaging(r) :
                     r.Parties.Values.Sum(p => p.Members.Count(b => b.IsAlive && b.CurrentRegionID == p.View.Camp.RegionId &&

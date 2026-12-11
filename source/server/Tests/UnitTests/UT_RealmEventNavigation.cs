@@ -31,29 +31,7 @@ namespace DOL.UnitTests
                 db.Open();
                 using (Assert.EnterMultipleScope())
                 {
-                foreach (var definition in AutonomousRealmRaid.Definitions.Where(d => !d.IsDungeon))
-                {
-                    Region region = UT_AuditedDungeonInstalledMesh.BuildRegion(db, definition.Region, loaded);
-                    var nav = PathfindingProvider.LocalPathfindingMgr;
-                    Point3D home = DragonLairPlacement.Home(definition.Realm);
-                    var occupied = new List<Vector3>();
-                    for (int slot = 0; slot < 30; slot++)
-                        for (int attempt = 0; attempt < 12; attempt++)
-                        {
-                            double angle = (attempt * 30 + slot * 137.5) * Math.PI / 180;
-                            Vector3 raw = new(home.X + (float)Math.Cos(angle) * 4200, home.Y + (float)Math.Sin(angle) * 4200, home.Z);
-                            Zone stageZone = region.GetZone((int)raw.X, (int)raw.Y);
-                            if (stageZone == null || !nav.HasNavmesh(stageZone)) continue;
-                            Vector3? point = nav.GetClosestPoint(stageZone, raw, 96, 96, 4096, nav.DefaultFilters);
-                            if (!point.HasValue || !AutonomousRendezvousNavigation.HasLocalExit(nav, stageZone, point.Value) ||
-                                occupied.Any(p => Vector3.DistanceSquared(p, point.Value) < 200 * 200) ||
-                                !AutonomousZonePointApproach.TryResolve(nav, stageZone, point.Value, new(home.X, home.Y, home.Z), 300, out _)) continue;
-                            occupied.Add(point.Value);
-                            break;
-                        }
-                    TestContext.WriteLine($"{definition.Name}: connected distinct staging posts={occupied.Count}/30 home={home}");
-                    Assert.That(occupied.Count, Is.EqualTo(30), definition.Name + " staging-to-lair approaches");
-                }
+                // Owner 2026-12-11 (dragon raid plan, C8): the dragons' lair staging check went with the old dragon expeditions.
                 foreach (var definition in AutonomousRealmRaid.Definitions.Where(d => d.IsDungeon))
                 {
                     Region region = UT_AuditedDungeonInstalledMesh.BuildRegion(db, definition.Region, loaded);

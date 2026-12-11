@@ -50,12 +50,24 @@ public class UT_RealmRaidRecruitment
         Assert.That(far, Is.LessThan(otherRegion), "bots in another region come after every same-region bot");
     }
 
+    // Owner 2026-12-11 (dragon raid plan, C8): no expedition waits for a dragon any more.
     [Test]
-    public void OnlyDragonRalliesAnnounceThatTheDragonMustLand()
+    public void ExpeditionsAnnounceOnlyTheDungeonAssault()
     {
-        Assert.That(AutonomousRealmRaid.ForcedStartCondition(false), Does.Contain("dragon must land"));
-        Assert.That(AutonomousRealmRaid.ForcedStartCondition(true), Does.Not.Contain("dragon"));
-        Assert.That(AutonomousRealmRaid.ForcedStartCondition(true), Does.Contain("dungeon"));
+        Assert.That(AutonomousRealmRaid.ForcedStartCondition(), Does.Not.Contain("dragon"));
+        Assert.That(AutonomousRealmRaid.ForcedStartCondition(), Does.Contain("dungeon"));
+        Assert.That(AutonomousRealmRaid.Definitions.Any(d => d.Id.StartsWith("dragon-")), Is.False);
+        Assert.That(AutonomousRealmRaid.Definitions.All(d => d.IsDungeon), Is.True);
+        Assert.That(RealmRaidMuster.Hubs.Any(h => h.Event.StartsWith("dragon-")), Is.False);
+    }
+
+    [Test]
+    public void ABotAtAnyStagingPostIsAtTheAssembly()
+    {
+        Vector3[] posts = [new(24000, 20000, 1000), new(16000, 20000, 1000)];
+        Assert.That(RealmRaidStaging.AtAssembly(posts[1] + new Vector3(500, 0, 0), posts), Is.True);
+        Assert.That(RealmRaidStaging.AtAssembly(posts[1] + new Vector3(0, 700, 0), posts), Is.False);
+        Assert.That(RealmRaidStaging.AtAssembly(new(20000, 20000, 1000), posts), Is.False);
     }
     [TestCase(49, true, false, false, false)] [TestCase(50, true, false, false, true)]
     [TestCase(50, false, false, false, false)] [TestCase(50, true, true, false, false)]
@@ -75,12 +87,6 @@ public class UT_RealmRaidRecruitment
     public void HubDepartureCountsIndividualsAndDoesNotRecallConvoy(bool departed, int ready, bool expected) =>
         Assert.That(RealmRaidRecruitmentPolicy.DepartHub(departed,ready), Is.EqualTo(expected));
 
-    [TestCase("dragon-albion","Yarley's farm")]
-    [TestCase("dragon-midgard","West Skona")]
-    [TestCase("dragon-hibernia","Innis Carthaig")]
-    public void RequestedDragonHubsAreRetained(string id,string name) =>
-        Assert.That(RealmRaidMuster.Hubs.Single(h=>h.Event==id).Name,Is.EqualTo(name));
-
     [TestCase(false)] [TestCase(true)]
     public void AutomaticAndForcedPartiesReceiveTheSameSimultaneousHubOrder(bool forced)
     {
@@ -97,7 +103,7 @@ public class UT_RealmRaidRecruitment
         var view=(AutonomousRealmRaid.View)party.GetType().GetField("View").GetValue(party);
         Assert.That(view.Muster,Is.True);
         Assert.That(view.Hold,Is.True);
-        Assert.That(view.Camp.ZoneName,Is.EqualTo("Yarley's farm"));
+        Assert.That(view.Camp.ZoneName,Is.EqualTo(hub.Name));
         Assert.That(view.Camp.X,Is.EqualTo((int)hub.Center.X));
     }
 
@@ -177,17 +183,13 @@ public class UT_RealmRaidRecruitment
                         posts.Add(p);
                     }
                     var def=AutonomousRealmRaid.Definitions.Single(d=>d.Id==hub.Event);
-                    Vector3 center;
-                    if (def.IsDungeon) center=hub.Region switch {51=>new(318175,368845,5242),151=>new(398621,271246,8575),_=>new(394139,243486,4274)};
-                    else { var h=DragonLairPlacement.Home(def.Realm); center=new(h.X,h.Y,h.Z); }
+                    Vector3 center=hub.Region switch {51=>new(318175,368845,5242),151=>new(398621,271246,8575),_=>new(394139,243486,4274)};
                     Zone end=region.GetZone((int)center.X,(int)center.Y);
                     var destinations=new List<Vector3>();
                     for(int slot=0;slot<RealmRaidRecruitmentPolicy.MaximumParties;slot++)
                     {
                         Vector3 p;
-                        bool valid=def.IsDungeon
-                            ? RealmRaidStaging.TryDungeonPost(nav,end,center,slot,destinations,out p)
-                            : RealmRaidStaging.TryDragonPost(nav,end,center,slot,destinations,out p);
+                        bool valid=RealmRaidStaging.TryDungeonPost(nav,end,center,slot,destinations,out p);
                         Assert.That(valid,Is.True,$"{def.Name}: final staging slot {slot}");
                         destinations.Add(p);
                     }
@@ -236,34 +238,5 @@ public class UT_RealmRaidRecruitment
         var nav = new UT_RealmRaidFormation.Mesh();
         Assert.That(RealmRaidStaging.HasOpenPartySpace(nav, UT_RealmRaidFormation.Zone(), new(20000, 20000, 1000)), Is.True);
         Assert.That(nav.Samples, Is.EqualTo(4));
-    }
-
-    [Test, Explicit("Read-only installed dragon navigation check"), NonParallelizable]
-    public void ThirtyOpenConnectedStagingPostsForEveryDragon()
-    {
-        string previous = Environment.CurrentDirectory;
-        try
-        {
-            Environment.CurrentDirectory = Environment.GetEnvironmentVariable("OFFLINE_DAOC_NAV_ROOT");
-            foreach (var (realm, id, x, y) in new[] { (eRealm.Albion, 4, 43*8192, 85*8192), (eRealm.Midgard, 116, 84*8192, 118*8192), (eRealm.Hibernia, 216, 43*8192, 79*8192) })
-            {
-                var zone = new Zone(null, (ushort)id, "Raid staging probe", x, y, 65536, 65536, (ushort)id, false, 0, false, 0, 0, 0, 0, 0);
-                LocalPathfindingMgr.LoadNavMesh(zone);
-                try
-                {
-                    var h = DragonLairPlacement.Home(realm);
-                    var posts = new List<Vector3>();
-                    for (int slot = 0; slot < RealmRaidRecruitmentPolicy.MaximumParties; slot++)
-                    {
-                        bool valid = RealmRaidStaging.TryDragonPost(PathfindingProvider.LocalPathfindingMgr, zone, new(h.X, h.Y, h.Z), slot, posts, out var point);
-                        TestContext.Progress.WriteLine($"{realm} slot={slot} valid={valid} point={point}");
-                        Assert.That(valid, Is.True, $"{realm} party {slot}: no open connected staging post");
-                        posts.Add(point);
-                    }
-                }
-                finally { LocalPathfindingMgr.UnloadNavMesh(zone); }
-            }
-        }
-        finally { Environment.CurrentDirectory = previous; }
     }
 }
