@@ -49,6 +49,18 @@ namespace DOL.UnitTests
             Assert.That(DeathIsSuccess(phase), Is.EqualTo(expected));
 
         [Test]
+        public void EveryPostBeforeALairIsInsideTheWipeRadius() => Assert.Multiple(() =>
+        {
+            foreach (eRealm realm in new[] { eRealm.Albion, eRealm.Midgard, eRealm.Hibernia })
+            {
+                System.Numerics.Vector3 front = ArmyMusterPoints.WantedPoint(ArmyMusterPoints.DragonFrontSite(realm));
+                Point3D lair = DragonLairPlacement.Home(realm);
+                float distance = System.Numerics.Vector2.Distance(new(front.X, front.Y), new(lair.X, lair.Y));
+                Assert.That(distance, Is.LessThan(WipeRadius), realm.ToString());
+            }
+        });
+
+        [Test]
         public void EachRealmHuntsItsOwnDragon() => Assert.Multiple(() =>
         {
             Assert.That(DragonName(eRealm.Albion), Is.EqualTo("Golestandt"));

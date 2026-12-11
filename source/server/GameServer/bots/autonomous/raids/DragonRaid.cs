@@ -27,8 +27,11 @@ namespace DOL.GS
         /// <summary>The dragon is at home within this distance of its lair (the old expedition's rule).</summary>
         public const int LairRadius = 2_000;
 
-        /// <summary>Owner 2026-12-11 (c): raid bots alive within this distance of the dragon count as the army still fighting.</summary>
-        public const int WipeRadius = 5_000;
+        /// <summary>
+        /// Owner 2026-12-11 (c): raid bots alive within this distance of the dragon count as the army still fighting. Owner: 7,000, so
+        /// that every post before a lair (3,850 to 5,700 units from its dragon) lies inside it.
+        /// </summary>
+        public const int WipeRadius = 7_000;
 
         /// <summary>Owner 2026-12-11 (c): the raid fails when fewer than this share (per cent) of the army that marched is still there...</summary>
         public const int WipePercent = 25;
