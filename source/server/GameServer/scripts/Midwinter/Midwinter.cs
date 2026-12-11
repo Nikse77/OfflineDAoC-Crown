@@ -982,7 +982,8 @@ namespace DOL.GS.Scripts.Midwinter
 				Level = 50,
 				Size = 50,
 				CurrentRegionID = p.Region,
-				Heading = p.Heading,
+				// Owner 2026-12-11: face 180 degrees away from the tree's heading; he still turns to the player when clicked.
+				Heading = (ushort)((p.Heading + 2048) & 0xFFF),
 			};
 
 			giver.Flags |= GameNPC.eFlags.PEACE;
