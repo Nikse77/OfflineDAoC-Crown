@@ -473,7 +473,7 @@ public partial class MainWindow : Window
             _reader.NoteKeepRelicReset(result.UpdatedUtc);
             _rvrWorld = null; // Never display old ownership or rally attendance after a reset.
             MessageBox.Show(this,
-                $"Reset complete: {result.Keeps} keeps and {result.Relics} relics.\n\nStart the server to load the restored ownership and refresh Realm Events.\n\nBackup: {result.Backup}",
+                $"Reset complete: {result.Keeps} keeps and {result.Relics} relics.\n\nStart the server to load the restored ownership and refresh Realm Events and Frontiers.\n\nBackup: {result.Backup}",
                 "Keeps & relics restored");
         }
         catch (Exception ex)

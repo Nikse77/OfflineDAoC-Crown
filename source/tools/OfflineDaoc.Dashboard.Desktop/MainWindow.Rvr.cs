@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
-/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Frontiers" tab (frontier keeps, battlegrounds, battleground keeps).</summary>
+/// <summary>The "Active RvR" tab (roaming bots and warbands) and the "Frontiers" tab (relics, frontier keeps, battlegrounds, battleground keeps).</summary>
 public partial class MainWindow
 {
     private List<BotRow> _shownRvr = [];
@@ -14,6 +14,7 @@ public partial class MainWindow
         RvrRealm.SelectionChanged += (_, _) => RenderActiveRvr();
         RvrSearch.TextChanged += (_, _) => RenderActiveRvr();
         ShowBattlegrounds(null, false);
+        ShowRelics(null);
     }
 
     private void RenderActiveRvr()
@@ -29,6 +30,7 @@ public partial class MainWindow
             .OrderBy(bot => bot.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         SetGridItems(RvrGrid, _shownRvr);
+        ShowRelics(_rvrWorld?.Objectives);
         RenderRealmEvents();
         EventsUpdated.Text = _rvrWorld == null
             ? "REALM EVENTS — awaiting the server's first snapshot"
@@ -47,6 +49,20 @@ public partial class MainWindow
     }
 
     private static bool IsFrontierKeep(KeepRow keep) => keep.Location.EndsWith(" frontier", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The six relics, first table of the Frontiers tab (owner 2026-12-12: moved out of Realm Events).</summary>
+    private void ShowRelics(IReadOnlyList<RvrObjective>? objectives)
+    {
+        if (RelicGrid == null) return;
+        List<RelicRow> rows = (objectives ?? [])
+            .Where(objective => objective.Kind.Equals("Relic", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(objective => objective.Owner, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(objective => objective.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(objective => new RelicRow(objective.Name, objective.Owner, objective.State, objective.Location,
+                objective.Carrier, objective.Forces))
+            .ToList();
+        SetGridItems(RelicGrid, rows);
+    }
 
     private void ShowLeaders(IReadOnlyList<LeaderRow>? leaders)
     {

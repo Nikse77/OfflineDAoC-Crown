@@ -353,11 +353,13 @@ async function renderRvr() {
 
 /* ---------- frontiers ---------- */
 
-// The frontier keeps first, then the two battleground lists (owner 2026-11-20): the realm points list moved to the WANTED tab.
+// The realm relics first, then the frontier keeps, then the two battleground lists (owner 2026-12-12: relics moved here from Realm Events).
 const isFrontierKeep = k => k.location.endsWith(' frontier');
 
 async function renderFrontiers() {
-  const [battlegrounds, keeps] = await Promise.all([call('/battlegrounds'), call('/frontiers')]);
+  const [battlegrounds, keeps, events] = await Promise.all([call('/battlegrounds'), call('/frontiers'), call('/events')]);
+  const relics = events.filter(e => e.kind.toLowerCase() === 'relic')
+    .sort((a, b) => a.owner.localeCompare(b.owner) || a.name.localeCompare(b.name));
   const total = b => b.inside.albion + b.inside.midgard + b.inside.hibernia;
   const keepTable = rows => table([
     { label: 'KEEP', get: k => k.name }, { label: 'LOCATION', get: k => k.location },
@@ -365,6 +367,15 @@ async function renderFrontiers() {
     { label: 'CLAIMED BY', get: k => k.claimedBy },
   ], rows, { rowClass: k => realmClass(k.realm) });
   return el('div', null,
+    el('h2', null, 'REALM RELICS'),
+    relics.length ? table([
+      { label: 'RELIC', get: r => r.name },
+      { label: 'REALM', get: r => r.owner, cls: r => realmClass(r.owner) + '-t' },
+      { label: 'STATE', get: r => r.state },
+      { label: 'LOCATION', get: r => r.location },
+      { label: 'CARRIER', get: r => r.carrier || '—' },
+      { label: 'ORIGIN', get: r => r.forces },
+    ], relics, { rowClass: r => realmClass(r.owner) }) : el('p', { class: 'note' }, 'No relic report in the current picture.'),
     el('h2', null, 'FRONTIER KEEPS'),
     keepTable(keeps.filter(isFrontierKeep)),
     el('h2', null, 'BATTLEGROUNDS'),
@@ -459,7 +470,6 @@ async function renderEvents() {
     { label: '▣ KEEP', match: e => isKind(e, 'keep') },
     { label: '◆ DRAGON', match: e => isKind(e, 'dragon') },
     { label: '◆ EPIC DUNGEON', match: e => isKind(e, 'epic dungeon') },
-    { label: '◆ RELIC', match: e => isKind(e, 'relic') },
     { label: '▣ PATROL', match: e => isKind(e, 'patrol') },
     { label: '◆ NEUTRAL RAID', match: e => isKind(e, 'neutral raid') },
   ];
@@ -472,7 +482,7 @@ async function renderEvents() {
   ], rows, { rowClass: e => realmClass(e.owner), onPick: e => { f.selected = e.id; show(); }, selected: e => e.id === f.selected, groups: EVENT_GROUPS });
   return el('div', null,
     el('div', { class: 'toolbar' }, el('label', null, el('input', { type: 'checkbox', checked: f.activeOnly, onchange: e => { f.activeOnly = e.target.checked; show(); } }), 'Active events only')),
-    eventTable(events),
+    eventTable(events.filter(e => !isKind(e, 'relic'))),
     el('h2', null, 'BOTS ASSIGNED'), holder);
 }
 

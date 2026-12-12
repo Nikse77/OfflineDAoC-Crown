@@ -79,7 +79,7 @@ internal sealed class EventView : INotifyPropertyChanged
     public void TickClock() => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StageText)));
 }
 
-/// <summary>The "Realm Events" tab: keeps, relics and raids, their readiness, their members and the event commands.</summary>
+/// <summary>The "Realm Events" tab: keeps and raids, their readiness, their members and the event commands. The relics are in the Frontiers tab.</summary>
 public partial class MainWindow
 {
     private List<EventView> _shownEvents = [];
@@ -100,7 +100,7 @@ public partial class MainWindow
     private void SetUpEvents()
     {
         EventRealm.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
-        EventKind.ItemsSource = new[] { "All events", "Relic keep", "Keep", "Dragon", "Epic dungeon", "Relic", "Patrol", "Neutral raid" };
+        EventKind.ItemsSource = new[] { "All events", "Relic keep", "Keep", "Dragon", "Epic dungeon", "Patrol", "Neutral raid" };
         EventActingRealm.ItemsSource = new[] { "Albion", "Midgard", "Hibernia" };
         EventRealm.SelectedIndex = EventKind.SelectedIndex = EventActingRealm.SelectedIndex = 0;
         EventActiveOnly.IsChecked = true; // owner 2026-11-20: only the active events at first
@@ -214,6 +214,7 @@ public partial class MainWindow
         HashSet<string> matches = _rvrWorld?.Participants?.Where(p => p.Name.Contains(search, StringComparison.OrdinalIgnoreCase))
             .Select(p => p.EventId).ToHashSet() ?? [];
         _shownEvents = EventObjectives().Where(o => !o.IsProtectedPortal &&
+                !o.Kind.Equals("Relic", StringComparison.OrdinalIgnoreCase) &&
                 (EventActiveOnly.IsChecked != true || o.IsActiveEvent) &&
                 (realm == "All realms" || o.Owner == realm || o.Forces.Contains(realm, StringComparison.OrdinalIgnoreCase)) &&
                 (kind == "All events" || o.Kind == kind) &&

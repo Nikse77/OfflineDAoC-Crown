@@ -371,7 +371,7 @@
           <DockPanel Grid.Row="0" Margin="0,0,0,10">
             <Button x:Name="ResetKeepsButton" DockPanel.Dock="Right" Content="Reset Keeps &amp; Relics" Style="{StaticResource GoldButton}"
                     IsEnabled="False" />
-            <TextBlock Text="ACTIVE RVR — roaming bots and warbands · keeps and relics are in Realm Events"
+            <TextBlock Text="ACTIVE RVR — roaming bots and warbands · keeps are in Realm Events, relics in Frontiers"
                        Style="{StaticResource SectionLabel}" FontSize="12.5" VerticalAlignment="Center" />
           </DockPanel>
           <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,10">
@@ -409,11 +409,26 @@
           <Grid Grid.Column="0" Margin="0,0,8,0">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
             </Grid.RowDefinitions>
-            <TextBlock Grid.Row="0" Text="FRONTIER KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
+            <TextBlock Grid.Row="0" Text="REALM RELICS  ·  owner, shrine and carrier, as last saved by the server" Style="{StaticResource SectionLabel}"
                        FontSize="12.5" Margin="2,0,0,8" />
-            <DataGrid Grid.Row="1" x:Name="KeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
+            <DataGrid Grid.Row="1" x:Name="RelicGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}" MaxHeight="210">
+              <DataGrid.Columns>
+                <DataGridTextColumn Header="RELIC" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
+                <DataGridTextColumn Header="REALM" Binding="{Binding Realm}" SortMemberPath="Realm" Width="85"
+                                    ElementStyle="{StaticResource RealmCell}" />
+                <DataGridTextColumn Header="STATE" Binding="{Binding State}" SortMemberPath="State" Width="150" />
+                <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="170" />
+                <DataGridTextColumn Header="CARRIER" Binding="{Binding Carrier}" SortMemberPath="Carrier" Width="150" />
+                <DataGridTextColumn Header="ORIGIN" Binding="{Binding Origin}" SortMemberPath="Origin" Width="280" />
+              </DataGrid.Columns>
+            </DataGrid>
+            <TextBlock Grid.Row="2" Text="FRONTIER KEEPS  ·  owner and claiming guild, as last saved by the server" Style="{StaticResource SectionLabel}"
+                       FontSize="12.5" Margin="2,14,0,8" />
+            <DataGrid Grid.Row="3" x:Name="KeepGrid" RowHeight="28" RowStyle="{StaticResource RealmRowStyle}">
               <DataGrid.Columns>
                 <DataGridTextColumn Header="KEEP" Binding="{Binding Name}" SortMemberPath="Name" Width="*" />
                 <DataGridTextColumn Header="LOCATION" Binding="{Binding Location}" SortMemberPath="Location" Width="170" />

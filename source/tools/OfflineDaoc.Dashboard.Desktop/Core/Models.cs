@@ -233,6 +233,9 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
 /// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);
 
+/// <summary>One relic of the FRONTIERS tab: where it is and who carries it, as the server last saved it.</summary>
+internal sealed record RelicRow(string Name, string Realm, string State, string Location, string Carrier, string Origin);
+
 /// <summary>One line of the realm points ranking: a player character or a gamebot.</summary>
 /// <remarks>
 /// Position is the rank in the list of all realms (0 when the row is only in the top of its own realm); RealmPosition is the rank among
