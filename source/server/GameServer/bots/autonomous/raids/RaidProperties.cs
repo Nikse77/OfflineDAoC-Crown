@@ -46,6 +46,11 @@ namespace DOL.GS
         [ServerProperty("autonomous_rvr", "raid_march_minutes", "Longest outbound march of a raid, in minutes. Marches with the relic carrier have no deadline.", 60)]
         public static int RAID_MARCH_MINUTES;
 
+        // Owner 2026-12-12: the speed song a march leader receives from a Minstrel, Bard or Skald is reduced while it leads.
+        [ServerProperty("autonomous_rvr", "raid_march_leader_speed_song_reduction",
+            "Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald (0 to 100; the leader never falls below base speed).", 15)]
+        public static int RAID_MARCH_LEADER_SPEED_SONG_REDUCTION;
+
         [ServerProperty("autonomous_rvr", "raid_cooldown_success_minutes", "Wait before the next raid after a successful one, in minutes.", 30)]
         public static int RAID_COOLDOWN_SUCCESS_MINUTES;
 

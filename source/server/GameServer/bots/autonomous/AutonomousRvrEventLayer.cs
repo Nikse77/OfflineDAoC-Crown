@@ -1495,6 +1495,36 @@ public static partial class AutonomousRvrEventLayer
                    GameLoop.GameLoopTime - turn < MarchLeaderSilenceMilliseconds;
     }
 
+    /// <summary>
+    /// Owner 2026-12-12: true while this bot is the march leader of an active raid march. It reads the same fields and march
+    /// state as <see cref="MarchLeader(string)"/>, without promoting or replacing anybody.
+    /// </summary>
+    public static bool IsMarchLeader(GameLiving living)
+    {
+        if (living is not GameBot bot)
+            return false;
+
+        lock (Sync)
+        {
+            foreach (ActiveEvent active in Events.Values)
+            {
+                if (active.Mustered.Count == 0)
+                    continue;
+                if (active.MarchLeader != bot && active.RaidArmyLeader != bot)
+                    continue;
+                if (!IsLiveArmyMember(active, bot))
+                    continue;
+                bool marching = active.RaidLeg != null
+                    ? active.RaidLeg.Kind == RaidLegKind.March && active.RaidLegArrivedTick == 0
+                    : !active.BattleStarted && active.Marching;
+                if (marching)
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>The mustered attackers still alive and in the world (the marching column).</summary>
     public static GameBot[] ArmyMembers(string targetId)
     {

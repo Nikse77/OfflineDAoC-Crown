@@ -17,7 +17,12 @@
         public override void OnStartEffect()
         {
             base.OnStartEffect();
-            Owner.BuffBonusMultCategory1.Set((int) eProperty.MaxSpeed, this, SpellHandler.Spell.Value / 100.0);
+            double multiplier = SpellHandler.Spell.Value / 100.0;
+            // Owner 2026-12-12: only the raid's march leader gets a reduced speed song while it leads; the base speed is the floor.
+            if (RaidMarchLeaderSpeedSong.IsSpeedSongClass(SpellHandler.Caster?.CharacterClass?.ID ?? 0) &&
+                AutonomousRvrEventLayer.IsMarchLeader(Owner))
+                multiplier = RaidMarchLeaderSpeedSong.Multiplier(multiplier, RaidProperties.RAID_MARCH_LEADER_SPEED_SONG_REDUCTION);
+            Owner.BuffBonusMultCategory1.Set((int) eProperty.MaxSpeed, this, multiplier);
             Owner.OnMaxSpeedChange();
             OnEffectStartsMsg(true, true, true);
         }
