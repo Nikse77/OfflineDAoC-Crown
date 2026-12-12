@@ -52,9 +52,9 @@ namespace DOL.UnitTests
 
         [Test] public void EveryDestructiveActionHasItsOwnConfirmText()
         {
-            string[] texts = [WebAdmin.ConfirmStopServer, WebAdmin.ConfirmForceClose, WebAdmin.ConfirmDeleteAllBots, WebAdmin.ConfirmResetKeeps,
-                WebAdmin.ConfirmDeleteRecords, WebAdmin.ConfirmStopEvent, WebAdmin.ConfirmResetCooldown, WebAdmin.ConfirmForceExpedition,
-                WebAdmin.ConfirmRelicRaid, WebAdmin.ConfirmDragonRaid];
+            string[] texts = [WebAdmin.ConfirmStopServer, WebAdmin.ConfirmForceClose, WebAdmin.ConfirmDeleteAllBots,
+                WebAdmin.ConfirmDeleteMatchingBots, WebAdmin.ConfirmResetKeeps, WebAdmin.ConfirmDeleteRecords, WebAdmin.ConfirmStopEvent,
+                WebAdmin.ConfirmResetCooldown, WebAdmin.ConfirmForceExpedition, WebAdmin.ConfirmRelicRaid, WebAdmin.ConfirmDragonRaid];
             Assert.That(texts, Is.Unique);
             Assert.That(texts.All(text => text == text.ToUpperInvariant() && text.Length > 6), Is.True);
         }
@@ -75,7 +75,27 @@ namespace DOL.UnitTests
         public void AnEventActionAsksForTheTextTheDashboardAsksAQuestionFor(string action, string kind, string expected) =>
             Assert.That(WebAdmin.EventConfirmation(action, kind), Is.EqualTo(expected));
 
-        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false, 12000, false, 0.25);
+        [TestCase("Albion", 1, 1, 1, true)]
+        [TestCase("Albion", 21, 1, 50, false, TestName = "A Midgard class is refused for Albion")]
+        [TestCase("Midgard", 21, 8, 50, true)]
+        [TestCase("Hibernia", 47, 80, 1, true)]
+        [TestCase("Albion", null, 1, 1, false)]
+        [TestCase("Albion", 999, 1, 1, false)]
+        [TestCase("Albion", 1, 0, 1, false)]
+        [TestCase("Albion", 1, 81, 1, false)]
+        [TestCase("Albion", 1, 1, 0, false)]
+        [TestCase("Albion", 1, 1, 51, false)]
+        [TestCase("Nowhere", 1, 1, 1, false)]
+        public void ASpecificClassMustBelongToTheRealmAndStayInTheDashboardsLimits(string realm, int? classId, int count, int level, bool ok) =>
+            Assert.That(WebAdmin.ValidateCreateSpecific(realm, classId, count, level) == null, Is.EqualTo(ok));
+
+        [TestCase(null, null, false)] [TestCase(50, null, true)] [TestCase(null, 1, true)] [TestCase(1, 1, true)]
+        [TestCase(0, null, false)] [TestCase(51, null, false)] [TestCase(null, 999, false)]
+        public void DeleteMatchingNeedsAFilterAndTheDashboardsLimits(int? level, int? classId, bool ok) =>
+            Assert.That(WebAdmin.ValidateDeleteMatching(level, classId) == null, Is.EqualTo(ok));
+
+        private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false, 12000, false, 0.25,
+            80, 32, 0, 2, 80);
 
         [Test] public void TheDashboardsOwnOptionsAreAccepted() => Assert.That(WebAdmin.ValidateOptions(Valid()), Is.Null);
 
@@ -102,6 +122,38 @@ namespace DOL.UnitTests
             Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = -0.1 }), Is.Not.Null);
             Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = 1.1 }), Is.Not.Null);
             Assert.That(WebAdmin.ValidateOptions(Valid() with { BotRr3RpRate = double.NaN }), Is.Not.Null);
+        }
+
+        [Test]
+        public void TheRealmRaidNumbersHaveTheDashboardsLimits()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidAttackers = 7 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidAttackers = 241 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidAttackers = 8 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidAttackers = 240 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidDefenders = -1 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidDefenders = 241 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidDefenders = 0 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidThirdRealm = -1 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidThirdRealm = 241 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidThirdRealm = 240 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidMusterMissingGroups = -1 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidMusterMissingGroups = 11 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidMusterMissingGroups = 0 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidMusterMissingGroups = 10 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { DragonRaidAttackers = 7 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { DragonRaidAttackers = 241 }), Is.Not.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { DragonRaidAttackers = 240 }), Is.Null);
+                Assert.That(WebAdmin.ValidateOptions(Valid() with { RelicRaidAttackers = null }), Is.Not.Null,
+                    "the five raid numbers are sent together or not at all");
+                Assert.That(WebAdmin.ValidateOptions(Valid() with
+                {
+                    RelicRaidAttackers = null, RelicRaidDefenders = null, RelicRaidThirdRealm = null,
+                    RelicRaidMusterMissingGroups = null, DragonRaidAttackers = null
+                }), Is.Null, "an older page that sends none leaves them unchanged");
+            });
         }
 
         private static PopulationSettingsDto ValidPopulation() => new(true, 40, 80, 302, 50_000, 30, 8, 5);

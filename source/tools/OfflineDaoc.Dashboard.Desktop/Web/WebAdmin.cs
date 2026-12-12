@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
+using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop.Web;
 
@@ -15,7 +16,8 @@ namespace OfflineDaoc.Dashboard.Desktop.Web;
 internal static class WebAdmin
 {
     public const string ConfirmStopServer = "STOP-SERVER", ConfirmForceClose = "FORCE-CLOSE-SERVER",
-        ConfirmDeleteAllBots = "DELETE-ALL-BOTS", ConfirmResetKeeps = "RESET-KEEPS-RELICS", ConfirmDeleteRecords = "DELETE-ALL-RECORDS",
+        ConfirmDeleteAllBots = "DELETE-ALL-BOTS", ConfirmDeleteMatchingBots = "DELETE-MATCHING-BOTS",
+        ConfirmResetKeeps = "RESET-KEEPS-RELICS", ConfirmDeleteRecords = "DELETE-ALL-RECORDS",
         ConfirmStopEvent = "STOP-EVENT", ConfirmResetCooldown = "RESET-COOLDOWN", ConfirmForceExpedition = "FORCE-EXPEDITION",
         ConfirmRelicRaid = "RELIC-RAID", ConfirmDragonRaid = "DRAGON-RAID";
 
@@ -54,6 +56,28 @@ internal static class WebAdmin
         if (RealmId(realm) == 0) return "The realm must be Albion, Midgard or Hibernia.";
         if (!BatchSizes.Contains(count)) return "The count must be 8 or 80.";
         if (!StartLevels.Contains(level)) return "The level must be 1 or 50.";
+        return null;
+    }
+
+    /// <summary>Why a "create bots of one class" request is refused, or null (owner 2026-12-12: the desktop's ADD BOTS block).</summary>
+    public static string? ValidateCreateSpecific(string? realm, int? classId, int count, int level)
+    {
+        int realmId = RealmId(realm);
+        if (realmId == 0) return "The realm must be Albion, Midgard or Hibernia.";
+        if (classId is not int id || BotCharacterGenerator.ClassNameOf(realmId, id) == null)
+            return "Choose a class of that realm.";
+        if (count is < 1 or > 80) return "The count must be 1 to 80.";
+        if (level is < 1 or > 50) return "The level must be 1 to 50.";
+        return null;
+    }
+
+    /// <summary>Why a "delete matching bots" request is refused, or null. At least one filter is needed.</summary>
+    public static string? ValidateDeleteMatching(int? level, int? classId)
+    {
+        if (level is null && classId is null) return "Choose a level, a class, or both.";
+        if (level is < 1 or > 50) return "The level must be 1 to 50.";
+        if (classId is int id && !BotCharacterGenerator.AllClasses().Any(choice => choice.ClassId == id))
+            return "The class is not one of the game's classes.";
         return null;
     }
 
@@ -109,6 +133,15 @@ internal static class WebAdmin
         if (!(o.EnduranceRegenModifier is >= 0.1 and <= 50)) return "The endurance regeneration multiplier must be 0.1 to 50.";
         if (o.BotRr3RpRate is double botRr3RpRate && !(botRr3RpRate is >= 0 and <= 1))
             return "The autonomous bot realm point rate must be 0 to 1.";
+        if (o.RelicRaidAttackers is int attackers && attackers is < 8 or > 240) return "The relic raid attackers must be 8 to 240.";
+        if (o.RelicRaidDefenders is int defenders && defenders is < 0 or > 240) return "The relic raid defenders must be 0 to 240.";
+        if (o.RelicRaidThirdRealm is int thirdRealm && thirdRealm is < 0 or > 240) return "The relic raid third realm must be 0 to 240.";
+        if (o.RelicRaidMusterMissingGroups is int missing && missing is < 0 or > 10) return "The missing groups at the muster must be 0 to 10.";
+        if (o.DragonRaidAttackers is int dragon && dragon is < 8 or > 240) return "The dragon raid attackers must be 8 to 240.";
+        int raidNumbers = (o.RelicRaidAttackers is null ? 0 : 1) + (o.RelicRaidDefenders is null ? 0 : 1) +
+            (o.RelicRaidThirdRealm is null ? 0 : 1) + (o.RelicRaidMusterMissingGroups is null ? 0 : 1) +
+            (o.DragonRaidAttackers is null ? 0 : 1);
+        if (raidNumbers is not (0 or 5)) return "Send all five realm raid numbers, or none.";
         return null;
     }
 }

@@ -277,7 +277,7 @@ function lockFields(locked, ...nodes) {
 }
 
 wrapTab('options', async content => {
-  const o = await call('/options');
+  const [o, classes] = await Promise.all([call('/options'), call('/bot-classes')]);
   const locked = await serverRuns();
   const field = (label, node) => [el('dt', null, label), el('dd', null, node)];
   const rates = [1, 2, 3, 5, 10].map(r => [String(r), r + '×']);
@@ -288,6 +288,13 @@ wrapTab('options', async content => {
   const number = (value, min, max, step) => el('input', { type: 'number', value, min, max, step: step || 1, class: 'num' });
   const lmin = number(o.loginMinimumLevel, 1, 50), lmax = number(o.loginMaximumLevel, 0, 50), ramp = number(o.startupRampMinutes, 0, 60);
   const mana = number(o.manaRegenModifier, 0.1, 50, 0.1), endu = number(o.enduranceRegenModifier, 0.1, 50, 0.1);
+  const botRp = number(o.botRr3RpRate ?? 0.25, 0, 1, 0.01);
+  const visibility = number(o.clientVisibilityDistance ?? 6000, 6000, 12000, 100);
+  const raidAttackers = number(o.relicRaidAttackers ?? 80, 8, 240);
+  const raidDefenders = number(o.relicRaidDefenders ?? 32, 0, 240);
+  const raidThird = number(o.relicRaidThirdRealm ?? 0, 0, 240);
+  const raidMissing = number(o.relicRaidMusterMissingGroups ?? 2, 0, 10);
+  const dragonAttackers = number(o.dragonRaidAttackers ?? 80, 8, 240);
   const save = el('button', { type: 'button', class: 'primary', onclick: async () => {
     await runNow('Save options', 'PUT', '/options', {
       playerXpRate: Number(pxp.value), botXpRate: Number(bxp.value), makeMeGm: gm.checked, rvrAnnouncements: rvr.checked,
@@ -295,19 +302,89 @@ wrapTab('options', async content => {
       startupRampMinutes: Number(ramp.value), populationEnabled: o.populationEnabled, autoFace: face.checked,
       manaRegenModifier: Number(mana.value), enduranceRegenModifier: Number(endu.value), fairplayMode: fairplay.checked,
       yuleHelmets: yule.checked, sendAlliedBots: allied.checked, sendEnemyBots: enemy.checked,
+      botRr3RpRate: Number(botRp.value), clientVisibilityDistance: Number(visibility.value),
+      relicRaidAttackers: Number(raidAttackers.value), relicRaidDefenders: Number(raidDefenders.value),
+      relicRaidThirdRealm: Number(raidThird.value), relicRaidMusterMissingGroups: Number(raidMissing.value),
+      dragonRaidAttackers: Number(dragonAttackers.value),
     });
   } }, 'SAVE OPTIONS');
-  lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, yule, allied, enemy, lmin, lmax, ramp, mana, endu);
+  lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, yule, allied, enemy, lmin, lmax, ramp, mana, endu,
+    botRp, visibility, raidAttackers, raidDefenders, raidThird, raidMissing, dragonAttackers);
   save.disabled = locked;
-  content.replaceChildren(el('dl', { class: 'kv' },
-    field('Your player XP', pxp), field('Autonomous bot XP', bxp), field('Make me a GM', gm),
-    field('RvR and battleground announcements', rvr), field('PvE announcements', pve),
-    field('Bot login level, lowest', lmin), field('Bot login level, highest (0 = no limit)', lmax),
-    field('Bot startup ramp (min)', ramp), field('Autonomous bots', el('span', null, o.populationEnabled ? 'Enabled (changed on the server, not here)' : 'Disabled (changed on the server, not here)')),
-    field('Auto face (spells and arrows)', face), field('Fairplay Mode', fairplay),
-    field('Yule helmets (bots, NPCs, companions)', yule),
-    field('Allied bots on the map', allied), field('Enemy bots on the map', enemy),
-    field('Mana regen ×', mana), field('Endurance regen ×', endu)),
+
+  // BOT MANAGEMENT (the desktop's block at the top of its OPTIONS tab): add a chosen class and level, delete matching, delete all.
+  const classSelect = el('select');
+  classSelect.append(el('option', { value: '' }, 'Any class (delete only)'));
+  for (const realm of REALMS) {
+    const group = el('optgroup', { label: realm });
+    for (const choice of classes.filter(c => c.realmName === realm))
+      group.append(el('option', { value: `${choice.realm}:${choice.classId}` }, choice.className));
+    classSelect.append(group);
+  }
+  const batchLevel = number('', 1, 50), batchCount = number(1, 1, 80);
+  const chosen = () => {
+    if (!classSelect.value) return null;
+    const [realm, classId] = classSelect.value.split(':').map(Number);
+    return { realm: REALMS[realm - 1], classId, name: classSelect.selectedOptions[0]?.textContent || '' };
+  };
+  const readLevel = required => {
+    const text = batchLevel.value.trim();
+    if (text === '') {
+      if (required) toast('Enter a level between 1 and 50.', true);
+      return required ? null : { level: null };
+    }
+    const value = Number(text);
+    if (!(value >= 1 && value <= 50)) { toast('Enter a level between 1 and 50.', true); return null; }
+    return { level: value };
+  };
+  const add = el('button', { type: 'button', class: 'primary', onclick: async () => {
+    const choice = chosen();
+    if (!choice) return toast('Choose a specific class, not "Any class".', true);
+    const level = readLevel(true); if (!level) return;
+    const count = Number(batchCount.value);
+    if (!(count >= 1 && count <= 80)) return toast('Enter a number between 1 and 80.', true);
+    if (!await ask('Create bots', `Create ${count} level ${level.level} ${choice.realm} ${choice.name} characters? They are queued for staggered login.`)) return;
+    await runJob('Create bots', 'POST', '/bots', { realm: choice.realm, count, level: level.level, classId: choice.classId });
+  } }, 'ADD BOTS');
+  const deleteMatching = el('button', { type: 'button', class: 'danger', onclick: async () => {
+    const level = readLevel(false); if (!level) return;
+    const choice = chosen();
+    if (level.level === null && !choice) return toast('Choose a level, a class, or both.', true);
+    const what = `${level.level === null ? 'any level' : 'level ' + level.level}, ${choice ? choice.name : 'any class'}`;
+    if (!await ask('Delete matching bots forever', `Permanently delete every bot matching ${what}? This removes their character progress, equipment, backpack, bank contents, coins, Realm Exchange records and the guilds they founded. Your account and characters are not affected. It cannot be undone.`, 'DELETE-MATCHING-BOTS')) return;
+    await runJob('Delete matching bots', 'POST', '/bots/delete-matching', { level: level.level, classId: choice?.classId ?? null, confirm: 'DELETE-MATCHING-BOTS' });
+  } }, 'DELETE MATCHING...');
+  const deleteAll = el('button', { type: 'button', class: 'danger', onclick: async () => {
+    if (!await ask('Delete every bot forever?', 'This removes every bot\'s character, equipment, backpack, bank, coins and Realm Exchange records, and the guilds the bots founded. Your account, player characters and player guilds are not affected. It cannot be undone.', 'DELETE-ALL-BOTS')) return;
+    await runJob('Delete all bots', 'POST', '/bots/delete-all', { confirm: 'DELETE-ALL-BOTS' });
+  } }, 'DELETE ALL BOTS...');
+  const botManagement = el('div', null,
+    el('h2', null, 'BOT MANAGEMENT'),
+    el('div', { class: 'toolbar' },
+      el('span', { class: 'muted' }, 'LEVEL'), batchLevel,
+      el('span', { class: 'muted' }, 'CLASS'), classSelect,
+      el('span', { class: 'muted' }, 'COUNT'), batchCount,
+      add, deleteMatching, deleteAll),
+    el('p', { class: 'note' }, 'ADD BOTS needs a specific class, a level and a count; it makes exactly that many bots. DELETE MATCHING needs a level, a class, or both; leave the level blank or choose "Any class" to widen it.'));
+
+  content.replaceChildren(botManagement,
+    el('h2', { style: 'margin-top:20px' }, 'OPTIONS'),
+    el('dl', { class: 'kv' },
+      field('Your player XP', pxp), field('Autonomous bot XP', bxp), field('Autonomous bot RP (RR3L0+)', botRp),
+      field('Make me a GM', gm),
+      field('RvR and battleground announcements', rvr), field('PvE announcements', pve),
+      field('Bot login level, lowest', lmin), field('Bot login level, highest (0 = no limit)', lmax),
+      field('Bot startup ramp (min)', ramp), field('Autonomous bots', el('span', null, o.populationEnabled ? 'Enabled (changed on the server, not here)' : 'Disabled (changed on the server, not here)')),
+      field('Auto face (spells and arrows)', face), field('Fairplay Mode', fairplay),
+      field('Yule helmets (bots, NPCs, companions)', yule),
+      field('Allied bots on the map', allied), field('Enemy bots on the map', enemy),
+      field('Client visibility distance', visibility),
+      field('Mana regen ×', mana), field('Endurance regen ×', endu)),
+    el('h2', { style: 'margin-top:20px' }, 'REALM RAIDS'),
+    el('dl', { class: 'kv' },
+      field('Relic raid attackers (8-240)', raidAttackers), field('Relic raid defenders (0-240)', raidDefenders),
+      field('Relic raid third realm (0-240)', raidThird), field('Missing groups at the muster (0-10)', raidMissing),
+      field('Dragon raid attackers (8-240)', dragonAttackers)),
     el('div', { class: 'toolbar' }, save),
     el('p', { class: 'note' }, locked ? 'Locked: stop the server to change these settings.' : 'Saved only with the server fully stopped; used at the next server startup.'));
 });

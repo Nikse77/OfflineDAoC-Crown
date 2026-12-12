@@ -519,6 +519,9 @@ async function renderOptions() {
     ['Yule helmets (bots, NPCs, companions)', yes(o.yuleHelmets)],
     ['Allied bots on the map', yes(o.sendAlliedBots)], ['Enemy bots on the map', yes(o.sendEnemyBots)],
     ['Mana regen ×', o.manaRegenModifier], ['Endurance regen ×', o.enduranceRegenModifier],
+    ['Realm raid attackers', o.relicRaidAttackers], ['Realm raid defenders', o.relicRaidDefenders],
+    ['Realm raid third realm', o.relicRaidThirdRealm], ['Missing groups at the muster', o.relicRaidMusterMissingGroups],
+    ['Dragon raid attackers', o.dragonRaidAttackers],
   ];
   return el('div', null, el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, String(v))])),
     el('p', { class: 'note' }, 'Read only. Options are changed in the desktop dashboard, with the server stopped.'));

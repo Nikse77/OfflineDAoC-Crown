@@ -251,6 +251,20 @@ internal sealed class WebActions
                 return $"Created {created.Count} level {level} {realm} characters ({count} requested, {stealth} stealth for the realm's 3% quota). They are queued for staggered login.";
             });
 
+    /// <summary>The desktop's ADD BOTS with a chosen class: exactly COUNT bots of that class and level (owner 2026-12-12).</summary>
+    public Task<(ActionOutcome? Refusal, Job? Job)> CreateBotsSpecificAsync(string address, string realm, int classId, int count, int level) =>
+        StartJobAsync("bots.create", address, count, () =>
+            Task.FromResult<ActionOutcome?>(WebAdmin.ValidateCreateSpecific(realm, classId, count, level) is { } why ? ActionOutcome.Invalid(why) : null),
+            async _ =>
+            {
+                int realmId = WebAdmin.RealmId(realm);
+                IReadOnlyList<BotCharacterGenerator.Identity> created =
+                    await Task.Run(() => _roster.GenerateSpecific(realmId, classId, level, count));
+                await _window.RefreshAsync();
+                string className = BotCharacterGenerator.ClassNameOf(realmId, classId) ?? "the chosen class";
+                return $"Created {created.Count} level {level} {realm} {className} characters. They are queued for staggered login.";
+            });
+
     public Task<(ActionOutcome? Refusal, Job? Job)> DeleteBotAsync(string address, long id) =>
         StartJobAsync("bots.delete", address, 1, () =>
         {
@@ -286,6 +300,35 @@ internal sealed class WebActions
                 : "All bots and their owned data were permanently deleted.";
         });
     }
+
+    /// <summary>The desktop's DELETE MATCHING: every bot of a level and/or class, with the same queued/immediate rule (owner 2026-12-12).</summary>
+    public Task<(ActionOutcome? Refusal, Job? Job)> DeleteMatchingBotsAsync(string address, int? level, int? classId) =>
+        StartJobAsync("bots.delete-matching", address, 0, () =>
+        {
+            if (CurrentPicture() == null) return Task.FromResult<ActionOutcome?>(NoPicture);
+            if (WebAdmin.ValidateDeleteMatching(level, classId) is { } why) return Task.FromResult<ActionOutcome?>(ActionOutcome.Invalid(why));
+            return Task.Run(() =>
+            {
+                try
+                {
+                    int count = _roster.CountMatchingBots(level, classId);
+                    return (ActionOutcome?)(count <= 0
+                        ? ActionOutcome.Refused("no-bots", "No bot matches the selected level and class.")
+                        : null);
+                }
+                catch (Exception)
+                {
+                    return (ActionOutcome?)ActionOutcome.Refused("count-failed", "The bots that match could not be counted.");
+                }
+            });
+        }, async _ =>
+        {
+            (int deleted, bool queued) = await Task.Run(() => _roster.DeleteMatchingBots(level, classId));
+            await _window.RefreshAsync();
+            return queued
+                ? $"{deleted} bot characters were marked for permanent deletion; the running server removes each one, then its data."
+                : $"{deleted} bot characters and all of their owned data were permanently deleted.";
+        });
 
     public Task<(ActionOutcome? Refusal, Job? Job)> TeleportAsync(string address, long id) =>
         StartJobAsync("bots.teleport", address, 1, () =>
@@ -363,6 +406,10 @@ internal sealed class WebActions
                     _settings.PersistClientVisibilityDistance(clientVisibilityDistance);
                 _settings.PersistRegenModifier("mana_regen_amount_modifier", o.ManaRegenModifier);
                 _settings.PersistRegenModifier("endurance_regen_amount_modifier", o.EnduranceRegenModifier);
+                if (o.RelicRaidAttackers is int attackers && o.RelicRaidDefenders is int defenders &&
+                    o.RelicRaidThirdRealm is int thirdRealm && o.RelicRaidMusterMissingGroups is int missing &&
+                    o.DragonRaidAttackers is int dragon)
+                    _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm, missing, dragon);
             });
             await _window.RefreshAsync();
             return "The options were saved; they are used at the next server startup.";

@@ -49,13 +49,16 @@ Each action is the dashboard's button, through the same code and the same checks
 deleted with the server running becomes a `Delete` command, and so on). They run one at a time; a second one is refused with `busy`.
 Long ones answer `202` with a job (`GET /jobs/{id}`).
 
+`GET /bot-classes` gives the classes ADD BOTS offers, with their realm, for the web class picker.
+
 | Request | The dashboard's button | Confirm text |
 |---|---|---|
 | `POST /server/start` | START SERVER | – |
 | `POST /server/stop` | STOP SERVER | `STOP-SERVER` (and `FORCE-CLOSE-SERVER` to close a server it did not start) |
-| `POST /bots` | the realm's CREATE | – |
+| `POST /bots` | the realm's CREATE, and ADD BOTS with a chosen class | – |
 | `DELETE /bots/{id}` | DELETE (one bot) | – |
 | `POST /bots/delete-all` | DELETE ALL BOTS | `DELETE-ALL-BOTS` |
+| `POST /bots/delete-matching` | DELETE MATCHING | `DELETE-MATCHING-BOTS` |
 | `POST /bots/{id}/teleport` | Teleport to bot | – |
 | `POST /events/{id}/start`, `/reset-cooldown`, `/stop` | START EVENT, RESET COOLDOWN, STOP EVENT | – |
 | `PUT /options`, `PUT /goals` | the Options and Bot Goals tabs | – |

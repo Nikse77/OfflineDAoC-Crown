@@ -88,7 +88,8 @@ internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool Ma
     int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,
     double ManaRegenModifier, double EnduranceRegenModifier, bool FairplayMode = false,
     bool SendAlliedBots = true, bool SendEnemyBots = false, int? ClientVisibilityDistance = null,
-    bool YuleHelmets = false, double? BotRr3RpRate = null);
+    bool YuleHelmets = false, double? BotRr3RpRate = null, int? RelicRaidAttackers = null, int? RelicRaidDefenders = null,
+    int? RelicRaidThirdRealm = null, int? RelicRaidMusterMissingGroups = null, int? DragonRaidAttackers = null);
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 
@@ -101,7 +102,11 @@ internal sealed record StartServerRequest(bool? IgnoreLowMemory);
 
 internal sealed record StopServerRequest(string? Confirm, bool? ForceIfNotStartedHere, string? ConfirmForce);
 
-internal sealed record CreateBotsRequest(string? Realm, int Count, int Level);
+internal sealed record CreateBotsRequest(string? Realm, int Count, int Level, int? ClassId = null);
+
+internal sealed record DeleteMatchingBotsRequest(int? Level, int? ClassId, string? Confirm);
+
+internal sealed record BotClassDto(int Realm, string RealmName, int ClassId, string ClassName);
 
 internal sealed record ConfirmRequest(string? Confirm);
 

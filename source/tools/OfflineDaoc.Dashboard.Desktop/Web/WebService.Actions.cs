@@ -81,7 +81,9 @@ internal sealed partial class WebService
         {
             var body = await Body<CreateBotsRequest>(http.Request);
             if (body == null) return Problem(StatusCodes.Status400BadRequest, "invalid", "Send realm, count and level.");
-            return Reply(await _actions.CreateBotsAsync(Address(http), body.Realm ?? string.Empty, body.Count, body.Level));
+            return body.ClassId is int classId
+                ? Reply(await _actions.CreateBotsSpecificAsync(Address(http), body.Realm ?? string.Empty, classId, body.Count, body.Level))
+                : Reply(await _actions.CreateBotsAsync(Address(http), body.Realm ?? string.Empty, body.Count, body.Level));
         });
 
         admin.MapDelete("/bots/{id:long}", async (long id, HttpContext http) => Reply(await _actions.DeleteBotAsync(Address(http), id)));
@@ -91,6 +93,14 @@ internal sealed partial class WebService
             var body = await Body<ConfirmRequest>(http.Request);
             if (!WebAdmin.ConfirmOk(body?.Confirm, WebAdmin.ConfirmDeleteAllBots)) return ConfirmRequired(WebAdmin.ConfirmDeleteAllBots);
             return Reply(await _actions.DeleteAllBotsAsync(Address(http)));
+        });
+
+        admin.MapPost("/bots/delete-matching", async (HttpContext http) =>
+        {
+            var body = await Body<DeleteMatchingBotsRequest>(http.Request);
+            if (body == null) return Problem(StatusCodes.Status400BadRequest, "invalid", "Send level, classId and confirm.");
+            if (!WebAdmin.ConfirmOk(body.Confirm, WebAdmin.ConfirmDeleteMatchingBots)) return ConfirmRequired(WebAdmin.ConfirmDeleteMatchingBots);
+            return Reply(await _actions.DeleteMatchingBotsAsync(Address(http), body.Level, body.ClassId));
         });
 
         admin.MapPost("/bots/{id:long}/teleport", async (long id, HttpContext http) => Reply(await _actions.TeleportAsync(Address(http), id)));

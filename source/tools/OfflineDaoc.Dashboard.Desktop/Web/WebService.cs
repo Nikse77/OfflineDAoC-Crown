@@ -476,6 +476,9 @@ internal sealed partial class WebService : IAsyncDisposable
             }
         });
 
+        api.MapGet("/bot-classes", () => Json(BotCharacterGenerator.AllClasses()
+            .Select(choice => new BotClassDto(choice.Realm, WebAdmin.Realms[choice.Realm - 1], choice.ClassId, choice.ClassName))));
+
         api.MapGet("/options", () =>
         {
             Picture? picture = _picture.Current;

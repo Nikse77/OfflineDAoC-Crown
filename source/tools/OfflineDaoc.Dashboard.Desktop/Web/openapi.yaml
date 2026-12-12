@@ -326,10 +326,28 @@ paths:
         "401": { $ref: "#/components/responses/Unauthorized" }
         "403": { $ref: "#/components/responses/ActionsOff" }
         "409": { $ref: "#/components/responses/Refused" }
+  /bot-classes:
+    get:
+      tags: [Bots]
+      summary: The classes the bot generator offers, by realm (the class picker of ADD BOTS)
+      responses:
+        "200":
+          description: Every class of the three realms
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    realm: { type: integer, description: "1 Albion, 2 Midgard, 3 Hibernia" }
+                    realmName: { type: string }
+                    classId: { type: integer }
+                    className: { type: string }
   /bots:
     post:
       tags: [Admin]
-      summary: Create bots (the realm's CREATE buttons)
+      summary: Create bots (the realm's CREATE buttons, or ADD BOTS with a chosen class)
       security: [ { adminKey: [] } ]
       requestBody:
         required: true
@@ -340,8 +358,9 @@ paths:
               required: [realm, count, level]
               properties:
                 realm: { type: string, enum: [Albion, Midgard, Hibernia] }
-                count: { type: integer, enum: [8, 80], description: "A click of the dashboard makes 8 (a party); Shift or Control, 80" }
-                level: { type: integer, enum: [1, 50] }
+                count: { type: integer, minimum: 1, maximum: 80, description: "Without classId: 8 or 80 (a realm CREATE click). With classId: 1 to 80 (ADD BOTS)" }
+                level: { type: integer, minimum: 1, maximum: 50, description: "Without classId: 1 or 50. With classId: 1 to 50" }
+                classId: { type: integer, description: "Optional: a specific class of that realm; ADD BOTS in the desktop dashboard" }
       responses:
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "400": { $ref: "#/components/responses/Invalid" }
@@ -370,6 +389,28 @@ paths:
         content:
           application/json:
             schema: { type: object, required: [confirm], properties: { confirm: { type: string, enum: [DELETE-ALL-BOTS] } } }
+      responses:
+        "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
+        "400": { $ref: "#/components/responses/ConfirmRequired" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/ActionsOff" }
+        "409": { $ref: "#/components/responses/Refused" }
+  /bots/delete-matching:
+    post:
+      tags: [Admin]
+      summary: DELETE MATCHING (every bot of a level and/or class)
+      security: [ { adminKey: [] } ]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirm]
+              properties:
+                level: { type: integer, nullable: true, minimum: 1, maximum: 50, description: "Null or omitted: any level" }
+                classId: { type: integer, nullable: true, description: "Null or omitted: any class; level and classId cannot both be empty" }
+                confirm: { type: string, enum: [DELETE-MATCHING-BOTS] }
       responses:
         "202": { description: Queued, content: { application/json: { schema: { $ref: "#/components/schemas/Job" } } } }
         "400": { $ref: "#/components/responses/ConfirmRequired" }
@@ -857,6 +898,7 @@ components:
               present: { type: integer }
     Options:
       type: object
+      description: "The five realm raid numbers are optional; send all five or none."
       properties:
         playerXpRate: { type: number }
         botXpRate: { type: number }
@@ -869,9 +911,18 @@ components:
         startupRampMinutes: { type: integer }
         populationEnabled: { type: boolean }
         autoFace: { type: boolean }
+        fairplayMode: { type: boolean }
+        sendAlliedBots: { type: boolean }
+        sendEnemyBots: { type: boolean }
+        yuleHelmets: { type: boolean }
         clientVisibilityDistance: { type: integer, minimum: 6000, maximum: 12000, description: "Optional when saving; omitted leaves the saved value unchanged." }
         manaRegenModifier: { type: number }
         enduranceRegenModifier: { type: number }
+        relicRaidAttackers: { type: integer, minimum: 8, maximum: 240 }
+        relicRaidDefenders: { type: integer, minimum: 0, maximum: 240 }
+        relicRaidThirdRealm: { type: integer, minimum: 0, maximum: 240 }
+        relicRaidMusterMissingGroups: { type: integer, minimum: 0, maximum: 10 }
+        dragonRaidAttackers: { type: integer, minimum: 8, maximum: 240 }
     GoalWeights:
       type: object
       description: Percentages; the four of a band are the dashboard's four fields
