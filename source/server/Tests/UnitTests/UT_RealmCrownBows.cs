@@ -60,5 +60,14 @@ namespace DOL.UnitTests
         [TestCase(false, false, false)]
         public void OnlyNonBotControlledLivingsArePets(bool isBot, bool controlledBrain, bool expected) =>
             Assert.That(RealmCrownBows.IsControlledPet(isBot, controlledBrain), Is.EqualTo(expected));
+
+        [TestCase(false, 0, 0, 100, 100, 50, false)]
+        [TestCase(true, 0, 0, 50, 0, 50, false)]
+        [TestCase(true, 0, 0, 51, 0, 50, true)]
+        [TestCase(true, 0, 0, 30, 40, 50, false)]
+        [TestCase(true, 0, 0, 30, 41, 50, true)]
+        public void ARulerIsRescannedAfterEnoughMovement(bool hasScan, int lastX, int lastY, int x, int y, int threshold,
+            bool expected) =>
+            Assert.That(RealmCrownBows.MovedEnough(hasScan, lastX, lastY, x, y, threshold), Is.EqualTo(expected));
     }
 }

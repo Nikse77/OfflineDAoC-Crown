@@ -20,12 +20,17 @@ namespace DOL.GS
 
         private const int TimerMilliseconds = 1000;
         private const int ScanMilliseconds = 5000;
+        private const int MovingScanMilliseconds = 1000;
+        public const int MoveThreshold = 50;
 
         private sealed class RulerState
         {
             public long Session;
             public bool InCapital;
             public long NextScanTick;
+            public bool HasScan;
+            public int LastScanX;
+            public int LastScanY;
         }
 
         private sealed class SubjectState
@@ -87,7 +92,11 @@ namespace DOL.GS
             if (!ReferenceEquals(previous, ruler))
             {
                 if (previous != null)
-                    Rulers.GetOrCreateValue(previous).InCapital = false;
+                {
+                    RulerState old = Rulers.GetOrCreateValue(previous);
+                    old.InCapital = false;
+                    old.HasScan = false;
+                }
                 LastRulers[slot] = ruler;
             }
 
@@ -101,6 +110,7 @@ namespace DOL.GS
             if (!inCapital)
             {
                 state.InCapital = false;
+                state.HasScan = false;
                 return;
             }
 
@@ -109,12 +119,17 @@ namespace DOL.GS
                 state.InCapital = true;
                 state.Session = Interlocked.Increment(ref _nextSession);
                 state.NextScanTick = 0;
+                state.HasScan = false;
             }
 
-            if (now < state.NextScanTick)
+            bool moved = MovedEnough(state.HasScan, state.LastScanX, state.LastScanY, ruler.X, ruler.Y, MoveThreshold);
+            if (!moved && now < state.NextScanTick)
                 return;
 
-            state.NextScanTick = now + ScanMilliseconds;
+            state.NextScanTick = now + (moved ? MovingScanMilliseconds : ScanMilliseconds);
+            state.HasScan = true;
+            state.LastScanX = ruler.X;
+            state.LastScanY = ruler.Y;
             string rulerKey = RulerKey(ruler);
             if (rulerKey.Length == 0)
                 return;
@@ -165,6 +180,14 @@ namespace DOL.GS
         /// <summary>Pure: the same subject has already greeted this ruler in this entry.</summary>
         public static bool GreetedAlready(bool hasSession, long lastSession, long session) =>
             hasSession && lastSession == session;
+
+        /// <summary>Pure: a ruler that moved more than the threshold since the last scan is scanned again.</summary>
+        public static bool MovedEnough(bool hasScan, int lastX, int lastY, int x, int y, int threshold)
+        {
+            long dx = (long) x - lastX;
+            long dy = (long) y - lastY;
+            return hasScan && dx * dx + dy * dy > (long) threshold * threshold;
+        }
 
         private static bool HasBowed(GameNPC npc, string rulerKey, long session)
         {
