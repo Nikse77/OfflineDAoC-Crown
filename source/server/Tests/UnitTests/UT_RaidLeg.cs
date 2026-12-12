@@ -55,8 +55,13 @@ namespace DOL.UnitTests
         public void TheRelicRaidMarksItsKeepLegs()
         {
             string root = TestContext.CurrentContext.TestDirectory;
-            while (root != null && !System.IO.Directory.Exists(System.IO.Path.Combine(root, "GameServer")))
+            string project = System.IO.Path.Combine(root, "GameServer", "GameServer.csproj");
+            while (root != null && !System.IO.File.Exists(project))
+            {
                 root = System.IO.Path.GetDirectoryName(root);
+                if (root != null)
+                    project = System.IO.Path.Combine(root, "GameServer", "GameServer.csproj");
+            }
             Assert.That(root, Is.Not.Null, "GameServer sources not found");
             string relic = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "raids", "RelicRaid.cs"));
             string layer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "AutonomousRvrEventLayer.Raid.cs"));
