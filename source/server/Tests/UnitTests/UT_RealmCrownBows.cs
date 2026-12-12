@@ -53,5 +53,12 @@ namespace DOL.UnitTests
         [TestCase(false, 0L, 5L, false)]
         public void TheSameSubjectGreetsOncePerEntry(bool hasSession, long lastSession, long session, bool expected) =>
             Assert.That(RealmCrownBows.GreetedAlready(hasSession, lastSession, session), Is.EqualTo(expected));
+
+        [TestCase(true, true, false, TestName = "A bot is not a pet even when its brain is controlled")]
+        [TestCase(false, true, true)]
+        [TestCase(true, false, false)]
+        [TestCase(false, false, false)]
+        public void OnlyNonBotControlledLivingsArePets(bool isBot, bool controlledBrain, bool expected) =>
+            Assert.That(RealmCrownBows.IsControlledPet(isBot, controlledBrain), Is.EqualTo(expected));
     }
 }

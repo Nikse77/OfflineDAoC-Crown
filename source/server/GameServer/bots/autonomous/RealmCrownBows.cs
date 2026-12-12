@@ -125,7 +125,8 @@ namespace DOL.GS
                 GameNPC npc = nearby[i];
                 if (!ShouldBow(npc == ruler, npc.IsAlive, npc.ObjectState == GameObject.eObjectState.Active,
                         npc.InCombat || npc.IsAttacking, npc.IsStealthed,
-                        npc.Brain is IControlledBrain, npc is GameTrainingDummy || npc is DisplayModel))
+                        IsControlledPet(npc is GameBot, npc.Brain is IControlledBrain),
+                        npc is GameTrainingDummy || npc is DisplayModel))
                     continue;
                 if (HasBowed(npc, rulerKey, state.Session))
                     continue;
@@ -154,6 +155,12 @@ namespace DOL.GS
         public static bool ShouldBow(bool isRuler, bool alive, bool active, bool inCombat, bool stealthed,
             bool isControlled, bool isDecoration) =>
             !isRuler && alive && active && !inCombat && !stealthed && !isControlled && !isDecoration;
+
+        /// <summary>
+        /// Pure: a controlled pet is skipped, but a GameBot is never a pet even though BotBrain implements
+        /// <see cref="IControlledBrain"/>.
+        /// </summary>
+        public static bool IsControlledPet(bool isBot, bool controlledBrain) => !isBot && controlledBrain;
 
         /// <summary>Pure: the same subject has already greeted this ruler in this entry.</summary>
         public static bool GreetedAlready(bool hasSession, long lastSession, long session) =>
