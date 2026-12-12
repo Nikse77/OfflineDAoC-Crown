@@ -105,8 +105,9 @@ The herald spots are the owner's coordinates (taken in game with `/gloc`).
 
 ## 7. Known limits
 
-- The march to the front goes to the exact point of the front placeholder (owner 2026-12-12); legs at a keep keep the keep
-  approach, which stops on a ring 1,800 units out.
+- The march to the front goes to the exact point of the front placeholder, and the attack leg walks toward the dragon itself
+  (owner 2026-12-12): every raider attacks it once within 2,500 units. Legs at a keep keep the keep approach, which stops on a
+  ring 1,800 units out.
 - Whether dead raiders are released and rejoin as in a siege is to be checked in the first run.
 - Epic dungeons, Darkness Falls and Summoner's Hall still run on the old PvE expeditions (`AutonomousRealmRaid`); the old dragon
   expeditions were removed.

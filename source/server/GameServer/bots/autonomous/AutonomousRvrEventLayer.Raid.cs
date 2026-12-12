@@ -115,9 +115,10 @@ public static partial class AutonomousRvrEventLayer
     /// <summary>
     /// Owner 2026-12-12: a leg that does not end at a keep is walked to its placeholder's point. The keep approach stopped on its
     /// 1,800-unit ring, outside the 1,500 units that reach a leg: the first dragon raid stood 1,800 units from "before Golestandt's
-    /// lair" for good. An engage leg is not changed (it attacks the boss within RaidEngageRadius). Pure.
+    /// lair" for good. An engage leg goes to the boss itself too (owner 2026-12-12): the rings could stop at 3,200, outside the
+    /// RaidEngageRadius; walking to the boss, every raider attacks it once within that radius, before reaching it. Pure.
     /// </summary>
-    public static bool GoesToExactPoint(RaidLeg leg) => leg != null && !leg.AtKeep && leg.Kind != RaidLegKind.Engage;
+    public static bool GoesToExactPoint(RaidLeg leg) => leg != null && !leg.AtKeep;
 
     /// <summary>Owner 2026-12-07 (C5a): the last leg leads to the home shrine; its relic carrier walks onto the point (the pad), not only near it.</summary>
     public static bool SetRaidCarrierLeg(string raidId, string name, ushort region, int x, int y, int z, long now)

@@ -39,7 +39,7 @@ namespace DOL.UnitTests
         [TestCase(RaidLegKind.Muster, false, true)]
         [TestCase(RaidLegKind.March, true, false)]
         [TestCase(RaidLegKind.Muster, true, false)]
-        [TestCase(RaidLegKind.Engage, false, false)]
+        [TestCase(RaidLegKind.Engage, false, true)]
         public void OnlyALegAwayFromAKeepGoesToItsExactPoint(RaidLegKind kind, bool atKeep, bool expected) =>
             Assert.That(GoesToExactPoint(new RaidLeg(1, kind, "leg", 1, 390975, 749650, 372, AtKeep: atKeep)), Is.EqualTo(expected));
 
