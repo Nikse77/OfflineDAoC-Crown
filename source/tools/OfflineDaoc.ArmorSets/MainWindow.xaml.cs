@@ -21,11 +21,11 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
-        // Owner 2026-12-12: the product version (0.2.<VERSION.STUDIO>) in the title, without the commit.
-        string? version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
-            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
-        if (!string.IsNullOrEmpty(version)) Title = $"Armor Set Studio {version}";
+        InitializeComponent();
+        // Owner 2026-12-12: the product version (0.2.<VERSION.STUDIO>) in the title, without the commit.
+        string? version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
+        if (!string.IsNullOrEmpty(version)) Title = $"Armor Set Studio {version}";
         MaterialBox.ItemsSource = ArmorCatalog.Materials.Select(m => m.Name).ToArray();
         Loaded += (_, _) => Start();
     }
@@ -93,7 +93,9 @@ public partial class MainWindow : Window
         _plan = null;
         _filling = true;
         NameBox.Text = set.Name;
-        NameBox.IsReadOnly = true;
+        NameBox.IsReadOnly = false;   // owner 2026-12-12: typing a new name and pressing Rename renames the set
+        RenameButton.Visibility = Visibility.Visible;
+        RenameButton.IsEnabled = false;
         MaterialBox.SelectedItem = set.Material;
         MaterialBox.IsEnabled = false;
         _filling = false;
@@ -102,7 +104,7 @@ public partial class MainWindow : Window
             Images.ToBitmap(Dds.DecodeTopLevel(_workspace.OwnerTexture(t.Texture))), "Now in the game") { Texture = t.Texture }).ToList();
         SlotsList.ItemsSource = _slots;
         InfoText.Text = $"Editing {set.Name} ({set.Material}): items {string.Join(", ", set.Pieces.Select(p => $"{p.ObjectId} {p.Slot}"))}. " +
-                        "Load the textures you want to change; the others stay as they are. Ids and names do not change.";
+                        "Load the textures you want to change; the others stay as they are. To rename the set, type the new name and press Rename.";
         Refresh();
     }
 
@@ -113,6 +115,7 @@ public partial class MainWindow : Window
         _filling = true;
         NameBox.Text = "";
         NameBox.IsReadOnly = false;
+        RenameButton.Visibility = Visibility.Collapsed;
         MaterialBox.IsEnabled = true;
         MaterialBox.SelectedIndex = 0;
         _filling = false;
@@ -124,7 +127,13 @@ public partial class MainWindow : Window
 
     private void NameOrMaterial_Changed(object sender, EventArgs e)
     {
-        if (_filling || _set != null || _workspace == null) return;
+        if (_filling || _workspace == null) return;
+        if (_set != null)
+        {
+            string typed = NameBox.Text.Trim();
+            RenameButton.IsEnabled = typed != _set.Name && ArmorCatalog.IsValidName(typed);
+            return;
+        }
         if (sender == MaterialBox) BuildNewSlots();
         else Refresh();
     }
@@ -311,6 +320,38 @@ public partial class MainWindow : Window
             Log($"Installed {name}: {change.Textures.Count} texture(s). The Bounty Reskin Master offers it at the next hand-over; " +
                 "the LAN PCs get the files with the client update.");
             Reload(name);
+        }
+        catch (Exception exception) { Fail(exception); }
+    }
+
+    /// <summary>
+    /// Owner 2026-12-12: renames the set on screen to the typed name: gamedata.mpk (its objects and pskins rows) and the reskin file,
+    /// after a backup. Ids and textures do not change; loaded textures are not installed by a rename.
+    /// </summary>
+    private void Rename_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace == null || _set == null) return;
+        string oldName = _set.Name, newName = NameBox.Text.Trim();
+        try
+        {
+            if (GameProcess.IsRunning()) throw new InvalidOperationException("The game is running on this PC: close it before renaming.");
+            ArmorChange change = _workspace.BuildRename(_set, newName);
+            GameData data = new(Mpk.Read(change.Files.Single().Bytes));
+            var installer = new ArmorInstaller(_client);
+            string summary = $"Rename {oldName} to {newName}?\n\nItems: " +
+                             string.Join(", ", _set.Pieces.Select(p => $"{p.ObjectId} \"{newName} {p.Slot}\"")) +
+                             $"\n\nFiles written:\n  app\\{ArmorWorkspace.GameDataPath}\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
+                             "Ids and textures do not change. A backup of every replaced file is made first.";
+            if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+
+            string backup = installer.Install(new InstallRequest($"rename-{oldName}", change.Files, [], OwnerLooks.Generate(data)));
+            Log($"Backup: {backup}");
+            Verify(newName, []);
+            if (new ArmorWorkspace(AppFolder).OwnerSets().Any(s => s.Name == oldName))
+                throw new InvalidDataException($"{oldName} is still in the new gamedata.mpk.");
+            Log($"Renamed {oldName} to {newName}. The Bounty Reskin Master shows the new name at the next hand-over; " +
+                "the LAN PCs get the files with the client update.");
+            Reload(newName);
         }
         catch (Exception exception) { Fail(exception); }
     }

@@ -39,7 +39,13 @@ Royal Reinforced Leather and Royal Scale Armor (items 4842-4896).
 
 - **New set**: type the name (3 to 40 letters, digits, spaces, apostrophes or dashes; not used by another item or set) and
   choose the material. The program shows the item ids it will take (after the last ones) and the names.
-- **Edit a set**: pick it on the left. Name, material and ids do not change; load only the textures to change.
+- **Edit a set**: pick it on the left. Material and ids do not change; load only the textures to change.
+- **Rename a set** (owner 2026-12-12): pick it, type the new name and press **Rename** (same rules as a new name, case changes
+  allowed). It writes `app\gamedata.mpk` (the five items become `<new name> <piece>`, the set's pskins rows `<new name> Cata`; every
+  other line keeps its bytes) and the reskin file, after a backup, and changes nothing else: ids and texture names stay (the
+  textures keep the old look word, so a new set cannot take the old name). The Bounty Reskin Master shows the new name; items
+  already reskinned and the companions keep their model ids, and the names of items in the game come from the server, so they
+  do not change. Loaded textures are not installed by a rename.
 - **Download template**: a zip with the six stock layouts of the material, at the game's size, named as the program expects
   them back (`cata_<look>_<layout>.png`). For a set of yours, **Download current textures** gives its textures as they are.
 - **Load PNG** per texture, or **Load PNGs from a zip / folder**: a file goes to the texture whose layout name it ends with.

@@ -92,6 +92,14 @@ public sealed class ArmorWorkspace
         return new ArmorChange([(OwnerArchivePath, archive.Write())], textures.Select(t => t.Texture).ToArray());
     }
 
+    /// <summary>Owner 2026-12-12: the files for a rename of one of the owner's sets: gamedata.mpk only (see ArmorCatalog.Rename).</summary>
+    public ArmorChange BuildRename(ArmorSet set, string newName)
+    {
+        var data = new GameData(Mpk.Read(Data.Archive.Write()));
+        ArmorCatalog.Rename(data, set, newName);
+        return new ArmorChange([(GameDataPath, data.Write())], []);
+    }
+
     private Mpk WithTextures(IReadOnlyList<ArmorTexture> textures, IReadOnlyDictionary<string, RgbImage> paintings, bool allowNew)
     {
         Mpk current = Archive(ArmorCatalog.OwnerArchive);

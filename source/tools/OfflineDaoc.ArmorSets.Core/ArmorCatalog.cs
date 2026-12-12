@@ -183,6 +183,41 @@ public static class ArmorCatalog
         return new NewSetPlan(name, material, pieces, textures, objects, pskins, mskins);
     }
 
+    /// <summary>
+    /// Owner 2026-12-12: renames one of the owner's sets in the tables: its objects become "&lt;new name&gt; &lt;slot&gt;" and its pskins rows
+    /// named "&lt;old name&gt; Cata" become "&lt;new name&gt; Cata". Ids, columns and texture names do not change (the textures keep the
+    /// old look word). Refuses a set that is not the owner's, a bad name, and a name another set or item already has.
+    /// </summary>
+    public static void Rename(GameData data, ArmorSet set, string newName)
+    {
+        newName = newName.Trim();
+        ArmorSet owned = OwnerSets(data).SingleOrDefault(s => s.Name == set.Name && s.Pieces.Select(p => p.ObjectId).SequenceEqual(set.Pieces.Select(p => p.ObjectId)))
+            ?? throw new ArgumentException($"{set.Name} is not one of your sets.");
+        if (!IsValidName(newName))
+            throw new ArgumentException("The set name must be 3 to 40 letters, digits, spaces, apostrophes or dashes, starting with a letter.");
+        if (newName == owned.Name) throw new ArgumentException("The new name is the same as the old one.");
+        var ownIds = owned.Pieces.Select(p => p.ObjectId).ToHashSet();
+        var otherNames = data.Objects.Rows.Where(pair => !ownIds.Contains(pair.Key)).Select(pair => pair.Value.Length > 1 ? pair.Value[1] : "")
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (owned.Pieces.Any(piece => otherNames.Contains($"{newName} {piece.Slot}")) ||
+            OwnerSets(data).Any(s => s.Name != owned.Name && string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase)))
+            throw new ArgumentException($"A set or item named \"{newName}\" already exists.");
+
+        foreach (ArmorPiece piece in owned.Pieces)
+        {
+            string[] row = (string[])data.Objects.Rows[piece.ObjectId].Clone();
+            row[1] = piece.Slot.Length > 0 ? $"{newName} {piece.Slot}" : newName;
+            data.Objects.Replace(row);
+        }
+        foreach (int id in owned.Textures.Select(t => t.PSkinId).Distinct())
+            if (data.PSkins.Rows.TryGetValue(id, out string[]? pskin) && pskin.Length > 1 && pskin[1] == $"{owned.Name} Cata")
+            {
+                string[] row = (string[])pskin.Clone();
+                row[1] = $"{newName} Cata";
+                data.PSkins.Replace(row);
+            }
+    }
+
     /// <summary>Adds a planned set's rows to the tables.</summary>
     public static void AddRows(GameData data, NewSetPlan plan)
     {

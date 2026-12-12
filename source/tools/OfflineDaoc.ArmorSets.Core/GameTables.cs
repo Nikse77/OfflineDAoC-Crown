@@ -5,12 +5,14 @@ namespace OfflineDaoc.ArmorSets;
 
 /// <summary>
 /// One CSV table of gamedata.mpk (objects.csv, pskins.csv, mskins.csv): CRLF lines, comma separated, data rows start with their
-/// numeric id. Rows are only ever added at the end; the existing text is kept byte for byte.
+/// numeric id. Rows are added at the end or, for a rename (owner 2026-12-12), replaced in place; every other line is kept byte for byte.
 /// </summary>
 public sealed class GameTable
 {
     private readonly byte[] _original;
     private readonly List<string> _added = [];
+    private readonly Dictionary<int, string> _replaced = [];
+    private readonly Dictionary<int, int> _lines = [];
 
     public GameTable(string name, byte[] bytes)
     {
@@ -23,7 +25,10 @@ public sealed class GameTable
         {
             int comma = line.IndexOf(',');
             if (comma > 0 && int.TryParse(line.AsSpan(0, comma), out int id))
+            {
                 Rows[id] = line.Split(',');
+                _lines[id] = _lines.GetValueOrDefault(id) + 1;
+            }
         }
     }
 
@@ -34,7 +39,7 @@ public sealed class GameTable
 
     public int MaxId => Rows.Count == 0 ? 0 : Rows.Keys.Max();
 
-    public bool Changed => _added.Count > 0;
+    public bool Changed => _added.Count > 0 || _replaced.Count > 0;
 
     /// <summary>Adds a row after the last one; its id must be new.</summary>
     public void Add(string[] row)
@@ -47,9 +52,36 @@ public sealed class GameTable
         _added.Add(string.Join(',', row));
     }
 
-    public byte[] Bytes() => _added.Count == 0
-        ? _original
-        : [.. _original, .. Encoding.Latin1.GetBytes(string.Concat(_added.Select(row => row + "\r\n")))];
+    /// <summary>Replaces an existing row in place (same id, on exactly one line of the table).</summary>
+    public void Replace(string[] row)
+    {
+        int id = int.Parse(row[0]);
+        if (!Rows.ContainsKey(id) || _added.Any(line => line.StartsWith($"{id},", StringComparison.Ordinal)))
+            throw new InvalidOperationException($"{Name}: no original row {id} to replace.");
+        if (_lines[id] != 1) throw new InvalidOperationException($"{Name}: id {id} is on {_lines[id]} lines.");
+        if (row.Any(field => field.Contains('\r') || field.Contains('\n') || field.Contains(',')))
+            throw new ArgumentException($"{Name}: a field of row {id} has a comma or a line break.");
+        Rows[id] = row;
+        _replaced[id] = string.Join(',', row);
+    }
+
+    public byte[] Bytes()
+    {
+        if (!Changed) return _original;
+        byte[] body = _original;
+        if (_replaced.Count > 0)
+        {
+            string[] lines = Encoding.Latin1.GetString(_original).Split("\r\n");
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int comma = lines[i].IndexOf(',');
+                if (comma > 0 && int.TryParse(lines[i].AsSpan(0, comma), out int id) && _replaced.TryGetValue(id, out string? line))
+                    lines[i] = line;
+            }
+            body = Encoding.Latin1.GetBytes(string.Join("\r\n", lines));
+        }
+        return [.. body, .. Encoding.Latin1.GetBytes(string.Concat(_added.Select(row => row + "\r\n")))];
+    }
 }
 
 /// <summary>gamedata.mpk with the three tables the armor sets use.</summary>

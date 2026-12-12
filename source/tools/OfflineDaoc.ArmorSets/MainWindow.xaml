@@ -45,6 +45,9 @@
                         <TextBox Grid.Column="1" x:Name="NameBox" TextChanged="NameOrMaterial_Changed" Padding="3" />
                         <TextBlock Grid.Column="2" Text="Material" VerticalAlignment="Center" Margin="14,0,6,0" />
                         <ComboBox Grid.Column="3" x:Name="MaterialBox" SelectionChanged="NameOrMaterial_Changed" />
+                        <Button Grid.Column="4" x:Name="RenameButton" Content="Rename" Click="Rename_Click" HorizontalAlignment="Left"
+                                Margin="10,0,0,0" Visibility="Collapsed"
+                                ToolTip="Gives your set the name typed on the left (items and Bounty Reskin Master); ids and textures stay." />
                     </Grid>
                     <TextBlock x:Name="InfoText" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="#C8C8A0" />
                     <WrapPanel>

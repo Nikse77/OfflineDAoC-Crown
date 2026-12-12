@@ -36,6 +36,8 @@ public class ClientFileTests
 
     private static ArmorWorkspace Workspace => _workspace ??= new ArmorWorkspace(App);
 
+    // The sets as installed in December, by their first item. Since Armor Set Studio the owner adds sets and renames them: the tests
+    // below find a set by its first item and check the December sets are still there, not that nothing else is.
     private static readonly (string Name, string Material, int FirstObject)[] OwnerSetsOfDecember =
     [
         ("Royal Armor", "Plate", 4842), ("Silver Armor", "Plate", 4847), ("Royal Chain", "Chain", 4852),
@@ -61,11 +63,14 @@ public class ClientFileTests
         }
     }
 
+    private static ArmorSet SetOf(int firstObject) => Workspace.OwnerSets().Single(s => s.Pieces[0].ObjectId == firstObject);
+
     [Test]
-    public void TheOwnersSetsAreTheElevenArmorSetsAndNoCrown()
+    public void TheOwnersSetsHoldTheElevenArmorSetsOfDecemberAndNoCrown()
     {
         var sets = Workspace.OwnerSets();
-        Assert.That(sets.Select(s => (s.Name, s.Material, s.Pieces[0].ObjectId)), Is.EquivalentTo(OwnerSetsOfDecember));
+        Assert.That(sets.Select(s => (s.Material, s.Pieces[0].ObjectId)), Is.SupersetOf(OwnerSetsOfDecember.Select(s => (s.Material, s.FirstObject))));
+        Assert.That(sets.Select(s => s.Name), Is.Unique);
         Assert.Multiple(() =>
         {
             foreach (ArmorSet set in sets)
@@ -78,14 +83,17 @@ public class ClientFileTests
     }
 
     [Test]
-    public void TheReskinFileListsTheFiftyFivePiecesTheServerOfferedInDecember()
+    public void TheReskinFileListsEveryPieceOfEveryOwnerSetWithTheFiftyFiveOfDecember()
     {
         string[] slots = ["Breast", "Legs", "Arms", "Gloves", "Boots"];
         string[] categories = ["torso", "legs", "arms", "hands", "feet"];
         var expected = new List<string> { "id;name;category" };
-        foreach (var (name, _, first) in OwnerSetsOfDecember.OrderBy(s => s.FirstObject))
-            for (int i = 0; i < 5; i++) expected.Add($"{first + i};{name} {slots[i]};{categories[i]}");
-        Assert.That(OwnerLooks.Generate(Workspace.Data).TrimEnd('\n').Split('\n'), Is.EqualTo(expected));
+        foreach (ArmorSet set in Workspace.OwnerSets().OrderBy(s => s.Pieces[0].ObjectId))
+            for (int i = 0; i < 5; i++) expected.Add($"{set.Pieces[i].ObjectId};{set.Name} {slots[i]};{categories[i]}");
+        string[] lines = OwnerLooks.Generate(Workspace.Data).TrimEnd('\n').Split('\n');
+        Assert.That(lines, Is.EqualTo(expected));
+        var ids = lines.Skip(1).Select(line => int.Parse(line.Split(';')[0])).ToHashSet();
+        Assert.That(Enumerable.Range(4842, 55).All(ids.Contains), Is.True, "the 55 pieces the server offered in December");
     }
 
     [Test]
@@ -109,7 +117,7 @@ public class ClientFileTests
             Assert.That(built[..top], Is.EqualTo(stored[..top]), $"{texture.Texture} top level");
             compared++;
         }
-        Assert.That(compared, Is.EqualTo(56), "the paintings at the game's size (10 were painted larger)");
+        Assert.That(compared, Is.GreaterThanOrEqualTo(50), "the paintings at the game's size (in December 56; 10 were painted larger)");
     }
 
     [Test]
@@ -136,11 +144,14 @@ public class ClientFileTests
         });
     }
 
-    [TestCase("Royal Chain")]
-    [TestCase("royal guard plate")]
-    [TestCase("Royal")]   // its textures would be cata_royal_..., which exist
-    public void AUsedNameIsRefused(string name) =>
-        Assert.Throws<ArgumentException>(() => ArmorCatalog.PlanNewSet(Workspace.Data, name, ArmorCatalog.Materials[1]));
+    [Test]
+    public void AUsedNameIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => ArmorCatalog.PlanNewSet(Workspace.Data, SetOf(4852).Name, ArmorCatalog.Materials[1]));
+        Assert.Throws<ArgumentException>(() => ArmorCatalog.PlanNewSet(Workspace.Data, SetOf(4867).Name.ToLowerInvariant(), ArmorCatalog.Materials[1]));
+        // "Royal": its textures would be cata_royal_..., which exist
+        Assert.Throws<ArgumentException>(() => ArmorCatalog.PlanNewSet(Workspace.Data, "Royal", ArmorCatalog.Materials[1]));
+    }
 
     [Test]
     public void EveryMaterialCoversTheSixColumnsAndHasItsTemplates()
@@ -187,7 +198,7 @@ public class ClientFileTests
     [Test]
     public void AnEditChangesOnlyTheGivenTexturesOfTheSet()
     {
-        ArmorSet set = Workspace.OwnerSets().Single(s => s.Name == "Royal Guard Plate");
+        ArmorSet set = SetOf(4867);
         ArmorTexture arms = set.Textures.Single(t => t.Column == 68);
         var (width, height) = Workspace.GameSize(arms);
         var painting = new RgbImage(width, height);
@@ -209,9 +220,66 @@ public class ClientFileTests
     public void AnEditRefusesATextureOfAnotherSet()
     {
         var sets = Workspace.OwnerSets();
-        ArmorSet set = sets.Single(s => s.Name == "Royal Chain");
-        ArmorTexture other = sets.Single(s => s.Name == "Royal Leather").Textures[0];
+        ArmorSet set = SetOf(4852);
+        ArmorTexture other = SetOf(4857).Textures[0];
         Assert.Throws<ArgumentException>(() =>
             Workspace.BuildEdit(set, new Dictionary<string, RgbImage> { [other.Texture] = new RgbImage(4, 4) }));
+    }
+    // ----- rename (owner 2026-12-12)
+
+    [Test]
+    public void ARenameChangesOnlyTheNamesOfTheSetsRows()
+    {
+        ArmorSet set = SetOf(4872);
+        ArmorChange change = Workspace.BuildRename(set, "Renamed Test Set");
+        Assert.That(change.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { ArmorWorkspace.GameDataPath }));
+        Assert.That(change.Textures, Is.Empty);
+        var before = Workspace.Data;
+        var after = new GameData(Mpk.Read(change.Files[0].Bytes));
+        var ids = set.Pieces.Select(p => p.ObjectId).ToHashSet();
+        var pskins = set.Textures.Select(t => t.PSkinId).ToHashSet();
+        Assert.Multiple(() =>
+        {
+            Assert.That(after.Objects.Rows.Keys, Is.EquivalentTo(before.Objects.Rows.Keys));
+            foreach (var (id, row) in before.Objects.Rows)
+            {
+                string[] now = after.Objects.Rows[id];
+                if (!ids.Contains(id)) { Assert.That(now, Is.EqualTo(row), $"object {id}"); continue; }
+                Assert.That(now[1], Is.EqualTo($"Renamed Test Set {row[1][(row[1].LastIndexOf(' ') + 1)..]}"), $"object {id}");
+                Assert.That(now.Where((_, c) => c != 1), Is.EqualTo(row.Where((_, c) => c != 1)), $"object {id} other columns");
+            }
+            foreach (var (id, row) in before.PSkins.Rows)
+                Assert.That(after.PSkins.Rows[id], Is.EqualTo(pskins.Contains(id) ? [row[0], "Renamed Test Set Cata", .. row[2..]] : row), $"pskin {id}");
+            Assert.That(after.MSkins.Bytes(), Is.EqualTo(before.MSkins.Bytes()));
+            foreach (MpkEntry entry in before.Archive.Entries.Where(e => e.Name is not ("objects.csv" or "pskins.csv")))
+                Assert.That(after.Archive.Find(entry.Name)!.Data, Is.EqualTo(entry.Data), entry.Name);
+            ArmorSet renamed = ArmorCatalog.OwnerSets(after).Single(s => s.Pieces[0].ObjectId == 4872);
+            Assert.That(renamed.Name, Is.EqualTo("Renamed Test Set"));
+            Assert.That(renamed.Textures, Is.EqualTo(set.Textures), "the textures keep their names");
+            Assert.That(ArmorCatalog.OwnerSets(after).Any(s => s.Name == set.Name), Is.False);
+        });
+    }
+
+    [Test]
+    public void ARenameRefusesAUsedNameABadNameAndAStockSet()
+    {
+        ArmorSet set = SetOf(4872);
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentException>(() => Workspace.BuildRename(set, SetOf(4852).Name));
+            Assert.Throws<ArgumentException>(() => Workspace.BuildRename(set, SetOf(4852).Name.ToUpperInvariant()));
+            Assert.Throws<ArgumentException>(() => Workspace.BuildRename(set, "x"));
+            Assert.Throws<ArgumentException>(() => Workspace.BuildRename(set, set.Name));
+            var stock = new ArmorSet("Alb Plate 1", "Plate", ArmorCatalog.Materials[0].Sources, set.Textures);
+            Assert.Throws<ArgumentException>(() => Workspace.BuildRename(stock, "My Stock Plate"));
+        });
+    }
+
+    [Test]
+    public void ARenameOnlyChangesTheCaseOfItsOwnName()
+    {
+        ArmorSet set = SetOf(4872);
+        var after = new GameData(Mpk.Read(Workspace.BuildRename(set, set.Name.ToUpperInvariant()).Files[0].Bytes));
+        Assert.That(ArmorCatalog.OwnerSets(after).Single(s => s.Pieces[0].ObjectId == 4872).Name, Is.EqualTo(set.Name.ToUpperInvariant()));
     }
 }

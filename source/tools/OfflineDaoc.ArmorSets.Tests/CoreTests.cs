@@ -121,6 +121,27 @@ public class CoreTests
         Assert.That(table.Bytes(), Is.EqualTo(original.Concat(Encoding.Latin1.GetBytes("8,x,y\r\n")).ToArray()));
     }
 
+    [Test]
+    public void ARowIsReplacedInPlaceAndTheOthersKeepTheirBytes()
+    {
+        byte[] original = Encoding.Latin1.GetBytes("Information,,Skin\r\n5,a,b\r\n7,c,d\r\n");
+        var table = new GameTable("pskins.csv", original);
+        Assert.Throws<InvalidOperationException>(() => table.Replace(["6", "x", "y"]));
+        Assert.Throws<ArgumentException>(() => table.Replace(["5", "x,y", "z"]));
+        table.Replace(["5", "renamed", "b"]);
+        table.Add(["8", "x", "y"]);
+        Assert.That(table.Changed, Is.True);
+        Assert.That(Encoding.Latin1.GetString(table.Bytes()), Is.EqualTo("Information,,Skin\r\n5,renamed,b\r\n7,c,d\r\n8,x,y\r\n"));
+        Assert.Throws<InvalidOperationException>(() => table.Replace(["8", "z", "z"]), "an added row is not an original one");
+    }
+
+    [Test]
+    public void AnIdOnTwoLinesIsNotReplaced()
+    {
+        var table = new GameTable("pskins.csv", Encoding.Latin1.GetBytes("5,a\r\n5,b\r\n"));
+        Assert.Throws<InvalidOperationException>(() => table.Replace(["5", "c"]));
+    }
+
     [TestCase("Royal Dragon Plate", true)]
     [TestCase("King's Guard-2", true)]
     [TestCase("ab", false)]
