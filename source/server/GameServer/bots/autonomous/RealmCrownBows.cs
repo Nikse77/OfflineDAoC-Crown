@@ -30,7 +30,7 @@ namespace DOL.GS
 
         private sealed class SubjectState
         {
-            public readonly Dictionary<long, long> Sessions = new();
+            public readonly Dictionary<string, long> Sessions = new();
         }
 
         private static readonly ConditionalWeakTable<GameLiving, RulerState> Rulers = new();
@@ -105,6 +105,10 @@ namespace DOL.GS
                 return;
 
             state.NextScanTick = now + ScanMilliseconds;
+            string rulerKey = RulerKey(ruler);
+            if (rulerKey.Length == 0)
+                return;
+
             List<GameNPC> nearby = ruler.GetNPCsInRadius(Radius);
             for (int i = 0; i < nearby.Count; i++)
             {
@@ -113,7 +117,7 @@ namespace DOL.GS
                         npc.InCombat || npc.IsAttacking, npc.IsStealthed,
                         npc.Brain is IControlledBrain, npc is GameTrainingDummy || npc is DisplayModel))
                     continue;
-                if (HasBowed(npc, ruler, state.Session))
+                if (HasBowed(npc, rulerKey, state.Session))
                     continue;
 
                 npc.Emote(EmoteFor(npc.Gender));
@@ -145,19 +149,23 @@ namespace DOL.GS
         public static bool GreetedAlready(bool hasSession, long lastSession, long session) =>
             hasSession && lastSession == session;
 
-        private static bool HasBowed(GameNPC npc, GameLiving ruler, long session)
+        private static bool HasBowed(GameNPC npc, string rulerKey, long session)
         {
-            if (ruler.ObjectID == 0)
-                return true;
-
             SubjectState state = Subjects.GetOrCreateValue(npc);
-            long key = ruler.ObjectID;
-            bool hasSession = state.Sessions.TryGetValue(key, out long last);
+            bool hasSession = state.Sessions.TryGetValue(rulerKey, out long last);
             if (GreetedAlready(hasSession, last, session))
                 return true;
 
-            state.Sessions[key] = session;
+            state.Sessions[rulerKey] = session;
             return false;
         }
+
+        /// <summary>A stable key for the pair: a player's InternalID, a bot's DatabaseID (ObjectID is reused).</summary>
+        private static string RulerKey(GameLiving ruler) => ruler switch
+        {
+            GamePlayer player => "P:" + player.InternalID,
+            GameBot bot => "B:" + bot.DatabaseID,
+            _ => "O:" + ruler.ObjectID,
+        };
     }
 }
