@@ -14,7 +14,8 @@ namespace DOL.GS
     /// </summary>
     public class BountyReskinMaster : WeaponReskinMaster
     {
-        private static IReadOnlyList<ArmoryReskinCatalog.Choice> s_choices;
+        // Owner 2026-12-12: the embedded looks plus the owner's armor sets, whose file is read again whenever it changes.
+        private static ArmoryReskinLooks s_looks;
 
         protected override string Greeting =>
             "I can give a weapon, a shield, a helm, a cloak or a piece of armor the look of one of the rare models I keep... free of charge, for now.\n" +
@@ -33,8 +34,10 @@ namespace DOL.GS
         {
             string category = ArmoryReskinCatalog.CategoryOf(item.Object_Type, item.Item_Type, item.Type_Damage);
             string kind = ArmoryReskinCatalog.KindOfItem(item.Object_Type, item.Item_Type, item.Type_Damage);
-            s_choices ??= ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource));
-            return category == null ? Array.Empty<WeaponReskinCatalog.Look>() : ArmoryReskinCatalog.Looks(s_choices, category, kind, item.Model);
+            if (category == null) return Array.Empty<WeaponReskinCatalog.Look>();
+            s_looks ??= new ArmoryReskinLooks(() => ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource)),
+                ArmoryReskinCatalog.OwnerLooksPath(GameServer.Instance?.Configuration?.RootDirectory ?? AppContext.BaseDirectory));
+            return ArmoryReskinCatalog.Looks(s_looks.Current(), category, kind, item.Model);
         }
     }
 }

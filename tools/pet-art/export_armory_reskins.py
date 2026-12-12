@@ -16,6 +16,7 @@ the other categories still use only models that no item template uses yet, plus 
 Run it again when the item table or the client catalogs change, then rebuild the server.
 
 armory_reskin_looks.csv : id;name;category      (category = weapon, shield, helm or cloak)
+The owner's armor sets are not in it: Armor Set Studio writes them to runtime/data/armor_set_looks.csv (owner 2026-12-12).
 """
 import re
 import sqlite3
@@ -53,65 +54,8 @@ EXTRA_HELM_CHOICES = (
     (4840, "Silver Crown (Hib)"),
     (4841, "Silver Crown (Mid)"),
 )
-# Owner 2026-12-05: the Royal and Silver armor pieces are client models absent from the gear list.
-EXTRA_ARMOR_CHOICES = (
-    (4842, "Royal Armor Breast", "torso"),
-    (4843, "Royal Armor Legs", "legs"),
-    (4844, "Royal Armor Arms", "arms"),
-    (4845, "Royal Armor Gloves", "hands"),
-    (4846, "Royal Armor Boots", "feet"),
-    (4847, "Silver Armor Breast", "torso"),
-    (4848, "Silver Armor Legs", "legs"),
-    (4849, "Silver Armor Arms", "arms"),
-    (4850, "Silver Armor Gloves", "hands"),
-    (4851, "Silver Armor Boots", "feet"),
-    (4852, "Royal Chain Breast", "torso"),
-    (4853, "Royal Chain Legs", "legs"),
-    (4854, "Royal Chain Arms", "arms"),
-    (4855, "Royal Chain Gloves", "hands"),
-    (4856, "Royal Chain Boots", "feet"),
-    (4857, "Royal Leather Breast", "torso"),
-    (4858, "Royal Leather Legs", "legs"),
-    (4859, "Royal Leather Arms", "arms"),
-    (4860, "Royal Leather Gloves", "hands"),
-    (4861, "Royal Leather Boots", "feet"),
-    (4862, "Regal Mage Cloth Breast", "torso"),
-    (4863, "Regal Mage Cloth Legs", "legs"),
-    (4864, "Regal Mage Cloth Arms", "arms"),
-    (4865, "Regal Mage Cloth Gloves", "hands"),
-    (4866, "Regal Mage Cloth Boots", "feet"),
-    # Owner 2026-12-06: six Catacombs-only sets, five pieces each (client models absent from the gear list).
-    (4867, "Royal Guard Plate Breast", "torso"),
-    (4868, "Royal Guard Plate Legs", "legs"),
-    (4869, "Royal Guard Plate Arms", "arms"),
-    (4870, "Royal Guard Plate Gloves", "hands"),
-    (4871, "Royal Guard Plate Boots", "feet"),
-    (4872, "Royal Guard Chain Breast", "torso"),
-    (4873, "Royal Guard Chain Legs", "legs"),
-    (4874, "Royal Guard Chain Arms", "arms"),
-    (4875, "Royal Guard Chain Gloves", "hands"),
-    (4876, "Royal Guard Chain Boots", "feet"),
-    (4877, "Royal Guard Cloth Breast", "torso"),
-    (4878, "Royal Guard Cloth Legs", "legs"),
-    (4879, "Royal Guard Cloth Arms", "arms"),
-    (4880, "Royal Guard Cloth Gloves", "hands"),
-    (4881, "Royal Guard Cloth Boots", "feet"),
-    (4882, "Royal Studded Leather Breast", "torso"),
-    (4883, "Royal Studded Leather Legs", "legs"),
-    (4884, "Royal Studded Leather Arms", "arms"),
-    (4885, "Royal Studded Leather Gloves", "hands"),
-    (4886, "Royal Studded Leather Boots", "feet"),
-    (4887, "Royal Reinforced Leather Breast", "torso"),
-    (4888, "Royal Reinforced Leather Legs", "legs"),
-    (4889, "Royal Reinforced Leather Arms", "arms"),
-    (4890, "Royal Reinforced Leather Gloves", "hands"),
-    (4891, "Royal Reinforced Leather Boots", "feet"),
-    (4892, "Royal Scale Armor Breast", "torso"),
-    (4893, "Royal Scale Armor Legs", "legs"),
-    (4894, "Royal Scale Armor Arms", "arms"),
-    (4895, "Royal Scale Armor Gloves", "hands"),
-    (4896, "Royal Scale Armor Boots", "feet"),
-)
+# Owner 2026-12-12: the owner's armor sets (Royal, Silver, ... 4842-4896 and the next ones) are no longer here: Armor Set
+# Studio writes them to runtime\data\armor_set_looks.csv, which the server reads again whenever it changes.
 # Owner 2026-12-05: only the three realm eye masks stay; every other mask is no longer offered.
 REMOVED_HELMS = re.compile(r"tentacled|^relic|^(?!eye\s*mask).*mask|eye\s*mask\s+minotaur", re.I)
 DF_SUFFIX = re.compile(r"(?:^|[\s-])DF\s*$", re.I)
@@ -161,10 +105,6 @@ def main():
     # Owner 2026-12-05: the realm crowns have no gear-list row; keep their explicit names.
     for model, name in EXTRA_HELM_CHOICES:
         looks[model] = (name, "helm")
-
-    # Owner 2026-12-05: the Royal and Silver armor pieces have no gear-list row either.
-    for model, name, category in EXTRA_ARMOR_CHOICES:
-        looks[model] = (name, category)
 
     rows = sorted(((model, name, category) for model, (name, category) in looks.items()),
                   key=lambda look: (look[2], look[1].lower(), look[0]))

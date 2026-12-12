@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
@@ -26,6 +27,32 @@ namespace DOL.GS
         public const string Feet = "feet";
 
         public const string LooksResource = "armory_reskin_looks.csv";
+
+        /// <summary>
+        /// Owner 2026-12-12: the owner's own armor sets are not in the embedded list. Armor Set Studio writes them to this file in
+        /// the install's data folder (runtime\data, next to the database), and the master reads it again whenever it changes.
+        /// </summary>
+        public const string OwnerLooksFile = "armor_set_looks.csv";
+
+        /// <summary>The categories the owner's file may give: the five armor pieces and the helm.</summary>
+        public static readonly IReadOnlySet<string> OwnerCategories = new HashSet<string> { Torso, Arms, Hands, Legs, Feet, Helm };
+
+        /// <summary>The owner's file: the data folder next to the server folder, where the database is (../data). Pure.</summary>
+        public static string OwnerLooksPath(string serverRoot) => Path.GetFullPath(Path.Combine(serverRoot, "..", "data", OwnerLooksFile));
+
+        /// <summary>
+        /// The embedded looks and the owner's: a model is offered once, as the embedded list names it; an owner row of another
+        /// category than <see cref="OwnerCategories"/> is skipped. Pure.
+        /// </summary>
+        public static IReadOnlyList<Choice> Merge(IReadOnlyList<Choice> embedded, IEnumerable<Choice> owner)
+        {
+            var result = new List<Choice>(embedded);
+            var models = new HashSet<int>(embedded.Select(choice => choice.Model));
+            foreach (Choice choice in owner)
+                if (OwnerCategories.Contains(choice.Category) && models.Add(choice.Model))
+                    result.Add(choice);
+            return result;
+        }
 
         public sealed record Choice(int Model, string Name, string Category);
 

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using DOL.GS;
 using NUnit.Framework;
@@ -13,6 +14,22 @@ public class UT_ArmoryReskinCatalog
 
     private static IReadOnlyList<ArmoryReskinCatalog.Choice> RealLooks() =>
         ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource));
+
+    /// <summary>
+    /// Owner 2026-12-12: the owner's eleven armor sets as they stood in December, now only in runtime\data\armor_set_looks.csv
+    /// (written by Armor Set Studio): five pieces each, Breast/Legs/Arms/Gloves/Boots from the set's first model.
+    /// </summary>
+    public static readonly IReadOnlyList<ArmoryReskinCatalog.Choice> OwnerArmorLooksOfDecember =
+        new (string Name, int First)[]
+        {
+            ("Royal Armor", 4842), ("Silver Armor", 4847), ("Royal Chain", 4852), ("Royal Leather", 4857), ("Regal Mage Cloth", 4862),
+            ("Royal Guard Plate", 4867), ("Royal Guard Chain", 4872), ("Royal Guard Cloth", 4877), ("Royal Studded Leather", 4882),
+            ("Royal Reinforced Leather", 4887), ("Royal Scale Armor", 4892),
+        }.SelectMany(set => new[] { ("Breast", "torso"), ("Legs", "legs"), ("Arms", "arms"), ("Gloves", "hands"), ("Boots", "feet") }
+            .Select((piece, i) => new ArmoryReskinCatalog.Choice(set.First + i, $"{set.Name} {piece.Item1}", piece.Item2))).ToArray();
+
+    private static IReadOnlyList<ArmoryReskinCatalog.Choice> LooksWithTheOwnersSets() =>
+        ArmoryReskinCatalog.Merge(RealLooks(), OwnerArmorLooksOfDecember);
 
     [Test]
     public void ParseReadsTheRowsAndSkipsTheHeaderAndTheBrokenOnes()
@@ -162,7 +179,7 @@ public class UT_ArmoryReskinCatalog
         int royalGuardPlate, int royalLeather, int royalReinforcedLeather, int royalScaleArmor,
         int royalStuddedLeather, int silverArmor)
     {
-        var choices = RealLooks();
+        var choices = LooksWithTheOwnersSets();
         int[] expected =
         {
             regalMage, royalArmor, royalChain, royalGuardChain, royalGuardCloth, royalGuardPlate,
@@ -178,18 +195,104 @@ public class UT_ArmoryReskinCatalog
     }
 
     [Test]
-    public void TheListEmbeddedInTheServerHasEveryCategory()
+    public void TheListEmbeddedInTheServerHasTheWeaponsShieldsHelmsAndCloaksButNoArmorPiece()
     {
         var choices = RealLooks();
 
-        foreach (string category in new[]
-                 {
-                     ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm,
-                     ArmoryReskinCatalog.Cloak, ArmoryReskinCatalog.Torso, ArmoryReskinCatalog.Arms,
-                     ArmoryReskinCatalog.Hands, ArmoryReskinCatalog.Legs, ArmoryReskinCatalog.Feet,
-                 })
+        foreach (string category in new[] { ArmoryReskinCatalog.Weapon, ArmoryReskinCatalog.Shield, ArmoryReskinCatalog.Helm, ArmoryReskinCatalog.Cloak })
             Assert.That(choices.Count(c => c.Category == category), Is.GreaterThan(0), category);
+        // Owner 2026-12-12: the armor pieces are the owner's sets, only in the owner's file.
+        foreach (string category in new[] { ArmoryReskinCatalog.Torso, ArmoryReskinCatalog.Arms, ArmoryReskinCatalog.Hands, ArmoryReskinCatalog.Legs, ArmoryReskinCatalog.Feet })
+            Assert.That(choices.Count(c => c.Category == category), Is.Zero, category);
         Assert.That(choices.Select(c => c.Model).Distinct().Count(), Is.EqualTo(choices.Count), "one row per model");
+    }
+
+    [Test]
+    public void TheOwnersLooksAreAddedOnceAndOnlyForArmorAndHelms()
+    {
+        var embedded = new[] { C(1, "Egg shield", "shield"), C(2, "Tower Shield", "shield") };
+        var owner = new[]
+        {
+            C(10, "Dragon Plate Breast", "torso"), C(10, "Dragon Plate Breast again", "torso"), C(2, "Shield as armor", "torso"),
+            C(11, "Dragon Sword", "weapon"), C(12, "Dragon Helm", "helm"), C(13, "Dragon Plate Boots", "feet"),
+        };
+
+        Assert.That(ArmoryReskinCatalog.Merge(embedded, owner).Select(c => (c.Model, c.Name)), Is.EqualTo(new[]
+        {
+            (1, "Egg shield"), (2, "Tower Shield"), (10, "Dragon Plate Breast"), (12, "Dragon Helm"), (13, "Dragon Plate Boots"),
+        }));
+        Assert.That(ArmoryReskinCatalog.Merge(embedded, Array.Empty<ArmoryReskinCatalog.Choice>()), Is.EqualTo(embedded));
+    }
+
+    [Test]
+    public void TheOwnersFileLiesInTheDataFolderNextToTheServer() =>
+        Assert.That(ArmoryReskinCatalog.OwnerLooksPath(@"C:\Game\runtime\server"), Is.EqualTo(@"C:\Game\runtime\data\armor_set_looks.csv"));
+
+    private sealed class FakeFile
+    {
+        public (DateTime, long)? Stamp;
+        public string[] Lines = Array.Empty<string>();
+        public bool Fails;
+        public ArmoryReskinLooks Looks(IReadOnlyList<ArmoryReskinCatalog.Choice> embedded) =>
+            new(() => embedded, "owner.csv", _ => Stamp, _ => Fails ? throw new IOException("being written") : Lines);
+    }
+
+    [Test]
+    public void WithoutTheOwnersFileTheEmbeddedLooksAreOffered()
+    {
+        var embedded = new[] { C(1, "Egg shield", "shield") };
+        var file = new FakeFile();
+        ArmoryReskinLooks looks = file.Looks(embedded);
+
+        Assert.That(looks.Current(), Is.EqualTo(embedded));
+        Assert.That(looks.Reads, Is.Zero);
+    }
+
+    [Test]
+    public void TheOwnersFileIsReadAgainOnlyWhenItChanges()
+    {
+        var embedded = new[] { C(1, "Egg shield", "shield") };
+        var file = new FakeFile { Stamp = (new DateTime(2026, 12, 12), 30), Lines = new[] { "id;name;category", "10;Dragon Plate Breast;torso" } };
+        ArmoryReskinLooks looks = file.Looks(embedded);
+
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10 }));
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10 }));
+        Assert.That(looks.Reads, Is.EqualTo(1), "same time and size: not read again");
+
+        file.Stamp = (new DateTime(2026, 12, 12, 1, 0, 0), 60);
+        file.Lines = new[] { "10;Dragon Plate Breast;torso", "15;Ice Plate Breast;torso" };
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10, 15 }), "a new set is offered without a restart");
+        Assert.That(looks.Reads, Is.EqualTo(2));
+
+        file.Stamp = null;
+        Assert.That(looks.Current(), Is.EqualTo(embedded), "the file was removed");
+    }
+
+    [Test]
+    public void AFileThatCannotBeReadKeepsTheLastGoodLooksAndIsTriedAgain()
+    {
+        var embedded = new[] { C(1, "Egg shield", "shield") };
+        var file = new FakeFile { Stamp = (new DateTime(2026, 12, 12), 30), Lines = new[] { "10;Dragon Plate Breast;torso" } };
+        ArmoryReskinLooks looks = file.Looks(embedded);
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10 }));
+
+        file.Stamp = (new DateTime(2026, 12, 12, 2, 0, 0), 31);
+        file.Fails = true;
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10 }), "the last good list stays");
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10 }));
+        Assert.That(looks.Reads, Is.EqualTo(3), "tried again on every use until it reads");
+
+        file.Fails = false;
+        file.Lines = new[] { "10;Dragon Plate Breast;torso", "15;Ice Plate Breast;torso" };
+        Assert.That(looks.Current().Select(c => c.Model), Is.EqualTo(new[] { 1, 10, 15 }));
+    }
+
+    [Test]
+    public void AFirstReadThatFailsOffersTheEmbeddedLooks()
+    {
+        var embedded = new[] { C(1, "Egg shield", "shield") };
+        var file = new FakeFile { Stamp = (new DateTime(2026, 12, 12), 30), Fails = true };
+        Assert.That(file.Looks(embedded).Current(), Is.EqualTo(embedded));
     }
 
     [Test]

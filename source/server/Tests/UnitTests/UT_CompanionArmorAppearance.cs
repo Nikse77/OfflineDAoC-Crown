@@ -50,7 +50,9 @@ namespace DOL.UnitTests
         [TestCase(eObjectType.Cloth, "Royal Guard Cloth")]
         public void TheMappedModelsAreTheBountyReskinLooks(eObjectType armorType, string namePrefix)
         {
-            var looks = ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource))
+            // Owner 2026-12-12: the owner's sets are in runtime\data\armor_set_looks.csv now, not in the embedded list.
+            var looks = ArmoryReskinCatalog.Merge(ArmoryReskinCatalog.Parse(ModelShowcaseCatalog.ReadResource(ArmoryReskinCatalog.LooksResource)),
+                    UT_ArmoryReskinCatalog.OwnerArmorLooksOfDecember)
                 .GroupBy(choice => choice.Model)
                 .ToDictionary(group => group.Key, group => group.First());
 
