@@ -1,3 +1,4 @@
+using System.IO;
 using NUnit.Framework;
 
 namespace OfflineDaoc.ArmorSets.Tests;

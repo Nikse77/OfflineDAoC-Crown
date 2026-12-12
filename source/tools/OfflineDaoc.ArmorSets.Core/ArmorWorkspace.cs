@@ -1,3 +1,4 @@
+using System.IO;
 namespace OfflineDaoc.ArmorSets;
 
 /// <summary>The files a change writes into the client's app folder (relative path, new bytes).</summary>

@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using NUnit.Framework;
 
@@ -53,7 +54,7 @@ public class CoreTests
         var image = new RgbImage(4, 4);
         for (int y = 0; y < 4; y++)
             for (int x = 0; x < 4; x++)
-                image[x, y] = x < 2 ? ((byte)248, (byte)252, (byte)0) : ((byte)0, (byte)0, (byte)248);
+                image[x, y] = x < 2 ? ((byte)255, (byte)255, (byte)0) : ((byte)0, (byte)0, (byte)255);
         byte[] dds = Dds.EncodeDxt1(image);
         RgbImage back = Dds.DecodeTopLevel(dds);
         Assert.That(back.Pixels, Is.EqualTo(image.Pixels));
