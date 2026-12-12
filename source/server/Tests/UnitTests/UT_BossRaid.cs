@@ -23,6 +23,31 @@ namespace DOL.UnitTests
             Assert.That(AutonomousRvrEventLayer.MarchExpiryMilliseconds(false, false), Is.EqualTo(RealmEventPolicy.RecruitmentMilliseconds));
         });
 
+        // Owner 2026-12-12: the first dragon raid (ten groups of eight) had 40 posts, so five groups got none and never left.
+        [Test]
+        public void EveryGroupOfABossRaidGetsItsBlockOfEight()
+        {
+            int capacity = AutonomousRvrEventLayer.Capacity(bossTarget: true, defenseReaction: false, retake: false, retakeCap: 0, relicKeep: false);
+            Assert.That(capacity, Is.EqualTo(AutonomousRvrEventLayer.RelicAssaultCap));
+            var used = new System.Collections.Generic.HashSet<int>();
+            for (int group = 0; group < 10; group++)
+            {
+                int[] slots = AutonomousRvrRally.BlockAlignedSlots(used, 8, capacity);
+                Assert.That(slots, Has.Length.EqualTo(8), $"group {group}");
+                Assert.That(slots, Has.None.Matches<int>(used.Contains), $"group {group}");
+                used.UnionWith(slots);
+            }
+        }
+
+        [Test]
+        public void AKeepSiegeKeepsItsFortyPosts() => Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousRvrEventLayer.Capacity(false, false, false, 0, false), Is.EqualTo(RealmEventPolicy.AttackerCap(false)));
+            Assert.That(AutonomousRvrEventLayer.Capacity(false, false, false, 0, true), Is.EqualTo(RealmEventPolicy.AttackerCap(true)));
+            Assert.That(AutonomousRvrRally.BlockAlignedSlots(new System.Collections.Generic.HashSet<int>(System.Linq.Enumerable.Range(0, 40)), 8, 40),
+                Is.Null, "with 40 posts a sixth group gets no block");
+        });
+
         [TestCase(false, true, true, true)]
         [TestCase(false, false, true, false)]
         [TestCase(false, true, false, false)]

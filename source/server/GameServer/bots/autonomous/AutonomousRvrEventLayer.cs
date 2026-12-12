@@ -945,8 +945,17 @@ public static partial class AutonomousRvrEventLayer
             : Math.Clamp((int)Math.Round(active.MarchedAttackers * Math.Clamp(RealmEventPolicy.DefenseRatio, 0.25, 2.0)), 8, cap);
     }
 
-    private static int Capacity(ActiveEvent active) => active.DefenseReaction ? 240 : active.Retake ? active.RetakeCap :
-        SiegeScheduling ? RealmEventPolicy.AttackerCap(active.RelicKeep) : active.RelicKeep ? RelicAssaultCap : OrdinaryAssaultCap;
+    private static int Capacity(ActiveEvent active) =>
+        Capacity(active.BossTarget, active.DefenseReaction, active.Retake, active.RetakeCap, active.RelicKeep);
+
+    /// <summary>
+    /// The attacker posts of an event. Owner 2026-12-12: a raid on a boss has the relic raid's 240 posts. It took the keep cap of
+    /// 40 (it is no relic keep), so of the first dragon raid's ten groups only five got a block of eight; the other five got no
+    /// slot and HandleSiegeMuster left them standing where they were recruited (RVR_RALLY_DELAY best=none, muster 40/80). Pure.
+    /// </summary>
+    public static int Capacity(bool bossTarget, bool defenseReaction, bool retake, int retakeCap, bool relicKeep) =>
+        bossTarget ? RelicAssaultCap : defenseReaction ? 240 : retake ? retakeCap :
+        SiegeScheduling ? RealmEventPolicy.AttackerCap(relicKeep) : relicKeep ? RelicAssaultCap : OrdinaryAssaultCap;
 
     // Battle start: the dynamic sieges use 85% of their attacker cap at the posts (half on a strike or at the
     // deadline); the legacy tests keep the 108/170 and 32/48 rules.

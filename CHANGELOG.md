@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.2 (not released yet)
 
+- Dragon raid fix: a raid on a boss had the 40 attacker posts of a keep siege (it is no relic keep), so of ten groups only five got their block of eight; the other five got no slot and stood where they were recruited (muster 40/80, `RVR_RALLY_DELAY ... best=none`). A boss raid now has the relic raid's 240 posts (`AutonomousRvrEventLayer.Capacity`); tests in `UT_BossRaid`.
 - Armor Set Studio: **Rename** one of the owner's sets (its five items and pskins rows in `gamedata.mpk`, replaced in place, and the Bounty Reskin Master's file; ids and texture names stay), with backup and check. The tests on the install's files now find the sets by their first item and accept sets added after December.
 - Armor Set Studio is its own install component (`install.ps1 -Components studio`, also in `all`) with its own version `0.2.<VERSION.STUDIO>`, shown in its title; `version.ps1` bumps and resets it, `-Detect` lists it and recommends it after the others ("both, then studio"). The dashboard install no longer builds or tests it.
 - Armor Set Studio fix: "Download template" and "Download current textures" failed with "Specified method is not supported" (the PNG encoder seeks, a new zip entry cannot). The PNG is now made in memory and then copied; test `APngGoesIntoAZipAndComesBack`.
