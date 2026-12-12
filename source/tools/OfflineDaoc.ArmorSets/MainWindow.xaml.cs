@@ -100,8 +100,12 @@ public partial class MainWindow : Window
         MaterialBox.IsEnabled = false;
         _filling = false;
         CurrentButton.IsEnabled = true;
-        _slots = set.Textures.Select(t => new SlotView(t.Column, t.StockTexture, _workspace!.GameSize(t),
-            Images.ToBitmap(Dds.DecodeTopLevel(_workspace.OwnerTexture(t.Texture))), "Now in the game") { Texture = t.Texture }).ToList();
+        // Owner 2026-12-12: a texture missing from mskin097.mpk is shown as missing (loading its picture puts it back), not a crash.
+        _slots = set.Textures.Select(t => _workspace!.TryOwnerTexture(t.Texture) is { } now
+            ? new SlotView(t.Column, t.StockTexture, _workspace.GameSize(t), Images.ToBitmap(Dds.DecodeTopLevel(now)), "Now in the game") { Texture = t.Texture }
+            : new SlotView(t.Column, t.StockTexture, _workspace.GameSize(t), null, "Missing from mskin097.mpk: load the picture") { Texture = t.Texture }).ToList();
+        int missing = _slots.Count(s => s.CurrentImage == null);
+        if (missing > 0) Log($"{set.Name}: {missing} texture(s) missing from mskin097.mpk. Load their pictures (tools\\skins keeps the last installed ones) and Install.");
         SlotsList.ItemsSource = _slots;
         InfoText.Text = $"Editing {set.Name} ({set.Material}): items {string.Join(", ", set.Pieces.Select(p => $"{p.ObjectId} {p.Slot}"))}. " +
                         "Load the textures you want to change; the others stay as they are. To rename the set, type the new name and press Rename.";
@@ -312,6 +316,7 @@ public partial class MainWindow : Window
                 $"\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
                 "A backup of every replaced file is made first. Install?";
             if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (ReadAgainIfChanged()) return;
 
             string backup = installer.Install(new InstallRequest(name, change.Files,
                 loaded.Select(s => ($"{s.Texture}.png", s.PngBytes!)).ToArray(), OwnerLooks.Generate(data)));
@@ -343,6 +348,7 @@ public partial class MainWindow : Window
                              $"\n\nFiles written:\n  app\\{ArmorWorkspace.GameDataPath}\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
                              "Ids and textures do not change. A backup of every replaced file is made first.";
             if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (ReadAgainIfChanged()) return;
 
             string backup = installer.Install(new InstallRequest($"rename-{oldName}", change.Files, [], OwnerLooks.Generate(data)));
             Log($"Backup: {backup}");
@@ -357,6 +363,23 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Reads the written files back: the set is there, its textures are in the archive, the archive is sorted.</summary>
+    /// <summary>
+    /// Owner 2026-12-12: before writing, the files the change was built from must still be on disk as read. Otherwise nothing is
+    /// written, the files are read again and the owner makes the change again (a change from an old read undoes later installs).
+    /// </summary>
+    private bool ReadAgainIfChanged()
+    {
+        var changed = _workspace!.ChangedOnDisk();
+        if (changed.Count == 0) return false;
+        string files = string.Join(", ", changed.Select(path => $"app\\{path.Replace('/', '\\')}"));
+        Log($"Not installed: {files} changed since the studio read them. Read again.");
+        MessageBox.Show(this, $"{files} changed since Armor Set Studio read them (another install, a restore or a client update).\n\n" +
+                              "Nothing was written. The files are read again: make the change again.", "Armor Set Studio",
+            MessageBoxButton.OK, MessageBoxImage.Warning);
+        Reload(_set?.Name);
+        return true;
+    }
+
     private void Verify(string name, IReadOnlyList<string> textures)
     {
         var check = new ArmorWorkspace(AppFolder);

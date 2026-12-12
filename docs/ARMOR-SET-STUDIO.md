@@ -52,6 +52,11 @@ Royal Reinforced Leather and Royal Scale Armor (items 4842-4896).
   A painting of another size is resized to the game's (Lanczos); the preview shows the texture as the game will get it
   (DXT1). A new set needs all six textures.
 - **Install**: shows the files it will write and asks for confirmation; refuses while `game.exe` runs on this PC.
+- **Safety** (owner 2026-12-12): one window at a time (a second start says it is already open). Before Install or Rename writes,
+  `gamedata.mpk` and `mskin097.mpk` must still be as the program read them; if another install, a restore or a client update
+  changed them, nothing is written, the files are read again and the change is made again. A texture of a set missing from
+  `mskin097.mpk` shows "Missing from mskin097.mpk": load its picture (`tools\skins` keeps the last installed one) and Install
+  puts it back. An unexpected error is shown in a message instead of closing the program.
 
 ## 4. What Install writes
 

@@ -30,6 +30,23 @@ public partial class App : Application
             Shutdown(code);
             return;
         }
+        // Owner 2026-12-12: one window at a time. Two windows each kept their own read of the client, and an install from the older
+        // one undid what the other had installed (Crown Cloth Std lost its textures).
+        _single = new Mutex(true, @"Local\OfflineDaoc.ArmorSetStudio", out bool first);
+        if (!first)
+        {
+            MessageBox.Show("Armor Set Studio is already open.", "Armor Set Studio", MessageBoxButton.OK, MessageBoxImage.Information);
+            Shutdown(0);
+            return;
+        }
+        // Owner 2026-12-12: an unexpected error is shown, not a silent close.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            MessageBox.Show($"Unexpected error: {args.Exception.Message}", "Armor Set Studio", MessageBoxButton.OK, MessageBoxImage.Error);
+            args.Handled = true;
+        };
         new MainWindow().Show();
     }
+
+    private Mutex? _single;
 }

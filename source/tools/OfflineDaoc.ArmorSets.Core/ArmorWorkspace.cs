@@ -1,4 +1,5 @@
 using System.IO;
+using System.Security.Cryptography;
 namespace OfflineDaoc.ArmorSets;
 
 /// <summary>The files a change writes into the client's app folder (relative path, new bytes).</summary>
@@ -17,12 +18,30 @@ public sealed class ArmorWorkspace
 
     private readonly string _app;
     private readonly Dictionary<int, Mpk> _archives = [];
+    // Owner 2026-12-12: what was read, to tell whether the files changed on disk since (ChangedOnDisk).
+    private readonly Dictionary<string, byte[]> _readHashes = [];
 
     public ArmorWorkspace(string appFolder)
     {
         _app = appFolder;
-        Data = new GameData(Mpk.Read(File.ReadAllBytes(Path.Combine(appFolder, GameDataPath))));
+        Data = new GameData(Mpk.Read(ReadRemembered(GameDataPath)));
     }
+
+    private byte[] ReadRemembered(string relativePath)
+    {
+        byte[] bytes = File.ReadAllBytes(Path.Combine(_app, relativePath));
+        _readHashes[relativePath] = SHA256.HashData(bytes);
+        return bytes;
+    }
+
+    /// <summary>
+    /// Owner 2026-12-12: the files this workspace read (gamedata.mpk, mskin097.mpk once read) that are no longer on disk as they were
+    /// read. A change built from an old read would undo what was installed since: a Royal Leather edit made in a window opened at
+    /// 15:41 wrote back the mskin097.mpk of before 16:25 and lost the six textures of Crown Cloth Std, added at 16:25.
+    /// </summary>
+    public IReadOnlyList<string> ChangedOnDisk() => _readHashes
+        .Where(read => { string path = Path.Combine(_app, read.Key); return !File.Exists(path) || !SHA256.HashData(File.ReadAllBytes(path)).AsSpan().SequenceEqual(read.Value); })
+        .Select(read => read.Key).OrderBy(path => path, StringComparer.Ordinal).ToArray();
 
     public GameData Data { get; private set; }
 
@@ -31,7 +50,9 @@ public sealed class ArmorWorkspace
     private Mpk Archive(int number)
     {
         if (!_archives.TryGetValue(number, out Mpk? archive))
-            _archives[number] = archive = Mpk.Read(File.ReadAllBytes(Path.Combine(_app, MSkinsFolder, $"mskin{number:000}.mpk")));
+            _archives[number] = archive = number == ArmorCatalog.OwnerArchive
+                ? Mpk.Read(ReadRemembered(OwnerArchivePath))
+                : Mpk.Read(File.ReadAllBytes(Path.Combine(_app, MSkinsFolder, $"mskin{number:000}.mpk")));
         return archive;
     }
 
@@ -47,14 +68,17 @@ public sealed class ArmorWorkspace
 
     /// <summary>The owner's current texture (e.g. "cata_royal_pltbody01_03_m") from mskin097.mpk.</summary>
     public byte[] OwnerTexture(string texture) =>
-        (Archive(ArmorCatalog.OwnerArchive).Find($"{texture}.dds") ?? throw new FileNotFoundException($"{texture}.dds not in mskin097.mpk.")).Data;
+        TryOwnerTexture(texture) ?? throw new FileNotFoundException($"{texture}.dds not in mskin097.mpk.");
+
+    /// <summary>The owner's current texture, or null when mskin097.mpk lacks it (owner 2026-12-12: lost by an old read; load it again).</summary>
+    public byte[]? TryOwnerTexture(string texture) => Archive(ArmorCatalog.OwnerArchive).Find($"{texture}.dds")?.Data;
 
     /// <summary>
     /// The template PNGs of a material or of one of the owner's sets: one per Catacombs column, named "&lt;texture&gt;.png" (what the
     /// upload expects), at the game's size. A new set gets the stock layouts, an owner's set its current textures.
     /// </summary>
     public IReadOnlyList<(string FileName, RgbImage Image)> Template(IReadOnlyList<ArmorTexture> textures, bool current) =>
-        textures.Select(t => ($"{t.Texture}.png", Dds.DecodeTopLevel(current ? OwnerTexture(t.Texture) : StockTexture(t.StockTexture)))).ToArray();
+        textures.Select(t => ($"{t.Texture}.png", Dds.DecodeTopLevel(current ? TryOwnerTexture(t.Texture) ?? StockTexture(t.StockTexture) : StockTexture(t.StockTexture)))).ToArray();
 
     /// <summary>The size the game uses for a texture: the stock layout's.</summary>
     public (int Width, int Height) GameSize(ArmorTexture texture)
@@ -74,13 +98,14 @@ public sealed class ArmorWorkspace
                 throw new ArgumentException($"Missing picture {texture.Texture}.png.");
         var data = new GameData(Mpk.Read(Data.Archive.Write()));
         ArmorCatalog.AddRows(data, plan);
-        Mpk archive = WithTextures(plan.Textures, paintings, allowNew: true);
+        Mpk archive = WithTextures(plan.Textures, paintings, newSet: true);
         return new ArmorChange([(GameDataPath, data.Write()), (OwnerArchivePath, archive.Write())], plan.Textures.Select(t => t.Texture).ToArray());
     }
 
     /// <summary>
     /// The files for an edit of one of the owner's sets: mskin097.mpk with the given textures replaced (any of the set's six); the
-    /// ids, the rows and gamedata.mpk do not change. Refuses a texture that is not the set's.
+    /// ids, the rows and gamedata.mpk do not change. Refuses a texture that is not the set's. A texture of the set missing from
+    /// mskin097.mpk is added (owner 2026-12-12: the way back for the textures an old read lost).
     /// </summary>
     public ArmorChange BuildEdit(ArmorSet set, IReadOnlyDictionary<string, RgbImage> paintings)
     {
@@ -88,7 +113,7 @@ public sealed class ArmorWorkspace
         var textures = set.Textures.Where(t => paintings.ContainsKey(t.Texture)).ToArray();
         string? stranger = paintings.Keys.FirstOrDefault(name => set.Textures.All(t => t.Texture != name));
         if (stranger != null) throw new ArgumentException($"{stranger}.png is not a texture of {set.Name}.");
-        Mpk archive = WithTextures(textures, paintings, allowNew: false);
+        Mpk archive = WithTextures(textures, paintings, newSet: false);
         return new ArmorChange([(OwnerArchivePath, archive.Write())], textures.Select(t => t.Texture).ToArray());
     }
 
@@ -100,7 +125,7 @@ public sealed class ArmorWorkspace
         return new ArmorChange([(GameDataPath, data.Write())], []);
     }
 
-    private Mpk WithTextures(IReadOnlyList<ArmorTexture> textures, IReadOnlyDictionary<string, RgbImage> paintings, bool allowNew)
+    private Mpk WithTextures(IReadOnlyList<ArmorTexture> textures, IReadOnlyDictionary<string, RgbImage> paintings, bool newSet)
     {
         Mpk current = Archive(ArmorCatalog.OwnerArchive);
         var archive = new Mpk(current.Head, current.ArchiveName, current.Entries);
@@ -115,15 +140,12 @@ public sealed class ArmorWorkspace
             int index = archive.Entries.FindIndex(e => string.Equals(e.Name, file, StringComparison.OrdinalIgnoreCase));
             if (index >= 0)
             {
-                if (allowNew) throw new InvalidOperationException($"{file} is already in mskin097.mpk.");
+                if (newSet) throw new InvalidOperationException($"{file} is already in mskin097.mpk.");
                 MpkEntry old = archive.Entries[index];
                 archive.Entries[index] = new MpkEntry(old.Name, old.Field0, old.Field1, dds);
             }
             else
-            {
-                if (!allowNew) throw new InvalidOperationException($"{file} is not in mskin097.mpk.");
                 archive.Entries.Add(new MpkEntry(file, first.Field0, first.Field1, dds));
-            }
         }
         archive.SortByName();
         if (!archive.IsSortedAndUnique()) throw new InvalidOperationException("mskin097.mpk entries not sorted or duplicated.");

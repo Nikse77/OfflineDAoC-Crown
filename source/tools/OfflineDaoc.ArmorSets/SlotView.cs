@@ -13,7 +13,7 @@ public sealed class SlotView : INotifyPropertyChanged
     private ImageSource? _newImage;
     private string _note = "";
 
-    public SlotView(int column, string stockTexture, (int Width, int Height) gameSize, ImageSource currentImage, string currentLabel)
+    public SlotView(int column, string stockTexture, (int Width, int Height) gameSize, ImageSource? currentImage, string currentLabel)
     {
         Column = column;
         StockTexture = stockTexture;
@@ -26,7 +26,7 @@ public sealed class SlotView : INotifyPropertyChanged
     public string StockTexture { get; }
     public (int Width, int Height) GameSize { get; }
     public string ColumnName => ArmorCatalog.ColumnName(Column);
-    public ImageSource CurrentImage { get; }
+    public ImageSource? CurrentImage { get; }
     public string CurrentLabel { get; }
 
     /// <summary>The texture's name in the game (cata_&lt;look&gt;_&lt;stock&gt;); empty while a new set has no valid name.</summary>

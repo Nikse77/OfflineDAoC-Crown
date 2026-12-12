@@ -102,9 +102,13 @@ public class ClientFileTests
         var archive = Mpk.Read(File.ReadAllBytes(Path.Combine(App, ArmorWorkspace.OwnerArchivePath)));
         Assert.That(archive.IsSortedAndUnique(), Is.True);
         int compared = 0;
-        foreach (ArmorTexture texture in Workspace.OwnerSets().SelectMany(s => s.Textures))
+        var missing = new List<(ArmorSet Set, string Texture)>();
+        foreach (ArmorSet set in Workspace.OwnerSets())
+        foreach (ArmorTexture texture in set.Textures)
         {
-            byte[] stored = archive.Find($"{texture.Texture}.dds")!.Data;
+            // Owner 2026-12-12: a texture an old read lost is reported, not a failure, so the studio that puts it back can install.
+            if (archive.Find($"{texture.Texture}.dds") is not { } entry) { missing.Add((set, texture.Texture)); continue; }
+            byte[] stored = entry.Data;
             string png = Path.Combine(Client, "tools", "skins", $"{texture.Texture}.png");
             RgbImage painting = File.Exists(png) ? Png.Load(png) : new RgbImage(Dds.Width(stored), Dds.Height(stored));
             if (painting.Width != Dds.Width(stored) || painting.Height != Dds.Height(stored))
@@ -117,6 +121,9 @@ public class ClientFileTests
             Assert.That(built[..top], Is.EqualTo(stored[..top]), $"{texture.Texture} top level");
             compared++;
         }
+        Assert.That(missing.Where(m => m.Set.Pieces[0].ObjectId <= 4892).Select(m => m.Texture), Is.Empty, "the December sets keep every texture");
+        if (missing.Count > 0)
+            Assert.Warn($"Missing from mskin097.mpk (load their pictures in Armor Set Studio): {string.Join(", ", missing.Select(m => $"{m.Set.Name}: {m.Texture}"))}");
         Assert.That(compared, Is.GreaterThanOrEqualTo(50), "the paintings at the game's size (in December 56; 10 were painted larger)");
     }
 
@@ -281,5 +288,79 @@ public class ClientFileTests
         ArmorSet set = SetOf(4872);
         var after = new GameData(Mpk.Read(Workspace.BuildRename(set, set.Name.ToUpperInvariant()).Files[0].Bytes));
         Assert.That(ArmorCatalog.OwnerSets(after).Single(s => s.Pieces[0].ObjectId == 4872).Name, Is.EqualTo(set.Name.ToUpperInvariant()));
+    }
+
+    // ----- old reads and missing textures (owner 2026-12-12: a Royal Leather edit from a window opened at 15:41 lost Crown Cloth Std's textures)
+
+    /// <summary>A copy of gamedata.mpk and mskin097.mpk (and the stock archives of <paramref name="stockOf"/>) in a temporary app folder.</summary>
+    private static string CopyOfApp(params string[] stockOf)
+    {
+        string app = Path.Combine(Path.GetTempPath(), "armorset-app-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(app, "figures", "Mskins"));
+        File.Copy(Path.Combine(App, ArmorWorkspace.GameDataPath), Path.Combine(app, ArmorWorkspace.GameDataPath));
+        File.Copy(Path.Combine(App, ArmorWorkspace.OwnerArchivePath), Path.Combine(app, ArmorWorkspace.OwnerArchivePath));
+        foreach (string[] row in Workspace.Data.MSkins.Rows.Values)
+            if (row.Length > 4 && stockOf.Contains(ArmorCatalog.TextureName(row[2])) && int.TryParse(row[4], out int number) &&
+                number != ArmorCatalog.OwnerArchive)
+            {
+                string file = Path.Combine(ArmorWorkspace.MSkinsFolder, $"mskin{number:000}.mpk");
+                string target = Path.Combine(app, file);
+                if (!File.Exists(target) && File.Exists(Path.Combine(App, file))) File.Copy(Path.Combine(App, file), target);
+            }
+        return app;
+    }
+
+    [Test]
+    public void AWorkspaceSeesTheFilesChangedOnDiskSinceItReadThem()
+    {
+        string app = CopyOfApp();
+        try
+        {
+            var workspace = new ArmorWorkspace(app);
+            Assert.That(workspace.ChangedOnDisk(), Is.Empty);
+            File.AppendAllText(Path.Combine(app, ArmorWorkspace.OwnerArchivePath), "x");
+            Assert.That(workspace.ChangedOnDisk(), Is.Empty, "mskin097.mpk is not read yet: a change builds from what is on disk then");
+            workspace = new ArmorWorkspace(app);
+            workspace.TryOwnerTexture(SetOf(4867).Textures[0].Texture);
+            Assert.That(workspace.ChangedOnDisk(), Is.Empty);
+            File.AppendAllText(Path.Combine(app, ArmorWorkspace.OwnerArchivePath), "y");
+            Assert.That(workspace.ChangedOnDisk(), Is.EqualTo(new[] { ArmorWorkspace.OwnerArchivePath }));
+            File.AppendAllText(Path.Combine(app, ArmorWorkspace.GameDataPath), "z");
+            Assert.That(workspace.ChangedOnDisk(), Is.EqualTo(new[] { ArmorWorkspace.OwnerArchivePath, ArmorWorkspace.GameDataPath }.OrderBy(p => p, StringComparer.Ordinal)));
+        }
+        finally { Directory.Delete(app, true); }
+    }
+
+    [Test]
+    public void ATextureMissingFromTheOwnersArchiveIsReportedAndAnEditPutsItBack()
+    {
+        ArmorTexture arms = SetOf(4867).Textures.Single(t => t.Column == 68);
+        string app = CopyOfApp(arms.StockTexture);
+        try
+        {
+            string archivePath = Path.Combine(app, ArmorWorkspace.OwnerArchivePath);
+            Mpk archive = Mpk.Read(File.ReadAllBytes(archivePath));
+            Assume.That(archive.Find($"{arms.Texture}.dds"), Is.Not.Null, "the test removes a texture that is installed");
+            int before = archive.Entries.Count;
+            archive.Entries.RemoveAll(e => string.Equals(e.Name, $"{arms.Texture}.dds", StringComparison.OrdinalIgnoreCase));
+            File.WriteAllBytes(archivePath, archive.Write());
+
+            var workspace = new ArmorWorkspace(app);
+            ArmorSet set = workspace.OwnerSets().Single(s => s.Pieces[0].ObjectId == 4867);
+            Assert.That(workspace.TryOwnerTexture(arms.Texture), Is.Null);
+            Assert.Throws<FileNotFoundException>(() => workspace.OwnerTexture(arms.Texture));
+            var (width, height) = workspace.GameSize(arms);
+            var painting = new RgbImage(width, height);
+            Array.Fill(painting.Pixels, (byte)70);
+            ArmorChange change = workspace.BuildEdit(set, new Dictionary<string, RgbImage> { [arms.Texture] = painting });
+            Mpk after = Mpk.Read(change.Files.Single().Bytes);
+            Assert.Multiple(() =>
+            {
+                Assert.That(after.Entries, Has.Count.EqualTo(before));
+                Assert.That(after.Find($"{arms.Texture}.dds")!.Data, Is.EqualTo(Dds.EncodeDxt1(painting)));
+                Assert.That(after.IsSortedAndUnique(), Is.True);
+            });
+        }
+        finally { Directory.Delete(app, true); }
     }
 }
