@@ -101,10 +101,12 @@ The herald spots are the owner's coordinates (taken in game with `/gloc`).
 | `RAID_GROUP_*`, `RAID_MUSTER_*`, `RAID_LEG*`, `RAID_ENDED` | the raid core's markers, as for relic raids ([RELIC-RAID.md](RELIC-RAID.md), section 6) |
 | `AUTONOMOUS_TOWN_TELEPORT` | a group leader took a town teleporter on the way to the muster |
 | `ARMY_MUSTER_MARKER_PLACED` ... `gate=fixed point` | a dragon muster or front placeholder was created at the owner's point |
+| `RAID_LEG_POINT_UNREACHABLE` | the march leader cannot reach the floor on a leg's point (the front before the lair); it tries the keep rings instead |
 
 ## 7. Known limits
 
-- Nothing of this has been built or played yet.
+- The march to the front goes to the exact point of the front placeholder (owner 2026-12-12); legs at a keep keep the keep
+  approach, which stops on a ring 1,800 units out.
 - Whether dead raiders are released and rejoin as in a siege is to be checked in the first run.
 - Epic dungeons, Darkness Falls and Summoner's Hall still run on the old PvE expeditions (`AutonomousRealmRaid`); the old dragon
   expeditions were removed.

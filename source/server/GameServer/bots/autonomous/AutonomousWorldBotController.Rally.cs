@@ -506,6 +506,12 @@ public sealed partial class AutonomousWorldBotController
         return true;
     }
 
+    /// <summary>The id of the current raid leg that is walked to its exact point, or null (owner 2026-12-12).</summary>
+    private string _raidLegExactPoint;
+
+    /// <summary>The leg whose unreachable point was already logged by this bot (one line per leg).</summary>
+    private string _raidLegPointLogged;
+
     private bool HandleRaidLeg(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
@@ -529,6 +535,8 @@ public sealed partial class AutonomousWorldBotController
             _rvrDestination = new CampDestination(legId, leg.Name, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, 1, false, true);
             _rvrSharedEvent = true;
         }
+        // Owner 2026-12-12: a leg that does not end at a keep is walked to its placeholder's own point (TryResolveKeepTravelApproach).
+        _raidLegExactPoint = AutonomousRvrEventLayer.GoesToExactPoint(leg) ? legId : null;
         // Owner 2026-12-11 (dragon raid, C3): on an engage leg the army attacks the boss; away from it, it travels as on any leg.
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Engage && TryEngageRaidBoss(bot, leg)) return true;
         var point = new MarchPoint(leg.Name, leg.Region, leg.X, leg.Y, leg.Z, null,

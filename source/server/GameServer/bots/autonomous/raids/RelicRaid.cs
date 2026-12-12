@@ -551,12 +551,14 @@ namespace DOL.GS
             switch (state.Phase)
             {
                 case Phase.Regroup:
+                    // Owner 2026-12-12: legs at a keep (relic keep, portal outpost, border keep) keep the keep approach (atKeep).
                     AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, $"outside {state.Keep.Name}",
-                        state.Keep.Region, (int)state.Regroup.X, (int)state.Regroup.Y, (int)state.Regroup.Z, now);
+                        state.Keep.Region, (int)state.Regroup.X, (int)state.Regroup.Y, (int)state.Regroup.Z, now, atKeep: true);
                     break;
                 case Phase.MarchToPortal:
                     AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March, state.Portal.Name,
-                        state.Portal.RegionId, (int)state.Portal.Position.X, (int)state.Portal.Position.Y, (int)state.Portal.Position.Z, now);
+                        state.Portal.RegionId, (int)state.Portal.Position.X, (int)state.Portal.Position.Y, (int)state.Portal.Position.Z, now,
+                        atKeep: true);
                     break;
                 case Phase.MusterHome:
                     // Owner 2026-12-08: the home muster is round the border keep's placeholder (its frontier side).
@@ -564,7 +566,7 @@ namespace DOL.GS
                     {
                         Vector3 musterPoint = ArmyMusterPoints.Position(border);
                         AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.Muster, border.Name,
-                            border.Region, (int)musterPoint.X, (int)musterPoint.Y, (int)musterPoint.Z, now);
+                            border.Region, (int)musterPoint.X, (int)musterPoint.Y, (int)musterPoint.Z, now, atKeep: true);
                     }
                     break;
                 case Phase.MarchHome:

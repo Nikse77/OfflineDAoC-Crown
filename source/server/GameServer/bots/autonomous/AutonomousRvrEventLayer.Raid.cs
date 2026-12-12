@@ -104,14 +104,25 @@ public static partial class AutonomousRvrEventLayer
         Engage,
     }
 
-    /// <summary>Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.</summary>
+    /// <summary>
+    /// Owner 2026-12-07 (C4d): a raid leg, a destination at any point with its kind; the sequence tells legs apart.
+    /// Owner 2026-12-12: <paramref name="AtKeep"/> marks a leg that ends at a keep (relic keep, portal outpost, border keep, home
+    /// shrine): its travel is the keep approach as before. Any other leg goes to the placeholder's own point (GoesToExactPoint).
+    /// </summary>
     public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z, GameLiving Follow = null,
-        bool CarrierToPoint = false);
+        bool CarrierToPoint = false, bool AtKeep = false);
+
+    /// <summary>
+    /// Owner 2026-12-12: a leg that does not end at a keep is walked to its placeholder's point. The keep approach stopped on its
+    /// 1,800-unit ring, outside the 1,500 units that reach a leg: the first dragon raid stood 1,800 units from "before Golestandt's
+    /// lair" for good. An engage leg is not changed (it attacks the boss within RaidEngageRadius). Pure.
+    /// </summary>
+    public static bool GoesToExactPoint(RaidLeg leg) => leg != null && !leg.AtKeep && leg.Kind != RaidLegKind.Engage;
 
     /// <summary>Owner 2026-12-07 (C5a): the last leg leads to the home shrine; its relic carrier walks onto the point (the pad), not only near it.</summary>
     public static bool SetRaidCarrierLeg(string raidId, string name, ushort region, int x, int y, int z, long now)
     {
-        if (!SetRaidLeg(raidId, RaidLegKind.March, name, region, x, y, z, now))
+        if (!SetRaidLeg(raidId, RaidLegKind.March, name, region, x, y, z, now, atKeep: true))
             return false;
         lock (Sync)
         {
@@ -238,23 +249,25 @@ public static partial class AutonomousRvrEventLayer
         raidId == null ? null : Events.Values.FirstOrDefault(entry => entry.RaidId == raidId);
 
     /// <summary>Gives the raid a new leg. A muster leg starts a fresh attendance; a march leg walks behind a newly elected leader.</summary>
-    public static bool SetRaidLeg(string raidId, RaidLegKind kind, string name, ushort region, int x, int y, int z, long now)
+    public static bool SetRaidLeg(string raidId, RaidLegKind kind, string name, ushort region, int x, int y, int z, long now,
+        bool atKeep = false)
     {
         lock (Sync)
         {
             ActiveEvent active = RaidEvent(raidId);
             if (active == null)
                 return false;
-            InstallRaidLeg(active, kind, name, region, x, y, z, null);
+            InstallRaidLeg(active, kind, name, region, x, y, z, null, atKeep);
             return true;
         }
     }
 
     /// <summary>Gives the raid's event a new leg (the march order's first leg, or the raid core's next one). Called under Sync.</summary>
-    private static void InstallRaidLeg(ActiveEvent active, RaidLegKind kind, string name, ushort region, int x, int y, int z, GameLiving follow)
+    private static void InstallRaidLeg(ActiveEvent active, RaidLegKind kind, string name, ushort region, int x, int y, int z, GameLiving follow,
+        bool atKeep = false)
     {
         active.RaidLegSequence++;
-        active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z, follow);
+        active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z, follow, AtKeep: atKeep);
         active.RaidLegArrivedTick = 0;
         active.Marching = true;
         active.MarchLeader = null;

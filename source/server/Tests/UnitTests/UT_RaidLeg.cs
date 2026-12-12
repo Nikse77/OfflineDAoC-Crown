@@ -29,5 +29,43 @@ namespace DOL.UnitTests
                 Assert.That(CarrierWalksOnToPad(false, distance), Is.False);
             });
         }
+
+        /// <summary>
+        /// Owner 2026-12-12: a leg that ends at a keep (relic keep, portal outpost, border keep, home shrine) keeps the keep approach;
+        /// any other leg (before a dragon's lair, a fallen relic, an escorted player) is walked to its placeholder's point. The first
+        /// dragon raid stood 1,800 units from "before Golestandt's lair", out of the 1,500 that reach a leg.
+        /// </summary>
+        [TestCase(RaidLegKind.March, false, true)]
+        [TestCase(RaidLegKind.Muster, false, true)]
+        [TestCase(RaidLegKind.March, true, false)]
+        [TestCase(RaidLegKind.Muster, true, false)]
+        [TestCase(RaidLegKind.Engage, false, false)]
+        public void OnlyALegAwayFromAKeepGoesToItsExactPoint(RaidLegKind kind, bool atKeep, bool expected) =>
+            Assert.That(GoesToExactPoint(new RaidLeg(1, kind, "leg", 1, 390975, 749650, 372, AtKeep: atKeep)), Is.EqualTo(expected));
+
+        [Test]
+        public void ALegIsNotAtAKeepUnlessItsMakerSaysSo() => Assert.Multiple(() =>
+        {
+            Assert.That(new RaidLeg(1, RaidLegKind.March, "before Golestandt's lair", 1, 390975, 749650, 372).AtKeep, Is.False);
+            Assert.That(GoesToExactPoint(null), Is.False);
+        });
+
+        /// <summary>The relic raid's keep legs say they are at a keep; the fallen relic and the escort do not.</summary>
+        [Test]
+        public void TheRelicRaidMarksItsKeepLegs()
+        {
+            string root = TestContext.CurrentContext.TestDirectory;
+            while (root != null && !System.IO.Directory.Exists(System.IO.Path.Combine(root, "GameServer")))
+                root = System.IO.Path.GetDirectoryName(root);
+            Assert.That(root, Is.Not.Null, "GameServer sources not found");
+            string relic = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "raids", "RelicRaid.cs"));
+            string layer = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "AutonomousRvrEventLayer.Raid.cs"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(relic, @"atKeep: true").Count, Is.EqualTo(3), "keep muster, portal, border muster");
+                Assert.That(relic, Does.Match(@"the fallen \{relic\.Name\}"",\s*relic\.CurrentRegionID, relic\.X, relic\.Y, relic\.Z, now\);"));
+                Assert.That(layer, Does.Contain("SetRaidLeg(raidId, RaidLegKind.March, name, region, x, y, z, now, atKeep: true)"), "home shrine");
+            });
+        }
     }
 }

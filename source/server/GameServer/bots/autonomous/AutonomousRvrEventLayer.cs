@@ -1317,7 +1317,7 @@ public static partial class AutonomousRvrEventLayer
         if (active.MarchLeg is { } leg)
         {
             active.MarchLeg = null;
-            InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow);
+            InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow, leg.AtKeep);
         }
     }
 
