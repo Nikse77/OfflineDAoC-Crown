@@ -1,18 +1,20 @@
-# One installation step for the server, the dashboard and the client-only program (owner 2026-11-23;
-# client component 2026-12-02).
+# One installation step for the server, the dashboard, the client-only program and Armor Set Studio (owner 2026-11-23;
+# client component 2026-12-02, studio component 2026-12-12).
 #
 # The owner says "installa"; the assistant decides which components changed (see -Detect) and runs:
 #   .\install.ps1 -Components server
 #   .\install.ps1 -Components dashboard
 #   .\install.ps1 -Components client
+#   .\install.ps1 -Components studio    # Armor Set Studio alone: leaves the server and the dashboard as they are
 #   .\install.ps1 -Components both      # server and dashboard
-#   .\install.ps1 -Components all       # server, dashboard and client
+#   .\install.ps1 -Components all       # server, dashboard, client and studio
 #
 # What it does, in order:
 #   1. requires a clean working tree (the change being installed is committed);
 #   2. bumps the counters of the components being installed and commits the version;
 #   3. stops the server when the server is being installed, and closes the dashboard when the dashboard is being installed (a dashboard
-#      install leaves a running server alone; a client-only install leaves both running, since the dashboard serves the client files);
+#      install leaves a running server alone; a client-only install leaves both running, since the dashboard serves the client files;
+#      a studio install leaves both running and stops when Armor Set Studio is open);
 #   4. builds the server and runs the tests that the changed files can affect (all of them with -AllTests, or when the mapping from
 #      files to tests cannot be trusted; -Detect prints the choice), runs the dashboard's own tests (source/tools/OfflineDaoc.Dashboard.Tests,
 #      before anything is closed) for a dashboard or client install, and builds the dashboard and/or the client;
@@ -25,7 +27,7 @@
 #
 # -Detect is read-only: it compares the installed builds with HEAD and prints a recommendation, then exits.
 #
-# The build number is never typed by hand: version.ps1 adds one to VERSION.SERVER / VERSION.DASHBOARD / VERSION.CLIENT
+# The build number is never typed by hand: version.ps1 adds one to VERSION.SERVER / VERSION.DASHBOARD / VERSION.CLIENT / VERSION.STUDIO
 # and Version.props turns it into 0.2.<counter>. A failed build keeps the number (owner 2026-11-23): skipped
 # numbers are accepted, simpler than reverting a commit.
 #
@@ -34,7 +36,7 @@
 
 [CmdletBinding()]
 param(
-    [ValidateSet('server', 'dashboard', 'client', 'both', 'all')]
+    [ValidateSet('server', 'dashboard', 'client', 'studio', 'both', 'all')]
     [string]$Components,
 
     [switch]$Detect,
@@ -52,7 +54,7 @@ if ($Playable) { $Play = $Playable } else { $Play = Join-Path (Split-Path $Repo 
 $ServerDir = Join-Path $Play 'runtime/server'
 $DashboardDir = Join-Path $Play 'runtime/dashboard'
 $ClientDir = Join-Path $Play 'runtime/dashboard-client'
-# Owner 2026-12-12: Armor Set Studio is installed with the dashboard (no version of its own).
+# Owner 2026-12-12: Armor Set Studio, its own component "studio" with its own version (VERSION.STUDIO).
 $ArmorStudioDir = Join-Path $Play 'runtime/armor-set-studio'
 $VersionScript = Join-Path $PSScriptRoot 'version.ps1'
 
@@ -137,6 +139,7 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
     if ($p -eq 'VERSION.SERVER') { return ($Component -eq 'server') }
     if ($p -eq 'VERSION.DASHBOARD') { return ($Component -eq 'dashboard') }
     if ($p -eq 'VERSION.CLIENT') { return ($Component -eq 'client') }
+    if ($p -eq 'VERSION.STUDIO') { return ($Component -eq 'studio') }
     # Text files for people and the tests are not part of what is installed (owner 2026-11-24): changing them is no reason to install.
     # (A test change is still run when the server is installed for another reason.)
     if ($p -like '*.md') { return $false }
@@ -149,8 +152,10 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
                $ClientSharedDesktopPaths -contains $p
     }
     if ($Component -eq 'dashboard') {
-        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
-               $p.StartsWith('source/tools/OfflineDaoc.ArmorSets/', [System.StringComparison]::Ordinal) -or
+        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal)
+    }
+    if ($Component -eq 'studio') {
+        return $p.StartsWith('source/tools/OfflineDaoc.ArmorSets/', [System.StringComparison]::Ordinal) -or
                $p.StartsWith('source/tools/OfflineDaoc.ArmorSets.Core/', [System.StringComparison]::Ordinal)
     }
     return $false
@@ -162,6 +167,9 @@ function Test-ComponentNeedsInstall([string]$Component, [string]$InstalledVersio
     }
     elseif ($Component -eq 'client') {
         $dll = Join-Path $ClientDir 'OfflineDaoc.Dashboard.Desktop.Client.dll'
+    }
+    elseif ($Component -eq 'studio') {
+        $dll = Join-Path $ArmorStudioDir 'ArmorSetStudio.dll'
     }
     else {
         $dll = Join-Path $DashboardDir 'OfflineDaoc.Dashboard.Desktop.dll'
@@ -436,7 +444,7 @@ function Copy-Dashboard {
     }
 }
 
-# Owner 2026-12-12: Armor Set Studio (source/tools/OfflineDaoc.ArmorSets): built and copied with the dashboard, started from
+# Owner 2026-12-12: Armor Set Studio (source/tools/OfflineDaoc.ArmorSets), component "studio": built and copied, started from
 # playable\ARMOR SET STUDIO.cmd or its desktop shortcut. The Bounty Reskin Master's file of the owner's sets is written once,
 # when it is missing, so the owner's sets stay offered from the first start of a server that reads it.
 function Install-ArmorSetStudio {
@@ -449,6 +457,7 @@ function Install-ArmorSetStudio {
     if ($buildCode -ne 0) { Die 12 ("Armor Set Studio build failed with exit code {0}" -f $buildCode) }
 
     $built = Join-Path $source 'bin/Release/net10.0-windows'
+    Assert-ProductVersion (Join-Path $built 'ArmorSetStudio.dll') $studioVersion 'ArmorSetStudio.dll'
     Mirror $built $ArmorStudioDir
     $exe = Join-Path $ArmorStudioDir 'ArmorSetStudio.exe'
     if ((Get-FileHash (Join-Path $built 'ArmorSetStudio.dll') -Algorithm SHA256).Hash -ne
@@ -498,12 +507,14 @@ if ($Detect) {
     $serverCounter = [int](Read-Text (Join-Path $Repo 'VERSION.SERVER'))
     $dashboardCounter = [int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD'))
     $clientCounter = [int](Read-Text (Join-Path $Repo 'VERSION.CLIENT'))
+    $studioCounter = [int](Read-Text (Join-Path $Repo 'VERSION.STUDIO'))
     $sourceServer = "$base.$serverCounter"
     $sourceDashboard = "$base.$dashboardCounter"
     $sourceClient = "$base.$clientCounter"
+    $sourceStudio = "$base.$studioCounter"
 
     $recommendation = @()
-    foreach ($component in @('server', 'dashboard', 'client')) {
+    foreach ($component in @('server', 'dashboard', 'client', 'studio')) {
         switch ($component) {
             'server' {
                 $dll = Join-Path $ServerDir 'GameServer.dll'
@@ -516,6 +527,10 @@ if ($Detect) {
             'client' {
                 $dll = Join-Path $ClientDir 'OfflineDaoc.Dashboard.Desktop.Client.dll'
                 $sourceVersion = $sourceClient
+            }
+            'studio' {
+                $dll = Join-Path $ArmorStudioDir 'ArmorSetStudio.dll'
+                $sourceVersion = $sourceStudio
             }
         }
         $installedVersion = Get-ProductVersion $dll
@@ -537,18 +552,24 @@ if ($Detect) {
         Write-TestSelection (Get-TestSelection (Get-ProductCommit (Join-Path $ServerDir 'GameServer.dll')) $AllTests.IsPresent)
     }
 
-    if ($recommendation.Count -eq 0) { Log 'recommendation: nothing to install' }
-    elseif ($recommendation.Count -eq 3) { Log 'recommendation: all' }
-    elseif ($recommendation.Count -eq 2 -and $recommendation -contains 'server' -and $recommendation -contains 'dashboard') {
-        Log 'recommendation: both'
-    }
-    elseif ($recommendation.Count -eq 1) { Log ("recommendation: {0}" -f $recommendation[0]) }
-    else { Log 'recommendation: all (a client change is installed with all, or with client plus the other component)' }
+    # Armor Set Studio is independent of the others: it is recommended on its own, after them ("both, then studio").
+    $studio = $recommendation -contains 'studio'
+    $main = @($recommendation | Where-Object { $_ -ne 'studio' })
+    $mainText = if ($main.Count -eq 0) { $null }
+    elseif ($main.Count -eq 3) { 'all' }
+    elseif ($main.Count -eq 2 -and $main -contains 'server' -and $main -contains 'dashboard') { 'both' }
+    elseif ($main.Count -eq 1) { $main[0] }
+    else { 'all (a client change is installed with all, or with client plus the other component)' }
+    if ($main.Count -eq 3 -and $studio) { Log 'recommendation: all' }
+    elseif ($mainText -and $studio) { Log ("recommendation: {0}, then studio" -f $mainText) }
+    elseif ($mainText) { Log ("recommendation: {0}" -f $mainText) }
+    elseif ($studio) { Log 'recommendation: studio' }
+    else { Log 'recommendation: nothing to install' }
     exit 0
 }
 
 if (-not $Components) {
-    Log 'usage: install.ps1 -Components server|dashboard|client|both|all [-NoStart] [-NoPush]'
+    Log 'usage: install.ps1 -Components server|dashboard|client|studio|both|all [-NoStart] [-NoPush]'
     Log '       install.ps1 -Detect'
     exit 2
 }
@@ -556,6 +577,7 @@ if (-not $Components) {
 $doServer = $Components -eq 'server' -or $Components -eq 'both' -or $Components -eq 'all'
 $doDashboard = $Components -eq 'dashboard' -or $Components -eq 'both' -or $Components -eq 'all'
 $doClient = $Components -eq 'client' -or $Components -eq 'all'
+$doStudio = $Components -eq 'studio' -or $Components -eq 'all'
 
 foreach ($folder in @($ServerDir, (Join-Path $ServerDir 'lib'), (Join-Path $ServerDir 'win-x64'),
         $DashboardDir, $ClientDir)) {
@@ -578,14 +600,16 @@ $base = Read-Text (Join-Path $Repo 'VERSION')
 $serverVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.SERVER')))"
 $dashboardVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.DASHBOARD')))"
 $clientVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.CLIENT')))"
+$studioVersion = "$base.$([int](Read-Text (Join-Path $Repo 'VERSION.STUDIO')))"
 
 $parts = @()
 if ($doServer) { $parts += "server $serverVersion" }
 if ($doDashboard) { $parts += "dashboard $dashboardVersion" }
 if ($doClient) { $parts += "client $clientVersion" }
-$message = if ($doServer -and $doDashboard -and $doClient -and
-        $serverVersion -eq $dashboardVersion -and $serverVersion -eq $clientVersion) {
-    "Version $serverVersion`: server, dashboard and client"
+if ($doStudio) { $parts += "studio $studioVersion" }
+$message = if ($doServer -and $doDashboard -and $doClient -and $doStudio -and
+        $serverVersion -eq $dashboardVersion -and $serverVersion -eq $clientVersion -and $serverVersion -eq $studioVersion) {
+    "Version $serverVersion`: server, dashboard, client and studio"
 }
 elseif ($doServer -and $doDashboard -and $serverVersion -eq $dashboardVersion -and -not $doClient) {
     "Version $serverVersion`: server and dashboard"
@@ -596,7 +620,7 @@ elseif ($parts.Count -eq 1) {
 else {
     "Versions: $($parts -join ', ')"
 }
-& git -C $Repo add -- VERSION.SERVER VERSION.DASHBOARD VERSION.CLIENT
+& git -C $Repo add -- VERSION.SERVER VERSION.DASHBOARD VERSION.CLIENT VERSION.STUDIO
 if ($LASTEXITCODE -ne 0) { Die 11 'git add failed' }
 & git -C $Repo commit -m $message
 if ($LASTEXITCODE -ne 0) { Die 11 'git commit failed' }
@@ -613,9 +637,9 @@ if ($doDashboard -or $doClient) {
     if ($dashboardTestCode -ne 0) { Die 13 ("dashboard tests failed with exit code {0}" -f $dashboardTestCode) }
 }
 
-# Owner 2026-12-12: Armor Set Studio's tests (read-only on the client files) run with the dashboard's, and an open Armor Set Studio
-# stops the install before anything is closed: it may be in the middle of installing a set.
-if ($doDashboard) {
+# Owner 2026-12-12: Armor Set Studio's tests (read-only on the client files) run before anything is closed, and an open Armor Set
+# Studio stops the install: it may be in the middle of installing a set.
+if ($doStudio) {
     if (@(Get-Process -Name 'ArmorSetStudio' -ErrorAction SilentlyContinue).Count -gt 0) {
         Die 11 'Armor Set Studio is open: close it first'
     }
@@ -677,7 +701,6 @@ if ($doDashboard) {
 
     Assert-ProductVersion (Join-Path $dashboardSource 'bin/Release/net10.0-windows/OfflineDaoc.Dashboard.Desktop.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.dll'
     Copy-Dashboard
-    Install-ArmorSetStudio
 }
 
 if ($doClient) {
@@ -692,6 +715,8 @@ if ($doClient) {
     Assert-ProductVersion (Join-Path $clientSource 'bin/Release/net10.0-windows/win-x64/OfflineDaoc.Dashboard.Desktop.Client.dll') $clientVersion 'OfflineDaoc.Dashboard.Desktop.Client.dll'
     Copy-Client
 }
+
+if ($doStudio) { Install-ArmorSetStudio }
 
 # A client-only install replaces the files the dashboard serves; it does not start, stop or reopen the
 # server or the dashboard. Server/dashboard installs keep the established start-up sequence.
@@ -729,7 +754,7 @@ if ($doServer -or $doDashboard) {
     }
 }
 else {
-    Log 'client-only install: the server and the dashboard were left as they are'
+    Log 'client/studio-only install: the server and the dashboard were left as they are'
 }
 
 $head = (& git -C $Repo rev-parse --short HEAD).Trim()
@@ -740,6 +765,7 @@ Log ("commit     {0}" -f $head)
 if ($doServer) { Log ("server     {0}" -f $serverVersion) }
 if ($doDashboard) { Log ("dashboard  {0}" -f $dashboardVersion) }
 if ($doClient) { Log ("client     {0}" -f $clientVersion) }
+if ($doStudio) { Log ("studio     {0}" -f $studioVersion) }
 if ($serverProcess.Count -eq 1) { Log ("CoreServer pid {0}" -f $serverProcess[0].Id) } else { Log 'CoreServer not running' }
 if ($dashboardProcess.Count -eq 1) { Log ("dashboard pid {0}" -f $dashboardProcess[0].Id) }
 

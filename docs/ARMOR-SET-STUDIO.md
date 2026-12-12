@@ -66,11 +66,12 @@ and removes the files that install added.
 
 ## 5. Install
 
-Armor Set Studio is part of the **dashboard** component of `tools/dev-workflow/install.ps1`: its tests run with the dashboard's,
-an open Armor Set Studio stops the install, and the install copies it to `runtime\armor-set-studio`, copies
-`ARMOR SET STUDIO.cmd` to `playable`, writes the desktop shortcut and, when `runtime\data\armor_set_looks.csv` is missing,
-writes it (`ArmorSetStudio.exe --write-reskin-file`). The server reads that file since the same change: install server and
-dashboard together (`both`) the first time, or the owner's sets leave the master until the file exists.
+Armor Set Studio is its own component of `tools/dev-workflow/install.ps1`, **`studio`**, with its own version
+`0.2.<VERSION.STUDIO>` (shown in the window title); `all` installs it too. `-Components studio` leaves the server and the
+dashboard as they are: its tests run first, an open Armor Set Studio stops the install, then it is built and copied to
+`runtime\armor-set-studio`, `ARMOR SET STUDIO.cmd` is copied to `playable`, the desktop shortcut is written when missing or wrong
+and, when `runtime\data\armor_set_looks.csv` is missing, that file is written (`ArmorSetStudio.exe --write-reskin-file`): the
+server reads it, and without it the owner's sets leave the Bounty Reskin Master.
 
 ## 6. Limits
 

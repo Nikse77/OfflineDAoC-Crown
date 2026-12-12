@@ -37,14 +37,14 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
   7. Do not ask permission for things that have a conventional default; do ask before anything hard to undo (installing over the
      running server, deleting, changing the world database).
   8. **"installa"** (2026-11-11; automated 2026-11-23) means: the assistant decides which components changed (`install.ps1 -Detect`),
-     then runs `tools/dev-workflow/install.ps1` with `-Components server`, `dashboard`, `client`, `both` (server+dashboard) or `all`
-     (server+dashboard+client). The script bumps the counters and commits the version,
-     stops the server when it is installed, closes the dashboard when it is installed (a client-only install leaves both running),
+     then runs `tools/dev-workflow/install.ps1` with `-Components server`, `dashboard`, `client`, `studio` (Armor Set Studio), `both` (server+dashboard)
+     or `all` (server+dashboard+client+studio). The script bumps the counters and commits the version,
+     stops the server when it is installed, closes the dashboard when it is installed (a client-only or studio-only install leaves both running),
      builds and tests, copies `GameServer.dll`/`.pdb` to `runtime/server`,
      `runtime/server/lib` and `runtime/server/win-x64` (no backup, hashes checked) plus `CoreBase`/`CoreDatabase`/`CoreServer` when their
      source changed (and the four text files of the repository root: quick and full command lists, third-party notices, licence),
-     installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes) and/or the client-only program
-     (robocopy /MIR), reopens the dashboard and starts the server for a server/dashboard install (unless the owner said "non avviare"),
+     installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes), the client-only program
+     and/or Armor Set Studio (robocopy /MIR), reopens the dashboard and starts the server for a server/dashboard install (unless the owner said "non avviare"),
      and pushes. Only in the `playable` folder of the PC where the server runs.
   9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
      start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
@@ -116,6 +116,7 @@ playable\
     client-opendaoc\app\                 the original game client (5 GB; never edit)
     dashboard\                           the WPF dashboard (OfflineDaoc.Dashboard.Desktop.exe), and web\ (the web dashboard)
     dashboard-client\                    the client-only program (self-contained .NET); the dashboard serves it as a zip (DOWNLOAD CLIENT)
+    armor-set-studio\                    Armor Set Studio (ArmorSetStudio.exe), the owner's own armor sets
     server-address.txt                   the address ENTER REALM connects to (default 127.0.0.1); account.txt is the login
   tools\dotnet\                          the bundled .NET runtime for the other tools
 ```
@@ -180,7 +181,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Companion bots, class combat AI, bot casting | `source/server/GameServer/bots/` (`BotBrain.cs`, `GameBot.cs`, ...) |
 | Keeps, doors, claims | `source/server/GameServer/keeps/` and `.../gameobjects/GameKeep*.cs` |
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
-| Armor Set Studio tests | `source/tools/OfflineDaoc.ArmorSets.Tests/` (NUnit; MPK, DXT1, the owner's sets read-only on the install's client files, install and restore on a temporary folder). Run with the dashboard install, or `dotnet test -c Release` in that folder. See [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md) |
+| Armor Set Studio tests | `source/tools/OfflineDaoc.ArmorSets.Tests/` (NUnit; MPK, DXT1, the owner's sets read-only on the install's client files, install and restore on a temporary folder). Run with the studio install, or `dotnet test -c Release` in that folder. See [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md) |
 | Dashboard tests | `source/tools/OfflineDaoc.Dashboard.Tests/` (NUnit; the web service's pure parts, the client package and self-update, bot class choice, maps). Run: `dotnet test -c Release` in that folder |
 | The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
 | The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |
@@ -276,6 +277,7 @@ The version is the base in `VERSION` plus the component's build counter:
 - **server**: `VERSION.SERVER` → `0.2.<server counter>`
 - **dashboard**: `VERSION.DASHBOARD` → `0.2.<dashboard counter>`; the desktop and web dashboard share it.
 - **client**: `VERSION.CLIENT` → `0.2.<client counter>`; the client-only program has its own counter (owner 2026-12-02). The dashboard serves it, but its version is independent and comes from the client's own DLL.
+- **studio**: `VERSION.STUDIO` → `0.2.<studio counter>`; Armor Set Studio has its own counter and component (owner 2026-12-12), see [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md).
 
 Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation. The normal path is `install.ps1` (section 6), which runs the bump itself: do not bump by hand before it, or the number counts twice. Use `version.ps1 bump` alone only when preparing a build without installing it:
 
@@ -336,7 +338,8 @@ Choose with this table:
 | anything under `source/tools/OfflineDaoc.Dashboard.Client/` | client |
 | one of the files of `OfflineDaoc.Dashboard.Desktop/` that the client compiles or embeds (the list is `$ClientSharedDesktopPaths` in `install.ps1`) | dashboard and client |
 | `Version.props`, `VERSION` | all |
-| `VERSION.SERVER` / `VERSION.DASHBOARD` / `VERSION.CLIENT` | server / dashboard / client |
+| anything under `source/tools/OfflineDaoc.ArmorSets/` or `OfflineDaoc.ArmorSets.Core/` | studio |
+| `VERSION.SERVER` / `VERSION.DASHBOARD` / `VERSION.CLIENT` / `VERSION.STUDIO` | server / dashboard / client / studio |
 | only `docs/`, `CHANGELOG.md`, `tools/dev-workflow/` | nothing: tell the owner, do not install |
 | anything else not copied into `playable\` (for example `source/tools/OfflineDaoc.ProgressImport/`) | nothing |
 | installed commit unknown or not in the history | install that component (conservative) |
@@ -369,7 +372,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 ### 6.4 What the script does, in this exact order
 
 1. Refuses a dirty working tree (exit 10).
-2. Bumps `VERSION.SERVER`, `VERSION.DASHBOARD` and/or `VERSION.CLIENT` with `version.ps1`, and commits the version change.
+2. Bumps `VERSION.SERVER`, `VERSION.DASHBOARD`, `VERSION.CLIENT` and/or `VERSION.STUDIO` with `version.ps1`, and commits the version change.
 3. Server install (`server`, `both` or `all`): stops the server with `stop_server.ps1` if it is running. Dashboard install (`dashboard`,
    `both` or `all`): closes the dashboard. Since 2026-11-24 the server is detached from the dashboard (it is stopped through its own
    control pipe), so a **dashboard-only install leaves a running server alone**: the dashboard closes without asking anything, is replaced
@@ -715,7 +718,7 @@ cd "$REPO" && git status --short && git log --oneline -5
 cd source/server && dotnet build Tests/Tests.csproj -c Release --nologo -v q 2>&1 | grep -E "error|Errori" ; dotnet test Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3
 # install (on "installa"; -Detect is read-only and says what changed)
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Detect
-# then one of: -Components server, dashboard, client, both (server+dashboard), all (server+dashboard+client)
+# then one of: -Components server, dashboard, client, studio, both (server+dashboard), all (server+dashboard+client+studio)
 powershell -NoProfile -ExecutionPolicy Bypass -File "$REPO/tools/dev-workflow/install.ps1" -Components server
 # commit (push only on "push" or inside "installa")
 git add <files> && git commit -F - <<'E' ... E

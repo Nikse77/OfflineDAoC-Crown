@@ -50,6 +50,7 @@ project. The game plays with the original DAoC client.
 | `source/server/GameServer/bots/autonomous` | Autonomous gamebots: goals, camps, groups, travel, watchdog |
 | `source/tools/OfflineDaoc.Dashboard.Desktop` | The dashboard (server control, bots, RvR views, ENTER REALM). It replaced the old launcher on 2026-11-11 (the in-game version label is `MainWindow.VersionLabel`) |
 | `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program: the small window of a computer that only plays, with its own .NET; the dashboard serves it as a zip |
+| `source/tools/OfflineDaoc.ArmorSets` | Armor Set Studio: the owner's own Catacombs armor sets (own component `studio`); see [docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md) |
 | `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool (`progress-policy.json` lists the saved-progress tables) |
 | `source/tools/release-world-defaults.json` | The default keep owners, levels and doors a clean world starts with |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |
@@ -106,7 +107,7 @@ In a playable folder:
   - Selecting an option in a question, saying "prova", "fai", "sistemalo" or approving a plan is **not** permission. Only an explicit
     "installa" (or a direct "ferma il server" / "avvia il server") authorizes those actions.
   - The only supported install path is `tools/dev-workflow/install.ps1`: on "installa" run `install.ps1 -Detect` (read-only), decide
-    the components from what changed, then run it with `-Components server`, `-Components dashboard` or `-Components both`. It bumps
+    the components from what changed, then run it with `-Components server`, `dashboard`, `client`, `studio`, `both` or `all`. It bumps
     the counters itself; never run `version.ps1 bump` before it. The exact procedure, decision table and failure codes are in
     [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), section 6.
   - Compile and run the tests only inside the `installa` flow, with the server stopped. Exception (owner 2026-11-24): the dashboard, the client-only program and the
@@ -134,8 +135,8 @@ In a playable folder:
 ## Useful facts
 
 - **Versions (owner 2026-11-23; client counter 2026-12-02):** the product version is the base in `VERSION` plus the component's counter
-  in `VERSION.SERVER`, `VERSION.DASHBOARD` or `VERSION.CLIENT` (`0.2.<n>`); each installation bumps its component. The client-only program
-  is independent of the dashboard and has its own counter. The assembly version stays `1.0.0.0` because `CoreServer.deps.json` binds it.
+  in `VERSION.SERVER`, `VERSION.DASHBOARD`, `VERSION.CLIENT` or `VERSION.STUDIO` (`0.2.<n>`); each installation bumps its component. The client-only program
+  is independent of the dashboard and has its own counter; so has Armor Set Studio (component `studio`, 2026-12-12). The assembly version stays `1.0.0.0` because `CoreServer.deps.json` binds it.
   Closing a version with `version.ps1 increase` or `set -Next X.Y` tags `v<base>` at the last commit of the closed version and resets all
   three counters. The desktop dashboard shows the dashboard, server and client-only builds; the web dashboard shows them too (the server
   writes `server-build.json` at start-up); the client shows its own build and those it reaches. Full procedure:

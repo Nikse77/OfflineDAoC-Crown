@@ -1,10 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <BuildComponent>studio</BuildComponent>
+  </PropertyGroup>
+  <Import Project="..\..\..\Version.props" />
 
   <!--
     Owner 2026-12-12: Armor Set Studio, a separate program next to the dashboard. It adds a new Catacombs armor set of the owner or
     edits one of the owner's sets (never a stock set, never a crown): templates to download, the owner's PNGs, then the install
     into client-opendaoc (gamedata.mpk, mskin097.mpk, tools\skins, sync list, checksums) and runtime\data\armor_set_looks.csv
-    for the Bounty Reskin Master, after a backup.
+    for the Bounty Reskin Master, after a backup. Its own version 0.2.<VERSION.STUDIO> and install component "studio".
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

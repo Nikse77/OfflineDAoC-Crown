@@ -21,7 +21,11 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
-        InitializeComponent();
+        InitializeComponent();
+        // Owner 2026-12-12: the product version (0.2.<VERSION.STUDIO>) in the title, without the commit.
+        string? version = typeof(MainWindow).Assembly.GetCustomAttributes(typeof(System.Reflection.AssemblyInformationalVersionAttribute), false)
+            .OfType<System.Reflection.AssemblyInformationalVersionAttribute>().FirstOrDefault()?.InformationalVersion.Split('+')[0];
+        if (!string.IsNullOrEmpty(version)) Title = $"Armor Set Studio {version}";
         MaterialBox.ItemsSource = ArmorCatalog.Materials.Select(m => m.Name).ToArray();
         Loaded += (_, _) => Start();
     }
