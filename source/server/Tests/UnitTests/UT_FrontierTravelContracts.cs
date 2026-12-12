@@ -13,6 +13,21 @@ namespace DOL.GS.Tests;
 public class UT_FrontierTravelContracts
 {
     [SetUp] public void ResetEvents() => RvrEventTestState.Clear();
+
+    /// <summary>
+    /// Owner 2026-12-12: Elaealwen (dragon raid on Golestandt, region 1) stood at Castle Sauvage's porter while her seven released
+    /// members waited for her at Emain Alb (region 200). Before the march the living leader may cross to a comrade's region.
+    /// </summary>
+    [Test]
+    public void BeforeTheMarchALeaderMayCrossToFetchAComrade() => Assert.Multiple(() =>
+    {
+        Assert.That(AutonomousFrontierTransport.FetchPassage(200, false, true, new ushort[] { 200 }), Is.True);
+        Assert.That(AutonomousFrontierTransport.FetchPassage(200, true, true, new ushort[] { 200 }), Is.False, "once marched nobody leaves the army");
+        Assert.That(AutonomousFrontierTransport.FetchPassage(200, false, false, new ushort[] { 200 }), Is.False, "only the living leader");
+        Assert.That(AutonomousFrontierTransport.FetchPassage(100, false, true, new ushort[] { 200 }), Is.False, "only to the comrade's region");
+        Assert.That(AutonomousFrontierTransport.FetchPassage(200, false, true, Array.Empty<ushort>()), Is.False, "nobody waiting");
+        Assert.That(AutonomousFrontierTransport.FetchPassage(null, false, true, new ushort[] { 200 }), Is.False);
+    });
     [TearDown] public void ClearEvents() => RvrEventTestState.Clear();
     [Test]
     public void DefenderQueueIsPrioritizedDeduplicatedAndDoesNotStarveOrdinaryTravel()

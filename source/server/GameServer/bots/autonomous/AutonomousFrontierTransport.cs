@@ -168,8 +168,24 @@ public static class AutonomousFrontierTransport
     public static bool PassageMatchesSiege(GameBot bot, Passage passage)
     {
         var plan=ActiveSiegePlan(bot);
-        return plan==null || plan.RegionId==passage?.Region || RaidLegPassage(bot, passage);
+        return plan==null || plan.RegionId==passage?.Region || RaidLegPassage(bot, passage) ||
+               FetchPassage(passage?.Region, plan.TargetId == null || AutonomousRvrEventLayer.ArmyHasMarched(plan.TargetId),
+                   bot.Group?.LivingLeader == bot && bot.IsAlive, ComradeWaitingRegions(bot));
     }
+
+    /// <summary>
+    /// Owner 2026-12-12: before the army marches, the living leader of an event group may cross to the region where a comrade of
+    /// its own group waits at the frontier keep, to fetch it (AutonomousWorldBotController.HandleSiegeRally). The passage was
+    /// refused as not the siege's region: Elaealwen (dragon raid, group albion-6c2c3e-249) stood at Castle Sauvage's porter while
+    /// her seven released members waited for her at Emain Alb, until the muster left the group behind. Pure.
+    /// </summary>
+    public static bool FetchPassage(ushort? passageRegion, bool armyMarched, bool livingLeader, System.Collections.Generic.IEnumerable<ushort> comradeWaitingRegions) =>
+        passageRegion is { } region && !armyMarched && livingLeader && comradeWaitingRegions.Contains(region);
+
+    private static System.Collections.Generic.IEnumerable<ushort> ComradeWaitingRegions(GameBot bot) =>
+        bot.Group?.GetMembersInTheGroup().OfType<GameBot>()
+            .Where(member => member != bot && member.IsAlive && member.WaitingAtFrontierKeep)
+            .Select(member => member.CurrentRegionID) ?? [];
     public static bool HasCommittedSiegePassage(GameBot bot, Passage passage) =>
         ActiveSiegePlan(bot) is { } plan && plan.RegionId==passage?.Region || RaidLegPassage(bot, passage);
 
