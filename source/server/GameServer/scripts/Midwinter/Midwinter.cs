@@ -34,6 +34,7 @@ using DOL.Database;
 using DOL.Events;
 using DOL.GS.Commands;
 using DOL.GS.PacketHandler;
+using DOL.GS.ServerProperties;
 
 namespace DOL.GS.Scripts.Midwinter
 {
@@ -42,6 +43,11 @@ namespace DOL.GS.Scripts.Midwinter
 	/// </summary>
 	public static class MidwinterConfig
 	{
+		// Owner 2026-12-12: one switch disables the whole event, as if the date were outside the season.
+		[ServerProperty("world", "disable_winter_event",
+			"Disable the whole Midwinter event (trees, Jack Frost, gifts and Yule helmets) as if the date were outside 8 December - 6 January. Default false.", false)]
+		public static bool DisableWinterEvent;
+
 		// Season, inclusive, in server-local time. The season may cross the new year.
 		public const int StartMonth = 12;
 		public const int StartDay = 8;
@@ -127,6 +133,12 @@ namespace DOL.GS.Scripts.Midwinter
 		/// </summary>
 		public static bool TryGetSeason(DateTime date, out DateTime start, out DateTime end)
 		{
+			if (MidwinterConfig.DisableWinterEvent)
+			{
+				start = end = default;
+				return false;
+			}
+
 			date = date.Date;
 			DateTime startThisYear = new(date.Year, MidwinterConfig.StartMonth, MidwinterConfig.StartDay);
 			bool crossesYear = MidwinterConfig.EndMonth < MidwinterConfig.StartMonth;

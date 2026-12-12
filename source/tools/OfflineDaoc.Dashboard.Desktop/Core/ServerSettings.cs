@@ -215,20 +215,20 @@ internal sealed class ServerSettings
         command.ExecuteNonQuery();
     }
 
-    /// <summary>Server property appearance/yule_helmets (off by default): every bot, companion and NPC shows its realm's Yule hat instead of the worn helmet. Read at startup.</summary>
-    public void PersistYuleHelmets(bool enabled)
+    /// <summary>Server property world/disable_winter_event (off by default): the whole Midwinter event behaves as out of season. Read at startup.</summary>
+    public void PersistDisableWinterEvent(bool disabled)
     {
         using var connection = Open();
         using var command = connection.CreateCommand();
         command.CommandText = """
             INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
-            VALUES ('appearance', 'yule_helmets', @description, 'False', @value, @updated, @id)
+            VALUES ('world', 'disable_winter_event', @description, 'False', @value, @updated, @id)
             ON CONFLICT(`Key`) DO UPDATE SET
                 Value=excluded.Value,
                 LastTimeRowUpdated=excluded.LastTimeRowUpdated
             """;
-        command.Parameters.AddWithValue("@description", "Force the realm Yule hat on every bot, companion and NPC that wears a helmet. Set in the dashboard Options tab.");
-        command.Parameters.AddWithValue("@value", enabled ? "True" : "False");
+        command.Parameters.AddWithValue("@description", "Disable the whole Midwinter event (trees, Jack Frost, gifts and Yule helmets) as if the date were outside 8 December - 6 January. Default false.");
+        command.Parameters.AddWithValue("@value", disabled ? "True" : "False");
         command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
         command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
         command.ExecuteNonQuery();

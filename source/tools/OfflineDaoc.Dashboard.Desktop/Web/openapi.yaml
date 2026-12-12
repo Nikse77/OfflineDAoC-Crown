@@ -914,7 +914,7 @@ components:
         fairplayMode: { type: boolean }
         sendAlliedBots: { type: boolean }
         sendEnemyBots: { type: boolean }
-        yuleHelmets: { type: boolean }
+        disableWinterEvent: { type: boolean, nullable: true, description: "Optional when saving; omitted leaves the saved value unchanged. Disables the whole Midwinter event as if the date were outside 8 December - 6 January." }
         clientVisibilityDistance: { type: integer, minimum: 6000, maximum: 12000, description: "Optional when saving; omitted leaves the saved value unchanged." }
         manaRegenModifier: { type: number }
         enduranceRegenModifier: { type: number }

@@ -91,7 +91,7 @@ internal static class WebMapper
         snapshot.RvrAnnouncements, snapshot.PveAnnouncements, snapshot.LoginMinimumLevel, snapshot.LoginMaximumLevel,
         snapshot.StartupRampMinutes, snapshot.PopulationEnabled, snapshot.AutoFace, snapshot.ManaRegenModifier,
         snapshot.EnduranceRegenModifier, snapshot.FairplayMode, snapshot.SendAlliedBots, snapshot.SendEnemyBots,
-        snapshot.ClientVisibilityDistance, snapshot.YuleHelmets, snapshot.BotRr3RpRate, snapshot.RelicRaidAttackers,
+        snapshot.ClientVisibilityDistance, snapshot.DisableWinterEvent, snapshot.BotRr3RpRate, snapshot.RelicRaidAttackers,
         snapshot.RelicRaidDefenders, snapshot.RelicRaidThirdRealm, snapshot.RelicRaidMusterMissingGroups,
         snapshot.DragonRaidAttackers, snapshot.RaidMarchLeaderSpeedSongReduction);
 

@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using DOL.Database;
 using DOL.GS.PacketHandler;
-using DOL.GS.ServerProperties;
+using DOL.GS.Scripts.Midwinter;
 
 namespace DOL.GS
 {
@@ -12,9 +12,11 @@ namespace DOL.GS
     /// </summary>
     public static class AutonomousBotAppearance
     {
-        [ServerProperty("appearance", "yule_helmets",
-            "Force the realm Yule hat on every bot, companion and NPC that wears a helmet. Set in the dashboard Options tab.", false)]
-        public static bool YuleHelmets;
+        /// <summary>
+        /// Owner 2026-12-12: the Yule hats follow the Midwinter season (8 December - 6 January); the whole event can be
+        /// disabled with the server property disable_winter_event. No separate helmet switch is kept.
+        /// </summary>
+        public static bool YuleHelmets => MidwinterCalendar.InSeason;
 
         public const int YuleHatAlbion = 4813;
         public const int YuleHatHibernia = 4815;

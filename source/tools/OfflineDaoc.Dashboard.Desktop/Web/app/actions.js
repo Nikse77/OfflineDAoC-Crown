@@ -284,7 +284,7 @@ wrapTab('options', async content => {
   const pxp = select(rates, String(o.playerXpRate), () => {}), bxp = select(rates, String(o.botXpRate), () => {});
   const check = value => { const box = el('input', { type: 'checkbox', checked: value }); return box; };
   const gm = check(o.makeMeGm), rvr = check(o.rvrAnnouncements), pve = check(o.pveAnnouncements), face = check(o.autoFace),
-    fairplay = check(o.fairplayMode), yule = check(o.yuleHelmets), allied = check(o.sendAlliedBots), enemy = check(o.sendEnemyBots);
+    fairplay = check(o.fairplayMode), winter = check(o.disableWinterEvent ?? false), allied = check(o.sendAlliedBots), enemy = check(o.sendEnemyBots);
   const number = (value, min, max, step) => el('input', { type: 'number', value, min, max, step: step || 1, class: 'num' });
   const lmin = number(o.loginMinimumLevel, 1, 50), lmax = number(o.loginMaximumLevel, 0, 50), ramp = number(o.startupRampMinutes, 0, 60);
   const mana = number(o.manaRegenModifier, 0.1, 50, 0.1), endu = number(o.enduranceRegenModifier, 0.1, 50, 0.1);
@@ -302,7 +302,7 @@ wrapTab('options', async content => {
       pveAnnouncements: pve.checked, loginMinimumLevel: Number(lmin.value), loginMaximumLevel: Number(lmax.value),
       startupRampMinutes: Number(ramp.value), populationEnabled: o.populationEnabled, autoFace: face.checked,
       manaRegenModifier: Number(mana.value), enduranceRegenModifier: Number(endu.value), fairplayMode: fairplay.checked,
-      yuleHelmets: yule.checked, sendAlliedBots: allied.checked, sendEnemyBots: enemy.checked,
+      disableWinterEvent: winter.checked, sendAlliedBots: allied.checked, sendEnemyBots: enemy.checked,
       botRr3RpRate: Number(botRp.value), clientVisibilityDistance: Number(visibility.value),
       relicRaidAttackers: Number(raidAttackers.value), relicRaidDefenders: Number(raidDefenders.value),
       relicRaidThirdRealm: Number(raidThird.value), relicRaidMusterMissingGroups: Number(raidMissing.value),
@@ -310,7 +310,7 @@ wrapTab('options', async content => {
       raidMarchLeaderSpeedSongReduction: Number(raidSongReduction.value),
     });
   } }, 'SAVE OPTIONS');
-  lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, yule, allied, enemy, lmin, lmax, ramp, mana, endu,
+  lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, winter, allied, enemy, lmin, lmax, ramp, mana, endu,
     botRp, visibility, raidAttackers, raidDefenders, raidThird, raidMissing, dragonAttackers, raidSongReduction);
   save.disabled = locked;
 
@@ -378,7 +378,7 @@ wrapTab('options', async content => {
       field('Bot login level, lowest', lmin), field('Bot login level, highest (0 = no limit)', lmax),
       field('Bot startup ramp (min)', ramp), field('Autonomous bots', el('span', null, o.populationEnabled ? 'Enabled (changed on the server, not here)' : 'Disabled (changed on the server, not here)')),
       field('Auto face (spells and arrows)', face), field('Fairplay Mode', fairplay),
-      field('Yule helmets (bots, NPCs, companions)', yule),
+      field('Disable winter event', winter),
       field('Allied bots on the map', allied), field('Enemy bots on the map', enemy),
       field('Client visibility distance', visibility),
       field('Mana regen ×', mana), field('Endurance regen ×', endu)),

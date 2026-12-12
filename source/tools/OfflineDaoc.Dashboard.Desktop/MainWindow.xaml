@@ -847,9 +847,9 @@
                        VerticalAlignment="Center" TextAlignment="Center" Text="6000" />
               <TextBlock Grid.Row="21" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
 
-              <CheckBox Grid.Row="22" Grid.Column="0" Grid.ColumnSpan="2" x:Name="YuleHelmets" Content="Yule helmets for bots, NPCs and companions"
+              <CheckBox Grid.Row="22" Grid.Column="0" Grid.ColumnSpan="2" x:Name="DisableWinterEvent" Content="Disable winter event"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="False" />
-              <TextBlock Grid.Row="22" Grid.Column="2" Text="Every bot, NPC and companion shows its realm's Yule hat instead of the worn helmet. With this off, companion cloth casters wear their realm's wizard hat and companion healers keep the cloak hood up." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="22" Grid.Column="2" Text="Turns off the whole Midwinter event as if the date were outside 8 December - 6 January: no trees, Jack Frost, gifts or Yule helmets. With it off, the event follows the dates: Yule helmets appear only in season, and companion casters and healers use their normal hats or hoods out of season. Saved with the server stopped; used from the next startup." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="23" Grid.Column="0" Text="REALM RAIDS" Style="{StaticResource OptionName}" Margin="0,12,0,0" />
               <StackPanel Grid.Row="23" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0">

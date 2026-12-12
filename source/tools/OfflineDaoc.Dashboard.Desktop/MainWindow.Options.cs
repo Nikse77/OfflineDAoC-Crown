@@ -40,7 +40,7 @@ public partial class MainWindow
         PveAnnouncements.Click += async (_, _) => await SaveAnnouncementSettingAsync();
         AutoFace.Click += async (_, _) => await SaveAutoFaceSettingAsync();
         FairplayMode.Click += async (_, _) => await SaveFairplaySettingAsync();
-        YuleHelmets.Click += async (_, _) => await SaveYuleHelmetsAsync();
+        DisableWinterEvent.Click += async (_, _) => await SaveDisableWinterEventAsync();
         AlliedBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
         EnemyBotsOnMap.Click += async (_, _) => await SaveMapBotsAsync();
 
@@ -204,8 +204,8 @@ public partial class MainWindow
             AutoFace.IsEnabled = editable;
             FairplayMode.IsChecked = snapshot.FairplayMode;
             FairplayMode.IsEnabled = editable;
-            YuleHelmets.IsChecked = snapshot.YuleHelmets;
-            YuleHelmets.IsEnabled = editable;
+            DisableWinterEvent.IsChecked = snapshot.DisableWinterEvent;
+            DisableWinterEvent.IsEnabled = editable;
             AlliedBotsOnMap.IsChecked = snapshot.SendAlliedBots;
             AlliedBotsOnMap.IsEnabled = editable;
             EnemyBotsOnMap.IsChecked = snapshot.SendEnemyBots;
@@ -410,26 +410,26 @@ public partial class MainWindow
         }
     }
 
-    // Owner 2026-12-05: force the realm Yule hat on every bot, companion and NPC (server property yule_helmets).
-    private async Task SaveYuleHelmetsAsync()
+    // Owner 2026-12-12: one switch disables the whole Midwinter event (server property disable_winter_event).
+    private async Task SaveDisableWinterEventAsync()
     {
         if (_loadingOptions || _savingOptions) return;
-        bool enabled = YuleHelmets.IsChecked == true;
+        bool disabled = DisableWinterEvent.IsChecked == true;
         if (_server.IsRunningOrPresent())
         {
-            MessageBox.Show(this, "Stop the server before changing the Yule helmet setting.", "Server is running");
+            MessageBox.Show(this, "Stop the server before changing the winter event setting.", "Server is running");
             await RefreshDashboardAsync();
             return;
         }
 
         _savingOptions = true;
-        YuleHelmets.IsEnabled = FairplayMode.IsEnabled = AutoFace.IsEnabled = RvrAnnouncements.IsEnabled =
+        DisableWinterEvent.IsEnabled = FairplayMode.IsEnabled = AutoFace.IsEnabled = RvrAnnouncements.IsEnabled =
             PveAnnouncements.IsEnabled = MakeMeGm.IsEnabled = PlayerXpRate.IsEnabled = BotXpRate.IsEnabled =
             StartButton.IsEnabled = false;
-        OptionsStatus.Text = "APPLYING YULE HELMET SETTING…";
+        OptionsStatus.Text = "APPLYING WINTER EVENT SETTING…";
         OptionsStatus.Foreground = Res("Ok");
-        try { await Task.Run(() => _settings.PersistYuleHelmets(enabled)); }
-        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the Yule helmet setting"); }
+        try { await Task.Run(() => _settings.PersistDisableWinterEvent(disabled)); }
+        catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the winter event setting"); }
         finally
         {
             _savingOptions = false;

@@ -1,6 +1,8 @@
+using System;
 using System.Runtime.CompilerServices;
 using DOL.Database;
 using DOL.GS;
+using DOL.GS.Scripts.Midwinter;
 using NUnit.Framework;
 
 namespace DOL.UnitTests
@@ -52,8 +54,10 @@ namespace DOL.UnitTests
         [Test]
         public void TheReskinPreviewKeepsTheLookUnderTheYuleSetting()
         {
-            bool previous = AutonomousBotAppearance.YuleHelmets;
-            AutonomousBotAppearance.YuleHelmets = true;
+            DateTime? previousDate = MidwinterCalendar.DateOverride;
+            bool previousDisabled = MidwinterConfig.DisableWinterEvent;
+            MidwinterCalendar.DateOverride = new DateTime(2026, 12, 15);
+            MidwinterConfig.DisableWinterEvent = false;
             try
             {
                 var preview = (GameLiving)RuntimeHelpers.GetUninitializedObject(typeof(DisplayModel));
@@ -70,7 +74,38 @@ namespace DOL.UnitTests
             }
             finally
             {
-                AutonomousBotAppearance.YuleHelmets = previous;
+                MidwinterCalendar.DateOverride = previousDate;
+                MidwinterConfig.DisableWinterEvent = previousDisabled;
+            }
+        }
+
+        [Test]
+        public void YuleHatsFollowTheSeasonAndTheWinterEventSwitch()
+        {
+            DateTime? previousDate = MidwinterCalendar.DateOverride;
+            bool previousDisabled = MidwinterConfig.DisableWinterEvent;
+            try
+            {
+                MidwinterCalendar.DateOverride = new DateTime(2026, 12, 15);
+                MidwinterConfig.DisableWinterEvent = false;
+                Assert.That(MidwinterCalendar.InSeason, Is.True);
+                Assert.That(AutonomousBotAppearance.YuleHelmets, Is.True);
+
+                MidwinterConfig.DisableWinterEvent = true;
+                Assert.That(MidwinterCalendar.InSeason, Is.False);
+                Assert.That(AutonomousBotAppearance.YuleHelmets, Is.False);
+                Assert.That(MidwinterCalendar.TryGetDay(out _, out _, out _), Is.False,
+                    "the disabled event behaves as out of season");
+
+                MidwinterConfig.DisableWinterEvent = false;
+                MidwinterCalendar.DateOverride = new DateTime(2026, 7, 15);
+                Assert.That(MidwinterCalendar.InSeason, Is.False);
+                Assert.That(AutonomousBotAppearance.YuleHelmets, Is.False);
+            }
+            finally
+            {
+                MidwinterCalendar.DateOverride = previousDate;
+                MidwinterConfig.DisableWinterEvent = previousDisabled;
             }
         }
 

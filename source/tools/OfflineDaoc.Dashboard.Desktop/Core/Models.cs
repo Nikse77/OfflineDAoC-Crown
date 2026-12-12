@@ -226,7 +226,7 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
     List<KeepRow>? Keeps = null, List<LeaderRow>? Leaders = null, bool AutoFace = false,
     double ManaRegenModifier = 1, double EnduranceRegenModifier = 1, List<MapPoint>? MapPoints = null, List<WantedRow>? Wanted = null, List<StreakRecordRow>? StreakRecords = null,
     bool FairplayMode = false, bool SendAlliedBots = true, bool SendEnemyBots = false, int ClientVisibilityDistance = 6000,
-    bool YuleHelmets = false, IReadOnlyList<RulerRow>? Rulers = null, double BotRr3RpRate = 0.25,
+    bool DisableWinterEvent = false, IReadOnlyList<RulerRow>? Rulers = null, double BotRr3RpRate = 0.25,
     int RelicRaidAttackers = 80, int RelicRaidDefenders = 32, int RelicRaidThirdRealm = 0,
     int RelicRaidMusterMissingGroups = 2, int DragonRaidAttackers = 80, int RaidMarchLeaderSpeedSongReduction = 15);
 
