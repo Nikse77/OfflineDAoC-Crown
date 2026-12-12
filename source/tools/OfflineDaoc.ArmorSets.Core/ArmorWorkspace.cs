@@ -15,6 +15,9 @@ public sealed class ArmorWorkspace
     public const string GameDataPath = "gamedata.mpk";
     public const string MSkinsFolder = "figures/Mskins";
     public static readonly string OwnerArchivePath = $"{MSkinsFolder}/mskin{ArmorCatalog.OwnerArchive:000}.mpk";
+    public const string PSkinsFolder = "items/pskins";
+    /// <summary>Owner 2026-12-13: the owner's item archive, items/pskins/pskin097.mpk (crowns, classic armors, helm looks).</summary>
+    public static readonly string OwnerHelmArchivePath = $"{PSkinsFolder}/pskin{HelmCatalog.OwnerArchive:000}.mpk";
 
     private readonly string _app;
     private readonly Dictionary<int, Mpk> _archives = [];
@@ -149,6 +152,104 @@ public sealed class ArmorWorkspace
         }
         archive.SortByName();
         if (!archive.IsSortedAndUnique()) throw new InvalidOperationException("mskin097.mpk entries not sorted or duplicated.");
+        return archive;
+    }
+
+    // ----- helm looks (owner 2026-12-13)
+
+    private Mpk? _helmArchive;
+    private readonly Dictionary<string, byte[]> _helmStock = [];
+
+    private Mpk HelmArchive() => _helmArchive ??= Mpk.Read(ReadRemembered(OwnerHelmArchivePath));
+
+    public IReadOnlyList<HelmLook> OwnerHelms() => HelmCatalog.OwnerHelms(Data);
+
+    public IReadOnlyList<HelmShape> HelmShapes(HelmLayout layout) => HelmCatalog.Shapes(Data, layout);
+
+    /// <summary>The stock texture of a helm layout: the largest copy of its template in the stock item archives.</summary>
+    public byte[] HelmTemplate(HelmLayout layout)
+    {
+        if (_helmStock.TryGetValue(layout.Template, out byte[]? cached)) return cached;
+        byte[]? best = null;
+        foreach (int number in Data.PSkins.Rows.Values
+                     .Where(row => row.Length > 4 && HelmCatalog.TextureName(row[2]) == layout.Template && int.TryParse(row[4], out _))
+                     .Select(row => int.Parse(row[4])).Where(n => n != HelmCatalog.OwnerArchive).Distinct())
+        {
+            string path = Path.Combine(_app, PSkinsFolder, $"pskin{number:000}.mpk");
+            if (!File.Exists(path)) continue;
+            if (Mpk.Read(File.ReadAllBytes(path)).Find($"{layout.Template}.dds") is { } entry && (best == null || entry.Data.Length > best.Length))
+                best = entry.Data;
+        }
+        return _helmStock[layout.Template] = best ?? throw new FileNotFoundException($"Stock helm texture {layout.Template} not found.");
+    }
+
+    public (int Width, int Height) HelmGameSize(HelmLayout layout)
+    {
+        byte[] stock = HelmTemplate(layout);
+        return (Dds.Width(stock), Dds.Height(stock));
+    }
+
+    /// <summary>A helm look's texture in pskin097.mpk, or null when the archive lacks it.</summary>
+    public byte[]? TryOwnerHelmTexture(string texture) => HelmArchive().Find($"{texture}.dds")?.Data;
+
+    /// <summary>The files for a new helm look: gamedata.mpk with its rows and pskin097.mpk with its texture.</summary>
+    public ArmorChange BuildNewHelm(HelmPlan plan, RgbImage painting)
+    {
+        if (plan.PSkinRow == null) throw new ArgumentException("Not a new helm look.");
+        var data = new GameData(Mpk.Read(Data.Archive.Write()));
+        HelmCatalog.AddRows(data, plan);
+        Mpk archive = WithHelmTexture(plan.Texture, plan.Layout, painting, newLook: true);
+        return new ArmorChange([(GameDataPath, data.Write()), (OwnerHelmArchivePath, archive.Write())], [plan.Texture]);
+    }
+
+    /// <summary>
+    /// The files for a change to one of the owner's looks: new shapes (gamedata.mpk) and/or a new painting (pskin097.mpk; a texture
+    /// missing from the archive is added). At least one of the two.
+    /// </summary>
+    public ArmorChange BuildHelmEdit(HelmLook look, RgbImage? painting, IReadOnlyList<HelmShape> newShapes)
+    {
+        if (painting == null && newShapes.Count == 0) throw new ArgumentException("Nothing to change: load a picture or tick a new shape.");
+        HelmLayout layout = look.Layout ?? throw new InvalidDataException($"{look.Name} has no known layout.");
+        var files = new List<(string, byte[])>();
+        if (newShapes.Count > 0)
+        {
+            var data = new GameData(Mpk.Read(Data.Archive.Write()));
+            HelmCatalog.AddRows(data, HelmCatalog.PlanAddShapes(data, look, newShapes));
+            files.Add((GameDataPath, data.Write()));
+        }
+        if (painting != null)
+            files.Add((OwnerHelmArchivePath, WithHelmTexture(look.Texture, layout, painting, newLook: false).Write()));
+        return new ArmorChange(files, painting != null ? [look.Texture] : []);
+    }
+
+    /// <summary>The files for a rename of one of the owner's helm looks: gamedata.mpk only.</summary>
+    public ArmorChange BuildHelmRename(HelmLook look, string newName)
+    {
+        var data = new GameData(Mpk.Read(Data.Archive.Write()));
+        HelmCatalog.Rename(data, look, newName);
+        return new ArmorChange([(GameDataPath, data.Write())], []);
+    }
+
+    private Mpk WithHelmTexture(string texture, HelmLayout layout, RgbImage painting, bool newLook)
+    {
+        Mpk current = HelmArchive();
+        var archive = new Mpk(current.Head, current.ArchiveName, current.Entries);
+        MpkEntry first = current.Entries[0];
+        var (width, height) = HelmGameSize(layout);
+        RgbImage picture = painting.Width != width || painting.Height != height ? painting.Resize(width, height) : painting;
+        byte[] dds = Dds.EncodeDxt1(picture);
+        string file = $"{texture}.dds";
+        int index = archive.Entries.FindIndex(e => string.Equals(e.Name, file, StringComparison.OrdinalIgnoreCase));
+        if (index >= 0)
+        {
+            if (newLook) throw new InvalidOperationException($"{file} is already in pskin097.mpk.");
+            MpkEntry old = archive.Entries[index];
+            archive.Entries[index] = new MpkEntry(old.Name, old.Field0, old.Field1, dds);
+        }
+        else
+            archive.Entries.Add(new MpkEntry(file, first.Field0, first.Field1, dds));
+        archive.SortByName();
+        if (!archive.IsSortedAndUnique()) throw new InvalidOperationException("pskin097.mpk entries not sorted or duplicated.");
         return archive;
     }
 }

@@ -173,7 +173,7 @@ public static class GameProcess
 
 /// <summary>
 /// Owner 2026-12-12: the Bounty Reskin Master's file of the owner's sets (runtime\data\armor_set_looks.csv, read by the server
-/// whenever it changes): one row "id;name;category" per piece of every owner set, the name as objects.csv gives it.
+/// whenever it changes): one row "id;name;category" per piece of every owner set (and, since 2026-12-13, per item of every helm look), the name as objects.csv gives it.
 /// </summary>
 public static class OwnerLooks
 {
@@ -194,6 +194,10 @@ public static class OwnerLooks
             foreach (ArmorPiece piece in set.Pieces)
                 if (CategoryOf(piece.Slot) is { } category)
                     sb.Append($"{piece.ObjectId};{data.Objects.Rows[piece.ObjectId][1]};{category}\n");
+        // Owner 2026-12-13: every item of the owner's helm looks, as a helm.
+        foreach (HelmLook look in HelmCatalog.OwnerHelms(data))
+            foreach (HelmPiece piece in look.Pieces)
+                sb.Append($"{piece.ObjectId};{piece.Name};helm\n");
         return sb.ToString();
     }
 }

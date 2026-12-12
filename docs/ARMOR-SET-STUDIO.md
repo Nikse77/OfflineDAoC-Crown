@@ -58,16 +58,36 @@ Royal Reinforced Leather and Royal Scale Armor (items 4842-4896).
   `mskin097.mpk` shows "Missing from mskin097.mpk": load its picture (`tools\skins` keeps the last installed one) and Install
   puts it back. An unexpected error is shown in a message instead of closing the program.
 
+## 3b. Helms (owner 2026-12-13)
+
+**Helms...** (left, under the sets) opens the helms section in its own window. A **helm look** is one picture worn by one helm
+item per **shape** the owner ticks:
+
+- In `objects.csv` a helm has its texture in column 12 (Helm) and its twelve Catacombs models, one per race, in columns 79-90;
+  column 91 (Cata Helm Texture) gives the Catacombs models a texture of their own. The test of 2026-12-13 ("Test Helm Red", a
+  copy of item 64 with a red texture in columns 12, 22 and 91) showed red on the Catacombs models.
+- Helms that share a model also share the texture layout, so one painting fits every shape of a **layout**:
+  **Classic** (template `b_plt1_helm1`, 256x256): 15 shapes, the classic helms of the three realms (Albion, Norse, Celtic,
+  cap and full); **ToA** (template `toa_o_plt1_helm1`, 512x256): 9 shapes, Oceanus helms 1-3 of each realm. Masks, hats,
+  tiaras and crowns have layouts of their own and are not offered.
+- A look is a `pskins.csv` row `<look> Helm` on `helm_<look>.dds` in `app\items\pskins\pskin097.mpk`; each shape is a copy of
+  its stock helm (the lowest id with those models) named `<look> Helm - <stock helm name>`, with the look's row in column 12, in
+  column 22 where the stock helm had its texture there, and in column 91.
+- The Bounty Reskin Master offers every item of every look as a helm, for any helm, whatever the realm.
+- An existing look: a new picture changes all its helms; more shapes can be ticked; shapes made stay (items in the game may wear
+  them). **Rename** renames the look and all its helms; ids and the texture name stay. A texture missing from `pskin097.mpk`
+  shows as missing; loading the picture puts it back.
+
 ## 4. What Install writes
 
 1. A backup of every file it is about to change in `runtime\client-opendaoc-backup-armorset-<set>-<date-time>\`, with
    `armorset-backup.txt` (the list) and `RESTORE.txt`.
-2. `app\gamedata.mpk` (new set only: its rows added after the last ones; nothing else changes) and
-   `app\figures\Mskins\mskin097.mpk` (DXT1 textures with every mip level, entries sorted by name: the client finds files by
+2. `app\gamedata.mpk` (new set or helm look, or new shapes: their rows added after the last ones; nothing else changes),
+   `app\items\pskins\pskin097.mpk` (helm looks) and `app\figures\Mskins\mskin097.mpk` (DXT1 textures with every mip level, entries sorted by name: the client finds files by
    binary search). Each file is written to a temporary name and moved over the old one.
 3. The paintings as painted in `tools\skins\<texture>.png`, added to `client-sync-files.txt` and `tools\CHECKSUMS.txt`.
 4. `runtime\data\armor_set_looks.csv` (next to the database): one row `id;name;category` per piece of every owner set
-   (Breast torso, Legs legs, Arms arms, Gloves hands, Boots feet). The Bounty Reskin Master reads it again whenever it changes,
+   (Breast torso, Legs legs, Arms arms, Gloves hands, Boots feet) and one row per helm of every helm look (category helm). The Bounty Reskin Master reads it again whenever it changes,
    so the set is offered at the next hand-over, with no restart (log `ARMORY_RESKIN_OWNER_LOOKS`).
 5. A check of the written files: the set is listed, its textures are in the archive, the archive is sorted, the reskin file
    lists it.
@@ -86,7 +106,8 @@ server reads it, and without it the owner's sets leave the Bounty Reskin Master.
 
 ## 6. Limits
 
-- Only the Catacombs figure models; helms are a later phase (their Catacombs texture source is still to be studied).
+- Only the Catacombs figure models (the owner does not use the classic ones; helms write column 12 too, unchecked there).
+- Helms: only the Classic and ToA layouts.
 - No deletion: items in the database keep the model ids.
 - The companions' looks (`CompanionArmorAppearance`) use fixed models of the owner's sets: editing those sets changes them too.
 - Textures the program does not change stay byte for byte as they are in `mskin097.mpk`.

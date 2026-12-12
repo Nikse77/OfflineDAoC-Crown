@@ -25,6 +25,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="Your armor sets" FontSize="16" FontWeight="SemiBold" Margin="0,0,0,6" />
                 <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="0,8,0,0">
                     <Button x:Name="NewSetButton" Content="New set" Click="NewSet_Click" />
+                    <Button x:Name="HelmsButton" Content="Helms..." Click="Helms_Click" ToolTip="Your helm looks: one picture, one helm item per shape." />
                     <Button x:Name="RestoreButton" Content="Restore a backup..." Click="Restore_Click" />
                 </StackPanel>
                 <ListBox x:Name="SetsList" SelectionChanged="SetsList_SelectionChanged" Background="#252526" Foreground="#E8E8E8"

@@ -87,6 +87,15 @@ public partial class MainWindow : Window
         ShowNewSet();
     }
 
+    /// <summary>Owner 2026-12-13: the helms section, in its own window; the sets are read again when it changed something.</summary>
+    private void Helms_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace == null) return;
+        var window = new HelmWindow(_client) { Owner = this };
+        window.ShowDialog();
+        if (window.Changed) Reload(_set?.Name);
+    }
+
     private void ShowSet(ArmorSet set)
     {
         _set = set;

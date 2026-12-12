@@ -363,4 +363,148 @@ public class ClientFileTests
         }
         finally { Directory.Delete(app, true); }
     }
+    // ----- helm looks (owner 2026-12-13)
+
+    private static HelmLayout Classic => HelmCatalog.Layouts.Single(l => l.Name == "Classic");
+    private static HelmLayout Toa => HelmCatalog.Layouts.Single(l => l.Name == "ToA");
+
+    [Test]
+    public void TheHelmLayoutsHaveTheirShapesAndTemplates()
+    {
+        var classic = Workspace.HelmShapes(Classic);
+        var toa = Workspace.HelmShapes(Toa);
+        Assert.Multiple(() =>
+        {
+            Assert.That(classic, Has.Count.EqualTo(15), "the classic helms of the three realms (2026-12-13)");
+            Assert.That(classic.Select(s => s.StockObjectId), Does.Contain(62).And.Contain(93).And.Contain(335).And.Contain(438));
+            Assert.That(toa, Has.Count.EqualTo(9), "ToA Oceanus 1-3 for each realm");
+            Assert.That(Workspace.HelmGameSize(Classic), Is.EqualTo((256, 256)));
+            Assert.That(Workspace.HelmGameSize(Toa), Is.EqualTo((512, 256)));
+            Assert.That(classic.Concat(toa).Select(s => s.StockObjectId), Has.All.LessThan(4836), "only stock helms are shapes");
+        });
+    }
+
+    private static (HelmPlan Plan, RgbImage Painting, ArmorChange Change) NewTestLook(params int[] shapeIds)
+    {
+        var shapes = Workspace.HelmShapes(Classic).Where(s => shapeIds.Contains(s.StockObjectId)).ToArray();
+        HelmPlan plan = HelmCatalog.PlanNewLook(Workspace.Data, "Test Studio Helm", Classic, shapes);
+        var (width, height) = Workspace.HelmGameSize(Classic);
+        var painting = new RgbImage(width, height);
+        Array.Fill(painting.Pixels, (byte)120);
+        return (plan, painting, Workspace.BuildNewHelm(plan, painting));
+    }
+
+    [Test]
+    public void ANewHelmLookOnlyAddsRowsAndItsTexture()
+    {
+        var (plan, painting, change) = NewTestLook(62, 93);
+        Assert.That(change.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { ArmorWorkspace.GameDataPath, ArmorWorkspace.OwnerHelmArchivePath }));
+        var data = new GameData(Mpk.Read(change.Files[0].Bytes));
+        Mpk after = Mpk.Read(change.Files[1].Bytes);
+        Mpk before = Mpk.Read(File.ReadAllBytes(Path.Combine(App, ArmorWorkspace.OwnerHelmArchivePath)));
+        int skin = plan.PSkinId;
+        Assert.Multiple(() =>
+        {
+            Assert.That(plan.Texture, Is.EqualTo("helm_teststudiohelm"));
+            Assert.That(skin, Is.EqualTo(Workspace.Data.PSkins.MaxId + 1));
+            Assert.That(plan.Pieces.Select(p => p.ObjectId), Is.EqualTo(new[] { Workspace.Data.Objects.MaxId + 1, Workspace.Data.Objects.MaxId + 2 }));
+            Assert.That(data.PSkins.Rows[skin], Is.EqualTo(new[] { skin.ToString(), "Test Studio Helm Helm", "helm_teststudiohelm.dds", "0", "97", "0", "0", "", "" }));
+            foreach (var (piece, stockId) in plan.Pieces.Zip(new[] { 62, 93 }))
+            {
+                string[] row = data.Objects.Rows[piece.ObjectId], stockRow = Workspace.Data.Objects.Rows[stockId];
+                Assert.That(new[] { row[12], row[91] }, Has.All.EqualTo(skin.ToString()), piece.Name);
+                // Column 22 follows column 12 only where the stock helm had its texture there (62: 315; 93 has 1, not a texture).
+                Assert.That(row[22], Is.EqualTo(stockRow[22] == stockRow[12] ? skin.ToString() : stockRow[22]), piece.Name);
+            }
+            string[] cap = data.Objects.Rows[plan.Pieces[0].ObjectId], stock = Workspace.Data.Objects.Rows[62];
+            Assert.That(cap[1], Is.EqualTo("Test Studio Helm Helm - Albion Leather Helm 1"));
+            Assert.That(cap.Skip(79).Take(12), Is.EqualTo(stock.Skip(79).Take(12)), "the stock helm's Catacombs models");
+            foreach (var (id, row) in Workspace.Data.Objects.Rows) Assert.That(data.Objects.Rows[id], Is.EqualTo(row));
+            Assert.That(after.IsSortedAndUnique(), Is.True);
+            Assert.That(after.Entries, Has.Count.EqualTo(before.Entries.Count + 1));
+            foreach (MpkEntry old in before.Entries) Assert.That(after.Find(old.Name)!.Data, Is.EqualTo(old.Data), old.Name);
+            Assert.That(after.Find("helm_teststudiohelm.dds")!.Data, Is.EqualTo(Dds.EncodeDxt1(painting)));
+            HelmLook look = HelmCatalog.OwnerHelms(data).Single(l => l.Name == "Test Studio Helm");
+            Assert.That(look.Layout, Is.EqualTo(Classic));
+            Assert.That(look.Pieces.Select(p => p.ObjectId), Is.EqualTo(plan.Pieces.Select(p => p.ObjectId)));
+            Assert.That(ArmorCatalog.OwnerSets(data).Count, Is.EqualTo(Workspace.OwnerSets().Count), "the sets do not change");
+            string looks = OwnerLooks.Generate(data);
+            foreach (HelmPiece piece in plan.Pieces) Assert.That(looks, Does.Contain($"\n{piece.ObjectId};{piece.Name};helm\n"));
+        });
+    }
+
+    [Test]
+    public void AHelmLookTakesMoreShapesAndARename()
+    {
+        var (plan, _, change) = NewTestLook(62);
+        var data = new GameData(Mpk.Read(change.Files[0].Bytes));
+        HelmLook look = HelmCatalog.OwnerHelms(data).Single(l => l.Name == "Test Studio Helm");
+        var shapes = HelmCatalog.Shapes(data, Classic);
+        Assert.That(shapes.Select(s => s.StockObjectId), Has.None.GreaterThanOrEqualTo(4836), "the owner's helms are not shapes");
+        Assert.Throws<ArgumentException>(() => HelmCatalog.PlanAddShapes(data, look, shapes.Where(s => s.StockObjectId == 62).ToArray()), "a shape made already");
+        HelmPlan more = HelmCatalog.PlanAddShapes(data, look, shapes.Where(s => s.StockObjectId is 93 or 335).ToArray());
+        Assert.That(more.PSkinRow, Is.Null);
+        HelmCatalog.AddRows(data, more);
+        look = HelmCatalog.OwnerHelms(data).Single(l => l.Name == "Test Studio Helm");
+        Assert.That(look.Pieces, Has.Count.EqualTo(3));
+        Assert.That(more.Pieces.Select(p => data.Objects.Rows[p.ObjectId][91]), Has.All.EqualTo(plan.PSkinId.ToString()));
+        // A rename of a look still being added is refused by the table (added rows are not replaced); rename on a fresh read.
+        var fresh = new GameData(Mpk.Read(data.Write()));
+        HelmLook stored = HelmCatalog.OwnerHelms(fresh).Single(l => l.Name == "Test Studio Helm");
+        Assert.Throws<ArgumentException>(() => HelmCatalog.Rename(fresh, stored, "Test Studio Helm"), "same name");
+        Assert.Throws<ArgumentException>(() => HelmCatalog.Rename(fresh, stored, "x"), "bad name");
+        HelmCatalog.Rename(fresh, stored, "Renamed Studio Helm");
+        HelmLook renamed = HelmCatalog.OwnerHelms(fresh).Single(l => l.PSkinId == plan.PSkinId);
+        Assert.Multiple(() =>
+        {
+            Assert.That(renamed.Name, Is.EqualTo("Renamed Studio Helm"));
+            Assert.That(renamed.Texture, Is.EqualTo("helm_teststudiohelm"), "the texture name stays");
+            Assert.That(renamed.Pieces.Select(p => p.Name), Has.All.StartWith("Renamed Studio Helm Helm - "));
+        });
+    }
+
+    [Test]
+    public void ABadHelmLookIsRefused()
+    {
+        var classic = Workspace.HelmShapes(Classic);
+        var toa = Workspace.HelmShapes(Toa);
+        Assert.Multiple(() =>
+        {
+            Assert.Throws<ArgumentException>(() => HelmCatalog.PlanNewLook(Workspace.Data, "x", Classic, classic.Take(1).ToArray()), "bad name");
+            Assert.Throws<ArgumentException>(() => HelmCatalog.PlanNewLook(Workspace.Data, "Good Helm", Classic, []), "no shape");
+            Assert.Throws<ArgumentException>(() => HelmCatalog.PlanNewLook(Workspace.Data, "Good Helm", Classic, toa.Take(1).ToArray()), "a shape of another layout");
+        });
+    }
+
+    [Test]
+    public void AHelmTextureMissingFromTheArchiveIsPutBackByAnEdit()
+    {
+        var (plan, _, change) = NewTestLook(62);
+        string app = Path.Combine(Path.GetTempPath(), "armorset-helm-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(app, "items", "pskins"));
+            File.WriteAllBytes(Path.Combine(app, ArmorWorkspace.GameDataPath), change.Files[0].Bytes);
+            File.Copy(Path.Combine(App, ArmorWorkspace.OwnerHelmArchivePath), Path.Combine(app, ArmorWorkspace.OwnerHelmArchivePath));
+            foreach (string[] row in Workspace.Data.PSkins.Rows.Values)
+                if (row.Length > 4 && HelmCatalog.TextureName(row[2]) == Classic.Template && int.TryParse(row[4], out int number))
+                {
+                    string file = Path.Combine(ArmorWorkspace.PSkinsFolder, $"pskin{number:000}.mpk");
+                    if (!File.Exists(Path.Combine(app, file)) && File.Exists(Path.Combine(App, file))) File.Copy(Path.Combine(App, file), Path.Combine(app, file));
+                }
+            var workspace = new ArmorWorkspace(app);
+            HelmLook look = workspace.OwnerHelms().Single(l => l.Name == "Test Studio Helm");
+            Assert.That(workspace.TryOwnerHelmTexture(look.Texture), Is.Null, "the archive copy has no texture of the test look");
+            var painting = new RgbImage(256, 256);
+            Array.Fill(painting.Pixels, (byte)200);
+            ArmorChange edit = workspace.BuildHelmEdit(look, painting, []);
+            Assert.That(edit.Files.Select(f => f.RelativePath), Is.EqualTo(new[] { ArmorWorkspace.OwnerHelmArchivePath }), "no new shape: gamedata.mpk is not written");
+            Assert.That(Mpk.Read(edit.Files[0].Bytes).Find($"{look.Texture}.dds")!.Data, Is.EqualTo(Dds.EncodeDxt1(painting)));
+            Assert.That(workspace.ChangedOnDisk(), Is.Empty);
+            File.AppendAllText(Path.Combine(app, ArmorWorkspace.OwnerHelmArchivePath), "x");
+            Assert.That(workspace.ChangedOnDisk(), Does.Contain(ArmorWorkspace.OwnerHelmArchivePath), "pskin097.mpk is watched once read");
+            Assert.Throws<ArgumentException>(() => workspace.BuildHelmEdit(look, null, []), "nothing to change");
+        }
+        finally { Directory.Delete(app, true); }
+    }
 }
