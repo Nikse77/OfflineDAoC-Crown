@@ -9,4 +9,3 @@
 - [ ] Notifiche push server-dashboard su eventi prestabiliti (eventi configurabili lato server).
 - [ ] Evento: drago in frontiera
 - [ ] King Raid: invasione reame nemico
-- [ ] Inchino ai re in capitale

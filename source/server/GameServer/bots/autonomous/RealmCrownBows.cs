@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.CompilerServices;
+using System.Threading;
+using DOL.AI.Brain;
+using DOL.Events;
+using DOL.GS.PacketHandler;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-12: while a realm's High King (player) or King (bot) is in its own capital, every bot and NPC
+    /// within 600 units greets them once: a bow for males, a curtsey for females. The greeting is once per subject
+    /// and ruler for each entry into the capital; nothing is saved, and a ruler that leaves and returns starts a new
+    /// entry. Light by design: one game-loop timer, and a ruler in the capital is scanned at most every five seconds.
+    /// </summary>
+    public static class RealmCrownBows
+    {
+        public const int Radius = 600;
+
+        private const int TimerMilliseconds = 1000;
+        private const int ScanMilliseconds = 5000;
+
+        private sealed class RulerState
+        {
+            public long Session;
+            public bool InCapital;
+            public long NextScanTick;
+        }
+
+        private sealed class SubjectState
+        {
+            public readonly Dictionary<long, long> Sessions = new();
+        }
+
+        private static readonly ConditionalWeakTable<GameLiving, RulerState> Rulers = new();
+        private static readonly ConditionalWeakTable<GameNPC, SubjectState> Subjects = new();
+        private static ECSGameTimer _timer;
+        private static long _nextSession;
+
+        [GameServerStartedEvent]
+        public static void Start(DOLEvent e, object sender, EventArgs args)
+        {
+            _timer?.Stop();
+            _timer = new ECSGameTimer(null, Tick, TimerMilliseconds);
+        }
+
+        [GameServerStoppedEvent]
+        public static void Stop(DOLEvent e, object sender, EventArgs args)
+        {
+            _timer?.Stop();
+            _timer = null;
+        }
+
+        private static int Tick(ECSGameTimer timer)
+        {
+            try
+            {
+                Scan(RealmCrownTracker.Current, GameLoop.GameLoopTime);
+            }
+            catch (Exception)
+            {
+                // A bad NPC must never stop the game loop; the next turn tries again.
+            }
+
+            return TimerMilliseconds;
+        }
+
+        public static void Scan(RealmCrownView view, long now)
+        {
+            if (view == null)
+                return;
+
+            ScanRuler(view.HighKing(eRealm.Albion), eRealm.Albion, now);
+            ScanRuler(view.HighKing(eRealm.Midgard), eRealm.Midgard, now);
+            ScanRuler(view.HighKing(eRealm.Hibernia), eRealm.Hibernia, now);
+            ScanRuler(view.King(eRealm.Albion), eRealm.Albion, now);
+            ScanRuler(view.King(eRealm.Midgard), eRealm.Midgard, now);
+            ScanRuler(view.King(eRealm.Hibernia), eRealm.Hibernia, now);
+        }
+
+        private static void ScanRuler(GameLiving ruler, eRealm realm, long now)
+        {
+            if (ruler == null)
+                return;
+
+            bool inCapital = IsInOwnCapital(ruler.IsAlive, ruler.ObjectState == GameObject.eObjectState.Active,
+                ruler.Realm, realm, ruler.CurrentRegionID, ruler.CurrentRegion?.IsCapitalCity == true);
+
+            RulerState state = Rulers.GetOrCreateValue(ruler);
+            if (!inCapital)
+            {
+                state.InCapital = false;
+                return;
+            }
+
+            if (!state.InCapital)
+            {
+                state.InCapital = true;
+                state.Session = Interlocked.Increment(ref _nextSession);
+                state.NextScanTick = 0;
+            }
+
+            if (now < state.NextScanTick)
+                return;
+
+            state.NextScanTick = now + ScanMilliseconds;
+            List<GameNPC> nearby = ruler.GetNPCsInRadius(Radius);
+            for (int i = 0; i < nearby.Count; i++)
+            {
+                GameNPC npc = nearby[i];
+                if (!ShouldBow(npc == ruler, npc.IsAlive, npc.ObjectState == GameObject.eObjectState.Active,
+                        npc.InCombat || npc.IsAttacking, npc.IsStealthed,
+                        npc.Brain is IControlledBrain, npc is GameTrainingDummy || npc is DisplayModel))
+                    continue;
+                if (HasBowed(npc, ruler, state.Session))
+                    continue;
+
+                npc.Emote(EmoteFor(npc.Gender));
+            }
+        }
+
+        /// <summary>Pure: a ruler counts only in the capital of its own realm.</summary>
+        public static bool IsInOwnCapital(bool alive, bool active, eRealm rulerRealm, eRealm crownRealm,
+            int regionId, bool isCapitalCity) =>
+            alive && active && rulerRealm == crownRealm && isCapitalCity && regionId == CapitalRegionId(crownRealm);
+
+        public static ushort CapitalRegionId(eRealm realm) => realm switch
+        {
+            eRealm.Albion => 10,
+            eRealm.Midgard => 101,
+            eRealm.Hibernia => 201,
+            _ => 0,
+        };
+
+        /// <summary>Pure: males bow, females curtsey, neutral NPCs bow.</summary>
+        public static eEmote EmoteFor(eGender gender) => gender == eGender.Female ? eEmote.Curtsey : eEmote.Bow;
+
+        /// <summary>Pure: who greets a ruler.</summary>
+        public static bool ShouldBow(bool isRuler, bool alive, bool active, bool inCombat, bool stealthed,
+            bool isControlled, bool isDecoration) =>
+            !isRuler && alive && active && !inCombat && !stealthed && !isControlled && !isDecoration;
+
+        /// <summary>Pure: the same subject has already greeted this ruler in this entry.</summary>
+        public static bool GreetedAlready(bool hasSession, long lastSession, long session) =>
+            hasSession && lastSession == session;
+
+        private static bool HasBowed(GameNPC npc, GameLiving ruler, long session)
+        {
+            if (ruler.ObjectID == 0)
+                return true;
+
+            SubjectState state = Subjects.GetOrCreateValue(npc);
+            long key = ruler.ObjectID;
+            bool hasSession = state.Sessions.TryGetValue(key, out long last);
+            if (GreetedAlready(hasSession, last, session))
+                return true;
+
+            state.Sessions[key] = session;
+            return false;
+        }
+    }
+}
