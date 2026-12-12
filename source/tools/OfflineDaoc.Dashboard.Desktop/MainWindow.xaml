@@ -696,13 +696,13 @@
                 <TextBlock Text="BOT MANAGEMENT" FontSize="15" FontWeight="Bold" Foreground="{StaticResource Gold2}" />
                 <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
                   <TextBlock Text="LEVEL" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
-                  <TextBox x:Name="BotBatchLevel" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center"
+                  <TextBox x:Name="BotBatchLevel" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center"
                            VerticalAlignment="Center" ToolTip="1-50. Leave blank to match every level when deleting." />
                   <TextBlock Text="CLASS" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
                   <ComboBox x:Name="BotBatchClass" Width="210" VerticalAlignment="Center"
                             ToolTip="Choose a class (and its realm); 'Any class' is for deleting." />
                   <TextBlock Text="COUNT" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
-                  <TextBox x:Name="BotBatchCount" Style="{StaticResource SearchBox}" Width="54" Text="1" TextAlignment="Center"
+                  <TextBox x:Name="BotBatchCount" Style="{StaticResource SearchBox}" Width="72" Text="1" TextAlignment="Center"
                            VerticalAlignment="Center" ToolTip="1-80 bots to add." />
                   <Button x:Name="DeleteMatchingBotsButton" Content="DELETE MATCHING..." Style="{StaticResource FlatButton}" Margin="16,0,6,0" />
                   <Button x:Name="AddBotsButton" Content="ADD BOTS" Style="{StaticResource GoldButton}" Margin="0,0,6,0" />
@@ -759,7 +759,7 @@
               <ComboBox Grid.Row="2" Grid.Column="1" x:Name="BotXpRate" Width="110" HorizontalAlignment="Left" VerticalAlignment="Center" />
               <TextBlock Grid.Row="2" Grid.Column="2" Text="Applies to persistent player bots only; companion helpers remain XP-neutral." Style="{StaticResource OptionHelp}" />
               <TextBlock Grid.Row="3" Grid.Column="0" Text="AUTONOMOUS BOT RP (RR3L0+)" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="3" Grid.Column="1" x:Name="BotRr3RpRate" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="3" Grid.Column="1" x:Name="BotRr3RpRate" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="0.25" />
               <TextBlock Grid.Row="3" Grid.Column="2" Text="Multiplier on realm points earned by autonomous gamebots from 3L0 upward (0 = none, 0.25 = one quarter, 1 = normal; decimals allowed). Players, companions and bots below 3L0 are unaffected." Style="{StaticResource OptionHelp}" />
 
@@ -776,17 +776,17 @@
               <TextBlock Grid.Row="6" Grid.Column="2" Text="Screen announcements when realm raids form, and to every realm when a final boss (epic dungeons, Summoner's Hall, Darkness Falls) is defeated." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="7" Grid.Column="0" Text="BOT LOGIN FROM LEVEL" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="7" Grid.Column="1" x:Name="LoginMinimumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="7" Grid.Column="1" x:Name="LoginMinimumLevel" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
               <TextBlock Grid.Row="7" Grid.Column="2" Text="Only autonomous bots at or above this level enter the world at login. 1 admits everybody; 50 keeps the others parked." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="8" Grid.Column="0" Text="BOT LOGIN UP TO LEVEL" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="8" Grid.Column="1" x:Name="LoginMaximumLevel" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="8" Grid.Column="1" x:Name="LoginMaximumLevel" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="0" />
               <TextBlock Grid.Row="8" Grid.Column="2" Text="0 means no upper limit. Bots already online are not logged out by this setting." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="9" Grid.Column="0" Text="BOT STARTUP RAMP (MIN)" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="9" Grid.Column="1" x:Name="StartupRampMinutes" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="9" Grid.Column="1" x:Name="StartupRampMinutes" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="15" />
               <TextBlock Grid.Row="9" Grid.Column="2" Text="Minutes the autonomous bots take to enter the world after a startup: 15 is for 2,000 bots or more, fewer bots (a login level range) enter in less, four minutes at least. 0 means all at once." Style="{StaticResource OptionHelp}" />
 
@@ -803,12 +803,12 @@
               <TextBlock Grid.Row="12" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="13" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="13" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="13" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
               <TextBlock Grid.Row="13" Grid.Column="2" Text="Multiplier on mana regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="14" Grid.Column="0" Text="ENDURANCE REGEN ×" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="14" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="14" Grid.Column="1" x:Name="EnduranceRegenModifier" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="1" />
               <TextBlock Grid.Row="14" Grid.Column="2" Text="Multiplier on endurance regeneration of players, companions and bots (1 = original; 0.1 to 50, decimals allowed)." Style="{StaticResource OptionHelp}" />
 
@@ -843,7 +843,7 @@
               <TextBlock Grid.Row="20" Grid.Column="2" Text="Show enemy autonomous bots in the same zone or interior region. The patched client colours them by realm." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="21" Grid.Column="0" Text="CLIENT VISIBILITY" Style="{StaticResource OptionName}" />
-              <TextBox Grid.Row="21" Grid.Column="1" x:Name="ClientVisibilityDistance" Style="{StaticResource SearchBox}" Width="80" HorizontalAlignment="Left"
+              <TextBox Grid.Row="21" Grid.Column="1" x:Name="ClientVisibilityDistance" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"
                        VerticalAlignment="Center" TextAlignment="Center" Text="6000" />
               <TextBlock Grid.Row="21" Grid.Column="2" Text="Distance within which NPCs, players, bots, objects and doors are sent to the client (6000 to 12000). Gameplay ranges stay at 6000." Style="{StaticResource OptionHelp}" />
 
@@ -855,29 +855,29 @@
               <StackPanel Grid.Row="23" Grid.Column="1" Grid.ColumnSpan="2" Margin="0,12,0,0">
                 <StackPanel Orientation="Horizontal">
                   <TextBlock Text="ATTACKERS" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
-                  <TextBox x:Name="RelicRaidAttackers" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="80" />
+                  <TextBox x:Name="RelicRaidAttackers" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="80" />
                   <TextBlock Text="DEFENDERS" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
-                  <TextBox x:Name="RelicRaidDefenders" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="32" />
+                  <TextBox x:Name="RelicRaidDefenders" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="32" />
                   <TextBlock Text="THIRD REALM" Style="{StaticResource OptionName}" Margin="16,0,6,0" />
-                  <TextBox x:Name="RelicRaidThirdRealm" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="0" />
+                  <TextBox x:Name="RelicRaidThirdRealm" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="0" />
                 </StackPanel>
                 <TextBlock Margin="0,6,0,0" Style="{StaticResource OptionHelp}"
                            Text="Relic raid army: level-50 bots of the raiding realm (8 to 240; the raid starts only with all of them), defenders of the relic's realm (0 to 240) and third-realm bots (0 to 240; 0 keeps them out). Saved with the server stopped; used from the next startup." />
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                   <TextBlock Text="MISSING GROUPS" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
-                  <TextBox x:Name="RelicRaidMusterMissingGroups" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="2" />
+                  <TextBox x:Name="RelicRaidMusterMissingGroups" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="2" />
                 </StackPanel>
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
                            Text="Opening muster: at most this many assigned groups may be missing when the raid marches (0 to 10); the missing groups leave the raid. 0 keeps the old rule that every group must be there. Saved with the server stopped; used from the next startup." />
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                   <TextBlock Text="DRAGON ATTACKERS" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
-                  <TextBox x:Name="DragonRaidAttackers" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="80" />
+                  <TextBox x:Name="DragonRaidAttackers" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="80" />
                 </StackPanel>
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
                            Text="Dragon raid army: level-50 bots of the realm that hunt its own dragon (8 to 240, in groups of eight, the High King's group first). Saved with the server stopped; used from the next startup." />
                 <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
                   <TextBlock Text="MARCH LEADER SPEED SONG -%" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
-                  <TextBox x:Name="RaidMarchLeaderSpeedSongReduction" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="15" />
+                  <TextBox x:Name="RaidMarchLeaderSpeedSongReduction" Style="{StaticResource SearchBox}" Width="72" TextAlignment="Center" VerticalAlignment="Center" Text="15" />
                 </StackPanel>
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
                            Text="Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald while it leads (0 to 100; the leader never falls below base speed). Saved with the server stopped; used from the next startup." />
