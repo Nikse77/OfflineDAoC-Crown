@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-12-12: the crown greeting rules: own capital, 600 units, gender and one greeting per entry.</summary>
+    /// <summary>Owner 2026-12-12: the crown greeting rules: own capital, 350 units, gender and one greeting per entry.</summary>
     [TestFixture]
     public class UT_RealmCrownBows
     {
