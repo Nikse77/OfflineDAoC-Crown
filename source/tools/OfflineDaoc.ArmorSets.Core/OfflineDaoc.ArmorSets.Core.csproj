@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Owner 2026-12-12: the core of Armor Set Studio, the program that adds and edits the owner's own Catacombs armor sets (never the
+    stock ones, never the crowns). Pure logic on the client's files: MPK archives, DXT1 textures, the gamedata tables. WPF is used
+    only to read and write PNG files.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <OutputType>Library</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OfflineDaoc.ArmorSets</RootNamespace>
+    <AssemblyName>OfflineDaoc.ArmorSets.Core</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="OfflineDaoc.ArmorSets.Tests" />
+  </ItemGroup>
+
+</Project>
