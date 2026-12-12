@@ -1,0 +1,80 @@
+# Armor Set Studio
+
+Owner 2026-12-12. A separate program next to the dashboard that adds a new armor set of the owner, or edits one of the owner's
+sets, for the **Catacombs figure models**: the owner paints PNGs on the game's layouts, the program puts them into the client and
+offers the new pieces at the **Bounty Reskin Master**. Stock sets and the crowns are never touched.
+
+Source: `source/tools/OfflineDaoc.ArmorSets` (the window, `ArmorSetStudio.exe`), `source/tools/OfflineDaoc.ArmorSets.Core` (the
+logic), `source/tools/OfflineDaoc.ArmorSets.Tests`. Icon: `tools/claude-version/make_armor_set_studio_icon.py`.
+
+## 1. Start
+
+- `playable\ARMOR SET STUDIO.cmd`, or the **Armor Set Studio** shortcut on the desktop (written by `install.ps1`).
+- The program lives in `playable\runtime\armor-set-studio`. It finds `runtime\client-opendaoc` by itself; elsewhere it asks for
+  the folder once and remembers it (`%LOCALAPPDATA%\OfflineDaoc\armor-set-studio.txt`).
+
+## 2. What a set is
+
+A set is five items (Breast, Legs, Arms, Gloves, Boots), copies of the five stock items of its material, named
+`<set> <piece>`. Their Catacombs skin columns of `objects.csv` (66 male body, 67 female body, 68 arms, 69 gloves, 70 legs,
+71 boots) point to new `pskins.csv` rows, whose material is a new `mskins.csv` row in the owner's archive
+`app\figures\Mskins\mskin097.mpk`. The classic columns stay stock: a character with the classic figure models sees the stock
+armor of the material.
+
+| Material | Stock items copied |
+|---|---|
+| Plate | 46-50 (Alb Plate 1) |
+| Chain | 41-45 |
+| Leather | 36-40 |
+| Studded | 51, 52, 53, 80, 54 (Alb Riveted) |
+| Reinforced | 383-387 (Celtic Reinforced 1) |
+| Scale | 388-392 (Celtic Scaled 1) |
+| Cloth | 139-143 |
+
+The program lists as "your sets" every item whose Catacombs column leads to `mskin097.mpk`: in December 2026 the eleven sets
+Royal Armor, Silver Armor, Royal Chain, Royal Leather, Regal Mage Cloth, Royal Guard Plate/Chain/Cloth, Royal Studded Leather,
+Royal Reinforced Leather and Royal Scale Armor (items 4842-4896).
+
+## 3. Use
+
+- **New set**: type the name (3 to 40 letters, digits, spaces, apostrophes or dashes; not used by another item or set) and
+  choose the material. The program shows the item ids it will take (after the last ones) and the names.
+- **Edit a set**: pick it on the left. Name, material and ids do not change; load only the textures to change.
+- **Download template**: a zip with the six stock layouts of the material, at the game's size, named as the program expects
+  them back (`cata_<look>_<layout>.png`). For a set of yours, **Download current textures** gives its textures as they are.
+- **Load PNG** per texture, or **Load PNGs from a zip / folder**: a file goes to the texture whose layout name it ends with.
+  A painting of another size is resized to the game's (Lanczos); the preview shows the texture as the game will get it
+  (DXT1). A new set needs all six textures.
+- **Install**: shows the files it will write and asks for confirmation; refuses while `game.exe` runs on this PC.
+
+## 4. What Install writes
+
+1. A backup of every file it is about to change in `runtime\client-opendaoc-backup-armorset-<set>-<date-time>\`, with
+   `armorset-backup.txt` (the list) and `RESTORE.txt`.
+2. `app\gamedata.mpk` (new set only: its rows added after the last ones; nothing else changes) and
+   `app\figures\Mskins\mskin097.mpk` (DXT1 textures with every mip level, entries sorted by name: the client finds files by
+   binary search). Each file is written to a temporary name and moved over the old one.
+3. The paintings as painted in `tools\skins\<texture>.png`, added to `client-sync-files.txt` and `tools\CHECKSUMS.txt`.
+4. `runtime\data\armor_set_looks.csv` (next to the database): one row `id;name;category` per piece of every owner set
+   (Breast torso, Legs legs, Arms arms, Gloves hands, Boots feet). The Bounty Reskin Master reads it again whenever it changes,
+   so the set is offered at the next hand-over, with no restart (log `ARMORY_RESKIN_OWNER_LOOKS`).
+5. A check of the written files: the set is listed, its textures are in the archive, the archive is sorted, the reskin file
+   lists it.
+
+The LAN PCs get the client files with the dashboard's client update. **Restore a backup** puts every file of a backup back
+and removes the files that install added.
+
+## 5. Install
+
+Armor Set Studio is part of the **dashboard** component of `tools/dev-workflow/install.ps1`: its tests run with the dashboard's,
+an open Armor Set Studio stops the install, and the install copies it to `runtime\armor-set-studio`, copies
+`ARMOR SET STUDIO.cmd` to `playable`, writes the desktop shortcut and, when `runtime\data\armor_set_looks.csv` is missing,
+writes it (`ArmorSetStudio.exe --write-reskin-file`). The server reads that file since the same change: install server and
+dashboard together (`both`) the first time, or the owner's sets leave the master until the file exists.
+
+## 6. Limits
+
+- Only the Catacombs figure models; helms are a later phase (their Catacombs texture source is still to be studied).
+- No deletion: items in the database keep the model ids.
+- The companions' looks (`CompanionArmorAppearance`) use fixed models of the owner's sets: editing those sets changes them too.
+- Textures the program does not change stay byte for byte as they are in `mskin097.mpk`.

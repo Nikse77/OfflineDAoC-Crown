@@ -46,7 +46,8 @@ not maintained here.
   [docs/LLM-QUICKSTART.md](docs/LLM-QUICKSTART.md) covers customizing with your own AI. The exact installation procedure
   (`tools/dev-workflow/install.ps1`), the versions and the failure codes are in
   [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md), sections 5.1 and 6. How relic raids work:
-  [docs/RELIC-RAID.md](docs/RELIC-RAID.md); dragon raids: [docs/DRAGON-RAID.md](docs/DRAGON-RAID.md).
+  [docs/RELIC-RAID.md](docs/RELIC-RAID.md); dragon raids: [docs/DRAGON-RAID.md](docs/DRAGON-RAID.md);
+  the owner's own armor sets (Armor Set Studio): [docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md).
 - **Where the code is:**
   - `source/server`: the game server and all bot AI.
   - `source/tools`: the dashboard, the progress importer and the release tools.

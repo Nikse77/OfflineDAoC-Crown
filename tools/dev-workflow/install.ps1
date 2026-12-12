@@ -52,6 +52,8 @@ if ($Playable) { $Play = $Playable } else { $Play = Join-Path (Split-Path $Repo 
 $ServerDir = Join-Path $Play 'runtime/server'
 $DashboardDir = Join-Path $Play 'runtime/dashboard'
 $ClientDir = Join-Path $Play 'runtime/dashboard-client'
+# Owner 2026-12-12: Armor Set Studio is installed with the dashboard (no version of its own).
+$ArmorStudioDir = Join-Path $Play 'runtime/armor-set-studio'
 $VersionScript = Join-Path $PSScriptRoot 'version.ps1'
 
 # The text files at the root of the playable folder (owner 2026-11-25): the repository copy is the current one, the playable copy is
@@ -147,7 +149,9 @@ function Test-RelevantPath([string]$Component, [string]$Path) {
                $ClientSharedDesktopPaths -contains $p
     }
     if ($Component -eq 'dashboard') {
-        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal)
+        return $p.StartsWith('source/tools/OfflineDaoc.Dashboard.Desktop/', [System.StringComparison]::Ordinal) -or
+               $p.StartsWith('source/tools/OfflineDaoc.ArmorSets/', [System.StringComparison]::Ordinal) -or
+               $p.StartsWith('source/tools/OfflineDaoc.ArmorSets.Core/', [System.StringComparison]::Ordinal)
     }
     return $false
 }
@@ -432,6 +436,51 @@ function Copy-Dashboard {
     }
 }
 
+# Owner 2026-12-12: Armor Set Studio (source/tools/OfflineDaoc.ArmorSets): built and copied with the dashboard, started from
+# playable\ARMOR SET STUDIO.cmd or its desktop shortcut. The Bounty Reskin Master's file of the owner's sets is written once,
+# when it is missing, so the owner's sets stay offered from the first start of a server that reads it.
+function Install-ArmorSetStudio {
+    $source = Join-Path $Repo 'source/tools/OfflineDaoc.ArmorSets'
+    Log 'building Armor Set Studio...'
+    Push-Location $source
+    & dotnet build -c Release --nologo -v q -nodeReuse:false
+    $buildCode = $LASTEXITCODE
+    Pop-Location
+    if ($buildCode -ne 0) { Die 12 ("Armor Set Studio build failed with exit code {0}" -f $buildCode) }
+
+    $built = Join-Path $source 'bin/Release/net10.0-windows'
+    Mirror $built $ArmorStudioDir
+    $exe = Join-Path $ArmorStudioDir 'ArmorSetStudio.exe'
+    if ((Get-FileHash (Join-Path $built 'ArmorSetStudio.dll') -Algorithm SHA256).Hash -ne
+        (Get-FileHash (Join-Path $ArmorStudioDir 'ArmorSetStudio.dll') -Algorithm SHA256).Hash) { Die 15 'ArmorSetStudio.dll copy differs' }
+
+    $launcher = 'ARMOR SET STUDIO.cmd'
+    Copy-Item -Force (Join-Path $source $launcher) (Join-Path $Play $launcher)
+
+    $desktop = [Environment]::GetFolderPath('Desktop')
+    if ($desktop) {
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut((Join-Path $desktop 'Armor Set Studio.lnk'))
+        if ($link.TargetPath -ne $exe -or $link.IconLocation -ne "$exe,0") {
+            $link.TargetPath = $exe
+            $link.WorkingDirectory = $ArmorStudioDir
+            $link.IconLocation = "$exe,0"
+            $link.Description = 'Armor Set Studio: your own Catacombs armor sets'
+            $link.Save()
+            Log 'desktop shortcut "Armor Set Studio" written'
+        }
+    }
+
+    $looks = Join-Path $Play 'runtime/data/armor_set_looks.csv'
+    if (-not (Test-Path $looks)) {
+        $client = Join-Path $Play 'runtime/client-opendaoc'
+        $run = Start-Process -FilePath $exe -ArgumentList @('--write-reskin-file', '--client', "`"$client`"") -Wait -PassThru
+        if ($run.ExitCode -ne 0 -or -not (Test-Path $looks)) { Die 15 ("Armor Set Studio could not write {0} (exit code {1})" -f $looks, $run.ExitCode) }
+        Log ("{0} written ({1} rows)" -f $looks, (@(Get-Content $looks).Count - 1))
+    }
+    Log ("Armor Set Studio installed in {0}" -f $ArmorStudioDir)
+}
+
 function Copy-Client {
     $built = Join-Path $Repo 'source/tools/OfflineDaoc.Dashboard.Client/bin/Release/net10.0-windows/win-x64'
     if (-not (Test-Path $built)) { Die 15 "missing $built" }
@@ -564,6 +613,20 @@ if ($doDashboard -or $doClient) {
     if ($dashboardTestCode -ne 0) { Die 13 ("dashboard tests failed with exit code {0}" -f $dashboardTestCode) }
 }
 
+# Owner 2026-12-12: Armor Set Studio's tests (read-only on the client files) run with the dashboard's, and an open Armor Set Studio
+# stops the install before anything is closed: it may be in the middle of installing a set.
+if ($doDashboard) {
+    if (@(Get-Process -Name 'ArmorSetStudio' -ErrorAction SilentlyContinue).Count -gt 0) {
+        Die 11 'Armor Set Studio is open: close it first'
+    }
+    Log 'running the Armor Set Studio tests...'
+    Push-Location (Join-Path $Repo 'source/tools/OfflineDaoc.ArmorSets.Tests')
+    & dotnet test -c Release --nologo -v q --logger 'console;verbosity=minimal'
+    $armorTestCode = $LASTEXITCODE
+    Pop-Location
+    if ($armorTestCode -ne 0) { Die 13 ("Armor Set Studio tests failed with exit code {0}" -f $armorTestCode) }
+}
+
 # The server is stopped only when the server itself is installed (owner 2026-11-24): the dashboard is no longer tied to it, so a dashboard
 # install closes and replaces the dashboard and leaves a running server alone.
 if ($doServer) { Stop-ServerIfRunning }
@@ -614,6 +677,7 @@ if ($doDashboard) {
 
     Assert-ProductVersion (Join-Path $dashboardSource 'bin/Release/net10.0-windows/OfflineDaoc.Dashboard.Desktop.dll') $dashboardVersion 'OfflineDaoc.Dashboard.Desktop.dll'
     Copy-Dashboard
+    Install-ArmorSetStudio
 }
 
 if ($doClient) {

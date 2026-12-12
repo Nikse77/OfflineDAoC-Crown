@@ -14,7 +14,12 @@
     <Nullable>enable</Nullable>
     <RootNamespace>OfflineDaoc.ArmorSets.Studio</RootNamespace>
     <AssemblyName>ArmorSetStudio</AssemblyName>
+    <ApplicationIcon>armor-set-studio.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="armor-set-studio.ico" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\OfflineDaoc.ArmorSets.Core\OfflineDaoc.ArmorSets.Core.csproj" />

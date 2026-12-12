@@ -12,9 +12,6 @@ namespace OfflineDaoc.ArmorSets.Studio;
 /// </summary>
 public partial class MainWindow : Window
 {
-    private static readonly string SettingsFile =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "OfflineDaoc", "armor-set-studio.txt");
-
     private string _client = "";
     private ArmorWorkspace? _workspace;
     private ArmorSet? _set;          // the owner's set on screen; null for a new set
@@ -33,11 +30,11 @@ public partial class MainWindow : Window
 
     private void Start()
     {
-        string? client = FindClient();
+        string? client = ClientLocator.Find();
         if (client == null)
         {
             var dialog = new OpenFolderDialog { Title = "Choose the client-opendaoc folder of the install (runtime\\client-opendaoc)" };
-            if (dialog.ShowDialog(this) != true || !IsClient(dialog.FolderName))
+            if (dialog.ShowDialog(this) != true || !ClientLocator.IsClient(dialog.FolderName))
             {
                 MessageBox.Show(this, "No client-opendaoc folder with app\\gamedata.mpk was chosen.", "Armor Set Studio");
                 Close();
@@ -46,31 +43,8 @@ public partial class MainWindow : Window
             client = dialog.FolderName;
         }
         _client = Path.GetFullPath(client);
-        try
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            File.WriteAllText(SettingsFile, _client);
-        }
-        catch (IOException) { }
+        ClientLocator.Remember(_client);
         Reload(null);
-    }
-
-    private static bool IsClient(string folder) => File.Exists(Path.Combine(folder, "app", ArmorWorkspace.GameDataPath)) &&
-                                                   File.Exists(Path.Combine(folder, "app", ArmorWorkspace.OwnerArchivePath));
-
-    /// <summary>The remembered folder, else the install the program sits in (…\runtime\client-opendaoc), found walking up.</summary>
-    private static string? FindClient()
-    {
-        try
-        {
-            if (File.Exists(SettingsFile) && File.ReadAllText(SettingsFile).Trim() is { Length: > 0 } saved && IsClient(saved)) return saved;
-        }
-        catch (IOException) { }
-        for (var dir = new DirectoryInfo(AppContext.BaseDirectory); dir != null; dir = dir.Parent)
-            foreach (string candidate in new[] { "client-opendaoc", Path.Combine("runtime", "client-opendaoc"), Path.Combine("playable", "runtime", "client-opendaoc") })
-                if (IsClient(Path.Combine(dir.FullName, candidate)))
-                    return Path.Combine(dir.FullName, candidate);
-        return null;
     }
 
     private void Reload(string? select)
