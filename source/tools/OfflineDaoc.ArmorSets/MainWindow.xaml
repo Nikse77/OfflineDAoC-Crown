@@ -71,7 +71,7 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border BorderBrush="#3C3C3C" BorderThickness="1" Background="#252526" Margin="0,0,8,8" Padding="8" Width="440">
+                                <Border BorderBrush="#3C3C3C" BorderThickness="1" Background="#252526" Margin="0,0,8,8" Padding="8" Width="420">
                                     <StackPanel>
                                         <TextBlock Text="{Binding ColumnName}" FontWeight="SemiBold" />
                                         <TextBlock Text="{Binding FileName}" Foreground="#A0A0A0" FontSize="11" TextTrimming="CharacterEllipsis" />
