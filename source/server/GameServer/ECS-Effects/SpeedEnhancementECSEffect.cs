@@ -19,7 +19,13 @@
             base.OnStartEffect();
             double multiplier = SpellHandler.Spell.Value / 100.0;
             // Owner 2026-12-12: only the raid's march leader gets a reduced speed song while it leads; the base speed is the floor.
-            if (RaidMarchLeaderSpeedSong.IsSpeedSongClass(SpellHandler.Caster?.CharacterClass?.ID ?? 0) &&
+            int songClassId = SpellHandler.Caster switch
+            {
+                GamePlayer player => player.CharacterClass?.ID ?? 0,
+                GameBot bot => bot.CharacterClass?.ID ?? 0,
+                _ => 0,
+            };
+            if (RaidMarchLeaderSpeedSong.IsSpeedSongClass(songClassId) &&
                 AutonomousRvrEventLayer.IsMarchLeader(Owner))
                 multiplier = RaidMarchLeaderSpeedSong.Multiplier(multiplier, RaidProperties.RAID_MARCH_LEADER_SPEED_SONG_REDUCTION);
             Owner.BuffBonusMultCategory1.Set((int) eProperty.MaxSpeed, this, multiplier);
