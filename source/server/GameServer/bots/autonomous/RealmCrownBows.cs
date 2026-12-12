@@ -35,6 +35,8 @@ namespace DOL.GS
 
         private static readonly ConditionalWeakTable<GameLiving, RulerState> Rulers = new();
         private static readonly ConditionalWeakTable<GameNPC, SubjectState> Subjects = new();
+        // The six crown slots (three High Kings, three Kings): a slot that changes or empties ends the old ruler's entry.
+        private static readonly GameLiving[] LastRulers = new GameLiving[6];
         private static ECSGameTimer _timer;
         private static long _nextSession;
 
@@ -71,16 +73,24 @@ namespace DOL.GS
             if (view == null)
                 return;
 
-            ScanRuler(view.HighKing(eRealm.Albion), eRealm.Albion, now);
-            ScanRuler(view.HighKing(eRealm.Midgard), eRealm.Midgard, now);
-            ScanRuler(view.HighKing(eRealm.Hibernia), eRealm.Hibernia, now);
-            ScanRuler(view.King(eRealm.Albion), eRealm.Albion, now);
-            ScanRuler(view.King(eRealm.Midgard), eRealm.Midgard, now);
-            ScanRuler(view.King(eRealm.Hibernia), eRealm.Hibernia, now);
+            ScanRuler(view.HighKing(eRealm.Albion), eRealm.Albion, now, 0);
+            ScanRuler(view.HighKing(eRealm.Midgard), eRealm.Midgard, now, 1);
+            ScanRuler(view.HighKing(eRealm.Hibernia), eRealm.Hibernia, now, 2);
+            ScanRuler(view.King(eRealm.Albion), eRealm.Albion, now, 3);
+            ScanRuler(view.King(eRealm.Midgard), eRealm.Midgard, now, 4);
+            ScanRuler(view.King(eRealm.Hibernia), eRealm.Hibernia, now, 5);
         }
 
-        private static void ScanRuler(GameLiving ruler, eRealm realm, long now)
+        private static void ScanRuler(GameLiving ruler, eRealm realm, long now, int slot)
         {
+            GameLiving previous = LastRulers[slot];
+            if (!ReferenceEquals(previous, ruler))
+            {
+                if (previous != null)
+                    Rulers.GetOrCreateValue(previous).InCapital = false;
+                LastRulers[slot] = ruler;
+            }
+
             if (ruler == null)
                 return;
 
