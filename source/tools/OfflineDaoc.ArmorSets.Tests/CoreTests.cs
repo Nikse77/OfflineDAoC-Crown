@@ -83,6 +83,23 @@ public class CoreTests
     }
 
     [Test]
+    public void APngGoesIntoAZipAndComesBack()
+    {
+        var image = new RgbImage(8, 4);
+        for (int i = 0; i < image.Pixels.Length; i++) image.Pixels[i] = (byte)(i * 7);
+        var zipBytes = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(zipBytes, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        using (Stream entry = zip.CreateEntry("a.png").Open())
+            Png.Save(image, entry);   // a new zip entry cannot seek
+        zipBytes.Position = 0;
+        using var read = new System.IO.Compression.ZipArchive(zipBytes, System.IO.Compression.ZipArchiveMode.Read);
+        var copy = new MemoryStream();
+        using (Stream entry = read.GetEntry("a.png")!.Open()) entry.CopyTo(copy);
+        copy.Position = 0;
+        Assert.That(Png.Load(copy).Pixels, Is.EqualTo(image.Pixels));
+    }
+
+    [Test]
     public void APaintingOfAnotherSizeIsResized()
     {
         var image = new RgbImage(10, 20);

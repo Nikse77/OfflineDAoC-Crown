@@ -138,6 +138,11 @@ public static class Png
         var bitmap = BitmapSource.Create(image.Width, image.Height, 96, 96, PixelFormats.Rgb24, null, image.Pixels, image.Width * 3);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(bitmap));
-        encoder.Save(stream);
+        // Owner 2026-12-12: the encoder seeks in its stream; a new zip entry cannot ("Specified method is not supported" on
+        // Download template). The PNG is made in memory and then copied, so any stream will do.
+        using var memory = new MemoryStream();
+        encoder.Save(memory);
+        memory.Position = 0;
+        memory.CopyTo(stream);
     }
 }
