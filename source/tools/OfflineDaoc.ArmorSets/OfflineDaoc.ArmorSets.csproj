@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Owner 2026-12-12: Armor Set Studio, a separate program next to the dashboard. It adds a new Catacombs armor set of the owner or
+    edits one of the owner's sets (never a stock set, never a crown): templates to download, the owner's PNGs, then the install
+    into client-opendaoc (gamedata.mpk, mskin097.mpk, tools\skins, sync list, checksums) and runtime\data\armor_set_looks.csv
+    for the Bounty Reskin Master, after a backup.
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>OfflineDaoc.ArmorSets.Studio</RootNamespace>
+    <AssemblyName>ArmorSetStudio</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\OfflineDaoc.ArmorSets.Core\OfflineDaoc.ArmorSets.Core.csproj" />
+  </ItemGroup>
+
+</Project>

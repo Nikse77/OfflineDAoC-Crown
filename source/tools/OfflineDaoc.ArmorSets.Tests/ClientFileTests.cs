@@ -78,6 +78,17 @@ public class ClientFileTests
     }
 
     [Test]
+    public void TheReskinFileListsTheFiftyFivePiecesTheServerOfferedInDecember()
+    {
+        string[] slots = ["Breast", "Legs", "Arms", "Gloves", "Boots"];
+        string[] categories = ["torso", "legs", "arms", "hands", "feet"];
+        var expected = new List<string> { "id;name;category" };
+        foreach (var (name, _, first) in OwnerSetsOfDecember.OrderBy(s => s.FirstObject))
+            for (int i = 0; i < 5; i++) expected.Add($"{first + i};{name} {slots[i]};{categories[i]}");
+        Assert.That(OwnerLooks.Generate(Workspace.Data).TrimEnd('\n').Split('\n'), Is.EqualTo(expected));
+    }
+
+    [Test]
     public void EveryOwnerTextureHasTheToolsHeaderAndTheTopLevelOfItsPainting()
     {
         var archive = Mpk.Read(File.ReadAllBytes(Path.Combine(App, ArmorWorkspace.OwnerArchivePath)));
