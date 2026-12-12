@@ -1496,6 +1496,13 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>
+    /// Owner 2026-12-12: a raid is on a march leg. Pure: an ordinary siege has no raid id, a muster or an arrived leg is not a
+    /// march, and the engage leg is a fight. Tested.
+    /// </summary>
+    public static bool IsRaidMarch(string raidId, RaidLegKind? kind, long arrivedTick) =>
+        !string.IsNullOrEmpty(raidId) && kind == RaidLegKind.March && arrivedTick == 0;
+
+    /// <summary>
     /// Owner 2026-12-12: true while this bot is the march leader of an active raid march. It reads the same fields and march
     /// state as <see cref="MarchLeader(string)"/>, without promoting or replacing anybody.
     /// </summary>
@@ -1514,10 +1521,7 @@ public static partial class AutonomousRvrEventLayer
                     continue;
                 if (!IsLiveArmyMember(active, bot))
                     continue;
-                bool marching = active.RaidLeg != null
-                    ? active.RaidLeg.Kind == RaidLegKind.March && active.RaidLegArrivedTick == 0
-                    : !active.BattleStarted && active.Marching;
-                if (marching)
+                if (IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick))
                     return true;
             }
         }

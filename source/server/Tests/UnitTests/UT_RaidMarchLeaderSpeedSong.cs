@@ -26,5 +26,14 @@ namespace DOL.UnitTests
         [TestCase(0, false)]
         public void OnlyTheThreeSpeedSongClassesArePenalised(int classId, bool expected) =>
             Assert.That(RaidMarchLeaderSpeedSong.IsSpeedSongClass(classId), Is.EqualTo(expected));
+
+        [TestCase(null, AutonomousRvrEventLayer.RaidLegKind.March, 0L, false, TestName = "An ordinary siege is not a raid march")]
+        [TestCase("", AutonomousRvrEventLayer.RaidLegKind.March, 0L, false)]
+        [TestCase("dragon-albion-1", AutonomousRvrEventLayer.RaidLegKind.March, 0L, true)]
+        [TestCase("dragon-albion-1", AutonomousRvrEventLayer.RaidLegKind.March, 1L, false, TestName = "An arrived leg is not a march")]
+        [TestCase("dragon-albion-1", AutonomousRvrEventLayer.RaidLegKind.Muster, 0L, false)]
+        [TestCase("dragon-albion-1", AutonomousRvrEventLayer.RaidLegKind.Engage, 0L, false)]
+        public void OnlyARaidMarchLegCounts(string raidId, AutonomousRvrEventLayer.RaidLegKind kind, long arrivedTick, bool expected) =>
+            Assert.That(AutonomousRvrEventLayer.IsRaidMarch(raidId, kind, arrivedTick), Is.EqualTo(expected));
     }
 }
