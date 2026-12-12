@@ -24,7 +24,7 @@ namespace DOL.GS.Commands
 	[CmdAttribute(
 		"&speed",
 		ePrivLevel.GM,
-		"Change base speed of target (no parameter to see current speed)",
+		"Change base speed of a GM character or an NPC (players without GM and bots always use the default)",
 		"/speed [newSpeed]")]
 	public class SpeedCommandHandler : AbstractCommandHandler, ICommandHandler
 	{
@@ -45,6 +45,21 @@ namespace DOL.GS.Commands
 				return;
 			}
 
+            GamePlayer playerTarget = target as GamePlayer;
+
+            if ( playerTarget != null &&
+                 ( playerTarget.Client == null || playerTarget.Client.Account.PrivLevel < (uint) ePrivLevel.GM ) )
+            {
+                DisplayMessage( client, "Only a GM character may keep a custom base speed; this character always uses the default." );
+                return;
+            }
+
+            if ( target is GameBot )
+            {
+                DisplayMessage( client, "Bots always use the default base speed." );
+                return;
+            }
+
             short speed;
 
             if ( short.TryParse( args[1], out speed ) )
@@ -55,11 +70,9 @@ namespace DOL.GS.Commands
 
                 if ( npc == null )
                 {
-                    GamePlayer targetPlayer = target as GamePlayer;
-
-                    if ( targetPlayer != null )
+                    if ( playerTarget != null )
                     {
-                        targetPlayer.Out.SendUpdateMaxSpeed();
+                        playerTarget.Out.SendUpdateMaxSpeed();
                     }
                 }
                 else

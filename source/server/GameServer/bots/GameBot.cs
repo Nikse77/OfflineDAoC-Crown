@@ -273,6 +273,13 @@ namespace DOL.GS
         public override int MaxConcentration => GetModified(eProperty.MaxConcentration);
         public override int Concentration => MaxConcentration - (effectListComponent?.UsedConcentration ?? 0);
 
+        // Owner 2026-12-12: a bot is never a GM character, so its base speed is always the default and /speed never sticks.
+        public override short MaxSpeedBase
+        {
+            get => (short) BASE_RUN_SPEED;
+            set => base.MaxSpeedBase = (short) BASE_RUN_SPEED;
+        }
+
         // Bot buffs retain their real point budget, but not the human 20-effect cap.
         // Check before queuing a cast so exhausted buffers can move/rest instead of retrying.
         public bool CanAffordConcentration(Spell spell) => spell != null &&

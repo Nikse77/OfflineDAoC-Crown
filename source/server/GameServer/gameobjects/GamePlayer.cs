@@ -8617,14 +8617,22 @@ namespace DOL.GS
         }
 
         /// <summary>
+        /// The base speed a character may use. A character without GM privileges always runs at the default; a GM keeps the
+        /// stored value (the old client default 191 is read as the current default). Owner 2026-12-12.
+        /// </summary>
+        public static short BaseSpeedFor(bool gameMaster, int storedSpeed) =>
+            !gameMaster || storedSpeed == PLAYER_BASE_SPEED ? (short) BASE_RUN_SPEED : (short) storedSpeed;
+
+        /// <summary>
         /// Gets or sets the max speed of this player
         /// (delegate to PlayerCharacter)
         /// </summary>
         public override short MaxSpeedBase
         {
             // A character saved with the old base (191) runs at the current one; the saved value is not rewritten.
+            // Owner 2026-12-12: a character without GM privileges always runs at the default base speed.
             get => DBCharacter != null
-                ? (short) (DBCharacter.MaxSpeed == PLAYER_BASE_SPEED ? BASE_RUN_SPEED : DBCharacter.MaxSpeed)
+                ? BaseSpeedFor(Client?.Account != null && Client.Account.PrivLevel >= (uint) ePrivLevel.GM, DBCharacter.MaxSpeed)
                 : base.MaxSpeedBase;
             set
             {
@@ -10153,6 +10161,9 @@ namespace DOL.GS
                 return;
 
             m_dbCharacter = dbCoreCharacter;
+            // Owner 2026-12-12: a character without GM privileges always runs at the default base speed; a value saved by /speed is cleared.
+            if (Client.Account.PrivLevel < (uint) ePrivLevel.GM && DBCharacter.MaxSpeed != BASE_RUN_SPEED)
+                MaxSpeedBase = BASE_RUN_SPEED;
             m_previousLoginDate = DBCharacter.LastPlayed;
             DBCharacter.LastPlayed = DateTime.Now; // Has to be updated on load to ensure time offline isn't added to character /played.
             IsMuted = Client.Account.IsMuted; // Account mutes are persistent.

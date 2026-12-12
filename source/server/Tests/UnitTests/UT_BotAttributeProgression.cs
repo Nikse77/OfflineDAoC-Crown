@@ -256,6 +256,17 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ABotAlwaysUsesTheDefaultBaseSpeed()
+        {
+            var owner = (Owner)RuntimeHelpers.GetUninitializedObject(typeof(Owner)); owner.Level = 50;
+            var bot = new GameBot(owner, (byte)eCharacterClass.Wizard, "SpeedTester", (byte)eRace.Briton, botLevel: 50);
+            _constructed.Add(bot);
+            Assert.That(bot.MaxSpeedBase, Is.EqualTo((short) GamePlayer.BASE_RUN_SPEED));
+            bot.MaxSpeedBase = 999;
+            Assert.That(bot.MaxSpeedBase, Is.EqualTo((short) GamePlayer.BASE_RUN_SPEED), "a /speed value must not stick to a bot");
+        }
+
+        [Test]
         public void SavedProfileLoadingDoesNotConstructAtOwnersHigherLevel()
         {
             var owner = (Owner)RuntimeHelpers.GetUninitializedObject(typeof(Owner)); owner.Level = 30;
