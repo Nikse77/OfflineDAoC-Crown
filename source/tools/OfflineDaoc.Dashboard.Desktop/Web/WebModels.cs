@@ -89,7 +89,8 @@ internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool Ma
     double ManaRegenModifier, double EnduranceRegenModifier, bool FairplayMode = false,
     bool SendAlliedBots = true, bool SendEnemyBots = false, int? ClientVisibilityDistance = null,
     bool YuleHelmets = false, double? BotRr3RpRate = null, int? RelicRaidAttackers = null, int? RelicRaidDefenders = null,
-    int? RelicRaidThirdRealm = null, int? RelicRaidMusterMissingGroups = null, int? DragonRaidAttackers = null);
+    int? RelicRaidThirdRealm = null, int? RelicRaidMusterMissingGroups = null, int? DragonRaidAttackers = null,
+    int? RaidMarchLeaderSpeedSongReduction = null);
 
 internal sealed record GoalWeightsDto(int SoloPve, int GroupPve, int Rvr, int Battlegrounds);
 

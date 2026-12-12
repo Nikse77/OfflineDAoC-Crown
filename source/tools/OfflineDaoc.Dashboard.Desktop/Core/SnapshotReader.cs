@@ -202,7 +202,8 @@ internal sealed class SnapshotReader
             Sql.ReadServerInteger(connection, "relic_raid_attackers", 80), Sql.ReadServerInteger(connection, "relic_raid_defenders", 32),
             Sql.ReadServerInteger(connection, "relic_raid_third_realm", 0),
             Sql.ReadServerInteger(connection, "raid_muster_missing_groups", 2),
-            Sql.ReadServerInteger(connection, "dragon_raid_attackers", 80));
+            Sql.ReadServerInteger(connection, "dragon_raid_attackers", 80),
+            Sql.ReadServerInteger(connection, "raid_march_leader_speed_song_reduction", 15));
     }
 
     /// <summary>The dashboard-owned desired state joined with the server-owned effective/pausable flags.</summary>

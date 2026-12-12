@@ -142,6 +142,8 @@ internal static class WebAdmin
             (o.RelicRaidThirdRealm is null ? 0 : 1) + (o.RelicRaidMusterMissingGroups is null ? 0 : 1) +
             (o.DragonRaidAttackers is null ? 0 : 1);
         if (raidNumbers is not (0 or 5)) return "Send all five realm raid numbers, or none.";
+        if (o.RaidMarchLeaderSpeedSongReduction is int speedSongReduction && speedSongReduction is < 0 or > 100)
+            return "The march leader speed song reduction must be 0 to 100.";
         return null;
     }
 }

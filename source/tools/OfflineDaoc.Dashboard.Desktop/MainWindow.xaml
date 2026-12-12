@@ -875,6 +875,12 @@
                 </StackPanel>
                 <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
                            Text="Dragon raid army: level-50 bots of the realm that hunt its own dragon (8 to 240, in groups of eight, the High King's group first). Saved with the server stopped; used from the next startup." />
+                <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
+                  <TextBlock Text="MARCH LEADER SPEED SONG -%" Style="{StaticResource OptionName}" Margin="0,0,6,0" />
+                  <TextBox x:Name="RaidMarchLeaderSpeedSongReduction" Style="{StaticResource SearchBox}" Width="54" TextAlignment="Center" VerticalAlignment="Center" Text="15" />
+                </StackPanel>
+                <TextBlock Margin="0,4,0,0" Style="{StaticResource OptionHelp}"
+                           Text="Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald while it leads (0 to 100; the leader never falls below base speed). Saved with the server stopped; used from the next startup." />
               </StackPanel>
 
               <TextBlock Grid.Row="24" Grid.ColumnSpan="3" x:Name="OptionsStatus" Margin="0,14,0,0" FontStyle="Italic" TextWrapping="Wrap"

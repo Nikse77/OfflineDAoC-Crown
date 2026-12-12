@@ -228,7 +228,7 @@ internal sealed record DashboardSnapshot(string ServerState, List<BotRow> Bots, 
     bool FairplayMode = false, bool SendAlliedBots = true, bool SendEnemyBots = false, int ClientVisibilityDistance = 6000,
     bool YuleHelmets = false, IReadOnlyList<RulerRow>? Rulers = null, double BotRr3RpRate = 0.25,
     int RelicRaidAttackers = 80, int RelicRaidDefenders = 32, int RelicRaidThirdRealm = 0,
-    int RelicRaidMusterMissingGroups = 2, int DragonRaidAttackers = 80);
+    int RelicRaidMusterMissingGroups = 2, int DragonRaidAttackers = 80, int RaidMarchLeaderSpeedSongReduction = 15);
 
 /// <summary>One keep of the FRONTIERS tab, as the server last saved it (owner realm and the guild that claimed it).</summary>
 internal sealed record KeepRow(string Name, string Location, string Realm, string OriginalRealm, int Level, string ClaimedBy);

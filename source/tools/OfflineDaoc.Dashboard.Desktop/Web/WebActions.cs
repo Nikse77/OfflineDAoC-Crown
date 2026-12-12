@@ -410,6 +410,8 @@ internal sealed class WebActions
                     o.RelicRaidThirdRealm is int thirdRealm && o.RelicRaidMusterMissingGroups is int missing &&
                     o.DragonRaidAttackers is int dragon)
                     _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm, missing, dragon);
+                if (o.RaidMarchLeaderSpeedSongReduction is int speedSongReduction)
+                    _settings.PersistRaidMarchLeaderSpeedSongReduction(speedSongReduction);
             });
             await _window.RefreshAsync();
             return "The options were saved; they are used at the next server startup.";
