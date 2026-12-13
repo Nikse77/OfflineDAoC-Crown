@@ -218,7 +218,22 @@ public static partial class AutonomousRvrEventLayer
             ActiveEvent active = RaidEvent(raidId);
             if (active == null)
                 return false;
+            GameBot previous = active.MarchLeader;
             active.RaidArmyLeader = leader;
+            if (leader != null && IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick))
+            {
+                active.MarchLeader = leader;
+                MarkMarchLeader(previous, leader);
+            }
+            else if (leader == null && IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick) &&
+                     active.MarchLeader != null && IsLiveArmyMember(active, active.MarchLeader))
+            {
+                MarkMarchLeader(previous, active.MarchLeader);
+            }
+            else
+            {
+                ClearMarchLeader(active);
+            }
             if (leader != null && !string.IsNullOrEmpty(forceId) && active.Attackers.ContainsKey(forceId))
                 active.Mustered[leader.DatabaseID] = (forceId, GameLoop.GameLoopTime, leader, new(leader.X, leader.Y, leader.Z));
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
@@ -277,6 +292,7 @@ public static partial class AutonomousRvrEventLayer
         active.RaidLegArrivedTick = 0;
         active.RaidLegHoldUntilTick = 0;
         active.Marching = true;
+        ClearMarchLeader(active);
         active.MarchLeader = null;
         if (kind == RaidLegKind.Muster)
             active.Mustered.Clear();
@@ -293,6 +309,7 @@ public static partial class AutonomousRvrEventLayer
             ActiveEvent active = RaidEvent(raidId);
             if (active != null)
             {
+                ClearMarchLeader(active);
                 active.RaidLeg = null;
                 active.RaidLegArrivedTick = 0;
                 active.RaidLegHoldUntilTick = 0;
@@ -310,6 +327,7 @@ public static partial class AutonomousRvrEventLayer
             active.RaidLegArrivedTick = nowTick;
             active.RaidLegHoldUntilTick = active.RaidLeg.HoldMilliseconds > 0
                 ? nowTick + active.RaidLeg.HoldMilliseconds : 0;
+            ClearMarchLeader(active);
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
             if (log.IsInfoEnabled) log.Info($"RAID_LEG_ARRIVED raid={active.RaidId} leg={active.RaidLeg.Sequence} place=\"{active.RaidLeg.Name}\" " +
                 $"holdSeconds={active.RaidLeg.HoldMilliseconds / 1000}");

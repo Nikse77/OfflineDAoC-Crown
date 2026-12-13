@@ -38,6 +38,26 @@ public sealed class MultiplicativePropertiesHybrid : IMultiplicativeProperties
         }
     }
 
+    /// <summary>Owner 2026-12-13: sets a value and tells whether it really changed, so a pulsing speed song
+    /// does not call OnMaxSpeedChange again when its multiplier is the same as the previous pulse.</summary>
+    public bool SetIfChanged(int index, ECSGameEffect effect, double value)
+    {
+        EffectKey key = GetKey(effect);
+
+        lock (_lock)
+        {
+            if (!_properties.TryGetValue(index, out PropertyEntry entry))
+                _properties[index] = entry = new();
+
+            if (entry.Values.TryGetValue(key, out double current) && current.Equals(value))
+                return false;
+
+            entry.Values[key] = value;
+            entry.CalculateCachedValue();
+            return true;
+        }
+    }
+
     public void Remove(int index, ECSGameEffect effect)
     {
         EffectKey key = GetKey(effect);

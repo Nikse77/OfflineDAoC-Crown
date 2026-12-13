@@ -1368,10 +1368,12 @@ public static partial class AutonomousRvrEventLayer
         {
             if (active.MarchLeader != successor)
             {
+                GameBot previous = active.MarchLeader;
                 var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
                 if (log.IsInfoEnabled) log.Info($"RVR_MARCH_LEADER_SUCCEEDED target={active.TargetId} " +
-                    $"from=\"{active.MarchLeader?.Name}\" to=\"{successor.Name}\" successorForce={active.SuccessorForce} pending=true");
+                    $"from=\"{previous?.Name}\" to=\"{successor.Name}\" successorForce={active.SuccessorForce} pending=true");
                 active.MarchLeader = successor;
+                MarkMarchLeader(previous, successor);
                 active.MarchLeaderSinceTick = nowTick;
             }
             active.SuccessorForce = null;
@@ -1395,12 +1397,15 @@ public static partial class AutonomousRvrEventLayer
             {
                 if (RaidLeaderStands(active.RaidArmyLeader.IsAlive, active.RaidArmyLeader.ObjectState == GameObject.eObjectState.Active))
                 {
+                    GameBot previous = active.MarchLeader;
                     active.MarchLeader = active.RaidArmyLeader;
+                    MarkMarchLeader(previous, active.MarchLeader);
                     active.MarchLeaderHeartbeatTick = now;
                     return active.MarchLeader;
                 }
                 var lostLog = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
                 if (lostLog.IsInfoEnabled) lostLog.Info($"RAID_ARMY_LEADER_LOST raid={active.RaidId} leader=\"{active.RaidArmyLeader.Name}\"");
+                MarkMarchLeader(active.MarchLeader, null);
                 active.RaidArmyLeader = null;
             }
             PromotePendingMarchSuccessor(active, now);
@@ -1448,6 +1453,7 @@ public static partial class AutonomousRvrEventLayer
             active.MarchLeader = coalitionLeader is long leaderId
                 ? candidates.First(bot => bot.DatabaseID == leaderId)
                 : null;
+            MarkMarchLeader(previous, active.MarchLeader);
             // The fallback leader from another group is temporary: SuccessorForce stays set until the lost group's successor
             // appears or the group has no live member left.
             if (active.MarchLeader != null && !string.IsNullOrEmpty(successorForce) &&
@@ -1505,31 +1511,33 @@ public static partial class AutonomousRvrEventLayer
     public static bool IsRaidMarch(string raidId, RaidLegKind? kind, long arrivedTick) =>
         !string.IsNullOrEmpty(raidId) && kind == RaidLegKind.March && arrivedTick == 0;
 
+    /// <summary>Owner 2026-12-13: fast flag kept in step with the raid march leader, so a pulsing speed song does not scan events.</summary>
+    public const string MarchLeaderFlagKey = "RvrMarchLeader";
+
     /// <summary>
-    /// Owner 2026-12-12: true while this bot is the march leader of an active raid march. It reads the same fields and march
-    /// state as <see cref="MarchLeader(string)"/>, without promoting or replacing anybody.
+    /// Owner 2026-12-12: true while this bot is the march leader of an active raid march. The flag is updated whenever
+    /// <see cref="MarchLeader(string)"/> elects or replaces the leader, and when the leg starts, arrives or ends.
     /// </summary>
-    public static bool IsMarchLeader(GameLiving living)
+    public static bool IsMarchLeader(GameLiving living) =>
+        living is GameBot bot && bot.TempProperties.GetProperty<bool>(MarchLeaderFlagKey);
+
+    /// <summary>Keeps <see cref="MarchLeaderFlagKey"/> in step with the event's current leader.</summary>
+    private static void MarkMarchLeader(GameBot previous, GameBot current)
     {
-        if (living is not GameBot bot)
-            return false;
+        if (previous != null && previous != current)
+            previous.TempProperties.RemoveProperty(MarchLeaderFlagKey);
+        if (current != null)
+            current.TempProperties.SetProperty(MarchLeaderFlagKey, true);
+    }
 
-        lock (Sync)
-        {
-            foreach (ActiveEvent active in Events.Values)
-            {
-                if (active.Mustered.Count == 0)
-                    continue;
-                if (active.MarchLeader != bot && active.RaidArmyLeader != bot)
-                    continue;
-                if (!IsLiveArmyMember(active, bot))
-                    continue;
-                if (IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick))
-                    return true;
-            }
-        }
-
-        return false;
+    /// <summary>Clears the flag of every leader the event may still carry.</summary>
+    private static void ClearMarchLeader(ActiveEvent active)
+    {
+        if (active == null)
+            return;
+        MarkMarchLeader(active.MarchLeader, null);
+        if (active.RaidArmyLeader != null && active.RaidArmyLeader != active.MarchLeader)
+            MarkMarchLeader(active.RaidArmyLeader, null);
     }
 
     /// <summary>The mustered attackers still alive and in the world (the marching column).</summary>
@@ -2226,6 +2234,7 @@ public static partial class AutonomousRvrEventLayer
             ReleasedForces[force] = reason;
         if (active.RaidId != null)
             RaidLifecycle.QueueEnd(active.RaidId, active.RaidSuccess, reason);
+        ClearMarchLeader(active);
         Events.Remove(active.TargetId);
         Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
         // Owner 2026-11-01: the gap of the realm runs from the end of its attempt, whichever way it ended; owner 2026-11-12: any automatic assault counts, a retake too.
@@ -2268,6 +2277,7 @@ public static partial class AutonomousRvrEventLayer
             RealmEventRecords.Finish(active.TargetId, "Superseded", $"A forced siege of {forced.Target.Name} took this rally's army",
                 active.Attackers.Values.Sum() + active.Defenders.Values.Sum() + active.ThirdRealm.Values.Sum());
             // Its defenders and third realm go back to their own choices (not released: nothing ended for them).
+            ClearMarchLeader(active);
             Events.Remove(active.TargetId);
             Cooldowns[active.TargetId] = nowTick + TargetCooldownMilliseconds;
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));

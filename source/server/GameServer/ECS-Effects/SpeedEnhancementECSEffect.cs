@@ -17,6 +17,17 @@
         public override void OnStartEffect()
         {
             base.OnStartEffect();
+            ApplyMultiplier();
+            OnEffectStartsMsg(true, true, true);
+        }
+
+        /// <summary>
+        /// Owner 2026-12-13: a speed song is pulsing: every pulse renews the effect, but `FinalizeState(RenewedActive)`
+        /// does not call `OnStartEffect`. Recompute here so the raid march penalty follows the current march leader
+        /// without a full event scan on every pulse.
+        /// </summary>
+        private void ApplyMultiplier()
+        {
             double multiplier = SpellHandler.Spell.Value / 100.0;
             // Owner 2026-12-12: only the raid's march leader gets a reduced speed song while it leads; the base speed is the floor.
             int songClassId = SpellHandler.Caster switch
@@ -28,9 +39,8 @@
             if (RaidMarchLeaderSpeedSong.IsSpeedSongClass(songClassId) &&
                 AutonomousRvrEventLayer.IsMarchLeader(Owner))
                 multiplier = RaidMarchLeaderSpeedSong.Multiplier(multiplier, RaidProperties.RAID_MARCH_LEADER_SPEED_SONG_REDUCTION);
-            Owner.BuffBonusMultCategory1.Set((int) eProperty.MaxSpeed, this, multiplier);
-            Owner.OnMaxSpeedChange();
-            OnEffectStartsMsg(true, true, true);
+            if (Owner.BuffBonusMultCategory1.SetIfChanged((int)eProperty.MaxSpeed, this, multiplier))
+                Owner.OnMaxSpeedChange();
         }
 
         public override void OnStopEffect()
@@ -45,8 +55,12 @@
             // Movement speed buffs are always disabled when applied to a stealthed target.
             if (EffectType is eEffect.MovementSpeedBuff && result is EffectListComponent.AddEffectResult.Added && Owner.IsStealthed)
                 return base.FinalizeState(EffectListComponent.AddEffectResult.Disabled);
-            else
-                return base.FinalizeState(result);
+
+            bool started = base.FinalizeState(result);
+            // A pulsing song renews the instance without OnStartEffect; refresh the multiplier on the renewal.
+            if (result is EffectListComponent.AddEffectResult.RenewedActive)
+                ApplyMultiplier();
+            return started;
         }
     }
 }
