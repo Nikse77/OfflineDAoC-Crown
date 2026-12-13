@@ -256,7 +256,7 @@ namespace DOL.GS
             RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at the portal keep, then marches on {keep.Name} for {relic.Name}!");
             RealmEventNotices.Queue(targetId, keep.Realm, $"{realmName} gathers a relic raid against {keep.Name}! Guard {relic.Name}!");
             Log($"RELIC_RAID_STARTED raid={raidId} realm={realmName} relic=\"{relic.Name}\" keep=\"{keep.Name}\" starter=\"{starter}\" " +
-                $"groups={plan.Groups.Length} available={plan.Available} king=\"{plan.King?.Name}\"");
+                $"groups={RaidRoster.GroupsOf(raidId).Length} available={plan.Available} king=\"{plan.King?.Name}\"");
             reason = $"The call goes out. Your army gathers here: {relic.Name} at {keep.Name}.";
             return true;
         }

@@ -61,6 +61,27 @@ namespace DOL.UnitTests
             Assert.That(available, Is.EqualTo(13));
         }
 
+        // Owner 2026-12-13: the groups left out stay in the same order, ready to replace one that cannot form up.
+        [Test]
+        public void TheGroupsAfterThePickedOnesAreKeptAsReserve()
+        {
+            var picked = RaidRoster.PickGroupsWithReserve(
+                new[] { C("king", 8, 50000, true), C("near", 8, 100), C("mid", 8, 2000), C("far", 8, 9000) },
+                24, out int available, out var reserve);
+            Assert.That(picked.Select(c => c.Key), Is.EqualTo(new[] { "king", "near", "mid" }));
+            Assert.That(reserve.Select(c => c.Key), Is.EqualTo(new[] { "far" }));
+            Assert.That(available, Is.EqualTo(32));
+        }
+
+        [Test]
+        public void TooFewBotsLeaveNoReserveWhenNothingIsPicked()
+        {
+            Assert.That(RaidRoster.PickGroupsWithReserve(new[] { C("a", 8, 1) }, 80, out int available, out var reserve),
+                Is.Null);
+            Assert.That(available, Is.EqualTo(8));
+            Assert.That(reserve, Is.Empty);
+        }
+
         [Test]
         public void ReservationsAreKeptPerGroupUntilDropped()
         {

@@ -2298,8 +2298,13 @@ public static partial class AutonomousBotGroupCoordinator
         }
     }
 
-    private static Session NewSession(Group group, GameBot leader, int lockedSize = 0, eAutonomousObjectiveKind objectiveKind = eAutonomousObjectiveKind.GroupPve, SharedCamp raidStaging = null)
+    private static Session NewSession(Group group, GameBot leader, int lockedSize = 0, eAutonomousObjectiveKind objectiveKind = eAutonomousObjectiveKind.GroupPve, SharedCamp raidStaging = null) =>
+        NewSession(group, leader, lockedSize, objectiveKind, raidStaging, out _);
+
+    private static Session NewSession(Group group, GameBot leader, int lockedSize, eAutonomousObjectiveKind objectiveKind,
+        SharedCamp raidStaging, out string failure)
     {
+        failure = null;
         Vector3 center;
         string rendezvousName;
         ushort rendezvousRegion;
@@ -2309,7 +2314,8 @@ public static partial class AutonomousBotGroupCoordinator
             rendezvousName = raidStaging.ZoneName + " raid staging";
             rendezvousRegion = raidStaging.RegionId;
         }
-        else if (!TryChooseRendezvous(leader, objectiveKind, out center, out rendezvousName, out rendezvousRegion)) return null;
+        else if (!TryChooseRendezvous(leader, objectiveKind, out center, out rendezvousName, out rendezvousRegion, out failure))
+            return null;
         var session = new Session
         {
             Group = group,
@@ -2328,8 +2334,11 @@ public static partial class AutonomousBotGroupCoordinator
             LeaderStagingDeadlineTick = GameLoop.GameLoopTime + LeaderStagingTimeoutMilliseconds,
             LeaderStagingDeadlineUtc = DateTime.UtcNow.AddMilliseconds(LeaderStagingTimeoutMilliseconds),
         };
-        if (!TryBuildRendezvousSlots(session, BotMembers(group)))
+        if (!TryBuildRendezvousSlots(session, BotMembers(group), out string failedMember, out string slotFailure))
+        {
+            failure = failedMember.Length > 0 ? $"{failedMember}: {slotFailure}" : slotFailure;
             return null;
+        }
         if (objectiveKind == eAutonomousObjectiveKind.GroupPve && session.PveRoles.Count == 0)
         {
             GameBot[] exact = BotMembers(group);
@@ -3506,13 +3515,21 @@ public static partial class AutonomousBotGroupCoordinator
     }
 
     private static bool TryChooseRendezvous(GameBot leader, eAutonomousObjectiveKind objectiveKind, out Vector3 point,
-        out string rendezvousName, out ushort rendezvousRegion)
+        out string rendezvousName, out ushort rendezvousRegion) =>
+        TryChooseRendezvous(leader, objectiveKind, out point, out rendezvousName, out rendezvousRegion, out _);
+
+    private static bool TryChooseRendezvous(GameBot leader, eAutonomousObjectiveKind objectiveKind, out Vector3 point,
+        out string rendezvousName, out ushort rendezvousRegion, out string failure)
     {
         point = default;
         rendezvousName = string.Empty;
+        failure = string.Empty;
         rendezvousRegion = leader?.CurrentRegionID ?? 0;
         if (leader?.CurrentRegion == null)
+        {
+            failure = "the leader has no region";
             return false;
+        }
         Vector3 current = new(leader.X, leader.Y, leader.Z);
         GameBot[] members = BotMembers(leader.Group);
         bool TryPoint(Region targetRegion, Vector3 anchor, out Vector3 chosen, bool fixedCenter = false)
@@ -3557,6 +3574,7 @@ public static partial class AutonomousBotGroupCoordinator
             }
             // Never silently turn a failed RvR border-keep projection into a
             // random PvE-town meetup. Formation will retry on a later pass.
+            failure = $"no reachable meeting point around {borderKeep.Name}";
             return false;
         }
 
@@ -3602,6 +3620,7 @@ public static partial class AutonomousBotGroupCoordinator
 
         // Never form a party around an arbitrary wilderness point. A future
         // matchmaking pass can elect a leader near a real, level-local town.
+        failure = "no safe meeting point in the leader's region";
         return false;
     }
 

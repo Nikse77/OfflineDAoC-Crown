@@ -313,7 +313,7 @@ namespace DOL.GS
                 };
             RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at {muster.Name}, then hunts {dragon.Name} in its lair!");
             Log($"DRAGON_RAID_STARTED raid={raidId} realm={GlobalConstants.RealmToName(realm)} dragon=\"{dragon.Name}\" starter=\"{starter}\" " +
-                $"groups={plan.Groups.Length} available={plan.Available} king=\"{plan.King?.Name}\" muster=\"{muster.Name}\" front=\"{front.Name}\"");
+                $"groups={RaidRoster.GroupsOf(raidId).Length} available={plan.Available} king=\"{plan.King?.Name}\" muster=\"{muster.Name}\" front=\"{front.Name}\"");
             reason = "The call goes out. Your army gathers here.";
             return true;
         }

@@ -16,7 +16,11 @@ public static partial class AutonomousBotGroupCoordinator
     /// bots in eligible groups. Owner 2026-12-09: "aggiungi il gruppo del re solo se il re ha un gruppo, altrimenti niente re":
     /// a King with no group is not in the army and no group is formed around him.
     /// </summary>
-    public sealed record RaidRecruitment(eRealm Realm, Group[] Groups, int Available, int Target, GameBot King);
+    public sealed record RaidRecruitment(eRealm Realm, Group[] Groups, int Available, int Target, GameBot King)
+    {
+        /// <summary>The candidates after the picked groups, in the same order; used when a picked group cannot form up.</summary>
+        public Group[] Reserve { get; init; } = [];
+    }
 
     /// <summary>A group the raid may take: at least four bots, all level-50 autonomous bots of the realm, no player, outside battlegrounds and PvE expeditions.</summary>
     private static bool IsRaidGroupCandidate(Group group, eRealm realm, out GameBot[] members)
@@ -62,15 +66,18 @@ public static partial class AutonomousBotGroupCoordinator
                 candidates.Add(new RaidRoster.Candidate(group, members.Length, distance,
                     king != null && members.Contains(king), IsBusyForRaid(group, members), tier));
             }
-            RaidRoster.Candidate[] picked = RaidRoster.PickGroups(candidates, target, out int available);
+            RaidRoster.Candidate[] picked = RaidRoster.PickGroupsWithReserve(candidates, target, out int available,
+                out RaidRoster.Candidate[] reserve);
             Group[] groups = picked?.Select(c => c.Key).OfType<Group>().ToArray();
-            return new RaidRecruitment(realm, groups, available, target, king);
+            Group[] reserveGroups = reserve?.Select(c => c.Key).OfType<Group>().ToArray() ?? [];
+            return new RaidRecruitment(realm, groups, available, target, king) { Reserve = reserveGroups };
         }
     }
 
     /// <summary>
     /// Takes the planned groups out of their tasks for the raid, without disbanding them. Every new task is built first:
-    /// if one cannot be, nothing changes and the reason says so.
+    /// a group that cannot be built is skipped and the next reserve answers; if the army cannot reach its target, nothing
+    /// changes and the reason says so.
     /// </summary>
     public static bool CommitRaidRecruitment(string raidId, RaidRecruitment plan, out string reason)
     {
@@ -82,31 +89,62 @@ public static partial class AutonomousBotGroupCoordinator
         }
         lock (Sync)
         {
+            // Owner 2026-12-13: one group that cannot form up no longer aborts the whole call. The next group of
+            // the same plan answers instead; nothing is swapped until the army reaches its target.
             var fresh = new List<(Group Group, GameBot[] Members, Session Session)>();
-            foreach (Group group in plan.Groups)
+            var skipped = new List<(Group Group, int Members, string Reason)>();
+            var seen = new HashSet<Group>();
+            int assigned = 0;
+
+            void Consider(Group group)
             {
+                if (group == null || !seen.Add(group))
+                    return;
                 if (!IsRaidGroupCandidate(group, plan.Realm, out GameBot[] members))
                 {
-                    reason = "A planned group changed before the call. Nothing was reassigned; please retry.";
-                    return false;
+                    skipped.Add((group, 0, "the group changed before the call"));
+                    return;
                 }
                 // Owner 2026-12-07 (C4e): the King leads his group, so the army (whose organizer is his group) follows him.
                 GameBot leader = plan.King is { IsAlive: true } king && members.Contains(king) ? king : ChooseLeader(group, members) ?? members[0];
-                Session session = NewSession(group, leader, members.Length, eAutonomousObjectiveKind.RvR);
+                Session session = NewSession(group, leader, members.Length, eAutonomousObjectiveKind.RvR, null, out string failure);
                 if (session == null)
                 {
-                    reason = "A planned group has no valid meeting point. Nothing was reassigned; please retry.";
-                    return false;
+                    skipped.Add((group, members.Length, failure ?? "no valid meeting point"));
+                    return;
                 }
                 fresh.Add((group, members, session));
+                assigned += members.Length;
+            }
+
+            foreach (Group group in plan.Groups)
+                Consider(group);
+            if (assigned < plan.Target)
+                foreach (Group group in plan.Reserve)
+                {
+                    Consider(group);
+                    if (assigned >= plan.Target)
+                        break;
+                }
+            if (assigned < plan.Target)
+            {
+                string detail = skipped.Count == 0 ? "no group could be replaced" :
+                    $"first: {GroupLabel(skipped[0].Group)} ({skipped[0].Reason})";
+                reason = $"Only {assigned} of {plan.Target} could form up; nothing was reassigned ({detail}).";
+                return false;
             }
             foreach ((Group group, GameBot[] members, Session session) in fresh)
                 SwapToRaidSession(raidId, group, members, session, "Relic raid: called to the muster");
-            Log.Info($"RAID_RECRUITED raid={raidId} groups={fresh.Count} bots={fresh.Sum(f => f.Members.Length)} target={plan.Target} " +
-                     $"king=\"{plan.King?.Name}\"");
+            Log.Info($"RAID_RECRUITED raid={raidId} groups={fresh.Count} bots={assigned} target={plan.Target} " +
+                     $"king=\"{plan.King?.Name}\" skipped={skipped.Count}");
+            foreach ((Group group, int members, string why) in skipped)
+                Log.Info($"RAID_RECRUIT_SKIPPED raid={raidId} group={GroupLabel(group)} bots={members} reason=\"{why}\"");
             return true;
         }
     }
+
+    private static string GroupLabel(Group group) =>
+        group?.LivingLeader is GameLiving leader ? $"{leader.Name}'s group" : "a group";
 
     /// <summary>The raid's groups as siege forces (session id and bot count), the King's group first.</summary>
     public static (string ForceId, int Members)[] RaidForces(string raidId, GameBot king)

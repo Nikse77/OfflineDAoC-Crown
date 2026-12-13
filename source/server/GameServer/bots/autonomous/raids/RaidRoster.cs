@@ -51,11 +51,20 @@ namespace DOL.GS
         /// null when all the candidates together cannot reach it. <paramref name="available"/> is the bots of every
         /// candidate, for the "only N of 80" answer. Pure.
         /// </summary>
-        public static Candidate[] PickGroups(IEnumerable<Candidate> candidates, int target, out int available)
+        public static Candidate[] PickGroups(IEnumerable<Candidate> candidates, int target, out int available) =>
+            PickGroupsWithReserve(candidates, target, out available, out _);
+
+        /// <summary>
+        /// The picked groups and, in the same preference order, the candidates left out. A raid that cannot form one
+        /// of its picked groups takes the next reserve instead of aborting the whole call. Pure.
+        /// </summary>
+        public static Candidate[] PickGroupsWithReserve(IEnumerable<Candidate> candidates, int target, out int available,
+            out Candidate[] reserve)
         {
             Candidate[] ordered = (candidates ?? []).Where(c => c != null && c.Size > 0)
                 .OrderByDescending(c => c.King).ThenBy(c => c.Busy).ThenBy(c => c.Tier).ThenBy(c => c.Distance).ToArray();
             available = ordered.Sum(c => c.Size);
+            reserve = [];
             if (target <= 0)
                 return [];
             if (available < target)
@@ -69,6 +78,7 @@ namespace DOL.GS
                 picked.Add(candidate);
                 total += candidate.Size;
             }
+            reserve = ordered.Skip(picked.Count).ToArray();
             return picked.ToArray();
         }
 
