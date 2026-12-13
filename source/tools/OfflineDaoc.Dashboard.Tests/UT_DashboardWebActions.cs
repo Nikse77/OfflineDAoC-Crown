@@ -163,6 +163,13 @@ namespace DOL.UnitTests
         [Test] public void AnOmittedMarchLeaderSpeedSongReductionIsLeftUnchanged() =>
             Assert.That(WebAdmin.ValidateOptions(Valid() with { RaidMarchLeaderSpeedSongReduction = null }), Is.Null);
 
+        [TestCase(0, true)] [TestCase(900, true)] [TestCase(10_000, true)] [TestCase(-1, false)] [TestCase(10_001, false)]
+        public void TheDragonDamageCapIsPerHit(int cap, bool ok) =>
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { DragonAttackDamageCap = cap }) == null, Is.EqualTo(ok));
+
+        [Test] public void AnOmittedDragonDamageCapIsLeftUnchanged() =>
+            Assert.That(WebAdmin.ValidateOptions(Valid() with { DragonAttackDamageCap = null }), Is.Null);
+
         private static PopulationSettingsDto ValidPopulation() => new(true, 40, 80, 302, 50_000, 30, 8, 5);
 
         [Test] public void TheDashboardsOwnAutoPopulationIsAccepted() =>

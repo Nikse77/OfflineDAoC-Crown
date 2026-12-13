@@ -898,7 +898,7 @@ components:
               present: { type: integer }
     Options:
       type: object
-      description: "The five realm raid numbers are optional; send all five or none. The march leader speed song reduction is independent and optional."
+      description: "The five realm raid numbers are optional; send all five or none. The march leader speed song reduction and the dragon damage cap are independent and optional."
       properties:
         playerXpRate: { type: number }
         botXpRate: { type: number }
@@ -924,6 +924,7 @@ components:
         relicRaidMusterMissingGroups: { type: integer, minimum: 0, maximum: 10 }
         dragonRaidAttackers: { type: integer, minimum: 8, maximum: 240 }
         raidMarchLeaderSpeedSongReduction: { type: integer, minimum: 0, maximum: 100, description: "Optional when saving; omitted leaves the saved value unchanged. Percentage removed from a march leader's speed song from a Minstrel, Bard or Skald." }
+        dragonAttackDamageCap: { type: integer, minimum: 0, maximum: 10000, description: "Optional when saving; omitted leaves the saved value unchanged. Maximum damage a dragon deals per hit after the target's resistances and absorption, criticals included. 0 disables the cap." }
     GoalWeights:
       type: object
       description: Percentages; the four of a band are the dashboard's four fields

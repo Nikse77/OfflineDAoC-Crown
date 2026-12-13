@@ -5,16 +5,20 @@ namespace DOL.GS
     /// <summary>Population-independent event timing. Actual world combat decides outcomes.</summary>
     public static class RealmEventPolicy
     {
-        // Original dragon spells are 1500/2000/2400. The cap keeps them dangerous
-        // without one-shotting a level 25-30 bot raid.
-        public const int DragonAttackDamageLimit = 1200;
+        // Original dragon spells are 1500/2000/2400. Owner 2026-12-13: the cap is a server property, default 900,
+        // so it can be tuned from either dashboard. 0 disables the cap.
+        [DOL.GS.ServerProperties.ServerProperty("autonomous_rvr", "dragon_attack_damage_cap",
+            "Dragon raid: maximum damage a dragon deals per hit, after the target's resistances and absorption, criticals included. 0: no cap.", 900)]
+        public static int DragonAttackDamageCap = 900;
 
         // Include criticals and resistance debuffs; never raise weaker hits.
         public static void CapDragonDamage(AttackData attack)
         {
             if (attack == null) return;
-            attack.Damage = Math.Clamp(attack.Damage, 0, DragonAttackDamageLimit);
-            attack.CriticalDamage = Math.Clamp(attack.CriticalDamage, 0, DragonAttackDamageLimit - attack.Damage);
+            int cap = DragonAttackDamageCap;
+            if (cap <= 0) return;
+            attack.Damage = Math.Clamp(attack.Damage, 0, cap);
+            attack.CriticalDamage = Math.Clamp(attack.CriticalDamage, 0, cap - attack.Damage);
         }
         public const long EarliestAssaultMilliseconds = 3 * 60_000L;
 

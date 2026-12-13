@@ -413,6 +413,8 @@ internal sealed class WebActions
                     _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm, missing, dragon);
                 if (o.RaidMarchLeaderSpeedSongReduction is int speedSongReduction)
                     _settings.PersistRaidMarchLeaderSpeedSongReduction(speedSongReduction);
+                if (o.DragonAttackDamageCap is int dragonDamageCap)
+                    _settings.PersistDragonAttackDamageCap(dragonDamageCap);
             });
             await _window.RefreshAsync();
             return "The options were saved; they are used at the next server startup.";

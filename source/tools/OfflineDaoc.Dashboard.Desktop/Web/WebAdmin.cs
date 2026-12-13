@@ -144,6 +144,8 @@ internal static class WebAdmin
         if (raidNumbers is not (0 or 5)) return "Send all five realm raid numbers, or none.";
         if (o.RaidMarchLeaderSpeedSongReduction is int speedSongReduction && speedSongReduction is < 0 or > 100)
             return "The march leader speed song reduction must be 0 to 100.";
+        if (o.DragonAttackDamageCap is int dragonDamageCap && dragonDamageCap is < 0 or > 10_000)
+            return "The dragon damage cap must be 0 to 10000 (0 = no cap).";
         return null;
     }
 }

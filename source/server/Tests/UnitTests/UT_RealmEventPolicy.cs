@@ -30,17 +30,41 @@ namespace DOL.Tests
         public void OnlyRaidDungeonBotClimbsDisableFloorOnlyCornerSkipping(bool bot, int zone,
             EDtPolyFlags current, EDtPolyFlags next, bool expected) =>
             Assert.That(Pathfinder.RequiresExactClimbNode(bot, (ushort)zone, current, next), Is.EqualTo(expected));
-        [TestCase(2000, 100, 1200, 0)]
-        [TestCase(1000, 500, 1000, 200)]
+        [TestCase(2000, 100, 900, 0)]
+        [TestCase(1000, 500, 900, 0)]
         [TestCase(500, 200, 500, 200)]
         [TestCase(100, 0, 100, 0)]
         [TestCase(0, 0, 0, 0)]
         public void DragonCapIncludesCriticalsWithoutRaisingWeakHits(int damage, int critical, int expected, int expectedCritical)
         {
-            var attack = new AttackData { Damage = damage, CriticalDamage = critical };
-            RealmEventPolicy.CapDragonDamage(attack);
-            Assert.That(attack.Damage, Is.EqualTo(expected));
-            Assert.That(attack.CriticalDamage, Is.EqualTo(expectedCritical));
+            int previous = RealmEventPolicy.DragonAttackDamageCap;
+            try
+            {
+                RealmEventPolicy.DragonAttackDamageCap = 900;
+                var attack = new AttackData { Damage = damage, CriticalDamage = critical };
+                RealmEventPolicy.CapDragonDamage(attack);
+                Assert.That(attack.Damage, Is.EqualTo(expected));
+                Assert.That(attack.CriticalDamage, Is.EqualTo(expectedCritical));
+            }
+            finally { RealmEventPolicy.DragonAttackDamageCap = previous; }
+        }
+
+        [Test]
+        public void ADragonDamageCapOfZeroLeavesTheAttackUncapped()
+        {
+            int previous = RealmEventPolicy.DragonAttackDamageCap;
+            try
+            {
+                RealmEventPolicy.DragonAttackDamageCap = 0;
+                var attack = new AttackData { Damage = 5000, CriticalDamage = 700 };
+                RealmEventPolicy.CapDragonDamage(attack);
+                Assert.Multiple(() =>
+                {
+                    Assert.That(attack.Damage, Is.EqualTo(5000));
+                    Assert.That(attack.CriticalDamage, Is.EqualTo(700));
+                });
+            }
+            finally { RealmEventPolicy.DragonAttackDamageCap = previous; }
         }
 
         [Test]

@@ -326,6 +326,9 @@ internal sealed class ServerSettings
     /// <summary>The march leader speed song reduction in the Options tab: a percentage, 0 to 100.</summary>
     public const int RaidMarchLeaderSpeedSongReductionMinimum = 0, RaidMarchLeaderSpeedSongReductionMaximum = 100;
 
+    /// <summary>The dragon damage cap in the Options tab: per hit, 0 disables the cap.</summary>
+    public const int DragonAttackDamageCapMinimum = 0, DragonAttackDamageCapMaximum = 10_000;
+
     /// <summary>Owner 2026-12-07 (relic raid, C8): relic_raid_attackers / relic_raid_defenders / relic_raid_third_realm (80 / 32 / 0). Owner 2026-12-11: raid_muster_missing_groups (2) and dragon_raid_attackers (80). Read at startup.</summary>
     public void PersistRelicRaidNumbers(int attackers, int defenders, int thirdRealm, int musterMissingGroups, int dragonAttackers)
     {
@@ -384,6 +387,29 @@ internal sealed class ServerSettings
         command.Parameters.AddWithValue("@description",
             "Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald (0 to 100; the leader never falls below base speed).");
         command.Parameters.AddWithValue("@value", percent.ToString(CultureInfo.InvariantCulture));
+        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
+        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
+        command.ExecuteNonQuery();
+    }
+
+    /// <summary>Owner 2026-12-13: the maximum damage a dragon deals per hit, after mitigation (0 disables the cap).</summary>
+    public void PersistDragonAttackDamageCap(int cap)
+    {
+        if (cap is < DragonAttackDamageCapMinimum or > DragonAttackDamageCapMaximum)
+            throw new InvalidOperationException("The dragon damage cap must be 0 to 10000 (0 disables the cap).");
+
+        using var connection = Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = """
+            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
+            VALUES ('autonomous_rvr', 'dragon_attack_damage_cap', @description, '900', @value, @updated, @id)
+            ON CONFLICT(`Key`) DO UPDATE SET
+                Value=excluded.Value,
+                LastTimeRowUpdated=excluded.LastTimeRowUpdated
+            """;
+        command.Parameters.AddWithValue("@description",
+            "Dragon raid: maximum damage a dragon deals per hit, after the target's resistances and absorption, criticals included. 0: no cap.");
+        command.Parameters.AddWithValue("@value", cap.ToString(CultureInfo.InvariantCulture));
         command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
         command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
         command.ExecuteNonQuery();
