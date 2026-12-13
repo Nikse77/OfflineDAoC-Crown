@@ -554,6 +554,8 @@ namespace DOL.GS
                     }
                     else if (!leaderCannotCome)
                     {
+                        // Owner 2026-12-13: the wait is a physical hold, not a label (Theaenbeth walked 19,500 units away).
+                        bot.HoldAtFrontierKeep();
                         if (frontierCasualty)
                             SetStatus(bot, "Waiting at the frontier keep for the leader",
                                 _groupDirective?.SharedGoal,

@@ -140,6 +140,11 @@ namespace DOL.GS
         /// <summary>When this battleground wait began; the frontier pass uses it to tell a battleground wait from a frontier one.</summary>
         public long BattlegroundWaitSinceTick { get; private set; }
         private long _waitingAtKeepSinceTick;
+        // Owner 2026-12-13: where a released frontier casualty waits (its release point at the border keep), see HoldAtFrontierKeep.
+        private Vector3? _frontierWaitAnchor;
+        private ushort _frontierWaitRegion;
+        private bool _frontierWaitDriftLogged;
+        private long _frontierWalkBackTick;
         public BotSpec BotSpec { get; private set; }
         public eBotStance Stance { get; set; } = eBotStance.Auto;
         private int m_leftOverSpecPoints;
@@ -1106,6 +1111,7 @@ namespace DOL.GS
             _deathLocation = new Point3D(X, Y, Z);
             IsReturningAfterRelease = false;
             WaitingAtFrontierKeep = false;
+            _frontierWaitAnchor = null;
             BattlegroundWaitFromRelease = false;
             BattlegroundWaitSinceTick = 0;
             _stableReturnPlan = null;
@@ -1512,6 +1518,10 @@ namespace DOL.GS
             // (RVR_REGROUP_AT_BORDER_KEEP). Excluding it (build of 12:43) left it "walking back to the party" for good: 10
             // regroups stayed open, one for 27 minutes.
             WaitingAtFrontierKeep = waitsAtKeep;
+            _frontierWaitAnchor = waitsAtKeep && !battlegroundCasualty ? new Vector3(release.X, release.Y, release.Z) : null;
+            _frontierWaitRegion = releaseRegion;
+            _frontierWaitDriftLogged = false;
+            _frontierWalkBackTick = 0;
             BattlegroundWaitFromRelease = battlegroundCasualty && waitsAtKeep;
             BattlegroundWaitSinceTick = battlegroundCasualty && waitsAtKeep ? GameLoop.GameLoopTime : 0;
             _waitingAtKeepSinceTick = waitsAtKeep ? GameLoop.GameLoopTime : 0;
@@ -1678,6 +1688,7 @@ namespace DOL.GS
                 log.Info(PickupLogText(Name, DatabaseID, GameLoop.GameLoopTime - _waitingAtKeepSinceTick, how, leaderDistance));
             }
             WaitingAtFrontierKeep = false;
+            _frontierWaitAnchor = null;
             BattlegroundWaitFromRelease = false;
             BattlegroundWaitSinceTick = 0;
             _waitingAtKeepSinceTick = 0;
@@ -1699,6 +1710,7 @@ namespace DOL.GS
             if (!WaitingAtFrontierKeep || BattlegroundWaitSinceTick == 0)
                 BattlegroundWaitSinceTick = GameLoop.GameLoopTime;
             WaitingAtFrontierKeep = true;
+            _frontierWaitAnchor = null;
             BattlegroundWaitFromRelease = fromRelease;
             _waitingAtKeepSinceTick = GameLoop.GameLoopTime;
             IsReturningAfterRelease = false;
@@ -1723,6 +1735,7 @@ namespace DOL.GS
                 log.Info(BattlegroundPickupLogText(Name, DatabaseID, GameLoop.GameLoopTime - _waitingAtKeepSinceTick, how, leaderDistance));
             }
             WaitingAtFrontierKeep = false;
+            _frontierWaitAnchor = null;
             BattlegroundWaitFromRelease = false;
             BattlegroundWaitSinceTick = 0;
             _waitingAtKeepSinceTick = 0;
@@ -1783,6 +1796,64 @@ namespace DOL.GS
             $"RVR_RELEASED_MEMBER_PICKED_UP bot=\"{name}\" id={id} waitedSeconds={Math.Max(0, waitedMilliseconds) / 1000} how={how} " +
             $"leaderDistance={(leaderDistance.HasValue ? leaderDistance.Value.ToString() : "none")}";
 
+        /// <summary>Owner 2026-12-13: a waiting casualty farther than this from its release point is walked back to it.</summary>
+        public const int FrontierWaitLeash = 400;
+
+        /// <summary>Owner 2026-12-13: a frontier casualty released at its border keep is held there until the pickup.</summary>
+        public static bool HoldsAtFrontierKeep(bool alive, bool waitingAtFrontierKeep, bool hasReleasePoint) =>
+            alive && waitingAtFrontierKeep && hasReleasePoint;
+
+        /// <summary>Owner 2026-12-13: a held casualty that has drifted from its release point in the same region walks back to it.</summary>
+        public static bool MustWalkBackToKeep(bool sameRegion, double distanceFromReleasePoint) =>
+            sameRegion && distanceFromReleasePoint > FrontierWaitLeash;
+
+        /// <summary>
+        /// Owner 2026-12-13: "rendere l'attesa un blocco fisico, non solo un'etichetta". While a frontier casualty waits for its
+        /// leader it does not follow, path, attack or keep aggro (nothing reaches it at its border keep), and if something moved
+        /// it away it walks back to where it released. The first time it is found away, FRONTIER_WAIT_DRIFT says what was driving it.
+        /// </summary>
+        public void HoldAtFrontierKeep()
+        {
+            if (!HoldsAtFrontierKeep(IsAlive, WaitingAtFrontierKeep, _frontierWaitAnchor.HasValue))
+                return;
+            Vector3 anchor = _frontierWaitAnchor!.Value;
+            bool sameRegion = CurrentRegionID == _frontierWaitRegion;
+            double distance = sameRegion ? Vector3.Distance(new Vector3(X, Y, Z), anchor) : double.MaxValue;
+            if (distance > FrontierWaitLeash && !_frontierWaitDriftLogged)
+            {
+                _frontierWaitDriftLogged = true;
+                if (log.IsWarnEnabled)
+                    log.Warn($"FRONTIER_WAIT_DRIFT bot=\"{Name}\" id={DatabaseID} region={CurrentRegionID} at={X},{Y},{Z} " +
+                             $"releaseRegion={_frontierWaitRegion} release={(int)anchor.X},{(int)anchor.Y},{(int)anchor.Z} " +
+                             $"distance={(sameRegion ? ((int)distance).ToString() : "other-region")} " +
+                             $"fsm={(Brain as BotBrain)?.FSM?.GetCurrentState()?.StateType.ToString() ?? "none"} " +
+                             $"follow={(movementComponent as NpcMovementComponent)?.FollowTarget?.Name ?? "none"} " +
+                             $"onPath={IsMovingOnPath} moving={IsMoving} target={(TargetObject as GameObject)?.Name ?? "none"} " +
+                             $"aggro={(Brain as BotBrain)?.HasAggro ?? false} leader={Group?.LivingLeader?.Name ?? "none"} " +
+                             $"activity=\"{PersistentRecord?.Activity}\"");
+            }
+            StopFollowing();
+            if (IsAttacking)
+                StopAttack();
+            if (Brain is BotBrain brain && brain.HasAggro)
+                brain.ClearAggroList();
+            if (MustWalkBackToKeep(sameRegion, distance))
+            {
+                // Re-issued every five seconds: another order may have replaced the walk back.
+                if (GameLoop.GameLoopTime - _frontierWalkBackTick >= 5000)
+                {
+                    _frontierWalkBackTick = GameLoop.GameLoopTime;
+                    StopMovingOnPath();
+                    PathTo(anchor, MaxSpeed);
+                }
+                return;
+            }
+            if (IsMovingOnPath)
+                StopMovingOnPath();
+            if (IsMoving)
+                StopMoving();
+        }
+
         /// <summary>
         /// Owner 2026-11-02: a frontier casualty that is waiting at the portal keep must not walk anywhere on its own -
         /// "sì, chi fa release resta SEMPRE al portale! SEMPRE! finchè il capo non va a riprenderlo". The wait was already
@@ -1794,8 +1865,18 @@ namespace DOL.GS
 
         public bool ContinueReturnJourney()
         {
-            if (!IsAlive || !IsReturningAfterRelease)
+            if (!IsAlive)
                 return false;
+            // Owner 2026-12-13: an RvR casualty never carries the return flag (BOT_RELEASE returning=False), so this check used to
+            // end here for exactly the bots it was written for. Theaenbeth, waiting at Castle Sauvage, walked 19,500 units south
+            // with the wait still on, and her party missed the dragon raid muster. A waiting casualty is held at its keep.
+            if (!IsReturningAfterRelease)
+            {
+                if (!HoldsAtFrontierKeep(IsAlive, WaitingAtFrontierKeep, _frontierWaitAnchor.HasValue))
+                    return false;
+                HoldAtFrontierKeep();
+                return true;
+            }
             if (!MayContinueReturnJourney(IsReturningAfterRelease, IsAlive, WaitingAtFrontierKeep))
             {
                 StopMovingOnPath();
