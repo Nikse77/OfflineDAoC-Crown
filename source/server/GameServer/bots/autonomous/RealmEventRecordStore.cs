@@ -37,13 +37,13 @@ public static class RealmEventRecordStore
         }
         tx.Commit();
     }
-    public static void CloseInterrupted(string path)
+    /// <summary>Owner 2026-12-13: drop events that never reached a final outcome (clean stop, crash or an older stop). Completed rows stay.</summary>
+    public static int DeleteUnfinished(string path)
     {
-        if(!File.Exists(path))return;
+        if(!File.Exists(path))return 0;
         using var connection=Open(path,false);using var command=connection.CreateCommand();
-        // The exact end time is unknown after an unclean stop; do not invent it.
-        command.CommandText="UPDATE Events SET Outcome='Interrupted',Phase='Stopped',Details=Details || ' | Previous server session ended without a final outcome; end time unknown.' WHERE Outcome='In progress'";
-        command.ExecuteNonQuery();
+        command.CommandText="DELETE FROM Events WHERE Outcome IN ('In progress','Interrupted')";
+        return command.ExecuteNonQuery();
     }
     // Launcher "Delete all records": empties this ledger file only. No game data lives here.
     // An event still running is written again by the server at its next save.

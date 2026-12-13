@@ -80,4 +80,23 @@ public class UT_RealmEventRecords
         }
         finally{System.Data.SQLite.SQLiteConnection.ClearAllPools();if(System.IO.Directory.Exists(folder))System.IO.Directory.Delete(folder,true);}
     }
+
+    [Test]
+    public void UnfinishedRecordsAreDeletedAndCompletedOnesStay()
+    {
+        string folder=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"realm-records-"+Guid.NewGuid().ToString("N"));
+        string path=System.IO.Path.Combine(folder,"realm-event-records.sqlite3");
+        try
+        {
+            RealmEventRecordStore.Save(path,new[]{
+                new RealmEventRecord("a","e1","Dun Dagda","Relic raid","Midgard","2026-10-01T00:00:00Z","","Battle","In progress","",50,40),
+                new RealmEventRecord("b","e2","Horn of Valhalla","Relic","Hibernia","2026-10-01T00:00:00Z","2026-10-01T00:20:00Z","Stopped","Interrupted","",8,0),
+                new RealmEventRecord("c","e3","Caer Benowyc","Keep","Albion","2026-10-01T00:00:00Z","2026-10-01T01:00:00Z","Ended","Captured","",50,40)});
+            Assert.That(RealmEventRecordStore.DeleteUnfinished(path),Is.EqualTo(2));
+            var rows=RealmEventRecordStore.Read(path,"","","","",0).Rows;
+            Assert.That(rows.Select(r=>r.Id),Is.EqualTo(new[]{"c"}));
+            Assert.That(rows[0].Outcome,Is.EqualTo("Captured"));
+        }
+        finally{System.Data.SQLite.SQLiteConnection.ClearAllPools();if(System.IO.Directory.Exists(folder))System.IO.Directory.Delete(folder,true);}
+    }
 }

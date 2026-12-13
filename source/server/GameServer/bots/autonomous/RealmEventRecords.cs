@@ -47,8 +47,19 @@ public static class RealmEventRecords
     public static void Stop(DOLEvent e,object sender,EventArgs args)
     {
         _writer?.Dispose();_writer=null;
-        lock(Sync)foreach(string id in Active.Keys.ToArray())Finish(id,"Interrupted","Server stopped before the event reached a final outcome.");
+        // Owner 2026-12-13: an event still running when the server stops is not kept as Interrupted.
+        lock(Sync)
+        {
+            foreach(RealmEventRecord row in Active.Values) Pending.Remove(row.Id);
+            Active.Clear();
+        }
         Flush(true);
+        try { RealmEventRecordStore.DeleteUnfinished(PathName); }
+        catch (Exception ex)
+        {
+            DOL.Logging.LoggerManager.Create(typeof(RealmEventRecords))
+                .Warn("Realm event ledger: unfinished rows could not be deleted at stop.", ex);
+        }
     }
     private static void Flush(bool drain = false)
     {
@@ -56,7 +67,7 @@ public static class RealmEventRecords
         else if(!Monitor.TryEnter(WriteSync))return;
         try
         {
-            if(_reconcile){RealmEventRecordStore.CloseInterrupted(PathName);_reconcile=false;}
+            if(_reconcile){RealmEventRecordStore.DeleteUnfinished(PathName);_reconcile=false;}
             do
             {
                 KeyValuePair<string,RealmEventRecord>[] batch;
