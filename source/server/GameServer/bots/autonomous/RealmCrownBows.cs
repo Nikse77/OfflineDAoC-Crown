@@ -10,7 +10,7 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-12: while a realm's High King (player) or King (bot) is in its own capital, every bot and NPC
-    /// within 350 units greets them once: a bow for males, a curtsey for females. The greeting is once per subject
+    /// within 350 units greets them once, turning to face them: a bow for males, a curtsey for females. The greeting is once per subject
     /// and ruler for each entry into the capital; nothing is saved, and a ruler that leaves and returns starts a new
     /// entry. Light by design: one game-loop timer, a ruler that moved is scanned on the next second, a stationary one
     /// every five seconds.
@@ -18,6 +18,8 @@ namespace DOL.GS
     public static class RealmCrownBows
     {
         public const int Radius = 350;
+        // Turn towards the ruler for the greeting, then back to the old facing.
+        public const int TurnMilliseconds = 4000;
 
         private const int TimerMilliseconds = 1000;
         private const int ScanMilliseconds = 5000;
@@ -147,6 +149,7 @@ namespace DOL.GS
                 if (HasBowed(npc, rulerKey, state.Session))
                     continue;
 
+                npc.TurnTo(ruler, TurnMilliseconds);
                 npc.Emote(EmoteFor(npc.Gender));
             }
         }
