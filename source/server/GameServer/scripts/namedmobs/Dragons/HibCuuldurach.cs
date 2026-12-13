@@ -1336,7 +1336,8 @@ namespace DOL.AI.Brain
 		private protected void SpawnGlimmers()
 		{
 			// Owner 2026-12-13: two adds per messenger; they take the dragon's target (or the nearest valid
-			// one) at once instead of walking the messenger's path and standing at the lair centre.
+			// one) at once. The old path stays as fallback: without a target they walk to the lair instead of
+			// standing at the messenger's last point.
 			for (int i = 0; i < DragonEncounterAdds.MessengerAddsPerMessenger; i++)
 			{
 				CuuldurachSpawnedAdd add = new CuuldurachSpawnedAdd();
@@ -1345,6 +1346,10 @@ namespace DOL.AI.Brain
 				add.Z = Body.Z;
 				add.Heading = Body.Heading;
 				add.CurrentRegion = Body.CurrentRegion;
+				if (ChoosePath1) add.PackageID = "ChoosePath1";
+				if (ChoosePath2) add.PackageID = "ChoosePath2";
+				if (ChoosePath3) add.PackageID = "ChoosePath3";
+				if (ChoosePath4) add.PackageID = "ChoosePath4";
 				add.AddToWorld();
 				GameLiving target = (Body as CuuldurachMessenger)?.Dragon?.TargetObject as GameLiving;
 				DragonEncounterAdds.EngageOrNearest(add, target);
