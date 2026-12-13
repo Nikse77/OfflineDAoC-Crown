@@ -237,7 +237,8 @@ namespace DOL.GS
             var objective = new AutonomousRvrEventLayer.LiveObjective(targetId, keep.Name, AutonomousRvrEventLayer.Intent.AssaultRelicKeep,
                 keep.Realm, keep.Region, keep.X, keep.Y, keep.Z, true, 0, 0,
                 keep.Guards.Values.Count(g => g.IsAlive), keep.Doors.Values.Count(d => d.IsAlive && d.State == eDoorState.Closed));
-            if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King), now, out reason))
+            if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King), now, out reason,
+                    objectName: relic.Name))
             {
                 foreach (Group group in RaidRoster.GroupsOf(raidId))
                     AutonomousBotGroupCoordinator.ReleaseRaidGroup(group, "The relic raid could not open its siege");

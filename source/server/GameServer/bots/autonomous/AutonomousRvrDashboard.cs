@@ -351,6 +351,7 @@ public static class AutonomousRvrDashboard
         string id = AutonomousRvrEventLayer.RelicCarrierTargetId(relic);
         AutonomousRvrEventLayer.StartRelicChase(relicKeep != null ? $"rvr-keep-{relicKeep.KeepID}" : null,
             id, pad.Realm, new(id, relic.Name, AutonomousRvrEventLayer.Intent.HuntEnemy,
-                carrier.Realm, carrier.CurrentRegionID, carrier.X, carrier.Y, carrier.Z, false, 1, 0, 0, 0, true), GameLoop.GameLoopTime);
+                carrier.Realm, carrier.CurrentRegionID, carrier.X, carrier.Y, carrier.Z, false, 1, 0, 0, 0, true),
+            GameLoop.GameLoopTime, relicKeep?.Name);
     }
 }

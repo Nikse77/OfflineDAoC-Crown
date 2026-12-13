@@ -2404,17 +2404,17 @@ public static partial class AutonomousRvrEventLayer
                 if (active.DefenseReaction && winner != eRealm.None && winner == active.AttackerRealm)
                     StartRetake(active, winner, nowTick);
             }
+            string carrierName = CarrierTargets.GetValueOrDefault(targetId)?.Name ?? "The relic";
             if (CarrierEvents.TryGetValue(targetId, out var escort))
             {
-                string name = CarrierTargets.GetValueOrDefault(targetId)?.Name ?? "The relic";
                 foreach (eRealm realm in escort.Participants.Keys)
                     RealmEventNotices.Queue(targetId, realm, winner == eRealm.None
-                        ? $"The hunt for {name} is over."
-                        : realm == winner ? $"{name} is safe in our shrine again! The hunt is over."
-                        : $"{GlobalConstants.RealmToName(winner)} has mounted {name} in its shrine. The hunt is over.");
+                        ? $"The hunt for {carrierName} is over."
+                        : realm == winner ? $"{carrierName} is safe in our shrine again! The hunt is over."
+                        : $"{GlobalConstants.RealmToName(winner)} has mounted {carrierName} in its shrine. The hunt is over.");
             }
             bool removed = CarrierEvents.Remove(targetId, out var carrier);
-            if (removed) RealmEventRecords.Finish(targetId, "Ended", "Relic mounted, recovered or carried through its portal; the hunt ended.");
+            if (removed) RealmEventRecords.Finish(targetId, "Ended", $"Relic Hunt: {carrierName}; mounted, recovered or carried through its portal.");
             CarrierTargets.Remove(targetId);
             ChaseRegions.Remove(targetId);
             if (removed)
@@ -2431,7 +2431,8 @@ public static partial class AutonomousRvrEventLayer
     /// The defenders of a siege at that relic keep join the hunt at once: a relic raid keeps its own event and goes on
     /// with its legs; any other siege of the keep ends with the theft.
     /// </summary>
-    public static void StartRelicChase(string keepId, string carrierId, eRealm robbed, LiveObjective carrierAnchor, long nowTick)
+    public static void StartRelicChase(string keepId, string carrierId, eRealm robbed, LiveObjective carrierAnchor, long nowTick,
+        string keepName = null)
     {
         if (robbed is not (eRealm.Albion or eRealm.Midgard or eRealm.Hibernia) || carrierAnchor == null)
             return;
@@ -2450,9 +2451,12 @@ public static partial class AutonomousRvrEventLayer
             CarrierTargets[carrierId] = carrierAnchor;
             ChaseRegions[carrierId] = carrierAnchor.RegionId;
             Cooldowns.Remove(carrierId);
+            string place = string.IsNullOrWhiteSpace(keepName) ? "a relic keep" : keepName;
             RealmEventNotices.Queue(carrierId, robbed, $"{carrierAnchor.Name} has been stolen! Hunt down the thief before they reach their portal.");
-            RealmEventRecords.Begin(carrierId, carrierAnchor.Name, "Relic", GlobalConstants.RealmToName(robbed), "Relic hunt");
-            RealmEventRecords.Progress(carrierId, "Battle", "Relic hunt", hunters.Values.Sum(), 0);
+            RealmEventRecords.Begin(carrierId, carrierAnchor.Name, "Relic", GlobalConstants.RealmToName(robbed),
+                $"Relic Hunt: {carrierAnchor.Name} taken from {place}; {GlobalConstants.RealmToName(robbed)} hunts the carrier.");
+            RealmEventRecords.Progress(carrierId, "Battle", $"Relic Hunt: {carrierAnchor.Name} from {place}",
+                hunters.Values.Sum(), 0);
         }
     }
 

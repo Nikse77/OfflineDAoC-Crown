@@ -20,7 +20,7 @@ public static partial class AutonomousRvrEventLayer
     /// </summary>
     public static bool StartRaidEvent(LiveObjective target, eRealm attacker, string raidId,
         IReadOnlyList<(string ForceId, int Members)> groups, long now, out string reason,
-        ArmyMusterPoints.Site musterSite = null, RaidLeg marchLeg = null)
+        ArmyMusterPoints.Site musterSite = null, RaidLeg marchLeg = null, string objectName = null)
     {
         lock (Sync)
         {
@@ -53,17 +53,20 @@ public static partial class AutonomousRvrEventLayer
             active.Marching = false;
             active.MusterDeadlineTick = now + muster;
             Events[target.Id] = active;
+            // Owner 2026-12-13: a relic raid names the relic it is after, not only the keep.
+            string recordName = relic && !string.IsNullOrWhiteSpace(objectName) ? $"{target.Name} — {objectName}" : target.Name;
             if (boss)
             {
                 RealmEventNotices.Queue(target.Id, attacker, $"The raid gathers at {musterSite.Name}, then marches on {target.Name}!");
-                RealmEventRecords.Begin(target.Id, target.Name, "Raid", GlobalConstants.RealmToName(attacker),
+                RealmEventRecords.Begin(target.Id, recordName, "Raid", GlobalConstants.RealmToName(attacker),
                     $"Raid {raidId}: {groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at {musterSite.Name}");
             }
             else
             {
                 RealmEventNotices.Queue(target.Id, attacker, $"The relic raid gathers at the portal keep, then marches on {Place(target.Name)}!");
-                RealmEventRecords.Begin(target.Id, target.Name, "Relic raid", GlobalConstants.RealmToName(attacker),
-                    $"Relic raid {raidId}: {groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at the portal keep");
+                RealmEventRecords.Begin(target.Id, recordName, "Relic raid", GlobalConstants.RealmToName(attacker),
+                    $"Relic raid {raidId}: {(string.IsNullOrWhiteSpace(objectName) ? "the relic" : objectName)} at {target.Name}; " +
+                    $"{groups.Count} groups, {groups.Sum(g => g.Members)} bots muster at the portal keep");
             }
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
             if (log.IsInfoEnabled) log.Info($"RAID_EVENT_STARTED raid={raidId} target={target.Id} keep=\"{target.Name}\" " +
