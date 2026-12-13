@@ -30,11 +30,28 @@ public class UT_DragonMusterSites
         });
     }
 
+    [TestCase(eRealm.Albion, (ushort)1, 392187f, 754205f, 200f)]
+    [TestCase(eRealm.Midgard, (ushort)100, 708765f, 1019948f, 2872f)]
+    [TestCase(eRealm.Hibernia, (ushort)200, 407297f, 705990f, 2760f)]
+    public void EachRealmHasItsInnerLairPointAtTheOwnersCoordinates(eRealm realm, ushort region, float x, float y, float z)
+    {
+        ArmyMusterPoints.Site inner = ArmyMusterPoints.DragonInnerSite(realm);
+        Assert.Multiple(() =>
+        {
+            Assert.That(inner, Is.Not.Null);
+            Assert.That(inner.Region, Is.EqualTo(region));
+            Assert.That(inner.Realm, Is.EqualTo(realm));
+            Assert.That(inner.Key, Does.StartWith("dragon-inner-"));
+            Assert.That(ArmyMusterPoints.WantedPoint(inner), Is.EqualTo(new Vector3(x, y, z)));
+        });
+    }
+
     [Test]
     public void NoRealmHasNoDragonSite() => Assert.Multiple(() =>
     {
         Assert.That(ArmyMusterPoints.DragonMusterSite(eRealm.None), Is.Null);
         Assert.That(ArmyMusterPoints.DragonFrontSite(eRealm.None), Is.Null);
+        Assert.That(ArmyMusterPoints.DragonInnerSite(eRealm.None), Is.Null);
     });
 
     [Test]

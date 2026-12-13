@@ -136,6 +136,8 @@ public static partial class AutonomousRvrEventLayer
         public RaidLeg RaidLeg;
         public int RaidLegSequence;
         public long RaidLegArrivedTick;
+        /// <summary>Owner 2026-12-13: a raid leg may hold at its point (the dragon raid's buff pause before entering the lair).</summary>
+        public long RaidLegHoldUntilTick;
         /// <summary>Owner 2026-12-11 (dragon raid, C3): the raid's target is a boss, not a keep; its muster and first march come from the raid.</summary>
         public bool BossTarget;
         /// <summary>Owner 2026-12-11 (dragon raid, C3): where the raid's opening muster stands; null for the portal keep (relic raids, sieges).</summary>
@@ -1317,7 +1319,8 @@ public static partial class AutonomousRvrEventLayer
         if (active.MarchLeg is { } leg)
         {
             active.MarchLeg = null;
-            InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow, leg.AtKeep);
+            InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow, leg.AtKeep, leg.HoldMilliseconds,
+                leg.NoKeepApproach);
         }
     }
 

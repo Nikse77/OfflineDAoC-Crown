@@ -50,6 +50,20 @@ namespace DOL.UnitTests
             Assert.That(GoesToExactPoint(null), Is.False);
         });
 
+        /// <summary>Owner 2026-12-13: only the dragon front leg asks for the two-minute buff pause; relic legs keep no hold.</summary>
+        [Test]
+        public void OnlyTheDragonFrontLegAsksForABuffHold() => Assert.Multiple(() =>
+        {
+            var front = new RaidLeg(1, RaidLegKind.March, "before Golestandt's lair", 1, 390975, 749650, 372,
+                HoldMilliseconds: 120_000, NoKeepApproach: true);
+            var relic = new RaidLeg(1, RaidLegKind.March, "relic keep muster", 1, 1000, 2000, 3000, AtKeep: true);
+            Assert.That(front.HoldMilliseconds, Is.EqualTo(120_000));
+            Assert.That(front.NoKeepApproach, Is.True);
+            Assert.That(relic.HoldMilliseconds, Is.Zero);
+            Assert.That(relic.NoKeepApproach, Is.False);
+            Assert.That(new RaidLegStatus(1, RaidLegKind.March, true, 0, 0, []).HoldUntilTick, Is.Zero);
+        });
+
         /// <summary>The relic raid's keep legs say they are at a keep; the fallen relic and the escort do not.</summary>
         [Test]
         public void TheRelicRaidMarksItsKeepLegs()

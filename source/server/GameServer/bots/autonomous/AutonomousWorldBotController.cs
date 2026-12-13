@@ -3232,6 +3232,8 @@ namespace DOL.GS
             Vector3 center=new(destination.X,destination.Y,destination.Z);
             // Owner 2026-12-12: a raid leg that does not end at a keep goes to the floor on its placeholder's point, not to the keep
             // rings (1,800 first, beyond the 1,500 units that reach a leg). Unreachable, it is logged once and the rings are tried.
+            // Owner 2026-12-13: only a leg that says NoKeepApproach (the dragon lair) never falls back to the rings; every other
+            // exact leg (the relic raid's fallen relic, an escort) keeps the old fallback.
             if (_raidLegExactPoint != null && destination.Id == _raidLegExactPoint)
             {
                 Zone pointZone = bot.CurrentRegion.GetZone(destination.X, destination.Y);
@@ -3244,10 +3246,13 @@ namespace DOL.GS
                 if (_raidLegPointLogged != destination.Id)
                 {
                     _raidLegPointLogged = destination.Id;
+                    string detail = _raidLegNoKeepApproach ? "exact leg, no keep rings" : "trying the keep rings";
                     Log.Warn($"RAID_LEG_POINT_UNREACHABLE bot=\"{bot.Name}\" id={bot.DatabaseID} leg=\"{destination.Id}\" place=\"{destination.MonsterName}\" " +
                              $"region={bot.CurrentRegionID} from={(int)actor.X},{(int)actor.Y},{(int)actor.Z} point={destination.X},{destination.Y},{destination.Z} " +
-                             $"floor={(pointFloor.HasValue ? $"{(int)pointFloor.Value.X},{(int)pointFloor.Value.Y},{(int)pointFloor.Value.Z}" : "none")}; trying the keep rings");
+                             $"floor={(pointFloor.HasValue ? $"{(int)pointFloor.Value.X},{(int)pointFloor.Value.Y},{(int)pointFloor.Value.Z}" : "none")}; {detail}");
                 }
+                if (_raidLegNoKeepApproach)
+                    return false;
             }
             var keep=GameServer.KeepManager.GetKeepsOfRegion(bot.CurrentRegionID)
                 .FirstOrDefault(k=>$"rvr-keep-{k.KeepID}"==destination.Id || $"rvr-roam-{k.KeepID}"==destination.Id);

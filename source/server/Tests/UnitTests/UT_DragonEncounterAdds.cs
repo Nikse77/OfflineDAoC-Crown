@@ -47,6 +47,15 @@ public class UT_DragonEncounterAdds
         Assert.That(a.Spawned,Is.EqualTo(1)); Assert.That(b.Spawned,Is.Zero);
     }
 
+    /// <summary>Owner 2026-12-13: one or two messengers per wave, each summoning two adds.</summary>
+    [Test]
+    public void MessengerWavesAreOneOrTwoWithTwoAddsEach() => Assert.Multiple(() =>
+    {
+        Assert.That(DragonEncounterAdds.MessengerMinimum, Is.EqualTo(1));
+        Assert.That(DragonEncounterAdds.MessengerMaximum, Is.EqualTo(2));
+        Assert.That(DragonEncounterAdds.MessengerAddsPerMessenger, Is.EqualTo(2));
+    });
+
     [TestCase("wall")] [TestCase("island")] [TestCase("floor")]
     public void SpawnRejectsBadGeometry(string reason)
     {

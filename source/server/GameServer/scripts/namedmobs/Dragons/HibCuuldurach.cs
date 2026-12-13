@@ -870,7 +870,8 @@ namespace DOL.AI.Brain
 		#region Messengers
 		private int SpawnMssengers(ECSGameTimer timer)
 		{
-			for (int i = 0; i <= Util.Random(3, 5); i++)
+			int messengers = Util.Random(DragonEncounterAdds.MessengerMinimum, DragonEncounterAdds.MessengerMaximum);
+			for (int i = 0; i < messengers; i++)
 			{
 				CuuldurachMessenger messenger = new CuuldurachMessenger();
 				messenger.X = 408752 + Util.Random(-100, 100);
@@ -878,6 +879,7 @@ namespace DOL.AI.Brain
 				messenger.Z = 2974;
 				messenger.Heading = Body.Heading;
 				messenger.CurrentRegion = Body.CurrentRegion;
+				messenger.Dragon = Body;
 				messenger.AddToWorld();
 			}
 			CanSpawnMessengers = false;
@@ -1036,6 +1038,9 @@ namespace DOL.GS
 {
 	public class CuuldurachMessenger : GameNPC
 	{
+		// Owner 2026-12-13: the messenger carries the dragon that spawned it, so its adds can take the dragon's target.
+		public GameNPC Dragon { get; set; }
+
 		public override bool IsVisibleToPlayers => true;
 
 		public override int MaxHealth
@@ -1330,7 +1335,9 @@ namespace DOL.AI.Brain
 		}
 		private protected void SpawnGlimmers()
 		{
-			for (int i = 0; i <= Util.Random(3, 5); i++)
+			// Owner 2026-12-13: two adds per messenger; they take the dragon's target (or the nearest valid
+			// one) at once instead of walking the messenger's path and standing at the lair centre.
+			for (int i = 0; i < DragonEncounterAdds.MessengerAddsPerMessenger; i++)
 			{
 				CuuldurachSpawnedAdd add = new CuuldurachSpawnedAdd();
 				add.X = Body.X + Util.Random(-200, 200);
@@ -1338,15 +1345,9 @@ namespace DOL.AI.Brain
 				add.Z = Body.Z;
 				add.Heading = Body.Heading;
 				add.CurrentRegion = Body.CurrentRegion;
-				if (ChoosePath1)
-					add.PackageID = "ChoosePath1";
-				if (ChoosePath2)
-					add.PackageID = "ChoosePath2";
-				if (ChoosePath3)
-					add.PackageID = "ChoosePath3";
-				if (ChoosePath4)
-					add.PackageID = "ChoosePath4";
 				add.AddToWorld();
+				GameLiving target = (Body as CuuldurachMessenger)?.Dragon?.TargetObject as GameLiving;
+				DragonEncounterAdds.EngageOrNearest(add, target);
 			}
 		}
 	}

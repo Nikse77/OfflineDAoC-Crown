@@ -69,6 +69,11 @@ public static class ArmyMusterPoints
         Fixed("dragon-front-midgard", "before Gjalpinulva's lair", 100, eRealm.Midgard, new(712974, 1017781, 2840)),
         Fixed("dragon-muster-hibernia", "Innis Carthaig", 200, eRealm.Hibernia, new(340953, 721407, 4632)),
         Fixed("dragon-front-hibernia", "before Cuuldurach's lair", 200, eRealm.Hibernia, new(412233, 705038, 2760)),
+        // Owner 2026-12-13: a second marker inside each lair, so the army enters and waits there
+        // instead of stopping outside. The points are the owner's /gloc coordinates.
+        Fixed("dragon-inner-albion", "inside Golestandt's lair", 1, eRealm.Albion, new(392187, 754205, 200)),
+        Fixed("dragon-inner-midgard", "inside Gjalpinulva's lair", 100, eRealm.Midgard, new(708765, 1019948, 2872)),
+        Fixed("dragon-inner-hibernia", "inside Cuuldurach's lair", 200, eRealm.Hibernia, new(407297, 705990, 2760)),
     ];
 
     private static Site Fixed(string key, string name, ushort region, eRealm realm, Vector3 at) => new(key, name, region, realm, at, null, at);
@@ -78,6 +83,9 @@ public static class ArmyMusterPoints
 
     /// <summary>Owner 2026-12-11 (dragon raid C4): where a realm's dragon raid waits before the lair; null for no realm.</summary>
     public static Site DragonFrontSite(eRealm realm) => DragonSites.FirstOrDefault(site => site.Realm == realm && site.Key.StartsWith("dragon-front-", StringComparison.Ordinal));
+
+    /// <summary>Owner 2026-12-13: where the army enters and waits inside the lair, before the engage; null for no realm.</summary>
+    public static Site DragonInnerSite(eRealm realm) => DragonSites.FirstOrDefault(site => site.Realm == realm && site.Key.StartsWith("dragon-inner-", StringComparison.Ordinal));
 
     /// <summary>The first place of a site before any mesh work: its fixed point, else the computed point out from its gate. Pure.</summary>
     public static Vector3 WantedPoint(Site site) => site.Fixed ?? DefaultPoint(site.Center, site.Gate);

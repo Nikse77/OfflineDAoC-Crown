@@ -512,6 +512,9 @@ public sealed partial class AutonomousWorldBotController
     /// <summary>The leg whose unreachable point was already logged by this bot (one line per leg).</summary>
     private string _raidLegPointLogged;
 
+    /// <summary>Owner 2026-12-13: the current exact leg must go to its point, never to the keep rings (dragon lair).</summary>
+    private bool _raidLegNoKeepApproach;
+
     private bool HandleRaidLeg(GameBot bot, string forceId, AutonomousRvrEventLayer.RallyOrder order)
     {
         AutonomousRvrEventLayer.RaidLeg leg = order.Leg;
@@ -537,11 +540,16 @@ public sealed partial class AutonomousWorldBotController
         }
         // Owner 2026-12-12: a leg that does not end at a keep is walked to its placeholder's own point (TryResolveKeepTravelApproach).
         _raidLegExactPoint = AutonomousRvrEventLayer.GoesToExactPoint(leg) ? legId : null;
+        _raidLegNoKeepApproach = leg.NoKeepApproach;
         // Owner 2026-12-11 (dragon raid, C3): on an engage leg the army attacks the boss; away from it, it travels as on any leg.
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Engage && TryEngageRaidBoss(bot, leg)) return true;
         var point = new MarchPoint(leg.Name, leg.Region, leg.X, leg.Y, leg.Z, null,
             AutonomousRvrEventLayer.RaidLegArrivalRadius, true);
-        if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March && TryMarchWithArmy(bot, point, order.TargetId)) return true;
+        // Owner 2026-12-13: an engage leg far from the boss walks with the army to the boss point;
+        // near it, TryEngageRaidBoss above takes over. Relic raid legs are March/Muster, so they are unchanged.
+        if ((leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March ||
+             leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Engage) &&
+            TryMarchWithArmy(bot, point, order.TargetId)) return true;
         bool sameRegion = bot.CurrentRegionID == leg.Region;
         float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(leg.X, leg.Y)) : float.MaxValue;
         // Owner 2026-12-07 (C5a): on the leg to the home shrine the relic carrier walks onto the pad itself.

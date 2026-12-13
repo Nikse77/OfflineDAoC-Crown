@@ -113,7 +113,7 @@ public static partial class AutonomousRvrEventLayer
     /// shrine): its travel is the keep approach as before. Any other leg goes to the placeholder's own point (GoesToExactPoint).
     /// </summary>
     public sealed record RaidLeg(int Sequence, RaidLegKind Kind, string Name, ushort Region, int X, int Y, int Z, GameLiving Follow = null,
-        bool CarrierToPoint = false, bool AtKeep = false);
+        bool CarrierToPoint = false, bool AtKeep = false, long HoldMilliseconds = 0, bool NoKeepApproach = false);
 
     /// <summary>
     /// Owner 2026-12-12: a leg that does not end at a keep is walked to its placeholder's point. The keep approach stopped on its
@@ -228,7 +228,8 @@ public static partial class AutonomousRvrEventLayer
     }
 
     /// <summary>What the raid core reads of its current leg: the march arrived, and the groups whose leader is at a muster.</summary>
-    public sealed record RaidLegStatus(int Sequence, RaidLegKind Kind, bool Arrived, int GroupsPresent, int GroupsAssigned, string[] PresentForces);
+    public sealed record RaidLegStatus(int Sequence, RaidLegKind Kind, bool Arrived, int GroupsPresent, int GroupsAssigned, string[] PresentForces,
+        long HoldUntilTick = 0);
 
     /// <summary>A march leg is reached within this distance of its point (the leader, once the column has closed up).</summary>
     public const int RaidLegArrivalRadius = 1_500;
@@ -254,32 +255,34 @@ public static partial class AutonomousRvrEventLayer
 
     /// <summary>Gives the raid a new leg. A muster leg starts a fresh attendance; a march leg walks behind a newly elected leader.</summary>
     public static bool SetRaidLeg(string raidId, RaidLegKind kind, string name, ushort region, int x, int y, int z, long now,
-        bool atKeep = false)
+        bool atKeep = false, long holdMilliseconds = 0, bool noKeepApproach = false)
     {
         lock (Sync)
         {
             ActiveEvent active = RaidEvent(raidId);
             if (active == null)
                 return false;
-            InstallRaidLeg(active, kind, name, region, x, y, z, null, atKeep);
+            InstallRaidLeg(active, kind, name, region, x, y, z, null, atKeep, holdMilliseconds, noKeepApproach);
             return true;
         }
     }
 
     /// <summary>Gives the raid's event a new leg (the march order's first leg, or the raid core's next one). Called under Sync.</summary>
     private static void InstallRaidLeg(ActiveEvent active, RaidLegKind kind, string name, ushort region, int x, int y, int z, GameLiving follow,
-        bool atKeep = false)
+        bool atKeep = false, long holdMilliseconds = 0, bool noKeepApproach = false)
     {
         active.RaidLegSequence++;
-        active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z, follow, AtKeep: atKeep);
+        active.RaidLeg = new RaidLeg(active.RaidLegSequence, kind, name, region, x, y, z, follow, AtKeep: atKeep,
+            HoldMilliseconds: Math.Max(0, holdMilliseconds), NoKeepApproach: noKeepApproach);
         active.RaidLegArrivedTick = 0;
+        active.RaidLegHoldUntilTick = 0;
         active.Marching = true;
         active.MarchLeader = null;
         if (kind == RaidLegKind.Muster)
             active.Mustered.Clear();
         var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
         if (log.IsInfoEnabled) log.Info($"RAID_LEG raid={active.RaidId} target={active.TargetId} leg={active.RaidLegSequence} kind={kind} " +
-            $"place=\"{name}\" region={region} at={x},{y},{z}");
+            $"place=\"{name}\" region={region} at={x},{y},{z} holdSeconds={active.RaidLeg.HoldMilliseconds / 1000}");
     }
 
     /// <summary>Ends the raid's leg: its groups go back to the siege of the keep.</summary>
@@ -289,7 +292,11 @@ public static partial class AutonomousRvrEventLayer
         {
             ActiveEvent active = RaidEvent(raidId);
             if (active != null)
+            {
                 active.RaidLeg = null;
+                active.RaidLegArrivedTick = 0;
+                active.RaidLegHoldUntilTick = 0;
+            }
         }
     }
 
@@ -301,8 +308,11 @@ public static partial class AutonomousRvrEventLayer
             if (!Events.TryGetValue(targetId, out var active) || active.RaidLeg?.Kind != RaidLegKind.March || active.RaidLegArrivedTick != 0)
                 return;
             active.RaidLegArrivedTick = nowTick;
+            active.RaidLegHoldUntilTick = active.RaidLeg.HoldMilliseconds > 0
+                ? nowTick + active.RaidLeg.HoldMilliseconds : 0;
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
-            if (log.IsInfoEnabled) log.Info($"RAID_LEG_ARRIVED raid={active.RaidId} leg={active.RaidLeg.Sequence} place=\"{active.RaidLeg.Name}\"");
+            if (log.IsInfoEnabled) log.Info($"RAID_LEG_ARRIVED raid={active.RaidId} leg={active.RaidLeg.Sequence} place=\"{active.RaidLeg.Name}\" " +
+                $"holdSeconds={active.RaidLeg.HoldMilliseconds / 1000}");
         }
     }
 
@@ -331,7 +341,7 @@ public static partial class AutonomousRvrEventLayer
                 return null;
             string[] present = active.RaidLeg.Kind == RaidLegKind.Muster ? MusteredGroupLeaders(active, nowTick).ToArray() : [];
             return new RaidLegStatus(active.RaidLeg.Sequence, active.RaidLeg.Kind, active.RaidLegArrivedTick != 0,
-                present.Length, active.Attackers.Count, present);
+                present.Length, active.Attackers.Count, present, active.RaidLegHoldUntilTick);
         }
     }
 

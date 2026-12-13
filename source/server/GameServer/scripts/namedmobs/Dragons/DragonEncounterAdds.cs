@@ -22,6 +22,11 @@ namespace DOL.GS
     /// <summary>One per dragon brain. No repeating timers and at most six owned NPCs.</summary>
     public sealed class DragonEncounterAdds
     {
+        /// <summary>Owner 2026-12-13: the messenger waves are smaller; each messenger summons two adds.</summary>
+        public const int MessengerMinimum = 1;
+        public const int MessengerMaximum = 2;
+        public const int MessengerAddsPerMessenger = 2;
+
         private readonly DragonAddBudget _budget = new();
         private readonly List<GameNPC> _adds = new(DragonAddBudget.Maximum);
         private long _nextAttempt;
@@ -66,14 +71,43 @@ namespace DOL.GS
                 if (!add.AddToWorld()) { add.Delete(); continue; }
                 _adds.Add(add);
                 _budget.Commit(now);
-                if (add.Brain is StandardMobBrain brain)
-                {
-                    brain.AddToAggroList(target, 100);
-                    brain.NextThinkTick = now;
-                }
+                Engage(add, target);
                 return; // Never emit a catch-up batch when several health phases were crossed.
             }
         }
+
+        /// <summary>
+        /// Owner 2026-12-13: give an add its aggro target at once, as the dragon's own summons already did. The
+        /// messenger adds used to spawn with the messenger's path and no target, and stood at the lair centre.
+        /// </summary>
+        public static bool Engage(GameNPC add, GameLiving target)
+        {
+            // The caller already selected a valid target (the dragon's own filter, or its current target);
+            // do not re-run the source-realm rule here, or a summon could refuse the very target it was made for.
+            if (add?.Brain is not StandardMobBrain brain || target?.IsAlive != true ||
+                target.ObjectState != GameObject.eObjectState.Active || add.CurrentRegionID != target.CurrentRegionID)
+                return false;
+            brain.AddToAggroList(target, 100);
+            brain.NextThinkTick = GameLoop.GameLoopTime;
+            return true;
+        }
+
+        /// <summary>The nearest player, bot or controlled pet an add may attack; null if none.</summary>
+        public static GameLiving NearestTarget(GameNPC add, int radius)
+        {
+            if (add == null || radius <= 0)
+                return null;
+            ushort reach = (ushort)Math.Min(radius, ushort.MaxValue);
+            IEnumerable<GameLiving> candidates = add.GetPlayersInRadius(reach).Cast<GameLiving>()
+                .Concat(add.GetNPCsInRadius(reach).Cast<GameLiving>());
+            return candidates.Where(target => ValidTarget(add, target))
+                .OrderBy(target => add.GetDistanceTo(target))
+                .FirstOrDefault();
+        }
+
+        /// <summary>The dragon's target when it is valid, else the nearest valid target (owner 2026-12-13).</summary>
+        public static bool EngageOrNearest(GameNPC add, GameLiving preferred, int radius = 6000) =>
+            Engage(add, preferred) || Engage(add, NearestTarget(add, radius));
 
         public static GameNPC Create(GameNPC dragon) => dragon switch
         {

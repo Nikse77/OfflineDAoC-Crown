@@ -53,6 +53,8 @@ namespace DOL.GS
             public GameNPC Dragon;
             public string TargetId;
             public ArmyMusterPoints.Site Front;
+            public ArmyMusterPoints.Site Inner;
+            public bool InnerLegSet;
             public Phase Phase;
             public long PhaseSince;
             public int ArmySize;
@@ -255,7 +257,8 @@ namespace DOL.GS
             string name = DragonName(realm);
             ArmyMusterPoints.Site muster = ArmyMusterPoints.DragonMusterSite(realm);
             ArmyMusterPoints.Site front = ArmyMusterPoints.DragonFrontSite(realm);
-            if (name == null || muster == null || front == null)
+            ArmyMusterPoints.Site inner = ArmyMusterPoints.DragonInnerSite(realm);
+            if (name == null || muster == null || front == null || inner == null)
             {
                 reason = "Only a realm can call a dragon raid.";
                 return false;
@@ -296,8 +299,9 @@ namespace DOL.GS
             var objective = new AutonomousRvrEventLayer.LiveObjective(targetId, dragon.Name, AutonomousRvrEventLayer.Intent.Roam,
                 eRealm.None, dragon.CurrentRegionID, lair.X, lair.Y, lair.Z, false, 0, 0, 0, 0);
             Vector3 frontAt = ArmyMusterPoints.Position(front);
+            long frontHold = Math.Max(0, RaidProperties.RAID_FRONT_BUFF_SECONDS) * 1000L;
             var marchLeg = new AutonomousRvrEventLayer.RaidLeg(0, AutonomousRvrEventLayer.RaidLegKind.March, front.Name, front.Region,
-                (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z);
+                (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z, HoldMilliseconds: frontHold, NoKeepApproach: true);
             if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King),
                     now, out reason, muster, marchLeg))
             {
@@ -309,7 +313,8 @@ namespace DOL.GS
             lock (Sync)
                 _state = new State
                 {
-                    RaidId = raidId, Realm = realm, Dragon = dragon, TargetId = targetId, Front = front, Phase = Phase.Gather, PhaseSince = now,
+                    RaidId = raidId, Realm = realm, Dragon = dragon, TargetId = targetId, Front = front, Inner = inner,
+                    Phase = Phase.Gather, PhaseSince = now,
                 };
             RealmEventNotices.Queue(targetId, realm, $"The call goes out. Our army gathers at {muster.Name}, then hunts {dragon.Name} in its lair!");
             Log($"DRAGON_RAID_STARTED raid={raidId} realm={GlobalConstants.RealmToName(realm)} dragon=\"{dragon.Name}\" starter=\"{starter}\" " +
@@ -353,7 +358,25 @@ namespace DOL.GS
                         return;
                     }
                     if (leg?.Kind == AutonomousRvrEventLayer.RaidLegKind.March && leg.Arrived)
-                        EnterPhase(state, Phase.Wait, now, landed ? "the army is before the lair" : "the army is before the lair; the dragon is in the air");
+                    {
+                        if (!state.InnerLegSet)
+                        {
+                            // Owner 2026-12-13: hold at the marker before the lair for the buff pause, then enter.
+                            if (leg.HoldUntilTick > now)
+                                return;
+                            Vector3 innerAt = ArmyMusterPoints.Position(state.Inner);
+                            AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
+                                state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
+                                noKeepApproach: true);
+                            state.InnerLegSet = true;
+                            Log($"DRAGON_RAID_INNER_LEG raid={state.RaidId} place=\"{state.Inner.Name}\" " +
+                                $"at={(int)innerAt.X},{(int)innerAt.Y},{(int)innerAt.Z}");
+                            return;
+                        }
+                        EnterPhase(state, Phase.Wait, now, landed
+                            ? "the army is inside the lair"
+                            : "the army is inside the lair; the dragon is in the air");
+                    }
                     return;
                 case Phase.Wait:
                     if (!landed)
