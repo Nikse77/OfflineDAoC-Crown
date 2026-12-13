@@ -47,6 +47,17 @@ public class UT_DragonMusterSites
     }
 
     [Test]
+    public void TheInnerMarkerPauseIsNeverNegative()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(DragonRaid.InnerBuffMilliseconds(30), Is.EqualTo(30_000L));
+            Assert.That(DragonRaid.InnerBuffMilliseconds(0), Is.Zero);
+            Assert.That(DragonRaid.InnerBuffMilliseconds(-5), Is.Zero);
+        });
+    }
+
+    [Test]
     public void NoRealmHasNoDragonSite() => Assert.Multiple(() =>
     {
         Assert.That(ArmyMusterPoints.DragonMusterSite(eRealm.None), Is.Null);

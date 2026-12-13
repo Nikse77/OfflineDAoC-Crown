@@ -56,6 +56,11 @@ namespace DOL.GS
             "Raid front: seconds the army holds at the marker before the lair before it enters and engages the boss. 0 disables the pause.", 120)]
         public static int RAID_FRONT_BUFF_SECONDS;
 
+        // Owner 2026-12-13: the army also pauses at the last marker inside the lair before the first engage.
+        [ServerProperty("autonomous_rvr", "raid_inner_buff_seconds",
+            "Raid inner marker: seconds the army holds at the last marker inside the lair before the first engage. 0 disables the pause.", 30)]
+        public static int RAID_INNER_BUFF_SECONDS;
+
         [ServerProperty("autonomous_rvr", "raid_cooldown_success_minutes", "Wait before the next raid after a successful one, in minutes.", 30)]
         public static int RAID_COOLDOWN_SUCCESS_MINUTES;
 

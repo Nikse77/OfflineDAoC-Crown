@@ -28,6 +28,9 @@ namespace DOL.GS
         /// <summary>The dragon is at home within this distance of its lair (the old expedition's rule).</summary>
         public const int LairRadius = 2_000;
 
+        /// <summary>Owner 2026-12-13: milliseconds the army holds at the last marker inside the lair before engaging. Pure.</summary>
+        public static long InnerBuffMilliseconds(int seconds) => Math.Max(0, seconds) * 1000L;
+
         /// <summary>
         /// Owner 2026-12-11 (c): raid bots alive within this distance of the dragon count as the army still fighting. Owner: 7,000, so
         /// that every post before a lair (3,850 to 5,700 units from its dragon) lies inside it.
@@ -367,14 +370,17 @@ namespace DOL.GS
                             if (leg.HoldUntilTick > now)
                                 return;
                             Vector3 innerAt = ArmyMusterPoints.Position(state.Inner);
+                            long innerHold = InnerBuffMilliseconds(RaidProperties.RAID_INNER_BUFF_SECONDS);
                             AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
                                 state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
-                                noKeepApproach: true);
+                                holdMilliseconds: innerHold, noKeepApproach: true);
                             state.InnerLegSet = true;
                             Log($"DRAGON_RAID_INNER_LEG raid={state.RaidId} place=\"{state.Inner.Name}\" " +
-                                $"at={(int)innerAt.X},{(int)innerAt.Y},{(int)innerAt.Z}");
+                                $"at={(int)innerAt.X},{(int)innerAt.Y},{(int)innerAt.Z} holdSeconds={innerHold / 1000}");
                             return;
                         }
+                        if (leg.HoldUntilTick > now)
+                            return;
                         EnterPhase(state, Phase.Wait, now, landed
                             ? "the army is inside the lair"
                             : "the army is inside the lair; the dragon is in the air");
@@ -400,7 +406,7 @@ namespace DOL.GS
                     if (TookOff(flying, dragon.InCombat))
                     {
                         // Owner 2026-12-13: a takeoff sends the army back to the marker inside the lair,
-                        // not to the one outside. No second buff pause: the inner leg carries no hold.
+                        // not to the one outside. Only the first entry pauses: the inner leg carries no hold.
                         Vector3 innerAt = ArmyMusterPoints.Position(state.Inner);
                         if (!AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
                                 state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
