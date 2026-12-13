@@ -235,6 +235,9 @@ namespace DOL.GS.PacketHandler
 					if (questIndicator == eQuestIndicator.Pending)
 						flags3 |= 0x20;
 
+					// Owner 2026-12-13: gamebots carry 0x80 so the patched client keeps them in the "players" name category.
+					flags3 = BotNameCategory.Flags3(flags3, npc is GameBot);
+
 					pak.WriteByte(flags3); // new in 1.71 (region instance ID from StoC_0x20) OR flags 3?
 					pak.WriteShort(0x00); // new in 1.71 unknown
 
