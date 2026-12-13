@@ -879,7 +879,13 @@ namespace DOL.AI.Brain
 				messenger.Heading = Body.Heading;
 				messenger.CurrentRegion = Body.CurrentRegion;
 				messenger.Dragon = Body;
-				messenger.AddToWorld();
+				if (!messenger.AddToWorld())
+				{
+					if (log.IsWarnEnabled)
+						log.Warn($"DRAGON_MESSENGER_SPAWN_FAILED dragon=\"{Body.Name}\"");
+				}
+				else if (log.IsInfoEnabled)
+					log.Info($"DRAGON_MESSENGER_SPAWNED dragon=\"{Body.Name}\" health={Body.HealthPercent} at={messenger.X},{messenger.Y},{messenger.Z}");
 			}
 			CanSpawnMessengers = false;
 			return 0;
@@ -1341,9 +1347,21 @@ namespace DOL.AI.Brain
 				if (ChoosePath2) add.PackageID = "ChoosePath2";
 				if (ChoosePath3) add.PackageID = "ChoosePath3";
 				if (ChoosePath4) add.PackageID = "ChoosePath4";
-				add.AddToWorld();
+				string addPath = add.PackageID ?? "none";
+				if (!add.AddToWorld())
+				{
+					if (log.IsWarnEnabled)
+						log.Warn($"DRAGON_MESSENGER_ADD_FAILED messenger=\"{Body.Name}\" path={addPath}");
+					continue;
+				}
 				GameLiving target = (Body as GjalpinulvaMessenger)?.Dragon?.TargetObject as GameLiving;
-				DragonEncounterAdds.EngageOrNearest(add, target);
+				bool engaged = DragonEncounterAdds.EngageOrNearest(add, target);
+				if (log.IsInfoEnabled)
+				{
+					string targetName = target?.Name ?? "none";
+					log.Info($"DRAGON_MESSENGER_ADDS messenger=\"{Body.Name}\" path={addPath} add=\"{add.Name}\" " +
+						$"engaged={engaged} target=\"{targetName}\" at={add.X},{add.Y},{add.Z}");
+				}
 			}
 		}
     }
