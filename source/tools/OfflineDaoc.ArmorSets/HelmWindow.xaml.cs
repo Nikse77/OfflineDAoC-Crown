@@ -1,4 +1,5 @@
 using System.IO;
+using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
@@ -198,24 +199,41 @@ public partial class HelmWindow : Window
 
     // ----- template and picture
 
-    private void Template_Click(object sender, RoutedEventArgs e) => SaveTexture(current: false);
-
-    private void Current_Click(object sender, RoutedEventArgs e) => SaveTexture(current: true);
-
-    private void SaveTexture(bool current)
+    /// <summary>Owner 2026-12-13: a zip with every stock texture of the layout, one per material, named after it.</summary>
+    private void Template_Click(object sender, RoutedEventArgs e)
     {
         if (_workspace == null) return;
-        string name = _look?.Texture ?? _plan?.Texture ?? SelectedLayout.Template;
+        HelmLayout layout = SelectedLayout;
         var dialog = new SaveFileDialog
         {
-            Title = current ? "Save the look's current texture" : "Save the stock layout",
-            FileName = $"{name}{(current ? "" : "-template")}.png",
-            Filter = "PNG|*.png",
+            Title = "Save the stock layouts (one per material)",
+            FileName = $"helm-{layout.Name.ToLowerInvariant()}-templates.zip",
+            Filter = "Zip|*.zip",
         };
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            byte[] dds = current && _look != null && _workspace.TryOwnerHelmTexture(_look.Texture) is { } now ? now : _workspace.HelmTemplate(SelectedLayout);
+            var templates = _workspace.HelmTemplates(layout);
+            if (File.Exists(dialog.FileName)) File.Delete(dialog.FileName);
+            using (ZipArchive zip = ZipFile.Open(dialog.FileName, ZipArchiveMode.Create))
+                foreach (var (name, dds) in templates)
+                {
+                    using Stream stream = zip.CreateEntry(name).Open();
+                    Png.Save(Dds.DecodeTopLevel(dds), stream);
+                }
+            Log($"Saved {templates.Count} stock layouts to {dialog.FileName}");
+        }
+        catch (Exception exception) { Fail(exception); }
+    }
+
+    private void Current_Click(object sender, RoutedEventArgs e)
+    {
+        if (_workspace == null || _look == null) return;
+        var dialog = new SaveFileDialog { Title = "Save the look's current texture", FileName = $"{_look.Texture}.png", Filter = "PNG|*.png" };
+        if (dialog.ShowDialog(this) != true) return;
+        try
+        {
+            byte[] dds = _workspace.TryOwnerHelmTexture(_look.Texture) ?? throw new FileNotFoundException($"{_look.Texture}.dds is missing from pskin097.mpk.");
             using (Stream stream = File.Create(dialog.FileName)) Png.Save(Dds.DecodeTopLevel(dds), stream);
             Log($"Saved {dialog.FileName}");
         }

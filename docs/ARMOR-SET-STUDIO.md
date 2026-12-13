@@ -73,6 +73,9 @@ item per **shape** the owner ticks:
 - A look is a `pskins.csv` row `<look> Helm` on `helm_<look>.dds` in `app\items\pskins\pskin097.mpk`; each shape is a copy of
   its stock helm (the lowest id with those models) named `<look> Helm - <stock helm name>`, with the look's row in column 12, in
   column 22 where the stock helm had its texture there, and in column 91.
+- **Download templates** saves a zip with every stock texture of the layout, one per material (Classic 11, ToA 24: chain, cloth,
+  leather, plate, scale, studded for Atlantis, Oceanus, Stygia and Volcanus), named `<layout>-<material>-<texture>.png`: start
+  from any of them; one PNG is loaded for the whole look.
 - The Bounty Reskin Master offers every item of every look as a helm, for any helm, whatever the realm.
 - An existing look: a new picture changes all its helms; more shapes can be ticked; shapes made stay (items in the game may wear
   them). **Rename** renames the look and all its helms; ids and the texture name stay. A texture missing from `pskin097.mpk`

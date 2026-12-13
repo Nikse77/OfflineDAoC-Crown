@@ -84,6 +84,46 @@ public static class HelmCatalog
             .OrderBy(shape => shape.StockObjectId).ToArray();
     }
 
+    /// <summary>
+    /// Owner 2026-12-13: the stock textures of a layout (one per material: every texture a stock helm of its shapes wears), with the
+    /// archives their pskins rows name. They share the layout's size and template (checked by the tests on the real client).
+    /// </summary>
+    public static IReadOnlyList<(string Texture, IReadOnlyList<int> Archives)> StockTextures(GameData data, HelmLayout layout)
+    {
+        var models = Shapes(data, layout).Select(shape => shape.Models).ToHashSet();
+        return data.Objects.Rows.Values.Where(row => IsHelm(row) && models.Contains(Models(row)))
+            .Select(row => PSkin(data, row[HelmColumn])).Where(pskin => pskin != null && !IsOwnerTexture(pskin))
+            .GroupBy(pskin => TextureName(pskin![2]))
+            .Select(group => (group.Key, (IReadOnlyList<int>)group.Select(p => int.TryParse(p![4], out int n) ? n : -1)
+                .Where(n => n >= 0 && n != OwnerArchive).Distinct().ToArray()))
+            .Where(t => t.Item2.Count > 0).OrderBy(t => t.Key, StringComparer.Ordinal).ToArray();
+    }
+
+    private static readonly Dictionary<string, string> ClassicMaterials = new()
+    {
+        ["b_chn"] = "chain", ["b_cth"] = "cloth", ["b_lea"] = "padded-leather", ["b_plt"] = "plate", ["b_std"] = "studded",
+        ["g1_"] = "guard", ["h_ren"] = "reinforced", ["h_scl"] = "scale", ["n_helm"] = "norse",
+    };
+
+    private static readonly Dictionary<string, string> ToaStyles = new() { ["a"] = "atlantis", ["o"] = "oceanus", ["s"] = "stygia", ["v"] = "volcanus" };
+
+    private static readonly Dictionary<string, string> ToaMaterials = new()
+    {
+        ["chn"] = "chain", ["cth"] = "cloth", ["lea"] = "leather", ["plt"] = "plate", ["scl"] = "scale", ["std"] = "studded",
+    };
+
+    /// <summary>The template file name of a stock texture: "classic-plate-b_plt1_helm1.png", "toa-oceanus-chain-toa_o_chn1_helm1.png".</summary>
+    public static string TemplateFileName(HelmLayout layout, string texture)
+    {
+        string label = "";
+        string[] parts = texture.Split('_');
+        if (parts.Length >= 3 && parts[0] == "toa" && ToaStyles.TryGetValue(parts[1], out string? style))
+            label = ToaMaterials.TryGetValue(new string(parts[2].TakeWhile(char.IsLetter).ToArray()), out string? material) ? $"{style}-{material}" : style;
+        else if (ClassicMaterials.FirstOrDefault(pair => texture.StartsWith(pair.Key, StringComparison.Ordinal)) is { Key: not null } classic)
+            label = classic.Value;
+        return $"{layout.Name.ToLowerInvariant()}-{(label.Length > 0 ? label + "-" : "")}{texture}.png";
+    }
+
     /// <summary>The owner's helm looks: every pskins row on a helm_ texture of pskin097.mpk, with the items that wear it.</summary>
     public static IReadOnlyList<HelmLook> OwnerHelms(GameData data)
     {

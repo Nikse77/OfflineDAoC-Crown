@@ -167,20 +167,38 @@ public sealed class ArmorWorkspace
     public IReadOnlyList<HelmShape> HelmShapes(HelmLayout layout) => HelmCatalog.Shapes(Data, layout);
 
     /// <summary>The stock texture of a helm layout: the largest copy of its template in the stock item archives.</summary>
-    public byte[] HelmTemplate(HelmLayout layout)
+    public byte[] HelmTemplate(HelmLayout layout) => StockHelmTexture(layout.Template,
+        Data.PSkins.Rows.Values.Where(row => row.Length > 4 && HelmCatalog.TextureName(row[2]) == layout.Template && int.TryParse(row[4], out _))
+            .Select(row => int.Parse(row[4])).Where(n => n != HelmCatalog.OwnerArchive).Distinct().ToArray())
+        ?? throw new FileNotFoundException($"Stock helm texture {layout.Template} not found.");
+
+    /// <summary>
+    /// Owner 2026-12-13: every stock texture of a layout, one per material, as (template file name, DDS), for "Download template".
+    /// Textures not found in their archives are left out.
+    /// </summary>
+    public IReadOnlyList<(string FileName, byte[] Dds)> HelmTemplates(HelmLayout layout) =>
+        HelmCatalog.StockTextures(Data, layout)
+            .Select(t => (HelmCatalog.TemplateFileName(layout, t.Texture), StockHelmTexture(t.Texture, t.Archives)))
+            .Where(t => t.Item2 != null).Select(t => (t.Item1, t.Item2!)).ToArray();
+
+    private readonly Dictionary<int, Mpk?> _stockItemArchives = [];
+
+    /// <summary>The largest copy of a stock item texture in the given pskin archives, or null.</summary>
+    private byte[]? StockHelmTexture(string texture, IReadOnlyList<int> archives)
     {
-        if (_helmStock.TryGetValue(layout.Template, out byte[]? cached)) return cached;
+        if (_helmStock.TryGetValue(texture, out byte[]? cached)) return cached;
         byte[]? best = null;
-        foreach (int number in Data.PSkins.Rows.Values
-                     .Where(row => row.Length > 4 && HelmCatalog.TextureName(row[2]) == layout.Template && int.TryParse(row[4], out _))
-                     .Select(row => int.Parse(row[4])).Where(n => n != HelmCatalog.OwnerArchive).Distinct())
+        foreach (int number in archives)
         {
-            string path = Path.Combine(_app, PSkinsFolder, $"pskin{number:000}.mpk");
-            if (!File.Exists(path)) continue;
-            if (Mpk.Read(File.ReadAllBytes(path)).Find($"{layout.Template}.dds") is { } entry && (best == null || entry.Data.Length > best.Length))
-                best = entry.Data;
+            if (!_stockItemArchives.TryGetValue(number, out Mpk? archive))
+            {
+                string path = Path.Combine(_app, PSkinsFolder, $"pskin{number:000}.mpk");
+                _stockItemArchives[number] = archive = File.Exists(path) ? Mpk.Read(File.ReadAllBytes(path)) : null;
+            }
+            if (archive?.Find($"{texture}.dds") is { } entry && (best == null || entry.Data.Length > best.Length)) best = entry.Data;
         }
-        return _helmStock[layout.Template] = best ?? throw new FileNotFoundException($"Stock helm texture {layout.Template} not found.");
+        if (best != null) _helmStock[texture] = best;
+        return best;
     }
 
     public (int Width, int Height) HelmGameSize(HelmLayout layout)

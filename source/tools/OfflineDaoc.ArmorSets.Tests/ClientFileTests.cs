@@ -384,6 +384,24 @@ public class ClientFileTests
         });
     }
 
+    [Test]
+    public void TheHelmTemplatesHaveOneTextureForEachMaterialAtTheLayoutsSize()
+    {
+        var classic = Workspace.HelmTemplates(Classic);
+        var toa = Workspace.HelmTemplates(Toa);
+        Assert.Multiple(() =>
+        {
+            Assert.That(classic.Select(t => t.FileName), Does.Contain("classic-plate-b_plt1_helm1.png").And.Contain("classic-chain-b_chn1_helm1.png")
+                .And.Contain("classic-norse-n_helm.png").And.Contain("classic-guard-g1_helm2.png"));
+            Assert.That(classic, Has.Count.EqualTo(11), "the 11 classic helm textures of 2026-12-13");
+            Assert.That(toa, Has.Count.EqualTo(24), "6 materials x 4 ToA styles");
+            Assert.That(toa.Select(t => t.FileName), Does.Contain("toa-oceanus-chain-toa_o_chn1_helm1.png").And.Contain("toa-stygia-leather-toa_s_lea1_helm1.png"));
+            foreach (var (name, dds) in classic) Assert.That((Dds.Width(dds), Dds.Height(dds)), Is.EqualTo(Workspace.HelmGameSize(Classic)), name);
+            foreach (var (name, dds) in toa) Assert.That((Dds.Width(dds), Dds.Height(dds)), Is.EqualTo(Workspace.HelmGameSize(Toa)), name);
+            Assert.That(classic.Concat(toa).Select(t => t.FileName), Has.None.Contains("helm_"), "no owner texture");
+        });
+    }
+
     private static (HelmPlan Plan, RgbImage Painting, ArmorChange Change) NewTestLook(params int[] shapeIds)
     {
         var shapes = Workspace.HelmShapes(Classic).Where(s => shapeIds.Contains(s.StockObjectId)).ToArray();

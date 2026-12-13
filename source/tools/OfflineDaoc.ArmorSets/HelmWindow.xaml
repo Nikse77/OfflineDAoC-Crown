@@ -53,7 +53,7 @@
                 </Grid>
                 <TextBlock x:Name="InfoText" TextWrapping="Wrap" Margin="0,0,0,8" Foreground="#C8C8A0" />
                 <WrapPanel>
-                    <Button x:Name="TemplateButton" Content="Download template (stock layout)..." Click="Template_Click" />
+                    <Button x:Name="TemplateButton" Content="Download templates (one per material)..." Click="Template_Click" />
                     <Button x:Name="CurrentButton" Content="Download current texture..." Click="Current_Click" />
                     <Button Content="Load PNG..." Click="LoadPng_Click" />
                     <Button Content="Clear" Click="Clear_Click" />
