@@ -208,6 +208,8 @@ public static partial class AutonomousRvrEventLayer
             return;
         active.RaidLeg = leg with { Region = follow.CurrentRegionID, X = follow.X, Y = follow.Y, Z = follow.Z };
         active.RaidLegArrivedTick = 0;
+        // The escort pulled the leg open again: the elected leader is marching once more.
+        SyncMarchLeaderFlag(active);
     }
 
     /// <summary>Owner 2026-12-07 (C4e, D-B c): sets the head of the raid's column (the bot carrying the relic); null gives it back to the succession.</summary>
@@ -220,22 +222,11 @@ public static partial class AutonomousRvrEventLayer
                 return false;
             GameBot previous = active.MarchLeader;
             active.RaidArmyLeader = leader;
-            if (leader != null && IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick))
-            {
-                active.MarchLeader = leader;
-                MarkMarchLeader(previous, leader);
-            }
-            else if (leader == null && IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick) &&
-                     active.MarchLeader != null && IsLiveArmyMember(active, active.MarchLeader))
-            {
-                MarkMarchLeader(previous, active.MarchLeader);
-            }
-            else
-            {
-                ClearMarchLeader(active);
-            }
             if (leader != null && !string.IsNullOrEmpty(forceId) && active.Attackers.ContainsKey(forceId))
                 active.Mustered[leader.DatabaseID] = (forceId, GameLoop.GameLoopTime, leader, new(leader.X, leader.Y, leader.Z));
+            if (leader != null && IsRaidMarch(active.RaidId, active.RaidLeg?.Kind, active.RaidLegArrivedTick))
+                active.MarchLeader = leader;
+            SyncMarchLeaderFlag(active, previous);
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
             if (log.IsInfoEnabled) log.Info($"RAID_ARMY_LEADER raid={raidId} leader=\"{leader?.Name}\" force={forceId}");
             return true;
