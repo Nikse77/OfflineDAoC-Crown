@@ -111,6 +111,8 @@ namespace DOL.GS
 
             GroupState state = States.GetOrCreateValue(group);
             Cancel(state.Pending, false);
+            // Owner 2026-12-13: /engage must cancel the ranged pull too, not only the tank-contact order.
+            AutonomousDefensivePull.Cancel(group);
             GameBot[] helpers = group.GetMembersInTheGroup().OfType<GameBot>()
                 .Where(bot => Available(bot, player) && bot.IsWithinRadius(target, BotBrain.GROUP_DEFENSE_ASSIST_RADIUS) &&
                     bot.Brain is BotBrain).ToArray();
