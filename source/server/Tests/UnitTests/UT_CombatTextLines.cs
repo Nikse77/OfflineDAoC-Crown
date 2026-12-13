@@ -8,7 +8,7 @@ using NUnit.Framework;
 namespace DOL.UnitTests
 {
     /// <summary>
-    /// Owner 2026-12-11: hidden combat-text lines sent to the client (@@DMG D/T/H/G/O/I). The tests cover the pure
+    /// Owner 2026-12-11: hidden combat-text lines sent to the client (@@DMG D/P/T/H/G/O/I). The tests cover the pure
     /// formatting and decision parts; the damage/heal/negated hooks themselves are not exercised here.
     /// </summary>
     [TestFixture]
@@ -16,6 +16,8 @@ namespace DOL.UnitTests
     {
         [TestCase('D', 1, false, "@@DMG D 1")]
         [TestCase('D', 250, true, "@@DMG D 250 c")]
+        [TestCase('P', 1, false, "@@DMG P 1")]
+        [TestCase('P', 250, true, "@@DMG P 250 c")]
         [TestCase('T', 1234, false, "@@DMG T 1234")]
         [TestCase('T', 99, true, "@@DMG T 99 c")]
         [TestCase('H', 77, false, "@@DMG H 77")]
@@ -31,6 +33,15 @@ namespace DOL.UnitTests
         [TestCase(false, true, false, 1, false)]  // the toggle is off
         public void DealtDamageOnlyForThePlayerHimself(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, int amount, bool expected) =>
             Assert.That(CombatTextLines.SendsDealtDamage(enabled, sourceIsPlayer, sourceIsTarget, amount), Is.EqualTo(expected));
+
+        [TestCase(true, true, false, 1, true)]    // the player's pet hits another living
+        [TestCase(true, false, false, 1, false)]  // no player owns the source: no P line
+        [TestCase(true, true, true, 1, false)]    // the pet hits its own owner: no P line
+        [TestCase(true, true, false, 0, false)]
+        [TestCase(true, true, false, -5, false)]
+        [TestCase(false, true, false, 1, false)]
+        public void PetDamageOnlyForThePetsPlayerOwner(bool enabled, bool hasPlayerOwner, bool ownerIsTarget, int amount, bool expected) =>
+            Assert.That(CombatTextLines.SendsPetDealtDamage(enabled, hasPlayerOwner, ownerIsTarget, amount), Is.EqualTo(expected));
 
         [TestCase(true, true, 1, true)]
         [TestCase(true, false, 1, false)]         // a living that is not a player

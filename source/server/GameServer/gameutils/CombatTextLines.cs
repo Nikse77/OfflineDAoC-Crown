@@ -1,4 +1,5 @@
 using System.Globalization;
+using DOL.AI.Brain;
 using DOL.GS.Keeps;
 using DOL.GS.PacketHandler;
 using DOL.GS.ServerProperties;
@@ -7,17 +8,17 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-11: hidden floating combat-text lines for the client (custom skin window). The client hides every
-    /// line starting with "@@DMG ". A D line is damage the player himself dealt (never his pets or controlled NPCs),
-    /// a T line damage a player took, an H line health a player really gained, a G line health a player really gave
-    /// to someone else, an O line a negated attack the player himself made (never his pets) and an I line a negated
-    /// attack on the player. Doors, keep components, moving objects and siege engines are left out, and regeneration
-    /// is not a heal. Display only: nothing here changes damage, healing, aggro or XP.
+    /// line starting with "@@DMG ". A D line is damage the player himself dealt, a P line damage his pet dealt (credited
+    /// to the owner), a T line damage a player took, an H line health a player really gained, a G line health a player
+    /// really gave to someone else, an O line a negated attack the player himself made (never his pets) and an I line a
+    /// negated attack on the player. Doors, keep components, moving objects and siege engines are left out, and
+    /// regeneration is not a heal. Display only: nothing here changes damage, healing, aggro or XP.
     /// </summary>
     public static class CombatTextLines
     {
         /// <summary>On: the server sends the hidden @@DMG lines. Off: none. Read at start-up.</summary>
         [ServerProperty("client", "combat_text_lines_enabled",
-            "Hidden floating combat-text lines for the client (@@DMG D/T/H/G/O/I). False: none.", true)]
+            "Hidden floating combat-text lines for the client (@@DMG D/P/T/H/G/O/I). False: none.", true)]
         public static bool ENABLED;
 
         public const string Prefix = "@@DMG ";
@@ -35,6 +36,10 @@ namespace DOL.GS
         /// <summary>Damage the player dealt himself. Pure.</summary>
         public static bool SendsDealtDamage(bool enabled, bool sourceIsPlayer, bool sourceIsTarget, int amount) =>
             enabled && sourceIsPlayer && !sourceIsTarget && amount > 0;
+
+        /// <summary>Damage a player's pet dealt, credited to the player. Pure.</summary>
+        public static bool SendsPetDealtDamage(bool enabled, bool hasPlayerOwner, bool ownerIsTarget, int amount) =>
+            enabled && hasPlayerOwner && !ownerIsTarget && amount > 0;
 
         /// <summary>Damage a player took, from any source. Pure.</summary>
         public static bool SendsTakenDamage(bool enabled, bool targetIsPlayer, int amount) =>
@@ -82,8 +87,16 @@ namespace DOL.GS
             int amount = damageAmount + criticalAmount;
             bool critical = criticalAmount > 0;
 
-            if (source is GamePlayer attacker && SendsDealtDamage(ENABLED, true, ReferenceEquals(attacker, target), amount))
-                Send(attacker, Format('D', amount, critical));
+            if (source is GamePlayer attacker)
+            {
+                if (SendsDealtDamage(ENABLED, true, ReferenceEquals(attacker, target), amount))
+                    Send(attacker, Format('D', amount, critical));
+            }
+            else if (PlayerOwnerOfPet(source) is GamePlayer petOwner &&
+                     SendsPetDealtDamage(ENABLED, true, ReferenceEquals(petOwner, target), amount))
+            {
+                Send(petOwner, Format('P', amount, critical));
+            }
 
             if (target is GamePlayer victim && SendsTakenDamage(ENABLED, true, amount))
                 Send(victim, Format('T', amount, critical));
@@ -122,6 +135,26 @@ namespace DOL.GS
 
             if (target is GamePlayer victim && SendsIncomingNegated(ENABLED, true, word))
                 Send(victim, Format('I', word));
+        }
+
+        /// <summary>
+        /// The player who owns this source as a pet, or null for a player, a companion bot, a pet of a companion, or an
+        /// NPC pet. Walks the owner chain: a player's pet and a pet of a player's pet both answer.
+        /// </summary>
+        public static GamePlayer PlayerOwnerOfPet(GameObject source)
+        {
+            if (source is null or GamePlayer or GameBot || source is not GameNPC { Brain: IControlledBrain brain })
+                return null;
+            GameLiving owner = brain.GetLivingOwner();
+            for (int depth = 0; depth < 16 && owner != null; depth++)
+            {
+                if (owner is GamePlayer player)
+                    return player;
+                if (owner is GameBot)
+                    return null;
+                owner = owner is GameNPC { Brain: IControlledBrain next } ? next.GetLivingOwner() : null;
+            }
+            return null;
         }
 
         /// <summary>Doors, keep components, moving objects and siege engines: none of their damage, health or attacks is shown.</summary>
