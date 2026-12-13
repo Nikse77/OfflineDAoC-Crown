@@ -55,6 +55,8 @@ namespace DOL.GS
             public ArmyMusterPoints.Site Front;
             public ArmyMusterPoints.Site Inner;
             public bool InnerLegSet;
+            /// <summary>Owner 2026-12-13: after a takeoff the army goes back to the inner marker and waits there.</summary>
+            public bool ReenterInner;
             public Phase Phase;
             public long PhaseSince;
             public int ArmySize;
@@ -379,6 +381,14 @@ namespace DOL.GS
                     }
                     return;
                 case Phase.Wait:
+                    if (state.ReenterInner)
+                    {
+                        // Owner 2026-12-13: after a takeoff the army walks back to the marker inside the lair;
+                        // the engage waits until the march leader has reached it.
+                        if (leg?.Kind != AutonomousRvrEventLayer.RaidLegKind.March || !leg.Arrived)
+                            return;
+                        state.ReenterInner = false;
+                    }
                     if (!landed)
                         return;
                     AutonomousRvrEventLayer.SetRaidEngageLeg(state.RaidId, dragon.Name, dragon, now);
@@ -389,10 +399,15 @@ namespace DOL.GS
                 case Phase.Fight:
                     if (TookOff(flying, dragon.InCombat))
                     {
-                        Vector3 frontAt = ArmyMusterPoints.Position(state.Front);
-                        AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March, state.Front.Name,
-                            state.Front.Region, (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z, now);
-                        EnterPhase(state, Phase.Wait, now, "the dragon took off; the army waits before the lair");
+                        // Owner 2026-12-13: a takeoff sends the army back to the marker inside the lair,
+                        // not to the one outside. No second buff pause: the inner leg carries no hold.
+                        Vector3 innerAt = ArmyMusterPoints.Position(state.Inner);
+                        if (!AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
+                                state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
+                                noKeepApproach: true))
+                            return;
+                        state.ReenterInner = true;
+                        EnterPhase(state, Phase.Wait, now, "the dragon took off; the army returns inside the lair");
                         return;
                     }
                     if (now - state.PhaseSince < FightGraceMilliseconds)
