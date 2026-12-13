@@ -72,10 +72,10 @@ namespace DOL.Tests
         }
 
         [TestCase(0.0, 16)]
-        [TestCase(0.749999, 16)]
-        [TestCase(0.75, 24)]
-        [TestCase(0.969999, 24)]
-        [TestCase(0.97, 32)]
+        [TestCase(0.549999, 16)]
+        [TestCase(0.55, 24)]
+        [TestCase(0.799999, 24)]
+        [TestCase(0.80, 32)]
         [TestCase(0.999999, 32)]
         public void BotKeepAssaultDefendersFollowTheRoll(double roll, int expected)
         {
@@ -84,7 +84,7 @@ namespace DOL.Tests
         }
 
         [Test]
-        public void BotKeepAssaultDefenderDistributionIsSeventyFiveTwentyTwoThree()
+        public void BotKeepAssaultDefenderDistributionIsFiftyFiveTwentyFiveTwenty()
         {
             int common = 0, uncommon = 0, rare = 0;
             for (int i = 0; i < 1000; i++)
@@ -99,9 +99,9 @@ namespace DOL.Tests
 
             Assert.Multiple(() =>
             {
-                Assert.That(common, Is.EqualTo(750));
-                Assert.That(uncommon, Is.EqualTo(220));
-                Assert.That(rare, Is.EqualTo(30));
+                Assert.That(common, Is.EqualTo(550));
+                Assert.That(uncommon, Is.EqualTo(250));
+                Assert.That(rare, Is.EqualTo(200));
             });
         }
 

@@ -102,7 +102,7 @@ public static partial class AutonomousRvrEventLayer
         /// automatic siege by the same realm that has not begun fighting yet.</summary>
         public bool Forced;
         public bool ThirdRealmIntervenes = Random.Shared.NextDouble() < RealmEventPolicy.ThirdRealmChance;
-        /// <summary>Owner 2026-12-06: the defender cap rolled once for this bot keep siege (75% 16, 22% 24, 3% 32).</summary>
+        /// <summary>Owner 2026-12-13: the defender cap rolled once for this bot keep siege (55% 16, 25% 24, 20% 32).</summary>
         public int KeepDefenderCap = RealmEventPolicy.RollKeepDefenders();
         /// <summary>The losing realm's one counterattack after a player took its keep (StartRetake).</summary>
         public bool Retake;
@@ -937,7 +937,7 @@ public static partial class AutonomousRvrEventLayer
         // instead of being scaled down to half of the marched attackers (which
         // stopped at 20 for a full 40-attacker army). Relic keeps keep the
         // existing attacker-ratio rule. Owner 2026-12-06: the cap is rolled once
-        // per siege (75% 16, 22% 24, 3% 32).
+        // per siege (55% 16, 25% 24, 20% 32).
         if (!active.RelicKeep)
             return cap;
 

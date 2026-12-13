@@ -36,15 +36,15 @@ namespace DOL.GS
                 : thirdRealmIntervenes && battleStarted && sinceBattleMilliseconds >= ThirdRealmDelayMilliseconds;
 
         /// <summary>
-        /// Dynamic siege sizes: a bot keep siege is up to 40 attackers against 16, 24 or 32 defenders (75%, 22% and
-        /// 3%, rolled once per siege; third realm 8), a relic siege 240 against 120. Attackers start with the edge
+        /// Dynamic siege sizes: a bot keep siege is up to 40 attackers against 16, 24 or 32 defenders (55%, 25% and
+        /// 20%, rolled once per siege; third realm 8), a relic siege 240 against 120. Attackers start with the edge
         /// (walls, doors and keep guards are the defenders' extra); the defenders gather as one quick rally and go in
         /// together instead of trickling. The third realm interferes 32% of the time, with 8 bots for a keep siege and
         /// at most half the attackers (120) for a relic siege.
         /// </summary>
         public const int KeepAttackers = 40;
         /// <summary>Owner 2026-12-03: a bot keep siege is up to 40 attackers against 16, 24 or 32 defenders, with 8 of the
-        /// third realm. Owner 2026-12-06: the cap is rolled once per siege (75% 16, 22% 24, 3% 32).</summary>
+        /// third realm. Owner 2026-12-13: the cap is rolled once per siege (55% 16, 25% 24, 20% 32).</summary>
         public const int KeepDefenders = 16;
         public const int KeepDefendersUncommon = 24;
         public const int KeepDefendersRare = 32;
@@ -52,15 +52,15 @@ namespace DOL.GS
         public const int RelicAttackers = 240;
 
         [DOL.GS.ServerProperties.ServerProperty("autonomous", "rvr_siege_defense_ratio",
-            "Bot relic defenders a siege may draw, as a share of its 240-attacker cap; keep sieges use a per-siege 16/24/32 defender cap (75/22/3%). Walls, doors and keep guards are extra.", 0.5)]
+            "Bot relic defenders a siege may draw, as a share of its 240-attacker cap; keep sieges use a per-siege 16/24/32 defender cap (55/25/20%). Walls, doors and keep guards are extra.", 0.5)]
         public static double DefenseRatio = 0.5;
 
         public static int AttackerCap(bool relic) => relic ? RelicAttackers : KeepAttackers;
 
-        /// <summary>Pure: the defender cap rolled for a bot keep siege. 75% 16, 22% 24, 3% 32.</summary>
+        /// <summary>Pure: the defender cap rolled for a bot keep siege. 55% 16, 25% 24, 20% 32.</summary>
         public static int KeepDefenderCount(double roll) =>
-            roll < 0.75 ? KeepDefenders :
-            roll < 0.97 ? KeepDefendersUncommon :
+            roll < 0.55 ? KeepDefenders :
+            roll < 0.80 ? KeepDefendersUncommon :
             KeepDefendersRare;
 
         /// <summary>The defender cap for one bot keep siege, chosen once when the event is created.</summary>
