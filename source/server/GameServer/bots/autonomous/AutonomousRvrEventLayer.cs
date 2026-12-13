@@ -1415,6 +1415,7 @@ public static partial class AutonomousRvrEventLayer
                 if (lostLog.IsInfoEnabled) lostLog.Info($"RAID_ARMY_LEADER_LOST raid={active.RaidId} leader=\"{active.RaidArmyLeader.Name}\"");
                 ClearMarchLeader(active);
                 active.RaidArmyLeader = null;
+                SyncMarchLeaderFlag(active);
             }
             PromotePendingMarchSuccessor(active, now);
             if (IsLiveArmyMember(active, active.MarchLeader))
