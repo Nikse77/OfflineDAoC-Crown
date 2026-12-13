@@ -1405,9 +1405,9 @@ public static partial class AutonomousRvrEventLayer
             {
                 if (RaidLeaderStands(active.RaidArmyLeader.IsAlive, active.RaidArmyLeader.ObjectState == GameObject.eObjectState.Active))
                 {
-                    GameBot previous = active.MarchLeader;
+                    GameBot previousArmyLeader = active.MarchLeader;
                     active.MarchLeader = active.RaidArmyLeader;
-                    SyncMarchLeaderFlag(active, previous);
+                    SyncMarchLeaderFlag(active, previousArmyLeader);
                     active.MarchLeaderHeartbeatTick = now;
                     return active.MarchLeader;
                 }
