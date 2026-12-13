@@ -20,7 +20,7 @@ public partial class MainWindow
     {
         RecordRealm.ItemsSource = new[] { "All realms", "Albion", "Midgard", "Hibernia" };
         // Owner 2026-12-11 (dragon raid plan, C8): "Raid" is the kind the raid core records for a raid on a boss (the dragon raid); C9: "Relic raid" for relic raids.
-        RecordKind.ItemsSource = new[] { "All events", "Raid", "Relic raid", "Dragon", "Epic dungeon", "Neutral raid", "Keep", "Relic keep", "Relic" };
+        RecordKind.ItemsSource = new[] { "All events", "Raid", "Relic raid", "Dragon", "Epic dungeon", "Neutral raid", "Keep", "Relic keep", "Relic Hunt" };
         RecordOutcome.ItemsSource = new[]
         {
             "All outcomes", "In progress", "Boss defeated", "Failed rally", "Stopped by player", "Route blocked", "Timed out",
@@ -64,7 +64,12 @@ public partial class MainWindow
         RecordStatus.Text = "Event history is saved separately from accounts and the Realm Exchange. Refresh to read records.";
     }
 
-    private static string Filter(ComboBox box) => box.SelectedIndex <= 0 ? string.Empty : box.SelectedItem?.ToString() ?? string.Empty;
+    private static string Filter(ComboBox box)
+    {
+        string value = box.SelectedIndex <= 0 ? string.Empty : box.SelectedItem?.ToString() ?? string.Empty;
+        // The ledger still stores this kind as "Relic"; the rows and the filter show "Relic Hunt".
+        return value == "Relic Hunt" ? "Relic" : value;
+    }
 
     private async Task RefreshRecordsAsync()
     {

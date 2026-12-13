@@ -494,18 +494,19 @@ async function renderRecords() {
   const when = iso => iso ? new Date(iso).toLocaleString() : 'Unknown / not ended';
   const details = el('pre', { class: 'details' }, 'Select a record to see its details.');
   const search = searchBox('Search name or details', f.q, text => { f.q = text; f.page = 1; show(); });
-  const kinds = ['Raid', 'Relic raid', 'Dragon', 'Epic dungeon', 'Neutral raid', 'Keep', 'Relic keep', 'Relic'];
+  const kinds = [['Raid', 'Raid'], ['Relic raid', 'Relic raid'], ['Dragon', 'Dragon'], ['Epic dungeon', 'Epic dungeon'],
+    ['Neutral raid', 'Neutral raid'], ['Keep', 'Keep'], ['Relic keep', 'Relic keep'], ['Relic', 'Relic Hunt']];
   const outcomes = ['In progress', 'Boss defeated', 'Failed rally', 'Stopped by player', 'Route blocked', 'Timed out', 'Defended (timeout)',
     'Captured', 'Captured / returned', 'Relic taken', 'Interrupted', 'Ended (unconfirmed)', 'Encounter unavailable'];
   return el('div', null,
     el('div', { class: 'toolbar selects' },
       select([['', 'All realms'], ...REALMS.map(r => [r, r])], f.realm, v => { f.realm = v; f.page = 1; show(); }),
-      select([['', 'All events'], ...kinds.map(k => [k, k])], f.kind, v => { f.kind = v; f.page = 1; show(); }),
+      select([['', 'All events'], ...kinds], f.kind, v => { f.kind = v; f.page = 1; show(); }),
       select([['', 'All outcomes'], ...outcomes.map(o => [o, o])], f.outcome, v => { f.outcome = v; f.page = 1; show(); }),
       search),
     table([
       { label: 'STARTED', key: 'started', get: r => when(r.startedUtc) }, { label: 'ENDED', key: 'ended', get: r => when(r.endedUtc) },
-      { label: 'NAME', key: 'name', get: r => r.name }, { label: 'KIND', key: 'kind', get: r => r.kind },
+      { label: 'NAME', key: 'name', get: r => r.name }, { label: 'KIND', key: 'kind', get: r => r.kind === 'Relic' ? 'Relic Hunt' : r.kind },
       { label: 'REALM', key: 'realm', get: r => r.realm, cls: r => realmClass(r.realm) + '-t' }, { label: 'OUTCOME', key: 'outcome', get: r => r.outcome },
     ], data.records, { rowClass: r => realmClass(r.realm), onPick: r => { details.textContent = `${r.details}\nEvent: ${r.eventId} | Record: ${r.id}`; },
       server: { sort: f.sort, desc: f.desc, onSort: (key, desc) => { f.sort = key; f.desc = desc; f.page = 1; show(); } } }),

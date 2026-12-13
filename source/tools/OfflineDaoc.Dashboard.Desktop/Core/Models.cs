@@ -280,7 +280,7 @@ internal sealed record EventRecordRow(RealmEventRecord Record)
     public string Started => Local(Record.StartedUtc);
     public string Ended => Local(Record.EndedUtc);
     public string Name => Record.Name;
-    public string Kind => Record.Kind;
+    public string Kind => Record.Kind == "Relic" ? "Relic Hunt" : Record.Kind;
     public string Realm => Record.Realm;
     public string Outcome => Record.Outcome;
 }
