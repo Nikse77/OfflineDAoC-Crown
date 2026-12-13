@@ -390,4 +390,23 @@ namespace DOL.GS.Commands
             DisplayMessage(client, PlayerLedPullCoordinator.Begin(player, target));
         }
     }
+
+    [CmdAttribute("&engage", ePrivLevel.Player,
+        "Orders every available companion and pet to attack your target now, without the pull setup", "/engage")]
+    public sealed class EngageGroupCommandHandler : AbstractCommandHandler, ICommandHandler
+    {
+        public void OnCommand(GameClient client, string[] args)
+        {
+            GamePlayer player = client.Player;
+            if (player.TargetObject is not GameLiving target || !target.IsAlive)
+            {
+                DisplayMessage(client, "Select a living enemy first, then type /engage.");
+                return;
+            }
+            if (!GameServer.ServerRules.IsAllowedToAttack(player, target, false))
+                return;
+
+            DisplayMessage(client, PlayerLedPullCoordinator.EngageNow(player, target));
+        }
+    }
 }

@@ -1133,6 +1133,27 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AnExplicitEngageLetsEveryCompanionAttackAFarTargetUntilItDiesOrTheModeChanges()
+        {
+            var (tank, healer, player) = AssistParty();
+            BuffPet enemy = Actor<BuffPet>(); enemy.Alive = true; enemy.PositionX = 900;
+            BuffPet other = Actor<BuffPet>(); other.Alive = true; other.PositionX = 900;
+            BuffPet tankPet = AttachPet(tank);
+            CompanionEngagementMode.Set(player, true);
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.False, "/defensive keeps a far target away");
+            CompanionEngagementMode.ForceEngage(player, enemy);
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.True, "the whole group may attack it");
+            Assert.That(CompanionEngagementMode.Allows(healer, enemy), Is.True);
+            Assert.That(CompanionEngagementMode.Allows(tankPet, enemy), Is.True, "the companion's pet follows");
+            Assert.That(CompanionEngagementMode.Allows(tank, other), Is.False, "another target stays held back");
+            enemy.Alive = false;
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.False, "a dead target ends it");
+            enemy.Alive = true;
+            CompanionEngagementMode.Set(player, true);
+            Assert.That(CompanionEngagementMode.Allows(tank, enemy), Is.False, "/defensive again clears the order");
+        }
+
+        [Test]
         public void TheAssistingCompanionIgnoresDefensiveModeForItsTargetOnly()
         {
             var (tank, healer, player) = AssistParty();
@@ -1153,6 +1174,7 @@ namespace DOL.UnitTests
 
         [TestCase("&defensive")]
         [TestCase("&aggressive")]
+        [TestCase("&engage")]
         public void CompanionModeCommandsAreUniqueAndPlayerAccessible(string name)
         {
             var matches = new List<CmdAttribute>();

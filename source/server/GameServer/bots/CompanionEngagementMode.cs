@@ -11,6 +11,7 @@ namespace DOL.GS
         {
             public bool Defensive; public GameLiving Pull;
             public GameBot AssistBot; public GameLiving AssistTarget; public long AssistUntil;
+            public GameLiving ForcedTarget; public long ForcedUntil;
         }
 
         /// <summary>
@@ -30,6 +31,18 @@ namespace DOL.GS
             mode.AssistBot = bot;
             mode.AssistTarget = target;
             mode.AssistUntil = GameLoop.GameLoopTime + AssistMilliseconds;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-13: an explicit /engage order lets every companion of the group attack the target, even in
+        /// /defensive and beyond its 350-unit leash, for the same short window as an assist order.
+        /// </summary>
+        public static void ForceEngage(GamePlayer player, GameLiving target)
+        {
+            if (player == null || target == null) return;
+            Mode mode = Modes.GetOrCreateValue(player);
+            mode.ForcedTarget = target;
+            mode.ForcedUntil = GameLoop.GameLoopTime + AssistMilliseconds;
         }
 
         /// <summary>
@@ -70,6 +83,8 @@ namespace DOL.GS
             mode.AssistBot = null;
             mode.AssistTarget = null;
             mode.AssistUntil = 0;
+            mode.ForcedTarget = null;
+            mode.ForcedUntil = 0;
             CompanionPvpEngagement.Reset(player);
         }
 
@@ -99,6 +114,10 @@ namespace DOL.GS
         {
             GamePlayer leader = LeaderOf(actor);
             if (leader == null || !Modes.TryGetValue(leader, out Mode mode)) return true;
+            // Owner 2026-12-13: an explicit /engage order overrides /defensive for the whole group for a short window.
+            if (target != null && mode.ForcedTarget == target && GameLoop.GameLoopTime < mode.ForcedUntil &&
+                target.IsAlive && target.ObjectState == GameObject.eObjectState.Active)
+                return true;
             // Owner 2026-11-11: the companion that assists its leader's attack on an enemy character is never held back by /defensive.
             if (target != null && ForcedAssistTarget(actor) == target)
                 return true;

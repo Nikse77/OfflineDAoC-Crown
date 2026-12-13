@@ -95,6 +95,47 @@ namespace DOL.GS
             return $"{tank.Name} leads the pull. Attackers wait for tank contact; healers and buffers support.";
         }
 
+        /// <summary>
+        /// Owner 2026-12-13: explicit /engage. Every available companion and the player's pet attack the target at once;
+        /// no tank contact wait, no ranged-pull setup, and no /defensive leash for this order.
+        /// </summary>
+        public static string EngageNow(GamePlayer player, GameLiving target)
+        {
+            if (!ValidEnemy(player, target)) return "No valid nearby engage target.";
+            Group group = player?.Group;
+            if (group == null)
+            {
+                player.ControlledBrain?.Attack(target);
+                return player.ControlledBrain == null ? "No party companions or pet to engage with." : "Pet engage ordered.";
+            }
+
+            GroupState state = States.GetOrCreateValue(group);
+            Cancel(state.Pending, false);
+            GameBot[] helpers = group.GetMembersInTheGroup().OfType<GameBot>()
+                .Where(bot => Available(bot, player) && bot.IsWithinRadius(target, BotBrain.GROUP_DEFENSE_ASSIST_RADIUS) &&
+                    bot.Brain is BotBrain).ToArray();
+            foreach (GameBot bot in helpers) bot.EnterPlayerLedGroup(player);
+            foreach (GameBot bot in helpers.Where(bot => bot.IsTemporaryCompanionRestLocked))
+                bot.WakeTemporaryCompanionRest();
+            if (helpers.Length == 0 && player.ControlledBrain == null)
+                return "No available companion or pet in range to engage.";
+
+            if (CompanionPvpEngagement.Enemy(player, target))
+            {
+                CompanionPvpEngagement.Order(player, target);
+                CompanionEngagementMode.RememberPull(player, target);
+            }
+            CompanionEngagementMode.ForceEngage(player, target);
+            foreach (GameBot bot in helpers)
+                if (bot.Brain is BotBrain brain)
+                    brain.AssistPlayerAttack(target);
+            player.ControlledBrain?.Attack(target);
+            if (helpers.Length == 0)
+                return "Pet engage ordered.";
+            string pet = player.ControlledBrain == null ? string.Empty : " and your pet";
+            return $"Engage ordered: {helpers.Length} companion(s){pet} attack now; healers and buffers support.";
+        }
+
         public static bool IsWaiting(GameBot bot)
         {
             if (bot?.Group == null || !States.TryGetValue(bot.Group, out GroupState state)) return false;
