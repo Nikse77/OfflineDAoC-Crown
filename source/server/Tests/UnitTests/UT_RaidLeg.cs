@@ -17,6 +17,45 @@ namespace DOL.UnitTests
         public void AtTheLeg(bool sameRegion, float distance, RaidLegKind kind, bool expected) =>
             Assert.That(IsAtRaidLeg(sameRegion, distance, kind), Is.EqualTo(expected));
 
+        /// <summary>Owner 2026-12-14: the dragon raid's legs stop on their marker (150), the relic raid keeps 1,500.</summary>
+        [Test]
+        public void DragonMarkerLegsArriveAtTheMarker()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RaidLegMarkerArrivalRadius, Is.EqualTo(150));
+                Assert.That(IsAtRaidLeg(true, 150f, RaidLegKind.March, RaidLegMarkerArrivalRadius), Is.True);
+                Assert.That(IsAtRaidLeg(true, 151f, RaidLegKind.March, RaidLegMarkerArrivalRadius), Is.False);
+                Assert.That(new RaidLeg(1, RaidLegKind.March, "leg", 1, 0, 0, 0).ArrivalRadius, Is.EqualTo(RaidLegArrivalRadius));
+                Assert.That(new RaidLeg(1, RaidLegKind.March, "leg", 1, 0, 0, 0,
+                    ArrivalRadius: RaidLegMarkerArrivalRadius).ArrivalRadius, Is.EqualTo(RaidLegMarkerArrivalRadius));
+            });
+        }
+
+        /// <summary>Owner 2026-12-14: the three dragon legs (front, inner pause, re-entry) ask for the 150-unit marker radius;
+        /// the relic raid keeps the default 1,500.</summary>
+        [Test]
+        public void TheDragonRaidStopsOnItsMarkersAndTheRelicRaidDoesNot()
+        {
+            string root = TestContext.CurrentContext.TestDirectory;
+            string project = System.IO.Path.Combine(root, "GameServer", "GameServer.csproj");
+            while (root != null && !System.IO.File.Exists(project))
+            {
+                root = System.IO.Path.GetDirectoryName(root);
+                if (root != null)
+                    project = System.IO.Path.Combine(root, "GameServer", "GameServer.csproj");
+            }
+            Assert.That(root, Is.Not.Null, "GameServer sources not found");
+            string dragon = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "raids", "DragonRaid.cs"));
+            string relic = System.IO.File.ReadAllText(System.IO.Path.Combine(root, "GameServer", "bots", "autonomous", "raids", "RelicRaid.cs"));
+            Assert.Multiple(() =>
+            {
+                Assert.That(System.Text.RegularExpressions.Regex.Matches(dragon, @"RaidLegMarkerArrivalRadius").Count, Is.EqualTo(3),
+                    "front, inner pause and re-entry legs");
+                Assert.That(relic, Does.Not.Contain("RaidLegMarkerArrivalRadius"));
+            });
+        }
+
         /// <summary>Owner 2026-12-09: Yselisbeth under the Castle Excalibur pad, 120 units away on the map and 541 below it.</summary>
         [Test]
         public void TheCarrierUnderThePadWalksOn()

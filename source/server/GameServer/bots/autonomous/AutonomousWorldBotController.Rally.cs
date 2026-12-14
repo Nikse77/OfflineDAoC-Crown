@@ -544,7 +544,7 @@ public sealed partial class AutonomousWorldBotController
         // Owner 2026-12-11 (dragon raid, C3): on an engage leg the army attacks the boss; away from it, it travels as on any leg.
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Engage && TryEngageRaidBoss(bot, leg)) return true;
         var point = new MarchPoint(leg.Name, leg.Region, leg.X, leg.Y, leg.Z, null,
-            AutonomousRvrEventLayer.RaidLegArrivalRadius, true);
+            leg.ArrivalRadius, true);
         // Owner 2026-12-13: an engage leg far from the boss walks with the army to the boss point;
         // near it, TryEngageRaidBoss above takes over. Relic raid legs are March/Muster, so they are unchanged.
         if ((leg.Kind == AutonomousRvrEventLayer.RaidLegKind.March ||
@@ -561,7 +561,7 @@ public sealed partial class AutonomousWorldBotController
             SetRvrStatus(bot, "Carrying the relic to the home shrine", leg.Name, $"{(int)padDistance} units to go");
             return true;
         }
-        bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind);
+        bool atPoint = AutonomousRvrEventLayer.IsAtRaidLeg(sameRegion, distance, leg.Kind, leg.ArrivalRadius);
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster)
             AutonomousRvrEventLayer.ReportRaidLegAttendance(order.TargetId, forceId, bot, atPoint, GameLoop.GameLoopTime);
         if (leg.Kind == AutonomousRvrEventLayer.RaidLegKind.Muster && sameRegion && distance <= RaidLegPostApproach)

@@ -306,7 +306,8 @@ namespace DOL.GS
             Vector3 frontAt = ArmyMusterPoints.Position(front);
             long frontHold = Math.Max(0, RaidProperties.RAID_FRONT_BUFF_SECONDS) * 1000L;
             var marchLeg = new AutonomousRvrEventLayer.RaidLeg(0, AutonomousRvrEventLayer.RaidLegKind.March, front.Name, front.Region,
-                (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z, HoldMilliseconds: frontHold, NoKeepApproach: true);
+                (int)frontAt.X, (int)frontAt.Y, (int)frontAt.Z, HoldMilliseconds: frontHold, NoKeepApproach: true,
+                ArrivalRadius: AutonomousRvrEventLayer.RaidLegMarkerArrivalRadius);
             if (!AutonomousRvrEventLayer.StartRaidEvent(objective, realm, raidId, AutonomousBotGroupCoordinator.RaidForces(raidId, plan.King),
                     now, out reason, muster, marchLeg))
             {
@@ -373,7 +374,8 @@ namespace DOL.GS
                             long innerHold = InnerBuffMilliseconds(RaidProperties.RAID_INNER_BUFF_SECONDS);
                             AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
                                 state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
-                                holdMilliseconds: innerHold, noKeepApproach: true);
+                                holdMilliseconds: innerHold, noKeepApproach: true,
+                                arrivalRadius: AutonomousRvrEventLayer.RaidLegMarkerArrivalRadius);
                             state.InnerLegSet = true;
                             Log($"DRAGON_RAID_INNER_LEG raid={state.RaidId} place=\"{state.Inner.Name}\" " +
                                 $"at={(int)innerAt.X},{(int)innerAt.Y},{(int)innerAt.Z} holdSeconds={innerHold / 1000}");
@@ -410,7 +412,7 @@ namespace DOL.GS
                         Vector3 innerAt = ArmyMusterPoints.Position(state.Inner);
                         if (!AutonomousRvrEventLayer.SetRaidLeg(state.RaidId, AutonomousRvrEventLayer.RaidLegKind.March,
                                 state.Inner.Name, state.Inner.Region, (int)innerAt.X, (int)innerAt.Y, (int)innerAt.Z, now,
-                                noKeepApproach: true))
+                                noKeepApproach: true, arrivalRadius: AutonomousRvrEventLayer.RaidLegMarkerArrivalRadius))
                             return;
                         state.ReenterInner = true;
                         EnterPhase(state, Phase.Wait, now, "the dragon took off; the army returns inside the lair");

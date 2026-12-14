@@ -1322,7 +1322,7 @@ public static partial class AutonomousRvrEventLayer
         {
             active.MarchLeg = null;
             InstallRaidLeg(active, leg.Kind, leg.Name, leg.Region, leg.X, leg.Y, leg.Z, leg.Follow, leg.AtKeep, leg.HoldMilliseconds,
-                leg.NoKeepApproach);
+                leg.NoKeepApproach, leg.ArrivalRadius);
         }
     }
 
