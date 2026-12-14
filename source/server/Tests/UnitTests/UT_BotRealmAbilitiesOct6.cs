@@ -153,8 +153,12 @@ namespace DOL.UnitTests
             Assert.That(Caster(5), Is.EqualTo(new[] { "AugAcuity2", "Serenity1" }), "4 + 1");
             Assert.That(Caster(14), Is.EqualTo(new[] { "AugAcuity2", "Serenity1" }), "the Purge costs 10: the build waits for it");
             Assert.That(Caster(15), Is.EqualTo(new[] { "AugAcuity2", "Purge1", "Serenity1" }));
-            Assert.That(Caster(25), Is.EqualTo(new[] { "AugAcuity3", "MasteryOfTheArt2", "Purge1", "Serenity1" }), "+ AugAcuity 3 (6), Mastery of the Art 2 (4)");
-            Assert.That(Caster(37), Is.EqualTo(new[] { "AugAcuity3", "AugDex2", "MasteryOfMagery2", "MasteryOfTheArt2", "Purge1", "Serenity1", "WildPower2" }),
+            Assert.That(Caster(24), Is.EqualTo(new[] { "AugAcuity3", "Purge1", "Serenity1", "Serenity2" }),
+                "+ AugAcuity 3 (6), then Serenity 2 (3) before Mastery of the Art 2");
+            Assert.That(Caster(27), Is.EqualTo(new[] { "AugAcuity3", "Purge1", "Serenity1", "Serenity2" }),
+                "Mastery of the Art 2 costs 4: it waits");
+            Assert.That(Caster(28), Is.EqualTo(new[] { "AugAcuity3", "MasteryOfTheArt2", "Purge1", "Serenity1", "Serenity2" }));
+            Assert.That(Caster(40), Is.EqualTo(new[] { "AugAcuity3", "AugDex2", "MasteryOfMagery2", "MasteryOfTheArt2", "Purge1", "Serenity1", "Serenity2", "WildPower2" }),
                 "+ Wild Power 2 (4), AugDex 2 (4), Mastery of Magery 2 (4)");
         }
 

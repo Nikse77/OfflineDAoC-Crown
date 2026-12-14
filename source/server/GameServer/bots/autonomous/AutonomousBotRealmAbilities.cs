@@ -76,9 +76,10 @@ public static class AutonomousBotRealmAbilities
     // Owner 2026-11-17: AugAcuity 2, Serenity 1, the Purge, AugAcuity 3, Mastery of the Art 2, Wild Power 2, AugDex 2, Mastery of Magery 2;
     // the rest is the author's choice: hit points and magic resistance, power (Serenity 2, Ethereal Bond), the pets' critical (Wild
     // Minion), the buffs, the duration spells' critical, then higher levels. No class of this build has Determination.
+    // Owner 2026-12-14: Serenity 2 moved to the 6th step (after AugAcuity 3, before Mastery of the Art 2).
     private static readonly Step[] CasterBuild = Build(("AugAcuity", 2), ("Serenity", 1), (PurgeReduced, 1), (Purge, 1),
-        ("AugAcuity", 3), ("MasteryOfTheArt", 2), ("WildPower", 2), ("AugDex", 2), ("MasteryOfMagery", 2),
-        ("AugCon", 1), ("Toughness", 1), ("AvoidanceOfMagic", 2), ("Serenity", 2), ("EtherealBond", 1), ("WildMinion", 1),
+        ("AugAcuity", 3), ("Serenity", 2), ("MasteryOfTheArt", 2), ("WildPower", 2), ("AugDex", 2), ("MasteryOfMagery", 2),
+        ("AugCon", 1), ("Toughness", 1), ("AvoidanceOfMagic", 2), ("EtherealBond", 1), ("WildMinion", 1),
         ("MasteryOfTheArcane", 1), ("WildArcana", 1), ("AugAcuity", 4), ("MasteryOfMagery", 3), ("MasteryOfTheArt", 3),
         ("WildPower", 3), ("AugCon", 2), ("Tireless", 1), (FirstAid, 1), ("AugAcuity", 5), ("MasteryOfMagery", 4),
         ("MasteryOfTheArt", 4), ("WildPower", 4), ("MasteryOfMagery", 5), ("MasteryOfTheArt", 5), ("WildPower", 5));
