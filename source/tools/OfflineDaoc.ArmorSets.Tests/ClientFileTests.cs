@@ -433,6 +433,36 @@ public class ClientFileTests
         });
     }
 
+    /// <summary>
+    /// Owner 2026-12-14: the preview reads every Classic and ToA shape (and most hats and masks) from the client's NIFs: whole
+    /// triangles, texture coordinates near the texture. The few models in a newer format have no preview.
+    /// </summary>
+    [Test]
+    public void HelmPreviewReadsTheShapesOfTheClient()
+    {
+        var noPreview = new HashSet<int> { 3461, 4600, 4601, 4602, 4603, 4809, 4810, 4811, 4813, 4814, 4815, 4818, 4819, 4820 };
+        Assert.Multiple(() =>
+        {
+            foreach (HelmLayout layout in HelmCatalog.Layouts)
+                foreach (HelmShape shape in Workspace.HelmShapes(layout))
+                {
+                    HelmMesh? mesh = Workspace.HelmPreviewMesh(shape);
+                    if (noPreview.Contains(shape.StockObjectId) && mesh == null) continue;
+                    bool needed = layout.Name is "Classic" or "ToA" || !noPreview.Contains(shape.StockObjectId);
+                    if (!needed) continue;
+                    Assert.That(mesh, Is.Not.Null, $"{layout.Name} {shape.StockObjectId} {shape.Name}");
+                    if (mesh == null) continue;
+                    Assert.That(mesh.Triangles.Length % 3, Is.EqualTo(0));
+                    Assert.That(mesh.Triangles, Has.All.InRange(0, mesh.VertexCount - 1));
+                    Assert.That(mesh.TextureCoordinates, Has.Length.EqualTo(mesh.VertexCount * 2));
+                    // Some hats repeat their texture (Fur Cap and Tiara Midgard reach 2.9): the preview tiles it like the game.
+                    Assert.That(mesh.TextureCoordinates, Has.All.InRange(-4f, 4f), $"{shape.Name}: texture coordinates");
+                }
+            HelmMesh cap = Workspace.HelmPreviewMesh(Workspace.HelmShapes(HelmCatalog.Layouts[0]).Single(s => s.StockObjectId == 63))!;
+            Assert.That((cap.VertexCount, cap.Triangles.Length / 3), Is.EqualTo((277, 266)), "albHelm02_Bri_m.nif");
+        });
+    }
+
     private static (HelmPlan Plan, RgbImage Painting, ArmorChange Change) NewTestLook(params int[] shapeIds)
     {
         var shapes = Workspace.HelmShapes(Classic).Where(s => shapeIds.Contains(s.StockObjectId)).ToArray();

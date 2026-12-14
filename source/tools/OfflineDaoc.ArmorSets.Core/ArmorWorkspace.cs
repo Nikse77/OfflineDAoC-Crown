@@ -207,6 +207,26 @@ public sealed class ArmorWorkspace
         return (Dds.Width(stock), Dds.Height(stock));
     }
 
+    private IReadOnlyDictionary<int, string>? _nifNames;
+    private Dictionary<string, string>? _itemFiles;
+
+    /// <summary>
+    /// Owner 2026-12-14: the preview of a shape, the meshes of its first Catacombs model (app\items\NAME.nif) as one mesh; null when
+    /// the model file is missing or in a format the reader does not know (see HelmModels).
+    /// </summary>
+    public HelmMesh? HelmPreviewMesh(HelmShape shape)
+    {
+        _nifNames ??= HelmModels.NifNames(Data);
+        string itemsFolder = Path.Combine(_app, "items");
+        _itemFiles ??= Directory.Exists(itemsFolder)
+            ? Directory.EnumerateFiles(itemsFolder, "*.nif").GroupBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase)
+                .ToDictionary(g => g.Key, g => g.First(), StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        if (!int.TryParse(shape.Models.Split('/')[0], out int model) || !_nifNames.TryGetValue(model, out string? nif)) return null;
+        if (!_itemFiles.TryGetValue($"{nif}.nif", out string? path)) return null;
+        return HelmModels.Merge(HelmModels.ReadMeshes(File.ReadAllBytes(path)));
+    }
+
     /// <summary>A helm look's texture in pskin097.mpk, or null when the archive lacks it.</summary>
     public byte[]? TryOwnerHelmTexture(string texture) => HelmArchive().Find($"{texture}.dds")?.Data;
 

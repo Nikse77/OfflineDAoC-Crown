@@ -97,6 +97,31 @@
                 <Border Grid.Column="2" BorderBrush="#3C3C3C" BorderThickness="1" Background="#252526" Padding="8">
                     <DockPanel>
                         <TextBlock DockPanel.Dock="Top" Text="Shapes (one helm item each)" FontWeight="SemiBold" Margin="0,0,0,6" />
+                        <StackPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                            <TextBlock Text="Preview" FontWeight="SemiBold" Margin="0,0,0,4" />
+                            <ComboBox x:Name="PreviewShapeBox" SelectionChanged="PreviewShape_Changed" Margin="0,0,0,4" />
+                            <Border Height="240" Background="#101010" BorderBrush="#3C3C3C" BorderThickness="1">
+                                <Grid>
+                                    <Viewport3D x:Name="PreviewView" ClipToBounds="True" />
+                                    <TextBlock x:Name="PreviewNote" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap"
+                                               Foreground="#A0A0A0" Margin="10" />
+                                </Grid>
+                            </Border>
+                            <Grid Margin="0,4,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="36" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition />
+                                    <RowDefinition />
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="Turn" VerticalAlignment="Center" />
+                                <Slider Grid.Column="1" x:Name="TurnSlider" Minimum="-180" Maximum="180" Value="0" ValueChanged="PreviewAngle_Changed" />
+                                <TextBlock Grid.Row="1" Text="Tilt" VerticalAlignment="Center" />
+                                <Slider Grid.Row="1" Grid.Column="1" x:Name="TiltSlider" Minimum="-180" Maximum="180" Value="0" ValueChanged="PreviewAngle_Changed" />
+                            </Grid>
+                        </StackPanel>
                         <ScrollViewer VerticalScrollBarVisibility="Auto">
                             <StackPanel x:Name="ShapesPanel" />
                         </ScrollViewer>

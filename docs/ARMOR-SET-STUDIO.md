@@ -79,7 +79,13 @@ item per **shape** the owner ticks:
 - **Download templates** saves a zip with every stock texture of the layout, one per material (Classic 11, ToA 24: chain, cloth,
   leather, plate, scale, studded for Atlantis, Oceanus, Stygia and Volcanus; the other layouts 1 to 4), named
   `<layout>-<material>-<texture>.png` (spaces in the layout name become dashes; the owner's own crowns are not offered): start
-  from any of them; one PNG is loaded for the whole look.
+  from any of them; one PNG is loaded for the whole look. All the shapes of a layout wear the same texture, each on its own
+  parts of it: a cap and a full helm of the Classic layout both wear `b_chn1_helm1`, for example.
+- **Preview** (owner 2026-12-14, under the shapes): choose a shape and see it in 3D wearing the loaded picture as the game gets it
+  (else the look's texture now, else the stock layout); **Turn** and **Tilt** rotate it. The model is the shape's first
+  Catacombs model (`items.csv` row, `app\items\<name>.nif`), read without its node transforms, centred, simple light, no head.
+  A few models are in a newer NIF format and have no preview: the Bonedancer Commander helm, the VFX eyes, the pumpkin heads,
+  the tentacled masks and the Yule hats.
 - The Bounty Reskin Master offers every item of every look as a helm, for any helm, whatever the realm.
 - An existing look: a new picture changes all its helms; more shapes can be ticked; shapes made stay (items in the game may wear
   them). **Rename** renames the look and all its helms; ids and the texture name stay. A texture missing from `pskin097.mpk`

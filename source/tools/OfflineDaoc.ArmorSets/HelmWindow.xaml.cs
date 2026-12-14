@@ -2,6 +2,9 @@ using System.IO;
 using System.IO.Compression;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Media.Media3D;
 using Microsoft.Win32;
 
 namespace OfflineDaoc.ArmorSets.Studio;
@@ -140,6 +143,92 @@ public partial class HelmWindow : Window
             _shapes.Add((shape, box, isMade));
             ShapesPanel.Children.Add(box);
         }
+        BuildPreviewShapes();
+    }
+
+    // ----- preview (owner 2026-12-14: the chosen shape in 3D wearing the picture being made)
+
+    private readonly AxisAngleRotation3D _turn = new(new Vector3D(0, 0, 1), 0);
+    private readonly AxisAngleRotation3D _tilt = new(new Vector3D(1, 0, 0), 0);
+
+    private void BuildPreviewShapes()
+    {
+        PreviewShapeBox.ItemsSource = _shapes.Select(s => s.Shape.Name).ToArray();
+        PreviewShapeBox.SelectedIndex = _shapes.Count > 0 ? 0 : -1;
+        ShowPreview();
+    }
+
+    private void PreviewShape_Changed(object sender, SelectionChangedEventArgs e) => ShowPreview();
+
+    private void PreviewAngle_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (TurnSlider == null || TiltSlider == null) return;
+        _turn.Angle = TurnSlider.Value;
+        _tilt.Angle = TiltSlider.Value;
+    }
+
+    /// <summary>The texture the preview wears: the loaded picture as the game will get it, else the look's texture, else the layout's.</summary>
+    private BitmapSource? PreviewTexture()
+    {
+        if (_workspace == null) return null;
+        if (_painting != null)
+        {
+            var (width, height) = _workspace.HelmGameSize(SelectedLayout);
+            return Images.ToBitmap(_painting.Width == width && _painting.Height == height ? _painting : _painting.Resize(width, height));
+        }
+        return CurrentImage.Source as BitmapSource;
+    }
+
+    private void ShowPreview()
+    {
+        PreviewView.Children.Clear();
+        PreviewNote.Text = "";
+        if (_workspace == null || PreviewShapeBox.SelectedIndex < 0 || PreviewShapeBox.SelectedIndex >= _shapes.Count) return;
+        HelmMesh? mesh;
+        try { mesh = _workspace.HelmPreviewMesh(_shapes[PreviewShapeBox.SelectedIndex].Shape); }
+        catch (Exception exception) { Log($"Preview: {exception.Message}"); mesh = null; }
+        if (mesh == null)
+        {
+            PreviewNote.Text = "Preview not available for this shape (its model is in a format the studio cannot read).";
+            return;
+        }
+        BitmapSource? texture = PreviewTexture();
+        if (texture == null) return;
+
+        float[] p = mesh.Positions;
+        double Mid(int axis) { var values = p.Where((_, i) => i % 3 == axis).ToArray(); return (values.Min() + values.Max()) / 2; }
+        double cx = Mid(0), cy = Mid(1), cz = Mid(2);
+        var geometry = new MeshGeometry3D();
+        double radius = 0.1;
+        for (int i = 0; i < mesh.VertexCount; i++)
+        {
+            var point = new Point3D(p[i * 3] - cx, p[i * 3 + 1] - cy, p[i * 3 + 2] - cz);
+            radius = Math.Max(radius, ((Vector3D)point).Length);
+            geometry.Positions.Add(point);
+            geometry.TextureCoordinates.Add(new Point(mesh.TextureCoordinates[i * 2], mesh.TextureCoordinates[i * 2 + 1]));
+        }
+        foreach (int index in mesh.Triangles) geometry.TriangleIndices.Add(index);
+        geometry.Freeze();
+        var brush = new ImageBrush(texture)
+        {
+            ViewportUnits = BrushMappingMode.Absolute,
+            Viewport = new Rect(0, 0, 1, 1),
+            TileMode = TileMode.Tile,
+        };
+        brush.Freeze();
+        var material = new DiffuseMaterial(brush);
+        var model = new GeometryModel3D(geometry, material) { BackMaterial = material };
+        var rotation = new Transform3DGroup();
+        rotation.Children.Add(new RotateTransform3D(_turn));
+        rotation.Children.Add(new RotateTransform3D(_tilt));
+        model.Transform = rotation;
+
+        var lights = new Model3DGroup();
+        lights.Children.Add(new AmbientLight(Color.FromRgb(0x70, 0x70, 0x70)));
+        lights.Children.Add(new DirectionalLight(Color.FromRgb(0xC0, 0xC0, 0xC0), new Vector3D(0.3, 1, -0.4)));
+        PreviewView.Camera = new PerspectiveCamera(new Point3D(0, -radius * 3.2, 0), new Vector3D(0, 1, 0), new Vector3D(0, 0, 1), 40);
+        PreviewView.Children.Add(new ModelVisual3D { Content = lights });
+        PreviewView.Children.Add(new ModelVisual3D { Content = model });
     }
 
     private IReadOnlyList<HelmShape> NewShapes => _shapes.Where(s => !s.Made && s.Box.IsChecked == true).Select(s => s.Shape).ToArray();
@@ -256,6 +345,7 @@ public partial class HelmWindow : Window
             NoteText.Text = painting.Width == width && painting.Height == height
                 ? $"{Path.GetFileName(dialog.FileName)}: {painting.Width}x{painting.Height}, the game's size."
                 : $"{Path.GetFileName(dialog.FileName)}: {painting.Width}x{painting.Height}, will be resized to {width}x{height}.";
+            ShowPreview();
         }
         catch (Exception exception) { Fail(exception); }
         Refresh();
@@ -264,6 +354,7 @@ public partial class HelmWindow : Window
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
         ClearPainting();
+        ShowPreview();
         Refresh();
     }
 
