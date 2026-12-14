@@ -7,7 +7,7 @@ using Microsoft.Win32;
 namespace OfflineDaoc.ArmorSets.Studio;
 
 /// <summary>
-/// Owner 2026-12-12: Armor Set Studio. Left: the owner's sets and "New set". Right: the set's name and material, its six
+/// Owner 2026-12-12: Armor Set Studio, two tabs since 2026-12-14: Armor sets and Helms (HelmView). Armor sets, left: the owner's sets and "New set". Right: the set's name and material, its six
 /// Catacombs textures (now and new), the templates to download, the PNGs to load, and Install (after a confirmation and a backup).
 /// </summary>
 public partial class MainWindow : Window
@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         _client = Path.GetFullPath(client);
         ClientLocator.Remember(_client);
         Reload(null);
+        HelmsView.Start(_client);
     }
 
     private void Reload(string? select)
@@ -87,13 +88,20 @@ public partial class MainWindow : Window
         ShowNewSet();
     }
 
-    /// <summary>Owner 2026-12-13: the helms section, in its own window; the sets are read again when it changed something.</summary>
-    private void Helms_Click(object sender, RoutedEventArgs e)
+    /// <summary>
+    /// Owner 2026-12-14: both tabs stay open, and both write gamedata.mpk. The tab shown reads the files again when the other tab
+    /// (or a restore) changed them since, keeping what was on screen; the old-read guard before every write stays.
+    /// </summary>
+    private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_workspace == null) return;
-        var window = new HelmWindow(_client) { Owner = this };
-        window.ShowDialog();
-        if (window.Changed) Reload(_set?.Name);
+        if (e.OriginalSource != Tabs || _workspace == null) return;
+        if (Tabs.SelectedIndex == 0) ReadAgainIfStale();
+        else HelmsView.ReadAgainIfStale();
+    }
+
+    private void ReadAgainIfStale()
+    {
+        if (_workspace!.ChangedOnDisk().Count > 0) Reload(_set?.Name);
     }
 
     private void ShowSet(ArmorSet set)
@@ -430,6 +438,7 @@ public partial class MainWindow : Window
             installer.Restore(folder);
             Log($"Restored {folder}.");
             Reload(_set?.Name);
+            HelmsView.ReadAgainIfStale();
         }
         catch (Exception exception) { Fail(exception); }
     }

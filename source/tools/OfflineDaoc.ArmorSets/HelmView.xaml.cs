@@ -10,13 +10,13 @@ using Microsoft.Win32;
 namespace OfflineDaoc.ArmorSets.Studio;
 
 /// <summary>
-/// Owner 2026-12-13: the helms section of Armor Set Studio. Left: the owner's helm looks and "New helm look". Right: the look's name
+/// Owner 2026-12-13: the helms section of Armor Set Studio, since 2026-12-14 the Helms tab of the main window. Left: the owner's helm looks and "New helm look". Right: the look's name
 /// and layout, its one texture (now and new), the template to download, the PNG to load, the shapes to make (one helm item each,
 /// all wearing the texture) and Install. A look's shapes stay once made (items in the game may wear them); more can be added.
 /// </summary>
-public partial class HelmWindow : Window
+public partial class HelmView : UserControl
 {
-    private readonly string _client;
+    private string _client = "";
     private ArmorWorkspace? _workspace;
     private HelmLook? _look;          // the owner's look on screen; null for a new look
     private HelmPlan? _plan;          // a new look with a valid name and at least one shape
@@ -25,16 +25,32 @@ public partial class HelmWindow : Window
     private readonly List<(HelmShape Shape, CheckBox Box, bool Made)> _shapes = [];
     private bool _filling;
 
-    public HelmWindow(string client)
+    public HelmView()
     {
         InitializeComponent();
-        _client = client;
         LayoutBox.ItemsSource = HelmCatalog.Layouts.Select(l => l.Name).ToArray();
-        Loaded += (_, _) => Reload(null);
     }
 
-    /// <summary>Whether something was installed or restored here (the main window reads the files again).</summary>
-    public bool Changed { get; private set; }
+    // A tab not shown yet is not in the window's tree: its messages belong to the main window.
+    private Window? Owner => Window.GetWindow(this) ?? Application.Current?.MainWindow;
+
+    /// <summary>The client folder is known: the helms are read for the first time.</summary>
+    public void Start(string client)
+    {
+        _client = client;
+        Reload(null);
+    }
+
+    /// <summary>
+    /// Owner 2026-12-14: the tab is shown again or a backup was restored. When the files changed since they were read (an install
+    /// in the sets tab, a restore), they are read again, keeping the look on screen; otherwise nothing changes.
+    /// </summary>
+    public void ReadAgainIfStale()
+    {
+        if (_client.Length == 0) return;
+        if (_workspace != null && _workspace.ChangedOnDisk().Count == 0) return;
+        Reload(_look?.Name);
+    }
 
     private string AppFolder => Path.Combine(_client, "app");
 
@@ -56,7 +72,7 @@ public partial class HelmWindow : Window
     private void Fail(Exception exception)
     {
         Log($"ERROR: {exception.Message}");
-        MessageBox.Show(this, exception.Message, "Armor Set Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
+        MessageBox.Show(Owner!, exception.Message, "Armor Set Studio", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     private HelmLayout SelectedLayout => _look?.Layout ?? HelmCatalog.Layouts[Math.Max(0, LayoutBox.SelectedIndex)];
@@ -299,7 +315,7 @@ public partial class HelmWindow : Window
             FileName = $"helm-{layout.Name.ToLowerInvariant()}-templates.zip",
             Filter = "Zip|*.zip",
         };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(Owner) != true) return;
         try
         {
             var templates = _workspace.HelmTemplates(layout);
@@ -319,7 +335,7 @@ public partial class HelmWindow : Window
     {
         if (_workspace == null || _look == null) return;
         var dialog = new SaveFileDialog { Title = "Save the look's current texture", FileName = $"{_look.Texture}.png", Filter = "PNG|*.png" };
-        if (dialog.ShowDialog(this) != true) return;
+        if (dialog.ShowDialog(Owner) != true) return;
         try
         {
             byte[] dds = _workspace.TryOwnerHelmTexture(_look.Texture) ?? throw new FileNotFoundException($"{_look.Texture}.dds is missing from pskin097.mpk.");
@@ -332,7 +348,7 @@ public partial class HelmWindow : Window
     private void LoadPng_Click(object sender, RoutedEventArgs e)
     {
         var dialog = new OpenFileDialog { Title = "PNG for the helm look", Filter = "PNG|*.png" };
-        if (dialog.ShowDialog(this) != true || _workspace == null) return;
+        if (dialog.ShowDialog(Owner) != true || _workspace == null) return;
         try
         {
             byte[] png = File.ReadAllBytes(dialog.FileName);
@@ -399,11 +415,10 @@ public partial class HelmWindow : Window
                              string.Join("\n", paintings.Select(p => $"  tools\\skins\\{p.Item1}")) +
                              $"\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
                              "A backup of every replaced file is made first. Install?";
-            if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(Owner!, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
             string backup = installer.Install(new InstallRequest($"helm-{name}", change.Files, paintings, OwnerLooks.Generate(data)));
-            Changed = true;
             Log($"Backup: {backup}");
             Verify(name, _painting != null);
             Log($"Installed {name}. The Bounty Reskin Master offers its helms at the next hand-over; the LAN PCs get the files with the client update.");
@@ -426,11 +441,10 @@ public partial class HelmWindow : Window
                              string.Join(", ", _look.Pieces.Select(p => $"{p.ObjectId} \"{data.Objects.Rows[p.ObjectId][1]}\"")) +
                              $"\n\nFiles written:\n  app\\{ArmorWorkspace.GameDataPath}\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
                              "Ids and texture do not change. A backup of every replaced file is made first.";
-            if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            if (MessageBox.Show(Owner!, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
             string backup = installer.Install(new InstallRequest($"rename-helm-{oldName}", change.Files, [], OwnerLooks.Generate(data)));
-            Changed = true;
             Log($"Backup: {backup}");
             Verify(newName, false);
             if (new ArmorWorkspace(AppFolder).OwnerHelms().Any(l => l.Name == oldName))
@@ -448,7 +462,7 @@ public partial class HelmWindow : Window
         if (changed.Count == 0) return false;
         string files = string.Join(", ", changed.Select(path => $"app\\{path.Replace('/', '\\')}"));
         Log($"Not installed: {files} changed since the studio read them. Read again.");
-        MessageBox.Show(this, $"{files} changed since Armor Set Studio read them (another install, a restore or a client update).\n\n" +
+        MessageBox.Show(Owner!, $"{files} changed since Armor Set Studio read them (another install, a restore or a client update).\n\n" +
                               "Nothing was written. The files are read again: make the change again.", "Armor Set Studio",
             MessageBoxButton.OK, MessageBoxImage.Warning);
         Reload(_look?.Name);

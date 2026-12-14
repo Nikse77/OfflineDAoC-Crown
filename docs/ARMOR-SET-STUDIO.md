@@ -60,7 +60,9 @@ Royal Reinforced Leather and Royal Scale Armor (items 4842-4896).
 
 ## 3b. Helms (owner 2026-12-13)
 
-**Helms...** (left, under the sets) opens the helms section in its own window. A **helm look** is one picture worn by one helm
+The main window has two tabs (owner 2026-12-14): **Armor sets** and **Helms** (until then a separate window opened by
+**Helms...**). Both stay open; a tab shown again reads the files again when the other tab or a restore changed them, and the
+old-read guard before every write stays. **Restore a backup...** is in the Armor sets tab and reads both tabs again. A **helm look** is one picture worn by one helm
 item per **shape** the owner ticks:
 
 - In `objects.csv` a helm has its texture in column 12 (Helm) and its twelve Catacombs models, one per race, in columns 79-90;
@@ -81,7 +83,7 @@ item per **shape** the owner ticks:
   `<layout>-<material>-<texture>.png` (spaces in the layout name become dashes; the owner's own crowns are not offered): start
   from any of them; one PNG is loaded for the whole look. All the shapes of a layout wear the same texture, each on its own
   parts of it: a cap and a full helm of the Classic layout both wear `b_chn1_helm1`, for example.
-- **Preview** (owner 2026-12-14, under the shapes): choose a shape and see it in 3D wearing the loaded picture as the game gets it
+- **Preview** (owner 2026-12-14, under the textures): choose a shape and see it in 3D wearing the loaded picture as the game gets it
   (else the look's texture now, else the stock layout); **Turn** and **Tilt** rotate it. The model is the shape's first
   Catacombs model (`items.csv` row, `app\items\<name>.nif`), read without its node transforms, centred, simple light, no head.
   A few models are in a newer NIF format and have no preview: the Bonedancer Commander helm, the VFX eyes, the pumpkin heads,
