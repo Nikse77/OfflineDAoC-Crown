@@ -203,10 +203,6 @@ namespace DOL.GS.PacketHandler
 							flags2 |= 0x02;
 					}
 
-					// /spawn companions show no name unless /companionnames is on, for a GM too.
-					if (CompanionNameplate.HidesName(npc, m_gameClient.Player))
-						flags2 |= 0x02;
-
 					if (npc.IsStealthed)
 						flags2 |= 0x04;
 

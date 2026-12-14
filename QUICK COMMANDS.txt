@@ -72,9 +72,6 @@ On the dashboard, click + Lv.1 or + Lv.50 under a faction:
 When you attack an enemy player or gamebot (not a monster or a pet) and none of your
 attacking companions is fighting it, the one nearest to it joins you, in /defensive too.
 
-/companionnames
-  Shows or hides the names over your companions' heads.
-
 These controls apply to your companions, not autonomous gamebots.
 /spawn 40 and /spawn 80 are not raid-size commands; use /raid 40 or /raid 80.
 See docs/LLM-QUICKSTART.md for modifying your own version.
