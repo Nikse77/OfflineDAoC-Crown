@@ -395,11 +395,10 @@ namespace DOL.GS.Keeps
 		/// <returns></returns>
 		public override IList GetExamineMessages(GamePlayer player)
 		{
-			//You target [Armwoman]
 			//You examine the Armswoman. She is friendly and is a realm guard.
 			//She has upgraded equipment (5).
+			// Owner 2026-12-14: no "You target" line when there is an examine line (PlayerTargetHandler.WithTargetFallback).
 			IList list = new ArrayList(4);
-			list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameKeepGuard.GetExamineMessages.YouTarget", GetName(0, false)));
 
 			if (Realm != eRealm.None)
 			{

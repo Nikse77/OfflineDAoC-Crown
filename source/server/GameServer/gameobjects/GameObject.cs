@@ -470,12 +470,13 @@ namespace DOL.GS
 		/// </summary>
 		/// <param name="player">The GamePlayer examining/targeting this object</param>
 		/// <returns>Multiple translated string messages</returns>
+		/// <remarks>
+		/// Owner 2026-12-14: "se c'è you examine, you target non serve". The base list is empty; the target handler sends
+		/// "You target [...]" only when no class has anything to say about the object (PlayerTargetHandler.WithTargetFallback).
+		/// </remarks>
 		public virtual IList GetExamineMessages(GamePlayer player)
 		{
-			IList list = new ArrayList(4);
-			// Message: You target [{0}].
-			list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameObject.GetExamineMessages.YouTarget", GetName(0, false)));
-			return list;
+			return new ArrayList(4);
 		}
 
 		public virtual bool IsStealthed => false;

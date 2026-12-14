@@ -27,8 +27,7 @@ namespace DOL.GS
 		public override IList GetExamineMessages(GamePlayer player)
         {
 			IList list = new ArrayList();
-			// Message: You target [{0}].
-			list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameObject.Target.YouTarget.Object", GetName(0, false, player.Client.Account.Language, this)));
+			// Owner 2026-12-14: no "You target" line when there is an examine line.
 			// Message: You examine {0}. {1} is {2} and is a healer.
             list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameNPC.Examine.YouExamine.Healer", GetName(0, false, player.Client.Account.Language, this), GetPronoun(0, true, player.Client.Account.Language), GetAggroLevelString(player, false)));
             // Message: [Right-click to restore lost Constitution]

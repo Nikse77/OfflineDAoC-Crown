@@ -150,18 +150,25 @@ namespace DOL.GS
         private int m_leftOverSpecPoints;
         private long _nextWeaponRepairWarningTick;
 
+        /// <summary>
+        /// Owner 2026-12-14: one line, with the bot's class: "... is a member of the Cleric class in your realm." or
+        /// "... in an enemy realm!". A bot with no class keeps the older lines: an enemy autonomous bot is "a member of an
+        /// enemy faction", any other the ordinary NPC line.
+        /// </summary>
         public override IList GetExamineMessages(GamePlayer player)
         {
-            if (IsAutonomousWorldBot && player != null && Realm != eRealm.None && player.Realm != eRealm.None &&
-                Realm != player.Realm)
-            {
-                return new ArrayList(1)
-                {
-                    $"You examine {GetName(0, false)}. {GetPronoun(0, true)} is a member of an enemy faction."
-                };
-            }
+            string className = CharacterClass?.Name;
+            bool enemy = player != null && Realm != eRealm.None && player.Realm != eRealm.None && Realm != player.Realm;
+            if (player != null && Realm != eRealm.None && !string.IsNullOrWhiteSpace(className))
+                return new ArrayList(1) { ExamineText(GetName(0, false), GetPronoun(0, true), className, enemy) };
+            if (enemy && IsAutonomousWorldBot)
+                return new ArrayList(1) { $"You examine {GetName(0, false)}. {GetPronoun(0, true)} is a member of an enemy faction." };
             return base.GetExamineMessages(player);
         }
+
+        /// <summary>Owner 2026-12-14: the bot's examine line. Pure.</summary>
+        public static string ExamineText(string name, string pronoun, string className, bool enemy) =>
+            $"You examine {name}. {pronoun} is a member of the {className} class in {(enemy ? "an enemy realm!" : "your realm.")}";
 
         #endregion
 

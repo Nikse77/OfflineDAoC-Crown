@@ -107,8 +107,7 @@ namespace DOL.GS
 			}
 
 			IList list = new ArrayList();
-            list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameTrainer.GetExamineMessages.YouTarget", 
-                                                GetName(0, false, player.Client.Account.Language, this)));
+			// Owner 2026-12-14: no "You target" line when there is an examine line.
             list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameTrainer.GetExamineMessages.YouExamine",
                                                 GetName(0, false, player.Client.Account.Language, this), GetPronoun(0, true, player.Client.Account.Language),
                                                 GetAggroLevelString(player, false), TrainerClassName));

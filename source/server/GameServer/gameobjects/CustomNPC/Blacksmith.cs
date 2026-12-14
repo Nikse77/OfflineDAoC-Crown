@@ -29,9 +29,7 @@ public class Blacksmith : GameNPC
     public override IList GetExamineMessages(GamePlayer player)
     {
         IList list = new ArrayList();
-        // Message: You target [{0}].
-        list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameNPC.Blacksmith.YouTarget",
-            GetName(0, false, player.Client.Account.Language, this)));
+        // Owner 2026-12-14: no "You target" line when there is an examine line.
         // Message: You examine {0}. {1} is {2} and is a smith.
         list.Add(LanguageMgr.GetTranslation(player.Client.Account.Language, "GameNPC.Blacksmith.YouExamine",
             GetName(0, false, player.Client.Account.Language, this),
