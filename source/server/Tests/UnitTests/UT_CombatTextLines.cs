@@ -151,6 +151,9 @@ namespace DOL.UnitTests
             typeof(GameNPC).GetField("m_ownBrain", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(npc, brain);
         }
 
+        private static void SetEmptyBrains(GameNPC npc) =>
+            typeof(GameNPC).GetField("m_brains", BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(npc, new ArrayList());
+
         private static GameNPC Pet(GameLiving owner)
         {
             var pet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
@@ -167,6 +170,7 @@ namespace DOL.UnitTests
             {
                 var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
                 var companion = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+                SetEmptyBrains(companion); // GameNPC.Brain reads m_brains when the pet brain's owner is a GameNPC
 
                 GameNPC playerPet = Pet(player);
                 GameNPC companionPet = Pet(companion);
