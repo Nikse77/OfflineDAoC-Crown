@@ -68,13 +68,17 @@ item per **shape** the owner ticks:
   copy of item 64 with a red texture in columns 12, 22 and 91) showed red on the Catacombs models.
 - Helms that share a model also share the texture layout, so one painting fits every shape of a **layout**:
   **Classic** (template `b_plt1_helm1`, 256x256): 15 shapes, the classic helms of the three realms (Albion, Norse, Celtic,
-  cap and full); **ToA** (template `toa_o_plt1_helm1`, 512x256): 9 shapes, Oceanus helms 1-3 of each realm. Masks, hats,
-  tiaras and crowns have layouts of their own and are not offered.
+  cap and full); **ToA** (template `toa_o_plt1_helm1`, 512x256): 9 shapes, Oceanus helms 1-3 of each realm. Since 2026-12-14
+  every other stock headgear family is a layout too (29 in all): ToA Winged Helm, ToA Crown (Zahur, Coral), the three realms'
+  tiaras (the Albion one with the VFX eye masks, the pumpkin and the tentacled mask), the nine masks (skull, plague, feline,
+  satyr, golden eye, horned, slitted, devour, death), the Yule hat and the single hats (Gandalf, Robin Hood, fur cap, tarboosh,
+  leaf, wing, jester, stag, wolf).
 - A look is a `pskins.csv` row `<look> Helm` on `helm_<look>.dds` in `app\items\pskins\pskin097.mpk`; each shape is a copy of
   its stock helm (the lowest id with those models) named `<look> Helm - <stock helm name>`, with the look's row in column 12, in
   column 22 where the stock helm had its texture there, and in column 91.
 - **Download templates** saves a zip with every stock texture of the layout, one per material (Classic 11, ToA 24: chain, cloth,
-  leather, plate, scale, studded for Atlantis, Oceanus, Stygia and Volcanus), named `<layout>-<material>-<texture>.png`: start
+  leather, plate, scale, studded for Atlantis, Oceanus, Stygia and Volcanus; the other layouts 1 to 4), named
+  `<layout>-<material>-<texture>.png` (spaces in the layout name become dashes; the owner's own crowns are not offered): start
   from any of them; one PNG is loaded for the whole look.
 - The Bounty Reskin Master offers every item of every look as a helm, for any helm, whatever the realm.
 - An existing look: a new picture changes all its helms; more shapes can be ticked; shapes made stay (items in the game may wear
@@ -110,7 +114,7 @@ server reads it, and without it the owner's sets leave the Bounty Reskin Master.
 ## 6. Limits
 
 - Only the Catacombs figure models (the owner does not use the classic ones; helms write column 12 too, unchecked there).
-- Helms: only the Classic and ToA layouts.
+- Helms: the stock headgear layouts listed above; one painting covers every shape of a layout.
 - No deletion: items in the database keep the model ids.
 - The companions' looks (`CompanionArmorAppearance`) use fixed models of the owner's sets: editing those sets changes them too.
 - Textures the program does not change stay byte for byte as they are in `mskin097.mpk`.

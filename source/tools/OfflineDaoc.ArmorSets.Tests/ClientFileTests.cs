@@ -90,6 +90,9 @@ public class ClientFileTests
         var expected = new List<string> { "id;name;category" };
         foreach (ArmorSet set in Workspace.OwnerSets().OrderBy(s => s.Pieces[0].ObjectId))
             for (int i = 0; i < 5; i++) expected.Add($"{set.Pieces[i].ObjectId};{set.Name} {slots[i]};{categories[i]}");
+        // The owner's helm looks follow the sets (2026-12-13; the client has had one since 2026-12-14).
+        foreach (HelmLook look in HelmCatalog.OwnerHelms(Workspace.Data))
+            foreach (HelmPiece piece in look.Pieces) expected.Add($"{piece.ObjectId};{piece.Name};helm");
         string[] lines = OwnerLooks.Generate(Workspace.Data).TrimEnd('\n').Split('\n');
         Assert.That(lines, Is.EqualTo(expected));
         var ids = lines.Skip(1).Select(line => int.Parse(line.Split(';')[0])).ToHashSet();
@@ -399,6 +402,34 @@ public class ClientFileTests
             foreach (var (name, dds) in classic) Assert.That((Dds.Width(dds), Dds.Height(dds)), Is.EqualTo(Workspace.HelmGameSize(Classic)), name);
             foreach (var (name, dds) in toa) Assert.That((Dds.Width(dds), Dds.Height(dds)), Is.EqualTo(Workspace.HelmGameSize(Toa)), name);
             Assert.That(classic.Concat(toa).Select(t => t.FileName), Has.None.Contains("helm_"), "no owner texture");
+        });
+    }
+
+    /// <summary>Owner 2026-12-14: every headgear family of the client is a layout with its shapes and its templates.</summary>
+    [Test]
+    public void EveryHelmLayoutHasShapesAndTemplatesAtItsSize()
+    {
+        Assert.Multiple(() =>
+        {
+            Assert.That(HelmCatalog.Layouts, Has.Count.EqualTo(29));
+            Assert.That(HelmCatalog.Layouts.Select(l => l.Template).Distinct().Count(), Is.EqualTo(HelmCatalog.Layouts.Count));
+            var seenShapes = new HashSet<int>();
+            foreach (HelmLayout layout in HelmCatalog.Layouts)
+            {
+                var shapes = Workspace.HelmShapes(layout);
+                var templates = Workspace.HelmTemplates(layout);
+                Assert.That(shapes, Is.Not.Empty, layout.Name);
+                Assert.That(shapes.Select(s => s.StockObjectId), Has.All.LessThan(4836), $"{layout.Name}: only stock shapes");
+                foreach (HelmShape shape in shapes) Assert.That(seenShapes.Add(shape.StockObjectId), Is.True, $"{layout.Name}: shape {shape.StockObjectId} in one layout only");
+                Assert.That(templates.Select(t => t.FileName), Does.Contain(HelmCatalog.TemplateFileName(layout, layout.Template)), layout.Name);
+                foreach (var (name, dds) in templates)
+                {
+                    Assert.That((Dds.Width(dds), Dds.Height(dds)), Is.EqualTo(Workspace.HelmGameSize(layout)), name);
+                    Assert.That(name, Does.Not.Contain(" ").And.Not.Contain("helm_").And.Not.Contain("crown_royal"), name);
+                }
+            }
+            Assert.That(Workspace.HelmShapes(HelmCatalog.Layouts.Single(l => l.Name == "ToA Winged Helm")), Has.Count.EqualTo(4));
+            Assert.That(Workspace.HelmShapes(HelmCatalog.Layouts.Single(l => l.Name == "Mask Satyr")), Has.Count.EqualTo(3));
         });
     }
 

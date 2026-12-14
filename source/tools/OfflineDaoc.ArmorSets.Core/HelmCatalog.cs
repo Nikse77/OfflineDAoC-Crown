@@ -39,11 +39,41 @@ public static class HelmCatalog
     public const int OwnerArchive = 97;
     public const string TexturePrefix = "helm_";
 
-    /// <summary>The layouts offered: the classic helms of the three realms (15 shapes) and the ToA Oceanus helms (9 shapes).</summary>
+    /// <summary>
+    /// The layouts offered: the classic helms of the three realms (15 shapes) and the ToA Oceanus helms (9 shapes); owner
+    /// 2026-12-14: also every other stock headgear family of the client (winged helm, crowns, tiaras, masks, hats).
+    /// </summary>
     public static readonly IReadOnlyList<HelmLayout> Layouts =
     [
         new("Classic", "b_plt1_helm1"),
         new("ToA", "toa_o_plt1_helm1"),
+        new("ToA Winged Helm", "toa_afct_wingedhelm"),
+        new("ToA Crown", "toa_afct_crownofzahur"),
+        new("Tiara Albion", "b_hat06"),
+        new("Tiara Midgard", "n_hat06"),
+        new("Tiara Hibernia", "h_hat06"),
+        new("Mask Skull", "mask_skull01"),
+        new("Mask Plague", "mask_plague01"),
+        new("Mask Feline", "mask_feline01"),
+        new("Mask Satyr", "mask_satyr"),
+        new("Mask Golden Eye", "mask_golden01"),
+        new("Mask Horned", "mask_horned01"),
+        new("Mask Slitted", "mask-slitted01"),
+        new("Mask Devour", "mask_devour"),
+        new("Mask Death", "mask_death01"),
+        new("Yule Hat", "yule_hat01"),
+        new("Gandalf Hat Albion", "b_hat01"),
+        new("Gandalf Hat Midgard", "n_hat01"),
+        new("Gandalf Hat Hibernia", "h_hat01"),
+        new("Robin Hood Hat Albion", "b_hat03"),
+        new("Robin Hood Hat Hibernia", "h_hat03"),
+        new("Fur Cap", "n_hat03"),
+        new("Tarboosh", "b_hat04"),
+        new("Leaf Hat", "h_hat04"),
+        new("Wing Hat", "n_hat04"),
+        new("Jester Hat", "b_hat05"),
+        new("Stag Helm", "h_hat05"),
+        new("Wolf Helm", "n_hat05"),
     ];
 
     /// <summary>A texture file without its .tga or .dds, lower case (pskins names helm textures .tga; the archives hold .dds).</summary>
@@ -121,7 +151,7 @@ public static class HelmCatalog
             label = ToaMaterials.TryGetValue(new string(parts[2].TakeWhile(char.IsLetter).ToArray()), out string? material) ? $"{style}-{material}" : style;
         else if (ClassicMaterials.FirstOrDefault(pair => texture.StartsWith(pair.Key, StringComparison.Ordinal)) is { Key: not null } classic)
             label = classic.Value;
-        return $"{layout.Name.ToLowerInvariant()}-{(label.Length > 0 ? label + "-" : "")}{texture}.png";
+        return $"{layout.Name.ToLowerInvariant().Replace(' ', '-')}-{(label.Length > 0 ? label + "-" : "")}{texture}.png";
     }
 
     /// <summary>The owner's helm looks: every pskins row on a helm_ texture of pskin097.mpk, with the items that wear it.</summary>
