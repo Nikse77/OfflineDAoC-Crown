@@ -400,6 +400,9 @@ namespace DOL.GS
                     if (!landed)
                         return;
                     AutonomousRvrEventLayer.SetRaidEngageLeg(state.RaidId, dragon.Name, dragon, now);
+                    // Owner 2026-12-14 (BossFightMode): the casters and healers spread out on the army's side of the dragon,
+                    // the side of the marker inside the lair, instead of fighting from the heap they formed there.
+                    BossFightMode.AssignPlaces(state.RaidId, dragon, ArmyMusterPoints.Position(state.Inner), ArmyBots(state.RaidId), now);
                     state.WipeSince = 0;
                     EnterPhase(state, Phase.Fight, now, "the dragon is on the ground");
                     RealmEventNotices.Queue(state.TargetId, state.Realm, $"Our army attacks {dragon.Name}!");
@@ -415,6 +418,7 @@ namespace DOL.GS
                                 noKeepApproach: true, arrivalRadius: AutonomousRvrEventLayer.RaidLegMarkerArrivalRadius))
                             return;
                         state.ReenterInner = true;
+                        BossFightMode.ClearPlaces(ArmyBots(state.RaidId));
                         EnterPhase(state, Phase.Wait, now, "the dragon took off; the army returns inside the lair");
                         return;
                     }
@@ -495,6 +499,7 @@ namespace DOL.GS
             }
             if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
                 return false;
+            BossFightMode.ClearPlaces(ArmyBots(state.RaidId));
             RealmEventNotices.Queue(state.TargetId, state.Realm, success
                 ? $"{state.Dragon?.Name} is slain! Our army returns in triumph."
                 : $"The dragon raid has failed. {state.Dragon?.Name} still rules its lair.");

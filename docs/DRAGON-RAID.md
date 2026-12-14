@@ -23,7 +23,10 @@ tested or played yet**. Read it as the intended behaviour until a run confirms i
    `raid_muster_missing_groups` groups missing. On the way, a group leader in the hub's region may take a town teleporter.
 2. **March** to the post before the lair ("before Golestandt's lair", and so on). The march fails after `raid_march_minutes`.
 3. **Wait** before the lair until the dragon has landed: not flying, and at its lair (within 2,000 units) or fighting.
-4. **Fight:** the army gets an engage leg on the dragon and attacks it. If the dragon takes off again (flying and out of combat),
+4. **Fight:** the army gets an engage leg on the dragon and attacks it. Its casters and healers first walk (at most 20 seconds)
+   to their own places on an arc of 140 degrees on the army's side of the dragon, on two rows at 1,150 and 1,400 units,
+   150 units apart, each on the navmesh and in line of sight of the dragon (owner 2026-12-14, `BossFightMode`); a bot without
+   a valid place fights from where it stands. The healers spare their mana as in every boss fight (below). If the dragon takes off again (flying and out of combat),
    the army goes back to the post before the lair and waits for the next landing.
 
 The muster and the post before the lair are invisible placeholders (`ArmyMusterMarker`, saved in the database at the owner's
@@ -89,6 +92,14 @@ python -I tools/claude-version/add_dragon_raid_heralds.py     # the three herald
 
 The herald spots are the owner's coordinates (taken in game with `/gloc`).
 
+### 1.3 Boss fight mode (owner 2026-12-14)
+
+Against any `GameEpicBoss` in combat within 7,000 units (the dragons, King Barfog, Legion and the Darkness Falls lords...), a
+healer bot (autonomous or companion) spares its mana: instant heals only for a patient below 25% and at most one every 15
+seconds; raid members outside its group healed below 60% (80% otherwise); no big heal below 50% mana; below 25% mana only its
+own group, and only an emergency (below 40%). The thresholds are in `BossFightMode`. The spread-out places are given only in
+the dragon raid.
+
 ## 6. Log markers
 
 | Marker | Meaning |
@@ -97,6 +108,8 @@ The herald spots are the owner's coordinates (taken in game with `/gloc`).
 | `DRAGON_RAID_PHASE` | the raid entered a phase (Wait, Fight) and why (before the lair, landed, took off) |
 | `DRAGON_RAID_ARMY_FALLING` | fewer than 25% of the army are near the dragon: the 60-second count started |
 | `DRAGON_RAID_ENDED` | the raid ended: success, phase, reason |
+| `BOSS_FIGHT_SPREAD` | at the attack: casters and healers of the army, how many got a place, places rejected (no floor or no line of sight) |
+| `BOSS_FIGHT_HEAL` | every 30 s per healer in a boss fight: mana, instant heals, outside-group heals and big heals held back |
 | `RAID_EVENT_STARTED` ... `boss=True` | the raid core opened the muster of a raid on a boss |
 | `RAID_GROUP_*`, `RAID_MUSTER_*`, `RAID_LEG*`, `RAID_ENDED` | the raid core's markers, as for relic raids ([RELIC-RAID.md](RELIC-RAID.md), section 6) |
 | `AUTONOMOUS_TOWN_TELEPORT` | a group leader took a town teleporter on the way to the muster |

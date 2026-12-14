@@ -5652,6 +5652,24 @@ namespace DOL.AI.Brain
                 ? BotGroupSupport.PlayerFirstByHealth(members)
                 : members.OrderBy(member => member is GamePlayer ? 0 : 1);
 
+        // Owner 2026-12-14 (BossFightMode): the boss this healer fights, looked up at most every two seconds, and what it held back.
+        private GameNPC _bossFight;
+        private long _bossFightCheckedUntil;
+        private long _lastBossInstantHealTick;
+        private long _nextBossHealLog;
+        private int _bossHeldInstant, _bossHeldOutside, _bossHeldBig;
+
+        private GameNPC BossFight()
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now >= _bossFightCheckedUntil)
+            {
+                _bossFight = BossFightMode.BossNear(Body);
+                _bossFightCheckedUntil = now + 2_000;
+            }
+            return _bossFight is { IsAlive: true } ? _bossFight : null;
+        }
+
         /// <param name="topUp">Owner 2026-11-17: a support healer standing with a quiet party heals everyone below 99% (not 65%).</param>
         public bool CheckHeals(bool topUp = false)
         {
@@ -5863,17 +5881,29 @@ namespace DOL.AI.Brain
                 }
             }
 
+            // Owner 2026-12-14 (BossFightMode): against a long boss the healer spares its mana: the army outside its group
+            // below 60% (not 80%), nothing outside its group below 25% mana, instants rarer, no big heal below 50% mana.
+            GameNPC boss = BossFight();
+            bool bossFight = boss != null;
+            int outsideBelow = BossFightMode.OutsideGroupHealBelow(bossFight);
+            bool ownGroupOnly = BossFightMode.OwnGroupOnly(bossFight, BotBody.ManaPercent);
             if (AutonomousRealmRaid.HasSharedSupport(BotBody))
             {
                 // Lowest-health raid member or pet in range, without sorting the whole roster.
                 GameLiving raidPatient = null;
                 foreach (GameLiving m in AutonomousRealmRaid.SupportMembers(BotBody))
-                    if (m != null && m.IsAlive && m.CurrentRegionID == Body.CurrentRegionID && m.HealthPercent < 80 &&
+                    if (m != null && m.IsAlive && m.CurrentRegionID == Body.CurrentRegionID && m.HealthPercent < outsideBelow &&
                         Body.IsWithinRadius(m, 1800) && (raidPatient == null || m.HealthPercent < raidPatient.HealthPercent))
                         raidPatient = m;
                 foreach (GameLiving m in AutonomousRealmRaid.SupportPets(BotBody, 1800))
-                    if (m.HealthPercent < 80 && (raidPatient == null || m.HealthPercent < raidPatient.HealthPercent))
+                    if (m.HealthPercent < outsideBelow && (raidPatient == null || m.HealthPercent < raidPatient.HealthPercent))
                         raidPatient = m;
+                bool outsideGroup = raidPatient != null && raidPatient != Body && Body.Group?.IsInTheGroup(raidPatient) != true;
+                if (raidPatient != null && ownGroupOnly && outsideGroup)
+                {
+                    _bossHeldOutside++;
+                    raidPatient = null;
+                }
                 if (raidPatient != null && (spellTarget == null || raidPatient.HealthPercent < spellTarget.HealthPercent))
                 {
                     spellTarget = raidPatient;
@@ -5882,16 +5912,24 @@ namespace DOL.AI.Brain
                 }
             }
 
+            bool instantAllowed = BossFightMode.InstantHealAllowed(bossFight, spellTarget?.HealthPercent ?? 100,
+                GameLoop.GameLoopTime, _lastBossInstantHealTick);
+            bool bigHealAllowed = BossFightMode.BigHealAllowed(bossFight, BotBody.ManaPercent);
+
             // Emergency heal
             if (numEmergency > 0)
             {
-                if (canCastInstantHeal)
+                if ((canCastInstantHeal || canCastInstantGroupHeal) && !instantAllowed)
+                    _bossHeldInstant++;
+                if (canCastInstantHeal && instantAllowed)
                     spellToCast = BotBody.HealInstant;
-                else if (canCastInstantGroupHeal)
+                else if (canCastInstantGroupHeal && instantAllowed)
                     spellToCast = BotBody.HealInstantGroup;
                 else if (!isCastingHeal)
                 {
-                    if (CheckHealSpell(BotBody.HealBig))
+                    if (CheckHealSpell(BotBody.HealBig) && !bigHealAllowed)
+                        _bossHeldBig++;
+                    if (CheckHealSpell(BotBody.HealBig) && bigHealAllowed)
                         spellToCast = BotBody.HealBig;
                     else if (CheckHealSpell(BotBody.HealEfficient))
                         spellToCast = BotBody.HealEfficient;
@@ -5973,8 +6011,8 @@ namespace DOL.AI.Brain
                 }
             }
 
-            // Non-emergency heal
-            if (spellToCast == null && numNeedHealing > 0)
+            // Non-emergency heal (owner 2026-12-14: none with the last quarter of the mana in a boss fight)
+            if (spellToCast == null && numNeedHealing > 0 && !(ownGroupOnly && numEmergency == 0))
             {
                 if (!BotBody.IsCasting || (numEmergency > 0 && !isCastingHeal))
                 {
@@ -6036,10 +6074,19 @@ namespace DOL.AI.Brain
                     {
                         BotBody.TargetObject = oldTarget;
                         startedCasting = false;
+                        if (bossFight && (spellToCast == BotBody.HealInstant || spellToCast == BotBody.HealInstantGroup))
+                            _lastBossInstantHealTick = GameLoop.GameLoopTime;
                     }
                     else if (spellToCast.SpellType == eSpellType.CureDisease || spellToCast.SpellType == eSpellType.CurePoison)
                         nextCureTime = GameLoop.GameLoopTime + CureDelay;
                 }
+            }
+
+            if (bossFight && GameLoop.GameLoopTime >= _nextBossHealLog)
+            {
+                _nextBossHealLog = GameLoop.GameLoopTime + BossFightMode.HealLogIntervalMilliseconds;
+                BossFightMode.LogHeal(BotBody, boss, _bossHeldInstant, _bossHeldOutside, _bossHeldBig);
+                _bossHeldInstant = _bossHeldOutside = _bossHeldBig = 0;
             }
 
             return startedCasting || isCastingHeal;

@@ -601,6 +601,14 @@ public sealed partial class AutonomousWorldBotController
         float distance = sameRegion ? Vector2.Distance(new(bot.X, bot.Y), new(boss.X, boss.Y)) : float.MaxValue;
         if (!sameRegion || distance > AutonomousRvrEventLayer.RaidEngageRadius || bot.Brain is not BotBrain brain)
             return false;
+        // Owner 2026-12-14 (BossFightMode): a caster or healer first walks to its place around the boss (at most 20 s),
+        // then fights from there.
+        if (BossFightMode.PlaceToWalk(bot, GameLoop.GameLoopTime) is { } place)
+        {
+            IssuePath(bot, place);
+            SetRvrStatus(bot, "Raid: taking position", boss.Name, "Spreading out around the target before fighting");
+            return true;
+        }
         if (AutonomousRvrEventLayer.EngagesRaidBoss(sameRegion, distance, GameServer.ServerRules.IsAllowedToAttack(bot, boss, true),
                 brain.HasAggro))
         {

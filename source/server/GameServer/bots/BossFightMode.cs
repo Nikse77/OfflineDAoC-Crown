@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using DOL.AI.Brain;
+using DOL.Logging;
+
+namespace DOL.GS
+{
+    /// <summary>
+    /// Owner 2026-12-14: a dedicated way to fight the long encounters: every GameEpicBoss (the dragons, King Barfog, Legion and
+    /// the other Darkness Falls lords...). In the dragon raid of 14:21 the healers spent all their mana in about 30 seconds: an
+    /// emergency heal (anyone of the 120-bot army below 40%) chose the instant heals first, then the big heal without a mana
+    /// check, and a raid healer heals the whole army below 80%. In a boss fight the healers spare their mana; in a dragon raid
+    /// the army's casters and healers also take spread-out places instead of standing in one heap at the last marker.
+    /// All the thresholds are here, to be tuned after the fights.
+    /// </summary>
+    public static class BossFightMode
+    {
+        private static readonly Logger log = LoggerManager.Create(typeof(BossFightMode));
+
+        /// <summary>A bot fights a boss when a living GameEpicBoss in combat is this near.</summary>
+        public const int Radius = 7_000;
+        /// <summary>The instant heals (single and group) only for a patient below this.</summary>
+        public const int InstantHealBelowPercent = 25;
+        /// <summary>At most one instant heal per healer in this time.</summary>
+        public const long InstantHealIntervalMilliseconds = 15_000;
+        /// <summary>Raid members outside the healer's own group are healed below this (80 outside a boss fight).</summary>
+        public const int OutsideGroupHealBelowPercent = 60;
+        public const int OutsideGroupHealBelowPercentNormally = 80;
+        /// <summary>No big heal below this much mana (the efficient heal instead).</summary>
+        public const int BigHealMinManaPercent = 50;
+        /// <summary>Below this much mana a healer heals only its own group, and only an emergency.</summary>
+        public const int OwnGroupOnlyBelowManaPercent = 25;
+        /// <summary>A healer's boss-fight line in the log at most this often.</summary>
+        public const long HealLogIntervalMilliseconds = 30_000;
+
+        /// <summary>Whether an instant heal may go off: outside a boss fight always; in one only for a patient below 25%, once every 15 s. Pure.</summary>
+        public static bool InstantHealAllowed(bool bossFight, int patientHealthPercent, long now, long lastInstantHealTick) =>
+            !bossFight || patientHealthPercent < InstantHealBelowPercent &&
+            (lastInstantHealTick <= 0 || now - lastInstantHealTick >= InstantHealIntervalMilliseconds);
+
+        /// <summary>The health below which a raid member outside the healer's group is healed. Pure.</summary>
+        public static int OutsideGroupHealBelow(bool bossFight) =>
+            bossFight ? OutsideGroupHealBelowPercent : OutsideGroupHealBelowPercentNormally;
+
+        /// <summary>Whether the big heal may be chosen in an emergency. Pure.</summary>
+        public static bool BigHealAllowed(bool bossFight, int manaPercent) => !bossFight || manaPercent >= BigHealMinManaPercent;
+
+        /// <summary>Whether the healer keeps its last mana for its own group's emergencies. Pure.</summary>
+        public static bool OwnGroupOnly(bool bossFight, int manaPercent) => bossFight && manaPercent < OwnGroupOnlyBelowManaPercent;
+
+        /// <summary>The boss a bot fights now: a living, active GameEpicBoss in combat within <see cref="Radius"/>; null when none.</summary>
+        public static GameNPC BossNear(GameLiving bot)
+        {
+            // Out of combat there is no boss fight: no area search.
+            if (bot == null || !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active || !bot.InCombat)
+                return null;
+            GameNPC best = null;
+            foreach (GameNPC npc in bot.GetNPCsInRadius((ushort)Radius))
+                if (npc is GameEpicBoss && npc.IsAlive && npc.ObjectState == GameObject.eObjectState.Active && npc.InCombat &&
+                    (best == null || bot.GetDistanceTo(npc) < bot.GetDistanceTo(best)))
+                    best = npc;
+            return best;
+        }
+
+        public static void LogHeal(GameBot healer, GameNPC boss, int heldInstants, int heldOthers, int heldBig)
+        {
+            log.Info($"BOSS_FIGHT_HEAL healer=\"{healer.Name}\" class=\"{healer.ClassName}\" boss=\"{boss?.Name}\" mana={healer.ManaPercent}% " +
+                     $"heldInstant={heldInstants} heldOutsideGroup={heldOthers} heldBigHeal={heldBig} companion={healer.IsTemporaryGroupHelper} " +
+                     $"region={healer.CurrentRegionID}");
+        }
+
+        // ----- spread-out places (dragon raid)
+
+        /// <summary>The two rows of places around the boss: inside the casters' 1,500-unit spell range.</summary>
+        public const int InnerRowDistance = 1_150;
+        public const int OuterRowDistance = 1_400;
+        /// <summary>Two places at least this far apart.</summary>
+        public const int PlaceSpacing = 150;
+        /// <summary>The arc of the places, centred on the side the army came from.</summary>
+        public const double ArcDegrees = 140;
+        /// <summary>A bot that has not reached its place in this time fights from where it stands.</summary>
+        public const long PlaceWalkMilliseconds = 20_000;
+        /// <summary>A bot this near its place has reached it.</summary>
+        public const int PlaceArrivalRadius = 80;
+
+        /// <summary>
+        /// The places on the two rows (inner row first), as offsets from the boss, on an arc of <see cref="ArcDegrees"/> centred
+        /// on <paramref name="towardArmy"/> (the boss→army direction), <see cref="PlaceSpacing"/> apart. Pure.
+        /// </summary>
+        public static IReadOnlyList<Vector2> PlaceOffsets(Vector2 towardArmy)
+        {
+            var places = new List<Vector2>();
+            if (towardArmy.LengthSquared() < 1e-6f)
+                return places;
+            double centre = Math.Atan2(towardArmy.Y, towardArmy.X);
+            double arc = ArcDegrees * Math.PI / 180;
+            foreach (int distance in new[] { InnerRowDistance, OuterRowDistance })
+            {
+                int count = Math.Max(1, (int)(arc * distance / PlaceSpacing) + 1);
+                double step = count > 1 ? arc / (count - 1) : 0;
+                // From the centre outwards, alternately on each side, so a small army stays on the army's side.
+                for (int i = 0; i < count; i++)
+                {
+                    int k = (i + 1) / 2;
+                    double angle = centre + (i % 2 == 1 ? k : -k) * step;
+                    if (Math.Abs(angle - centre) > arc / 2 + 1e-9)
+                        continue;
+                    places.Add(new Vector2((float)(Math.Cos(angle) * distance), (float)(Math.Sin(angle) * distance)));
+                }
+            }
+            return places;
+        }
+
+        /// <summary>Whether a bot keeps its distance in a fight: casters and support (healers, bards...).</summary>
+        public static bool KeepsDistance(GameBot bot) =>
+            bot?.CharacterClass != null && (BotBrain.PrefersSpellRange(bot.CharacterClass, grouped: true) ||
+                                             BotPartyRoles.For((eCharacterClass)bot.CharacterClass.ID) == BotPartyRole.Support);
+
+        private sealed record Place(Vector3 Point, long Since);
+        private static readonly ConcurrentDictionary<GameBot, Place> Places = new();
+
+        /// <summary>
+        /// Gives the army's casters and healers their places around the boss: each place on the navmesh and in line of sight of the
+        /// boss (so inside its lair or room); a bot without a valid place fights from where it stands. Logs BOSS_FIGHT_SPREAD.
+        /// </summary>
+        public static void AssignPlaces(string fight, GameNPC boss, Vector3 armySide, IEnumerable<GameBot> army, long now)
+        {
+            if (boss == null)
+                return;
+            GameBot[] keepers = army.Where(bot => bot != null && bot.IsAlive && bot.CurrentRegionID == boss.CurrentRegionID &&
+                                                  KeepsDistance(bot)).OrderBy(bot => bot.GetDistanceTo(boss)).ToArray();
+            foreach (GameBot bot in keepers)
+                Places.TryRemove(bot, out _);
+            Vector3 centre = new(boss.X, boss.Y, boss.Z);
+            Zone zone = boss.CurrentZone;
+            IPathfindingMgr nav = PathfindingProvider.Instance;
+            bool mesh = zone != null && nav.IsAvailable && nav.HasNavmesh(zone);
+            var valid = new List<Vector3>();
+            int rejected = 0;
+            if (mesh)
+                foreach (Vector2 offset in PlaceOffsets(new Vector2(armySide.X - centre.X, armySide.Y - centre.Y)))
+                {
+                    if (valid.Count >= keepers.Length)
+                        break;
+                    var wanted = new Vector3(centre.X + offset.X, centre.Y + offset.Y, centre.Z);
+                    Vector3? floor = nav.GetClosestPoint(zone, wanted, 100, 100, 600, nav.DefaultFilters);
+                    if (floor is not { } at || Vector2.Distance(new(at.X, at.Y), new(wanted.X, wanted.Y)) > 120 ||
+                        !nav.HasLineOfSight(zone, at + new Vector3(0, 0, 100), centre + new Vector3(0, 0, 100), nav.DefaultFilters))
+                    {
+                        rejected++;
+                        continue;
+                    }
+                    valid.Add(at);
+                }
+            for (int i = 0; i < keepers.Length && i < valid.Count; i++)
+                Places[keepers[i]] = new Place(valid[i], now);
+            log.Info($"BOSS_FIGHT_SPREAD fight={fight} boss=\"{boss.Name}\" casters={keepers.Length} placed={Math.Min(keepers.Length, valid.Count)} " +
+                     $"placesRejected={rejected} navmesh={mesh}");
+        }
+
+        /// <summary>The place a bot still has to walk to; null once reached, given up (20 s) or never given.</summary>
+        public static Vector3? PlaceToWalk(GameBot bot, long now)
+        {
+            if (bot == null || !Places.TryGetValue(bot, out Place place))
+                return null;
+            if (!PlaceStillToWalk(Vector2.Distance(new(bot.X, bot.Y), new(place.Point.X, place.Point.Y)), now - place.Since))
+            {
+                Places.TryRemove(bot, out _);
+                return null;
+            }
+            return place.Point;
+        }
+
+        /// <summary>Whether a bot still walks to its place: not yet within 80 units and for at most 20 seconds. Pure.</summary>
+        public static bool PlaceStillToWalk(float distance, long walkingMilliseconds) =>
+            distance > PlaceArrivalRadius && walkingMilliseconds < PlaceWalkMilliseconds;
+
+        /// <summary>Forgets the places (the fight ended or the boss took off).</summary>
+        public static void ClearPlaces(IEnumerable<GameBot> army)
+        {
+            foreach (GameBot bot in army)
+                Places.TryRemove(bot, out _);
+        }
+    }
+}
