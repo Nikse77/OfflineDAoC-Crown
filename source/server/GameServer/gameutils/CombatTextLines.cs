@@ -8,11 +8,12 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-11: hidden floating combat-text lines for the client (custom skin window). The client hides every
-    /// line starting with "@@DMG ". A D line is damage the player himself dealt, a P line damage his pet dealt (credited
-    /// to the owner), a T line damage a player took, an H line health a player really gained, a G line health a player
-    /// really gave to someone else, an O line a negated attack the player himself made (never his pets) and an I line a
-    /// negated attack on the player. Doors, keep components, moving objects and siege engines are left out, and
-    /// regeneration is not a heal. Display only: nothing here changes damage, healing, aggro or XP.
+    /// line starting with "@@DMG ". A D line is damage the player himself dealt, a P line damage a pet the player himself
+    /// owns dealt (a pet of a companion bot is not his own), a T line damage a player took, an H line health a player
+    /// really gained, a G line health a player really gave to someone else, an O line a negated attack the player himself
+    /// made (never his pets) and an I line a negated attack on the player. Doors, keep components, moving objects and
+    /// siege engines are left out, and regeneration is not a heal. Display only: nothing here changes damage, healing,
+    /// aggro or XP.
     /// </summary>
     public static class CombatTextLines
     {
@@ -139,20 +140,22 @@ namespace DOL.GS
 
         /// <summary>
         /// The player who owns this source as a pet, or null for a player, a companion bot, a pet of a companion, or an
-        /// NPC pet. Walks the owner chain: a player's pet and a pet of a player's pet both answer.
+        /// NPC pet. Walks the raw owner chain (IControlledBrain.Owner): a player's pet and a pet of a player's pet
+        /// (Bonedancer minion) both answer; a companion bot's pet, or a sub-pet of a companion bot's commander, hits the
+        /// GameBot and returns null. GetLivingOwner() is not used: it resolves a temporary companion's pets to its player.
         /// </summary>
         public static GamePlayer PlayerOwnerOfPet(GameObject source)
         {
             if (source is null or GamePlayer or GameBot || source is not GameNPC { Brain: IControlledBrain brain })
                 return null;
-            GameLiving owner = brain.GetLivingOwner();
+            GameLiving owner = brain.Owner;
             for (int depth = 0; depth < 16 && owner != null; depth++)
             {
                 if (owner is GamePlayer player)
                     return player;
                 if (owner is GameBot)
                     return null;
-                owner = owner is GameNPC { Brain: IControlledBrain next } ? next.GetLivingOwner() : null;
+                owner = owner is GameNPC { Brain: IControlledBrain next } ? next.Owner : null;
             }
             return null;
         }
