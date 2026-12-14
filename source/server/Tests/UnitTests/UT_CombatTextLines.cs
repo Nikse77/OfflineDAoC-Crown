@@ -161,32 +161,37 @@ namespace DOL.UnitTests
         [Test]
         public void OnlyThePlayersOwnPetsAreCredited()
         {
-            var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
-            var companion = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
-
-            GameNPC playerPet = Pet(player);
-            GameNPC companionPet = Pet(companion);
-
-            // Bonedancer sub-pets: the commander is itself a pet; the sub-pet's raw owner is the commander.
-            GameNPC playerCommander = Pet(player);
-            GameNPC playerMinion = Pet(playerCommander);
-            GameNPC companionCommander = Pet(companion);
-            GameNPC companionMinion = Pet(companionCommander);
-
-            Assert.Multiple(() =>
+            // GameObject's static constructor reads GameServer.Database (quest cache); the empty test server
+            // gives it the same empty database a full-suite run has.
+            using (new EpicTestServerScope())
             {
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(playerPet), Is.SameAs(player), "the player's own pet");
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(playerMinion), Is.SameAs(player),
-                    "the player's Bonedancer minion (pet of the player's commander)");
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(companionPet), Is.Null,
-                    "a companion bot's pet is not the player's own pet");
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(companionMinion), Is.Null,
-                    "a companion bot's Bonedancer minion is not the player's own pet");
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(playerCommander), Is.SameAs(player));
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(companionCommander), Is.Null);
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(companion), Is.Null, "a companion bot is not a pet");
-                Assert.That(CombatTextLines.PlayerOwnerOfPet(player), Is.Null, "a player is not a pet");
-            });
+                var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+                var companion = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+
+                GameNPC playerPet = Pet(player);
+                GameNPC companionPet = Pet(companion);
+
+                // Bonedancer sub-pets: the commander is itself a pet; the sub-pet's raw owner is the commander.
+                GameNPC playerCommander = Pet(player);
+                GameNPC playerMinion = Pet(playerCommander);
+                GameNPC companionCommander = Pet(companion);
+                GameNPC companionMinion = Pet(companionCommander);
+
+                Assert.Multiple(() =>
+                {
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(playerPet), Is.SameAs(player), "the player's own pet");
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(playerMinion), Is.SameAs(player),
+                        "the player's Bonedancer minion (pet of the player's commander)");
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(companionPet), Is.Null,
+                        "a companion bot's pet is not the player's own pet");
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(companionMinion), Is.Null,
+                        "a companion bot's Bonedancer minion is not the player's own pet");
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(playerCommander), Is.SameAs(player));
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(companionCommander), Is.Null);
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(companion), Is.Null, "a companion bot is not a pet");
+                    Assert.That(CombatTextLines.PlayerOwnerOfPet(player), Is.Null, "a player is not a pet");
+                });
+            }
         }
     }
 }
