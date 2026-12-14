@@ -18,7 +18,9 @@ namespace DOL.GS
             !ownerIsCaster && (typeof(TurretPet).IsAssignableFrom(petType) || typeof(BdPet).IsAssignableFrom(petType) ||
                                typeof(TheurgistPet).IsAssignableFrom(petType));
 
-        public static IEnumerable<GameNPC> Enumerate(GameBot caster, Spell spell)
+        public static IEnumerable<GameNPC> Enumerate(GameBot caster, Spell spell) => Enumerate(caster, spell, false);
+
+        public static IEnumerable<GameNPC> Enumerate(GameBot caster, Spell spell, bool ownGroupOnly)
         {
             Group group = caster?.Group;
             if (group == null || !group.IsInTheGroup(caster) || !IsShareable(spell))
@@ -26,9 +28,9 @@ namespace DOL.GS
 
             int range = spell.Range == 0 ? spell.Radius : spell.CalculateEffectiveRange(caster);
             HashSet<IControlledBrain> visited = null;
-            IEnumerable<GameLiving> members = spell.Target == eSpellTarget.REALM
+            IEnumerable<GameLiving> members = spell.Target == eSpellTarget.REALM && !ownGroupOnly
                 ? AutonomousRealmRaid.SupportMembers(caster) : group.GetMembersInTheGroup();
-            object supportScope = AutonomousRealmRaid.SupportScope(caster);
+            object supportScope = ownGroupOnly ? null : AutonomousRealmRaid.SupportScope(caster);
             foreach (GameLiving member in members)
             {
                 // Most members have no pet; skip them before the ownership walk (raid buffs check up to 80 members).
@@ -39,7 +41,7 @@ namespace DOL.GS
                 // Realm buffs require the same still-active event, not merely
                 // a reference left in a former group's member list.
                 if (member?.Group == null || !member.Group.IsInTheGroup(member) ||
-                    member.Group != group && (spell.Target != eSpellTarget.REALM ||
+                    member.Group != group && (ownGroupOnly || spell.Target != eSpellTarget.REALM ||
                         member is not GameBot ally ||
                         !ReferenceEquals(supportScope, AutonomousRealmRaid.SupportScope(ally))))
                     continue;

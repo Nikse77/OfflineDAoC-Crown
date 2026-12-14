@@ -2035,13 +2035,19 @@ namespace DOL.GS.Spells
 			targetIsCaster || targetIsPetOwner || targetIsInCasterGroup;
 
 		/// <summary>
+		/// Owner 2026-12-14: the Realm buffs that fan out to the group when cast without a target or on
+		/// the caster or a group member. Concentration, healing and Bomber spells keep their old target rule.
+		/// </summary>
+		public static bool IsGroupRealmBuff(Spell spell) =>
+			spell != null && spell.Target is eSpellTarget.REALM && spell.IsBuff &&
+			!spell.IsConcentration && !spell.IsHealing && spell.SpellType is not eSpellType.Bomber;
+
+		/// <summary>
 		/// Owner 2026-11-29: the Realm buffs that fan out to the group can be used without a selected
 		/// target. They default to the caster, and the existing group expansion then reaches the party.
 		/// Concentration, healing and Bomber spells keep their old target requirement.
 		/// </summary>
-		private bool RealmBuffDefaultsToCaster =>
-			Spell != null && Spell.Target is eSpellTarget.REALM && Spell.IsBuff &&
-			!Spell.IsConcentration && !Spell.IsHealing && Spell.SpellType is not eSpellType.Bomber;
+		private bool RealmBuffDefaultsToCaster => IsGroupRealmBuff(Spell);
 
 		public virtual List<GameLiving> GetGroupAndPets(Spell spell)
 		{
@@ -2140,12 +2146,8 @@ namespace DOL.GS.Spells
 			};
 
 			if (!isBonedancerSupportMinion
-				&& Spell.Target is eSpellTarget.REALM
-				&& RealmBuffReachesTheGroup(Target == Caster, Caster is NecromancerPet nPet && Target == nPet.Owner, Target != null && Caster.Group?.IsInTheGroup(Target) == true)
-				&& !Spell.IsConcentration
-				&& !Spell.IsHealing
-				&& Spell.IsBuff
-				&& Spell.SpellType is not eSpellType.Bomber)
+				&& IsGroupRealmBuff(Spell)
+				&& RealmBuffReachesTheGroup(Target == Caster, Caster is NecromancerPet nPet && Target == nPet.Owner, Target != null && Caster.Group?.IsInTheGroup(Target) == true))
 				targets = GetGroupAndPets(Spell);
 			else
 				targets = SelectTargets(Target);

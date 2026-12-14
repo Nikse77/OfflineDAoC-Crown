@@ -4,6 +4,46 @@ using System.Linq;
 
 namespace DOL.GS
 {
+    /// <summary>Owner 2026-12-14: one in-flight group-wide buff per group and buff family, so two casters of the same group do not cast it together.</summary>
+    public sealed class BotGroupBuffClaims
+    {
+        private readonly object _gate = new();
+        private readonly Dictionary<int, (object Caster, long Until)> _claims = new();
+
+        public bool IsReserved(int family, long now)
+        {
+            lock (_gate)
+            {
+                PruneLocked(now);
+                return _claims.ContainsKey(family);
+            }
+        }
+
+        public bool TryReserve(object caster, int family, long now, int castTime)
+        {
+            lock (_gate)
+            {
+                PruneLocked(now);
+                if (_claims.ContainsKey(family)) return false;
+                _claims[family] = (caster, now + Math.Clamp((long)castTime + 2000, 2000, 15000));
+                return true;
+            }
+        }
+
+        public void Release(object caster, int family)
+        {
+            lock (_gate)
+                if (_claims.TryGetValue(family, out var claim) && ReferenceEquals(claim.Caster, caster))
+                    _claims.Remove(family);
+        }
+
+        private void PruneLocked(long now)
+        {
+            foreach (int family in _claims.Where(entry => entry.Value.Until <= now).Select(entry => entry.Key).ToArray())
+                _claims.Remove(family);
+        }
+    }
+
     /// <summary>Short, group-local in-flight claims, not permanent buff assignments.</summary>
     public sealed class BotBuffReservations<T> where T : class
     {

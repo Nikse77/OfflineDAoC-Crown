@@ -53,5 +53,22 @@ namespace DOL.UnitTests
             Assert.That(BotBuffReservations<object>.Choose(pool, x => x != buffed, n => n - 1), Is.SameAs(first));
             Assert.That(BotBuffReservations<object>.Choose(pool, _ => false), Is.Null);
         }
+
+        [Test]
+        public void GroupRealmBuffClaimsReserveOneCasterPerFamilyAndExpire()
+        {
+            var claims = new BotGroupBuffClaims();
+            object first = new(), second = new();
+            Assert.That(claims.TryReserve(first, 7, 0, 3000), Is.True);
+            Assert.That(claims.TryReserve(second, 7, 100, 3000), Is.False);
+            Assert.That(claims.TryReserve(second, 8, 100, 3000), Is.True);
+            claims.Release(second, 7);
+            Assert.That(claims.IsReserved(7, 100), Is.True, "another caster cannot release the claim");
+            claims.Release(first, 7);
+            Assert.That(claims.IsReserved(7, 100), Is.False);
+            Assert.That(claims.TryReserve(first, 7, 100, 3000), Is.True);
+            Assert.That(claims.IsReserved(7, 5099), Is.True);
+            Assert.That(claims.IsReserved(7, 5100), Is.False);
+        }
     }
 }

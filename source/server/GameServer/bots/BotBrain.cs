@@ -2938,7 +2938,8 @@ namespace DOL.AI.Brain
         private GameLiving FindMissingMaintenanceTarget(Spell spell)
         {
             // Its own dexterity first (BotBuffRules): a realm or group dexterity buff goes on the caster before anyone else.
-            if (BotBuffRules.IsOwnDexterityBuff(spell) && !LivingHasEffect(Body, spell))
+            // A timed group-wide realm buff is cast once for the whole group, so the group claim decides who casts it.
+            if (BotBuffRules.IsOwnDexterityBuff(spell) && !LivingHasEffect(Body, spell) && !SpellHandler.IsGroupRealmBuff(spell))
                 return Body;
 
             if (spell.Target is eSpellTarget.PET or eSpellTarget.CONTROLLED)
@@ -2980,7 +2981,9 @@ namespace DOL.AI.Brain
             if (spell.Target == eSpellTarget.REALM)
             {
                 if (!spell.IsPulsing)
-                    return FindRandomMissingRealmBuffTarget(spell, 350);
+                    return SpellHandler.IsGroupRealmBuff(spell)
+                        ? FindMissingGroupRealmBuffTarget(spell, 350)
+                        : FindRandomMissingRealmBuffTarget(spell, 350);
                 if (!LivingHasEffect(Body, spell))
                     return Body;
                 return Body.Group?.GetMembersInTheGroup()
@@ -2993,6 +2996,7 @@ namespace DOL.AI.Brain
         }
 
         private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<object, BotBuffReservations<GameLiving>> BuffClaims = new();
+        private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<Group, BotGroupBuffClaims> GroupBuffClaims = new();
 
         private GameLiving FindRandomMissingRealmBuffTarget(Spell spell, int minimumRange = 0)
         {
@@ -3013,28 +3017,82 @@ namespace DOL.AI.Brain
             return BotBuffReservations<GameLiving>.Choose(BotGroupPetBuffTargets.Enumerate(BotBody, spell), Eligible);
         }
 
+        /// <summary>
+        /// Owner 2026-12-14: a timed realm buff that reaches the whole group is cast without a target on the
+        /// bot's own group only (members and their pets in range), like a player; one group claim keeps two
+        /// casters of the same group from casting it together.
+        /// </summary>
+        private GameLiving FindMissingGroupRealmBuffTarget(Spell spell, int minimumRange = 0)
+        {
+            Group group = Body.Group;
+            int family = (int)EffectHelper.GetEffectFromSpell(spell);
+            long now = GameLoop.GameLoopTime;
+            int range = Math.Max(minimumRange, spell.CalculateEffectiveRange(Body));
+            bool Eligible(GameLiving target) => target != null && target.IsAlive &&
+                Body.IsWithinRadius(target, range) && !LivingHasEffect(target, spell);
+            if (group == null)
+                return Eligible(Body) ? Body : null;
+            if (GroupBuffClaims.GetValue(group, _ => new()).IsReserved(family, now))
+                return null;
+            GameLiving humanoid = BotBuffReservations<GameLiving>.Choose(group.GetMembersInTheGroup(), Eligible);
+            if (humanoid != null)
+                return humanoid;
+            return BotBuffReservations<GameLiving>.Choose(
+                BotGroupPetBuffTargets.Enumerate(BotBody, spell, ownGroupOnly: true), Eligible);
+        }
+
         private bool CastCoordinatedBuff(Spell spell, bool? queued = null)
         {
             Group group = Body.Group;
             GameLiving target = Body.TargetObject as GameLiving;
-            bool shared = group != null && target != null && spell.Target == eSpellTarget.REALM &&
-                !spell.IsPulsing && IsMaintainableClassBuff(spell);
-            object sharedScope = shared ? AutonomousRealmRaid.SupportScope(BotBody) : null;
-            shared = shared && sharedScope != null; // the group may have been disbanded since the check above
-            BotBuffReservations<GameLiving> claims = shared ? BuffClaims.GetValue(sharedScope, _ => new()) : null;
-            int family = shared ? (int)EffectHelper.GetEffectFromSpell(spell) : 0;
-            if (shared && (LivingHasEffect(target, spell) ||
-                !claims.TryReserve(Body, target, family, GameLoop.GameLoopTime, spell.CastTime)))
-                return false;
+            bool groupRealmBuff = !spell.IsPulsing && SpellHandler.IsGroupRealmBuff(spell);
+            bool shared = false;
+            BotGroupBuffClaims groupClaims = null;
+            BotBuffReservations<GameLiving> claims = null;
+            int family = 0;
+            if (groupRealmBuff)
+            {
+                if (group != null)
+                {
+                    groupClaims = GroupBuffClaims.GetValue(group, _ => new());
+                    family = (int)EffectHelper.GetEffectFromSpell(spell);
+                    if ((target != null && LivingHasEffect(target, spell)) ||
+                        !groupClaims.TryReserve(Body, family, GameLoop.GameLoopTime, spell.CastTime))
+                        return false;
+                }
+            }
+            else
+            {
+                shared = group != null && target != null && spell.Target == eSpellTarget.REALM &&
+                    !spell.IsPulsing && IsMaintainableClassBuff(spell);
+                object sharedScope = shared ? AutonomousRealmRaid.SupportScope(BotBody) : null;
+                shared = shared && sharedScope != null; // the group may have been disbanded since the check above
+                claims = shared ? BuffClaims.GetValue(sharedScope, _ => new()) : null;
+                family = shared ? (int)EffectHelper.GetEffectFromSpell(spell) : 0;
+                if (shared && (LivingHasEffect(target, spell) ||
+                    !claims.TryReserve(Body, target, family, GameLoop.GameLoopTime, spell.CastTime)))
+                    return false;
+            }
             bool cast = false;
+            GameObject heldTarget = Body.TargetObject;
             try
             {
+                if (groupRealmBuff)
+                    Body.TargetObject = null;
                 cast = queued.HasValue ? Body.CastSpell(spell, m_mobSpellLine, queued.Value) : Body.CastSpell(spell, m_mobSpellLine);
                 return cast;
             }
             finally
             {
-                if (shared && !cast) claims.Release(Body, target, family);
+                if (groupRealmBuff)
+                    Body.TargetObject = heldTarget;
+                if (!cast)
+                {
+                    if (groupClaims != null)
+                        groupClaims.Release(Body, family);
+                    else if (claims != null)
+                        claims.Release(Body, target, family);
+                }
             }
         }
 
@@ -5037,6 +5095,17 @@ namespace DOL.AI.Brain
                     break;
             }
 
+            if (castSpell && !spell.IsPulsing && SpellHandler.IsGroupRealmBuff(spell))
+            {
+                GameLiving missing = FindMissingGroupRealmBuffTarget(spell);
+                if (missing == null)
+                    return false;
+                GameObject oldTarget = Body.TargetObject;
+                Body.TargetObject = missing;
+                bool cast = CastCoordinatedBuff(spell);
+                Body.TargetObject = oldTarget;
+                return cast;
+            }
             return castSpell && Body.CastSpell(spell, m_mobSpellLine);
         }
 
@@ -5242,7 +5311,9 @@ namespace DOL.AI.Brain
 
                     if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing)
                     {
-                        Body.TargetObject = FindRandomMissingRealmBuffTarget(spell);
+                        Body.TargetObject = SpellHandler.IsGroupRealmBuff(spell)
+                            ? FindMissingGroupRealmBuffTarget(spell)
+                            : FindRandomMissingRealmBuffTarget(spell);
                         break;
                     }
 
@@ -5439,8 +5510,11 @@ namespace DOL.AI.Brain
             if (spell.SpellType == eSpellType.SpeedEnhancement && spell.IsPulsing && !HoldsGroupSpeed(IsMaintenanceTraveling()))
                 return null;
             // Owner 2026-11-21: the realm attack speed buffs (Theurgist, Shaman, Healer, Druid, Warden, Bard) were never cast: no target was found for them.
-            if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing && (IsMaintainableClassBuff(spell) || BotBuffRules.IsRealmCombatSpeedBuff(spell)))
-                return FindRandomMissingRealmBuffTarget(spell);
+            if (spell.Target == eSpellTarget.REALM && !spell.IsPulsing &&
+                (SpellHandler.IsGroupRealmBuff(spell) || IsMaintainableClassBuff(spell) || BotBuffRules.IsRealmCombatSpeedBuff(spell)))
+                return SpellHandler.IsGroupRealmBuff(spell)
+                    ? FindMissingGroupRealmBuffTarget(spell)
+                    : FindRandomMissingRealmBuffTarget(spell);
             GameLiving target = null;
 
             switch (spell.SpellType)

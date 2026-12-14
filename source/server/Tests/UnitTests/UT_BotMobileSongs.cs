@@ -40,6 +40,7 @@ namespace DOL.UnitTests
             public bool Moving, Attacking, CaptureCasts;
             public int Walks, Stops;
             public Spell LastRequested;
+            public GameObject LastRequestedTarget;
             public int Cooldown;
             public DbInventoryItem Instrument;
             public override DbInventoryItem ActiveWeapon => Instrument;
@@ -73,7 +74,7 @@ namespace DOL.UnitTests
             public void InvokeGameBotStartAttack(GameObject target) => base.StartAttack(target);
             public override bool CastSpell(Spell spell, SpellLine line, ISpellCastingAbilityHandler ability = null, bool checkLos = true)
             {
-                if (CaptureCasts) { LastRequested = spell; return true; }
+                if (CaptureCasts) { LastRequested = spell; LastRequestedTarget = TargetObject; return true; }
                 return base.CastSpell(spell, line, ability, checkLos);
             }
             public int PowerTick() => PowerRegenerationTimerCallback(null);
@@ -319,6 +320,142 @@ namespace DOL.UnitTests
             new(new DbSpell { SpellID = id, Type = "StrengthBuff", Target = "Realm", Range = 1500, Value = 10, Duration = 600,
                 Concentration = concentration }, 1);
 
+        [Test]
+        public void ATimedGroupRealmBuffIsCastWithoutATargetAndOncePerGroup()
+        {
+            Player player = Actor<Player>(); player.Moving = false;
+            Bot first = NewBot(typeof(ClassCleric));
+            Bot second = NewBot(typeof(ClassCleric));
+            foreach (Bot bot in new[] { first, second })
+            {
+                Field(typeof(GameBot), bot, "<IsTemporaryGroupHelper>k__BackingField", true);
+                Field(typeof(GameBot), bot, "<Owner>k__BackingField", player);
+                Field(typeof(GameBot), bot, "<PlayerGroupLeader>k__BackingField", player);
+            }
+            var group = new Group(player);
+            Field(typeof(Group), group, "_groupMembers", new List<GameLiving> { player, first, second });
+            player.Group = first.Group = second.Group = group;
+            first.CaptureCasts = second.CaptureCasts = true;
+            Spell buff = RealmBuff(99990, concentration: 0);
+            first.MiscSpells = new List<Spell> { buff };
+            second.MiscSpells = new List<Spell> { buff };
+            first.TargetObject = player;
+
+            MethodInfo maintain = typeof(BotBrain).GetMethod("TryMaintainTravelAndClassBuffs", Hidden);
+            Assert.That(maintain.Invoke(first.Brain, null), Is.EqualTo(true));
+            Assert.That(first.LastRequested, Is.SameAs(buff));
+            Assert.That(first.LastRequestedTarget, Is.Null,
+                "a timed group realm buff is cast without a target so it reaches the whole group like a player");
+            Assert.That(first.TargetObject, Is.SameAs(player),
+                "the target cleared for the cast is restored afterwards");
+            Assert.That(maintain.Invoke(second.Brain, null), Is.EqualTo(false),
+                "the group claim keeps a second caster of the same group from casting the buff too");
+            Assert.That(second.LastRequested, Is.Null);
+
+            Player otherPlayer = Actor<Player>(); otherPlayer.Moving = false;
+            Bot third = NewBot(typeof(ClassCleric));
+            Field(typeof(GameBot), third, "<IsTemporaryGroupHelper>k__BackingField", true);
+            Field(typeof(GameBot), third, "<Owner>k__BackingField", otherPlayer);
+            Field(typeof(GameBot), third, "<PlayerGroupLeader>k__BackingField", otherPlayer);
+            var otherGroup = new Group(otherPlayer);
+            Field(typeof(Group), otherGroup, "_groupMembers", new List<GameLiving> { otherPlayer, third });
+            otherPlayer.Group = third.Group = otherGroup;
+            third.CaptureCasts = true;
+            third.MiscSpells = new List<Spell> { buff };
+            Assert.That(maintain.Invoke(third.Brain, null), Is.EqualTo(true),
+                "the group claim is scoped to the bot's own group");
+            Assert.That(third.LastRequested, Is.SameAs(buff));
+            Assert.That(third.LastRequestedTarget, Is.Null);
+        }
+
+        [Test]
+        public void ATimedGroupRealmBuffMissingCheckCoversOwnGroupAndItsPetsOnly()
+        {
+            Bot caster = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>(); player.Moving = false;
+            CompanionGroup(caster, player);
+            BuffPet ownPet = AttachPet(player);
+            Bot outsider = NewBot(typeof(ClassCleric));
+            Player outsiderOwner = Actor<Player>(); outsiderOwner.Moving = false;
+            var otherGroup = new Group(outsiderOwner);
+            Field(typeof(Group), otherGroup, "_groupMembers", new List<GameLiving> { outsiderOwner, outsider });
+            outsiderOwner.Group = outsider.Group = otherGroup;
+            BuffPet foreignPet = AttachPet(outsider);
+            Spell buff = RealmBuff(99960, 0);
+
+            MarkActive(caster, buff);
+            Assert.That(MaintenanceTarget(caster, buff, false), Is.SameAs(player));
+            MarkActive(player, buff);
+            Assert.That(MaintenanceTarget(caster, buff, false), Is.SameAs(ownPet),
+                "a pet of the bot's own group triggers the group-wide cast");
+            MarkActive(ownPet, buff);
+            Assert.That(MaintenanceTarget(caster, buff, false), Is.Null,
+                "members and pets of other groups are not part of the missing-buff check");
+            Assert.That(BotGroupPetBuffTargets.Enumerate(caster, buff, ownGroupOnly: true), Is.EqualTo(new[] { ownPet }),
+                "own-group pet enumeration does not walk other groups");
+            Assert.That(BotGroupPetBuffTargets.Enumerate(outsider, buff, ownGroupOnly: true), Is.EqualTo(new[] { foreignPet }));
+
+            caster.MiscSpells = new List<Spell> { buff };
+            caster.CaptureCasts = true;
+            Assert.That(typeof(BotBrain).GetMethod("TryMaintainTravelAndClassBuffs", Hidden).Invoke(caster.Brain, null), Is.EqualTo(false));
+            Assert.That(caster.LastRequested, Is.Null,
+                "a covered group is not cast again even when another group lacks the buff");
+        }
+
+        [Test]
+        public void TheDefensiveSelectorsCastATimedGroupRealmBuffWithoutATarget()
+        {
+            Bot caster = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>(); player.Moving = false;
+            CompanionGroup(caster, player);
+            caster.CaptureCasts = true;
+            Spell buff = RealmBuff(99961, 0);
+            MethodInfo listCheck = typeof(BotBrain).GetMethod("CheckDefensiveSpells", Hidden, null,
+                new[] { typeof(List<Spell>) }, null);
+            Assert.That(listCheck.Invoke(caster.Brain, new object[] { new List<Spell> { buff } }), Is.EqualTo(true));
+            Assert.That(caster.LastRequested, Is.SameAs(buff));
+            Assert.That(caster.LastRequestedTarget, Is.Null);
+
+            Bot singleCaster = NewBot(typeof(ClassCleric));
+            Player singlePlayer = Actor<Player>(); singlePlayer.Moving = false;
+            CompanionGroup(singleCaster, singlePlayer);
+            singleCaster.CaptureCasts = true;
+            Spell single = RealmBuff(99963, 0);
+            MethodInfo singleCheck = typeof(BotBrain).GetMethod("CheckDefensiveSpells", Hidden, null,
+                new[] { typeof(Spell) }, null);
+            Assert.That(singleCheck.Invoke(singleCaster.Brain, new object[] { single }), Is.EqualTo(true));
+            Assert.That(singleCaster.LastRequested, Is.SameAs(single));
+            Assert.That(singleCaster.LastRequestedTarget, Is.Null);
+
+            Bot instantCaster = NewBot(typeof(ClassCleric));
+            Player instantPlayer = Actor<Player>(); instantPlayer.Moving = false;
+            CompanionGroup(instantCaster, instantPlayer);
+            instantCaster.CaptureCasts = true;
+            Spell instant = new(new DbSpell { SpellID = 99962, Type = "CombatSpeedBuff", Target = "Realm",
+                Range = 1500, Value = 10, Duration = 600 }, 1);
+            Assert.That(((Brain)instantCaster.Brain).InstantAllows(instant), Is.True);
+            Assert.That(instantCaster.LastRequested, Is.SameAs(instant));
+            Assert.That(instantCaster.LastRequestedTarget, Is.Null,
+                "the instant defensive path clears the target for a group realm buff as well");
+        }
+
+        [Test]
+        public void AConcentrationRealmBuffStillTargetsOneMember()
+        {
+            Bot caster = NewBot(typeof(ClassCleric));
+            Player player = Actor<Player>(); player.Moving = false;
+            CompanionGroup(caster, player);
+            caster.CaptureCasts = true;
+            Spell buff = RealmBuff(99989, concentration: 2);
+            caster.TargetObject = player;
+
+            MethodInfo cast = typeof(BotBrain).GetMethod("CastCoordinatedBuff", Hidden);
+            Assert.That((bool)cast.Invoke(caster.Brain, new object[] { buff, (bool?)null }), Is.True);
+            Assert.That(caster.LastRequested, Is.SameAs(buff));
+            Assert.That(caster.LastRequestedTarget, Is.SameAs(player),
+                "a concentration realm buff keeps its selected member as target");
+        }
+
         private BuffPet AttachPet(GameLiving owner)
         {
             BuffPet pet = Actor<BuffPet>();
@@ -418,6 +555,14 @@ namespace DOL.UnitTests
                 InstrumentRequirement = instrument, IsFocus = focus, Range = 1500, Power = power }, 1);
         private static void Active(GameLiving bot, Spell spell) =>
             Field(typeof(CastingComponent), bot.castingComponent, "<SpellHandler>k__BackingField", new SpellHandler(bot, spell, Line));
+
+        private static void MarkActive(GameLiving target, Spell spell)
+        {
+            var effect = new ECSGameSpellEffect(new(target, 60_000, 1, new SpellHandler(target, spell, Line)));
+            var effects = (Dictionary<eEffect, List<ECSGameEffect>>)typeof(EffectListComponent)
+                .GetField("_effects", Hidden).GetValue(target.effectListComponent);
+            effects[EffectHelper.GetEffectFromSpell(spell)] = new() { effect };
+        }
 
         [TestCase(40, 1)] [TestCase(40, 39)]
         [TestCase(80, 1)] [TestCase(80, 79)]
