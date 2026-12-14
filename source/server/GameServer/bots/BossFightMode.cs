@@ -84,7 +84,11 @@ namespace DOL.GS
         /// <summary>A bot that has not reached its place in this time fights from where it stands.</summary>
         public const long PlaceWalkMilliseconds = 20_000;
         /// <summary>A bot this near its place has reached it.</summary>
-        public const int PlaceArrivalRadius = 80;
+        public const int PlaceArrivalRadius = 20;
+        /// <summary>Owner 2026-12-14: places for the bots the two rows cannot hold: around an occupied place, 40 units away,
+        /// six directions. No minimum distance between these extra places: some overlap is accepted.</summary>
+        public const int ExtraPlaceSpacing = 40;
+        public const int ExtraPlaceDirections = 6;
 
         /// <summary>
         /// The places on the two rows (inner row first), as offsets from the boss, on an arc of <see cref="ArcDegrees"/> centred
@@ -112,6 +116,18 @@ namespace DOL.GS
                 }
             }
             return places;
+        }
+
+        /// <summary>The six directions around an occupied place for the bots the two rows cannot hold, at ExtraPlaceSpacing. Pure.</summary>
+        public static IReadOnlyList<Vector2> ExtraPlaceOffsets()
+        {
+            var offsets = new Vector2[ExtraPlaceDirections];
+            for (int i = 0; i < ExtraPlaceDirections; i++)
+            {
+                double angle = i * 2 * Math.PI / ExtraPlaceDirections;
+                offsets[i] = new Vector2((float)(Math.Cos(angle) * ExtraPlaceSpacing), (float)(Math.Sin(angle) * ExtraPlaceSpacing));
+            }
+            return offsets;
         }
 
         /// <summary>Whether a bot keeps its distance in a fight: casters and support (healers, bards...).</summary>
@@ -147,30 +163,69 @@ namespace DOL.GS
             bool mesh = zone != null && nav.IsAvailable && nav.HasNavmesh(zone);
             var valid = new List<Vector3>();
             int noFloor = 0, noSight = 0;
+            bool TryPlace(Vector3 wanted, out Vector3 at)
+            {
+                at = default;
+                Vector3? floor = nav.GetClosestPoint(zone, wanted, 100, 100, 600, nav.DefaultFilters);
+                if (floor is not { } point || Vector2.Distance(new(point.X, point.Y), new(wanted.X, wanted.Y)) > 120)
+                {
+                    noFloor++;
+                    return false;
+                }
+                var eye = new Vector3(0, 0, PlaceSightHeight);
+                if (!nav.HasLineOfSight(zone, point + eye, centre + eye, nav.DefaultFilters))
+                {
+                    noSight++;
+                    return false;
+                }
+                at = point;
+                return true;
+            }
             if (mesh)
                 foreach (Vector2 offset in PlaceOffsets(new Vector2(armySide.X - centre.X, armySide.Y - centre.Y)))
                 {
                     if (valid.Count >= keepers.Length)
                         break;
-                    var wanted = new Vector3(centre.X + offset.X, centre.Y + offset.Y, centre.Z);
-                    Vector3? floor = nav.GetClosestPoint(zone, wanted, 100, 100, 600, nav.DefaultFilters);
-                    if (floor is not { } at || Vector2.Distance(new(at.X, at.Y), new(wanted.X, wanted.Y)) > 120)
-                    {
-                        noFloor++;
-                        continue;
-                    }
-                    var eye = new Vector3(0, 0, PlaceSightHeight);
-                    if (!nav.HasLineOfSight(zone, at + eye, centre + eye, nav.DefaultFilters))
-                    {
-                        noSight++;
-                        continue;
-                    }
-                    valid.Add(at);
+                    if (TryPlace(new Vector3(centre.X + offset.X, centre.Y + offset.Y, centre.Z), out Vector3 at))
+                        valid.Add(at);
                 }
+            int basePlaced = valid.Count;
+            int needed = keepers.Length - basePlaced;
+            if (mesh && needed > 0 && basePlaced > 0)
+            {
+                Vector3[] bases = valid.ToArray();
+                int[] byAngle = Enumerable.Range(0, bases.Length)
+                    .OrderBy(i => Math.Atan2(bases[i].Y - centre.Y, bases[i].X - centre.X))
+                    .ToArray();
+                Vector2[] satellites = ExtraPlaceOffsets().ToArray();
+                int[] nextSatellite = new int[bases.Length];
+                for (int e = 0; e < needed && valid.Count < keepers.Length; e++)
+                {
+                    int start = (int)((long)e * bases.Length / needed);
+                    bool placed = false;
+                    for (int step = 0; step < bases.Length && !placed; step++)
+                    {
+                        int b = byAngle[(start + step) % bases.Length];
+                        Vector3 basePlace = bases[b];
+                        for (int d = 0; d < satellites.Length; d++)
+                        {
+                            int di = (nextSatellite[b] + d) % satellites.Length;
+                            if (TryPlace(new Vector3(basePlace.X + satellites[di].X, basePlace.Y + satellites[di].Y, centre.Z), out Vector3 at))
+                            {
+                                valid.Add(at);
+                                nextSatellite[b] = (di + 1) % satellites.Length;
+                                placed = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+            int extraPlaced = valid.Count - basePlaced;
             for (int i = 0; i < keepers.Length && i < valid.Count; i++)
                 Places[keepers[i]] = new Place(valid[i], now);
             log.Info($"BOSS_FIGHT_SPREAD fight={fight} boss=\"{boss.Name}\" casters={keepers.Length} placed={Math.Min(keepers.Length, valid.Count)} " +
-                     $"rejectedNoFloor={noFloor} rejectedNoSight={noSight} navmesh={mesh}");
+                     $"satellites={extraPlaced} rejectedNoFloor={noFloor} rejectedNoSight={noSight} navmesh={mesh}");
         }
 
         /// <summary>The place a bot still has to walk to; null once reached, given up (20 s) or never given.</summary>
@@ -186,7 +241,7 @@ namespace DOL.GS
             return place.Point;
         }
 
-        /// <summary>Whether a bot still walks to its place: not yet within 80 units and for at most 20 seconds. Pure.</summary>
+        /// <summary>Whether a bot still walks to its place: not yet within 20 units and for at most 20 seconds. Pure.</summary>
         public static bool PlaceStillToWalk(float distance, long walkingMilliseconds) =>
             distance > PlaceArrivalRadius && walkingMilliseconds < PlaceWalkMilliseconds;
 

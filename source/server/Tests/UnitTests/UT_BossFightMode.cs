@@ -71,9 +71,27 @@ namespace DOL.UnitTests
         public void NoDirectionGivesNoPlaces() => Assert.That(BossFightMode.PlaceOffsets(Vector2.Zero), Is.Empty);
 
         [TestCase(500, 0, true)]
-        [TestCase(80, 1_000, false)]
+        [TestCase(20, 1_000, false)]
+        [TestCase(21, 1_000, true)]
         [TestCase(500, 20_000, false)]
         public void ABotWalksToItsPlaceAtMostTwentySeconds(float distance, long walking, bool expected) =>
             Assert.That(BossFightMode.PlaceStillToWalk(distance, walking), Is.EqualTo(expected));
+
+        /// <summary>Owner 2026-12-14: bots the two rows cannot hold get places 40 units around the occupied ones, six directions;
+        /// no minimum distance between extra places (some overlap is accepted).</summary>
+        [Test]
+        public void ExtraPlacesSitFortyUnitsAroundAnOccupiedPlace()
+        {
+            var offsets = BossFightMode.ExtraPlaceOffsets();
+            Assert.Multiple(() =>
+            {
+                Assert.That(offsets, Has.Count.EqualTo(BossFightMode.ExtraPlaceDirections));
+                Assert.That(BossFightMode.ExtraPlaceSpacing, Is.EqualTo(40));
+                Assert.That(BossFightMode.PlaceArrivalRadius, Is.EqualTo(20));
+                foreach (Vector2 offset in offsets)
+                    Assert.That(offset.Length(), Is.EqualTo(BossFightMode.ExtraPlaceSpacing).Within(0.01));
+                Assert.That(offsets.Distinct().Count(), Is.EqualTo(offsets.Count), "six distinct directions");
+            });
+        }
     }
 }
