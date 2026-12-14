@@ -411,8 +411,6 @@ internal sealed class WebActions
                     o.RelicRaidThirdRealm is int thirdRealm && o.RelicRaidMusterMissingGroups is int missing &&
                     o.DragonRaidAttackers is int dragon)
                     _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm, missing, dragon);
-                if (o.RaidMarchLeaderSpeedSongReduction is int speedSongReduction)
-                    _settings.PersistRaidMarchLeaderSpeedSongReduction(speedSongReduction);
                 if (o.DragonAttackDamageCap is int dragonDamageCap)
                     _settings.PersistDragonAttackDamageCap(dragonDamageCap);
             });

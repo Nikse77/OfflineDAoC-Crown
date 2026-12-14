@@ -534,7 +534,6 @@ async function renderOptions() {
     ['Realm raid third realm', o.relicRaidThirdRealm], ['Missing groups at the muster', o.relicRaidMusterMissingGroups],
     ['Dragon raid attackers', o.dragonRaidAttackers],
     ['Dragon damage cap per hit', `${o.dragonAttackDamageCap ?? 900}${(o.dragonAttackDamageCap ?? 900) === 0 ? ' (no cap)' : ''}`],
-    ['March leader speed song reduction', `${o.raidMarchLeaderSpeedSongReduction ?? 15}%`],
   ];
   return el('div', null, el('dl', { class: 'kv' }, rows.flatMap(([k, v]) => [el('dt', null, k), el('dd', null, String(v))])),
     el('p', { class: 'note' }, 'Read only. Options are changed in the desktop dashboard, with the server stopped.'));

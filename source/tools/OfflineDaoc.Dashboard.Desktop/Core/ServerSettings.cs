@@ -323,9 +323,6 @@ internal sealed class ServerSettings
     /// <summary>The opening-muster tolerance in the Options tab: how many assigned groups may be missing.</summary>
     public const int RaidMusterMissingGroupsMinimum = 0, RaidMusterMissingGroupsMaximum = 10;
 
-    /// <summary>The march leader speed song reduction in the Options tab: a percentage, 0 to 100.</summary>
-    public const int RaidMarchLeaderSpeedSongReductionMinimum = 0, RaidMarchLeaderSpeedSongReductionMaximum = 100;
-
     /// <summary>The dragon damage cap in the Options tab: per hit, 0 disables the cap.</summary>
     public const int DragonAttackDamageCapMinimum = 0, DragonAttackDamageCapMaximum = 10_000;
 
@@ -367,29 +364,6 @@ internal sealed class ServerSettings
             command.ExecuteNonQuery();
         }
         transaction.Commit();
-    }
-
-    /// <summary>Owner 2026-12-12: the share of a march leader's speed song removed while it leads (0 to 100).</summary>
-    public void PersistRaidMarchLeaderSpeedSongReduction(int percent)
-    {
-        if (percent is < RaidMarchLeaderSpeedSongReductionMinimum or > RaidMarchLeaderSpeedSongReductionMaximum)
-            throw new InvalidOperationException("The march leader speed song reduction must be 0 to 100.");
-
-        using var connection = Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = """
-            INSERT INTO ServerProperty (Category, `Key`, Description, DefaultValue, Value, LastTimeRowUpdated, ServerProperty_ID)
-            VALUES ('autonomous_rvr', 'raid_march_leader_speed_song_reduction', @description, '15', @value, @updated, @id)
-            ON CONFLICT(`Key`) DO UPDATE SET
-                Value=excluded.Value,
-                LastTimeRowUpdated=excluded.LastTimeRowUpdated
-            """;
-        command.Parameters.AddWithValue("@description",
-            "Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald (0 to 100; the leader never falls below base speed).");
-        command.Parameters.AddWithValue("@value", percent.ToString(CultureInfo.InvariantCulture));
-        command.Parameters.AddWithValue("@updated", DateTime.UtcNow.ToString("O"));
-        command.Parameters.AddWithValue("@id", Guid.NewGuid().ToString());
-        command.ExecuteNonQuery();
     }
 
     /// <summary>Owner 2026-12-13: the maximum damage a dragon deals per hit, after mitigation (0 disables the cap).</summary>

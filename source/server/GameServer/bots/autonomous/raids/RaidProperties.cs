@@ -46,11 +46,6 @@ namespace DOL.GS
         [ServerProperty("autonomous_rvr", "raid_march_minutes", "Longest outbound march of a raid, in minutes. Marches with the relic carrier have no deadline.", 60)]
         public static int RAID_MARCH_MINUTES;
 
-        // Owner 2026-12-12: the speed song a march leader receives from a Minstrel, Bard or Skald is reduced while it leads.
-        [ServerProperty("autonomous_rvr", "raid_march_leader_speed_song_reduction",
-            "Raid march: percentage removed from the speed song a march leader receives from a Minstrel, Bard or Skald (0 to 100; the leader never falls below base speed).", 15)]
-        public static int RAID_MARCH_LEADER_SPEED_SONG_REDUCTION;
-
         // Owner 2026-12-13: the dragon raid stops at the marker before the lair and renews buffs before entering.
         [ServerProperty("autonomous_rvr", "raid_front_buff_seconds",
             "Raid front: seconds the army holds at the marker before the lair before it enters and engages the boss. 0 disables the pause.", 120)]

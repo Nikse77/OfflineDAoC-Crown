@@ -296,7 +296,6 @@ wrapTab('options', async content => {
   const raidMissing = number(o.relicRaidMusterMissingGroups ?? 2, 0, 10);
   const dragonAttackers = number(o.dragonRaidAttackers ?? 80, 8, 240);
   const dragonDamageCap = number(o.dragonAttackDamageCap ?? 900, 0, 10000);
-  const raidSongReduction = number(o.raidMarchLeaderSpeedSongReduction ?? 15, 0, 100);
   const save = el('button', { type: 'button', class: 'primary', onclick: async () => {
     await runNow('Save options', 'PUT', '/options', {
       playerXpRate: Number(pxp.value), botXpRate: Number(bxp.value), makeMeGm: gm.checked, rvrAnnouncements: rvr.checked,
@@ -309,12 +308,10 @@ wrapTab('options', async content => {
       relicRaidThirdRealm: Number(raidThird.value), relicRaidMusterMissingGroups: Number(raidMissing.value),
       dragonRaidAttackers: Number(dragonAttackers.value),
       dragonAttackDamageCap: Number(dragonDamageCap.value),
-      raidMarchLeaderSpeedSongReduction: Number(raidSongReduction.value),
     });
   } }, 'SAVE OPTIONS');
   lockFields(locked, pxp, bxp, gm, rvr, pve, face, fairplay, winter, allied, enemy, lmin, lmax, ramp, mana, endu,
-    botRp, visibility, raidAttackers, raidDefenders, raidThird, raidMissing, dragonAttackers, dragonDamageCap,
-    raidSongReduction);
+    botRp, visibility, raidAttackers, raidDefenders, raidThird, raidMissing, dragonAttackers, dragonDamageCap);
   save.disabled = locked;
 
   // BOT MANAGEMENT (the desktop's block at the top of its OPTIONS tab): add a chosen class and level, delete matching, delete all.
@@ -390,8 +387,7 @@ wrapTab('options', async content => {
       field('Relic raid attackers (8-240)', raidAttackers), field('Relic raid defenders (0-240)', raidDefenders),
       field('Relic raid third realm (0-240)', raidThird), field('Missing groups at the muster (0-10)', raidMissing),
       field('Dragon raid attackers (8-240)', dragonAttackers),
-      field('Dragon damage cap per hit (0-10000; 0 = no cap)', dragonDamageCap),
-      field('March leader speed song reduction (%) (0-100)', raidSongReduction)),
+      field('Dragon damage cap per hit (0-10000; 0 = no cap)', dragonDamageCap)),
     el('div', { class: 'toolbar' }, save),
     el('p', { class: 'note' }, locked ? 'Locked: stop the server to change these settings.' : 'Saved only with the server fully stopped; used at the next server startup.'));
 });

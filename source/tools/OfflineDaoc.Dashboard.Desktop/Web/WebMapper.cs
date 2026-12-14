@@ -93,7 +93,7 @@ internal static class WebMapper
         snapshot.EnduranceRegenModifier, snapshot.FairplayMode, snapshot.SendAlliedBots, snapshot.SendEnemyBots,
         snapshot.ClientVisibilityDistance, snapshot.DisableWinterEvent, snapshot.BotRr3RpRate, snapshot.RelicRaidAttackers,
         snapshot.RelicRaidDefenders, snapshot.RelicRaidThirdRealm, snapshot.RelicRaidMusterMissingGroups,
-        snapshot.DragonRaidAttackers, snapshot.RaidMarchLeaderSpeedSongReduction, snapshot.DragonAttackDamageCap);
+        snapshot.DragonRaidAttackers, snapshot.DragonAttackDamageCap);
 
     private static GoalWeightsDto Weights(BotGoalWeights weights) =>
         new(weights.SoloPve, weights.GroupPve, weights.RvR, weights.Battlegrounds);

@@ -95,7 +95,7 @@ namespace DOL.UnitTests
             Assert.That(WebAdmin.ValidateDeleteMatching(level, classId) == null, Is.EqualTo(ok));
 
         private static OptionsDto Valid() => new(2, 3, false, true, true, 1, 0, 20, true, true, 2, 2, false, true, false, 12000, false, 0.25,
-            80, 32, 0, 2, 80, 15);
+            80, 32, 0, 2, 80);
 
         [Test] public void TheDashboardsOwnOptionsAreAccepted() => Assert.That(WebAdmin.ValidateOptions(Valid()), Is.Null);
 
@@ -155,13 +155,6 @@ namespace DOL.UnitTests
                 }), Is.Null, "an older page that sends none leaves them unchanged");
             });
         }
-
-        [TestCase(0, true)] [TestCase(15, true)] [TestCase(100, true)] [TestCase(-1, false)] [TestCase(101, false)]
-        public void TheMarchLeaderSpeedSongReductionIsAPercentage(int percent, bool ok) =>
-            Assert.That(WebAdmin.ValidateOptions(Valid() with { RaidMarchLeaderSpeedSongReduction = percent }) == null, Is.EqualTo(ok));
-
-        [Test] public void AnOmittedMarchLeaderSpeedSongReductionIsLeftUnchanged() =>
-            Assert.That(WebAdmin.ValidateOptions(Valid() with { RaidMarchLeaderSpeedSongReduction = null }), Is.Null);
 
         [TestCase(0, true)] [TestCase(900, true)] [TestCase(10_000, true)] [TestCase(-1, false)] [TestCase(10_001, false)]
         public void TheDragonDamageCapIsPerHit(int cap, bool ok) =>

@@ -20,7 +20,6 @@ public partial class MainWindow
     private int _appliedLoginMinimum = 1, _appliedLoginMaximum, _appliedStartupRamp = 15, _appliedClientVisibilityDistance = 6000;
     private int _appliedRelicRaidAttackers = 80, _appliedRelicRaidDefenders = 32, _appliedRelicRaidThirdRealm;
     private int _appliedRelicRaidMusterMissingGroups = 2, _appliedDragonRaidAttackers = 80;
-    private int _appliedRaidMarchLeaderSpeedSongReduction = 15;
     private int _appliedDragonAttackDamageCap = 900;
 
     private void SetUpOptions()
@@ -54,8 +53,6 @@ public partial class MainWindow
         CommitOnLeave(RelicRaidThirdRealm, 0, ServerSettings.RelicRaidOthersMaximum, async () => await SaveRelicRaidNumbersAsync());
         CommitOnLeave(RelicRaidMusterMissingGroups, ServerSettings.RaidMusterMissingGroupsMinimum, ServerSettings.RaidMusterMissingGroupsMaximum, async () => await SaveRelicRaidNumbersAsync());
         CommitOnLeave(DragonRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum, async () => await SaveRelicRaidNumbersAsync());
-        CommitOnLeave(RaidMarchLeaderSpeedSongReduction, ServerSettings.RaidMarchLeaderSpeedSongReductionMinimum,
-            ServerSettings.RaidMarchLeaderSpeedSongReductionMaximum, async () => await SaveRelicRaidNumbersAsync());
         CommitOnLeave(DragonAttackDamageCap, ServerSettings.DragonAttackDamageCapMinimum,
             ServerSettings.DragonAttackDamageCapMaximum, async () => await SaveRelicRaidNumbersAsync());
         CommitRegenOnLeave(ManaRegenModifier, "mana_regen_amount_modifier");
@@ -140,7 +137,6 @@ public partial class MainWindow
                 : ReferenceEquals(box, RelicRaidThirdRealm) ? _appliedRelicRaidThirdRealm
                 : ReferenceEquals(box, RelicRaidMusterMissingGroups) ? _appliedRelicRaidMusterMissingGroups
                 : ReferenceEquals(box, DragonRaidAttackers) ? _appliedDragonRaidAttackers
-                : ReferenceEquals(box, RaidMarchLeaderSpeedSongReduction) ? _appliedRaidMarchLeaderSpeedSongReduction
                 : ReferenceEquals(box, DragonAttackDamageCap) ? _appliedDragonAttackDamageCap
                 : _appliedStartupRamp;
             if (value == applied) return;
@@ -190,16 +186,13 @@ public partial class MainWindow
             RelicRaidDefenders.Text = _appliedRelicRaidDefenders.ToString();
             RelicRaidThirdRealm.Text = _appliedRelicRaidThirdRealm.ToString();
             _appliedDragonRaidAttackers = Math.Clamp(snapshot.DragonRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum);
-            _appliedRaidMarchLeaderSpeedSongReduction = Math.Clamp(snapshot.RaidMarchLeaderSpeedSongReduction,
-                ServerSettings.RaidMarchLeaderSpeedSongReductionMinimum, ServerSettings.RaidMarchLeaderSpeedSongReductionMaximum);
             _appliedDragonAttackDamageCap = Math.Clamp(snapshot.DragonAttackDamageCap,
                 ServerSettings.DragonAttackDamageCapMinimum, ServerSettings.DragonAttackDamageCapMaximum);
             RelicRaidMusterMissingGroups.Text = _appliedRelicRaidMusterMissingGroups.ToString();
             DragonRaidAttackers.Text = _appliedDragonRaidAttackers.ToString();
-            RaidMarchLeaderSpeedSongReduction.Text = _appliedRaidMarchLeaderSpeedSongReduction.ToString();
             DragonAttackDamageCap.Text = _appliedDragonAttackDamageCap.ToString();
             RelicRaidAttackers.IsEnabled = RelicRaidDefenders.IsEnabled = RelicRaidThirdRealm.IsEnabled = RelicRaidMusterMissingGroups.IsEnabled =
-                DragonRaidAttackers.IsEnabled = RaidMarchLeaderSpeedSongReduction.IsEnabled = DragonAttackDamageCap.IsEnabled = editable;
+                DragonRaidAttackers.IsEnabled = DragonAttackDamageCap.IsEnabled = editable;
             PopulationState.Text = snapshot.PopulationEnabled ? "ON" : "OFF";
             MakeMeGm.IsChecked = snapshot.MakeMeGm;
             MakeMeGm.IsEnabled = editable;
@@ -582,8 +575,6 @@ public partial class MainWindow
         int thirdRealm = Number(RelicRaidThirdRealm, 0, ServerSettings.RelicRaidOthersMaximum);
         int musterMissingGroups = Number(RelicRaidMusterMissingGroups, ServerSettings.RaidMusterMissingGroupsMinimum, ServerSettings.RaidMusterMissingGroupsMaximum);
         int dragonAttackers = Number(DragonRaidAttackers, ServerSettings.RelicRaidAttackersMinimum, ServerSettings.RelicRaidAttackersMaximum);
-        int speedSongReduction = Number(RaidMarchLeaderSpeedSongReduction, ServerSettings.RaidMarchLeaderSpeedSongReductionMinimum,
-            ServerSettings.RaidMarchLeaderSpeedSongReductionMaximum);
         int dragonDamageCap = Number(DragonAttackDamageCap, ServerSettings.DragonAttackDamageCapMinimum,
             ServerSettings.DragonAttackDamageCapMaximum);
         if (_server.IsRunningOrPresent())
@@ -595,18 +586,17 @@ public partial class MainWindow
 
         _savingOptions = true;
         RelicRaidAttackers.IsEnabled = RelicRaidDefenders.IsEnabled = RelicRaidThirdRealm.IsEnabled = RelicRaidMusterMissingGroups.IsEnabled =
-            DragonRaidAttackers.IsEnabled = RaidMarchLeaderSpeedSongReduction.IsEnabled = DragonAttackDamageCap.IsEnabled = StartButton.IsEnabled = false;
-        OptionsStatus.Text = $"APPLYING RAID NUMBERS {attackers}/{defenders}/{thirdRealm} missing={musterMissingGroups} dragon={dragonAttackers} song-={speedSongReduction}% cap={dragonDamageCap}...";
+            DragonRaidAttackers.IsEnabled = DragonAttackDamageCap.IsEnabled = StartButton.IsEnabled = false;
+        OptionsStatus.Text = $"APPLYING RAID NUMBERS {attackers}/{defenders}/{thirdRealm} missing={musterMissingGroups} dragon={dragonAttackers} cap={dragonDamageCap}...";
         OptionsStatus.Foreground = Res("Ok");
         try
         {
             await Task.Run(() =>
             {
                 _settings.PersistRelicRaidNumbers(attackers, defenders, thirdRealm, musterMissingGroups, dragonAttackers);
-                _settings.PersistRaidMarchLeaderSpeedSongReduction(speedSongReduction);
                 _settings.PersistDragonAttackDamageCap(dragonDamageCap);
             });
-            OptionsStatus.Text = $"APPLIED: relic raids with {attackers} attackers, {defenders} defenders, {thirdRealm} third-realm bots and at most {musterMissingGroups} missing group(s) at the opening muster; dragon raids with {dragonAttackers} bots and a {dragonDamageCap} damage cap per hit (0 = no cap); march leader speed song reduced by {speedSongReduction}%. They will be used on the next server startup.";
+            OptionsStatus.Text = $"APPLIED: relic raids with {attackers} attackers, {defenders} defenders, {thirdRealm} third-realm bots and at most {musterMissingGroups} missing group(s) at the opening muster; dragon raids with {dragonAttackers} bots and a {dragonDamageCap} damage cap per hit (0 = no cap). They will be used on the next server startup.";
         }
         catch (Exception ex) { MessageBox.Show(this, ex.Message, "Unable to save the relic raid numbers"); }
         finally
