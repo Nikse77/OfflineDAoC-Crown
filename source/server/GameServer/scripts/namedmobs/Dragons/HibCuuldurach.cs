@@ -870,8 +870,8 @@ namespace DOL.AI.Brain
 		#region Messengers
 		private int SpawnMssengers(ECSGameTimer timer)
 		{
-			int messengers = Util.Random(DragonEncounterAdds.MessengerMinimum, DragonEncounterAdds.MessengerMaximum);
-			for (int i = 0; i < messengers; i++)
+			// Owner 2026-12-14: three messengers in every wave.
+			for (int i = 0; i < DragonEncounterAdds.MessengersPerWave; i++)
 			{
 				CuuldurachMessenger messenger = new CuuldurachMessenger();
 				messenger.X = 408752 + Util.Random(-100, 100);
@@ -1341,9 +1341,8 @@ namespace DOL.AI.Brain
 		}
 		private protected void SpawnGlimmers()
 		{
-			// Owner 2026-12-13: two adds per messenger; they take the dragon's target (or the nearest valid
-			// one) at once. The old path stays as fallback: without a target they walk to the lair instead of
-			// standing at the messenger's last point.
+			// Owner 2026-12-13: two adds per messenger. Owner 2026-12-14: the adds spawn about 7,000 units out; they first
+			// walk their path back to the dragon and only there join the fight (JoinDragonFight), taking the dragon's target.
 			for (int i = 0; i < DragonEncounterAdds.MessengerAddsPerMessenger; i++)
 			{
 				CuuldurachSpawnedAdd add = new CuuldurachSpawnedAdd();
@@ -1363,14 +1362,11 @@ namespace DOL.AI.Brain
 						log.Warn($"DRAGON_MESSENGER_ADD_FAILED messenger=\"{Body.Name}\" path={addPath}");
 					continue;
 				}
-				GameLiving target = (Body as CuuldurachMessenger)?.Dragon?.TargetObject as GameLiving;
-				bool engaged = DragonEncounterAdds.EngageOrNearest(add, target);
+				if (add.Brain is DragonEncounterAddBrain addBrain)
+					addBrain.Dragon = (Body as CuuldurachMessenger)?.Dragon;
 				if (log.IsInfoEnabled)
-				{
-					string targetName = target?.Name ?? "none";
 					log.Info($"DRAGON_MESSENGER_ADDS messenger=\"{Body.Name}\" path={addPath} add=\"{add.Name}\" " +
-						$"engaged={engaged} target=\"{targetName}\" at={add.X},{add.Y},{add.Z}");
-				}
+						$"at={add.X},{add.Y},{add.Z}");
 			}
 		}
 	}
@@ -1471,6 +1467,9 @@ namespace DOL.AI.Brain
 				Path3();
 			if (Body.PackageID == "ChoosePath4" && !Body.InCombat && !HasAggro)
 				Path4();
+			// Owner 2026-12-14: at the end of its path the add stands beside the dragon; there it takes the dragon's target
+			// instead of standing idle in the lair.
+			JoinDragonFight(path1point4 || path2point4 || path3point4 || path4point4);
 
 			base.Think();
 		}

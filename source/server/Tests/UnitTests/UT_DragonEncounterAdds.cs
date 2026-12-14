@@ -47,14 +47,21 @@ public class UT_DragonEncounterAdds
         Assert.That(a.Spawned,Is.EqualTo(1)); Assert.That(b.Spawned,Is.Zero);
     }
 
-    /// <summary>Owner 2026-12-13: one or two messengers per wave, each summoning two adds.</summary>
+    /// <summary>Owner 2026-12-14: three messengers per wave, each summoning two adds.</summary>
     [Test]
-    public void MessengerWavesAreOneOrTwoWithTwoAddsEach() => Assert.Multiple(() =>
+    public void MessengerWavesAreThreeWithTwoAddsEach() => Assert.Multiple(() =>
     {
-        Assert.That(DragonEncounterAdds.MessengerMinimum, Is.EqualTo(1));
-        Assert.That(DragonEncounterAdds.MessengerMaximum, Is.EqualTo(2));
+        Assert.That(DragonEncounterAdds.MessengersPerWave, Is.EqualTo(3));
         Assert.That(DragonEncounterAdds.MessengerAddsPerMessenger, Is.EqualTo(2));
     });
+
+    /// <summary>Owner 2026-12-14: a messenger add walks back to the dragon first and joins the fight only there, when idle.</summary>
+    [TestCase(false, false, false, false)]
+    [TestCase(true, false, false, true)]
+    [TestCase(true, true, false, false)]
+    [TestCase(true, false, true, false)]
+    public void AMessengerAddJoinsTheFightOnlyBesideTheDragon(bool arrived, bool hasAggro, bool inCombat, bool expected) =>
+        Assert.That(DragonEncounterAdds.JoinsDragonFight(arrived, hasAggro, inCombat), Is.EqualTo(expected));
 
     [TestCase("wall")] [TestCase("island")] [TestCase("floor")]
     public void SpawnRejectsBadGeometry(string reason)

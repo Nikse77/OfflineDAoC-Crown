@@ -22,10 +22,16 @@ namespace DOL.GS
     /// <summary>One per dragon brain. No repeating timers and at most six owned NPCs.</summary>
     public sealed class DragonEncounterAdds
     {
-        /// <summary>Owner 2026-12-13: the messenger waves are smaller; each messenger summons two adds.</summary>
-        public const int MessengerMinimum = 1;
-        public const int MessengerMaximum = 2;
+        /// <summary>Owner 2026-12-14: three messengers in every wave; each messenger summons two adds.</summary>
+        public const int MessengersPerWave = 3;
         public const int MessengerAddsPerMessenger = 2;
+
+        /// <summary>
+        /// Owner 2026-12-14: a messenger add joins the dragon's fight once its path has brought it back to the dragon, and
+        /// again whenever it stands there with nothing to fight. On the way it only answers what attacks it. Pure.
+        /// </summary>
+        public static bool JoinsDragonFight(bool arrivedAtDragon, bool hasAggro, bool inCombat) =>
+            arrivedAtDragon && !hasAggro && !inCombat;
 
         private readonly DragonAddBudget _budget = new();
         private readonly List<GameNPC> _adds = new(DragonAddBudget.Maximum);
@@ -158,7 +164,31 @@ namespace DOL.AI.Brain
     /// <summary>Only the three dragons' approved adds; ordinary mob AI is unchanged.</summary>
     public class DragonEncounterAddBrain : StandardMobBrain
     {
+        private static readonly DOL.Logging.Logger AddLog = DOL.Logging.LoggerManager.Create(typeof(DragonEncounterAddBrain));
+        private bool _arrivalLogged;
+
         public override bool CanBaf { get => false; set { } }
         public override bool CanAggroTarget(GameLiving target) => DragonEncounterAdds.ValidTarget(Body, target);
+
+        /// <summary>Owner 2026-12-14: the dragon a messenger add walks back to; null for the dragon's own summons.</summary>
+        public GameNPC Dragon { get; set; }
+
+        /// <summary>
+        /// Owner 2026-12-14: the messenger adds used to reach the centre of the lair and stand there doing nothing. At the end
+        /// of its path an add takes the dragon's target (else the nearest valid one), and does so again whenever it is idle.
+        /// </summary>
+        protected void JoinDragonFight(bool arrivedAtDragon)
+        {
+            if (Dragon == null || !DragonEncounterAdds.JoinsDragonFight(arrivedAtDragon, HasAggro, Body.InCombat))
+                return;
+            GameLiving target = Dragon.IsAlive ? Dragon.TargetObject as GameLiving : null;
+            bool engaged = DragonEncounterAdds.EngageOrNearest(Body, target);
+            if (_arrivalLogged)
+                return;
+            _arrivalLogged = true;
+            if (AddLog.IsInfoEnabled)
+                AddLog.Info($"DRAGON_MESSENGER_ADD_ARRIVED add=\"{Body.Name}\" dragon=\"{Dragon.Name}\" engaged={engaged} " +
+                            $"target=\"{(target?.Name ?? "none")}\" at={Body.X},{Body.Y},{Body.Z}");
+        }
     }
 }
