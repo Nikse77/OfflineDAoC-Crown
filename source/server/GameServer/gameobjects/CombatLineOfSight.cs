@@ -14,7 +14,8 @@ public static class CombatLineOfSight
     /// <summary>Closer than this the target counts as in view whatever the ray says (a ray may graze the mesh edge).</summary>
     public const int AlwaysInViewDistance = 150;
     public const long CacheMilliseconds = 750;
-    private const int EyeHeight = 48;
+    /// <summary>The ray runs this high above both feet (also the boss-fight places, owner 2026-12-14).</summary>
+    public const int EyeHeight = 48;
 
     private sealed class Entry { public int TargetId; public long Tick; public bool Blocked; }
     private static readonly ConditionalWeakTable<GameLiving, Entry> Cache = new();

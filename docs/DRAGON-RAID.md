@@ -108,7 +108,7 @@ the dragon raid.
 | `DRAGON_RAID_PHASE` | the raid entered a phase (Wait, Fight) and why (before the lair, landed, took off) |
 | `DRAGON_RAID_ARMY_FALLING` | fewer than 25% of the army are near the dragon: the 60-second count started |
 | `DRAGON_RAID_ENDED` | the raid ended: success, phase, reason |
-| `BOSS_FIGHT_SPREAD` | at the attack: casters and healers of the army, how many got a place, places rejected (no floor or no line of sight) |
+| `BOSS_FIGHT_SPREAD` | at the attack: casters and healers of the army, how many got a place, places rejected with no floor (`rejectedNoFloor`) or no line of sight from the cast check's height (`rejectedNoSight`) |
 | `BOSS_FIGHT_HEAL` | every 30 s per healer in a boss fight: mana, instant heals, outside-group heals and big heals held back |
 | `RAID_EVENT_STARTED` ... `boss=True` | the raid core opened the muster of a raid on a boss |
 | `RAID_GROUP_*`, `RAID_MUSTER_*`, `RAID_LEG*`, `RAID_ENDED` | the raid core's markers, as for relic raids ([RELIC-RAID.md](RELIC-RAID.md), section 6) |

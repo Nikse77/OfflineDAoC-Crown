@@ -123,6 +123,13 @@ namespace DOL.GS
         private static readonly ConcurrentDictionary<GameBot, Place> Places = new();
 
         /// <summary>
+        /// Owner 2026-12-14: a place must see the boss with the very check a harmful cast uses (CombatLineOfSight), from the same
+        /// height. The first version cast the ray from 100 units above the floor: it missed the navmesh and rejected 39 of 42
+        /// places at Golestandt (19:35), while from 48 units 40 of the 42 see the dragon.
+        /// </summary>
+        public const int PlaceSightHeight = CombatLineOfSight.EyeHeight;
+
+        /// <summary>
         /// Gives the army's casters and healers their places around the boss: each place on the navmesh and in line of sight of the
         /// boss (so inside its lair or room); a bot without a valid place fights from where it stands. Logs BOSS_FIGHT_SPREAD.
         /// </summary>
@@ -139,7 +146,7 @@ namespace DOL.GS
             IPathfindingMgr nav = PathfindingProvider.Instance;
             bool mesh = zone != null && nav.IsAvailable && nav.HasNavmesh(zone);
             var valid = new List<Vector3>();
-            int rejected = 0;
+            int noFloor = 0, noSight = 0;
             if (mesh)
                 foreach (Vector2 offset in PlaceOffsets(new Vector2(armySide.X - centre.X, armySide.Y - centre.Y)))
                 {
@@ -147,10 +154,15 @@ namespace DOL.GS
                         break;
                     var wanted = new Vector3(centre.X + offset.X, centre.Y + offset.Y, centre.Z);
                     Vector3? floor = nav.GetClosestPoint(zone, wanted, 100, 100, 600, nav.DefaultFilters);
-                    if (floor is not { } at || Vector2.Distance(new(at.X, at.Y), new(wanted.X, wanted.Y)) > 120 ||
-                        !nav.HasLineOfSight(zone, at + new Vector3(0, 0, 100), centre + new Vector3(0, 0, 100), nav.DefaultFilters))
+                    if (floor is not { } at || Vector2.Distance(new(at.X, at.Y), new(wanted.X, wanted.Y)) > 120)
                     {
-                        rejected++;
+                        noFloor++;
+                        continue;
+                    }
+                    var eye = new Vector3(0, 0, PlaceSightHeight);
+                    if (!nav.HasLineOfSight(zone, at + eye, centre + eye, nav.DefaultFilters))
+                    {
+                        noSight++;
                         continue;
                     }
                     valid.Add(at);
@@ -158,7 +170,7 @@ namespace DOL.GS
             for (int i = 0; i < keepers.Length && i < valid.Count; i++)
                 Places[keepers[i]] = new Place(valid[i], now);
             log.Info($"BOSS_FIGHT_SPREAD fight={fight} boss=\"{boss.Name}\" casters={keepers.Length} placed={Math.Min(keepers.Length, valid.Count)} " +
-                     $"placesRejected={rejected} navmesh={mesh}");
+                     $"rejectedNoFloor={noFloor} rejectedNoSight={noSight} navmesh={mesh}");
         }
 
         /// <summary>The place a bot still has to walk to; null once reached, given up (20 s) or never given.</summary>

@@ -62,6 +62,11 @@ namespace DOL.UnitTests
             });
         }
 
+        /// <summary>A place sees the boss from the height of the cast check: from 100 units 39 of 42 places were lost (19:35).</summary>
+        [Test]
+        public void APlaceSeesTheBossLikeACast() =>
+            Assert.That(BossFightMode.PlaceSightHeight, Is.EqualTo(CombatLineOfSight.EyeHeight).And.EqualTo(48));
+
         [Test]
         public void NoDirectionGivesNoPlaces() => Assert.That(BossFightMode.PlaceOffsets(Vector2.Zero), Is.Empty);
 
