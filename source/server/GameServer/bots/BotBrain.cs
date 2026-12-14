@@ -292,6 +292,35 @@ namespace DOL.AI.Brain
             return AggroList.TryGetValue(living, out AggroAmount aggroAmount) ? aggroAmount.Base : 0;
         }
 
+        private long _nextStaleTargetLog;
+
+        /// <summary>
+        /// Owner 2026-12-14: an autonomous bot lets go of an enemy target it no longer faces (dead, another region, beyond
+        /// <see cref="MAX_AGGRO_LIST_DISTANCE"/>). The aggro cleanup removed such an enemy from the list but left it as
+        /// TargetObject, and the group help copied it again from there. Companions of players keep their own rules.
+        /// </summary>
+        private void DropStaleEnemyTarget()
+        {
+            if (BotBody is not { IsAutonomousWorldBot: true } bot || bot.TargetObject is not GameLiving target || target == bot ||
+                target.Realm == bot.Realm)
+                return;
+            bool sameRegion = target.CurrentRegionID == bot.CurrentRegionID;
+            double distance = sameRegion ? bot.GetDistanceTo(target) : double.MaxValue;
+            if (!AutonomousGroupCombat.IsStaleEnemyTarget(target.IsAlive, sameRegion, distance))
+                return;
+            RemoveFromAggroList(target);
+            if (bot.IsAttacking)
+                bot.StopAttack();
+            bot.TargetObject = null;
+            if (GameLoop.GameLoopTime >= _nextStaleTargetLog && log.IsInfoEnabled)
+            {
+                _nextStaleTargetLog = GameLoop.GameLoopTime + 60_000;
+                log.Info($"BOT_STALE_TARGET_DROPPED bot=\"{bot.Name}\" id={bot.DatabaseID} target=\"{target.Name}\" alive={target.IsAlive} " +
+                         $"targetRegion={target.CurrentRegionID} region={bot.CurrentRegionID} " +
+                         $"distance={(sameRegion ? ((int)distance).ToString() : "other-region")}");
+            }
+        }
+
         public virtual void ClearAggroList()
         {
             _committedDungeonPull = null;
@@ -1433,6 +1462,7 @@ namespace DOL.AI.Brain
             BotBody?.UpdateSittingForClient();
 
             BotEmotes.Tick(BotBody);
+            DropStaleEnemyTarget();
             LogCompanionState();
             if (!HasAggro && Body != null && !Body.InCombat)
                 _reactionFightStarted = false;

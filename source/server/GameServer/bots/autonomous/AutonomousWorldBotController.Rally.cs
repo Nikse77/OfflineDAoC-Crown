@@ -772,6 +772,9 @@ public sealed partial class AutonomousWorldBotController
     /// within assist range, otherwise by walking to it first. A Hibernian leader stood three and a half minutes beside its Hero's
     /// fight until the army push left the Hero alone, 46,000 units behind.
     /// </summary>
+    /// <summary>Owner 2026-12-14: at most one HELP_TARGET_TOO_FAR line a minute per bot.</summary>
+    private long _nextFarHelpTargetLog;
+
     private bool TryHelpGroupFighter(GameBot bot, AbstractGameKeep keep, string targetId) =>
         TryHelpGroupFighter(bot, keep.Name, targetId);
 
@@ -790,7 +793,21 @@ public sealed partial class AutonomousWorldBotController
                              AutonomousGroupCombat.IsFighting(member, now))
             .OrderBy(member => member.GetDistanceTo(bot)).FirstOrDefault();
         if (fighter == null) return false;
+        // Owner 2026-12-14: only an enemy the fighter really faces (same region, near it) is copied; a target left over
+        // from an earlier fight, far away, made the whole raid army "help" against Dagunulf for fifteen minutes.
+        if (fighter.TargetObject is GameLiving staleFoe &&
+            !AutonomousGroupCombat.FoeWorthHelping(staleFoe.IsAlive, staleFoe.CurrentRegionID == fighter.CurrentRegionID,
+                staleFoe.CurrentRegionID == fighter.CurrentRegionID ? fighter.GetDistanceTo(staleFoe) : double.MaxValue) &&
+            now >= _nextFarHelpTargetLog)
+        {
+            _nextFarHelpTargetLog = now + 60_000;
+            Log.Info($"HELP_TARGET_TOO_FAR bot=\"{bot.Name}\" id={bot.DatabaseID} fighter=\"{fighter.Name}\" foe=\"{staleFoe.Name}\" " +
+                     $"foeAlive={staleFoe.IsAlive} foeRegion={staleFoe.CurrentRegionID} fighterRegion={fighter.CurrentRegionID} " +
+                     $"distance={(staleFoe.CurrentRegionID == fighter.CurrentRegionID ? ((int)fighter.GetDistanceTo(staleFoe)).ToString() : "other-region")}");
+        }
         if (fighter.TargetObject is GameLiving foe && foe.IsAlive && foe.Realm != bot.Realm && !IgnoresTarget(foe) &&
+            AutonomousGroupCombat.FoeWorthHelping(foe.IsAlive, foe.CurrentRegionID == fighter.CurrentRegionID,
+                foe.CurrentRegionID == fighter.CurrentRegionID ? fighter.GetDistanceTo(foe) : double.MaxValue) &&
             bot.IsWithinRadius(fighter, ArmyAssistRadius) && bot.Brain is BotBrain helper &&
             GameServer.ServerRules.IsAllowedToAttack(bot, foe, true))
         {

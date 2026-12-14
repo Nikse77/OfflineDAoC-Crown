@@ -22,6 +22,24 @@ namespace DOL.GS
         public const int HelpRadius = 6_000;
         public const long StaleEngagementMilliseconds = 60_000;
 
+        /// <summary>
+        /// Owner 2026-12-14: a helper copies a comrade's enemy only when that comrade is really facing it, within this
+        /// distance. Dragon raid of 10:41: healers fresh from Forest Sauvage kept Dagunulf as their target; the help copied it
+        /// to the whole army in Dartmoor, ~350,000 units away, and the march leader went off to "help the column".
+        /// </summary>
+        public const int HelpFoeRadius = 3_000;
+
+        /// <summary>Owner 2026-12-14: the comrade's enemy is one to help against: alive, same region, near the comrade. Pure.</summary>
+        public static bool FoeWorthHelping(bool foeAlive, bool sameRegion, double fighterToFoe) =>
+            foeAlive && sameRegion && fighterToFoe <= HelpFoeRadius;
+
+        /// <summary>
+        /// Owner 2026-12-14: an enemy target an autonomous bot no longer faces: dead, in another region or beyond the aggro
+        /// list's reach. Pure.
+        /// </summary>
+        public static bool IsStaleEnemyTarget(bool alive, bool sameRegion, double distance) =>
+            !alive || !sameRegion || distance > BotBrain.MAX_AGGRO_LIST_DISTANCE;
+
         private sealed class Engagement { public long Since; }
         private static readonly ConditionalWeakTable<GameBot, Engagement> Engagements = new();
 
