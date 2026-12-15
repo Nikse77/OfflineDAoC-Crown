@@ -23,6 +23,30 @@ namespace DOL.UnitTests
             Assert.That(third, Is.EqualTo(5));
         }
 
+        // Owner 2026-12-15: at most raid_muster_missing_groups groups missing for three minutes marches before the deadline.
+        [Test]
+        public void AShortfallWithinToleranceStartsTheClock()
+        {
+            Assert.That(RaidMusterToleranceSince(15, 13, 2, null, 1_000), Is.EqualTo(1_000));
+            Assert.That(RaidMusterToleranceSince(15, 14, 2, 1_000, 5_000), Is.EqualTo(1_000), "a new arrival keeps the clock");
+        }
+
+        [TestCase(15, 15, 2, TestName = "Every group there needs no clock")]
+        [TestCase(15, 12, 2, TestName = "Three missing is beyond tolerance")]
+        [TestCase(2, 0, 2, TestName = "Nobody present")]
+        [TestCase(15, 14, 0, TestName = "Tolerance 0 keeps the all-groups rule")]
+        public void NoClockOutsideTolerance(int assigned, int present, int tolerance) =>
+            Assert.That(RaidMusterToleranceSince(assigned, present, tolerance, 1_000, 5_000), Is.Null);
+
+        [Test]
+        public void TheMusterMarchesAfterThreeMinutes()
+        {
+            Assert.That(RaidMusterToleranceMilliseconds, Is.EqualTo(3 * 60_000));
+            Assert.That(RaidMusterToleranceElapsed(null, 10_000_000), Is.False);
+            Assert.That(RaidMusterToleranceElapsed(0, RaidMusterToleranceMilliseconds - 1), Is.False);
+            Assert.That(RaidMusterToleranceElapsed(0, RaidMusterToleranceMilliseconds), Is.True);
+        }
+
         [Test]
         public void NoNewArrivalFails() =>
             Assert.That(DecideRaidMuster(false, 10, 6, 6, 0, 1, Extensions, out _), Is.EqualTo(RaidMusterOutcome.Fail));

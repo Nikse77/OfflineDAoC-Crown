@@ -26,6 +26,8 @@ intended behaviour until a run confirms it.
    `raid_muster_extensions` (10, 10, 5) while groups keep arriving. At each deadline: every assigned group there -> march; at most
    `raid_muster_missing_groups` (2) missing and at least one present -> march with those present, and the missing groups leave the raid
    (released to ordinary RvR); a larger shortfall -> extend only after a new arrival, else the raid fails. `0` keeps the old all-groups rule.
+   Before the deadline, a muster that has missed at least one and at most `raid_muster_missing_groups` groups (with at least one
+   present) for 3 minutes in a row marches with those present in the same way; a larger shortfall restarts the 3 minutes.
 2. **March** to the relic keep's army muster point (the same placeholder as the regroup, 2,000 units outside gate 1), at most
    `raid_march_minutes` (60) before the battle starts. The army has arrived when its leader is within 600 units of it; there
    it waits for most of the column (60%, at most 12 minutes) and the siege starts.
@@ -139,7 +141,7 @@ The herald spots (200 units to one side of each porter) are not checked against 
 | `RAID_GROUP_RECRUITED` / `RAID_GROUP_RELEASED` / `RAID_GROUP_LOST` | a group joined the raid / was given back to ordinary RvR / broke up during it |
 | `RAID_EVENT_STARTED` | the raid's siege event opened its muster |
 | `RAID_MUSTER_EXTENDED` | the opening muster got an extension |
-| `RAID_MUSTER_LEAVES_WITHOUT` | the opening muster marched with at most `raid_muster_missing_groups` groups missing: present/assigned and the forces left behind |
+| `RAID_MUSTER_LEAVES_WITHOUT` | the opening muster marched with at most `raid_muster_missing_groups` groups missing: present/assigned, the forces left behind and `reason` (`deadline`, or `tolerance-3min` before it) |
 | `RAID_ARMY_LEADER`, `RAID_ARMY_LEADER_LOST` | the head of the army changed (the King, then the carrier) |
 | `RAID_LEG`, `RAID_LEG_ARRIVED` | the army got a new leg (march, muster point, or engage: attack the boss the leg follows) / reached it |
 | `RELIC_RAID_PHASE` | the raid entered a phase (Regroup, MarchToPortal, MusterHome, MarchHome) |

@@ -404,6 +404,44 @@ public static partial class AutonomousRvrEventLayer
         }
     }
 
+    /// <summary>
+    /// Owner 2026-12-15: before the deadline, an opening muster that has missed at least one and at most raid_muster_missing_groups
+    /// groups for <see cref="RaidMusterToleranceMilliseconds"/> marches with those present, as the deadline would. Called under Sync.
+    /// </summary>
+    private static void CheckRaidMusterTolerance(ActiveEvent active, long nowTick)
+    {
+        HashSet<string> presentForces = MusteredGroupLeaders(active, nowTick);
+        int present = presentForces.Count;
+        int assigned = active.Attackers.Count;
+        active.RaidMusterToleranceSince = RaidMusterToleranceSince(assigned, present, RaidProperties.RAID_MUSTER_MISSING_GROUPS,
+            active.RaidMusterToleranceSince, nowTick);
+        if (!RaidMusterToleranceElapsed(active.RaidMusterToleranceSince, nowTick))
+            return;
+        string[] missingForces = active.Attackers.Keys
+            .Where(force => !presentForces.Contains(force))
+            .OrderBy(force => force, StringComparer.Ordinal)
+            .ToArray();
+        MarchWithPresentGroups(active, nowTick, present, assigned, missingForces,
+            $"tolerance-{RaidMusterToleranceMilliseconds / 60_000}min");
+    }
+
+    /// <summary>The opening muster marches with the groups present; the missing ones leave the raid and return to ordinary RvR. Called under Sync.</summary>
+    private static void MarchWithPresentGroups(ActiveEvent active, long nowTick, int present, int assigned, string[] missingForces,
+        string why)
+    {
+        foreach (string forceId in missingForces)
+            RemoveForceFromEvent(active, forceId);
+        SyncCoalition(active);
+        var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrEventLayer));
+        if (log.IsInfoEnabled)
+            log.Info($"RAID_MUSTER_LEAVES_WITHOUT raid={active.RaidId} target={active.TargetId} " +
+                $"present={present}/{assigned} missing={string.Join(',', missingForces)} reason={why}");
+        GiveMarchOrder(active, nowTick,
+            $"relic raid: {present} of {assigned} groups at the muster, {missingForces.Length} left behind");
+        foreach (string forceId in missingForces)
+            RaidLifecycle.QueueForceRelease(forceId, "missing at the raid muster");
+    }
+
     /// <summary>The raid's muster deadline: march with every group or within tolerance, extend after a new arrival, or fail. Called under Sync.</summary>
     private static void DecideRaidMusterDeadline(ActiveEvent active, long nowTick)
     {
@@ -422,16 +460,7 @@ public static partial class AutonomousRvrEventLayer
                 GiveMarchOrder(active, nowTick, "relic raid: every assigned group is at the muster");
                 break;
             case RaidMusterOutcome.MarchWithPresent:
-                foreach (string forceId in missingForces)
-                    RemoveForceFromEvent(active, forceId);
-                SyncCoalition(active);
-                if (log.IsInfoEnabled)
-                    log.Info($"RAID_MUSTER_LEAVES_WITHOUT raid={active.RaidId} target={active.TargetId} " +
-                        $"present={present}/{assigned} missing={string.Join(',', missingForces)}");
-                GiveMarchOrder(active, nowTick,
-                    $"relic raid: {present} of {assigned} groups at the muster, {missingForces.Length} left behind");
-                foreach (string forceId in missingForces)
-                    RaidLifecycle.QueueForceRelease(forceId, "missing at the raid muster");
+                MarchWithPresentGroups(active, nowTick, present, assigned, missingForces, "deadline");
                 break;
             case RaidMusterOutcome.Extend:
                 active.RaidGroupsAtLastDeadline = present;

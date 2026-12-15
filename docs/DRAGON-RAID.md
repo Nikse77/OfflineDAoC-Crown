@@ -20,7 +20,8 @@ tested or played yet**. Read it as the intended behaviour until a run confirms i
 
 1. **Muster** at the realm's inland hub: Yarley's Farm (Albion), West Skona (Midgard), Innis Carthaig (Hibernia). The groups use
    the opening muster of the raid core: `raid_muster_minutes` with its extensions, and it may march with at most
-   `raid_muster_missing_groups` groups missing. On the way, a group leader in the hub's region may take a town teleporter.
+   `raid_muster_missing_groups` groups missing, at the deadline or once that shortfall has lasted 3 minutes. On the way, a group
+   leader in the hub's region may take a town teleporter.
 2. **March** to the post before the lair ("before Golestandt's lair", and so on). The march fails after `raid_march_minutes`.
 3. **Wait** before the lair until the dragon has landed: not flying, and at its lair (within 2,000 units) or fighting.
 4. **Fight:** the army gets an engage leg on the dragon and attacks it. Its casters and healers first walk (at most 20 seconds)

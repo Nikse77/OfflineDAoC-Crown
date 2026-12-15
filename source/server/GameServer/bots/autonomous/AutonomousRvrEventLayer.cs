@@ -132,6 +132,8 @@ public static partial class AutonomousRvrEventLayer
         public readonly HashSet<string> RaidReinforcements = new(StringComparer.Ordinal);
         /// <summary>Groups at the raid muster at the last deadline: an extension needs a new arrival since then.</summary>
         public int RaidGroupsAtLastDeadline;
+        /// <summary>Owner 2026-12-15: since when the opening muster misses at least one and at most raid_muster_missing_groups groups; null otherwise.</summary>
+        public long? RaidMusterToleranceSince;
         /// <summary>Owner 2026-12-07 (C4d): the raid's current leg (a march or a muster at any point); null for the siege itself.</summary>
         public RaidLeg RaidLeg;
         public int RaidLegSequence;
@@ -1272,6 +1274,26 @@ public static partial class AutonomousRvrEventLayer
         return RaidMusterOutcome.Extend;
     }
 
+    /// <summary>Owner 2026-12-15: how long the opening muster waits with at most raid_muster_missing_groups groups missing before it marches.</summary>
+    public const long RaidMusterToleranceMilliseconds = 3 * 60_000;
+
+    /// <summary>
+    /// Owner 2026-12-15: "se al raduno di partenza per il raid mancano 2 gruppi per più di 3 minuti il raid può partire". The moment the
+    /// opening muster has missed at least one and at most <paramref name="missingGroupsTolerance"/> groups, with at least one present:
+    /// kept while that lasts, null as soon as it does not (every group there, or a larger shortfall). Tolerance 0 keeps the all-groups
+    /// rule. Pure.
+    /// </summary>
+    public static long? RaidMusterToleranceSince(int groupsAssigned, int groupsPresent, int missingGroupsTolerance, long? since, long now)
+    {
+        int missing = Math.Max(0, groupsAssigned - groupsPresent);
+        bool within = missingGroupsTolerance > 0 && groupsPresent > 0 && missing > 0 && missing <= missingGroupsTolerance;
+        return within ? since ?? now : null;
+    }
+
+    /// <summary>Owner 2026-12-15: the shortfall within tolerance has lasted <see cref="RaidMusterToleranceMilliseconds"/>. Pure.</summary>
+    public static bool RaidMusterToleranceElapsed(long? since, long now) =>
+        since.HasValue && now - since.Value >= RaidMusterToleranceMilliseconds;
+
     /// <summary>Owner 2026-12-05: pure group-level check used by the border-keep march order.</summary>
     public static bool AllGroupsAtMuster(IReadOnlyCollection<string> assigned, IReadOnlyCollection<string> present) =>
         assigned != null && assigned.Count > 0 && present != null && assigned.All(group => present.Contains(group));
@@ -2060,6 +2082,8 @@ public static partial class AutonomousRvrEventLayer
             if (active.ThirdRealm.Count > 0) RealmEventNotices.Queue(active.TargetId, OtherRealm(active),
                 $"The armies at {Place(active.Target.Name)} have about twenty minutes left to muster. Keep watch for an opening, scouts.");
         }
+        foreach (var active in Events.Values.Where(entry => entry.RaidId != null && !entry.Marching && nowTick < entry.MusterDeadlineTick).ToArray())
+            CheckRaidMusterTolerance(active, nowTick);
         foreach (var active in Events.Values.Where(entry => !entry.Marching && nowTick >= entry.MusterDeadlineTick).ToArray())
         {
             if (active.RaidId != null)
