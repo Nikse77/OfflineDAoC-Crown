@@ -162,6 +162,16 @@ namespace DOL.GS
             return BlockReservationRefused;
         }
 
+        /// <summary>The health the heals over time on a living will still give in the next five seconds.</summary>
+        private static double HealOverTimeComing(GameLiving target)
+        {
+            double sum = 0;
+            foreach (ECSGameEffect effect in target.effectListComponent.GetEffects(eEffect.HealOverTime))
+                if (effect is ECSGameSpellEffect { SpellHandler.Spell: { Frequency: > 0 } hot })
+                    sum += Math.Max(0, GameBot.HealAmount(hot, target)) * Math.Max(1, 5_000 / hot.Frequency);
+            return sum;
+        }
+
         public static void CancelHeal(GameBot bot)
         {
             if (bot.Group != null && AutonomousRealmRaid.SupportScope(bot) is { } scope && States.TryGetValue(scope, out State state))
@@ -183,10 +193,25 @@ namespace DOL.GS
         public static bool IsHealReservationCandidate(int healthPercent, bool topUp) =>
             healthPercent < HealReservationBelowPercent(topUp);
 
-        public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred, bool topUp = false)
+        public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred, bool topUp = false) =>
+            ReserveHeal(bot, spell, preferred, topUp, false, null, out _);
+
+        /// <summary>
+        /// Owner 2026-12-15 (BossFightTactics): against an epic boss every healer reserves its patient, also in a group outside any raid
+        /// (the group is then the scope), and for every single-target heal: the instants too, and a heal over time goes to nobody who
+        /// already has one. A heal over time already on a patient counts as a heal coming. A patient whose coming heals already lift it
+        /// above the threshold is left to them (<paramref name="preferredCovered"/>: that happened to the healer's own choice). With
+        /// <paramref name="tank"/> the tanks below the threshold come first (a main healer).
+        /// </summary>
+        public static GameLiving ReserveHeal(GameBot bot, Spell spell, GameLiving preferred, bool topUp, bool bossFight,
+            Func<GameLiving, bool> tank, out bool preferredCovered)
         {
-            if ((!CompanionRaid.IsMember(bot) && !AutonomousRealmRaid.HasSharedSupport(bot)) || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
+            preferredCovered = false;
+            bool shared = CompanionRaid.IsMember(bot) || AutonomousRealmRaid.HasSharedSupport(bot);
+            if (bossFight ? !shared && bot.Group == null || !spell.IsHealing || spell.Target != eSpellTarget.REALM
+                          : !shared || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
                 return preferred;
+            bool overTime = spell.Duration > 0;
             object scope = AutonomousRealmRaid.SupportScope(bot);
             if (scope == null) return preferred; // the group was disbanded since the check above
             State state = States.GetOrCreateValue(scope);
@@ -209,12 +234,26 @@ namespace DOL.GS
                 GameLiving best = null;
                 double bestScore = double.MaxValue;
                 int belowPercent = HealReservationBelowPercent(topUp);
+                (int, double) bestRank = (int.MaxValue, double.MaxValue);
                 foreach (GameLiving target in candidateList)
                 {
                     if (!target.IsAlive || target.CurrentRegionID != bot.CurrentRegionID || !bot.IsWithinRadius(target, range) || target.HealthPercent >= belowPercent) continue;
+                    if (bossFight && overTime && HealOverTimeComing(target) > 0) continue;
                     double incoming = state.Heals.Where(p => p.Value.Target == target).Sum(p => Math.Max(0, GameBot.HealAmount(p.Value.Spell, target)));
+                    if (bossFight)
+                        incoming += HealOverTimeComing(target);
                     double score = ProjectedHealthPercent(target.Health, target.MaxHealth, incoming);
-                    if (score >= 100) continue;
+                    if (score >= (bossFight ? belowPercent : 100))
+                    {
+                        if (target == preferred) preferredCovered = true;
+                        continue;
+                    }
+                    if (bossFight)
+                    {
+                        (int, double) rank = BossFightTactics.ReservationRank(tank?.Invoke(target) == true, score);
+                        if (rank.CompareTo(bestRank) < 0 || rank.Equals(bestRank) && target == preferred) { best = target; bestRank = rank; }
+                        continue;
+                    }
                     if (score < bestScore || score == bestScore && target == preferred) { best = target; bestScore = score; }
                 }
                 if (best != null)

@@ -23,11 +23,16 @@ tested or played yet**. Read it as the intended behaviour until a run confirms i
    `raid_muster_missing_groups` groups missing, at the deadline or once that shortfall has lasted 3 minutes. On the way, a group
    leader in the hub's region may take a town teleporter.
 2. **March** to the post before the lair ("before Golestandt's lair", and so on). The march fails after `raid_march_minutes`.
+   The army holds there `raid_front_buff_seconds` (60) to renew its buffs, then walks to the marker inside the lair and holds
+   there `raid_inner_buff_seconds` (15) before the first attack (owner 2026-12-15: they were 120 and 30).
 3. **Wait** before the lair until the dragon has landed: not flying, and at its lair (within 2,000 units) or fighting.
 4. **Fight:** the army gets an engage leg on the dragon and attacks it. Its casters and healers first walk (at most 20 seconds)
    to their own places on an arc of 140 degrees on the army's side of the dragon, on two rows at 1,150 and 1,400 units,
    150 units apart, each on the navmesh and in line of sight of the dragon (owner 2026-12-14, `BossFightMode`); a bot without
-   a valid place fights from where it stands. The healers spare their mana as in every boss fight (below). If the dragon takes off again (flying and out of combat),
+   a valid place fights from where it stands. Nobody attacks before they stand in their places (owner 2026-12-15): the army
+   waits until every living bot with a place has reached it or its 20 seconds have run out, unless the dragon is already
+   fighting (`DRAGON_RAID_POSITIONED`). A healer holds its place for the whole fight instead of its healer station. The casters
+   and healers then fight by the epic boss rules (below). If the dragon takes off again (flying and out of combat),
    the army goes back to the post before the lair and waits for the next landing.
 
 The muster and the post before the lair are invisible placeholders (`ArmyMusterMarker`, saved in the database at the owner's
@@ -101,6 +106,28 @@ seconds; raid members outside its group healed below 60% (80% otherwise); no big
 own group, and only an emergency (below 40%). The thresholds are in `BossFightMode`. The spread-out places are given only in
 the dragon raid.
 
+### 1.4 Epic boss fight module (owner 2026-12-15)
+
+The class rules against an epic boss live in their own module, `source/server/GameServer/bots/bossfight/` (`BossFightMode`:
+places and mana thrift; `BossFightTactics`: the rules below; `BotBrain.BossFight.cs`: the brain's side). The ordinary brain asks
+it at fixed points (the aggro turn, the melee start, the healer station, the heal choice and reservation); when it has nothing
+to say the ordinary rules apply, and outside an epic boss fight nothing changes.
+
+- **Casters and healers** (the spell-range casters, grouped Bards, Clerics, Druids, Healers) never fight in melee: no staff
+  when out of power or hit in melee, and no weapon from any other rule. Nearer the boss than 500 units and not casting, one
+  steps back to 800 units, straight away from the boss, onto the navmesh floor (at most once every 3 s, walked for at most
+  6 s; `BOSS_FIGHT_STEP_BACK`). They walk to their place also while they fight. Friars, Wardens and Shamans are melee hybrids
+  and keep their ordinary rules.
+- **Main healers** (Cleric, Healer, Druid) cast no attack spell. They heal the tanks first (Armsman, Paladin, Reaver, Warrior,
+  Thane, Hero, Champion, Sluaghbinder), then the others, the most hurt first; they choose the group heal when at least 3 of
+  their group need healing, else the smallest single heal that covers the wound (the big heal and the instant heal only when
+  the mana thrift allows them).
+- **Heal reservation:** every healer reserves its patient, in a raid across the army and outside one within its group, for
+  every single-target heal (instants too). A patient whose coming heals (reserved heals and heals over time already on it)
+  lift it above the threshold is left to them, and a heal over time goes to nobody who already has one. A main healer's
+  reservation puts the tanks first.
+- The melee classes keep their ordinary rules for now.
+
 ## 6. Log markers
 
 | Marker | Meaning |
@@ -110,7 +137,9 @@ the dragon raid.
 | `DRAGON_RAID_ARMY_FALLING` | fewer than 25% of the army are near the dragon: the 60-second count started |
 | `DRAGON_RAID_ENDED` | the raid ended: success, phase, reason |
 | `BOSS_FIGHT_SPREAD` | at the attack: casters and healers of the army, how many got a place, places rejected with no floor (`rejectedNoFloor`) or no line of sight from the cast check's height (`rejectedNoSight`) |
-| `BOSS_FIGHT_HEAL` | every 30 s per healer in a boss fight: mana, instant heals, outside-group heals and big heals held back |
+| `BOSS_FIGHT_HEAL` | every 30 s per healer in a boss fight: mana, instant heals, outside-group heals and big heals held back; `cast=` the heals cast (instant/big/efficient/group/over time), `onTanks`, `coveredSkipped` (own choice left to another healer's reserved heal) |
+| `BOSS_FIGHT_STEP_BACK` | a caster or healer nearer an epic boss than 500 units steps back to 800 (at most every 30 s per bot) |
+| `DRAGON_RAID_POSITIONED` | the army's casters and healers stand in their places (or 20 s passed, or the dragon fights): the attack begins; `seconds` waited |
 | `RAID_EVENT_STARTED` ... `boss=True` | the raid core opened the muster of a raid on a boss |
 | `RAID_GROUP_*`, `RAID_MUSTER_*`, `RAID_LEG*`, `RAID_ENDED` | the raid core's markers, as for relic raids ([RELIC-RAID.md](RELIC-RAID.md), section 6) |
 | `AUTONOMOUS_TOWN_TELEPORT` | a group leader took a town teleporter on the way to the muster |

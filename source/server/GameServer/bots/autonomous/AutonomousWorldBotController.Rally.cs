@@ -609,6 +609,16 @@ public sealed partial class AutonomousWorldBotController
             SetRvrStatus(bot, "Raid: taking position", boss.Name, "Spreading out around the target before fighting");
             return true;
         }
+        // Owner 2026-12-15: in the 17:24 dragon raid the melee attacked while the casters and healers were still walking to their places,
+        // and the dragon struck them on the way. Nobody attacks before they stand in their places (at most 20 s), unless the boss fights.
+        if (BossFightMode.StillPositioning(boss as GameNPC, GameLoop.GameLoopTime))
+        {
+            bot.StopMovingOnPath();
+            bot.StopMoving();
+            SetRvrStatus(bot, "Raid: waiting for the casters to take position", boss.Name,
+                "The army attacks once its casters and healers stand in their places");
+            return true;
+        }
         if (AutonomousRvrEventLayer.EngagesRaidBoss(sameRegion, distance, GameServer.ServerRules.IsAllowedToAttack(bot, boss, true),
                 brain.HasAggro))
         {

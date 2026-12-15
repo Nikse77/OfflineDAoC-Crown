@@ -54,8 +54,10 @@ namespace DOL.GS
         /// <summary>The boss a bot fights now: a living, active GameEpicBoss in combat within <see cref="Radius"/>; null when none.</summary>
         public static GameNPC BossNear(GameLiving bot)
         {
-            // Out of combat there is no boss fight: no area search.
-            if (bot == null || !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active || !bot.InCombat)
+            // Out of combat there is no boss fight: no area search. Owner 2026-12-15: a healer who only heals is not in combat itself;
+            // its group fighting counts.
+            if (bot == null || !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active ||
+                !bot.InCombat && bot.Group?.GetMembersInTheGroup().Any(member => member.InCombat) != true)
                 return null;
             GameNPC best = null;
             foreach (GameNPC npc in bot.GetNPCsInRadius((ushort)Radius))
@@ -65,11 +67,16 @@ namespace DOL.GS
             return best;
         }
 
-        public static void LogHeal(GameBot healer, GameNPC boss, int heldInstants, int heldOthers, int heldBig)
+        /// <summary>
+        /// Owner 2026-12-15: the line also tells where the mana went (the heals cast by kind), how many went to the tanks and how many
+        /// patients were left to another healer whose heal already covered them (the shared reservation).
+        /// </summary>
+        public static void LogHeal(GameBot healer, GameNPC boss, int heldInstants, int heldOthers, int heldBig, BossFightTactics.HealCounts cast)
         {
             log.Info($"BOSS_FIGHT_HEAL healer=\"{healer.Name}\" class=\"{healer.ClassName}\" boss=\"{boss?.Name}\" mana={healer.ManaPercent}% " +
-                     $"heldInstant={heldInstants} heldOutsideGroup={heldOthers} heldBigHeal={heldBig} companion={healer.IsTemporaryGroupHelper} " +
-                     $"region={healer.CurrentRegionID}");
+                     $"heldInstant={heldInstants} heldOutsideGroup={heldOthers} heldBigHeal={heldBig} " +
+                     $"cast={cast.Instant}i/{cast.Big}b/{cast.Efficient}e/{cast.Group}g/{cast.OverTime}h onTanks={cast.OnTanks} " +
+                     $"coveredSkipped={cast.CoveredSkipped} companion={healer.IsTemporaryGroupHelper} region={healer.CurrentRegionID}");
         }
 
         // ----- spread-out places (dragon raid)
@@ -135,7 +142,11 @@ namespace DOL.GS
             bot?.CharacterClass != null && (BotBrain.PrefersSpellRange(bot.CharacterClass, grouped: true) ||
                                              BotPartyRoles.For((eCharacterClass)bot.CharacterClass.ID) == BotPartyRole.Support);
 
-        private sealed record Place(Vector3 Point, long Since);
+        /// <summary>
+        /// A bot's place in one fight. Owner 2026-12-15: the place is kept once reached (or given up), so the bot holds it for the whole fight
+        /// (no healer station); only the fight's end or the boss's takeoff forgets it.
+        /// </summary>
+        private sealed record Place(GameNPC Boss, Vector3 Point, long Since, bool Done);
         private static readonly ConcurrentDictionary<GameBot, Place> Places = new();
 
         /// <summary>
@@ -223,7 +234,7 @@ namespace DOL.GS
             }
             int extraPlaced = valid.Count - basePlaced;
             for (int i = 0; i < keepers.Length && i < valid.Count; i++)
-                Places[keepers[i]] = new Place(valid[i], now);
+                Places[keepers[i]] = new Place(boss, valid[i], now, false);
             log.Info($"BOSS_FIGHT_SPREAD fight={fight} boss=\"{boss.Name}\" casters={keepers.Length} placed={Math.Min(keepers.Length, valid.Count)} " +
                      $"satellites={extraPlaced} rejectedNoFloor={noFloor} rejectedNoSight={noSight} navmesh={mesh}");
         }
@@ -231,14 +242,59 @@ namespace DOL.GS
         /// <summary>The place a bot still has to walk to; null once reached, given up (20 s) or never given.</summary>
         public static Vector3? PlaceToWalk(GameBot bot, long now)
         {
-            if (bot == null || !Places.TryGetValue(bot, out Place place))
+            if (bot == null || !Places.TryGetValue(bot, out Place place) || place.Done || !StillValid(bot, place))
                 return null;
             if (!PlaceStillToWalk(Vector2.Distance(new(bot.X, bot.Y), new(place.Point.X, place.Point.Y)), now - place.Since))
             {
-                Places.TryRemove(bot, out _);
+                Places.TryUpdate(bot, place with { Done = true }, place);
                 return null;
             }
             return place.Point;
+        }
+
+        /// <summary>Owner 2026-12-15: whether the bot was given a place in the fight under way (walking to it, or holding it).</summary>
+        public static bool HoldsPlace(GameBot bot) => bot != null && Places.TryGetValue(bot, out Place place) && StillValid(bot, place);
+
+        /// <summary>
+        /// A place counts only while its boss is alive in the world near the bot: a raid that ended without forgetting its places (an event
+        /// closed elsewhere) must not keep a healer off its station forever. A stale place is forgotten here.
+        /// </summary>
+        private static bool StillValid(GameBot bot, Place place)
+        {
+            GameNPC boss = place.Boss;
+            if (boss != null && boss.IsAlive && boss.ObjectState == GameObject.eObjectState.Active &&
+                bot.CurrentRegionID == boss.CurrentRegionID && bot.IsWithinRadius(boss, Radius))
+                return true;
+            Places.TryRemove(new KeyValuePair<GameBot, Place>(bot, place));
+            return false;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-15: in the 17:24 dragon raid the melee attacked at once, while the casters and healers were still walking to their
+        /// places, and the dragon struck them on the way. The army waits until every living bot with a place has reached it (or the 20 s of
+        /// the walk have run out); a boss already fighting ends the wait at once. Pure.
+        /// </summary>
+        public static bool PositioningOver(bool bossInCombat, bool someoneStillWalking) => bossInCombat || !someoneStillWalking;
+
+        /// <summary>Whether the army facing <paramref name="boss"/> still waits for its casters and healers to take their places.</summary>
+        public static bool StillPositioning(GameNPC boss, long now)
+        {
+            if (boss == null)
+                return false;
+            bool walking = false;
+            foreach (var entry in Places)
+            {
+                Place place = entry.Value;
+                GameBot bot = entry.Key;
+                if (place.Done || place.Boss != boss || !bot.IsAlive || bot.ObjectState != GameObject.eObjectState.Active)
+                    continue;
+                if (PlaceStillToWalk(Vector2.Distance(new(bot.X, bot.Y), new(place.Point.X, place.Point.Y)), now - place.Since))
+                {
+                    walking = true;
+                    break;
+                }
+            }
+            return !PositioningOver(boss.InCombat, walking);
         }
 
         /// <summary>Whether a bot still walks to its place: not yet within 20 units and for at most 20 seconds. Pure.</summary>

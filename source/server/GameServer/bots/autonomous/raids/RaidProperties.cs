@@ -47,13 +47,15 @@ namespace DOL.GS
         public static int RAID_MARCH_MINUTES;
 
         // Owner 2026-12-13: the dragon raid stops at the marker before the lair and renews buffs before entering.
+        // Owner 2026-12-15: 60 seconds (was 120); tools/claude-version/set_raid_buff_seconds.py updates a stored 120.
         [ServerProperty("autonomous_rvr", "raid_front_buff_seconds",
-            "Raid front: seconds the army holds at the marker before the lair before it enters and engages the boss. 0 disables the pause.", 120)]
+            "Raid front: seconds the army holds at the marker before the lair before it enters and engages the boss. 0 disables the pause.", 60)]
         public static int RAID_FRONT_BUFF_SECONDS;
 
         // Owner 2026-12-13: the army also pauses at the last marker inside the lair before the first engage.
+        // Owner 2026-12-15: 15 seconds (was 30); tools/claude-version/set_raid_buff_seconds.py updates a stored 30.
         [ServerProperty("autonomous_rvr", "raid_inner_buff_seconds",
-            "Raid inner marker: seconds the army holds at the last marker inside the lair before the first engage. 0 disables the pause.", 30)]
+            "Raid inner marker: seconds the army holds at the last marker inside the lair before the first engage. 0 disables the pause.", 15)]
         public static int RAID_INNER_BUFF_SECONDS;
 
         [ServerProperty("autonomous_rvr", "raid_cooldown_success_minutes", "Wait before the next raid after a successful one, in minutes.", 30)]

@@ -993,8 +993,9 @@ namespace DOL.AI.Brain
         public static bool CasterStaffMeleeAllowed(bool temporaryCompanion, bool autonomous) =>
             !temporaryCompanion || autonomous;
 
+        // Owner 2026-12-15 (BossFightTactics): against an epic boss no caster swings its staff, out of power or hit in melee.
         private bool AllowsCasterStaffMelee =>
-            CasterStaffMeleeAllowed(BotBody?.IsTemporaryGroupHelper == true, BotBody?.IsAutonomousWorldBot == true);
+            CasterStaffMeleeAllowed(BotBody?.IsTemporaryGroupHelper == true, BotBody?.IsAutonomousWorldBot == true) && !BossFightKeeper;
 
         // Owner 2026-10-26: after a /pull or /grind pull a /spawn caster waits
         // three seconds before its first offensive spell, unless it is hit.
@@ -3597,6 +3598,10 @@ namespace DOL.AI.Brain
                     return;
                 }
 
+                // Owner 2026-12-15: a caster or healer fighting an epic boss plays by the boss fight module first (BossFightTactics).
+                if (_brain.TryBossFightTurn())
+                    return;
+
                 if (_brain.HoldsExclusiveSupportRole())
                 {
                     _brain.PerformGroupSupport();
@@ -4425,7 +4430,8 @@ namespace DOL.AI.Brain
         {
             if (CompanionFollowPolicy.SendsDruidPet(BotBody))
                 TryCommandCompanionDruidPet(CalculateNextAttackTarget());
-            if (UsesStationInFight)
+            // Owner 2026-12-15 (BossFightTactics): a healer given a place around an epic boss holds it instead of its station.
+            if (UsesStationInFight && !BossFightMode.HoldsPlace(BotBody))
             {
                 PerformStationSupport();
                 return;
@@ -5743,7 +5749,8 @@ namespace DOL.AI.Brain
                 return TemporaryCompanionPetHealing.PreferHealingTarget(BotBody, candidate, current);
             if (BotBody.IsPlayerLedGroup)
                 return BotGroupSupport.PreferPlayerFirst(candidate, current);
-            return current == null || candidate.HealthPercent < current.HealthPercent;
+            // Owner 2026-12-15 (BossFightTactics): a main healer against an epic boss heals the tanks first.
+            return PrefersPatient(candidate, current, BossFightTanksFirst);
         }
 
         /// <summary>Owner 2026-11-23: player-led groups cure every player before non-players, worst
@@ -5962,6 +5969,9 @@ namespace DOL.AI.Brain
                 }
             }
 
+            // Owner 2026-12-15 (BossFightTactics): the members of the healer's own group who need healing, for the group heal.
+            int groupPatients = numNeedHealing;
+
             // RvR support uses ordinary, range/LOS-checked single-target heals.
             // This does not extend PvE/companion triage to unrelated NPCs.
             if (BotBody.IsAutonomousWorldBot && AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR))
@@ -5989,16 +5999,17 @@ namespace DOL.AI.Brain
             bool bossFight = boss != null;
             int outsideBelow = BossFightMode.OutsideGroupHealBelow(bossFight);
             bool ownGroupOnly = BossFightMode.OwnGroupOnly(bossFight, BotBody.ManaPercent);
+            bool tanksFirst = bossFight && IsMainHealerClass;
             if (AutonomousRealmRaid.HasSharedSupport(BotBody))
             {
                 // Lowest-health raid member or pet in range, without sorting the whole roster.
                 GameLiving raidPatient = null;
                 foreach (GameLiving m in AutonomousRealmRaid.SupportMembers(BotBody))
                     if (m != null && m.IsAlive && m.CurrentRegionID == Body.CurrentRegionID && m.HealthPercent < outsideBelow &&
-                        Body.IsWithinRadius(m, 1800) && (raidPatient == null || m.HealthPercent < raidPatient.HealthPercent))
+                        Body.IsWithinRadius(m, 1800) && PrefersPatient(m, raidPatient, tanksFirst))
                         raidPatient = m;
                 foreach (GameLiving m in AutonomousRealmRaid.SupportPets(BotBody, 1800))
-                    if (m.HealthPercent < outsideBelow && (raidPatient == null || m.HealthPercent < raidPatient.HealthPercent))
+                    if (m.HealthPercent < outsideBelow && PrefersPatient(m, raidPatient, tanksFirst))
                         raidPatient = m;
                 bool outsideGroup = raidPatient != null && raidPatient != Body && Body.Group?.IsInTheGroup(raidPatient) != true;
                 if (raidPatient != null && ownGroupOnly && outsideGroup)
@@ -6006,7 +6017,7 @@ namespace DOL.AI.Brain
                     _bossHeldOutside++;
                     raidPatient = null;
                 }
-                if (raidPatient != null && (spellTarget == null || raidPatient.HealthPercent < spellTarget.HealthPercent))
+                if (raidPatient != null && PrefersPatient(raidPatient, spellTarget, tanksFirst))
                 {
                     spellTarget = raidPatient;
                     numNeedHealing = Math.Max(1, numNeedHealing);
@@ -6130,6 +6141,10 @@ namespace DOL.AI.Brain
                 }
             }
 
+            // Owner 2026-12-15 (BossFightTactics): a main healer against an epic boss spends the least mana that heals the wound.
+            if (tanksFirst && !isCastingHeal)
+                spellToCast = BossFightHeal(spellToCast, spellTarget, groupPatients, instantAllowed, bigHealAllowed, numEmergency > 0);
+
             // Cast the selected spell
             if (BotBody.IsAutonomousWorldBot && (AutonomousObjectiveAssignments.Is(BotBody, eAutonomousObjectiveKind.RvR) || AutonomousRealmRaid.GetView(BotBody.Group) != null) &&
                 spellTarget != null && spellTarget != Body && Body.Group?.IsInTheGroup(spellTarget) != true &&
@@ -6139,7 +6154,12 @@ namespace DOL.AI.Brain
                     CheckHealSpell(BotBody.HealInstant) ? BotBody.HealInstant : null;
             if (spellToCast != null && spellTarget != null)
             {
-                spellTarget = BotGroupSupport.ReserveHeal(BotBody, spellToCast, spellTarget, topUp);
+                // Owner 2026-12-15 (BossFightTactics): against an epic boss every healer reserves its patient, in any group and for
+                // every heal; a main healer's reservation puts the tanks first.
+                spellTarget = BotGroupSupport.ReserveHeal(BotBody, spellToCast, spellTarget, topUp, bossFight,
+                    tanksFirst ? IsTankPatient : (Func<GameLiving, bool>)null, out bool coveredByAnother);
+                if (bossFight && coveredByAnother)
+                    _bossHealsCast.CoveredSkipped++;
                 if (spellTarget == null) return isCastingHeal;
                 if (!BotBody.IsWithinRadius(spellTarget, BotBody.castingComponent.CalculateSpellRange(spellToCast)))
                 {
@@ -6167,6 +6187,8 @@ namespace DOL.AI.Brain
                 }
                 else
                 {
+                    if (bossFight)
+                        CountBossHeal(spellToCast, spellTarget);
                     // A quiet-party top-up used to be invisible in the logs: the healer
                     // simply stood still. One line per cast makes the behavior checkable.
                     if (topUp)
@@ -6187,8 +6209,9 @@ namespace DOL.AI.Brain
             if (bossFight && GameLoop.GameLoopTime >= _nextBossHealLog)
             {
                 _nextBossHealLog = GameLoop.GameLoopTime + BossFightMode.HealLogIntervalMilliseconds;
-                BossFightMode.LogHeal(BotBody, boss, _bossHeldInstant, _bossHeldOutside, _bossHeldBig);
+                BossFightMode.LogHeal(BotBody, boss, _bossHeldInstant, _bossHeldOutside, _bossHeldBig, _bossHealsCast);
                 _bossHeldInstant = _bossHeldOutside = _bossHeldBig = 0;
+                _bossHealsCast.Clear();
             }
 
             return startedCasting || isCastingHeal;

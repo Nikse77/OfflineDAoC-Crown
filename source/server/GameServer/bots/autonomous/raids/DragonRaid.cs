@@ -64,6 +64,8 @@ namespace DOL.GS
             public long PhaseSince;
             public int ArmySize;
             public long WipeSince;
+            /// <summary>Owner 2026-12-15: DRAGON_RAID_POSITIONED was logged for this engage.</summary>
+            public bool PositionedLogged;
             public readonly RealmRaidLootOwner.Ledger Ledger = new();
         }
 
@@ -404,10 +406,17 @@ namespace DOL.GS
                     // the side of the marker inside the lair, instead of fighting from the heap they formed there.
                     BossFightMode.AssignPlaces(state.RaidId, dragon, ArmyMusterPoints.Position(state.Inner), ArmyBots(state.RaidId), now);
                     state.WipeSince = 0;
+                    state.PositionedLogged = false;
                     EnterPhase(state, Phase.Fight, now, "the dragon is on the ground");
                     RealmEventNotices.Queue(state.TargetId, state.Realm, $"Our army attacks {dragon.Name}!");
                     return;
                 case Phase.Fight:
+                    if (!state.PositionedLogged && !BossFightMode.StillPositioning(dragon, now))
+                    {
+                        // Owner 2026-12-15: the army waited for its casters and healers to take their places; this is when it attacks.
+                        state.PositionedLogged = true;
+                        Log($"DRAGON_RAID_POSITIONED raid={state.RaidId} seconds={(now - state.PhaseSince) / 1000} dragonInCombat={dragon.InCombat}");
+                    }
                     if (TookOff(flying, dragon.InCombat))
                     {
                         // Owner 2026-12-13: a takeoff sends the army back to the marker inside the lair,

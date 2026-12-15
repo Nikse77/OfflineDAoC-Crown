@@ -3389,6 +3389,10 @@ namespace DOL.GS
             if (target != null && IsRecoveryResting)
                 return;
 
+            // Owner 2026-12-15 (BossFightTactics): a caster or healer fighting an epic boss never swings a weapon, whatever asked it.
+            if (Brain is BotBrain bossBrain && bossBrain.RefusesMeleeInBossFight(target))
+                return;
+
             // An accepted attack is an action: stand before the attack update.
             SetSittingForClient(false);
 

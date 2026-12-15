@@ -100,7 +100,8 @@ namespace DOL.AI.Brain
                 }
                 else
                 {
-                    if (!BotHealerStation.DrawsWeapon(true, healed))
+                    // Owner 2026-12-15 (BossFightTactics): never against an epic boss.
+                    if (!BotHealerStation.DrawsWeapon(true, healed) || RefusesMeleeInBossFight(meleeAttacker))
                         return;
                     StopWalkingToStation();
                     Body.TargetObject = meleeAttacker;
