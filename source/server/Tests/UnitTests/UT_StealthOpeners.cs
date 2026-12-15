@@ -51,6 +51,15 @@ namespace DOL.UnitTests
         public void CriticalShotRequiresAStillTarget(bool runningFast, bool swingingInCombat, bool mezzed, bool allowed) =>
             Assert.That(BotStealthOpeners.CriticalShotTargetAllowed(runningFast, swingingInCombat, mezzed), Is.EqualTo(allowed));
 
+        [TestCase(eRangedAttackType.Normal, eRangedAttackState.None, true)]
+        [TestCase(eRangedAttackType.Normal, eRangedAttackState.Aim, false)]
+        [TestCase(eRangedAttackType.Normal, eRangedAttackState.ReadyToFire, false)]
+        [TestCase(eRangedAttackType.Normal, eRangedAttackState.Fire, false)]
+        [TestCase(eRangedAttackType.Critical, eRangedAttackState.None, false)]
+        [TestCase(eRangedAttackType.RapidFire, eRangedAttackState.None, false)]
+        public void ACriticalShotOnlyStartsANewShot(eRangedAttackType type, eRangedAttackState state, bool allowed) =>
+            Assert.That(BotStealthOpeners.CriticalShotWindow(type, state), Is.EqualTo(allowed));
+
         [TestCase(40, 50, false, 80)]
         [TestCase(40, 50, true, 60)]
         [TestCase(35, 50, true, 50)]

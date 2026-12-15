@@ -4027,7 +4027,7 @@ namespace DOL.AI.Brain
         {
             if (target == null || BotBody == null || !BotStealthOpeners.MayOpen(BotBody, target))
             {
-                ResetStealthOpenerAttempt();
+                ResetStealthOpenerAttempt(clearDone: BotBody?.IsStealthed != true);
                 return false;
             }
             if (_stealthOpenerDoneFor != null && _stealthOpenerDoneFor != target)
@@ -4080,6 +4080,11 @@ namespace DOL.AI.Brain
         private bool TryApproachAmbush(GameLiving target)
         {
             if (!BotRvrAmbush.CanApproach(BotBody, target)) return false;
+            // Owner 2026-12-15: a target given up for the short opener step is forgotten when the bot leaves combat and comes back.
+            if (_stealthOpenerDoneFor != null &&
+                (!_stealthOpenerDoneFor.IsAlive || _stealthOpenerDoneFor.CurrentRegionID != Body.CurrentRegionID ||
+                 !Body.IsStealthed && !Body.InCombat && !HasAggro))
+                ResetStealthOpenerAttempt(clearDone: true);
             int range = Body.MeleeAttackRange;
             if (BotRangedCombat.IsDedicatedArcher((eCharacterClass)BotBody.CharacterClass.ID) &&
                 BotRangedCombat.CanUse(BotBody, BotBody.Inventory.GetItem(eInventorySlot.DistanceWeapon)))
@@ -4090,8 +4095,11 @@ namespace DOL.AI.Brain
             // there and entering it again on the way looked like a stealther dancing in and out of stealth. A bot that is not hidden yet
             // still starts hiding at the entry range.
             if (!BotRvrAmbush.HidesThroughApproach(Body.IsStealthed, Body.GetDistanceTo(target))) return false;
+            bool wasStealthed = Body.IsStealthed;
             Body.Stealth(true);
             if (!Body.IsStealthed) return false; // A running song can legally prevent stealth.
+            if (!wasStealthed)
+                ResetStealthOpenerAttempt(clearDone: true);
             // The pet stays out of sight with the owner; it is summoned again once the fight begins (owner 2026-11-25).
             AutonomousAmbushStealth.ReleasePet(BotBody);
             // The follow stops one unit beyond its minimum, so ask for a point inside the range the check above uses.

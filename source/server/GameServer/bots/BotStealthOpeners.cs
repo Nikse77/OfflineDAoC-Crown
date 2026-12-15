@@ -61,6 +61,13 @@ namespace DOL.GS
                 target.effectListComponent?.ContainsEffectForEffectType(eEffect.Mez) == true ||
                 EffectListService.GetEffectOnTarget(target, eEffect.Mez) != null);
 
+        /// <summary>
+        /// A Critical Shot may only start a new shot, never turn a shot already being aimed/fired into a Critical Shot
+        /// (a player pressing the ability while firing is refused too). Pure.
+        /// </summary>
+        public static bool CriticalShotWindow(eRangedAttackType rangedAttackType, eRangedAttackState rangedAttackState) =>
+            rangedAttackType == eRangedAttackType.Normal && rangedAttackState == eRangedAttackState.None;
+
         /// <summary>The native chance to stay hidden while nocking an arrow: stealth spec / level, minus 20 for Critical Shot. Pure.</summary>
         public static int StealthStayChance(int stealthSpec, int level, bool criticalShot) =>
             stealthSpec * 100 / Math.Max(1, level) - (criticalShot ? 20 : 0);
@@ -119,7 +126,8 @@ namespace DOL.GS
                 !bot.HasAbility(Abilities.Critical_Shot) ||
                 endurance < RangeAttackComponent.CRITICAL_SHOT_ENDURANCE_COST)
                 return false;
-            if (bot.rangeAttackComponent == null || bot.rangeAttackComponent.RangedAttackType != eRangedAttackType.Normal)
+            if (bot.rangeAttackComponent == null ||
+                !CriticalShotWindow(bot.rangeAttackComponent.RangedAttackType, bot.rangeAttackComponent.RangedAttackState))
                 return false;
             if (bot.effectListComponent != null &&
                 (bot.effectListComponent.ContainsEffectForEffectType(eEffect.SureShot) ||
