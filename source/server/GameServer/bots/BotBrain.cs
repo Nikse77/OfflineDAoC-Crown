@@ -3770,6 +3770,10 @@ namespace DOL.AI.Brain
                 }
                 if (Body.TargetObject is GameLiving ambushTarget && TryApproachAmbush(ambushTarget))
                     return;
+                // Owner 2026-12-15: a stationary hidden bot faces its target before the positional opener check; TurnTo
+                // changes the heading at once, so CanUseStyle sees the right direction in this same turn.
+                if (Body.IsStealthed && !Body.IsMoving && Body.TargetObject is GameLiving turnTarget)
+                    Body.TurnTo(turnTarget);
                 // Owner 2026-12-15: an autonomous stealth opener (assassin style or archer Critical Shot) stays hidden
                 // for the opening blow; ordinary attacks still leave stealth before the swing.
                 bool stealthOpenerQueued = BotBody != null && Body.TargetObject is GameLiving openerTarget &&
@@ -4048,6 +4052,8 @@ namespace DOL.AI.Brain
             }
             long now = GameLoop.GameLoopTime;
             AttackData lastAttack = Body.attackComponent?.attackAction?.LastAttackData;
+            if (!Body.IsMoving)
+                Body.TurnTo(target);
             if (StyleProcessor.CanUseStyle(lastAttack, BotBody, opener, BotMeleeStylePolicy.Weapon(BotBody, opener)))
             {
                 ResetStealthOpenerAttempt();
