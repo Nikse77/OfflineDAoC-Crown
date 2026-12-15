@@ -341,7 +341,7 @@ Choose with this table:
 | anything under `source/tools/OfflineDaoc.ArmorSets/` or `OfflineDaoc.ArmorSets.Core/` | studio |
 | `VERSION.SERVER` / `VERSION.DASHBOARD` / `VERSION.CLIENT` / `VERSION.STUDIO` | server / dashboard / client / studio |
 | only `docs/`, `CHANGELOG.md`, `tools/dev-workflow/` | nothing: tell the owner, do not install |
-| anything else not copied into `playable\` (for example `source/tools/OfflineDaoc.ProgressImport/`) | nothing |
+| anything else not copied into `playable\` (for example `source/development-tools/`) | nothing |
 | installed commit unknown or not in the history | install that component (conservative) |
 
 A server-only install does not touch the dashboard or the client and does not need the dashboard closed; the dashboard stays open (or is
@@ -689,7 +689,7 @@ a proposal, and what you could *not* verify. Do not fix until the owner says to.
 There is no release and no release system yet. The first release will be **0.1**. Versioning and tags are in section 5.1: each installation bumps the component's build counter, and closing a base creates the `v<base>` tag. The plan decided on 2026-11-05: the world database is a
 fixed base (the owner's own game database with his progress removed) kept in the project's Releases, never in Git, plus numbered world SQL
 scripts kept in Git; a ledger table in the database records which scripts were applied; a check proves that the base plus all the scripts
-equals the clean world of a version; the convention for the scripts is in `world/README.md`. `source/tools/OfflineDaoc.ProgressImport/progress-policy.json` lists the tables that hold a player's
+equals the clean world of a version; the convention for the scripts is in `world/README.md`. `source/tools/progress-policy.json` lists the tables that hold a player's
 saves and `source/tools/release-world-defaults.json` the default keeps, doors and relics of a clean world. A public package must never ship
 `account.txt`, a played database, DXVK or diagnostics. A normal change does not need any of this: it needs only sections 5 and 6.
 

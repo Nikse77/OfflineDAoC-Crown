@@ -16,7 +16,7 @@ with a test (`UT_AutonomousGroupTargetPolicy` does it for the level windows). Th
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
 | `source/tools/OfflineDaoc.Dashboard.Desktop` | Windows dashboard (server control, bot creation, RvR views, ENTER REALM). The old launcher was removed on 2026-11-11. |
 | `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program for a computer that only plays (own .NET, offered by the web dashboard as a zip) |
-| `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool |
+| `source/tools/progress-policy.json` | The tables that hold a player's saved progress (a release empties them) |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/development-tools` | Navigation mesh builder and pathing source |
 | `tools/pet-art`, `tools/asset-tool` | Client art pipeline and the MPK and texture helpers |
@@ -106,7 +106,7 @@ running server. The full procedure, the decision table, the exit codes and the m
 This project has no release yet and no release system: the first release will be **0.1**, with its own system to be
 written. The plan is a fixed clean world database (the first base: the owner's own game database with his progress
 removed) plus numbered world SQL scripts kept in Git. The tables that hold a player's saves are listed in
-`source/tools/OfflineDaoc.ProgressImport/progress-policy.json`, and the default keep owners, levels and doors of a
+`source/tools/progress-policy.json`, and the default keep owners, levels and doors of a
 clean world in `source/tools/release-world-defaults.json`. The old builders, patcher and downloader of the original
 project's releases (0.2 to 0.37) were removed; they are in the Git history.
 

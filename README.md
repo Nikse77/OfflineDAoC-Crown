@@ -50,7 +50,7 @@ not maintained here.
   the owner's own armor sets (Armor Set Studio): [docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md).
 - **Where the code is:**
   - `source/server`: the game server and all bot AI.
-  - `source/tools`: the dashboard, the progress importer and the release tools.
+  - `source/tools`: the dashboard, Armor Set Studio and the release files.
   - `tools/pet-art`: the art pipeline used for the custom pets, weapons and spell effects.
 - **Forking:** you don't need permission to fork this repository and make it your own. Keep the
   existing licenses and credits ([THIRD_PARTY.md](THIRD_PARTY.md)).
@@ -61,7 +61,6 @@ not maintained here.
   - the full game client (0.36c: both clients)
   - clean world data and navigation meshes
   - the dashboard and server
-  - the progress import tool
   - the bundled .NET runtime
   - the source code
 

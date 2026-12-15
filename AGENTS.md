@@ -51,7 +51,7 @@ project. The game plays with the original DAoC client.
 | `source/tools/OfflineDaoc.Dashboard.Desktop` | The dashboard (server control, bots, RvR views, ENTER REALM). It replaced the old launcher on 2026-11-11 (the in-game version label is `MainWindow.VersionLabel`) |
 | `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program: the small window of a computer that only plays, with its own .NET; the dashboard serves it as a zip |
 | `source/tools/OfflineDaoc.ArmorSets` | Armor Set Studio: the owner's own Catacombs armor sets (own component `studio`); see [docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md) |
-| `source/tools/OfflineDaoc.ProgressImport` | Progress transfer tool (`progress-policy.json` lists the saved-progress tables) |
+| `source/tools/progress-policy.json` | The tables that hold a player's saved progress (a release empties them) |
 | `source/tools/release-world-defaults.json` | The default keep owners, levels and doors a clean world starts with |
 | `source/tools/*_035.py`, `*_02.py` | Earlier releases' pipelines, kept for reference |
 | `tools/pet-art` | Art pipeline for the private pet models and skins, pet weapons and spell effects. Each install step has a rollback. |
