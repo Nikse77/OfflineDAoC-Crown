@@ -47,9 +47,10 @@ namespace DOL.GS
 
         /// <summary>
         /// The range at which a bot sees a hidden enemy, by the same rule a player has (GamePlayer.CanDetect, owner 2026-11-25): the level of
-        /// the one looking minus the stealth specialization of the hidden one, times 20 plus 125; Detect Hidden against an enemy that has it
-        /// not, is not camouflaged and is not vanished: 50 per level plus 250 (the level difference cannot go below zero). The stealth buff of
-        /// the one looking is added. Capped at
+        /// the one looking minus the stealth specialization of the hidden one, times 20 plus 325; Detect Hidden against an enemy that has it
+        /// not, is not camouflaged and is not vanished: 50 per level plus 650 (the level difference cannot go below zero). Owner 2026-12-15:
+        /// the bases were 125 and 250; raised to 325 and 650 so that level 50 with composite 50 Stealth is detected at 325 units normally
+        /// and 650 with Detect Hidden. The stealth buff of the one looking is added. Capped at
         /// <see cref="HiddenSightMaximumRange"/>.
         /// </summary>
         public static int HiddenSightRange(int viewerLevel, int targetStealthSpec, bool viewerDetectHidden, bool targetDetectHidden,
@@ -61,8 +62,8 @@ namespace DOL.GS
             int stealth = System.Math.Clamp(targetStealthSpec, 0, 50);
             int levelDifference = System.Math.Max(0, viewerLevel - stealth);
             int range = viewerDetectHidden && !targetDetectHidden && !targetCamouflage
-                ? levelDifference * 50 + 250
-                : levelDifference * 20 + 125;
+                ? levelDifference * 50 + 650
+                : levelDifference * 20 + 325;
 
             if (viewerSeeHidden && !targetIsAssassin && !targetCamouflage)
                 range = System.Math.Max(range, 2700 - 36 * stealth);
