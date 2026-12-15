@@ -337,7 +337,9 @@ namespace DOL.AI.Brain
             if (bot.IsAttacking)
                 bot.StopAttack();
             bot.TargetObject = null;
-            if (GameLoop.GameLoopTime >= _nextStaleTargetLog && log.IsInfoEnabled)
+            // Owner 2026-12-15: a dead target is an ordinary kill (99.7% of 65,000 lines in 2.5 hours); only a live enemy left
+            // far away or in another region is logged.
+            if (target.IsAlive && GameLoop.GameLoopTime >= _nextStaleTargetLog && log.IsInfoEnabled)
             {
                 _nextStaleTargetLog = GameLoop.GameLoopTime + 60_000;
                 log.Info($"BOT_STALE_TARGET_DROPPED bot=\"{bot.Name}\" id={bot.DatabaseID} target=\"{target.Name}\" alive={target.IsAlive} " +
