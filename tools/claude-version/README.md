@@ -1,9 +1,9 @@
-# Database and client helpers from the 0.33 development copy
+# World database scripts
 
-These are small, focused scripts that were used while building 0.33. They expect to sit at
-`<playable>/tools/claude-version/` and work on that folder's `runtime`. Read a script before
-running it: several are one-time migrations, and every script that writes makes a backup first.
-Close the launcher, the game and the server before running any of them.
+Small, focused scripts that change the world database or read it. Every script that writes refuses to run while
+`CoreServer` is running, makes a backup first and can undo its change (`restore` or `rollback`). Run them from the
+repository with the server stopped: `python -I tools/claude-version/<script>.py [restore|rollback] --db <path to runtime/data/opendaoc.sqlite3.db>`.
+The one-time migrations already applied to the current database were removed on 2026-12-15; they are in the Git history.
 
 | Script | What it does |
 |---|---|

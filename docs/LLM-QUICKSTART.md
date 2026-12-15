@@ -7,8 +7,8 @@ don't need the author's permission to fork it.
 
 1. **Fork it:** click **Fork** on this GitHub page, then clone your fork, or use **Code > Download
    ZIP**.
-2. **Get a playable folder:** the source alone isn't the playable game. This project has no release yet (the
-   first one will be 0.1); until then you need a playable folder of your own.
+2. **Get a playable folder:** the source alone isn't the playable game. This project has no public release
+   yet; until then you need a playable folder of your own.
 3. **Keep two folders:** the source checkout, where you edit code, and a separate playable folder,
    where you test builds.
 
@@ -30,7 +30,9 @@ don't need the author's permission to fork it.
 | Autonomous gamebot goals, camps, groups, travel | `source/server/GameServer/bots/autonomous` |
 | Companion bots and class combat AI | `source/server/GameServer/bots` |
 | Commands, combat, spells, pets | `source/server/GameServer` |
-| The dashboard (it replaced the launcher) | `source/tools/OfflineDaoc.Dashboard.Desktop` |
+| The desktop and web dashboard (it replaced the launcher) | `source/tools/OfflineDaoc.Dashboard.Desktop` (the web pages are in `Web/app`) |
+| The client-only program of a PC that only plays | `source/tools/OfflineDaoc.Dashboard.Client` |
+| Armor Set Studio | `source/tools/OfflineDaoc.ArmorSets`, `OfflineDaoc.ArmorSets.Core` |
 | Pet art, weapons, spell effects | `tools/pet-art` (see its README) |
 | World data (spawns, spells, items) | the playable folder's `runtime/data/opendaoc.sqlite3.db`. Write changes as a script with a backup, and never commit a played database |
 

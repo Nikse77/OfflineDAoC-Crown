@@ -1,6 +1,6 @@
 # Developer start
 
-Offline DAoC Crown, **0.1** development. Read these first:
+Offline DAoC Crown, in development (the current base is in [VERSION](VERSION)). Read these first:
 
 - [AGENTS.md](AGENTS.md): project rules and layout.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): how to build, test and install into a playable folder.

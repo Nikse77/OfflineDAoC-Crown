@@ -272,12 +272,12 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo 2>&1 | tail -3   
 
 ### 5.1 Version and build counters
 
-The version is the base in `VERSION` plus the component's build counter:
+The version is the base in `VERSION` (for example `0.3`) plus the component's build counter:
 
-- **server**: `VERSION.SERVER` → `0.2.<server counter>`
-- **dashboard**: `VERSION.DASHBOARD` → `0.2.<dashboard counter>`; the desktop and web dashboard share it.
-- **client**: `VERSION.CLIENT` → `0.2.<client counter>`; the client-only program has its own counter (owner 2026-12-02). The dashboard serves it, but its version is independent and comes from the client's own DLL.
-- **studio**: `VERSION.STUDIO` → `0.2.<studio counter>`; Armor Set Studio has its own counter and component (owner 2026-12-12), see [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md).
+- **server**: `VERSION.SERVER` → `<base>.<server counter>`
+- **dashboard**: `VERSION.DASHBOARD` → `<base>.<dashboard counter>`; the desktop and web dashboard share it.
+- **client**: `VERSION.CLIENT` → `<base>.<client counter>`; the client-only program has its own counter (owner 2026-12-02). The dashboard serves it, but its version is independent and comes from the client's own DLL.
+- **studio**: `VERSION.STUDIO` → `<base>.<studio counter>`; Armor Set Studio has its own counter and component (owner 2026-12-12), see [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md).
 
 Every installation increments the counter of the component being installed, **before the build**, and the counter change is committed with the installation. The normal path is `install.ps1` (section 6), which runs the bump itself: do not bump by hand before it, or the number counts twice. Use `version.ps1 bump` alone only when preparing a build without installing it:
 
@@ -302,7 +302,7 @@ When the owner says to increase or set the version to a different number, close 
 ... version.ps1 set -Next 0.3
 ```
 
-The close creates the annotated tag `v<current base>` at HEAD (the last commit of the closed version), resets all three counters to 0 and writes the new base. Commit the version change, then push the branch and the tag (`git push origin main --tags`).
+The close creates the annotated tag `v<current base>` at HEAD (the last commit of the closed version), resets all four counters to 0 and writes the new base. Commit the version change, then push the branch and the tag (`git push origin main --tags`).
 
 ---------------------------------------------------------------------------------------------------
 
@@ -381,7 +381,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 4. Server: builds `source/server/Tests/Tests.csproj -c Release` and runs `dotnet test --no-build` **for the tests the changed files can
    affect** (owner 2026-11-24, see 6.4.1). Dashboard or client: runs the dashboard's own tests first, then builds the dashboard and/or
    `OfflineDaoc.Dashboard.Client`.
-5. Checks that the built DLLs report the expected product version (`0.2.<counter>+<commit>`); a mismatch stops before copying.
+5. Checks that the built DLLs report the expected product version (`<base>.<counter>+<commit>`); a mismatch stops before copying.
 6. Copies `GameServer.dll`/`.pdb` to `runtime/server`, `runtime/server/lib` and `runtime/server/win-x64`. It also copies `CoreBase.dll`,
    `CoreDatabase.dll` or `CoreServer.dll` (and PDBs) when the source under the matching folder changed since the installed build.
    A server install also copies `QUICK COMMANDS.txt`, `ALL SERVER COMMANDS.txt`, `THIRD_PARTY.md` and `LICENSE` from the repository root to

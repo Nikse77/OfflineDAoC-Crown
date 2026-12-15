@@ -16,11 +16,14 @@ with a test (`UT_AutonomousGroupTargetPolicy` does it for the level windows). Th
 | `source/server` | OpenDAoC-based server (`Dawn of Light.sln`): game logic, companion bots, autonomous gamebots, tests |
 | `source/tools/OfflineDaoc.Dashboard.Desktop` | Windows dashboard (server control, bot creation, RvR views, ENTER REALM). The old launcher was removed on 2026-11-11. |
 | `source/tools/OfflineDaoc.Dashboard.Client` | The client-only program for a computer that only plays (own .NET, offered by the web dashboard as a zip) |
+| `source/tools/OfflineDaoc.Dashboard.Tests` | Tests of the desktop and web dashboard and of the client-only program |
+| `source/tools/OfflineDaoc.ArmorSets*` | Armor Set Studio (own component `studio`) and its tests; see [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md) |
 | `source/tools/progress-policy.json` | The tables that hold a player's saved progress (a release empties them) |
 | `source/tools/release-world-defaults.json` | Default owner and level of every keep and the state of every keep door, applied to every release world |
 | `source/development-tools` | Navigation mesh builder and pathing source |
 | `tools/pet-art`, `tools/asset-tool` | Client art pipeline and the MPK and texture helpers |
-| `tools/claude-version` | Small database and client helpers used since 0.33 |
+| `tools/claude-version` | World database scripts (run with the server stopped; `--db <path>` from the repository) |
+| `tools/dev-workflow` | The installer (`install.ps1`), the version counters (`version.ps1`) and the server stop/start scripts |
 
 A playable folder has:
 - `runtime/server`: server binaries plus `navmesh/`
@@ -49,8 +52,8 @@ dotnet test  Tests/Tests.csproj -c Release --no-build --nologo   # want "Non sup
 - The Tests project builds `GameServer` and the other server projects. The product that gets installed is
   `source/server/build/Tests/Release/lib/GameServer.dll` (and its `.pdb`). The solution `Dawn of Light.sln` also builds, but the
   workflow always uses `Tests.csproj` so the installed file and the tested file are the same.
-- At 0.1 development (2026-11-23): **4,632 server tests passed, 0 failed**.
-- The dashboard has no automated tests (the launcher's tests were removed with it on 2026-11-11).
+- The dashboards and the client-only program have their own tests (`source/tools/OfflineDaoc.Dashboard.Tests`), and so has
+  Armor Set Studio (`source/tools/OfflineDaoc.ArmorSets.Tests`); the studio's may run while the server runs.
 
 ## Install into a playable folder
 
@@ -63,13 +66,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\instal
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components server
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components dashboard
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components client
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components studio
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components both
 powershell -NoProfile -ExecutionPolicy Bypass -File ".\tools\dev-workflow\install.ps1" -Components all
 ```
 
 The script:
 
-1. bumps and commits the version (`VERSION` plus `VERSION.SERVER`/`VERSION.DASHBOARD`/`VERSION.CLIENT`; see
+1. bumps and commits the version (`VERSION` plus `VERSION.SERVER`/`VERSION.DASHBOARD`/`VERSION.CLIENT`/`VERSION.STUDIO`; see
    [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1);
 2. stops the server when it is installed and closes the dashboard when it is installed; a client-only install leaves both running;
 3. builds and tests the server, or builds the dashboard and/or the client-only program;
@@ -84,22 +88,12 @@ running server. The full procedure, the decision table, the exit codes and the m
 
 **Test in game.** Automated tests are not a substitute for an in-game check.
 
-## Editions and the custom class
+## The Sluaghbinder (discontinued)
 
-- **The switch:** the server setting `classes / enable_sluaghbinder`
-  (`ServerProperties.Properties.ENABLE_SLUAGHBINDER`) is on by default.
-- **When it's off:**
-  - `AutonomousBotIdentityGenerator` never rolls or lists the Sluaghbinder.
-  - The dashboard's bot batches skip class 63.
-  - Character creation treats the Hibernian Mauler slot as the disabled native class again.
-- **The 0.36 database** sets the switch off and removes the Sluaghbinder trainer, the wisp and the
-  class's skill rows. The 0.36 client (SHA-256 `f55ed6b0…`, unchanged since 0.35) is the 0.36b client
-  without its two Sluaghbinder patches: the normal v0.32 `game.dll` (`67dcf68a…`) with
-  `patch_bounty_map_client.py`, `patch_quest_marker_range_client.py`, `patch_classic_warmap_client.py`
-  and `patch_quest_journal_button_client.py` applied, in that order.
-- **0.36b** uses the Sluaghbinder client `game.dll` (`e1d471bb…`), which relabels the Mauler slot.
-- **The dashboard** reads the same switch and shows VERSION 0.36b or VERSION 0.36. (Those were the 0.36 editions; the current version
-  scheme is `0.2.<build counter>`, see [WORKFLOW-AND-COMMANDS.md](WORKFLOW-AND-COMMANDS.md), section 5.1.)
+The original project's custom Hibernian class was discontinued on 2026-10-30: no generator, `/spawn` menu, dashboard batch or
+character creation offers it, whatever the server setting `classes / enable_sluaghbinder` says, and its quest line does not start;
+its trainer and wisp were removed from the world. The details are in [AGENTS.md](../AGENTS.md). (The original project's 0.36 and
+0.36b editions, with and without the class, are in the Git history.)
 
 ## Releases
 
