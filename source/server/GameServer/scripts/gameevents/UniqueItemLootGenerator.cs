@@ -105,7 +105,7 @@ namespace DOL.GS
                         }
                     }
                 }
-                catch (Exception e)
+                catch (Exception)
                 {
                     DisplaySyntax(client);
                 }
@@ -459,20 +459,7 @@ namespace DOL.GS
          private static void GenerateWeapon(GameLiving player, eCharacterClass charClass, eObjectType type, eInventorySlot invSlot)
         {
 			//need to figure out shield size
-			eColor color = eColor.White;
 			eRealm realm = player.Realm;
-			switch (realm)
-			{
-				case eRealm.Hibernia:
-					color = eColor.Green_4;
-					break;
-				case eRealm.Albion:
-					color = eColor.Red_4;
-					break;
-				case eRealm.Midgard:
-					color = eColor.Blue_4;
-					break;
-			}
 			if(type == eObjectType.Shield)
             {
 				int shieldSize = GetShieldSizeFromClass(charClass);

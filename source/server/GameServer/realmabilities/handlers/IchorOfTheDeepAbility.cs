@@ -10,12 +10,11 @@ namespace DOL.GS.RealmAbilities
 	{
 		public IchorOfTheDeepAbility(DbAbility dba, int level) : base(dba, level) { }
 
-		private ECSGameTimer m_expireTimerID;
-		private ECSGameTimer m_rootExpire;
+		private ECSGameTimer m_expireTimerID = null;
 		private int dmgValue = 0;
 		private int duration = 0;
 		private GamePlayer caster;
-		private ECSGameEffect _ichorEffect;
+		private ECSGameEffect _ichorEffect = null;
 
 		public override void Execute(GameLiving living)
 		{

@@ -102,13 +102,7 @@ namespace DOL.GS
         /// </summary>
         private static bool CanSupplySiege(GameBot bot)
         {
-            if (SyntheticSiegeEquipment) return true;
-            if (BotSiegeRuntime.Item(bot,BotSiegeRuntime.Kit(bot.Realm,BotSiegeKind.Ram))!=null) return true;
-            var merchant=FindReachableSiegeMerchant(bot);
-            long price=merchant?.TradeItems?.GetAllItems().Values.OfType<DbItemTemplate>()
-                .Where(t=>t.Price>0 && AutonomousSiegePolicy.IsRamKit(bot.Realm,t.Id_nb)).Select(t=>t.Price).DefaultIfEmpty(0).Min() ?? 0;
-            bool slot=bot.Inventory!=null && bot.Inventory.FindFirstEmptySlot(eInventorySlot.FirstBackpack,eInventorySlot.LastBackpack)!=eInventorySlot.Invalid;
-            return AutonomousSiegePolicy.CanSupplyRam(false,AutonomousBotEconomy.GetMoney(bot.DatabaseID),price,slot);
+            return SyntheticSiegeEquipment;
         }
 
         private bool TryRunSiegeJob(GameBot bot)

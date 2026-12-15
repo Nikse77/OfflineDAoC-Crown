@@ -283,7 +283,6 @@ namespace DOL.GS.SpamMob
 
     public class SpamMobNPC : GameNPC
     {
-        private Spell dot;
         private Spell af;
         private Spell str;
         private Spell con;

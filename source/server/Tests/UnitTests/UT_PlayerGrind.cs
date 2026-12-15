@@ -40,7 +40,8 @@ namespace DOL.UnitTests
         {
             private Human() : base(null, null) { }
             public GameClient Connection;
-            public bool Moving, Casting, Combat;
+            public bool Moving, Combat;
+            public bool Casting = false;
             public int PositionX;
             public override GameClient Client => Connection;
             public override bool IsAlive => true;

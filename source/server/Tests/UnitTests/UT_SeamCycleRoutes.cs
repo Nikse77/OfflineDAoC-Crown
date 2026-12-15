@@ -324,7 +324,6 @@ public class UT_SeamCycleRoutes
             lines.Add($"border points of zone {z14.ID} for Albion: {borders.Length}");
             foreach (Vector3 b in borders)
             {
-                int ok = 0;
                 lines.Add($"   {b:0}");
             }
             for (int slot = 0; slot < 24; slot++)

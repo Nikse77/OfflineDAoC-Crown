@@ -212,8 +212,6 @@ namespace DOL.GS.Scripts
 
             string msg = "Voting ended!";
 
-            int listStart = 1;
-            ArrayList filters = null;
             List<GamePlayer> players = ClientService.Instance.GetPlayers();
 
             // counting the votes for each option

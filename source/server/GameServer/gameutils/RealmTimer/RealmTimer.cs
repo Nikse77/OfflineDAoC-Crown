@@ -21,7 +21,7 @@ public class RealmTimer
 
         if (playerAccount == null) return false;
 
-        if (playerAccount.Realm_Timer_Last_Combat == null || playerAccount.Realm_Timer_Realm == 0) return true;
+        if (playerAccount.Realm_Timer_Realm == 0) return true;
 
         double timeLeftOnTimer = TimeLeftOnTimer(player);
         if (timeLeftOnTimer <= 0) 

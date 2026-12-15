@@ -123,8 +123,6 @@ namespace DOL.GS.Scripts
 
                 default: 
                     return false;
-
-                return true;
             }
         }
 

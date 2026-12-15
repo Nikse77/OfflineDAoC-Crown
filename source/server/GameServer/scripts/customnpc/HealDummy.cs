@@ -5,7 +5,7 @@ namespace DOL.GS
     public class HealDummy : GameTrainingDummy {
         Int32 Healing = 0;
         DateTime StartTime;
-        TimeSpan TimePassed;
+        TimeSpan TimePassed = TimeSpan.Zero;
         Boolean StartCheck = true;
 
         public override int Health { get => base.MaxHealth / 5; set { } }

@@ -82,7 +82,7 @@ public sealed class UT_BonedancerSupportCastLifecycle
 
     private sealed class Commander : TestNpc
     {
-        public byte TestLevel = 15;
+        public new byte TestLevel = 15;
         public override byte Level { get => TestLevel; set => TestLevel = value; }
         public override bool IsAlive => true;
         public override bool IsCrowdControlled => false;

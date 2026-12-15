@@ -441,7 +441,7 @@ namespace DOL.GS
             }
             if (canReportNews)
             {
-                if (killer is not Olcasgean or Olcasgean2)
+                if (killer is not Olcasgean)
                     ReportNews(killer);
             }
             base.Die(killer);
@@ -966,7 +966,7 @@ namespace DOL.GS
             }
             if (canReportNews)
             {
-                if(killer is not Olcasgean or Olcasgean2)
+                if (killer is not Olcasgean)
                     ReportNews(killer);
             }
             base.Die(killer);

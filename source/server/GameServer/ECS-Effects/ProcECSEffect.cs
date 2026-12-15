@@ -9,12 +9,6 @@ namespace DOL.GS
 
         public override void OnStartEffect()
         {
-            eChatType chatType = eChatType.CT_SpellPulse;
-            if (SpellHandler.Spell.Pulse == 0)
-            {
-                chatType = eChatType.CT_Spell;
-            }
-            
             // "A crystal shield covers you."
             // "A crystal shield covers {0}'s skin."
             OnEffectStartsMsg(true, false, true);

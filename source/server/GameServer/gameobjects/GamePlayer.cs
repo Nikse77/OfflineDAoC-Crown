@@ -11308,8 +11308,6 @@ namespace DOL.GS
                     // Custom feature to make stealthed NPCs actually invisible.
                     // Currently disabled.
                     return true;
-                    int detectionRange = Math.Clamp(1500 + (Level - enemy.Level) * 50, 500, 3000);
-                    return IsWithinRadius(enemy, detectionRange);
                 }
                 default:
                     return true;

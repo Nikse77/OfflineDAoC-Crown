@@ -136,7 +136,6 @@ namespace DOL.GS
         #endregion
 
         #region Pick Random Player, PlayerEnter
-        private bool CheckNullPlayer = false;
         public static GameLiving randomtarget=null;
         public static GameLiving RandomTarget
         {

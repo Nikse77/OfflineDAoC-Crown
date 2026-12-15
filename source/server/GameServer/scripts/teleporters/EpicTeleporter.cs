@@ -62,7 +62,6 @@ namespace DOL.GS.Scripts
                     }
                     //else if (t.Group.MemberCount <= 3) //You dont have enough
                         //t.Out.SendMessage("You need a group of at least 4 adventurers for this encounter!", eChatType.CT_System, eChatLoc.CL_SystemWindow);
-                    break;
             
 
                 default: break;

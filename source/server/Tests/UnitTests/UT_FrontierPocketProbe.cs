@@ -366,7 +366,6 @@ namespace DOL.UnitTests
 
                     var leader = new Vector3(334880, 417728, 6528);
                     var member = new Vector3(334650, 418030, 5850);
-                    Zone ZoneOf(Vector3 p) => p.Y < 417792 ? za : zb;
                     Vector3? leaderFloor = nav.GetClosestPoint(za, leader, 64, 64, 600, nav.DefaultFilters);
                     Vector3? memberFloor = nav.GetClosestPoint(zb, member, 64, 64, 600, nav.DefaultFilters);
                     lines.Add($"leader {leader} floor {leaderFloor}; member {member} floor {memberFloor}");

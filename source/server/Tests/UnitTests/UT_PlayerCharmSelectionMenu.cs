@@ -17,7 +17,7 @@ namespace DOL.UnitTests
         private sealed class TestRegion : Region
         {
             private TestRegion() : base(default) { }
-            public bool Capital;
+            public bool Capital = false;
             public override bool IsCapitalCity => Capital;
         }
         private sealed class Player : GamePlayer

@@ -3264,18 +3264,6 @@ namespace DOL.GS
                 case eProperty.Skill_OdinsWill:
                     {
                         return false;
-                        if (level < 10)
-                        {
-                            if (type == eObjectType.Studded)
-                                return true;
-                            return false;
-                        }
-                        else
-                        {
-                            if (type == eObjectType.Chain)
-                                return true;
-                            return false;
-                        }
                     }
                 case eProperty.Skill_Pacification:
                     {
@@ -3703,11 +3691,6 @@ namespace DOL.GS
                 case eProperty.Skill_FistWraps:
                     {
                         return false;
-                        //Maulers
-                        if (type == eObjectType.Leather) //Maulers can only wear leather.
-                            return true;
-
-                        break;
                     }
 
             }
@@ -4126,9 +4109,6 @@ namespace DOL.GS
                 case eProperty.Skill_OdinsWill:
                     {
                         return false;
-                        if (type == eObjectType.Sword || type == eObjectType.Spear || type == eObjectType.Shield)
-                            return true;
-                        break;
                     }
                 case eProperty.Skill_Parry:
                     if (charClass != eCharacterClass.Berserker &&  //midgard
@@ -4203,9 +4183,6 @@ namespace DOL.GS
                 case eProperty.Skill_ShadowMastery:
                     {
                         return false;
-                        if (type == eObjectType.Piercing)
-                            return true;
-                        break;
                     }
                 case eProperty.Skill_Shields:
                     {

@@ -7,3 +7,5 @@
 - [ ] Server-dashboard push notifications on set events (events configurable on the server side).
 - [ ] Event: dragon in the frontier
 - [ ] King Raid: invasion of an enemy realm
+- [ ] Warning phase B: analyzers and modernization (CS8632, CS9216, CA*, SYSLIB*, NU*, MSB3042)
+- [ ] Warning phase C: CS0618 legacy DoL effect system (decide migration vs NoWarn)

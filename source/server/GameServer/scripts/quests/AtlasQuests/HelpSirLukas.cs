@@ -461,9 +461,7 @@ namespace DOL.GS.Quests.Albion
 				WhisperReceiveEventArgs wArgs = (WhisperReceiveEventArgs) args;
 				if (quest == null)
 				{
-					switch (wArgs.Text)
 					{
-						
 					}
 				}
 				else

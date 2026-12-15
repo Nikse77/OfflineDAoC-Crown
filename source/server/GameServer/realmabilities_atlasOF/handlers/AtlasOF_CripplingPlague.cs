@@ -20,7 +20,7 @@ namespace DOL.GS.RealmAbilities
         public const int Range = 1500;
         public const int DurationSeconds = 10;
         public const int ReuseSeconds = 60;
-        public const int Icon = 3425;
+        public new const int Icon = 3425;
         public const int CastEffect = 3425;
 
         private Spell m_spell;

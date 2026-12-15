@@ -745,110 +745,11 @@ namespace DOL.GS.Commands
 					{
 						client.Out.SendMessage("Guild banners are not enabled on this server.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
 						return;
-
-						if (client.Player.Guild.GuildLevel < 7)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.GuildLevelReq"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-
-						long bannerPrice = (client.Player.Guild.GuildLevel * 100);
-
-						if (client.Player.Guild == null)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.NotMember"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-						if (client.Player.Guild.GuildBanner)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerAlready"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-
-						TimeSpan lostTime = DateTime.Now.Subtract(client.Player.Guild.GuildBannerLostTime);
-
-						if (lostTime.TotalMinutes < Properties.GUILD_BANNER_LOST_TIME)
-						{
-							int hoursLeft = (int)((Properties.GUILD_BANNER_LOST_TIME - lostTime.TotalMinutes + 30) / 60);
-							if (hoursLeft < 2)
-							{
-								int minutesLeft = (int)(Properties.GUILD_BANNER_LOST_TIME - lostTime.TotalMinutes + 1);
-								client.Out.SendMessage("Your guild banner was lost to the enemy. You must wait " + minutesLeft + " minutes before you can purchase another one.", eChatType.CT_Guild, eChatLoc.CL_ChatWindow);
-							}
-							else
-							{
-								client.Out.SendMessage("Your guild banner was lost to the enemy. You must wait " + hoursLeft + " hours before you can purchase another one.", eChatType.CT_Guild, eChatLoc.CL_ChatWindow);
-							}
-							return;
-						}
-
-						if (client.Player.Guild.BountyPoints > bannerPrice || client.Account.PrivLevel > (int)ePrivLevel.Player)
-						{
-							client.Out.SendCustomDialog("Are you sure you buy a guild banner for " + bannerPrice + " guild bounty points? ", ConfirmBannerBuy);
-							client.Player.TempProperties.SetProperty(GUILD_BANNER_PRICE, bannerPrice);
-						}
-						else
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerNotAfford"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-
-						break;
 					}
 					case "summon":
 					{
 						client.Out.SendMessage("Guild banners are not enabled on this server.", eChatType.CT_System, eChatLoc.CL_SystemWindow);
 						return;
-
-						if (client.Player.Guild == null)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.NotMember"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-						if (!client.Player.Guild.GuildBanner)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerNone"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-						if (client.Player.Group == null && client.Account.PrivLevel == (int)ePrivLevel.Player)
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerNoGroup"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							return;
-						}
-						foreach (GamePlayer guildPlayer in client.Player.Guild.GetListOfOnlineMembers())
-						{
-							if (guildPlayer.GuildBanner != null)
-							{
-								client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerGuildSummoned"), eChatType.CT_Guild, eChatLoc.CL_SystemWindow);
-								return;
-							}
-						}
-
-						if (client.Player.Group != null)
-						{
-							foreach (GamePlayer groupPlayer in client.Player.Group.GetPlayersInTheGroup())
-							{
-								if (groupPlayer.GuildBanner != null)
-								{
-									client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerGroupSummoned"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-									return;
-								}
-							}
-						}
-
-						if (client.Player.CurrentRegion.IsRvR)
-						{
-							GuildBanner banner = new GuildBanner(client.Player);
-							banner.Start();
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerSummoned"), eChatType.CT_System, eChatLoc.CL_SystemWindow);
-							client.Player.Guild.SendMessageToGuildMembers(string.Format("{0} has summoned the guild banner!", client.Player.Name), eChatType.CT_Guild, eChatLoc.CL_SystemWindow);
-						}
-						else
-						{
-							client.Out.SendMessage(LanguageMgr.GetTranslation(client.Account.Language, "Scripts.Player.Guild.BannerNotRvR"), eChatType.CT_Guild, eChatLoc.CL_SystemWindow);
-						}
-
-						break;
 					}
 					case "buff":
 					{

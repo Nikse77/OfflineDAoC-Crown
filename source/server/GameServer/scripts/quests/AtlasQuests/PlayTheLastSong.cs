@@ -392,9 +392,7 @@ namespace DOL.GS.Quests.Midgard
 				WhisperReceiveEventArgs wArgs = (WhisperReceiveEventArgs) args;
 				if (quest == null || IsSinging)
 				{
-					switch (wArgs.Text)
 					{
-						
 					}
 				}
 				else

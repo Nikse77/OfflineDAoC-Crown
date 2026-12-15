@@ -19,7 +19,7 @@ namespace DOL.UnitTests
         {
             private Actor() : base((OfflineWorldBotRecord)null) { }
             public bool Alive;
-            public int PositionX;
+            public int PositionX = 0;
             public int Stops, Switches;
             public override bool IsAlive => Alive;
             public override int X => PositionX;

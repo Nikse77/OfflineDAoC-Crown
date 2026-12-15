@@ -560,7 +560,6 @@ public class LostStoneofArawn : BaseQuest
         {
             var wArgs = (WhisperReceiveEventArgs) args;
             if (quest == null)
-                switch (wArgs.Text)
                 {
                 }
             else
@@ -637,7 +636,6 @@ public class LostStoneofArawn : BaseQuest
         {
             var wArgs = (WhisperReceiveEventArgs) args;
             if (quest == null)
-                switch (wArgs.Text)
                 {
                 }
             else

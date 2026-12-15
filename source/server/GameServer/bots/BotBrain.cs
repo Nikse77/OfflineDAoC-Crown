@@ -2038,14 +2038,6 @@ namespace DOL.AI.Brain
                     }
                     return listed;
                 }
-
-                _pendingExchangeItem = candidate.Item;
-                _pendingExchangePrice = listingPrice;
-                _pendingExchangeListTick = now + 7_000 + Random.Shared.Next(4_001);
-                SetExchangeStatus(bot, $"Asking the realm about {candidate.Item.Name}",
-                    $"Will list the real item for {listingPrice} copper after the chatter");
-                bot.StopMoving();
-                return true;
             }
 
             AutonomousBotEconomy.PurchaseCandidate purchase = AutonomousBotEconomy.IsBackpackFull(bot)
