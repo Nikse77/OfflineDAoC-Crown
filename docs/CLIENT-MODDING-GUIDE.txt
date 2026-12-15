@@ -139,7 +139,7 @@ CONFIRMED
 - spells.csv: insert before the 14999 sentinel.
 - Spell tooltip identity (TooltipId) is read as a SIGNED 16-bit value: 590xx
   server IDs arrive negative and the hover is blank. Use a unique id in a safe
-  unused range (seed_sluaghbinder.py uses 29000 + (spellId - 59000), max 32767).
+  unused range (the Sluaghbinder used 29000 + (spellId - 59000), max 32767).
   Reusing a template's icon as the delve identity makes ranks resolve to each
   other. The server substitutes the spell's own identity only for
   PacketLib1110.UsesOwnTooltipIdentity (59000-59111); extend that range when
@@ -195,7 +195,8 @@ UNCONFIRMED
     spell that looks right) and set only Spell.ClientEffect. Examples:
     Sluaghbinder life drains -> 10079 (naburite drinker's drain); Abhartach's
     Bane DoTs -> 3425 (Plague Spores cloud). Monster-only effects are rare; most
-    monster spells borrow player effects. Tool: install_bane_drain_update.py.
+    monster spells borrow player effects. (The Sluaghbinder's installer was
+    removed on 2026-12-15; it is in the Git history.)
 
 6.2 Recolour a borrowed effect (example: green Cairn strength buffs)
     a. Trace the chain: spells.csv row (cols 6-13) -> speffects.csv -> spnifs.csv
@@ -406,10 +407,6 @@ blender_views.py / blender_render.py / blender_weapons.py / weapon_preview.py
 test_blood_shield_sandbox.py   sandboxed installer test
 work/barrow-deflection/draw_icon.py   32x32 icon art
 tools/claude-version (GitHub) = tools\ (local):
-install_bane_drain_update.py   drain/DoT animations, shared recast, effect group
-install_ghastly_healer.py      zombie priest -> ghastly healer (name, model, robes, spells)
-seed_sluaghbinder.py           fresh-world Sluaghbinder data (keeps stock visuals
-                               unless a private model id is listed)
 helmet_face_check.py           helmet mesh family + extension counts
 move_realm_exchange_npcs.py    move NPC rows by Mob_ID (Realm Exchange example, section 12.3)
 add_moher_spectre_sentinel_spawns.py   spawn copies of existing monsters (section 12.5)
