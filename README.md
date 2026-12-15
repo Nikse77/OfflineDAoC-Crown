@@ -45,8 +45,34 @@ Claude) and directed and play-tested by the project owner.
   RvR, the realm events and the records; a web dashboard shows the same on another PC or a phone.
 - **Play on a LAN.** One PC runs the server; other PCs play through a small client-only program that also
   keeps their game client up to date ([docs/LAN-PLAY.md](docs/LAN-PLAY.md)).
-- **The game client.** The original DAoC client, with a few patches of this project: floating combat
-  numbers, the rulers' crowns on the map and other interface additions.
+- **The game client.** The original DAoC client with this project's patches. Each patch is a script that
+  rebuilds `game.dll` from the previous one; the list and the order are in the client's `tools/READ.ME`.
+  - *Combat and interface*
+    - Floating combat numbers: damage dealt and taken, heals, pet damage, misses and resists, in two
+      columns that fade out.
+    - SEQ window and `/seq`: sequences of styles and spells, with a backup style and the weapon to use.
+    - SKILLS window: styles shown as a tree by weapon line, and the spell lines.
+    - Three extra quickbars (QBAR1+, QBAR2+, QBAR3+) with keys, tooltips and rotation.
+    - Cast bar, and a bigger centre-screen message.
+    - Name categories for `/hidenames` and `/shownames`: bots count as players, companions as group.
+    - Enemy realm NPC names in red.
+  - *Map*
+    - The rulers' crowns: the High King in gold, the Kings in silver.
+    - Enemy realm bots as coloured dots.
+  - *Skin and windows*
+    - "bysanUI for Crown" skin: logo, version, release window, TTF fonts, a wider target bar and a
+      rebuilt summary window.
+    - Unused buttons removed (CL XP, Find, Set LFG), an Options menu without graphics presets, and
+      default window positions for new characters.
+  - *Graphics*
+    - Longer view distance outdoors (an "Extended" choice), camera zoom up to 1000, denser grass.
+    - HD splash screens, HD zone loading screens and HD textures for keeps, capitals and Darkness Falls.
+  - *Characters and animations*
+    - Character creation shows only the races and classes the server accepts.
+    - Fast NPCs run instead of walking; bots and companions sit when the server says so.
+    - The owner's crowns and armor sets as new wearable models.
+  - *Inherited from Offline DAoC*: the native raid window, the bounty map and quest markers, the Quest
+    Journal button, bot markers on the map, the classic war map and observer flight.
 - **Armor Set Studio.** A separate program to make the owner's own armor sets and helms from your own
   paintings ([docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md)).
 - **Seasons.** The Midwinter festival decorates the capitals from 8 December to 6 January.
