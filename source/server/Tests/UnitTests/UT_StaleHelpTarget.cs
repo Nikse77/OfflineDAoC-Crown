@@ -27,5 +27,17 @@ namespace DOL.UnitTests
         [TestCase(false, true, 100, true)]
         public void AFarDeadOrOtherRegionEnemyIsDropped(bool alive, bool sameRegion, double distance, bool expected) =>
             Assert.That(AutonomousGroupCombat.IsStaleEnemyTarget(alive, sameRegion, distance), Is.EqualTo(expected));
+
+        // Owner 2026-12-15: a bot left in the aggro state with nothing to fight leaves it; a fight of any kind keeps it.
+        [TestCase(true, true, false, false, false, true, TestName = "Aggro state with nothing left is left")]
+        [TestCase(false, true, false, false, false, false, TestName = "Idle bot is untouched")]
+        [TestCase(true, false, false, false, false, false, TestName = "Pet-only fight keeps the adopted enemy")]
+        [TestCase(true, true, true, false, false, false, TestName = "Fighting necromancer servant keeps the state")]
+        [TestCase(true, true, false, true, false, false, TestName = "Ordered pull keeps the state")]
+        [TestCase(true, true, false, false, true, false, TestName = "Mesmerized or stunned bot keeps the state")]
+        public void AFinishedAggroStateIsLeft(bool inAggroState, bool aggroListEmpty, bool hasAggro, bool orderedPull,
+            bool mezzedOrStunned, bool expected) =>
+            Assert.That(AutonomousGroupCombat.LeavesFinishedAggroState(inAggroState, aggroListEmpty, hasAggro, orderedPull,
+                mezzedOrStunned), Is.EqualTo(expected));
     }
 }

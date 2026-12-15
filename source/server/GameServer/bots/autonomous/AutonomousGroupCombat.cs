@@ -40,6 +40,15 @@ namespace DOL.GS
         public static bool IsStaleEnemyTarget(bool alive, bool sameRegion, double distance) =>
             !alive || !sameRegion || distance > BotBrain.MAX_AGGRO_LIST_DISTANCE;
 
+        /// <summary>
+        /// Owner 2026-12-15: an autonomous bot left in the aggro state with nothing to fight goes back to idle/follow, the
+        /// exit rule of the aggro state's own think: empty aggro list (after its cleanup), no aggro (a fighting necromancer
+        /// servant counts as aggro), no ordered pull, not mesmerized or stunned. Pure.
+        /// </summary>
+        public static bool LeavesFinishedAggroState(bool inAggroState, bool aggroListEmpty, bool hasAggro,
+            bool orderedPull, bool mezzedOrStunned) =>
+            inAggroState && aggroListEmpty && !hasAggro && !orderedPull && !mezzedOrStunned;
+
         private sealed class Engagement { public long Since; }
         private static readonly ConditionalWeakTable<GameBot, Engagement> Engagements = new();
 

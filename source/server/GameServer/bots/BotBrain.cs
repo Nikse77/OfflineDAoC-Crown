@@ -293,6 +293,38 @@ namespace DOL.AI.Brain
         }
 
         private long _nextStaleTargetLog;
+        private long _nextStaleAggroStateLog;
+
+        /// <summary>
+        /// Owner 2026-12-15: in the dragon raid of 23:50 four groups stood at the lair marker until the dragon's breath hit
+        /// them. Their bots had entered the aggro state on the march (group help against the giants); the aggro list then
+        /// emptied outside the state machine (stale target drop), and the autonomous controller kept every turn while there
+        /// was no fight, so the aggro state's own think, the only way out of it, never ran. Every later
+        /// <c>SetCurrentState(AGGRO)</c> ran the aggro exit first and cleared the target it had just set (the raid engage of
+        /// the dragon). An autonomous bot not led by a player now applies that same exit before its turn: the aggro list is
+        /// cleaned with the state's own rule and, when nothing is left, the bot goes back to follow or idle.
+        /// </summary>
+        private void LeaveFinishedAggroState()
+        {
+            if (BotBody is not { IsAutonomousWorldBot: true, IsPlayerLedGroup: false } bot ||
+                FSM.GetCurrentState()?.StateType != eFSMStateType.AGGRO)
+                return;
+            foreach (GameLiving living in AggroList.Keys)
+            {
+                if (ShouldBeRemovedFromAggroList(living))
+                    AggroList.TryRemove(living, out _);
+            }
+            if (!AutonomousGroupCombat.LeavesFinishedAggroState(true, AggroList.IsEmpty, HasAggro,
+                    ActiveOrderedPullTarget != null, bot.IsMezzed || bot.IsStunned))
+                return;
+            if (GameLoop.GameLoopTime >= _nextStaleAggroStateLog && log.IsInfoEnabled)
+            {
+                _nextStaleAggroStateLog = GameLoop.GameLoopTime + 60_000;
+                log.Info($"BOT_STALE_AGGRO_LEFT bot=\"{bot.Name}\" id={bot.DatabaseID} region={bot.CurrentRegionID} " +
+                         $"inCombat={bot.InCombat} target=\"{bot.TargetObject?.Name}\"");
+            }
+            FSM.SetCurrentState(AssistedPlayer?.IsAlive == true ? eFSMStateType.FOLLOW : eFSMStateType.IDLE);
+        }
 
         /// <summary>
         /// Owner 2026-12-14: an autonomous bot lets go of an enemy target it no longer faces (dead, another region, beyond
@@ -1463,6 +1495,7 @@ namespace DOL.AI.Brain
 
             BotEmotes.Tick(BotBody);
             DropStaleEnemyTarget();
+            LeaveFinishedAggroState();
             LogCompanionState();
             if (!HasAggro && Body != null && !Body.InCombat)
                 _reactionFightStarted = false;
