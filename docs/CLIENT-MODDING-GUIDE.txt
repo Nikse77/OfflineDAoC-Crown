@@ -436,14 +436,9 @@ files; it is all server database rows (and, for scripted NPCs, server code).
 - The server reads Mob once at start. Write rows only with the server,
   dashboard and client closed (GOLDEN RULE 1), then start the server again.
   Read-only queries are safe while it runs (open the file with ?mode=ro).
-- Find rows by Mob_ID, never by Name. Some names are rolled per install: the
-  setup tool gives each install's exchange brokers a random name from a list,
-  so another player's Camelot broker may not be called Adalyn.
-- Some rows are REWRITTEN by the setup tool on a new install:
-  source/tools/OfflineDaoc.Setup/Program.cs EnsureRealmExchangeBrokers writes
-  the Realm Exchange brokers and their guards (Mob_ID offline-realm-exchange-*).
-  When you move those, change the coordinates there too, or a fresh install
-  puts them back.
+- Find rows by Mob_ID, never by Name. Some names were rolled per install by
+  the old setup tool (removed 2026-12-15): the Realm Exchange brokers
+  (Mob_ID offline-realm-exchange-*) may have another name in another database.
 - Some NPCs are not rows at all but are created by code. Example: the
   Pilus'Fury fire trap is spawned at fixed coordinates by Amminus Pilus's
   script (GameServer/scripts/mobs/AlbionMobs/AmminusPilus.cs). Moving those

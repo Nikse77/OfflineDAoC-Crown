@@ -5,8 +5,8 @@ The removed-row archive is never treated as authority.  A row is eligible only
 when a 2002 map corroborates its zone, monster name, level, and approximate map
 location (outdoors), or its dungeon roster and room cluster (dungeons).  This
 tool is read-only with respect to SQLite; the generated immutable ID manifest is
-consumed by OfflineDaoc.Setup after the native navmesh test has rejected unsafe
-rows.
+applied to the database after the native navmesh test has rejected unsafe rows
+(the setup tool that consumed it was removed on 2026-12-15).
 """
 
 from __future__ import annotations
