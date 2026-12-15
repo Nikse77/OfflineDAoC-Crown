@@ -4355,9 +4355,6 @@ namespace DOL.GS
                 case eProperty.Skill_Dementia:
                     {
                         return false;
-                        if (type == eObjectType.Piercing)
-                            return true;
-                        break;
                     }
                 case eProperty.AllArcherySkills:
                     {
@@ -4449,39 +4446,12 @@ namespace DOL.GS
                             return true;
                     }
                 case eProperty.Skill_Aura_Manipulation: //Maulers
-                    {
-                        return false;
-                        if (type == eObjectType.MaulerStaff || type == eObjectType.FistWraps)
-                            return true;
-                        break;
-                    }
                 case eProperty.Skill_Magnetism: //Maulers
-                    {
-                        return false;
-                        if (type == eObjectType.FistWraps || type == eObjectType.MaulerStaff)
-                            return true;
-                        break;
-                    }
                 case eProperty.Skill_MaulerStaff: //Maulers
-                    {
-                        return false;
-                        if (type == eObjectType.MaulerStaff)
-                            return true;
-                        break;
-                    }
                 case eProperty.Skill_Power_Strikes: //Maulers
-                    {
-                        return false;
-                        if (type == eObjectType.MaulerStaff || type == eObjectType.FistWraps)
-                            return true;
-                        break;
-                    }
                 case eProperty.Skill_FistWraps: //Maulers
                     {
                         return false;
-                        if (type == eObjectType.FistWraps)
-                            return true;
-                        break;
                     }
             }
             return false;
