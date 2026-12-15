@@ -291,7 +291,6 @@ namespace DOL.GS.SpamMob
 
         public SpamMobNPC() : base(new SpamMobBrain())
         {
-            if (dot == null)
             {
                 DbSpell spell = new DbSpell();
                 spell.AllowAdd = false;
