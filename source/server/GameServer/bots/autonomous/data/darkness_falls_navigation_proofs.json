@@ -359333,7 +359333,7 @@
     "raidEventOnly": 85
   },
   "source": {
-    "navPath": "C:\\Users\\thedo\\Desktop\\Hiatus\\DAOC HIATUS\\OFFLINE DAOC SLUAGHBINDER VERSION\\Darkness Falls Nav Patch Strategy\\all-climbs-directed-drops-v5\\zone249.nav",
+    "navPath": "zone249.nav",
     "navSha256": "41f1489c66ec465d203142590e060b136bc1ed4b6310fb64b28a9694dd3a9d8d",
     "mobSnapshotSha256": "ecdd2a18d7c219092ec67d1664cf9521dfb226eff997ca64eca22e6876760cd7",
     "climbLinksSha256": "d5360a766c46c369ec3a40b2ce3237b54cb0499eb8d780270b8409c2d6527f26",
@@ -359342,7 +359342,7 @@
     "proofSha256": "9b410172fa2d33ef88bcf926e1648847dadad6233c72a425aeae93d1dd35a893",
     "idScreenSha256": "1cd484f4009219ea0e2e8347e93f6ead939b303c4e2a45a3e2e23209ef459227",
     "physicalAuditSha256": "61a5f657e40e62443362a9f4d6704948d9c219f3fc646278ab1e074c2746c09d",
-    "physicalSourceObjPath": "C:\\Users\\thedo\\Desktop\\Hiatus\\DAOC HIATUS\\Offline DAOC extra files\\development source\\OpenDAoC-BuildNav\\bin\\Release\\net10.0-windows7.0\\base\\zones\\zone249.obj",
+    "physicalSourceObjPath": "zone249.obj",
     "physicalSourceObjSha256": "94C76EF9A28C5AB784FC31933AF8CE5B897479C2BEF0FEC6A1BCACA4E20BC966",
     "physicalMethod": "All 1,816 previously native-route-complete, non-flying, <=60, non-raid V5 candidates are checked against 8-GU source OBJ floor samples and raw/corrected torso rays. Every sample must have walkable source support within 28.7 GU vertically and 6 GU laterally, all successive source-floor steps must be <=28.7 GU, and neither foot nor torso ray may hit source geometry. A single short steep stair riser is accepted only between walkable source surfaces separated by <=28.7 GU and <=16.1 GU XY. Other uncertain edges and all mob IDs using them are excluded. This is a conservative geometry screen, not client proof."
   },

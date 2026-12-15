@@ -35,7 +35,7 @@ from pathlib import Path
 from PIL import Image
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]                                   # ...\new class test - CLAUDE VERSION
+ROOT = HERE.parents[1]                                   # the playable folder: the script expects <playable>\tools\pet-art
 CLIENT = ROOT / "runtime" / "client-opendaoc" / "app"
 DB = ROOT / "runtime" / "data" / "opendaoc.sqlite3.db"
 sys.path.insert(0, str(HERE))
