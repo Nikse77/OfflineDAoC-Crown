@@ -76,6 +76,16 @@ Shadowblade 50 to 53, Nightshade 51 to 52, Scout 49, Hunter and Ranger 49 to 50)
 at full range inside the 120 degrees ahead, at half the range in the rest of the circle, and at no range at all in the 25 degree blind arc
 behind it, whoever of the bots is looking (`BotRvrAmbush`; what a player's own client shows is left alone).
 
+Owner 2026-12-15: the solo autonomous stealth bots now open from stealth against enemy-realm players and bots in RvR and
+battleground tasks (`BotStealthOpeners`; companions and PvE enemies are unchanged). A hidden assassin (Infiltrator, Shadowblade,
+Nightshade) tries `Perforate Artery` when the target is in its front half, otherwise `Backstab II` (or `Backstab` when it is not
+learned), with the best anytime style as backup. It may take a short step (at most 1.5 seconds) inside the native arc of the chosen
+opener, without crossing to the other half or circling the target; if it cannot, it attacks with the anytime style. A hidden archer
+(Scout, Hunter, Ranger) opens with `Critical Shot` when the target satisfies the native conditions (not running, not swinging in
+combat, not mezzed) and it has the ability and endurance. The native stealth opener bypasses the target's defences for a `GameBot`
+attacker as it does for a player (never for ordinary NPCs); the native nocking chance to stay hidden (Stealth × 100 / level, −20 for
+Critical Shot) applies to bots too.
+
 ## How it was found
 
 Read only, nothing in the server or the database was changed.

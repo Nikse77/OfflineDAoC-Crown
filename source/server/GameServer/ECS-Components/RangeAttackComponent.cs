@@ -201,6 +201,12 @@ namespace DOL.GS
                 if (!_owner.IsWithinRadius(target, _owner.attackComponent.AttackRange))
                     return eCheckRangeAttackStateResult.Stop;
 
+                // Owner 2026-12-15: a bot's Critical Shot uses the same target conditions as a player's (not running, not
+                // swinging in combat, not mezzed); when they fail it falls back to a normal shot.
+                if (_owner is GameBot && RangedAttackType is eRangedAttackType.Critical && target is GameLiving living &&
+                    !BotStealthOpeners.CriticalShotTargetAllowed(living))
+                    RangedAttackType = eRangedAttackType.Normal;
+
                 return eCheckRangeAttackStateResult.Fire;
             }
         }

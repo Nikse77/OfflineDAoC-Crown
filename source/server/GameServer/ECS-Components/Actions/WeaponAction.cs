@@ -105,6 +105,8 @@ namespace DOL.GS
             // Unstealth before attack animation.
             if (_owner is GamePlayer playerOwner)
                 playerOwner.Stealth(false);
+            else if (_owner is GameBot botOwner)
+                botOwner.Stealth(false);
 
             // Show the animation.
             if (mainHandAttackData.AttackResult is not eAttackResult.HitUnstyled and not eAttackResult.HitStyle && leftHandAttackData != null)

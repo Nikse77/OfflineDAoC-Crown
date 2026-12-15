@@ -778,6 +778,17 @@ namespace DOL.GS
                     npc.StopMoving();
             }
 
+            // Owner 2026-12-15: an autonomous archer starting a bow attack from stealth follows the same native rule as a player:
+            // stealth spec / level chance to stay hidden while nocking, minus 20 for Critical Shot.
+            if (npc is GameBot stealthBot && stealthBot.ActiveWeaponSlot is eActiveWeaponSlot.Distance && stealthBot.IsStealthed)
+            {
+                int stayStealthed = BotStealthOpeners.StealthStayChance(
+                    stealthBot.GetModifiedSpecLevel(Specs.Stealth), stealthBot.Level,
+                    stealthBot.rangeAttackComponent.RangedAttackType is eRangedAttackType.Critical);
+                if (!Util.Chance(stayStealthed))
+                    stealthBot.Stealth(false);
+            }
+
             if (LivingStartAttack())
             {
                 npc.TargetObject = _startAttackTarget;
@@ -1716,7 +1727,11 @@ namespace DOL.GS
 
             bool stealthStyle = false;
 
-            if (ad.Style != null && ad.Style.StealthRequirement && playerAttacker != null && StyleProcessor.CanUseStyle(lastAttackData, playerAttacker, ad.Style, attackerWeapon))
+            // Owner 2026-12-15: the stealth opener bypasses the target's defences for player and GameBot attackers alike
+            // (never for ordinary NPCs, so a PvE mob with a stealth style keeps its normal checks).
+            GameLiving stealthAttacker = ad.Attacker is GamePlayer or GameBot ? ad.Attacker : null;
+            if (ad.Style != null && ad.Style.StealthRequirement && stealthAttacker != null &&
+                StyleProcessor.CanUseStyle(lastAttackData, stealthAttacker, ad.Style, attackerWeapon))
             {
                 stealthStyle = true;
                 defenseDisabled = true;

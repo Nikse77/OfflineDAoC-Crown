@@ -3770,7 +3770,14 @@ namespace DOL.AI.Brain
                 }
                 if (Body.TargetObject is GameLiving ambushTarget && TryApproachAmbush(ambushTarget))
                     return;
-                if (Body.IsStealthed)
+                // Owner 2026-12-15: an autonomous stealth opener (assassin style or archer Critical Shot) stays hidden
+                // for the opening blow; ordinary attacks still leave stealth before the swing.
+                bool stealthOpenerQueued = BotBody != null && Body.TargetObject is GameLiving openerTarget &&
+                    BotMeleeStylePolicy.TryQueueStealthOpener(BotBody, openerTarget, Body.attackComponent?.attackAction?.LastAttackData);
+                bool criticalShotAttempt = !stealthOpenerQueued && BotBody != null &&
+                    Body.TargetObject is GameLiving shotTarget &&
+                    BotStealthOpeners.CanAttemptCriticalShot(BotBody, shotTarget, Body.Endurance);
+                if (Body.IsStealthed && !stealthOpenerQueued && !criticalShotAttempt)
                     Body.Stealth(false);
 
                 if (Body.TargetObject is GameLiving pullTarget && pullTarget == ActiveOrderedPullTarget &&
@@ -3963,6 +3970,14 @@ namespace DOL.AI.Brain
                         }
                     }
 
+                    bool criticalShot = Body.ActiveWeaponSlot == eActiveWeaponSlot.Distance &&
+                        Body.TargetObject is GameLiving criticalTarget &&
+                        BotStealthOpeners.CanAttemptCriticalShot(BotBody, criticalTarget, Body.Endurance);
+                    if (criticalShot)
+                        Body.rangeAttackComponent.RangedAttackType = eRangedAttackType.Critical;
+                    if (Body.IsStealthed && !criticalShot && !BotMeleeStylePolicy.HasQueuedStealthOpener(BotBody))
+                        Body.Stealth(false);
+
                     // Preserve a draw already in progress. Melee keeps its
                     // existing follow/retry behavior; a new target still starts.
                     if (Body.ActiveWeaponSlot != eActiveWeaponSlot.Distance ||
@@ -3985,6 +4000,83 @@ namespace DOL.AI.Brain
             if (Body.IsStealthed && !CompanionStealth.HoldsStealth(BotBody) && !AutonomousAmbushStealth.Holds(BotBody)) Body.Stealth(false);
         }
 
+        private long _nextStealthOpenerMoveTick;
+        private bool _hasStealthOpenerPoint;
+        private Vector3 _stealthOpenerPoint;
+        private GameLiving _stealthOpenerTarget;
+        private GameLiving _stealthOpenerDoneFor;
+        private long _stealthOpenerAttemptUntil;
+
+        private void ResetStealthOpenerAttempt(bool clearDone = false)
+        {
+            _stealthOpenerTarget = null;
+            _stealthOpenerAttemptUntil = 0;
+            _stealthOpenerPoint = default;
+            _hasStealthOpenerPoint = false;
+            _nextStealthOpenerMoveTick = 0;
+            if (clearDone)
+                _stealthOpenerDoneFor = null;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-15: a hidden autonomous assassin may take a short step inside the native arc of its opener (Perforate Artery
+        /// in the front half, Backstab II/I in the rear half). It never crosses to the other half or circles the target: after
+        /// <see cref="BotStealthOpeners.PositionAttemptMilliseconds"/> it gives up and attacks with the anytime style.
+        /// </summary>
+        private bool TryStealthOpenerPositioning(GameLiving target)
+        {
+            if (target == null || BotBody == null || !BotStealthOpeners.MayOpen(BotBody, target))
+            {
+                ResetStealthOpenerAttempt();
+                return false;
+            }
+            if (_stealthOpenerDoneFor != null && _stealthOpenerDoneFor != target)
+                _stealthOpenerDoneFor = null;
+            if (_stealthOpenerDoneFor == target)
+                return false;
+            Style opener = BotStealthOpeners.OpenerStyle(BotBody, target);
+            if (opener == null || !BotMeleeStylePolicy.OpenerUsable(BotBody, opener))
+            {
+                ResetStealthOpenerAttempt();
+                return false;
+            }
+            long now = GameLoop.GameLoopTime;
+            AttackData lastAttack = Body.attackComponent?.attackAction?.LastAttackData;
+            if (StyleProcessor.CanUseStyle(lastAttack, BotBody, opener, BotMeleeStylePolicy.Weapon(BotBody, opener)))
+            {
+                ResetStealthOpenerAttempt();
+                return false;
+            }
+            if (_stealthOpenerTarget != target)
+            {
+                if (_stealthOpenerTarget != null)
+                    ResetStealthOpenerAttempt();
+                _stealthOpenerTarget = target;
+                _stealthOpenerAttemptUntil = now + BotStealthOpeners.PositionAttemptMilliseconds;
+                _nextStealthOpenerMoveTick = 0;
+                _hasStealthOpenerPoint = false;
+            }
+            if (now >= _stealthOpenerAttemptUntil)
+            {
+                _stealthOpenerDoneFor = target;
+                ResetStealthOpenerAttempt();
+                return false;
+            }
+            bool front = BotStealthOpeners.InFrontHalf(target, BotBody);
+            float distance = Math.Max(40f, Body.MeleeAttackRange - 30f);
+            Vector3 spot = OnTheFloor(BotStealthOpeners.OpenerPosition(target, front, distance));
+            bool spotMoved = !_hasStealthOpenerPoint || Vector3.DistanceSquared(_stealthOpenerPoint, spot) > 100f * 100f;
+            if (spotMoved || now >= _nextStealthOpenerMoveTick && !Body.IsMoving)
+            {
+                Body.StopFollowing();
+                Body.WalkTo(spot, Body.MaxSpeed);
+                _stealthOpenerPoint = spot;
+                _hasStealthOpenerPoint = true;
+                _nextStealthOpenerMoveTick = now + 400;
+            }
+            return true;
+        }
+
         private bool TryApproachAmbush(GameLiving target)
         {
             if (!BotRvrAmbush.CanApproach(BotBody, target)) return false;
@@ -3992,7 +4084,8 @@ namespace DOL.AI.Brain
             if (BotRangedCombat.IsDedicatedArcher((eCharacterClass)BotBody.CharacterClass.ID) &&
                 BotRangedCombat.CanUse(BotBody, BotBody.Inventory.GetItem(eInventorySlot.DistanceWeapon)))
                 range = 1_000;
-            if (Body.IsWithinRadius(target, range)) return false;
+            if (Body.IsWithinRadius(target, range))
+                return TryStealthOpenerPositioning(target);
             // Owner 2026-11-26: an approach that is already hidden stays hidden beyond the old 2,000-unit entry range. Leaving stealth
             // there and entering it again on the way looked like a stealther dancing in and out of stealth. A bot that is not hidden yet
             // still starts hiding at the entry range.

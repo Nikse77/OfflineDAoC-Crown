@@ -95,6 +95,56 @@ namespace DOL.GS
         private static bool IsTauntStyle(GameBot bot, Style style) =>
             style != null && bot?.StylesTaunt?.Contains(style) == true;
 
+        public static bool IsStealthOpenerStyle(Style style) =>
+            BotStealthOpeners.IsAssassinOpenerStyle(style);
+
+        public static bool OpenerUsable(GameBot bot, Style style) =>
+            bot?.Inventory != null && bot.ActiveWeapon != null &&
+            IsStealthOpenerStyle(style) && style.Level <= bot.Level &&
+            MatchesWeapon(style, bot.ActiveWeapon, bot.Inventory.GetItem(eInventorySlot.LeftHandWeapon), bot.ActiveWeaponSlot) &&
+            StyleProcessor.CheckEnduranceCost(bot, Weapon(bot, style), style) && bot.CheckStyleStun(style);
+
+        /// <summary>The stealth opener the bot can execute right now (inside the native arc), or null.</summary>
+        public static Style StealthOpenerNow(GameBot bot, GameLiving target, AttackData lastAttack)
+        {
+            if (target == null || !BotStealthOpeners.MayOpen(bot, target))
+                return null;
+            Style opener = BotStealthOpeners.OpenerStyle(bot, target);
+            if (opener == null || !OpenerUsable(bot, opener))
+                return null;
+            return StyleProcessor.CanUseStyle(lastAttack, bot, opener, Weapon(bot, opener)) ? opener : null;
+        }
+
+        /// <summary>Queues the stealth opener and its anytime backup before the first swing; true when one is ready now.</summary>
+        public static bool TryQueueStealthOpener(GameBot bot, GameLiving target, AttackData lastAttack)
+        {
+            if (bot?.styleComponent == null)
+                return false;
+            Style opener = StealthOpenerNow(bot, target, lastAttack);
+            if (opener == null)
+                return false;
+            bot.styleComponent.NextCombatStyle = opener;
+            bot.styleComponent.NextCombatBackupStyle = SelectAnytime(bot, lastAttack);
+            bot.styleComponent.NextCombatStyleTime = GameLoop.GameLoopTime;
+            return true;
+        }
+
+        public static bool HasQueuedStealthOpener(GameBot bot) =>
+            bot?.styleComponent?.NextCombatStyle is { } style && IsStealthOpenerStyle(style);
+
+        private static Style SelectAnytime(GameBot bot, AttackData lastAttack)
+        {
+            bool avoidsTaunt = AvoidsTauntStyles(bot);
+            Style anytime = null;
+            foreach (Style style in bot.Styles)
+            {
+                if (avoidsTaunt && IsTauntStyle(bot, style)) continue;
+                if (Usable(bot, style, lastAttack) && SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime))
+                    anytime = style;
+            }
+            return anytime;
+        }
+
         public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued = true)
         {
             if (bot?.Styles == null || !BotWeaponStats.FitsConfiguredSlot(bot, bot.ActiveWeapon,
@@ -102,8 +152,15 @@ namespace DOL.GS
                 bot.ActiveWeaponSlot == eActiveWeaponSlot.Distance)
                 return null;
             bool avoidsTaunt = AvoidsTauntStyles(bot);
-            // Preserve a deliberate tank taunt, but revalidate at the actual swing.
+            // Preserve a deliberate tank taunt or a stealth opener, but revalidate at the actual swing.
             Style queued = bot.styleComponent.NextCombatStyle;
+            if (preserveQueued && IsStealthOpenerStyle(queued) && OpenerUsable(bot, queued) &&
+                BotStealthOpeners.MayOpen(bot, bot.TargetObject as GameLiving) &&
+                StyleProcessor.CanUseStyle(lastAttack, bot, queued, Weapon(bot, queued)))
+            {
+                bot.styleComponent.NextCombatBackupStyle = SelectAnytime(bot, lastAttack);
+                return queued;
+            }
             if (preserveQueued && Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued))) return queued;
             Style best = null;
             Style anytime = null;
@@ -115,7 +172,8 @@ namespace DOL.GS
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;
             }
             bot.styleComponent.NextCombatBackupStyle = anytime;
-            return best;
+            Style opener = StealthOpenerNow(bot, bot.TargetObject as GameLiving, lastAttack);
+            return opener ?? best;
         }
     }
 }
