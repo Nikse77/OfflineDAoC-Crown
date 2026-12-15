@@ -614,7 +614,11 @@ public sealed partial class AutonomousWorldBotController
         {
             bot.TargetObject = boss;
             brain.AddToAggroList(boss, Math.Max(100, boss.EffectiveLevel * 12));
-            brain.FSM.SetCurrentState(eFSMStateType.AGGRO);
+            // Owner 2026-12-15: SetCurrentState runs the aggro exit even for the same state, which clears the target just set.
+            // A pet owner whose pet fights alone stays in the aggro state (its aggro list holds the pet's enemy, HasAggro is
+            // false), so the engage would be cleared on every tick.
+            if (brain.FSM.GetCurrentState()?.StateType != eFSMStateType.AGGRO)
+                brain.FSM.SetCurrentState(eFSMStateType.AGGRO);
             SetRvrStatus(bot, "Raid: attacking", boss.Name, "The raid's army fights its target");
             return true;
         }
