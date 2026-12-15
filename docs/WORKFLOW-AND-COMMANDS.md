@@ -554,7 +554,7 @@ inventories, economy). It is not in Git and a played copy never leaves the machi
 - **Backups go in `playable/runtime/backups/`.** For a consistent copy use the SQLite backup API, `.backup` or `VACUUM INTO`; if you copy
   files by hand, stop the server and keep `.db` + `-wal`/`-shm` together. Never put backups in the repository or `runtime/server`.
 - **Changes to the world are made only through scripts** in `tools/claude-version/`, each with a *restore*: look at an existing one
-  (`set_top_speed_songs.py`, `add_weapon_reskin_master.py`, `remove_sluaghbinder_npcs.py`) and copy its pattern: refuse to run while
+  (`set_raid_buff_seconds.py`, `add_dragon_raid_heralds.py`) and copy its pattern: refuse to run while
   `CoreServer` is running, write the old values to a small json beside the database (or take a copy), print what it changed, accept `restore`
   and `--db PATH`. Run: `python -I tools/claude-version/<script>.py [restore] [--db <path>]`, with the server **stopped**.
 - **Orphan unique items** are cleaned by the server itself at every start, before the world and the bots load: every `ItemUnique` row

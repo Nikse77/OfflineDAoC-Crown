@@ -609,8 +609,8 @@ public static class SluaghbinderEpicQuestRuntime
         // even with quests disabled, so worn pieces always resolve to a template.
         SluaghbinderEpicArmor.EnsureTemplates();
 
-        // The Sluaghbinder is discontinued (owner 2026-10-30). Its trainer and wisp are removed from the world
-        // (tools/claude-version/remove_sluaghbinder_npcs.py), and its quests, quest monsters and markers no longer start.
+        // The Sluaghbinder is discontinued (owner 2026-10-30). Its trainer and wisp were removed from the world
+        // on 2026-10-30, and its quests, quest monsters and markers no longer start.
         // The armour templates above stay so pieces an old character still owns resolve.
         if (Discontinued || !ServerProperties.Properties.LOAD_QUESTS)
             return;
