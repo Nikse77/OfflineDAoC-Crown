@@ -293,7 +293,6 @@ namespace DOL.AI.Brain
         }
 
         private long _nextStaleTargetLog;
-        private long _nextStaleAggroStateLog;
 
         /// <summary>
         /// Owner 2026-12-15: in the dragon raid of 23:50 four groups stood at the lair marker until the dragon's breath hit
@@ -317,12 +316,6 @@ namespace DOL.AI.Brain
             if (!AutonomousGroupCombat.LeavesFinishedAggroState(true, AggroList.IsEmpty, HasAggro,
                     ActiveOrderedPullTarget != null, bot.IsMezzed || bot.IsStunned))
                 return;
-            if (GameLoop.GameLoopTime >= _nextStaleAggroStateLog && log.IsInfoEnabled)
-            {
-                _nextStaleAggroStateLog = GameLoop.GameLoopTime + 60_000;
-                log.Info($"BOT_STALE_AGGRO_LEFT bot=\"{bot.Name}\" id={bot.DatabaseID} region={bot.CurrentRegionID} " +
-                         $"inCombat={bot.InCombat} target=\"{bot.TargetObject?.Name}\"");
-            }
             FSM.SetCurrentState(AssistedPlayer?.IsAlive == true ? eFSMStateType.FOLLOW : eFSMStateType.IDLE);
         }
 
