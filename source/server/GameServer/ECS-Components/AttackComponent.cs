@@ -13,12 +13,15 @@ using DOL.GS.ServerProperties;
 using DOL.GS.SkillHandler;
 using DOL.GS.Styles;
 using DOL.Language;
+using DOL.Logging;
 using static DOL.GS.GameObject;
 
 namespace DOL.GS
 {
     public class AttackComponent : IServiceObject
     {
+        private static readonly Logger log = LoggerManager.Create(typeof(AttackComponent));
+
         public GameLiving owner;
         public WeaponAction weaponAction; // This represents the current weapon action, which may become outdated when resolving ranged attacks.
         public AttackAction attackAction;
@@ -1231,7 +1234,29 @@ namespace DOL.GS
 
             // Handles CC breaks, ablatives...
             owner.OnAttackEnemy(ad);
+            LogBotStealthOpener(ad, action);
             return ad;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-15: one line for every successful bot stealth opener: the assassin styles (Backstab, Backstab II,
+        /// Perforate Artery) and the archers' Critical Shot hits.
+        /// </summary>
+        private static void LogBotStealthOpener(AttackData ad, WeaponAction action)
+        {
+            if (ad?.Attacker is not GameBot bot ||
+                ad.AttackResult is not eAttackResult.HitStyle and not eAttackResult.HitUnstyled)
+                return;
+            string opener = ad.Style?.StealthRequirement == true && ad.AttackResult == eAttackResult.HitStyle
+                ? ad.Style.Name
+                : action?.RangedAttackType is eRangedAttackType.Critical ? "Critical Shot" : null;
+            if (opener == null)
+                return;
+            string targetClass = ad.Target is GameBot targetBot ? targetBot.ClassName
+                : ad.Target is GamePlayer targetPlayer ? targetPlayer.CharacterClass?.Name ?? string.Empty : string.Empty;
+            log.Info($"BOT_STEALTH_OPENER bot=\"{bot.Name}\" id={bot.DatabaseID} class=\"{bot.ClassName}\" opener=\"{opener}\" " +
+                     $"target=\"{ad.Target?.Name}\" targetClass=\"{targetClass}\" damage={ad.Damage} styleDamage={ad.StyleDamage} " +
+                     $"region={bot.CurrentRegionID} at={bot.X},{bot.Y},{bot.Z}");
         }
 
         public double CalculateDamageTypeModifier(DbInventoryItem weapon)
