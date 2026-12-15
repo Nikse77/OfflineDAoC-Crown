@@ -11170,8 +11170,8 @@ namespace DOL.GS
             if (vanish)
                 return false;
             int range = HasAbility(Abilities.DetectHidden) && !bot.HasAbility(Abilities.DetectHidden) && !camouflage
-                ? levelDiff * 50 + 650
-                : levelDiff * 20 + 325;
+                ? levelDiff * 50 + 500
+                : levelDiff * 20 + 250;
             if (HasAbilityType(typeof(AtlasOF_SeeHidden)) && bot.CharacterClass?.IsAssassin != true && !camouflage)
                 range = Math.Max(range, 2700 - 36 * stealthLevel);
             range += BaseBuffBonusCategory[eProperty.Skill_Stealth];
@@ -11208,10 +11208,10 @@ namespace DOL.GS
                      * http://www.critshot.com/forums/showthread.php?threadid=3142
                      * The person doing the looking has a chance to find them based on their level, minus the stealthed person's stealth spec.
                      *
-                     * -Normal detection range = (viewer level - target stealth spec) * 20 + 325
-                     * -Detect Hidden Range = (viewer level - target stealth spec) * 50 + 650
+                     * -Normal detection range = (viewer level - target stealth spec) * 20 + 250
+                     * -Detect Hidden Range = (viewer level - target stealth spec) * 50 + 500
                      * -See Hidden range = 2700 - (36 * target stealth spec)
-                     * Owner 2026-12-15: the normal and Detect Hidden bases were raised from 125 and 250 to 325 and 650.
+                     * Owner 2026-12-15: the normal and Detect Hidden bases were raised from 125 and 250 to 250 and 500.
                      */
 
                     int enemyStealthLevel = Math.Min(50, enemyPlayer.GetModifiedSpecLevel(Specs.Stealth));
@@ -11225,10 +11225,10 @@ namespace DOL.GS
                         !enemyPlayer.effectListComponent.ContainsEffectForEffectType(eEffect.Camouflage) &&
                         !enemyPlayer.effectListComponent.ContainsEffectForEffectType(eEffect.Vanish))
                     {
-                        range = levelDiff * 50 + 650;
+                        range = levelDiff * 50 + 500;
                     }
                     else
-                        range = levelDiff * 20 + 325;
+                        range = levelDiff * 20 + 250;
 
                     // See Hidden only works against non assassin classes, if they don't have Camouflage enabled.
                     if (HasAbilityType(typeof(AtlasOF_SeeHidden)) &&

@@ -71,8 +71,8 @@ With the level-50 kit every level-50 stealth bot carries an item with +11 AllSki
 RealmLevel / 10 (3 or 4 for the current bots, RealmLevel 36 to 47): its modified Stealth is therefore 48 to 53 (Infiltrator 48 to 50,
 Shadowblade 50 to 53, Nightshade 51 to 52, Scout 49, Hunter and Ranger 49 to 50). The detection formula caps the target's Stealth at 50, so
 50 or more counts as 50. The radius at which a bot (or a player) sees a hidden enemy is (level of the one looking minus its stealth) × 20 +
-325, or × 50 + 650 with Detect Hidden when the target has neither Detect Hidden nor camouflage (owner 2026-12-15: the bases were 125 and
-250): for a level 50 looking at a target with 50 composite that is 325 units normally and 650 with Detect Hidden; at 48 it is 365 and 750. A bot sees a hidden enemy
+250, or × 50 + 500 with Detect Hidden when the target has neither Detect Hidden nor camouflage (owner 2026-12-15: the bases were 125 and
+250): for a level 50 looking at a target with 50 composite that is 250 units normally and 500 with Detect Hidden; at 48 it is 290 and 600. A bot sees a hidden enemy
 at full range inside the 120 degrees ahead, at half the range in the rest of the circle, and at no range at all in the 25 degree blind arc
 behind it, whoever of the bots is looking (`BotRvrAmbush`; what a player's own client shows is left alone).
 
