@@ -3777,7 +3777,8 @@ namespace DOL.AI.Brain
                 bool criticalShotAttempt = !stealthOpenerQueued && BotBody != null &&
                     Body.TargetObject is GameLiving shotTarget &&
                     BotStealthOpeners.CanAttemptCriticalShot(BotBody, shotTarget, Body.Endurance);
-                if (Body.IsStealthed && !stealthOpenerQueued && !criticalShotAttempt)
+                bool criticalShotInProgress = CriticalShotInProgress;
+                if (Body.IsStealthed && !stealthOpenerQueued && !criticalShotAttempt && !criticalShotInProgress)
                     Body.Stealth(false);
 
                 if (Body.TargetObject is GameLiving pullTarget && pullTarget == ActiveOrderedPullTarget &&
@@ -3975,7 +3976,8 @@ namespace DOL.AI.Brain
                         BotStealthOpeners.CanAttemptCriticalShot(BotBody, criticalTarget, Body.Endurance);
                     if (criticalShot)
                         Body.rangeAttackComponent.RangedAttackType = eRangedAttackType.Critical;
-                    if (Body.IsStealthed && !criticalShot && !BotMeleeStylePolicy.HasQueuedStealthOpener(BotBody))
+                    if (Body.IsStealthed && !criticalShot && !CriticalShotInProgress &&
+                        !BotMeleeStylePolicy.HasQueuedStealthOpener(BotBody))
                         Body.Stealth(false);
 
                     // Preserve a draw already in progress. Melee keeps its
@@ -3999,6 +4001,10 @@ namespace DOL.AI.Brain
             // A stealth class on its own inside an ambush rectangle stays hidden (owner 2026-11-25, AutonomousAmbushStealth).
             if (Body.IsStealthed && !CompanionStealth.HoldsStealth(BotBody) && !AutonomousAmbushStealth.Holds(BotBody)) Body.Stealth(false);
         }
+
+        private bool CriticalShotInProgress =>
+            Body?.rangeAttackComponent is { } ranged &&
+            BotStealthOpeners.CriticalShotInProgress(ranged.RangedAttackType, ranged.RangedAttackState);
 
         private long _nextStealthOpenerMoveTick;
         private bool _hasStealthOpenerPoint;

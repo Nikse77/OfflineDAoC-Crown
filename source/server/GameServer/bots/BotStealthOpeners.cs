@@ -68,6 +68,13 @@ namespace DOL.GS
         public static bool CriticalShotWindow(eRangedAttackType rangedAttackType, eRangedAttackState rangedAttackState) =>
             rangedAttackType == eRangedAttackType.Normal && rangedAttackState == eRangedAttackState.None;
 
+        /// <summary>
+        /// A Critical Shot already being aimed or fired keeps the archer hidden until the arrow resolves (the native nocking
+        /// chance already decided whether the bot stayed hidden at the start of the shot). Pure.
+        /// </summary>
+        public static bool CriticalShotInProgress(eRangedAttackType rangedAttackType, eRangedAttackState rangedAttackState) =>
+            rangedAttackType == eRangedAttackType.Critical && rangedAttackState != eRangedAttackState.None;
+
         /// <summary>The native chance to stay hidden while nocking an arrow: stealth spec / level, minus 20 for Critical Shot. Pure.</summary>
         public static int StealthStayChance(int stealthSpec, int level, bool criticalShot) =>
             stealthSpec * 100 / Math.Max(1, level) - (criticalShot ? 20 : 0);

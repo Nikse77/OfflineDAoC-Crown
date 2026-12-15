@@ -60,6 +60,14 @@ namespace DOL.UnitTests
         public void ACriticalShotOnlyStartsANewShot(eRangedAttackType type, eRangedAttackState state, bool allowed) =>
             Assert.That(BotStealthOpeners.CriticalShotWindow(type, state), Is.EqualTo(allowed));
 
+        [TestCase(eRangedAttackType.Critical, eRangedAttackState.Aim, true)]
+        [TestCase(eRangedAttackType.Critical, eRangedAttackState.ReadyToFire, true)]
+        [TestCase(eRangedAttackType.Critical, eRangedAttackState.Fire, true)]
+        [TestCase(eRangedAttackType.Critical, eRangedAttackState.None, false)]
+        [TestCase(eRangedAttackType.Normal, eRangedAttackState.Aim, false)]
+        public void AStartedCriticalShotStaysInProgress(eRangedAttackType type, eRangedAttackState state, bool expected) =>
+            Assert.That(BotStealthOpeners.CriticalShotInProgress(type, state), Is.EqualTo(expected));
+
         [TestCase(40, 50, false, 80)]
         [TestCase(40, 50, true, 60)]
         [TestCase(35, 50, true, 50)]
