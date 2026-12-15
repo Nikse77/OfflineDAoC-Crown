@@ -116,9 +116,10 @@ to say the ordinary rules apply, and outside an epic boss fight nothing changes.
 - **Casters and healers** (the spell-range casters, grouped Bards, Clerics, Druids, Healers) never fight in melee: no staff
   when out of power or hit in melee, and no weapon from any other rule. Nearer the boss than 500 units and not casting, one
   steps back to 800 units, straight away from the boss, onto the navmesh floor (at most once every 3 s, walked for at most
-  6 s; `BOSS_FIGHT_STEP_BACK`). They walk to their place also while they fight. Friars, Wardens and Shamans are melee hybrids
+  6 s; `BOSS_FIGHT_STEP_BACK`). They walk to their place also while they fight; a healer stops on the way to heal a member
+  of its group below 40%. Friars, Wardens and Shamans are melee hybrids
   and keep their ordinary rules.
-- **Main healers** (Cleric, Healer, Druid) cast no attack spell. They heal the tanks first (Armsman, Paladin, Reaver, Warrior,
+- **Main healers** (Cleric, Healer, Druid) cast no attack spell, at their healer station too. They heal the tanks first (Armsman, Paladin, Reaver, Warrior,
   Thane, Hero, Champion, Sluaghbinder), then the others, the most hurt first; they choose the group heal when at least 3 of
   their group need healing, else the smallest single heal that covers the wound (the big heal and the instant heal only when
   the mana thrift allows them).

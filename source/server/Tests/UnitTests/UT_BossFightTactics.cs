@@ -69,6 +69,11 @@ namespace DOL.UnitTests
             });
         }
 
+        [TestCase(39, true)]
+        [TestCase(40, false)]
+        public void AHealerStopsOnTheWayOnlyForAnEmergency(int lowest, bool expected) =>
+            Assert.That(BossFightTactics.HealsOnTheWay(lowest), Is.EqualTo(expected));
+
         [TestCase(2, false)]
         [TestCase(3, true)]
         public void TheGroupHealNeedsThreePatients(int patients, bool expected) =>

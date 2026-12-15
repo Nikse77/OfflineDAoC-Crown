@@ -61,6 +61,13 @@ namespace DOL.AI.Brain
                 return false;
             if (BossFightMode.PlaceToWalk(BotBody, now) is { } place)
             {
+                // A healer stops on the way to heal an emergency of its group, then walks on.
+                if (IsHealer && BossFightTactics.HealsOnTheWay(LowestGroupHealthPercent()))
+                {
+                    Body.StopMoving();
+                    if (CheckHeals())
+                        return true;
+                }
                 StopWalkingToStation();
                 Body.StopFollowing();
                 BotBody.WalkTo(place, BotBody.MaxSpeed);
@@ -93,6 +100,17 @@ namespace DOL.AI.Brain
                 return true;
             }
             return false;
+        }
+
+        /// <summary>The health of the most hurt living member of the healer's group in its heal reach (the healer included).</summary>
+        private int LowestGroupHealthPercent()
+        {
+            int lowest = Body.HealthPercent;
+            if (Body.Group is Group group)
+                foreach (GameLiving member in group.GetMembersInTheGroup())
+                    if (member.IsAlive && member.HealthPercent < lowest && InSupportReach(member))
+                        lowest = member.HealthPercent;
+            return lowest;
         }
 
         /// <summary>

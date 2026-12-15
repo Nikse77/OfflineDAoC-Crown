@@ -29,6 +29,11 @@ namespace DOL.GS
         public const long StepBackWalkMilliseconds = 6_000;
         /// <summary>A bot's BOSS_FIGHT_STEP_BACK line at most this often.</summary>
         public const long StepBackLogIntervalMilliseconds = 30_000;
+        /// <summary>
+        /// Owner 2026-12-15: a healer walking to its place stops to heal a member of its group (or itself) below this, the emergency of
+        /// the ordinary heals; otherwise it walks on.
+        /// </summary>
+        public const int HealOnTheWayBelowPercent = 40;
         /// <summary>A group heal only when at least this many members of the healer's group need healing.</summary>
         public const int GroupHealMinimumPatients = 3;
 
@@ -39,6 +44,9 @@ namespace DOL.GS
         /// <summary>Whether a melee attack is refused: a caster or healer in an epic boss fight never swings a weapon. Pure.</summary>
         public static bool RefusesMelee(bool bossFight, bool keepsDistance, bool distanceWeapon) =>
             bossFight && keepsDistance && !distanceWeapon;
+
+        /// <summary>Whether a healer walking to its place stops to heal: the most hurt of its group is in an emergency. Pure.</summary>
+        public static bool HealsOnTheWay(int lowestGroupHealthPercent) => lowestGroupHealthPercent < HealOnTheWayBelowPercent;
 
         /// <summary>Whether a caster or healer steps back: too near the boss and not casting. Pure.</summary>
         public static bool NeedsStepBack(float distanceToBoss, bool casting) => !casting && distanceToBoss < StepBackBelow;

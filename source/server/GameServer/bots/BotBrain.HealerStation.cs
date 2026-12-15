@@ -136,7 +136,8 @@ namespace DOL.AI.Brain
                 return;
 
             // The walk to the station ends first; the offensive spells are cast standing.
-            if (!_walkingToStation && BotHealerStation.MayCastOffense(Body.ManaPercent) &&
+            // Owner 2026-12-15 (BossFightTactics): a main healer against an epic boss keeps its mana for the heals.
+            if (!_walkingToStation && !BossFightTanksFirst && BotHealerStation.MayCastOffense(Body.ManaPercent) &&
                 Body.TargetObject is GameLiving { IsAlive: true } && CheckSpells(eCheckSpellType.Offensive))
                 return;
 

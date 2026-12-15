@@ -208,8 +208,9 @@ namespace DOL.GS
         {
             preferredCovered = false;
             bool shared = CompanionRaid.IsMember(bot) || AutonomousRealmRaid.HasSharedSupport(bot);
-            if (bossFight ? !shared && bot.Group == null || !spell.IsHealing || spell.Target != eSpellTarget.REALM
-                          : !shared || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
+            if (bossFight
+                    ? (!shared && bot.Group == null) || !spell.IsHealing || spell.Target != eSpellTarget.REALM
+                    : !shared || !spell.IsHealing || spell.Target != eSpellTarget.REALM || spell.IsInstantCast || spell.Duration > 0)
                 return preferred;
             bool overTime = spell.Duration > 0;
             object scope = AutonomousRealmRaid.SupportScope(bot);
