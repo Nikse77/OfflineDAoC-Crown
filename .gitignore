@@ -42,3 +42,6 @@
 
 # Backups written by the DB scripts (never committed)
 tools/claude-version/*.backup.json
+
+# Local Claude Code settings (personal, never committed)
+**/.claude/settings.local.json
