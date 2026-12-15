@@ -1,11 +1,11 @@
 # TODO
 
-- [ ] RvR in scioglimento: timeout + teleport al keep se il gruppo non arriva (il nudge lungo il path è stato aggiunto; manca la garanzia)
-- [ ] Revisione classi stealth
-- [ ] Apertura dallo stealth dei bot stealth: stili degli assassini (Perforate Artery davanti, Backstab/Backstab II dietro, con il posizionamento dietro il bersaglio e l'annullamento delle difese come per i giocatori) e Critical Shot degli arcieri (abilità Longbow, solo da nascosto, con le condizioni del bersaglio e la scelta se restare nascosto dopo il colpo). Da fare dopo aver verificato che la 0.1.25 non abbia problemi grossi
-- [ ] /duel — implementato; va fatto tuning.
-- [ ] Raid di reame: Drago — implementato; manca il tuning
-- [ ] Raid di reame: RELIC — implementato; manca il tuning
-- [ ] Notifiche push server-dashboard su eventi prestabiliti (eventi configurabili lato server).
-- [ ] Evento: drago in frontiera
-- [ ] King Raid: invasione reame nemico
+- [ ] RvR party breaking up: timeout + teleport to the keep if the party does not arrive (the nudge along the path was added; the guarantee is still missing)
+- [ ] Review of the stealth classes
+- [ ] Stealth bots opening from stealth: the assassins' styles (Perforate Artery from the front, Backstab/Backstab II from behind, with the positioning behind the target and the cancelling of defences as for players) and the archers' Critical Shot (Longbow ability, only from hiding, with the target conditions and the choice of staying hidden after the shot). To do after checking that 0.1.25 has no big problems
+- [ ] /duel — implemented; needs tuning.
+- [ ] Realm raid: Dragon — implemented; tuning still missing
+- [ ] Realm raid: RELIC — implemented; tuning still missing
+- [ ] Server-dashboard push notifications on set events (events configurable on the server side).
+- [ ] Event: dragon in the frontier
+- [ ] King Raid: invasion of an enemy realm

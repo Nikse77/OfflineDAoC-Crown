@@ -1,33 +1,33 @@
 # Offline DAoC — instructions for AI assistants and developers
 
-> ## ⚠️ REGOLA ASSOLUTA — AUTORIZZAZIONE PRIMA DI OGNI MODIFICA (owner 2026-11-25)
+> ## ⚠️ ABSOLUTE RULE — AUTHORIZATION BEFORE EVERY CHANGE (owner 2026-11-25)
 >
-> **Prima di modificare qualsiasi cosa** — codice, test, documenti, configurazione, database, memoria, commit, build, installazione,
-> avvio/stop del server, push — **chiedere sempre all'owner l'autorizzazione esplicita**, spiegando in sintesi:
-> 1. cosa si vuole modificare;
-> 2. cosa cambia e perché;
-> 3. quali rischi o effetti collaterali ci sono.
+> **Before changing anything** — code, tests, documents, configuration, database, memory, commits, builds, installation,
+> server start/stop, push — **always ask the owner for explicit authorization**, explaining briefly:
+> 1. what you want to change;
+> 2. what changes and why;
+> 3. what risks or side effects there are.
 >
-> Senza un **"sì" esplicito** non fare **nessuna** modifica, nemmeno una riga. Un "ok", un "va bene", una scelta in una domanda o
-> l'approvazione di un piano **non** sono autorizzazione. Questa regola vale a **ogni sessione** e va **riletta dopo ogni compattazione**:
-> non è mai opzionale e non va mai dimenticata. Se l'owner non ha autorizzato, fermarsi e chiedere.
+> Without an **explicit "sì"** make **no** change, not even one line. An "ok", a "va bene", a choice in a question or the
+> approval of a plan are **not** authorization. This rule applies to **every session** and must be **read again after every
+> compaction**: it is never optional and must never be forgotten. If the owner has not authorized, stop and ask.
 >
-> **Eccezioni (owner 2026-11-25).**
-> 1. **Durante un "installa" già autorizzato:** un errore di compilazione/build che ferma il build si corregge al minimo e si
-> riprende; un test che va adeguato (aspettativa vecchia, conteggio, setup) si adegua e si riprende, senza chiedere. Se il test
-> dimostra che il lavoro fatto è sbagliato o invalida il comportamento richiesto, ci si ferma e se ne discute.
-> 2. **Fuori dall'installazione:** la scrittura/adeguamento dei test non richiede autorizzazione; se il test invalida il lavoro
-> fatto, ci si ferma e se ne discute. Mai indebolire un test per nascondere un difetto. Eseguire i test resta soggetto alle
-> regole di build/server fermo.
-> 3. Ogni altra modifica fuori dall'installazione richiede il "sì".
-> 4. **Commit (owner 2026-11-25):** un commit fa sempre parte della modifica concordata e si fa **alla fine della modifica**,
-> senza chiedere un permesso separato. Non si committano mai modifiche non concordate.
+> **Exceptions (owner 2026-11-25).**
+> 1. **During an "installa" already authorized:** a compile/build error that stops the build is fixed minimally and the work
+> resumes; a test that needs adjusting (old expectation, count, setup) is adjusted and the work resumes, without asking. If the
+> test shows that the work done is wrong or breaks the requested behaviour, stop and discuss it.
+> 2. **Outside the installation:** writing or adjusting tests needs no authorization; if a test invalidates the work done, stop
+> and discuss it. Never weaken a test to hide a defect. Running the tests stays subject to the build / stopped-server rules.
+> 3. Every other change outside the installation needs the "sì".
+> 4. **Commit (owner 2026-11-25):** a commit is always part of the agreed change and is made **at the end of the change**,
+> without asking for a separate permission. Changes that were not agreed are never committed.
 >
-> **Build e test fanno parte di "installa".** Fuori dal flusso di installazione non eseguire `dotnet build` o `dotnet test` sul
-> server. Un commit ("committa") autorizza solo il commit: non autorizza build, test, stop/start del server, copia del build o
-> push. "procedi", "completa" e "fai" non sono "installa". L'eccezione dashboard/client-only è l'unica.
+> **Build and tests are part of "installa".** Outside the installation flow do not run `dotnet build` or `dotnet test` on the
+> server. A commit request ("committa") authorizes only the commit: it does not authorize build, tests, server stop/start,
+> copying the build or push. "procedi", "completa" and "fai" are not "installa". The dashboard/client-only exception is the
+> only one.
 >
-> **Questa regola è la prima da leggere.**
+> **This rule is the first one to read.**
 
 Read this first, then [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) and, for the day-to-day commands (build, test, install,
 stop/start the server, dashboard, logs, Git), [docs/WORKFLOW-AND-COMMANDS.md](docs/WORKFLOW-AND-COMMANDS.md). This file is also loaded by

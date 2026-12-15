@@ -1,371 +1,371 @@
-# Specifiche per la finestra client SEQ
+# SEQ client window specification
 
-**Stato server:** implementazione estesa a stili, incantesimi, stile di backup e arma della sequenza.
-Questo documento descrive il contratto implementato nel codice del server per la patch della finestra SEQ in `game.dll`.
+**Server status:** implemented for styles, spells, the backup style and the sequence's weapon.
+This document describes the contract the server code implements for the SEQ window patch in `game.dll`.
 
 ---
 
-## 1. Trasporto
+## 1. Transport
 
-La finestra non richiede nuovi pacchetti client. Usa:
+The window needs no new client packets. It uses:
 
-- **comandi chat normali** dal client verso il server (`/seq ...`);
-- **messaggi di sistema** dal server verso il client, in particolare la riga `@@SEQ ...`.
+- **ordinary chat commands** from the client to the server (`/seq ...`);
+- **system messages** from the server to the client, in particular the `@@SEQ ...` line.
 
-La riga di sync viene inviata con `eChatType.CT_System` e `eChatLoc.CL_SystemWindow`. Il client deve nasconderla dalla chat filtrando le righe che iniziano con:
+The sync line is sent with `eChatType.CT_System` and `eChatLoc.CL_SystemWindow`. The client must hide it from the chat by filtering the lines that start with:
 
 ```text
 @@SEQ 
 ```
 
-Il server non aggiunge altri prefissi.
+The server adds no other prefix.
 
 ---
 
-## 2. ID di stili e incantesimi
+## 2. Style and spell IDs
 
-### Stili
+### Styles
 
-Gli stili usano **`Style.InternalID`**, il valore `ushort` che il server scrive nella lista skill:
+Styles use **`Style.InternalID`**, the `ushort` value the server writes in the skill list:
 
 ```text
-pacchetto 0x16, subcode 1, PacketLib1112
+packet 0x16, subcode 1, PacketLib1112
 pak.WriteShort((ushort)style.InternalID);
 ```
 
-Non va usato `DbStyle.ID`.
+`DbStyle.ID` must not be used.
 
-- ID decimali, senza segno, `1..65535`.
-- Nel DB attuale gli `InternalID` degli stili arrivano a `1239`.
+- Decimal IDs, unsigned, `1..65535`.
+- In the current database the styles' `InternalID` values go up to `1239`.
 
-### Incantesimi
+### Spells
 
-Gli incantesimi usano **`Spell.InternalID`** (`TooltipId`), lo stesso valore `ushort` scritto nella lista skill e nelle liste incantesimi:
+Spells use **`Spell.InternalID`** (`TooltipId`), the same `ushort` value written in the skill list and in the spell lists:
 
 ```text
 pak.WriteShort((ushort)spell.InternalID);
 ```
 
-Nella finestra e nei comandi gli incantesimi hanno il prefisso **`p`**:
+In the window and in the commands spells have the prefix **`p`**:
 
 ```text
 p5310
 ```
 
-- `p` minuscola; il server accetta anche `P` in input, ma il sync usa sempre `p`.
-- ID decimali, senza segno, `1..65535`.
-- Un numero **senza** prefisso è sempre uno stile: le sequenze già salvate restano valide.
-- Lo stesso numero può esistere come stile e come incantesimo: il prefisso li distingue.
+- Lower-case `p`; the server also accepts `P` in input, but the sync always uses `p`.
+- Decimal IDs, unsigned, `1..65535`.
+- A number **without** a prefix is always a style: sequences already saved stay valid.
+- The same number can exist as a style and as a spell: the prefix tells them apart.
 
-### Stile di backup
+### Backup style
 
-Uno stile d'arma può essere marcato come **backup** della sequenza, con il prefisso **`b`**:
+A weapon style can be marked as the sequence's **backup**, with the prefix **`b`**:
 
 ```text
 b1300
 ```
 
-- Il backup usa **`Style.InternalID`**, non `Style.ID`, come gli stili normali.
-- Solo stili d'arma: un incantesimo (`p...`) non può essere backup.
-- Al massimo **uno** per sequenza; non conta nei **6 passi**.
-- È ammesso solo in una sequenza che contiene almeno un passo stile.
-- In input può stare in qualsiasi posizione; il server lo scrive **sempre in fondo** alla voce.
-- Il backup non cambia i passi incantesimo: non viene mai accodato durante un cast.
+- The backup uses **`Style.InternalID`**, not `Style.ID`, like the ordinary styles.
+- Weapon styles only: a spell (`p...`) cannot be a backup.
+- At most **one** per sequence; it does not count among the **6 steps**.
+- It is allowed only in a sequence that has at least one style step.
+- In input it can be in any position; the server always writes it **at the end** of the entry.
+- The backup does not change the spell steps: it is never queued during a cast.
 
-### Arma della sequenza
+### The sequence's weapon
 
-Una sequenza puo indicare con quale arma, tra quelle **gia equipaggiate**, deve essere eseguita. Non sposta oggetti dallo zaino.
+A sequence can say which weapon, among those **already equipped**, it must be run with. It does not move items from the backpack.
 
 ```text
 w0
 w1
 ```
 
-- `w0` = `eActiveWeaponSlot.Standard`: mano destra, con scudo o arma sinistra.
-- `w1` = `eActiveWeaponSlot.TwoHanded`: arma a due mani.
-- Nessun token = comportamento di oggi: nessun cambio arma.
-- Massimo **un token `w`** per sequenza.
-- Il token `w` e ammesso solo se la sequenza contiene **almeno uno stile**. In una sequenza di soli incantesimi viene rifiutato, come il backup.
-- In input `setid` il token puo stare in qualsiasi posizione; il server lo scrive **sempre per ultimo**, dopo il backup.
-- `set` non accetta un token `w`: conserva l'arma precedente solo se la nuova sequenza contiene ancora almeno uno stile; se diventa di soli incantesimi, l'arma viene tolta.
-- `setid` definisce la sequenza completa: se non contiene `w`, l'arma precedente viene tolta.
-- Il token `w` non conta nei **6 passi**.
+- `w0` = `eActiveWeaponSlot.Standard`: right hand, with a shield or a left-hand weapon.
+- `w1` = `eActiveWeaponSlot.TwoHanded`: two-handed weapon.
+- No token = today's behaviour: no weapon switch.
+- At most **one `w` token** per sequence.
+- The `w` token is allowed only if the sequence has **at least one style**. In a spells-only sequence it is refused, like the backup.
+- In `setid` input the token can be in any position; the server always writes it **last**, after the backup.
+- `set` takes no `w` token: it keeps the previous weapon only if the new sequence still has at least one style; if it becomes spells-only, the weapon is removed.
+- `setid` defines the whole sequence: if it has no `w`, the previous weapon is removed.
+- The `w` token does not count among the **6 steps**.
 
-### Risoluzione
+### Resolution
 
-- La finestra deve mappare gli ID alla propria lista skill **per ID, non per indice**: l'ordine può cambiare.
-- Se la finestra ha un proprio ID interno diverso, deve convertirlo in `InternalID` prima di inviare `setid` e convertirlo all'indietro quando legge il sync.
-- Per gli incantesimi la finestra deve cercare l'ID nella lista incantesimi, non in quella degli stili.
+- The window must map the IDs to its own skill list **by ID, not by index**: the order can change.
+- If the window has an internal ID of its own, it must convert it to `InternalID` before sending `setid` and convert it back when it reads the sync.
+- For spells the window must look the ID up in the spell list, not in the style list.
 
 ---
 
-## 3. Comandi client → server
+## 3. Client → server commands
 
-Tutti i comandi sono comandi chat normali, accessibili ai player.
+All commands are ordinary chat commands, available to players.
 
-| Comando | Effetto | Risposta |
+| Command | Effect | Answer |
 |---|---|---|
-| `/seq <1-10>` | Avvia quella sequenza | Messaggi `Seq ...`; errori in chiaro |
-| `/seq set <1-10> <stile\|incantesimo>, ...` | Definisce per nome, 1–6 passi | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq setid <1-10> <id\|pId\|bId\|w0\|w1>, ...` | Definisce per ID, 1-6 passi + backup e arma opzionali | Solo riga `@@SEQ`; se era attiva la n, stop silenzioso |
-| `/seq backup <1-10> <stile>` | Imposta lo stile di backup (solo stili d'arma) | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq backup <1-10> clear` | Toglie lo stile di backup | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq weapon <1-10> <standard\|twohanded\|clear>` | Imposta o toglie l'arma della sequenza | `Seq n: saved.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence changed.` |
-| `/seq list` | Elenca le sequenze definite | Righe leggibili, inclusi backup e arma; nessun sync; non ferma la sequenza |
-| `/seq clear <1-10>` | Svuota una sequenza | `Seq n: cleared.` + riga `@@SEQ`; se era attiva la n, prima `Seq n stopped: Sequence cleared.` |
-| `/seq sync` | Reinvia lo stato di tutte e 10 le sequenze | Solo riga `@@SEQ`; non ferma la sequenza |
-| `/seq stop` | Ferma la sequenza attiva | Messaggio di stop, oppure `No sequence is running.` |
-| `/seq` o `/seq help` | Aiuto | Testo di aiuto; non ferma la sequenza |
+| `/seq <1-10>` | Starts that sequence | `Seq ...` messages; plain-text errors |
+| `/seq set <1-10> <style\|spell>, ...` | Defines by name, 1–6 steps | `Seq n: saved.` + `@@SEQ` line; if n was running, first `Seq n stopped: Sequence changed.` |
+| `/seq setid <1-10> <id\|pId\|bId\|w0\|w1>, ...` | Defines by ID, 1-6 steps + optional backup and weapon | Only the `@@SEQ` line; if n was running, silent stop |
+| `/seq backup <1-10> <style>` | Sets the backup style (weapon styles only) | `Seq n: saved.` + `@@SEQ` line; if n was running, first `Seq n stopped: Sequence changed.` |
+| `/seq backup <1-10> clear` | Removes the backup style | `Seq n: saved.` + `@@SEQ` line; if n was running, first `Seq n stopped: Sequence changed.` |
+| `/seq weapon <1-10> <standard\|twohanded\|clear>` | Sets or removes the sequence's weapon | `Seq n: saved.` + `@@SEQ` line; if n was running, first `Seq n stopped: Sequence changed.` |
+| `/seq list` | Lists the defined sequences | Readable lines, backup and weapon included; no sync; does not stop the sequence |
+| `/seq clear <1-10>` | Empties a sequence | `Seq n: cleared.` + `@@SEQ` line; if n was running, first `Seq n stopped: Sequence cleared.` |
+| `/seq sync` | Sends again the state of all 10 sequences | Only the `@@SEQ` line; does not stop the sequence |
+| `/seq stop` | Stops the running sequence | Stop message, or `No sequence is running.` |
+| `/seq` or `/seq help` | Help | Help text; does not stop the sequence |
 
-### Regole importanti
+### Important rules
 
-- **Massimo 10 sequenze**, numerate `1..10`.
-- **Massimo 6 passi** per sequenza, **stili + incantesimi insieme**. Il backup e il token `w` non contano in questi 6.
-- **Massimo un backup** per sequenza, solo stile d'arma; non è ammesso in una sequenza di soli incantesimi. **Massimo un token `w`**, anch'esso non ammesso in una sequenza di soli incantesimi.
-- `/seq setid` accetta:
-  - ID di stile senza prefisso, solo se il personaggio conosce quello stile;
-  - ID di incantesimo con prefisso `p`, solo se il personaggio possiede quell'incantesimo (ibridi e liste compresi);
-  - ID di stile di backup con prefisso `b`, solo se il personaggio conosce quello stile e la sequenza contiene almeno un passo stile;
-  - token `w0` o `w1`, al massimo uno, solo se la sequenza contiene almeno un passo stile. Puo stare in qualsiasi posizione; il server lo scrive per ultimo.
-- Per gli incantesimi vale **qualsiasi livello che il giocatore possiede**: l'ID indicato deve essere esattamente quello; il server non sostituisce un livello con un altro.
-- Se un ID non è conosciuto:
-  - il comando fallisce;
-  - **non modifica nulla**;
-  - risponde con un errore in chiaro.
-- `/seq setid` non accetta una lista vuota: per svuotare usare `/seq clear`.
-- I duplicati di stili e incantesimi sono ammessi: lo stesso ID può comparire più volte. Il backup e il token `w` invece possono comparire **una sola volta**.
-- `/seq set` accetta nomi senza distinzione di maiuscole/minuscole e anche parziali.
-  - **Gli stili hanno la precedenza**: se un nome corrisponde a uno stile, viene usato lo stile.
-  - Se non corrisponde a nessuno stile, si cercano gli incantesimi.
-  - Per gli incantesimi, più livelli con lo stesso nome risolvono al **livello più alto posseduto**.
-  - Un nome parziale ambiguo tra più incantesimi diversi viene rifiutato con l'elenco dei candidati.
-  - `set` **non** imposta il backup ne l'arma: conserva quelli gia presenti solo se la nuova sequenza contiene ancora almeno uno stile; se diventa di soli incantesimi, il backup e l'arma vengono tolti.
-- `/seq backup <n> <stile>` risolve il nome come `set`, ma **solo tra gli stili** (mai gli incantesimi). Un nome ambiguo o sconosciuto viene rifiutato senza modifiche.
-- `/seq backup <n> clear` toglie il backup e lascia intatti i passi.
-- `/seq weapon <n> standard|twohanded|clear` imposta o toglie l'arma della sequenza. `standard` e `twohanded` richiedono almeno uno stile; `clear` no. Se la sequenza e attiva e il comando riesce, prima arriva `Seq n stopped: Sequence changed.`
-- `setid` definisce la sequenza completa: se non contiene `w0`/`w1`, l'arma precedente viene tolta.
-- La finestra dovrebbe usare **sempre `setid`**, non `set`: il nome può cambiare o essere ambiguo, l'ID no. In `setid` deve includere il token `w` se vuole conservare l'arma.
-- `sync`, `list` e `help` sono di **sola lettura**: non fermano una sequenza attiva.
-- `setid`, `set`, `clear`, `backup` e `weapon` fermano la sequenza **solo se il numero è quello attivo e l'operazione riesce**. Se falliscono, la sequenza attiva continua e non viene modificato nulla.
-- `setid`, `set` e `clear` su un'altra sequenza non toccano quella attiva. `backup` e `weapon` su un'altra sequenza salvano il valore senza toccare quella attiva.
+- **At most 10 sequences**, numbered `1..10`.
+- **At most 6 steps** per sequence, **styles and spells together**. The backup and the `w` token do not count among these 6.
+- **At most one backup** per sequence, weapon style only; it is not allowed in a spells-only sequence. **At most one `w` token**, also not allowed in a spells-only sequence.
+- `/seq setid` accepts:
+  - style IDs without a prefix, only if the character knows that style;
+  - spell IDs with the `p` prefix, only if the character has that spell (hybrids and lists included);
+  - backup style IDs with the `b` prefix, only if the character knows that style and the sequence has at least one style step;
+  - a `w0` or `w1` token, at most one, only if the sequence has at least one style step. It can be in any position; the server writes it last.
+- For spells **any level the player has** is valid: the given ID must be exactly that one; the server does not replace one level with another.
+- If an ID is not known:
+  - the command fails;
+  - it **changes nothing**;
+  - it answers with a plain-text error.
+- `/seq setid` does not accept an empty list: use `/seq clear` to empty a sequence.
+- Duplicate styles and spells are allowed: the same ID can appear more than once. The backup and the `w` token, instead, can appear **only once**.
+- `/seq set` accepts names regardless of case, and partial names.
+  - **Styles come first**: if a name matches a style, the style is used.
+  - If it matches no style, the spells are searched.
+  - For spells, several levels with the same name resolve to the **highest level the player has**.
+  - A partial name that is ambiguous between different spells is refused with the list of candidates.
+  - `set` sets **neither** the backup nor the weapon: it keeps those already there only if the new sequence still has at least one style; if it becomes spells-only, the backup and the weapon are removed.
+- `/seq backup <n> <style>` resolves the name like `set`, but **among the styles only** (never spells). An ambiguous or unknown name is refused with no change.
+- `/seq backup <n> clear` removes the backup and leaves the steps untouched.
+- `/seq weapon <n> standard|twohanded|clear` sets or removes the sequence's weapon. `standard` and `twohanded` need at least one style; `clear` does not. If the sequence is running and the command succeeds, `Seq n stopped: Sequence changed.` comes first.
+- `setid` defines the whole sequence: if it has no `w0`/`w1`, the previous weapon is removed.
+- The window should **always use `setid`**, not `set`: a name can change or be ambiguous, an ID cannot. In `setid` it must include the `w` token to keep the weapon.
+- `sync`, `list` and `help` are **read-only**: they do not stop a running sequence.
+- `setid`, `set`, `clear`, `backup` and `weapon` stop the sequence **only if the number is the running one and the operation succeeds**. If they fail, the running sequence goes on and nothing changes.
+- `setid`, `set` and `clear` on another sequence do not touch the running one. `backup` and `weapon` on another sequence save the value without touching the running one.
 
 ---
 
-## 4. Riga di sync
+## 4. The sync line
 
-### Formato esatto
+### Exact format
 
 ```text
-@@SEQ 1:<passo>[,<passo>...];2:<passo>[,<passo>...];3:;4:;5:;6:;7:;8:;9:;10:
+@@SEQ 1:<step>[,<step>...];2:<step>[,<step>...];3:;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Grammatica:
+Grammar:
 
 ```text
 sync-line = "@@SEQ " entry *9(";" entry)
 entry     = n ":" [ step *("," step) [ "," "b" backup-style-id ] [ "," "w" weapon-slot ] ]
 n         = "1" ... "10"
 step      = style-id | "p" spell-id
-style-id  = intero decimale 1..65535
-spell-id  = intero decimale 1..65535
-backup-style-id = intero decimale 1..65535
+style-id  = decimal integer 1..65535
+spell-id  = decimal integer 1..65535
+backup-style-id = decimal integer 1..65535
 weapon-slot = "0" | "1"
 ```
 
-Regole:
+Rules:
 
-- **Sempre 10 voci**, in ordine da 1 a 10.
-- Separatore tra voci: `;`.
-- Separatore tra passi: `,`.
-- Nessuno spazio.
-- Nessun `;` finale.
-- Sequenza vuota: `n:` (esempio `3:`).
-- ID decimali, senza zeri iniziali obbligatori.
-- Gli ID non più conosciuti vengono **comunque inviati**.
-- Una sola riga, un solo messaggio.
-- **Massimo 6 passi** per voce; il backup e il token `w` non contano.
-- Il backup e il token `w` possono essere al massimo uno per voce.
-- Il backup e il token `w` compaiono **sempre in fondo** alla voce, anche se in input erano in un'altra posizione: prima il backup, poi il token `w`.
-- Il backup e il token `w` compaiono solo se la voce contiene almeno un passo stile; una voce di soli incantesimi non ha ne backup ne arma.
-- Il token `w` vale `w0` per Standard o `w1` per TwoHanded.
+- **Always 10 entries**, in order from 1 to 10.
+- Separator between entries: `;`.
+- Separator between steps: `,`.
+- No spaces.
+- No final `;`.
+- Empty sequence: `n:` (for example `3:`).
+- Decimal IDs, with no leading zeros required.
+- IDs no longer known are **sent anyway**.
+- One line, one message.
+- **At most 6 steps** per entry; the backup and the `w` token do not count.
+- At most one backup and one `w` token per entry.
+- The backup and the `w` token are **always at the end** of the entry, even if they were elsewhere in the input: the backup first, then the `w` token.
+- The backup and the `w` token appear only if the entry has at least one style step; a spells-only entry has neither backup nor weapon.
+- The `w` token is `w0` for Standard or `w1` for TwoHanded.
 
-### Esempi
+### Examples
 
-Tutte vuote:
+All empty:
 
 ```text
 @@SEQ 1:;2:;3:;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Sequenza 1 con due stili:
+Sequence 1 with two styles:
 
 ```text
 @@SEQ 1:123,456;2:;3:;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Sequenza 3 con stile e incantesimo:
+Sequence 3 with a style and a spell:
 
 ```text
 @@SEQ 1:;2:;3:1204,p5310,1207;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Sequenza 3 con stile, incantesimo e backup:
+Sequence 3 with a style, a spell and a backup:
 
 ```text
 @@SEQ 1:;2:;3:1204,p5310,1207,b1300;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Lo stesso risultato si ottiene con il backup in qualsiasi posizione:
+The same result comes with the backup in any position:
 
 ```text
 /seq setid 3 1204,b1300,p5310,1207
 ```
 
-Sequenza 3 con arma a due mani:
+Sequence 3 with a two-handed weapon:
 
 ```text
 @@SEQ 1:;2:;3:1204,p5310,1207,w1;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Sequenza 3 con backup e arma standard:
+Sequence 3 with a backup and the standard weapon:
 
 ```text
 @@SEQ 1:;2:;3:1204,p5310,1207,b1300,w0;4:;5:;6:;7:;8:;9:;10:
 ```
 
-Lo stesso risultato si ottiene con i token in qualsiasi posizione:
+The same result comes with the tokens in any position:
 
 ```text
 /seq setid 3 w0,1204,b1300,p5310,1207
 ```
 
-### Quando viene inviata
+### When it is sent
 
-- In risposta a `/seq sync`.
-- Automaticamente dopo `/seq set` riuscito.
-- Automaticamente dopo `/seq setid` riuscito.
-- Automaticamente dopo `/seq backup` riuscito.
-- Automaticamente dopo `/seq weapon` riuscito.
-- Automaticamente dopo `/seq clear` riuscito.
-- **Mai al login.**
-- La finestra la richiede quando si apre.
+- In answer to `/seq sync`.
+- Automatically after a successful `/seq set`.
+- Automatically after a successful `/seq setid`.
+- Automatically after a successful `/seq backup`.
+- Automatically after a successful `/seq weapon`.
+- Automatically after a successful `/seq clear`.
+- **Never at login.**
+- The window asks for it when it opens.
 
-### Cosa non viene inviato
+### What is not sent
 
-- `/seq list`: nessun sync.
-- `/seq stop`: nessun sync.
-- Errori: nessun sync, solo testo in chiaro.
-- `/seq setid` fallito: nessun sync e nessuna modifica.
-- `/seq set` fallito: nessun sync e nessuna modifica.
-- `/seq backup` fallito: nessun sync e nessuna modifica.
-- `/seq weapon` fallito: nessun sync e nessuna modifica.
-- `/seq clear` fallito: nessun sync e nessuna modifica.
+- `/seq list`: no sync.
+- `/seq stop`: no sync.
+- Errors: no sync, only plain text.
+- A failed `/seq setid`: no sync and no change.
+- A failed `/seq set`: no sync and no change.
+- A failed `/seq backup`: no sync and no change.
+- A failed `/seq weapon`: no sync and no change.
+- A failed `/seq clear`: no sync and no change.
 
 ---
 
-## 5. Comportamento della finestra
+## 5. Window behaviour
 
-### Apertura
+### Opening
 
-1. Inviare `/seq sync`.
-2. Attendere la riga `@@SEQ ...`.
-3. Validare il formato: 10 voci, passi `id`, `p<id>`, `b<id>` o `w0`/`w1`, massimo 6 passi normali per voce, al massimo un backup e al massimo un token `w`.
-4. Per ogni passo senza prefisso, cercare lo stile nella lista skill.
-5. Per ogni passo `p<id>`, cercare l'incantesimo nella lista incantesimi.
-6. Per ogni passo `b<id>`, cercare lo stile di backup nella lista skill; mostrarlo separato dai passi (es. `backup: <nome>`), non come 7º passo.
-7. Per `w0`/`w1`, mostrare l'arma della sequenza (`one-handed` o `two-handed`), separata dai passi.
-8. Se un ID non esiste più, mostrarlo come **non valido** (vuoto, rosso, "sconosciuto"), senza eliminarlo automaticamente.
-9. Non inviare nulla al login: il sync va chiesto solo quando la finestra si apre.
+1. Send `/seq sync`.
+2. Wait for the `@@SEQ ...` line.
+3. Validate the format: 10 entries, steps `id`, `p<id>`, `b<id>` or `w0`/`w1`, at most 6 ordinary steps per entry, at most one backup and at most one `w` token.
+4. For every step without a prefix, look the style up in the skill list.
+5. For every `p<id>` step, look the spell up in the spell list.
+6. For every `b<id>` step, look the backup style up in the skill list; show it apart from the steps (e.g. `backup: <name>`), not as a 7th step.
+7. For `w0`/`w1`, show the sequence's weapon (`one-handed` or `two-handed`), apart from the steps.
+8. If an ID no longer exists, show it as **invalid** (empty, red, "unknown"), without removing it automatically.
+9. Send nothing at login: the sync is asked for only when the window opens.
 
-Il sync è di sola lettura: **non ferma una sequenza attiva**. La finestra può chiederlo anche in combattimento.
+The sync is read-only: **it does not stop a running sequence**. The window can ask for it in combat too.
 
-### Modifica
+### Editing
 
-1. La finestra costruisce la lista completa della sequenza, in ordine, da 1 a 6 passi normali, più l'eventuale backup e l'eventuale token `w`, **in fondo**: prima il backup, poi `w0`/`w1`.
-2. Inviare:
+1. The window builds the whole list of the sequence, in order, from 1 to 6 ordinary steps, plus the backup and the `w` token if any, **at the end**: the backup first, then `w0`/`w1`.
+2. Send:
 
 ```text
 /seq setid <n> <id|pId>,[<id|pId>...],b<id>,w<slot>
 ```
 
-3. Non inviare una lista vuota: usare `/seq clear <n>`.
-4. Non inviare più di 6 passi normali; il backup e il token `w` non contano.
-5. Non inviare più di un `b` e più di un token `w`.
-6. Non inviare `b` o `w` in una sequenza che non contiene almeno un passo stile.
-7. Non inviare ID non validi: il server rifiuta l'intera operazione.
-8. Attendere la riga `@@SEQ` per confermare il successo. Non aggiornare lo stato in modo ottimistico prima del sync.
-9. Se arriva un errore in chiaro, mostrarlo e mantenere lo stato precedente.
-10. Se la sequenza modificata è quella attiva, il server la ferma: in silenzio per `setid`, con un messaggio per `set`, `clear`, `backup` e `weapon`.
-11. Se la finestra non include `w` in `setid`, l'arma precedente viene tolta: `setid` definisce la sequenza completa.
+3. Do not send an empty list: use `/seq clear <n>`.
+4. Do not send more than 6 ordinary steps; the backup and the `w` token do not count.
+5. Do not send more than one `b` or more than one `w` token.
+6. Do not send `b` or `w` in a sequence that has no style step.
+7. Do not send invalid IDs: the server refuses the whole operation.
+8. Wait for the `@@SEQ` line to confirm success. Do not update the state optimistically before the sync.
+9. If a plain-text error arrives, show it and keep the previous state.
+10. If the edited sequence is the running one, the server stops it: silently for `setid`, with a message for `set`, `clear`, `backup` and `weapon`.
+11. If the window does not include `w` in `setid`, the previous weapon is removed: `setid` defines the whole sequence.
 
 ### Backup
 
-1. Per impostarlo: `/seq backup <n> <stile>`; per toglierlo: `/seq backup <n> clear`.
-2. Il nome è risolto solo tra gli stili d'arma, con la stessa logica di `set` (esatto, poi parziale; ambiguo rifiutato).
-3. La risposta è `Seq n: saved.` + riga `@@SEQ`; se la sequenza era attiva, prima arriva `Seq n stopped: Sequence changed.`
-4. La finestra può anche includere il backup direttamente in `setid`; in quel caso non serve un comando separato.
-5. Se il backup viene tolto, la voce `@@SEQ` non contiene più `b<id>`; i passi restano invariati.
-6. `/seq list` mostra il backup nella riga della sequenza, nella forma `backup: <nome>`.
+1. To set it: `/seq backup <n> <style>`; to remove it: `/seq backup <n> clear`.
+2. The name is resolved among the weapon styles only, with the same logic as `set` (exact, then partial; ambiguous refused).
+3. The answer is `Seq n: saved.` + the `@@SEQ` line; if the sequence was running, `Seq n stopped: Sequence changed.` comes first.
+4. The window can also put the backup straight into `setid`; then no separate command is needed.
+5. If the backup is removed, the `@@SEQ` entry no longer has `b<id>`; the steps stay as they were.
+6. `/seq list` shows the backup in the sequence's line, as `backup: <name>`.
 
-### Arma
+### Weapon
 
-1. Per impostarla: `/seq weapon <n> standard` oppure `/seq weapon <n> twohanded`; per toglierla: `/seq weapon <n> clear`.
-2. La risposta è `Seq n: saved.` + riga `@@SEQ`; se la sequenza era attiva, prima arriva `Seq n stopped: Sequence changed.`
-3. `standard` richiede un'arma a una mano nello slot destro; `twohanded` richiede una vera arma a due mani nello slot dedicato. La disponibilita viene controllata quando la sequenza parte, non quando si salva.
-4. La finestra può anche includere `w0`/`w1` direttamente in `setid`; in quel caso non serve un comando separato.
-5. Se l'arma viene tolta, la voce `@@SEQ` non contiene più `w0`/`w1`; i passi restano invariati.
-6. `/seq list` mostra l'arma nella riga della sequenza, nella forma `weapon: one-handed` o `weapon: two-handed`.
-7. `setid` senza `w` toglie l'arma precedente; `set` la conserva solo se restano stili; `clear` la toglie.
+1. To set it: `/seq weapon <n> standard` or `/seq weapon <n> twohanded`; to remove it: `/seq weapon <n> clear`.
+2. The answer is `Seq n: saved.` + the `@@SEQ` line; if the sequence was running, `Seq n stopped: Sequence changed.` comes first.
+3. `standard` needs a one-handed weapon in the right-hand slot; `twohanded` needs a real two-handed weapon in its own slot. Whether it is there is checked when the sequence starts, not when it is saved.
+4. The window can also put `w0`/`w1` straight into `setid`; then no separate command is needed.
+5. If the weapon is removed, the `@@SEQ` entry no longer has `w0`/`w1`; the steps stay as they were.
+6. `/seq list` shows the weapon in the sequence's line, as `weapon: one-handed` or `weapon: two-handed`.
+7. `setid` without `w` removes the previous weapon; `set` keeps it only if styles remain; `clear` removes it.
 
-### Cancellazione
+### Clearing
 
-1. Inviare `/seq clear <n>`.
-2. Attendere `Seq n: cleared.` e la riga `@@SEQ`.
-3. La voce `n` deve risultare vuota (`n:`), senza passi, senza backup e senza arma.
-4. Se la sequenza cancellata è quella attiva, prima arriva `Seq n stopped: Sequence cleared.`
+1. Send `/seq clear <n>`.
+2. Wait for `Seq n: cleared.` and the `@@SEQ` line.
+3. Entry `n` must be empty (`n:`), with no steps, no backup and no weapon.
+4. If the cleared sequence is the running one, `Seq n stopped: Sequence cleared.` comes first.
 
-### Sequenze con ID non validi
+### Sequences with invalid IDs
 
-- Il sync continua a includerli, anche se il backup non è più conosciuto.
-- La finestra li mostra come non validi.
-- Se l'utente modifica **quella** sequenza, deve rimuovere o sostituire gli ID non validi prima di inviare `setid`; altrimenti il server rifiuta tutta la lista.
-- Modificare un'altra sequenza non richiede di sistemare quella invalida.
+- The sync keeps including them, even when the backup is no longer known.
+- The window shows them as invalid.
+- If the user edits **that** sequence, they must remove or replace the invalid IDs before sending `setid`; otherwise the server refuses the whole list.
+- Editing another sequence does not require fixing the invalid one.
 
 ---
 
-## 6. Messaggi di combattimento
+## 6. Combat messages
 
-Il server manda questi messaggi nella system window. La finestra può ignorarli o usarli per lo stato attivo.
+The server sends these messages to the system window. The window can ignore them or use them for the running state.
 
-### Attesa del target
+### Waiting for the target
 
-All'avvio di uno stile o di un incantesimo fuori portata:
+When a style or a spell starts out of range:
 
 ```text
 Seq <n>: waiting for target...
 ```
 
-### Passo
+### Step
 
-Quando uno stile viene accodato o un incantesimo parte:
+When a style is queued or a spell starts:
 
 ```text
-Seq <n>: <i>/<tot> <nome>
+Seq <n>: <i>/<total> <name>
 ```
 
-Esempi:
+Examples:
 
 ```text
 Seq 2: 2/3 Amethyst Slash
 Seq 4: 1/2 Minor Heal
 ```
 
-- `<n>`: numero sequenza.
-- `<i>`: passo corrente, da 1.
-- `<tot>`: numero totale di passi (stili + incantesimi).
-- `<nome>`: nome dello stile o dell'incantesimo.
+- `<n>`: sequence number.
+- `<i>`: current step, from 1.
+- `<total>`: total number of steps (styles + spells).
+- `<name>`: name of the style or spell.
 
-### Completamento
+### Completion
 
 ```text
 Seq <n> complete.
@@ -374,10 +374,10 @@ Seq <n> complete.
 ### Stop
 
 ```text
-Seq <n> stopped: <motivo>.
+Seq <n> stopped: <reason>.
 ```
 
-Esempi:
+Examples:
 
 ```text
 Seq 2 stopped: Amethyst Slash missed.
@@ -402,259 +402,259 @@ Seq 2 stopped: Sequence changed.
 Seq 2 stopped: Sequence cleared.
 ```
 
-Il messaggio `... not usable, backup ... used.` arriva **dopo** il colpo del backup: il colpo viene eseguito, poi la sequenza si ferma. I normali messaggi di combattimento e di lancio restano attivi. La finestra non deve sopprimerli.
+The `... not usable, backup ... used.` message comes **after** the backup's hit: the hit is made, then the sequence stops. The ordinary combat and casting messages stay on. The window must not suppress them.
 
 ---
 
-## 7. Quando la sequenza parte
+## 7. When the sequence starts
 
-### Requisiti generali
+### General requirements
 
-`/seq <n>` non parte e risponde con un errore in chiaro se manca uno di questi:
+`/seq <n>` does not start, and answers with a plain-text error, if any of these is missing:
 
-- player vivo;
-- player non stordito;
-- player non mezmerizzato;
-- sequenza definita;
-- tutti gli stili e gli incantesimi ancora conosciuti dal personaggio;
-- se presente, lo stile di backup ancora conosciuto dal personaggio;
-- se presente, l'arma richiesta disponibile e utilizzabile nello slot indicato.
+- the player is alive;
+- the player is not stunned;
+- the player is not mesmerized;
+- the sequence is defined;
+- the character still knows all its styles and spells;
+- the character still knows the backup style, if there is one;
+- the required weapon, if any, is there and usable in the given slot.
 
-### Stili
+### Styles
 
-Se la sequenza contiene almeno uno stile:
+If the sequence has at least one style:
 
-- serve un'arma melee (come oggi);
-- il primo passo stile richiede un target nemico valido e attaccabile;
-- l'attacco in mischia viene attivato quando il passo stile viene accodato.
+- a melee weapon is needed (as today);
+- the first style step needs a valid, attackable enemy target;
+- melee attack is turned on when the style step is queued.
 
-### Stile di backup
+### Backup style
 
-Se la sequenza ha un backup:
+If the sequence has a backup:
 
-- a **ogni passo stile**, il server accoda lo stile del passo come stile principale e il backup come stile di riserva, usando la stessa doppia coda del gioco (`NextCombatStyle` + `NextCombatBackupStyle`);
-- il backup viene considerato solo quando, al momento del colpo, lo stile del passo non soddisfa i prerequisiti (apertura, posizione, reazione, catena, ecc.);
-- se il backup viene scelto e il colpo parte, la sequenza si ferma **dopo quel colpo** con il messaggio `Seq n stopped: <stile> not usable, backup <backup> used.`;
-- se nemmeno il backup riesce a partire (prerequisiti, endurance, portata, ecc.), vale lo stop normale dello stile del passo;
-- i passi incantesimo non accodano e non usano mai il backup.
+- at **every style step**, the server queues the step's style as the main style and the backup as the fallback style, with the game's own double queue (`NextCombatStyle` + `NextCombatBackupStyle`);
+- the backup is considered only when, at the moment of the hit, the step's style does not meet its prerequisites (opening, position, reaction, chain, etc.);
+- if the backup is chosen and the hit is made, the sequence stops **after that hit** with the message `Seq n stopped: <style> not usable, backup <backup> used.`;
+- if the backup cannot go off either (prerequisites, endurance, range, etc.), the ordinary stop of the step's style applies;
+- spell steps never queue or use the backup.
 
-### Arma della sequenza
+### The sequence's weapon
 
-Se la sequenza ha un token `w0` o `w1`:
+If the sequence has a `w0` or `w1` token:
 
-- all'avvio, **prima del primo passo**, il server controlla lo slot richiesto;
-- se l'arma attiva e diversa, chiama `SwitchWeapon` sul player con quello slot e poi prosegue come oggi;
-- il controllo e il cambio avvengono **solo all'avvio**, mai a ogni passo;
-- `w0` richiede un'arma a una mano nello slot destro (con scudo o arma sinistra);
-- `w1` richiede una vera arma a due mani nello slot dedicato;
-- se lo slot e vuoto o non contiene un'arma utilizzabile, la sequenza non parte e arriva uno di questi messaggi:
+- at the start, **before the first step**, the server checks the requested slot;
+- if the active weapon is a different one, it calls `SwitchWeapon` on the player with that slot and then goes on as today;
+- the check and the switch happen **only at the start**, never at every step;
+- `w0` needs a one-handed weapon in the right-hand slot (with a shield or a left-hand weapon);
+- `w1` needs a real two-handed weapon in its own slot;
+- if the slot is empty or holds no usable weapon, the sequence does not start and one of these messages arrives:
   - `Seq n stopped: no one-handed weapon equipped.`
   - `Seq n stopped: no two-handed weapon equipped.`
-- il cambio fatto dalla sequenza **non** conta come interruzione;
-- un cambio arma manuale durante la sequenza interrompe le sequenze con almeno uno stile, come uno stile manuale (`Seq n stopped: Manual weapon change.`). Una sequenza di soli incantesimi non viene fermata da un cambio arma manuale.
+- the switch made by the sequence does **not** count as an interruption;
+- a manual weapon switch during the sequence interrupts sequences with at least one style, like a manual style (`Seq n stopped: Manual weapon change.`). A spells-only sequence is not stopped by a manual weapon switch.
 
-### Soli incantesimi
+### Spells only
 
-Una sequenza di soli incantesimi **non richiede un'arma**, **non attiva l'attacco in mischia**, **non può avere un backup** e **non può avere un'arma di sequenza**.
+A spells-only sequence **needs no weapon**, **does not turn on melee attack**, **cannot have a backup** and **cannot have a sequence weapon**.
 
-Il primo incantesimo viene risolto secondo il suo target:
+The first spell is resolved by its target:
 
-- `SELF`: il player;
-- `GROUP`/`REALM`: il target amico selezionato se valido, altrimenti il player;
-- `PET`/`CONTROLLED`: il pet controllato;
-- `ENEMY`/`CORPSE`: il target corrente;
-- `AREA`: il ground target.
+- `SELF`: the player;
+- `GROUP`/`REALM`: the selected friendly target if valid, otherwise the player;
+- `PET`/`CONTROLLED`: the controlled pet;
+- `ENEMY`/`CORPSE`: the current target;
+- `AREA`: the ground target.
 
-### Requisiti che non bloccano più
+### Requirements that no longer block
 
-Questi non impediscono la partenza:
+These do not prevent the start:
 
-- portata del target (anche quella speciale dello stile);
-- target davanti;
-- target in vista.
+- the target's range (the style's special range too);
+- target in front;
+- target in view.
 
-Se all'avvio il target è **già raggiungibile**, la sequenza parte subito.
-Se non è raggiungibile, la sequenza parte in stato **IN ATTESA**:
+If at the start the target is **already reachable**, the sequence starts at once.
+If it is not reachable, the sequence starts in the **WAITING** state:
 
-- per uno stile: modalità attacco attivata come `/attack`, stile in coda;
-- per un incantesimo: nessun cast finché il target non è a portata;
-- messaggio `Seq <n>: waiting for target...` al posto del messaggio del passo.
+- for a style: attack mode turned on as with `/attack`, style queued;
+- for a spell: no cast until the target is in range;
+- the message `Seq <n>: waiting for target...` instead of the step message.
 
-### Timeout dello stato IN ATTESA
+### Timeout of the WAITING state
 
-- Il timeout è di **5 secondi**.
-- Conta **solo** mentre il target non è raggiungibile per portata (per gli incantesimi: portata; per gli stili anche direzione e vista).
-- Il controllo avviene nel timer della sequenza (250 ms).
-- Se il target diventa raggiungibile entro 5 secondi:
-  - l'attesa finisce;
-  - il passo parte;
-  - il messaggio `Seq n: i/tot <nome>` viene mandato quando il passo parte davvero.
-- Allo scadere dei 5 secondi:
-  - stop con `Seq n stopped: Target not reached in time.`;
-  - lo stile eventualmente in coda viene tolto (`NextCombatStyle = null`, solo se è ancora quello messo dalla sequenza);
-  - per gli stili la modalità attacco **resta accesa**, come `/attack`.
+- The timeout is **5 seconds**.
+- It counts **only** while the target is out of reach (for spells: range; for styles also direction and view).
+- The check runs in the sequence's timer (250 ms).
+- If the target becomes reachable within 5 seconds:
+  - the wait ends;
+  - the step starts;
+  - the message `Seq n: i/total <name>` is sent when the step really starts.
+- When the 5 seconds run out:
+  - stop with `Seq n stopped: Target not reached in time.`;
+  - a queued style, if any, is removed (`NextCombatStyle = null`, only if it is still the one the sequence put there);
+  - for styles, attack mode **stays on**, as with `/attack`.
 
-### Durante l'attesa
+### While waiting
 
-Valgono tutte le regole di stop:
+All the stop rules apply:
 
-- cambio target;
-- target morto o non valido;
-- uscita dalla modalità attacco (solo sequenze con almeno uno stile);
-- morte, stun, mez o silence (per i passi incantesimo);
-- stile manuale (solo sequenze con almeno uno stile);
-- incantesimo manuale;
+- target change;
+- target dead or no longer valid;
+- leaving attack mode (only sequences with at least one style);
+- death, stun, mez or silence (for spell steps);
+- manual style (only sequences with at least one style);
+- manual spell;
 - `/seq stop`;
-- un altro `/seq <n>`;
-- `setid`, `set`, `backup`, `weapon` o `clear` della **stessa** sequenza.
+- another `/seq <n>`;
+- `setid`, `set`, `backup`, `weapon` or `clear` of the **same** sequence.
 
 ---
 
-## 8. Quando la sequenza avanza e quando si ferma
+## 8. When the sequence moves on and when it stops
 
-### Avanza solo se
+### It moves on only if
 
-**Stile:**
+**Style:**
 
-- il colpo è `HitStyle`;
-- lo stile effettivamente eseguito è **lo stesso** atteso, per `InternalID`;
-- il target non è cambiato;
-- il player è vivo e non stordito/mezmerizzato.
+- the hit is `HitStyle`;
+- the style actually made is **the same** as the expected one, by `InternalID`;
+- the target has not changed;
+- the player is alive and not stunned/mesmerized.
 
-**Incantesimo:**
+**Spell:**
 
-- il cast è arrivato alla fine (`CastFinished`, spell partito);
-- un resist conta come riuscito;
-- il target non è cambiato;
-- il player è vivo e non stordito/mezmerizzato/silenced.
+- the cast reached its end (`CastFinished`, spell gone off);
+- a resist counts as a success;
+- the target has not changed;
+- the player is alive and not stunned/mesmerized/silenced.
 
-Dopo un passo riuscito accoda o avvia il passo successivo e manda `Seq n: i/tot nome`.
+After a successful step it queues or starts the next step and sends `Seq n: i/total name`.
 
-### Si ferma su
+### It stops on
 
 - miss, parry, block, evade, fumble;
-- stile non eseguito (`HitUnstyled`);
-- **backup usato** perché lo stile del passo non aveva i prerequisiti: stop **dopo il colpo** con `Seq n stopped: <stile> not usable, backup <backup> used.`;
-- backup scelto ma non eseguibile (prerequisiti, endurance, portata): stop normale dello stile del passo;
-- stile sostituito da un altro stile;
-- stile scartato dalla coda;
-- target cambiato;
-- target morto;
-- target non più valido;
-- uscita dalla modalità attacco (solo sequenze con almeno uno stile);
-- morte del player;
-- stun, mez, silence (passi incantesimo);
-- stile manuale (solo sequenze con almeno uno stile; skill window, quickbar, RA style);
-- cambio arma manuale (solo sequenze con almeno uno stile; `Manual weapon change.`);
-- **incantesimo manuale** (quickbar, skill window, `/buff`);
+- style not made (`HitUnstyled`);
+- **backup used** because the step's style did not meet its prerequisites: stop **after the hit** with `Seq n stopped: <style> not usable, backup <backup> used.`;
+- backup chosen but not possible (prerequisites, endurance, range): ordinary stop of the step's style;
+- style replaced by another style;
+- style dropped from the queue;
+- target changed;
+- target dead;
+- target no longer valid;
+- leaving attack mode (only sequences with at least one style);
+- death of the player;
+- stun, mez, silence (spell steps);
+- manual style (only sequences with at least one style; skill window, quickbar, RA style);
+- manual weapon switch (only sequences with at least one style; `Manual weapon change.`);
+- **manual spell** (quickbar, skill window, `/buff`);
 - `/seq stop`;
-- un altro `/seq <n>` (che ferma la vecchia e parte con la nuova);
-- `setid` della stessa sequenza attiva, se riesce (stop silenzioso);
-- `set` della stessa sequenza attiva, se riesce (`Sequence changed.`);
-- `backup` della stessa sequenza attiva, se riesce (`Sequence changed.`);
-- `weapon` della stessa sequenza attiva, se riesce (`Sequence changed.`);
-- `clear` della stessa sequenza attiva, se riesce (`Sequence cleared.`);
-- respec/trainer che azzerano gli stili, con nome dello stile mancante;
-- endurance insufficiente prima del colpo (`not enough endurance`);
-- incantesimo interrotto, senza power, in ricarica, con target non valido/non in vista, o player che non può lanciare;
-- target non raggiunto entro 5 secondi dall'avvio in attesa (`Target not reached in time.`).
+- another `/seq <n>` (which stops the old one and starts the new one);
+- `setid` of the same running sequence, if it succeeds (silent stop);
+- `set` of the same running sequence, if it succeeds (`Sequence changed.`);
+- `backup` of the same running sequence, if it succeeds (`Sequence changed.`);
+- `weapon` of the same running sequence, if it succeeds (`Sequence changed.`);
+- `clear` of the same running sequence, if it succeeds (`Sequence cleared.`);
+- a respec or a trainer that resets the styles, with the name of the missing style;
+- not enough endurance before the hit (`not enough endurance`);
+- spell interrupted, out of power, in reuse, with a target not valid or not in view, or a player who cannot cast;
+- target not reached within 5 seconds of a waiting start (`Target not reached in time.`).
 
-Alla fine dell'ultimo passo manda `Seq n complete.`.
+At the end of the last step it sends `Seq n complete.`.
 
-Lo stile accodato dalla sequenza **non** viene considerato manuale. L'incantesimo lanciato dalla sequenza **non** viene considerato manuale. Il cambio arma fatto dalla sequenza all'avvio **non** viene considerato un cambio manuale.
+The style queued by the sequence is **not** treated as manual. The spell cast by the sequence is **not** treated as manual. The weapon switch made by the sequence at the start is **not** treated as a manual switch.
 
-### Esito del backup
+### Outcome of the backup
 
-- Se lo stile del passo è eseguibile, il backup resta in coda ma **non viene usato**: il passo avanza come oggi.
-- Se lo stile del passo non è eseguibile e il backup viene scelto, il colpo usa il backup. Se il colpo parte (anche se poi viene parato, bloccato, evaso o mancato), la sequenza si ferma con `Seq n stopped: <stile> not usable, backup <backup> used.`
-- Se nemmeno il backup è eseguibile (`HitUnstyled`) o non parte per endurance/portata, vale lo stop normale dello stile del passo (`<stile> was not executed.` oppure `not enough endurance.`).
-- Il backup **non** viene mai accodato nei passi incantesimo e non cambia il loro esito.
+- If the step's style can be made, the backup stays queued but **is not used**: the step moves on as today.
+- If the step's style cannot be made and the backup is chosen, the hit uses the backup. If the hit goes off (even if it is then parried, blocked, evaded or missed), the sequence stops with `Seq n stopped: <style> not usable, backup <backup> used.`
+- If the backup cannot be made either (`HitUnstyled`) or does not go off for endurance/range, the ordinary stop of the step's style applies (`<style> was not executed.` or `not enough endurance.`).
+- The backup is **never** queued in spell steps and does not change their outcome.
 
-### Stile dopo incantesimo
+### Style after a spell
 
-Quando un incantesimo è finito e il passo successivo è uno stile:
+When a spell has finished and the next step is a style:
 
-- lo stile viene accodato come oggi, insieme al backup della sequenza;
-- se l'attacco in mischia è spento, viene riacceso (`RequestStartAttack`).
+- the style is queued as today, together with the sequence's backup;
+- if melee attack is off, it is turned on again (`RequestStartAttack`).
 
-### Attacco in mischia
+### Melee attack
 
-- Se la sequenza contiene almeno uno stile, l'attacco viene attivato quando serve (primo passo stile o stile dopo incantesimo).
-- Una sequenza di soli incantesimi non attiva l'attacco.
-- Un incantesimo non istantaneo ferma l'attacco come dalla barra rapida; lo stile successivo lo riattiva.
+- If the sequence has at least one style, the attack is turned on when needed (first style step, or a style after a spell).
+- A spells-only sequence does not turn the attack on.
+- A non-instant spell stops the attack as from the quickbar; the next style turns it on again.
 
-### Azioni di mischia nelle sequenze di soli incantesimi
+### Melee actions in spells-only sequences
 
-Una sequenza **senza stili d'arma** (tutti i passi `p<id>`) non viene interrotta dalle azioni di mischia:
+A sequence **without weapon styles** (all steps `p<id>`) is not interrupted by melee actions:
 
-- uno stile d'arma usato a mano (quickbar, finestra stili, `/style` o altro) viene eseguito normalmente;
-- la sequenza continua dal passo in cui era;
-- entrare o uscire dalla modalità di attacco in mischia non ferma la sequenza.
+- a weapon style used by hand (quickbar, styles window, `/style` or anything else) is made normally;
+- the sequence goes on from the step it was at;
+- entering or leaving melee attack mode does not stop the sequence.
 
-Restano invece valide tutte le altre interruzioni: incantesimo manuale, cambio bersaglio, morte/stun/mez/silence, `/seq` di nuovo, `/seq stop`, interruzione del cast, power insufficiente, ecc.
+All the other interruptions still apply: manual spell, target change, death/stun/mez/silence, `/seq` again, `/seq stop`, cast interrupted, not enough power, etc.
 
-Se lo stile manuale e l'incantesimo della sequenza si sovrappongono, valgono le normali regole del gioco (un cast non istantaneo ferma l'attacco come dalla quickbar). La sequenza si ferma solo se il cast del suo passo fallisce o viene interrotto, con il messaggio di stop normale.
+If the manual style and the sequence's spell overlap, the game's ordinary rules apply (a non-instant cast stops the attack as from the quickbar). The sequence stops only if the cast of its step fails or is interrupted, with the ordinary stop message.
 
-Una sequenza **con almeno uno stile** mantiene il comportamento precedente: stile manuale e uscita dalla modalità attacco la fermano.
+A sequence **with at least one style** keeps the earlier behaviour: a manual style and leaving attack mode stop it.
 
 ---
 
-## 9. Interazione con gli altri comandi `/seq`
+## 9. Interaction with the other `/seq` commands
 
-| Comando | Comportamento con una sequenza attiva |
+| Command | Behaviour with a running sequence |
 |---|---|
-| `/seq sync` | **Sola lettura**: non ferma la sequenza, manda solo `@@SEQ` |
-| `/seq list` | **Sola lettura**: non ferma la sequenza, elenca |
-| `/seq help` o `/seq` | **Sola lettura**: non ferma la sequenza, aiuto |
-| `/seq setid <n>` | Se n è la sequenza attiva e l'operazione riesce: stop silenzioso. Se n è un'altra: salva senza toccare l'attiva. Se fallisce: nessuna modifica e l'attiva continua. Poi `@@SEQ`. Accetta `b<id>` e `w0`/`w1`. |
-| `/seq set <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ`. Conserva backup e arma solo se la nuova sequenza contiene almeno uno stile. |
-| `/seq backup <n> <stile>` o `clear` | Come `set`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ`. |
-| `/seq weapon <n> <standard\|twohanded\|clear>` | Come `backup`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence changed.`, poi `saved` + `@@SEQ`. |
-| `/seq clear <n>` | Come `setid`; se n è la sequenza attiva e riesce: `Seq n stopped: Sequence cleared.`, poi `cleared` + `@@SEQ`. Toglie anche backup e arma. |
-| `/seq <n>` | Invariato: ferma la vecchia e parte dalla 1 con la nuova |
-| `/seq stop` | Invariato: ferma la sequenza attiva |
-| `/seq <comando sconosciuto>` | Aiuto, sola lettura: non ferma la sequenza |
+| `/seq sync` | **Read-only**: does not stop the sequence, sends only `@@SEQ` |
+| `/seq list` | **Read-only**: does not stop the sequence, lists |
+| `/seq help` or `/seq` | **Read-only**: does not stop the sequence, help |
+| `/seq setid <n>` | If n is the running sequence and the operation succeeds: silent stop. If n is another one: saves without touching the running one. If it fails: no change and the running one goes on. Then `@@SEQ`. Accepts `b<id>` and `w0`/`w1`. |
+| `/seq set <n>` | Like `setid`; if n is the running sequence and it succeeds: `Seq n stopped: Sequence changed.`, then `saved` + `@@SEQ`. Keeps the backup and the weapon only if the new sequence has at least one style. |
+| `/seq backup <n> <style>` or `clear` | Like `set`; if n is the running sequence and it succeeds: `Seq n stopped: Sequence changed.`, then `saved` + `@@SEQ`. |
+| `/seq weapon <n> <standard\|twohanded\|clear>` | Like `backup`; if n is the running sequence and it succeeds: `Seq n stopped: Sequence changed.`, then `saved` + `@@SEQ`. |
+| `/seq clear <n>` | Like `setid`; if n is the running sequence and it succeeds: `Seq n stopped: Sequence cleared.`, then `cleared` + `@@SEQ`. Also removes the backup and the weapon. |
+| `/seq <n>` | Unchanged: stops the old one and starts the new one from step 1 |
+| `/seq stop` | Unchanged: stops the running sequence |
+| `/seq <unknown command>` | Help, read-only: does not stop the sequence |
 
 ---
 
-## 10. Persistenza
+## 10. Persistence
 
-Le definizioni sono per personaggio e vengono salvate nel DB:
+The definitions are per character and are saved in the database:
 
 ```text
 DOLCharacters.SerializedStyleSequences
 ```
 
-Formato interno:
+Internal format:
 
 ```text
 1:123,456,p5310,b1300,w0;2:;3:789,w1;4:;5:;6:;7:;8:;9:;10:
 ```
 
-- Gli stili sono numeri senza prefisso.
-- Gli incantesimi sono `p<InternalID>`.
-- Il backup è `b<InternalID>`, al massimo uno per voce.
-- L'arma è `w0` (Standard) o `w1` (TwoHanded), al massimo una per voce.
-- Il backup e il token `w` sono **sempre in fondo** quando il server scrive: prima il backup, poi `w`.
-- Le vecchie sequenze con soli numeri restano valide e vengono lette come stili.
-- Le vecchie sequenze senza `b` restano valide e hanno semplicemente nessun backup.
-- Le vecchie sequenze senza `w` restano valide e hanno semplicemente nessuna arma.
-- Un `b` o un `w` senza almeno un passo stile viene ignorato in lettura e non viene mai scritto.
-- Backup e token `w` non contano nei 6 passi.
-- `set` conserva backup e arma solo se la nuova sequenza contiene almeno uno stile; `setid` sostituisce tutto (senza `w` toglie l'arma); `clear` toglie tutto.
-- Caricate al login.
-- Salvate dopo `set`/`setid`/`backup`/`weapon`/`clear`.
-- Salvate anche al logout/salvataggio personaggio.
-- Lo stato **attivo** non viene persistito.
-- Dopo il login la finestra deve chiedere `/seq sync`; il server non lo manda da solo.
+- Styles are numbers without a prefix.
+- Spells are `p<InternalID>`.
+- The backup is `b<InternalID>`, at most one per entry.
+- The weapon is `w0` (Standard) or `w1` (TwoHanded), at most one per entry.
+- The backup and the `w` token are **always at the end** when the server writes: the backup first, then `w`.
+- Old sequences with numbers only stay valid and are read as styles.
+- Old sequences without `b` stay valid and simply have no backup.
+- Old sequences without `w` stay valid and simply have no weapon.
+- A `b` or a `w` without at least one style step is ignored when read and never written.
+- The backup and the `w` token do not count among the 6 steps.
+- `set` keeps the backup and the weapon only if the new sequence has at least one style; `setid` replaces everything (without `w` it removes the weapon); `clear` removes everything.
+- Loaded at login.
+- Saved after `set`/`setid`/`backup`/`weapon`/`clear`.
+- Also saved at logout/character save.
+- The **running** state is not saved.
+- After login the window must ask for `/seq sync`; the server does not send it on its own.
 
 ---
 
-## 11. Errori in chiaro
+## 11. Plain-text errors
 
-Gli errori non sono righe `@@SEQ`: sono normali messaggi `CT_System`.
+Errors are not `@@SEQ` lines: they are ordinary `CT_System` messages.
 
-Esempi:
+Examples:
 
 ```text
 Sequence number must be between 1 and 10.
@@ -694,103 +694,103 @@ Seq 1: More than one style matches 'xyz': A, B.
 Seq 1: More than one spell matches 'xyz': A, B.
 ```
 
-Portata, direzione e vista non producono più errori all'avvio: la sequenza entra in attesa.
-La finestra deve mostrare questi testi e non aggiornare lo stato se l'operazione è fallita.
+Range, direction and view no longer give errors at the start: the sequence starts waiting.
+The window must show these texts and must not update its state if the operation failed.
 
 ---
 
-## 12. Test di accettazione lato client
+## 12. Client-side acceptance tests
 
-### Sync e comandi di sola lettura
+### Sync and read-only commands
 
-1. Sequenza attiva, `/seq sync` → arriva **solo** la riga `@@SEQ` e la sequenza continua.
-2. Sequenza 1 attiva, `/seq setid 2 ...` → salvata, la 1 continua.
-3. Sequenza 1 attiva, `/seq setid 1 ...` → la 1 si ferma senza messaggio, arriva `@@SEQ`.
-4. Sequenza attiva, `/seq list` e `/seq help` → testo, e la sequenza continua.
-5. Sequenza 1 attiva, `/seq clear 1` → `Seq 1 stopped: Sequence cleared.`, `Seq 1: cleared.`, `@@SEQ` con `1:`.
-6. `/seq setid 1 1204,p5310,1207` → arriva:
+1. Sequence running, `/seq sync` → **only** the `@@SEQ` line arrives and the sequence goes on.
+2. Sequence 1 running, `/seq setid 2 ...` → saved, sequence 1 goes on.
+3. Sequence 1 running, `/seq setid 1 ...` → sequence 1 stops with no message, `@@SEQ` arrives.
+4. Sequence running, `/seq list` and `/seq help` → text, and the sequence goes on.
+5. Sequence 1 running, `/seq clear 1` → `Seq 1 stopped: Sequence cleared.`, `Seq 1: cleared.`, `@@SEQ` with `1:`.
+6. `/seq setid 1 1204,p5310,1207` → this arrives:
    ```text
    @@SEQ 1:1204,p5310,1207;2:;3:;4:;5:;6:;7:;8:;9:;10:
    ```
-7. `/seq set 2 Minor Heal` → arriva una riga `@@SEQ` con `p<id>`.
-8. `/seq clear 1` → arriva una riga `@@SEQ` con `1:`.
-9. Tutte e 10 le sequenze piene da 6 ID, con backup e token `w`, → la riga arriva intera e viene parsata; il token `w` aggiunge fino a 3 caratteri per voce, quindi il caso peggiore va riverificato rispetto al limite di 512 (vedi punto aperto 2).
-10. Sequenza salvata con un ID non più conosciuto → il sync lo include; la finestra lo mostra invalido; un `setid` di quella sequenza viene rifiutato senza modifiche.
-11. Apertura finestra → `/seq sync` → arriva la riga.
-12. Login → nessuna riga `@@SEQ` automatica.
+7. `/seq set 2 Minor Heal` → an `@@SEQ` line with `p<id>` arrives.
+8. `/seq clear 1` → an `@@SEQ` line with `1:` arrives.
+9. All 10 sequences full with 6 IDs, a backup and a `w` token → the line arrives whole and is parsed; the `w` token adds up to 3 characters per entry, so the worst case must be checked again against the 512 limit (see open point 2).
+10. Sequence saved with an ID no longer known → the sync includes it; the window shows it as invalid; a `setid` of that sequence is refused with no change.
+11. Window opened → `/seq sync` → the line arrives.
+12. Login → no automatic `@@SEQ` line.
 
-### Incantesimi
+### Spells
 
-13. `/seq setid 1 p<id>` con un incantesimo conosciuto → sync con `p<id>`.
-14. `/seq setid 1 p<id>` con un incantesimo non conosciuto → errore, nessun sync, sequenza invariata.
-15. Sequenza di soli incantesimi: parte senza arma e senza attivare l'attacco.
-16. Incantesimo dannoso sul target corrente: parte, arriva `Seq 1: 1/1 <nome>`, a fine cast `Seq 1 complete.`
-17. Resist: conta come riuscito, la sequenza avanza o completa.
-18. Incantesimo interrotto: `Seq 1 stopped: The cast was interrupted.`
-19. Power insufficiente: `Seq 1 stopped: not enough power.`
-20. Incantesimo in ricarica: `Seq 1 stopped: the spell is still in reuse.`
-21. Target non valido / non in vista: stop con il motivo.
-22. Target fuori portata: `Seq 1: waiting for target...`; entro 5 s parte; dopo 5 s `Target not reached in time.`
-23. Incantesimo manuale durante la sequenza: `Seq 1 stopped: Manual spell <nome>.`
-24. Stile dopo incantesimo: a fine cast lo stile viene accodato e l'attacco riparte.
-25. Incantesimo dopo stile: lo stile colpisce, poi parte il cast.
-26. Sequenza di soli incantesimi attiva, stile usato a mano: lo stile viene eseguito, la sequenza **non** si ferma e continua dal passo corrente.
-27. Sequenza di soli incantesimi attiva, entrata o uscita dalla modalità attacco: la sequenza **non** si ferma.
-28. Sequenza con almeno uno stile attiva, stile manuale o uscita dall'attacco: stop come prima.
-29. Sequenza di soli incantesimi attiva, incantesimo manuale: stop `Manual spell <nome>.`
+13. `/seq setid 1 p<id>` with a known spell → sync with `p<id>`.
+14. `/seq setid 1 p<id>` with an unknown spell → error, no sync, sequence unchanged.
+15. Spells-only sequence: starts without a weapon and without turning the attack on.
+16. Harmful spell on the current target: starts, `Seq 1: 1/1 <name>` arrives, at the end of the cast `Seq 1 complete.`
+17. Resist: counts as a success, the sequence moves on or completes.
+18. Spell interrupted: `Seq 1 stopped: The cast was interrupted.`
+19. Not enough power: `Seq 1 stopped: not enough power.`
+20. Spell in reuse: `Seq 1 stopped: the spell is still in reuse.`
+21. Target not valid / not in view: stop with the reason.
+22. Target out of range: `Seq 1: waiting for target...`; within 5 s it starts; after 5 s `Target not reached in time.`
+23. Manual spell during the sequence: `Seq 1 stopped: Manual spell <name>.`
+24. Style after a spell: at the end of the cast the style is queued and the attack starts again.
+25. Spell after a style: the style hits, then the cast starts.
+26. Spells-only sequence running, style used by hand: the style is made, the sequence does **not** stop and goes on from the current step.
+27. Spells-only sequence running, entering or leaving attack mode: the sequence does **not** stop.
+28. Sequence with at least one style running, manual style or leaving the attack: stop as before.
+29. Spells-only sequence running, manual spell: stop `Manual spell <name>.`
 
-### Combattimento normale
+### Ordinary combat
 
-30. Opener + due follow-up: `Seq 1: 1/3`, `2/3`, `3/3`, poi `Seq 1 complete.`
-31. Mob che para: `Seq 1 stopped: <stile> was parried.`
-32. Cambio target o stile manuale in una sequenza con stili: stop immediato.
-33. Logout/login: la sequenza è ancora definita; riparte da 1.
+30. Opener + two follow-ups: `Seq 1: 1/3`, `2/3`, `3/3`, then `Seq 1 complete.`
+31. A mob that parries: `Seq 1 stopped: <style> was parried.`
+32. Target change or manual style in a sequence with styles: immediate stop.
+33. Logout/login: the sequence is still defined; it starts again from 1.
 
-### Stile di backup
+### Backup style
 
-34. `/seq setid 3 1204,p5310,1207,b1300` → la riga `@@SEQ` contiene `3:1204,p5310,1207,b1300`.
-35. `/seq setid 3 1204,b1300,p5310,1207` → la riga `@@SEQ` scrive il backup in fondo: `3:1204,p5310,1207,b1300`.
-36. `/seq setid 3 1204,b1300,b1400` → errore, nessun sync, sequenza invariata.
-37. `/seq setid 3 p5310,b1300` → errore (`A backup style requires at least one style step.`), nessun sync.
-38. `/seq setid 3 1204,b9999` con `b9999` sconosciuto → errore, nessun sync.
-39. 6 passi + `b<id>` → accettato; 7 passi + `b<id>` → errore "at most 6".
-40. Vecchia sequenza senza `b` → resta valida, nessun backup.
-41. `/seq backup 3 Taunt` → `Seq 3: saved.` + `@@SEQ` con `3:...,b<id>`; `/seq list` mostra `backup: Taunt`.
-42. `/seq backup 3 clear` → `Seq 3: saved.` + `@@SEQ` senza `b`; i passi restano.
-43. `/seq set 3 <stile>` dopo un backup → il backup resta; `/seq set 3 <solo incantesimi>` → il backup sparisce.
-44. Passo stile senza prerequisiti, backup che parte → il colpo del backup viene eseguito, poi `Seq n stopped: <stile> not usable, backup <backup> used.`
-45. Passo stile eseguito → il backup non viene usato, la sequenza avanza.
-46. Passo stile senza prerequisiti e backup anch'esso non eseguibile → stop normale dello stile del passo.
-47. Passo incantesimo → il backup non viene accodato e non cambia l'esito.
+34. `/seq setid 3 1204,p5310,1207,b1300` → the `@@SEQ` line has `3:1204,p5310,1207,b1300`.
+35. `/seq setid 3 1204,b1300,p5310,1207` → the `@@SEQ` line writes the backup at the end: `3:1204,p5310,1207,b1300`.
+36. `/seq setid 3 1204,b1300,b1400` → error, no sync, sequence unchanged.
+37. `/seq setid 3 p5310,b1300` → error (`A backup style requires at least one style step.`), no sync.
+38. `/seq setid 3 1204,b9999` with `b9999` unknown → error, no sync.
+39. 6 steps + `b<id>` → accepted; 7 steps + `b<id>` → "at most 6" error.
+40. Old sequence without `b` → stays valid, no backup.
+41. `/seq backup 3 Taunt` → `Seq 3: saved.` + `@@SEQ` with `3:...,b<id>`; `/seq list` shows `backup: Taunt`.
+42. `/seq backup 3 clear` → `Seq 3: saved.` + `@@SEQ` without `b`; the steps stay.
+43. `/seq set 3 <style>` after a backup → the backup stays; `/seq set 3 <spells only>` → the backup goes.
+44. Style step without its prerequisites, backup that goes off → the backup's hit is made, then `Seq n stopped: <style> not usable, backup <backup> used.`
+45. Style step made → the backup is not used, the sequence moves on.
+46. Style step without its prerequisites and a backup that cannot be made either → ordinary stop of the step's style.
+47. Spell step → the backup is not queued and does not change the outcome.
 
-### Arma della sequenza
+### The sequence's weapon
 
-48. `/seq setid 3 1204,p5310,w1` → la riga `@@SEQ` contiene `3:1204,p5310,w1`.
-49. `/seq setid 3 w0,1204` → la riga `@@SEQ` scrive il token in fondo: `3:1204,w0`.
-50. `/seq setid 3 1204,b1300,p5310,w1` → la riga `@@SEQ` scrive `3:1204,p5310,b1300,w1`.
-51. `/seq setid 3 w0,w1,1204` → errore `A sequence can contain at most one weapon.`, nessun sync.
-52. `/seq setid 3 p5310,w0` → errore `A weapon requires at least one style step.`, nessun sync.
-53. `/seq weapon 3 standard` → `Seq 3: saved.` + `@@SEQ` con `3:...,w0`; `/seq list` mostra `weapon: one-handed`.
-54. `/seq weapon 3 twohanded` → `Seq 3: saved.` + `@@SEQ` con `3:...,w1`; `/seq list` mostra `weapon: two-handed`.
-55. `/seq weapon 3 clear` → `Seq 3: saved.` + `@@SEQ` senza `w`; i passi restano.
-56. Sequenza 3 attiva, `/seq weapon 3 standard` → prima `Seq 3 stopped: Sequence changed.`, poi `saved` + `@@SEQ`.
-57. Sequenza con `w1` e arma attiva `Standard` → all'avvio il server passa a `TwoHanded` e la sequenza parte; il cambio non produce `Manual weapon change.`
-58. Sequenza con `w1` ma nessuna arma a due mani utilizzabile → non parte; `Seq n stopped: no two-handed weapon equipped.`
-59. Sequenza con `w0` ma slot destro vuoto → non parte; `Seq n stopped: no one-handed weapon equipped.`
-60. Sequenza con stili attiva, cambio arma manuale → `Seq n stopped: Manual weapon change.`
-61. Sequenza di soli incantesimi attiva, cambio arma manuale → la sequenza continua.
-62. `/seq set 3 <stile>` dopo `w1` → l'arma resta; `/seq set 3 <solo incantesimi>` → l'arma sparisce.
+48. `/seq setid 3 1204,p5310,w1` → the `@@SEQ` line has `3:1204,p5310,w1`.
+49. `/seq setid 3 w0,1204` → the `@@SEQ` line writes the token at the end: `3:1204,w0`.
+50. `/seq setid 3 1204,b1300,p5310,w1` → the `@@SEQ` line writes `3:1204,p5310,b1300,w1`.
+51. `/seq setid 3 w0,w1,1204` → error `A sequence can contain at most one weapon.`, no sync.
+52. `/seq setid 3 p5310,w0` → error `A weapon requires at least one style step.`, no sync.
+53. `/seq weapon 3 standard` → `Seq 3: saved.` + `@@SEQ` with `3:...,w0`; `/seq list` shows `weapon: one-handed`.
+54. `/seq weapon 3 twohanded` → `Seq 3: saved.` + `@@SEQ` with `3:...,w1`; `/seq list` shows `weapon: two-handed`.
+55. `/seq weapon 3 clear` → `Seq 3: saved.` + `@@SEQ` without `w`; the steps stay.
+56. Sequence 3 running, `/seq weapon 3 standard` → first `Seq 3 stopped: Sequence changed.`, then `saved` + `@@SEQ`.
+57. Sequence with `w1` and `Standard` as the active weapon → at the start the server switches to `TwoHanded` and the sequence starts; the switch gives no `Manual weapon change.`
+58. Sequence with `w1` but no usable two-handed weapon → it does not start; `Seq n stopped: no two-handed weapon equipped.`
+59. Sequence with `w0` but an empty right-hand slot → it does not start; `Seq n stopped: no one-handed weapon equipped.`
+60. Sequence with styles running, manual weapon switch → `Seq n stopped: Manual weapon change.`
+61. Spells-only sequence running, manual weapon switch → the sequence goes on.
+62. `/seq set 3 <style>` after `w1` → the weapon stays; `/seq set 3 <spells only>` → the weapon goes.
 
 ---
 
-## 13. Punti aperti da confermare in gioco
+## 13. Open points to confirm in game
 
-1. **`InternalID` vs `Style.ID` / `Spell.ID`**: il server usa gli `InternalID`, i campi del pacchetto `0x16/1`.
-2. **Lunghezza riga chat**: con 10 sequenze piene (6 passi + backup) il caso peggiore era di circa **506 caratteri**; il token `w` aggiunge fino a 3 caratteri per voce (circa 30 in piu) e puo portare la riga oltre i 512. Va verificato che il parser chat del client accetti la riga intera; se non lo fa, il token `w` richiede un trasporto diverso.
-3. **Raggiungibilità in attesa**: il timer controlla portata, `IsObjectInFront` (stili) e `TargetInView` ogni 250 ms.
-4. **Ordine dei messaggi**: `Seq n: i/tot` per un incantesimo arriva quando il cast parte, non quando finisce.
-5. **Timeout 5 s**: precisione del timer 250 ms; verificare il caso limite in cui il target entra a portata intorno al quinto secondo.
-6. **Salvataggio**: le modifiche reali vengono salvate subito; solo i write inutili sono evitati. Non c'è debounce.
-7. **Sola lettura**: verificare in gioco che `sync`, `list` e `help` non fermino davvero una sequenza attiva, anche durante l'attesa.
-8. **Incantesimi focus/channel**: il comportamento del passo successivo dopo uno spell focus va verificato in gioco.
-9. **Backup in combattimento**: verificare in gioco che il backup scelto dal gioco compaia davvero quando lo stile del passo non ha prerequisiti, che la sequenza si fermi dopo quel colpo e che un backup parato/bloccato/evaso produca il messaggio `not usable, backup ... used.`. Verificare anche il caso in cui nemmeno il backup è eseguibile.
+1. **`InternalID` vs `Style.ID` / `Spell.ID`**: the server uses the `InternalID` values, the fields of packet `0x16/1`.
+2. **Chat line length**: with 10 full sequences (6 steps + backup) the worst case was about **506 characters**; the `w` token adds up to 3 characters per entry (about 30 more) and can take the line past 512. Check that the client's chat parser accepts the whole line; if it does not, the `w` token needs another transport.
+3. **Reachability while waiting**: the timer checks range, `IsObjectInFront` (styles) and `TargetInView` every 250 ms.
+4. **Message order**: `Seq n: i/total` for a spell arrives when the cast starts, not when it ends.
+5. **5 s timeout**: timer precision 250 ms; check the edge case where the target comes into range around the fifth second.
+6. **Saving**: real changes are saved at once; only useless writes are skipped. There is no debounce.
+7. **Read-only**: check in game that `sync`, `list` and `help` really do not stop a running sequence, also while waiting.
+8. **Focus/channel spells**: the behaviour of the next step after a focus spell must be checked in game.
+9. **Backup in combat**: check in game that the backup the game picks really shows up when the step's style lacks its prerequisites, that the sequence stops after that hit and that a parried/blocked/evaded backup gives the message `not usable, backup ... used.`. Also check the case where the backup cannot be made either.
