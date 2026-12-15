@@ -8,8 +8,10 @@ namespace DOL.GS
 {
     public static class AutonomousDiagnosticsProperties
     {
-        [ServerProperty("autonomous_diagnostics", "bot_goal_attempt_tracking", "Silent event-driven PvE camp attempt summaries. Diagnostic only; never changes goals or movement.", true)]
-        public static bool GoalAttempts = true;
+        // Owner 2026-12-15: off by default; its AUTONOMOUS_GOAL_ATTEMPT lines were about 7.4 MB of server.log in 2.5 hours, read by
+        // no tool. tools/claude-version/set_goal_attempt_tracking.py sets a stored True row to False.
+        [ServerProperty("autonomous_diagnostics", "bot_goal_attempt_tracking", "Silent event-driven PvE camp attempt summaries. Diagnostic only; never changes goals or movement.", false)]
+        public static bool GoalAttempts = false;
 
         [ServerProperty("autonomous_diagnostics", "bot_equipment_upgrade_tracking", "One log record after a persistent bot successfully equips an upgrade.", true)]
         public static bool EquipmentUpgrades = true;
