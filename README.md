@@ -117,11 +117,6 @@ whenever you copy or change this code. The original game client is a binary depe
 the server, tools and customization source, not the client's source code, and the server's license doesn't
 relicense third-party client assets or dependencies.
 
-## Videos
-
-[![Optional Hibernian Sluaghbinder class](https://i.ytimg.com/vi/EowrCcjigBY/hqdefault.jpg)](https://www.youtube.com/watch?v=EowrCcjigBY)
-[![Raids and realm events](https://i.ytimg.com/vi/zmh7YkajRx0/hqdefault.jpg)](https://www.youtube.com/watch?v=zmh7YkajRx0)
-
 ## Changes
 
 See the [changelog](CHANGELOG.md).
