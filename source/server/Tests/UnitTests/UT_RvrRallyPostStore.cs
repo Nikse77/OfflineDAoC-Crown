@@ -96,6 +96,6 @@ public class UT_RvrRallyPostStore
 
     [TestCase(1, 1, false)]
     [TestCase(1, 100, true)]
-    public void OnlyABotOutsideTheKeepsRegionSharesThePost(ushort botRegion, ushort keepRegion, bool shared) =>
-        Assert.That(AutonomousRvrRally.CanSharePost(botRegion, keepRegion), Is.EqualTo(shared));
+    public void OnlyABotOutsideTheKeepsRegionSharesThePost(int botRegion, int keepRegion, bool shared) =>
+        Assert.That(AutonomousRvrRally.CanSharePost((ushort)botRegion, (ushort)keepRegion), Is.EqualTo(shared));
 }
