@@ -1,8 +1,11 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Numerics;
+using System.Security.Cryptography;
+using System.Text;
 using DOL.Database;
 using DOL.GS.Movement;
 
@@ -85,9 +88,13 @@ public static class AutonomousStableRoutePlanner
     private const int MaximumPathPoints = 5000;
     private const int MaximumBoardingDistance = 500;
     private static readonly TimeSpan NetworkCacheLifetime = TimeSpan.FromMinutes(5);
-    private static readonly object NetworkCacheLock = new();
-    private static readonly Dictionary<(ushort RegionId, eRealm Realm), CandidateCache> NetworkCache = new();
+    private static readonly AutonomousStableCandidateCache<Candidate> NetworkCache = new();
     private static readonly AutonomousStableBoardingFailureCache FirstBoardingFailures = new();
+
+    public readonly record struct StableTicketSignature(string Id, string Name, long Price, int ItemType, string RouteHash);
+
+    public readonly record struct StableMasterSignature(string Id, int X, int Y, int Z, float InteractDistance,
+        StableTicketSignature[] Tickets);
 
     public readonly record struct LegMetric(
         int Index,
@@ -126,8 +133,6 @@ public static class AutonomousStableRoutePlanner
         double RideSeconds,
         Vector3 BoardingPoint,
         Vector3 InteractionPoint);
-
-    private sealed record CandidateCache(DateTime ExpiresUtc, Candidate[] Candidates);
 
     /// <summary>
     /// Dijkstra over route endpoints. Walking connects the bot, every ticket
@@ -487,25 +492,195 @@ public static class AutonomousStableRoutePlanner
 
     private static List<Candidate> GetCandidates(GameBot bot)
     {
-        var key = (bot.CurrentRegionID, bot.Realm);
+        Region region = bot.CurrentRegion;
+        ushort regionId = bot.CurrentRegionID;
+        eRealm realm = bot.Realm;
         DateTime now = DateTime.UtcNow;
-        CandidateCache cache;
-        lock (NetworkCacheLock)
-        {
-            if (!NetworkCache.TryGetValue(key, out cache) || cache.ExpiresUtc <= now)
+        Candidate[] cached = NetworkCache.Get(regionId, realm, now, NetworkCacheLifetime,
+            loadSaved: () => LoadSavedCandidates(region, realm),
+            signatureOf: () => StableNetworkSignature(region, realm),
+            zonesStillMatch: ZonesStillMatch,
+            rebuild: () =>
             {
-                cache = new CandidateCache(now + NetworkCacheLifetime,
-                    BuildCandidates(bot.CurrentRegion, bot.Realm).ToArray());
-                NetworkCache[key] = cache;
-            }
-        }
+                List<Candidate> built = BuildCandidates(region, realm);
+                return (built.ToArray(), ZoneState(region, built));
+            },
+            remember: (signature, zoneState, candidates) =>
+                RememberStableCandidates(regionId, realm, signature, zoneState, candidates));
 
         // Masters can be removed between cache rebuilds; live state validation
         // is cheap and prevents choosing a stale boarding point.
-        return cache.Candidates
+        return cached
             .Where(candidate => candidate.Master?.ObjectState is GameObject.eObjectState.Active &&
                                 candidate.Master.CurrentRegion == bot.CurrentRegion)
             .ToList();
+    }
+
+    private static string StableMasterId(GameStableMaster master) =>
+        !string.IsNullOrEmpty(master.InternalID) ? master.InternalID : $"object:{master.CurrentRegionID}:{master.ObjectID}";
+
+    /// <summary>Hash of a ticket route: point count, coordinates and the timing fields that shape ride duration.</summary>
+    public static string RouteSignature(PathPoint route)
+    {
+        var points = new StringBuilder();
+        int count = 0;
+        for (PathPoint point = route; point != null && count < 100_000; point = point.Next)
+        {
+            count++;
+            points.Append(point.X).Append(',').Append(point.Y).Append(',').Append(point.Z).Append(',')
+                .Append(point.MaxSpeed).Append(',').Append(point.WaitTime).Append(',').Append((int)point.Type).Append(';');
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes($"{count}|{points}")));
+    }
+
+    /// <summary>Pure: deterministic signature of the active masters, their tickets and those tickets' routes.</summary>
+    public static string StableNetworkSignature(IEnumerable<StableMasterSignature> masters)
+    {
+        var text = new StringBuilder();
+        foreach (StableMasterSignature master in (masters ?? Enumerable.Empty<StableMasterSignature>())
+                     .OrderBy(master => master.Id, StringComparer.Ordinal))
+        {
+            text.Append(master.Id).Append('|').Append(master.X).Append(',').Append(master.Y).Append(',').Append(master.Z)
+                .Append('|').Append(master.InteractDistance.ToString("R", CultureInfo.InvariantCulture)).Append('|');
+            foreach (StableTicketSignature ticket in (master.Tickets ?? Array.Empty<StableTicketSignature>())
+                         .OrderBy(ticket => ticket.Id, StringComparer.Ordinal)
+                         .ThenBy(ticket => ticket.Name, StringComparer.Ordinal)
+                         .ThenBy(ticket => ticket.Price)
+                         .ThenBy(ticket => ticket.ItemType)
+                         .ThenBy(ticket => ticket.RouteHash, StringComparer.Ordinal))
+                text.Append(ticket.Id).Append('~').Append(ticket.Name).Append('~').Append(ticket.Price).Append('~')
+                    .Append(ticket.ItemType).Append('~').Append(ticket.RouteHash).Append(';');
+            text.Append('\n');
+        }
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
+    }
+
+    public static string StableNetworkSignature(Region region, eRealm realm)
+    {
+        if (region == null) return StableNetworkSignature(Array.Empty<StableMasterSignature>());
+        var masters = new List<StableMasterSignature>();
+        foreach (GameStableMaster master in region.Objects.OfType<GameStableMaster>()
+                     .Where(master => master.ObjectState is GameObject.eObjectState.Active &&
+                                      (master.Realm == realm || master.Realm == eRealm.None)))
+        {
+            var tickets = new List<StableTicketSignature>();
+            if (master.TradeItems != null)
+            {
+                foreach (DictionaryEntry entry in master.TradeItems.GetAllItems())
+                {
+                    if (entry.Value is not DbItemTemplate ticket || ticket.Item_Type != 40) continue;
+                    PathPoint route = MovementMgr.LoadPath(ticket.Id_nb);
+                    tickets.Add(new StableTicketSignature(ticket.Id_nb ?? string.Empty, ticket.Name ?? string.Empty,
+                        ticket.Price, ticket.Item_Type, RouteSignature(route)));
+                }
+            }
+            masters.Add(new StableMasterSignature(StableMasterId(master), master.X, master.Y, master.Z,
+                master.InteractDistance, tickets.ToArray()));
+        }
+        return StableNetworkSignature(masters);
+    }
+
+    private static string[] ZoneState(Region region, IEnumerable<Candidate> candidates)
+    {
+        var zones = new Dictionary<ushort, Zone>();
+        foreach (Candidate candidate in candidates)
+        {
+            Zone zone = region?.GetZone((int)candidate.BoardingPoint.X, (int)candidate.BoardingPoint.Y);
+            if (zone != null) zones.TryAdd(zone.ID, zone);
+        }
+        var state = new List<string>(zones.Count);
+        foreach (ushort zoneId in zones.Keys.OrderBy(id => id))
+        {
+            string fingerprint = NavigationDoorFingerprint.ForZone(zones[zoneId]);
+            if (!string.IsNullOrEmpty(fingerprint)) state.Add($"{zoneId}:{fingerprint}");
+        }
+        return state.ToArray();
+    }
+
+    private static bool ZonesStillMatch(string[] zoneState)
+    {
+        if (zoneState == null || zoneState.Length == 0) return true;
+        foreach (string token in zoneState)
+        {
+            int colon = token?.IndexOf(':') ?? -1;
+            if (colon <= 0 || !ushort.TryParse(token.AsSpan(0, colon), out ushort zoneId)) return false;
+            if (!WorldMgr.Zones.TryGetValue(zoneId, out Zone zone)) return false;
+            if (!string.Equals(NavigationDoorFingerprint.ForZone(zone), token[(colon + 1)..], StringComparison.Ordinal))
+                return false;
+        }
+        return true;
+    }
+
+    private static AutonomousStableCandidateCache<Candidate>.Slot LoadSavedCandidates(Region region, eRealm realm)
+    {
+        if (region == null || !AutonomousStableCandidateStore.TryGet(region.ID, realm, out var saved) ||
+            !RestoreCandidates(region, realm, saved, out Candidate[] candidates) || candidates.Length == 0)
+            return null;
+        return new AutonomousStableCandidateCache<Candidate>.Slot(DateTime.MinValue, saved.Signature,
+            saved.Zones.Select(zone => $"{zone.Zone}:{zone.Fingerprint}").ToArray(), candidates);
+    }
+
+    private static bool RestoreCandidates(Region region, eRealm realm, AutonomousStableCandidateStore.Entry saved,
+        out Candidate[] candidates)
+    {
+        candidates = Array.Empty<Candidate>();
+        if (region == null || saved == null) return false;
+        var masters = new Dictionary<string, GameStableMaster>(StringComparer.Ordinal);
+        foreach (GameStableMaster master in region.Objects.OfType<GameStableMaster>())
+        {
+            if (master.ObjectState is not GameObject.eObjectState.Active ||
+                (master.Realm != realm && master.Realm != eRealm.None)) continue;
+            if (!masters.TryAdd(StableMasterId(master), master)) return false;
+        }
+        var list = new List<Candidate>(saved.Candidates.Length);
+        foreach (AutonomousStableCandidateStore.StoredCandidate row in saved.Candidates)
+        {
+            if (!masters.TryGetValue(row.MasterId, out GameStableMaster master) || master.TradeItems == null) return false;
+            DbItemTemplate ticket = null;
+            foreach (DictionaryEntry entry in master.TradeItems.GetAllItems())
+            {
+                if (entry.Value is DbItemTemplate candidateTicket && candidateTicket.Item_Type == 40 &&
+                    string.Equals(candidateTicket.Id_nb, row.TicketId, StringComparison.Ordinal))
+                {
+                    ticket = candidateTicket;
+                    break;
+                }
+            }
+            if (ticket == null) return false;
+            PathPoint route = MovementMgr.LoadPath(ticket.Id_nb);
+            if (route == null) return false;
+            var endpoint = new PathPoint(row.EndX, row.EndY, row.EndZ, 0, EPathType.Once);
+            list.Add(new Candidate(master, ticket, route, endpoint, row.RideSeconds,
+                new Vector3(row.BoardingX, row.BoardingY, row.BoardingZ),
+                new Vector3(row.InteractionX, row.InteractionY, row.InteractionZ)));
+        }
+        candidates = list.ToArray();
+        return candidates.Length > 0;
+    }
+
+    private static void RememberStableCandidates(ushort regionId, eRealm realm, string signature,
+        string[] zoneState, Candidate[] candidates)
+    {
+        if (zoneState == null || zoneState.Length == 0 || candidates == null || candidates.Length == 0) return;
+        var zones = new List<AutonomousStableCandidateStore.ZonePrint>();
+        foreach (string token in zoneState)
+        {
+            int colon = token?.IndexOf(':') ?? -1;
+            if (colon <= 0 || !ushort.TryParse(token.AsSpan(0, colon), out ushort zoneId)) continue;
+            zones.Add(new AutonomousStableCandidateStore.ZonePrint(zoneId, token[(colon + 1)..]));
+        }
+        var rows = new List<AutonomousStableCandidateStore.StoredCandidate>(candidates.Length);
+        foreach (Candidate candidate in candidates)
+        {
+            if (candidate.Master == null || candidate.Ticket == null || string.IsNullOrEmpty(candidate.Ticket.Id_nb)) continue;
+            rows.Add(new AutonomousStableCandidateStore.StoredCandidate(
+                StableMasterId(candidate.Master), candidate.Ticket.Id_nb,
+                candidate.End.X, candidate.End.Y, candidate.End.Z, candidate.RideSeconds,
+                candidate.BoardingPoint.X, candidate.BoardingPoint.Y, candidate.BoardingPoint.Z,
+                candidate.InteractionPoint.X, candidate.InteractionPoint.Y, candidate.InteractionPoint.Z));
+        }
+        if (rows.Count > 0)
+            AutonomousStableCandidateStore.Remember(regionId, realm, signature, zones, rows);
     }
 
     private static List<Candidate> BuildCandidates(Region region, eRealm realm)
