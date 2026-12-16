@@ -77,7 +77,7 @@ public static class AutonomousRvrRally
         Vector3? routeStart = RouteOriginFor(bot.CurrentRegionID, new(bot.X, bot.Y, bot.Z), keep.Region,
             passage == null ? null : new Vector3(passage.Location.X, passage.Location.Y, passage.Location.Z),
             (ushort)(passage?.Region ?? 0));
-        bool shared = CanSharePost(bot.CurrentRegionID, keep.Region);
+        bool shared = CanSharePost(bot.CurrentRegionID, keep.Region, passage != null && passage.Region == keep.Region);
         var key = new AutonomousRvrRallyPostStore.Key(keep.KeepID, order.Attacker, order.Defender, bot.Realm, slot, orientation);
         if (shared && AutonomousRvrRallyPostStore.TryGet(key, out Vector3 saved))
         {
@@ -128,20 +128,25 @@ public static class AutonomousRvrRally
     }
 
     /// <summary>
-    /// Owner 2026-12-16: only a bot outside the keep's region has a fixed route origin (the frontier teleporter's
-    /// landing pad or no teleporter at all); a bot already in the region is validated from its own moving position.
+    /// Owner 2026-12-16: a post is shared when its route origin is fixed: the frontier teleporter's landing pad in the
+    /// keep's region (for every bot, also one already in that region), or no teleporter at all for a bot outside it.
+    /// A bot reaches TryPost almost only after the teleporter has taken it into the keep's region, so tying the share
+    /// to the bot's region left the memory empty.
     /// </summary>
-    public static bool CanSharePost(ushort botRegionId, ushort keepRegionId) => botRegionId != keepRegionId;
+    public static bool CanSharePost(ushort botRegionId, ushort keepRegionId, bool landingInKeepRegion) =>
+        landingInKeepRegion || botRegionId != keepRegionId;
 
     /// <summary>
-    /// Where the route to a rally post is proven from: the bot itself when it already stands in the keep's region,
-    /// otherwise the frontier teleporter's landing pad - the point it will really occupy. Null means no teleporter
-    /// joins the two regions, so there is nothing to prove and the post is accepted as before.
+    /// Where the route to a rally post is proven from: the frontier teleporter's landing pad in the keep's region - the
+    /// point an arriving army really occupies - for every bot (owner 2026-12-16: also one already in the region, so the
+    /// proven post can be shared and saved); without a landing there, the bot itself when it stands in the keep's
+    /// region. Null means no teleporter joins the two regions, so there is nothing to prove and the post is accepted
+    /// as before.
     /// </summary>
     public static Vector3? RouteOriginFor(ushort botRegionId, Vector3 botPosition, ushort keepRegionId,
         Vector3? landing, ushort landingRegionId) =>
-        botRegionId == keepRegionId ? botPosition
-        : landing.HasValue && landingRegionId == keepRegionId ? landing
+        landing.HasValue && landingRegionId == keepRegionId ? landing
+        : botRegionId == keepRegionId ? botPosition
         : null;
 
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, string> RouteScopes = new();

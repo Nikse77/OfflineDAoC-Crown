@@ -94,8 +94,10 @@ public class UT_RvrRallyPostStore
         Assert.That(entries.Exists(entry => entry.Point == new Vector3(9, 9, 9)), Is.True);
     }
 
-    [TestCase(1, 1, false)]
-    [TestCase(1, 100, true)]
-    public void OnlyABotOutsideTheKeepsRegionSharesThePost(int botRegion, int keepRegion, bool shared) =>
-        Assert.That(AutonomousRvrRally.CanSharePost((ushort)botRegion, (ushort)keepRegion), Is.EqualTo(shared));
+    [TestCase(1, 1, false, false)]
+    [TestCase(1, 1, true, true)]
+    [TestCase(1, 100, false, true)]
+    [TestCase(1, 100, true, true)]
+    public void APostIsSharedWhenItsRouteOriginIsFixed(int botRegion, int keepRegion, bool landing, bool shared) =>
+        Assert.That(AutonomousRvrRally.CanSharePost((ushort)botRegion, (ushort)keepRegion, landing), Is.EqualTo(shared));
 }

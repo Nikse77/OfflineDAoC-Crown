@@ -23,7 +23,8 @@ public static class AutonomousFrontierPatrolStore
     public const string FileName = "frontier-patrol.json";
 
     /// <summary>Wait before a save, so checks and points made together are written once. Tests shorten it.</summary>
-    public static int SaveDelayMilliseconds = 10_000;
+    // Owner 2026-12-16: 60 s, the 1.6 MB file was rewritten about every 11 s while routes kept arriving.
+    public static int SaveDelayMilliseconds = 60_000;
 
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousFrontierPatrolStore));
     private static readonly object Gate = new();

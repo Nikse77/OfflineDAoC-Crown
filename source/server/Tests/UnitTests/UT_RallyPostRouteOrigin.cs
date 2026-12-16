@@ -16,10 +16,19 @@ namespace DOL.UnitTests
         private static readonly Vector3 Landing = new(605_743f, 293_676f, 4_839f);
 
         [Test]
-        public void APartyAlreadyInTheKeepsRegionIsProvenFromItself()
+        public void APartyAlreadyInTheKeepsRegionIsProvenFromTheLandingPad()
         {
             Assert.That(AutonomousRvrRally.RouteOriginFor(botRegionId: 1, Bot, keepRegionId: 1,
-                Landing, landingRegionId: 1), Is.EqualTo(Bot));
+                Landing, landingRegionId: 1), Is.EqualTo(Landing));
+        }
+
+        [Test]
+        public void WithoutALandingInTheKeepsRegionAPartyThereIsProvenFromItself()
+        {
+            Assert.That(AutonomousRvrRally.RouteOriginFor(botRegionId: 1, Bot, keepRegionId: 1,
+                null, landingRegionId: 0), Is.EqualTo(Bot));
+            Assert.That(AutonomousRvrRally.RouteOriginFor(botRegionId: 1, Bot, keepRegionId: 1,
+                Landing, landingRegionId: 100), Is.EqualTo(Bot));
         }
 
         [Test]
