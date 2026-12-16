@@ -1437,7 +1437,7 @@ namespace DOL.GS
                             }
                             _serviceApproachFailures.Reset();
                             string service = AutonomousServiceReachability.Key(_serviceNpc);
-                            bool shared = AutonomousServiceReachability.ReportFailure(service, bot.DatabaseID, GameLoop.GameLoopTime);
+                            bool shared = AutonomousServiceReachability.ReportFailure(_serviceNpc, bot.DatabaseID, GameLoop.GameLoopTime);
                             Log.Info($"AUTONOMOUS_SERVICE_UNREACHABLE bot={bot.Name} id={bot.DatabaseID} service=\"{_serviceNpc.Name}\" " +
                                      $"region={_serviceNpc.CurrentRegionID} at={_serviceNpc.X},{_serviceNpc.Y},{_serviceNpc.Z} " +
                                      $"from={bot.X},{bot.Y},{bot.Z} skippedByAll={shared}");
@@ -1523,7 +1523,7 @@ namespace DOL.GS
             {
                 GameMerchant dyer = AutonomousBotDyeing.FindTripMerchant(bot);
                 return dyer != null && IsServiceCandidate(bot, dyer) &&
-                       !AutonomousServiceReachability.IsSkipped(AutonomousServiceReachability.Key(dyer), bot.DatabaseID, GameLoop.GameLoopTime)
+                       !AutonomousServiceReachability.IsSkipped(dyer, bot.DatabaseID, GameLoop.GameLoopTime)
                     ? dyer : null;
             }
 
@@ -1576,7 +1576,7 @@ namespace DOL.GS
 
             void ConsiderService(GameNPC npc)
             {
-                if (AutonomousServiceReachability.IsSkipped(AutonomousServiceReachability.Key(npc), bot.DatabaseID, GameLoop.GameLoopTime))
+                if (AutonomousServiceReachability.IsSkipped(npc, bot.DatabaseID, GameLoop.GameLoopTime))
                     return;
                 double minutes = EstimateTravelMinutes(bot, npc.CurrentRegionID, npc.X, npc.Y);
                 // Owner 2026-11-07: a level-50 bot sells its loot at a merchant of its realm capital first (the brokers and the

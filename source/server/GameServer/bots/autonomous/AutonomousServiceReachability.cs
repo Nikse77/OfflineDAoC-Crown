@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Concurrent;
 
 namespace DOL.GS
@@ -14,12 +15,18 @@ namespace DOL.GS
     {
         public const long SkipMilliseconds = 30 * 60_000;
 
+        private readonly record struct SharedSkip(ushort Zone, string DoorFingerprint);
+
         private static readonly ConcurrentDictionary<(string Service, long Bot), long> BotSkips = new();
         private static readonly ConcurrentDictionary<string, (long Bot, long Until)> FirstFailures = new();
-        private static readonly ConcurrentDictionary<string, long> SharedSkips = new();
+        private static readonly ConcurrentDictionary<string, SharedSkip> SharedSkips = new();
 
         public static string Key(GameNPC npc) =>
             npc == null ? null : !string.IsNullOrEmpty(npc.InternalID) ? npc.InternalID : $"object:{npc.CurrentRegionID}:{npc.ObjectID}";
+
+        /// <summary>Key used only for unreachable-service skips: the service identity plus the NPC's current position.</summary>
+        public static string SkipKey(GameNPC npc) =>
+            npc == null ? null : $"{Key(npc)}@{npc.X},{npc.Y},{npc.Z}";
 
         /// <summary>Returns true when the service is now skipped by every bot.</summary>
         public static bool ReportFailure(string service, long bot, long now)
@@ -29,7 +36,7 @@ namespace DOL.GS
             BotSkips[(service, bot)] = now + SkipMilliseconds;
             if (FirstFailures.TryGetValue(service, out var first) && now < first.Until && first.Bot != bot)
             {
-                SharedSkips[service] = now + SkipMilliseconds;
+                SharedSkips[service] = new SharedSkip(0, null);
                 FirstFailures.TryRemove(service, out _);
                 return true;
             }
@@ -37,10 +44,50 @@ namespace DOL.GS
             return false;
         }
 
-        public static bool IsSkipped(string service, long bot, long now) =>
-            !string.IsNullOrEmpty(service) &&
-            (SharedSkips.TryGetValue(service, out long shared) && now < shared ||
-             BotSkips.TryGetValue((service, bot), out long own) && now < own);
+        /// <summary>Reports a failure with the NPC's position in the skip key and persists a shared skip with its zone doors.</summary>
+        public static bool ReportFailure(GameNPC npc, long bot, long now)
+        {
+            string service = SkipKey(npc);
+            if (string.IsNullOrEmpty(service) || !ReportFailure(service, bot, now)) return false;
+            Zone zone = npc.CurrentZone;
+            if (zone != null)
+            {
+                string fingerprint = NavigationDoorFingerprint.ForZone(zone);
+                if (!string.IsNullOrEmpty(fingerprint))
+                {
+                    SharedSkips[service] = new SharedSkip(zone.ID, fingerprint);
+                    AutonomousUnreachableServiceStore.Remember(service, npc.Name ?? string.Empty, npc.CurrentRegionID,
+                        npc.X, npc.Y, npc.Z, zone.ID, fingerprint);
+                }
+            }
+            return true;
+        }
+
+        private static bool SharedSkipMatches(SharedSkip skip, Zone zone)
+        {
+            if (skip.Zone == 0) return true;
+            if (zone == null && !WorldMgr.Zones.TryGetValue(skip.Zone, out zone)) return false;
+            return zone != null && zone.ID == skip.Zone &&
+                   string.Equals(skip.DoorFingerprint, NavigationDoorFingerprint.ForZone(zone), StringComparison.Ordinal);
+        }
+
+        public static bool IsSkipped(string service, long bot, long now)
+        {
+            if (string.IsNullOrEmpty(service)) return false;
+            if (BotSkips.TryGetValue((service, bot), out long own) && now < own) return true;
+            return SharedSkips.TryGetValue(service, out SharedSkip skip) && SharedSkipMatches(skip, null);
+        }
+
+        /// <summary>Uses the position-aware skip key and validates a persisted shared skip against its zone's doors.</summary>
+        public static bool IsSkipped(GameNPC npc, long bot, long now)
+        {
+            string service = SkipKey(npc);
+            if (string.IsNullOrEmpty(service)) return false;
+            if (BotSkips.TryGetValue((service, bot), out long own) && now < own) return true;
+            Zone zone = npc.CurrentZone;
+            if (SharedSkips.TryGetValue(service, out SharedSkip skip) && SharedSkipMatches(skip, zone)) return true;
+            return AutonomousUnreachableServiceStore.IsSharedSkipped(service, zone);
+        }
 
         public const int FailuresBeforeSkip = 3;
         public const long GiveUpMilliseconds = 60_000;
@@ -81,6 +128,7 @@ namespace DOL.GS
             BotSkips.Clear();
             FirstFailures.Clear();
             SharedSkips.Clear();
+            AutonomousUnreachableServiceStore.Clear();
         }
     }
 }

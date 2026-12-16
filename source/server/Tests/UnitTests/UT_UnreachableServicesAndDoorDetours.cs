@@ -30,7 +30,8 @@ namespace DOL.UnitTests
             Assert.That(AutonomousServiceReachability.IsSkipped("kuz", 3, 6_000), Is.False);
             Assert.That(AutonomousServiceReachability.ReportFailure("kuz", 2, 10_000), Is.True);
             Assert.That(AutonomousServiceReachability.IsSkipped("kuz", 3, 11_000), Is.True);
-            Assert.That(AutonomousServiceReachability.IsSkipped("kuz", 3, 10_000 + AutonomousServiceReachability.SkipMilliseconds), Is.False);
+            Assert.That(AutonomousServiceReachability.IsSkipped("kuz", 3, 10_000 + AutonomousServiceReachability.SkipMilliseconds), Is.True,
+                "the shared skip is permanent now");
         }
 
         [Test]
