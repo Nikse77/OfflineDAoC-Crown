@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private const int ServerReadinessPollMilliseconds = 500;
 
     private const int TabPopulation = 0, TabGroups = 1, TabRvr = 2, TabBattlegrounds = 3, TabEvents = 4,
-        TabRecords = 5, TabOptions = 6, TabGoals = 7;
+        TabRecords = 5, TabWanted = 6, TabOptions = 7, TabGoals = 8;
 
     private readonly Install _install;
     private readonly ServerControl _server;
