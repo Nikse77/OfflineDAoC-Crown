@@ -39,7 +39,6 @@ flag, never the game password. If the server's web dashboard is off, the box sta
 | Realm Records | The event ledger (`realm-event-records.sqlite3`), filterable, paged, with DELETE ALL RECORDS |
 | Options | Player and bot XP, GM access, the client GM account (saved at once, server running or not), announcements, bot login level range, startup ramp, mana and endurance regen multipliers; the other options are saved only with the server fully stopped |
 | Bot Goals Setting | The twelve goal percentages (`bot-goals.json`) and the dashboard-owned AUTO POPULATION parameters (target, caps, total cap, cycles and batch); a start is refused while there are unsaved edits |
-| Server Log | The tail of `runtime\logs\server-console.log` |
 
 Header and footer: START SERVER, STOP SERVER, ENTER REALM,
 the six cards (server, online bots, the three realms with their create buttons, bot AI delay),
@@ -57,10 +56,10 @@ including a bot's place in a player's guild. Player guilds and players are never
   every refresh writes `bot-world.request` and waits for the matching `bot-world.json`. Without it the
   roster would show everybody as parked.
 - **Refresh rhythm (owner 2026-11-11).** No automatic refresh: the whole picture is read on opening, on REFRESH,
-  when the server exits and after an event command; the server log has its own REFRESH button and the Bot Goals
-  tab is repainted with the picture. Only the clocks tick every second, from the published deadlines, with no database read.
+  when the server exits and after an event command; the Bot Goals tab is repainted with the picture. Only the clocks
+  tick every second, from the published deadlines, with no database read.
 - **The server.** `CoreServer.exe` of this installation (found by its
-  full path), console in a bounded rolling `server-console.log`, "exit" on its console to stop a server this
+  full path), "exit" on its console to stop a server this
   program started, a confirmation before force-closing one it did not. Ready when it listens on port 10300.
 - **Locks.** Options, Bot Goals, keep and relic reset and the XP/GM/announcement/login/ramp writes all refuse to
   run while any server of this installation is starting, running or stopping.

@@ -930,28 +930,6 @@
           </StackPanel>
         </ScrollViewer>
       </TabItem>
-
-      <!-- SERVER LOG: the console log the launcher keeps -->
-      <TabItem Header="SERVER LOG">
-        <Grid>
-          <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="*" />
-          </Grid.RowDefinitions>
-          <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBox x:Name="LogFilter" Style="{StaticResource SearchBox}" Width="300" />
-            <Button x:Name="LogAll" Content="All" Style="{StaticResource FlatButton}" Margin="10,0,4,0" />
-            <Button x:Name="LogRvr" Content="RvR" Style="{StaticResource FlatButton}" Margin="0,0,4,0" />
-            <Button x:Name="LogErrors" Content="Errors" Style="{StaticResource FlatButton}" Margin="0,0,14,0" />
-            <Button x:Name="LogRefresh" Content="REFRESH" Style="{StaticResource GoldButton}" />
-            <TextBlock x:Name="LogCount" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="14,0,0,0" />
-          </StackPanel>
-          <Border Grid.Row="1" Background="#080B10" BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="12" Padding="12,10">
-            <RichTextBox x:Name="LogBox" Background="Transparent" BorderThickness="0" IsReadOnly="True" Foreground="#A9B4C4"
-                         FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" />
-          </Border>
-        </Grid>
-      </TabItem>
     </TabControl>
 
     <!-- Footer -->

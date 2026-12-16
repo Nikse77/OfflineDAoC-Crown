@@ -23,15 +23,12 @@ internal enum StopOutcome
 /// <summary>
 /// Starts, stops and recognises the game server: the server is the <c>CoreServer.exe</c> of this
 /// installation (found by its full path, never by name alone), it is ready when it listens on the game
-/// port, it keeps its own console in a bounded rolling log, and it is stopped by sending <c>exit</c> on
-/// its control pipe, from this program or from another dashboard (owner 2026-11-24).
+/// port and it is stopped by sending <c>exit</c> on its control pipe, from this program or from another
+/// dashboard (owner 2026-11-24).
 /// </summary>
 internal sealed class ServerControl
 {
     public const int GamePort = 10300;
-
-    /// <summary>The variable that tells the server which file its console is written to (read by <c>CoreServer</c>).</summary>
-    public const string ConsoleLogVariable = "OFFLINEDAOC_CONSOLE_LOG";
 
     private const int ControlTimeoutMilliseconds = 3000;
 
@@ -102,8 +99,7 @@ internal sealed class ServerControl
 
     /// <summary>
     /// Starts the server detached from this program (owner 2026-11-24): no pipe of ours is connected to it, so this window can be closed and
-    /// another opened while it runs. The server writes its own console to <see cref="Install.ConsoleLog"/> (it is told where by the
-    /// <c>OFFLINEDAOC_CONSOLE_LOG</c> variable) and is stopped through its control pipe, see <see cref="ServerControlChannel"/>.
+    /// another opened while it runs. The server is stopped through its control pipe, see <see cref="ServerControlChannel"/>.
     /// </summary>
     public void Start()
     {
@@ -114,7 +110,6 @@ internal sealed class ServerControl
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        startInfo.Environment[ConsoleLogVariable] = _install.ConsoleLog;
         var process = new Process { StartInfo = startInfo, EnableRaisingEvents = true };
         process.Exited += (_, _) =>
         {

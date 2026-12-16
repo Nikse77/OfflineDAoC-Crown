@@ -19,7 +19,7 @@ public partial class MainWindow : Window
     private const int ServerReadinessPollMilliseconds = 500;
 
     private const int TabPopulation = 0, TabGroups = 1, TabRvr = 2, TabBattlegrounds = 3, TabEvents = 4,
-        TabRecords = 5, TabOptions = 6, TabGoals = 7, TabLog = 8;
+        TabRecords = 5, TabOptions = 6, TabGoals = 7;
 
     private readonly Install _install;
     private readonly ServerControl _server;
@@ -62,7 +62,6 @@ public partial class MainWindow : Window
         SetUpRecords();
         SetUpOptions();
         SetUpGoals();
-        SetUpLog();
         SetUpWeb();
 
         StartButton.Click += (_, _) => StartServer();
@@ -98,7 +97,6 @@ public partial class MainWindow : Window
                 "--tab=records" => TabRecords,
                 "--tab=options" => TabOptions,
                 "--tab=goals" => TabGoals,
-                "--tab=log" => TabLog,
                 _ => -1,
             };
             if (index >= 0) Tabs.SelectedIndex = index;
@@ -228,7 +226,6 @@ public partial class MainWindow : Window
             UpdateDeleteButtons();
             RenderActiveGroups();
             RenderActiveRvr();
-            await RefreshLogAsync();
             SetFooter($"Memory {snapshot.ServerMemoryMb:0} MB • Bot status updated {DateTime.Now:T}");
         }
         catch (Exception exception)
@@ -260,9 +257,6 @@ public partial class MainWindow : Window
                 break;
             case TabGoals:
                 UpdateGoalsState();
-                break;
-            case TabLog:
-                _ = RefreshLogAsync();
                 break;
         }
 

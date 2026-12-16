@@ -22,7 +22,6 @@ internal sealed class Install
     public string ServerDirectory => Path.Combine(Runtime, "server");
     public string ServerExecutable => Path.Combine(ServerDirectory, "CoreServer.exe");
     public string LogsDirectory => Path.Combine(Runtime, "logs");
-    public string ConsoleLog => Path.Combine(LogsDirectory, "server-console.log");
     public string EventRecords => Path.Combine(ServerDirectory, "realm-event-records.sqlite3");
 
     /// <summary>

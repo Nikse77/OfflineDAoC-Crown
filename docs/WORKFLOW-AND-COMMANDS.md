@@ -46,7 +46,7 @@ It was written during the sessions of 2026-10-26 .. 2026-11-01 for the previous 
      installs the dashboard (exe, dll, pdb, deps and runtimeconfig, `Web/app`, runtimes), the client-only program
      and/or Armor Set Studio (robocopy /MIR), reopens the dashboard and starts the server for a server/dashboard install (unless the owner said "non avviare"),
      and pushes. Only in the `playable` folder of the PC where the server runs.
-  9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) and `runtime/logs/server-console.log` from the last
+  9. **"controlla i log"** means: read `server/logs` (`error.log`, `warn.log`, `server.log`) from the last
      start, and report the state, the errors that are new against the known ones, the new warnings, the stalls (`SERVER_STALL`) and the RvR
      markers, telling known noise from new problems. Report only: no fix, commit or revert until the owner says so. Any check or question
      that starts with "perché" is the same.
@@ -430,7 +430,7 @@ The script stops at the first failure and exits with one of these codes. Read th
 | 14 | the built DLL has the wrong product version | do not copy by hand; check `Version.props` and the counters, then rebuild |
 | 15 | copy or hash mismatch | do not start the server; find the locked file or the wrong folder, then ask |
 | 16 | the dashboard did not close or open | close it manually; never kill it |
-| 17 | the server did not start | the build is installed; read `server/logs` and `runtime/logs/server-console.log` (section 11) |
+| 17 | the server did not start | the build is installed; read `server/logs` (section 11) |
 | 18 | push failed | the installation is valid; report the exact git error; never force-push |
 
 A failed build or test **keeps the bumped number** (owner 2026-11-23: skipped numbers are accepted). Do not revert the version commit
@@ -582,8 +582,8 @@ E
 
 ## 11. Reading the server logs (the check you will be asked for most)
 
-Files in `runtime/server/logs/`: `server.log` (current, size-rotated into `server.YYYY-MM-DD.N.log`), `warn.log`, `error.log`, plus
-`runtime/logs/`. A **run** is one server process: find its start with `grep -n "Current directory is" server.log | tail -1`; if the run is long
+Files in `runtime/server/logs/`: `server.log` (current, size-rotated into `server.YYYY-MM-DD.N.log`), `warn.log`, `error.log`.
+A **run** is one server process: find its start with `grep -n "Current directory is" server.log | tail -1`; if the run is long
 the early part is in the dated files, so concatenate: `cat server.2026-10-31.3.log server.log > /tmp/n.log`.
 
 ```bash

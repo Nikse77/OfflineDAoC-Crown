@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using NUnit.Framework;
@@ -8,7 +7,7 @@ using OfflineDaoc.ServerChannel;
 
 namespace DOL.UnitTests
 {
-    /// <summary>The control pipe of the server and the console file it writes (owner 2026-11-24): the dashboard is no longer tied to the server.</summary>
+    /// <summary>The control pipe of the server (owner 2026-11-24): the dashboard is no longer tied to the server.</summary>
     [TestFixture]
     public class UT_ServerControlChannel
     {
@@ -85,61 +84,6 @@ namespace DOL.UnitTests
 
             Assert.That(reply, Is.Null);
             Assert.That(clock.ElapsedMilliseconds, Is.LessThan(3000), "a missing pipe must not cost the whole timeout");
-        }
-
-        [Test] public void TheConsoleFileHoldsEveryLineEvenWhenWrittenInPieces()
-        {
-            string path = Path.Combine(_root, "logs", "server-console.log");
-            using (var log = new ConsoleFileLog(path))
-            {
-                log.WriteLine("first");
-                log.Write("second ");
-                log.Write('a');
-                log.Write("b\r\n");
-                log.Write(new[] { 't', 'h', 'i', 'r', 'd', '\n' }, 0, 6);
-                log.WriteLine();
-            }
-
-            Assert.That(File.ReadAllLines(path), Is.EqualTo(new[] { "first", "second ab", "third", "" }));
-        }
-
-        [Test] public void TheConsoleFileIsReadableWhileTheServerHoldsItOpen()
-        {
-            string path = Path.Combine(_root, "server-console.log");
-            using var log = new ConsoleFileLog(path);
-            log.WriteLine("visible at once");
-
-            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
-            using var reader = new StreamReader(stream);
-
-            Assert.That(reader.ReadToEnd().Trim(), Is.EqualTo("visible at once"));
-        }
-
-        [Test] public void TheConsoleFileRotatesAndKeepsOnlyTheArchivesThatFitTheCap()
-        {
-            string path = Path.Combine(_root, "server-console.log");
-            using (var log = new ConsoleFileLog(path, segmentBytes: 1024, totalBytes: 4096))
-            {
-                for (int i = 0; i < 200; i++)
-                    log.WriteLine(new string('x', 99) + i.ToString("D3"));
-            }
-
-            string[] files = Directory.GetFiles(_root, "server-console.log*");
-            long total = files.Sum(file => new FileInfo(file).Length);
-
-            Assert.That(files.Length, Is.GreaterThan(1), "the file was rotated");
-            Assert.That(File.Exists(path + ".1"), Is.True);
-            Assert.That(total, Is.LessThanOrEqualTo(4096 + 1024), "the oldest segments were removed");
-            Assert.That(File.ReadAllLines(path).Last(), Does.EndWith("199"), "the newest lines are in the current file");
-        }
-
-        [Test] public void ADeletedConsoleFileDoesNotMakeTheWritingThrowIntoTheServer()
-        {
-            string path = Path.Combine(_root, "server-console.log");
-            using var log = new ConsoleFileLog(path);
-            File.Delete(path); // opened with delete sharing: the writer keeps working on the deleted file
-
-            Assert.DoesNotThrow(() => log.WriteLine("still fine"));
         }
     }
 }

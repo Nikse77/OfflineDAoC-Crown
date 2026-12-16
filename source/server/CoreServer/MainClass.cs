@@ -2,7 +2,6 @@ using System;
 using System.Collections;
 using System.Threading;
 using DOL.DOLServer.Actions;
-using OfflineDaoc.ServerChannel;
 
 namespace DOL.DOLServer
 {
@@ -139,16 +138,6 @@ namespace DOL.DOLServer
 			//AppDomain.CurrentDomain.AppendPrivatePath("."+Path.DirectorySeparatorChar+"lib");
 
 			Thread.CurrentThread.Name = "MAIN";
-
-			// Owner 2026-11-24: a dashboard that starts the server gives the file the console is written to, because the server is no longer
-			// tied to the dashboard's pipes. Before anything is written, so that every line goes there.
-			string consoleLog = Environment.GetEnvironmentVariable("OFFLINEDAOC_CONSOLE_LOG");
-			if (!string.IsNullOrWhiteSpace(consoleLog))
-			{
-				try { ConsoleFileLog.Redirect(consoleLog); }
-				catch (System.IO.IOException) { }
-				catch (UnauthorizedAccessException) { }
-			}
 
 			RegisterActions();
 
