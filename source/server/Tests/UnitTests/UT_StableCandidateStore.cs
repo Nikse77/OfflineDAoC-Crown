@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using DOL.Database;
 using DOL.GS;
 using DOL.GS.Movement;
 using NUnit.Framework;
