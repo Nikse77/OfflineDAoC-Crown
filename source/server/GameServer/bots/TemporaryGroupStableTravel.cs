@@ -183,6 +183,9 @@ public static class TemporaryGroupStableTravel
                     player.CurrentZone.ID);
             if (!needsRelocation || !bot.IsTemporaryGroupHelper || bot.Group != player.Group || bot.PlayerGroupLeader != player)
                 continue;
+            // Owner 2026-12-16: a companion transfer must not teleport through a closed keep door.
+            if (AutonomousBattlegroundDoors.BlocksDoorLine(bot, player))
+                continue;
 
             bot.CompleteStableMasterRoute();
             // A portal or /release ends the old encounter for helpers. Do not

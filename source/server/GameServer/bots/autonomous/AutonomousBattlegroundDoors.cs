@@ -19,13 +19,20 @@ namespace DOL.GS;
 /// </summary>
 public static class AutonomousBattlegroundDoors
 {
-    /// <summary>True for an autonomous bot and its pets on a battleground or a frontier keep objective.</summary>
+    /// <summary>True for an autonomous bot, a companion or their pets on a battleground or a frontier keep objective.</summary>
     public static bool Applies(GameLiving living) =>
-        living != null && (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToAutonomousBot(living)) ||
-                           IsFrontierKeepObjective(living));
+        living != null && (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToBattlegroundBot(living)) ||
+                           CompanionDoorPolicy.IsCompanionActor(living) || IsFrontierKeepObjective(living));
 
-    public static bool UsesDoorAwarePaths(ushort regionId, bool autonomousWorldBot) =>
-        autonomousWorldBot && BattlegroundBrackets.IsBattlegroundRegion(regionId);
+    public static bool UsesDoorAwarePaths(ushort regionId, bool battlegroundBot) =>
+        battlegroundBot && BattlegroundBrackets.IsBattlegroundRegion(regionId);
+
+    /// <summary>
+    /// Owner 2026-12-16: companions (/spawn and player-led bots) and their pets follow the closed
+    /// keep-door rule too, not only autonomous world bots.
+    /// </summary>
+    public static bool BelongsToBattlegroundBot(GameLiving living) =>
+        BelongsToAutonomousBot(living) || CompanionDoorPolicy.IsCompanionActor(living);
 
     /// <summary>
     /// Owner 2026-11-28: a pet follows its autonomous owner's door rule too. The pet itself is not
@@ -113,13 +120,16 @@ public static class AutonomousBattlegroundDoors
 
     /// <summary>
     /// The pathfinding view for this actor. Outside a battleground or a frontier keep objective
-    /// this is the shared provider itself, so ordinary frontier routes are unchanged.
+    /// this is the shared provider itself, so ordinary frontier routes are unchanged. Owner
+    /// 2026-12-16: a companion in a region with keep doors gets the same door-aware view, so it
+    /// cannot walk through a closed enemy keep door either.
     /// </summary>
     public static IPathfindingMgr PathfindingFor(GameLiving living)
     {
         IPathfindingMgr nav = PathfindingProvider.Instance;
         if (living == null || living.CurrentRegion == null) return nav;
-        if (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToAutonomousBot(living)))
+        if (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToBattlegroundBot(living)) ||
+            CompanionDoorPolicy.IsCompanionActor(living) && AttackDoors(living.CurrentRegionID).Length > 0)
             return new DoorAwareNavigation(nav, living, living.CurrentRegion, null);
         AbstractGameKeep target = FrontierKeepOf(living);
         return target == null ? nav : new DoorAwareNavigation(nav, living, living.CurrentRegion, target);

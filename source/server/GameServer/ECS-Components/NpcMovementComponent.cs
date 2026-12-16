@@ -962,7 +962,12 @@ namespace DOL.GS
 
                 GamePlayer playerOwner = petBrain.GetPlayerOwner();
 
-                if (DragonCombatGeometry.IsRecoveringFromThrow(playerOwner))
+                if (playerOwner == null || DragonCombatGeometry.IsRecoveringFromThrow(playerOwner))
+                    return false;
+
+                // Owner 2026-12-16: a companion's pet never teleports through a closed keep door.
+                if (AutonomousBattlegroundDoors.Applies(component.Owner) &&
+                    AutonomousBattlegroundDoors.BlocksDoorLine(component.Owner, playerOwner))
                     return false;
 
                 if (!component.Owner.IsWithinRadius(playerOwner, MAX_TELEPORT_TRIGGER_RANGE))

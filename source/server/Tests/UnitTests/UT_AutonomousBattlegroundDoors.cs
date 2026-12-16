@@ -88,6 +88,26 @@ public class UT_AutonomousBattlegroundDoors
         });
     }
 
+    [Test]
+    public void CompanionBotsAndTheirPetsFollowTheBattlegroundDoorRule()
+    {
+        var companion = (GameBot)RuntimeHelpers.GetUninitializedObject(typeof(GameBot));
+        typeof(GameBot).GetProperty(nameof(GameBot.IsTemporaryGroupHelper))!.SetValue(companion, true);
+        SetBrains(companion, null);
+        var pet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        SetBrains(pet, new ControlledMobBrain(companion) { Body = pet });
+        var player = (GamePlayer)RuntimeHelpers.GetUninitializedObject(typeof(GamePlayer));
+        var playerPet = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        SetBrains(playerPet, new ControlledMobBrain(player) { Body = playerPet });
+
+        Assert.Multiple(() =>
+        {
+            Assert.That(AutonomousBattlegroundDoors.BelongsToBattlegroundBot(companion), Is.True);
+            Assert.That(AutonomousBattlegroundDoors.BelongsToBattlegroundBot(pet), Is.True);
+            Assert.That(AutonomousBattlegroundDoors.BelongsToBattlegroundBot(playerPet), Is.False);
+        });
+    }
+
     [TestCase((int)eRealm.Hibernia, (int)eRealm.Hibernia, true, true, false, true, TestName = "Own closed door")]
     [TestCase((int)eRealm.Albion, (int)eRealm.Hibernia, true, true, false, false, TestName = "Enemy closed gate")]
     [TestCase((int)eRealm.Albion, (int)eRealm.Hibernia, true, false, false, true, TestName = "Enemy broken gate")]
