@@ -301,6 +301,8 @@ namespace DOL.GS
 				AutonomousFrontierPatrolStore.Configure(Path.Combine(Configuration.RootDirectory, "navmesh"));
 				AutonomousFrontierPatrolStore.LoadSaved();
 				AutonomousRvrPatrolPoints.LoadSaved();
+				AutonomousStagingAnchorStore.Configure(Path.Combine(Configuration.RootDirectory, "navmesh"));
+				AutonomousStagingAnchorStore.LoadSaved();
 				TemporaryCompanionRecovery.RegisterOwnerRelease();
 				//Manually set ThreadPool min thread count.
 				ThreadPool.GetMinThreads(out int minWorkerThreads, out int minIOCThreads);

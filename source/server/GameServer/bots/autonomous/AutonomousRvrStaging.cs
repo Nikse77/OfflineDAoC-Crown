@@ -124,11 +124,19 @@ public static class AutonomousRvrStaging
         IPathfindingMgr nav = PathfindingProvider.Instance;
         if (zone == null || zone != region.GetZone((int)keep.Position.X, (int)keep.Position.Y) || !nav.IsAvailable || !nav.HasNavmesh(zone))
             return true; // no mesh or another zone: unchanged
-        var key = (keep.RegionId, (int)point.X >> 5, (int)point.Y >> 5, NavigationGeometryRevision.Read(zone));
+        int cellX = (int)point.X >> 5;
+        int cellY = (int)point.Y >> 5;
+        var key = (keep.RegionId, cellX, cellY, NavigationGeometryRevision.Read(zone));
+        var storeKey = new AutonomousStagingAnchorStore.Key(keep.RegionId, (int)keep.Position.X, (int)keep.Position.Y,
+            (int)keep.Position.Z, cellX, cellY);
         return AnchorConnections.GetOrAdd(key, _ =>
         {
+            if (AutonomousStagingAnchorStore.TryGet(storeKey, zone, out bool stored))
+                return stored;
             Vector3? from = nav.GetClosestPoint(zone, keep.Position, 600, 600, 2_000, nav.DefaultFilters);
-            return from.HasValue && AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from.Value, point);
+            bool connected = from.HasValue && AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from.Value, point);
+            AutonomousStagingAnchorStore.Remember(storeKey, zone, connected);
+            return connected;
         });
     }
 
