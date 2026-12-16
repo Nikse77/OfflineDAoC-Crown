@@ -39,7 +39,7 @@ public static class AutonomousFrontierPatrolStore
     public sealed record PointEntry(ushort Region, ushort Zone, ushort ActualZone, int FrontierStart, Vector3[] Points, ZonePrint[] Zones);
 
     public sealed record RouteEntry(ushort Region, int Realm, ushort StartZone, ushort Zone, int Index, long StartCell,
-        ZonePrint[] Zones, long UpdatedUtcTicks);
+        Vector3 Point, ZonePrint[] Zones, long UpdatedUtcTicks);
 
     private sealed class FileData
     {
@@ -74,6 +74,9 @@ public static class AutonomousFrontierPatrolStore
         public int Zone { get; set; }
         public int Index { get; set; }
         public long StartCell { get; set; }
+        public float PointX { get; set; }
+        public float PointY { get; set; }
+        public float PointZ { get; set; }
         public long UpdatedUtcTicks { get; set; }
         public ZoneRow[] Zones { get; set; }
     }
@@ -143,6 +146,9 @@ public static class AutonomousFrontierPatrolStore
                 Zone = route.Zone,
                 Index = route.Index,
                 StartCell = route.StartCell,
+                PointX = route.Point.X,
+                PointY = route.Point.Y,
+                PointZ = route.Point.Z,
                 UpdatedUtcTicks = route.UpdatedUtcTicks,
                 Zones = route.Zones.Select(zone => new ZoneRow { Zone = zone.Zone, Fingerprint = zone.Fingerprint }).ToArray(),
             }).ToArray(),
@@ -180,10 +186,11 @@ public static class AutonomousFrontierPatrolStore
             {
                 if (row == null || row.Region < 0 || row.Region > ushort.MaxValue || row.StartZone < 0 || row.StartZone > ushort.MaxValue ||
                     row.Zone < 0 || row.Zone > ushort.MaxValue || row.Index < 0 || !Enum.IsDefined(typeof(eRealm), row.Realm) ||
+                    !float.IsFinite(row.PointX) || !float.IsFinite(row.PointY) || !float.IsFinite(row.PointZ) ||
                     row.Zones == null || row.Zones.Length == 0 || !TryZones(row.Zones, out ZonePrint[] zonePrints))
                     return false;
                 parsedRoutes.Add(new RouteEntry((ushort)row.Region, row.Realm, (ushort)row.StartZone, (ushort)row.Zone,
-                    row.Index, row.StartCell, zonePrints, row.UpdatedUtcTicks));
+                    row.Index, row.StartCell, new Vector3(row.PointX, row.PointY, row.PointZ), zonePrints, row.UpdatedUtcTicks));
             }
             points = parsedPoints;
             routes = parsedRoutes;
@@ -237,6 +244,22 @@ public static class AutonomousFrontierPatrolStore
             PruneAmbushRoutesLocked();
         }
         ScheduleSave();
+    }
+
+    /// <summary>Discards all indexed route answers of a zone whose patrol points are about to change.</summary>
+    public static void ForgetPointRoutes(ushort region, ushort zone)
+    {
+        bool changed = false;
+        lock (Gate)
+        {
+            foreach (RouteKey key in Routes.Keys
+                         .Where(key => key.Region == region && key.Zone == zone && key.Index >= 0).ToArray())
+            {
+                Routes.Remove(key);
+                changed = true;
+            }
+        }
+        if (changed) ScheduleSave();
     }
 
     private static void PruneAmbushRoutesLocked()

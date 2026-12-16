@@ -45,7 +45,7 @@ public class UT_FrontierPatrolStore
             new[] { new Vector3(1, 2, 3), new Vector3(4, 5, 6) },
             new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") });
         var route = new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Albion, 200, 200, 3, 0,
-            new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") }, 12345);
+            new Vector3(10, 20, 30), new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") }, 12345);
         string text = AutonomousFrontierPatrolStore.Serialize("stamp", new[] { points }, new[] { route });
         Assert.That(AutonomousFrontierPatrolStore.TryParse(text, "stamp", out List<AutonomousFrontierPatrolStore.PointEntry> readPoints,
             out List<AutonomousFrontierPatrolStore.RouteEntry> readRoutes), Is.True);
@@ -59,6 +59,7 @@ public class UT_FrontierPatrolStore
         Assert.That(readRoutes[0].Zone, Is.EqualTo(route.Zone));
         Assert.That(readRoutes[0].Index, Is.EqualTo(route.Index));
         Assert.That(readRoutes[0].StartCell, Is.EqualTo(route.StartCell));
+        Assert.That(readRoutes[0].Point, Is.EqualTo(route.Point));
         Assert.That(readRoutes[0].Zones, Is.EqualTo(route.Zones));
         Assert.That(readRoutes[0].UpdatedUtcTicks, Is.EqualTo(route.UpdatedUtcTicks));
         Assert.That(AutonomousFrontierPatrolStore.TryParse(text, "another stamp", out _, out _), Is.False);
@@ -76,12 +77,43 @@ public class UT_FrontierPatrolStore
     }
 
     [Test]
+    public void ARouteAnswerOnlyMatchesItsPointWithinTheSmallTolerance()
+    {
+        var stored = new Vector3(100, 200, 300);
+        Assert.That(AutonomousRvrPatrolPoints.RoutePointMatches(stored, stored), Is.True);
+        Assert.That(AutonomousRvrPatrolPoints.RoutePointMatches(stored, stored + new Vector3(2, 0, 0)), Is.True);
+        Assert.That(AutonomousRvrPatrolPoints.RoutePointMatches(stored, stored + new Vector3(3, 0, 0)), Is.False);
+        Assert.That(AutonomousRvrPatrolPoints.RouteAnswerValid(true, 0, 0, true, true, pointMatches: false), Is.False,
+            "a positive answer for a point that moved is not used");
+    }
+
+    [Test]
+    public void ForgetPointRoutesRemovesOnlyIndexedRoutesOfThatZone()
+    {
+        var zones = new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") };
+        AutonomousFrontierPatrolStore.RememberRoute(new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Albion,
+            200, 200, 3, 0, new Vector3(1, 2, 3), zones, 1));
+        AutonomousFrontierPatrolStore.RememberRoute(new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Albion,
+            200, 200, -1, 0, new Vector3(4, 5, 6), zones, 2));
+        AutonomousFrontierPatrolStore.RememberRoute(new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Albion,
+            200, 201, 3, 0, new Vector3(7, 8, 9), zones, 3));
+        AutonomousFrontierPatrolStore.ForgetPointRoutes(200, 200);
+        AutonomousFrontierPatrolStore.RouteEntry[] routes = AutonomousFrontierPatrolStore.RoutesSnapshot();
+        Assert.That(routes, Has.Length.EqualTo(2));
+        Assert.That(System.Array.Exists(routes, route => route.Zone == 200 && route.Index == 3), Is.False);
+        Assert.That(System.Array.Exists(routes, route => route.Zone == 200 && route.Index == -1), Is.True,
+            "anchor answers are not indexed patrol points");
+        Assert.That(System.Array.Exists(routes, route => route.Zone == 201 && route.Index == 3), Is.True,
+            "another zone keeps its routes");
+    }
+
+    [Test]
     public void AtMost512RoutesAreKeptPerAmbushArea()
     {
         var zones = new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") };
         for (int i = 0; i < AutonomousFrontierPatrolStore.MaxRoutesPerAmbushArea + 1; i++)
             AutonomousFrontierPatrolStore.RememberRoute(new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Albion,
-                200, 9000, 0, i, zones, i + 1));
+                200, 9000, 0, i, new Vector3(i, 0, 0), zones, i + 1));
         AutonomousFrontierPatrolStore.RouteEntry[] routes = AutonomousFrontierPatrolStore.RoutesSnapshot();
         Assert.That(routes, Has.Length.EqualTo(AutonomousFrontierPatrolStore.MaxRoutesPerAmbushArea));
         Assert.That(System.Array.Exists(routes, route => route.StartCell == 0), Is.False,
