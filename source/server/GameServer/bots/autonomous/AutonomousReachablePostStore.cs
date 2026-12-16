@@ -101,11 +101,8 @@ public static class AutonomousReachablePostStore
         return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text.ToString())));
     }
 
-    /// <summary>The stamp of a navmesh folder: every file in it except this store's own file.</summary>
-    public static string DirectoryStamp(string directory) => Stamp(Directory.EnumerateFiles(directory)
-        .Where(path => !string.Equals(Path.GetFileName(path), FileName, StringComparison.OrdinalIgnoreCase))
-        .Select(path => new FileInfo(path))
-        .Select(info => (info.Name, info.Length, info.LastWriteTimeUtc.Ticks)));
+    /// <summary>The stamp of a navmesh folder: the shared fingerprint of its base navmesh files.</summary>
+    public static string DirectoryStamp(string directory) => AutonomousNavmeshFingerprint.Compute(directory);
 
     /// <summary>The posts saved for the current navmesh; empty when the store is off, the file is missing or it does not match.</summary>
     public static IReadOnlyList<Entry> LoadSaved()

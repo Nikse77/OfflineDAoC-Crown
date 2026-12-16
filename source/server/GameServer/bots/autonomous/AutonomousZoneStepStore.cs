@@ -36,17 +36,9 @@ namespace DOL.GS
 
         public static string FilePath => Path.Combine(Path.GetDirectoryName(AutonomousZoneSeams.FilePath) ?? ".", FileName);
 
-        /// <summary>The navmesh files' names, sizes and times: the saved steps belong to these meshes only.</summary>
-        public static string Fingerprint()
-        {
-            string folder = Path.GetDirectoryName(AutonomousZoneSeams.FilePath);
-            if (folder == null || !Directory.Exists(folder)) return null;
-            var parts = Directory.EnumerateFiles(folder)
-                .Where(file => !Path.GetFileName(file).StartsWith(FileName, StringComparison.OrdinalIgnoreCase))
-                .OrderBy(file => file, StringComparer.OrdinalIgnoreCase)
-                .Select(file => { var info = new FileInfo(file); return $"{info.Name}:{info.Length}:{info.LastWriteTimeUtc.Ticks}"; });
-            return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|", parts))));
-        }
+        /// <summary>The shared fingerprint of the base navmesh files: the saved steps belong to these meshes only.</summary>
+        public static string Fingerprint() =>
+            AutonomousNavmeshFingerprint.Compute(Path.GetDirectoryName(AutonomousZoneSeams.FilePath));
 
         public static void EnsureLoaded<TKey>(ConcurrentDictionary<TKey, (AutonomousZoneBoundaryRouting.Step Step, long LastUsed)> steps)
             where TKey : notnull
