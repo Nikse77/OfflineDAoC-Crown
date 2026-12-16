@@ -1375,61 +1375,80 @@ namespace DOL.GS
             {
                 Vector3 rawPoint = new(destination.X, destination.Y, destination.Z);
                 Vector3 point = rawPoint;
+                Zone serviceZone = _serviceNpc.CurrentZone;
+                bool clearSight = needed == eWorldServiceKind.RealmExchange;
                 bool hasCachedApproach = !_routeInterruptedByCombat &&
                     _verifiedApproachPoint.HasValue && _verifiedApproachTarget.HasValue &&
-                    _verifiedApproachZone == _serviceNpc.CurrentZone &&
+                    _verifiedApproachZone == serviceZone &&
                     _verifiedApproachRadius == interactionRadius &&
                     Vector3.DistanceSquared(_verifiedApproachTarget.Value, rawPoint) <= 16 * 16;
                 if (hasCachedApproach)
                 {
                     point = _verifiedApproachPoint.Value;
                 }
+                else if (TryRecallServiceApproach(bot, _serviceNpc, rawPoint, serviceZone, interactionRadius, clearSight,
+                             AutonomousServiceApproachStore.Method.JordheimHotspot, out point))
+                {
+                }
                 else if (AutonomousRouteHotspotRepair.TryResolveJordheimServiceApproach(
-                        PathfindingProvider.Instance, _serviceNpc.CurrentZone, bot.CurrentRegionID,
+                        PathfindingProvider.Instance, serviceZone, bot.CurrentRegionID,
                         new(bot.X, bot.Y, bot.Z), rawPoint, interactionRadius, out point))
                 {
-                    _verifiedApproachTarget = rawPoint;
-                    _verifiedApproachPoint = point;
-                    _verifiedApproachZone = _serviceNpc.CurrentZone;
-                    _verifiedApproachRadius = interactionRadius;
+                    SetVerifiedApproach(rawPoint, point, serviceZone, interactionRadius);
+                    RememberServiceApproach(_serviceNpc, serviceZone, interactionRadius, clearSight,
+                        AutonomousServiceApproachStore.Method.JordheimHotspot, point);
                 }
                 else
                 {
+                    int arrivalRadius = Math.Max(16, interactionRadius - 16);
                     // Use the same connected interaction-point resolver already
                     // used by trainers and real zone gates. Falling back to the
                     // authored point preserves legacy behavior without a mesh.
                     // The Realm Exchange prefers a point with a clear view of the
                     // broker so bots never trade through a pillar or hallway wall.
-                    if (!TryResolveConnectedApproach(bot, rawPoint, Math.Max(16, interactionRadius - 16), out point,
-                            needed == eWorldServiceKind.RealmExchange
-                                ? AutonomousZonePointApproach.ClearSightOf(PathfindingProvider.Instance, _serviceNpc.CurrentZone, rawPoint)
-                                : null,
-                            candidate => AutonomousZonePointApproach.WithinInteractionReach(candidate, rawPoint, interactionRadius)) &&
-                        _serviceApproachFailures.Observe(AutonomousServiceReachability.Key(_serviceNpc),
-                            Vector3.Distance(new(bot.X, bot.Y, bot.Z), rawPoint), GameLoop.GameLoopTime))
+                    if (TryRecallServiceApproach(bot, _serviceNpc, rawPoint, serviceZone, arrivalRadius, clearSight,
+                            AutonomousServiceApproachStore.Method.Normal, out point))
                     {
-                        // No way to stand beside this service and no progress toward it for a minute (Grimspound's
-                        // Kel and Kuz, 2026-10-17): skip it and choose another instead of searching every turn.
-                        // Earlier failures walk toward the authored point as before.
-                        // Owner 2026-11-09: a bot near it is first placed beside it, when a spot joins the service and the bot.
-                        if (TrySnapBesideService(bot, _serviceNpc, rawPoint, Math.Max(16, interactionRadius)))
+                    }
+                    else
+                    {
+                        bool resolved = TryResolveConnectedApproach(bot, rawPoint, arrivalRadius, out point,
+                            clearSight
+                                ? AutonomousZonePointApproach.ClearSightOf(PathfindingProvider.Instance, serviceZone, rawPoint)
+                                : null,
+                            candidate => AutonomousZonePointApproach.WithinInteractionReach(candidate, rawPoint, interactionRadius));
+                        if (resolved)
                         {
+                            if (serviceZone != null && VerifiedApproachMatches(rawPoint, serviceZone, arrivalRadius))
+                                RememberServiceApproach(_serviceNpc, serviceZone, arrivalRadius, clearSight,
+                                    AutonomousServiceApproachStore.Method.Normal, _verifiedApproachPoint.Value);
+                        }
+                        else if (_serviceApproachFailures.Observe(AutonomousServiceReachability.Key(_serviceNpc),
+                                     Vector3.Distance(new(bot.X, bot.Y, bot.Z), rawPoint), GameLoop.GameLoopTime))
+                        {
+                            // No way to stand beside this service and no progress toward it for a minute (Grimspound's
+                            // Kel and Kuz, 2026-10-17): skip it and choose another instead of searching every turn.
+                            // Earlier failures walk toward the authored point as before.
+                            // Owner 2026-11-09: a bot near it is first placed beside it, when a spot joins the service and the bot.
+                            if (TrySnapBesideService(bot, _serviceNpc, rawPoint, Math.Max(16, interactionRadius)))
+                            {
+                                _serviceApproachFailures.Reset();
+                                return true;
+                            }
                             _serviceApproachFailures.Reset();
+                            string service = AutonomousServiceReachability.Key(_serviceNpc);
+                            bool shared = AutonomousServiceReachability.ReportFailure(service, bot.DatabaseID, GameLoop.GameLoopTime);
+                            Log.Info($"AUTONOMOUS_SERVICE_UNREACHABLE bot={bot.Name} id={bot.DatabaseID} service=\"{_serviceNpc.Name}\" " +
+                                     $"region={_serviceNpc.CurrentRegionID} at={_serviceNpc.X},{_serviceNpc.Y},{_serviceNpc.Z} " +
+                                     $"from={bot.X},{bot.Y},{bot.Z} skippedByAll={shared}");
+                            _serviceNpc = null;
+                            _nextServiceSearchTick = 0;
+                            bot.StopMovingOnPath();
+                            bot.StopMoving();
+                            SetStatus(bot, "Choosing another merchant", ServiceGoalText(needed.Value),
+                                "The chosen service has no reachable spot to stand beside it", string.Empty, destination.ZoneName);
                             return true;
                         }
-                        _serviceApproachFailures.Reset();
-                        string service = AutonomousServiceReachability.Key(_serviceNpc);
-                        bool shared = AutonomousServiceReachability.ReportFailure(service, bot.DatabaseID, GameLoop.GameLoopTime);
-                        Log.Info($"AUTONOMOUS_SERVICE_UNREACHABLE bot={bot.Name} id={bot.DatabaseID} service=\"{_serviceNpc.Name}\" " +
-                                 $"region={_serviceNpc.CurrentRegionID} at={_serviceNpc.X},{_serviceNpc.Y},{_serviceNpc.Z} " +
-                                 $"from={bot.X},{bot.Y},{bot.Z} skippedByAll={shared}");
-                        _serviceNpc = null;
-                        _nextServiceSearchTick = 0;
-                        bot.StopMovingOnPath();
-                        bot.StopMoving();
-                        SetStatus(bot, "Choosing another merchant", ServiceGoalText(needed.Value),
-                            "The chosen service has no reachable spot to stand beside it", string.Empty, destination.ZoneName);
-                        return true;
                     }
                 }
                 if (TryBeginFasterStableRoute(bot, point, _serviceNpc.Name))
@@ -1615,7 +1634,7 @@ namespace DOL.GS
             if (distance > 300)
             {
                 Vector3 rawDestination = new(trainer.X, trainer.Y, trainer.Z);
-                if (!TryResolveConnectedApproach(bot, rawDestination, 280, out Vector3 destination))
+                if (!TryResolveTrainerApproach(bot, trainer, out Vector3 destination))
                 {
                     RejectTrainerAnchor(bot, trainer, "The trainer has no connected interaction approach from this surface");
                     return true;
@@ -1740,7 +1759,7 @@ namespace DOL.GS
             foreach (GameTrainer trainer in candidates)
             {
                 if (trainer.CurrentRegionID != bot.CurrentRegionID ||
-                    TryResolveConnectedApproach(bot, new(trainer.X, trainer.Y, trainer.Z), 280, out _))
+                    TryResolveTrainerApproach(bot, trainer, out _))
                     return trainer;
                 _failedTrainerAnchors[trainer] = GameLoop.GameLoopTime + 30 * 60_000;
             }
@@ -5505,6 +5524,67 @@ namespace DOL.GS
             ResetRouteOrderState();
             _nextStableCheckTick = 0;
             return false;
+        }
+
+        private static AutonomousServiceApproachStore.Key ServiceApproachKey(GameNPC npc, int radius, bool clearSight,
+            AutonomousServiceApproachStore.Method method) =>
+            new(AutonomousServiceReachability.Key(npc), npc.X, npc.Y, npc.Z, radius, clearSight, method);
+
+        private bool VerifiedApproachMatches(Vector3 rawTarget, Zone zone, int radius) =>
+            _verifiedApproachPoint.HasValue && _verifiedApproachTarget.HasValue &&
+            _verifiedApproachZone == zone && _verifiedApproachRadius == radius &&
+            Vector3.DistanceSquared(_verifiedApproachTarget.Value, rawTarget) <= 16 * 16;
+
+        private void SetVerifiedApproach(Vector3 rawTarget, Vector3 point, Zone zone, int radius)
+        {
+            _verifiedApproachTarget = rawTarget;
+            _verifiedApproachPoint = point;
+            _verifiedApproachZone = zone;
+            _verifiedApproachRadius = radius;
+        }
+
+        private bool TryRecallServiceApproach(GameBot bot, GameNPC npc, Vector3 rawTarget, Zone zone, int radius,
+            bool clearSight, AutonomousServiceApproachStore.Method method, out Vector3 point) =>
+            TryRecallServiceApproach(bot, npc, ServiceApproachKey(npc, radius, clearSight, method), rawTarget, zone, radius, out point);
+
+        private bool TryRecallServiceApproach(GameBot bot, GameNPC npc, AutonomousServiceApproachStore.Key key,
+            Vector3 rawTarget, Zone zone, int radius, out Vector3 point)
+        {
+            point = default;
+            if (_routeInterruptedByCombat || bot == null || npc == null || zone == null ||
+                bot.CurrentRegionID != npc.CurrentRegionID || bot.CurrentZone != zone)
+                return false;
+            if (VerifiedApproachMatches(rawTarget, zone, radius))
+            {
+                point = _verifiedApproachPoint.Value;
+                return true;
+            }
+            if (!AutonomousServiceApproachStore.TryGet(key, out point))
+                return false;
+            SetVerifiedApproach(rawTarget, point, zone, radius);
+            return true;
+        }
+
+        private void RememberServiceApproach(GameNPC npc, Zone zone, int radius, bool clearSight,
+            AutonomousServiceApproachStore.Method method, Vector3 point)
+        {
+            if (npc == null || zone == null) return;
+            AutonomousServiceApproachStore.Remember(ServiceApproachKey(npc, radius, clearSight, method), zone, point);
+        }
+
+        private bool TryResolveTrainerApproach(GameBot bot, GameTrainer trainer, out Vector3 point)
+        {
+            Vector3 rawTarget = new(trainer.X, trainer.Y, trainer.Z);
+            Zone zone = trainer.CurrentZone;
+            var key = AutonomousServiceApproachStore.TrainerKey(
+                AutonomousServiceReachability.Key(trainer), trainer.X, trainer.Y, trainer.Z);
+            if (TryRecallServiceApproach(bot, trainer, key, rawTarget, zone, 280, out point))
+                return true;
+            if (!TryResolveConnectedApproach(bot, rawTarget, 280, out point))
+                return false;
+            if (zone != null && VerifiedApproachMatches(rawTarget, zone, 280))
+                AutonomousServiceApproachStore.Remember(key, zone, _verifiedApproachPoint.Value);
+            return true;
         }
 
         private bool TryResolveConnectedApproach(
