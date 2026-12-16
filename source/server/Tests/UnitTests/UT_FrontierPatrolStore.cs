@@ -68,6 +68,21 @@ public class UT_FrontierPatrolStore
     }
 
     [Test]
+    public void AKeepAnchorRouteWithANegativeIndexRoundTrips()
+    {
+        // Owner 2026-12-16: anchor routes use Index = -1 - anchor; rejecting them discarded the whole file at load.
+        var anchor = new AutonomousFrontierPatrolStore.RouteEntry(200, (int)eRealm.Hibernia, 207, 214, -402, 0,
+            new Vector3(425877, 318720, 4776), new[] { new AutonomousFrontierPatrolStore.ZonePrint(214, "DOORFP") }, 12345);
+        string text = AutonomousFrontierPatrolStore.Serialize("stamp", new AutonomousFrontierPatrolStore.PointEntry[0],
+            new[] { anchor });
+        Assert.That(AutonomousFrontierPatrolStore.TryParse(text, "stamp", out _,
+            out List<AutonomousFrontierPatrolStore.RouteEntry> readRoutes), Is.True);
+        Assert.That(readRoutes, Has.Count.EqualTo(1));
+        Assert.That(readRoutes[0].Index, Is.EqualTo(-402));
+        Assert.That(readRoutes[0].Point, Is.EqualTo(anchor.Point));
+    }
+
+    [Test]
     public void EntryMatchesChecksTheStoredZoneFingerprints()
     {
         var zones = new[] { new AutonomousFrontierPatrolStore.ZonePrint(200, "DOORFP") };
