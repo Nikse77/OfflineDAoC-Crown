@@ -22,9 +22,8 @@ public static class AutonomousFrontierPatrolStore
     public const int MaxRoutesPerAmbushArea = 512;
     public const string FileName = "frontier-patrol.json";
 
-    /// <summary>Wait before a save, so checks and points made together are written once. Tests shorten it.</summary>
-    // Owner 2026-12-16: 60 s, the 1.6 MB file was rewritten about every 11 s while routes kept arriving.
-    public static int SaveDelayMilliseconds = 60_000;
+    /// <summary>Wait before a save, so checks and points made together are written once. Owner 2026-12-16: one hour; GameServer.Stop writes a pending save at once. Tests shorten it.</summary>
+    public static int SaveDelayMilliseconds = 3_600_000;
 
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousFrontierPatrolStore));
     private static readonly object Gate = new();
@@ -337,10 +336,25 @@ public static class AutonomousFrontierPatrolStore
         if (directory == null || Interlocked.Exchange(ref _saveScheduled, 1) == 1) return;
         Task.Run(async () =>
         {
+            await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
+            SaveNow();
+        });
+    }
+
+    private static readonly object SaveGate = new();
+
+    /// <summary>
+    /// Writes a pending save at once (owner 2026-12-16): GameServer.Stop calls it, so the hour-long wait loses nothing
+    /// on a normal stop. Nothing happens when no save is pending.
+    /// </summary>
+    public static void SaveNow()
+    {
+        string directory = _directory;
+        if (directory == null || Interlocked.Exchange(ref _saveScheduled, 0) == 0) return;
+        lock (SaveGate)
+        {
             try
             {
-                await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
-                Interlocked.Exchange(ref _saveScheduled, 0);
                 string stamp = AutonomousNavmeshFingerprint.Compute(directory);
                 if (stamp == null) return;
                 PointEntry[] points = PointsSnapshot();
@@ -353,9 +367,8 @@ public static class AutonomousFrontierPatrolStore
             }
             catch (Exception exception)
             {
-                Interlocked.Exchange(ref _saveScheduled, 0);
                 Say(true, $"FRONTIER_PATROL_STORE could not be saved: {exception.Message}");
             }
-        });
+        }
     }
 }

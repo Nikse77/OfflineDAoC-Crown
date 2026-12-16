@@ -24,8 +24,8 @@ public static class AutonomousReachablePostStore
 
     public const string FileName = "muster-posts.json";
 
-    /// <summary>Wait before a save, so the posts of one rally are written together. Tests shorten it.</summary>
-    public static int SaveDelayMilliseconds = 10_000;
+    /// <summary>Wait before a save, so the posts of one rally are written together. Owner 2026-12-16: one hour; GameServer.Stop writes a pending save at once. Tests shorten it.</summary>
+    public static int SaveDelayMilliseconds = 3_600_000;
 
     private static readonly Logger Log = LoggerManager.Create(System.Reflection.MethodBase.GetCurrentMethod().DeclaringType);
     private static string _directory; // null: nothing is read or written (unit tests, tools)
@@ -136,14 +136,34 @@ public static class AutonomousReachablePostStore
     public static void ScheduleSave(Func<IReadOnlyList<Entry>> snapshot)
     {
         string directory = _directory;
-        if (directory == null || Interlocked.Exchange(ref _saveScheduled, 1) == 1) return;
+        if (directory == null) return;
+        _pendingSnapshot = snapshot;
+        if (Interlocked.Exchange(ref _saveScheduled, 1) == 1) return;
         Task.Run(async () =>
+        {
+            await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
+            SaveNow();
+        });
+    }
+
+    private static volatile Func<IReadOnlyList<Entry>> _pendingSnapshot;
+
+    private static readonly object SaveGate = new();
+
+    /// <summary>
+    /// Writes a pending save at once (owner 2026-12-16): GameServer.Stop calls it, so the hour-long wait loses nothing
+    /// on a normal stop. Nothing happens when no save is pending.
+    /// </summary>
+    public static void SaveNow()
+    {
+        string directory = _directory;
+        if (directory == null || Interlocked.Exchange(ref _saveScheduled, 0) == 0) return;
+        lock (SaveGate)
         {
             try
             {
-                await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
-                Interlocked.Exchange(ref _saveScheduled, 0);
-                IReadOnlyList<Entry> entries = snapshot();
+                Func<IReadOnlyList<Entry>> snapshot = _pendingSnapshot;
+                IReadOnlyList<Entry> entries = snapshot == null ? Array.Empty<Entry>() : snapshot();
                 string text = Serialize(DirectoryStamp(directory), entries);
                 string path = Path.Combine(directory, FileName);
                 string temporary = path + ".tmp";
@@ -153,9 +173,8 @@ public static class AutonomousReachablePostStore
             }
             catch (Exception exception)
             {
-                Interlocked.Exchange(ref _saveScheduled, 0);
                 Say(true, $"MUSTER_POST_STORE could not be saved: {exception.Message}");
             }
-        });
+        }
     }
 }

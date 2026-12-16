@@ -1031,6 +1031,16 @@ namespace DOL.GS
 				log.Info("No longer accepting incoming connections");
 
 			GameLoop.Exit();
+
+			// Owner 2026-12-16: the navmesh memories wait up to an hour before a save; write what is pending now.
+			AutonomousReachablePostStore.SaveNow();
+			AutonomousRvrRallyPostStore.SaveNow();
+			AutonomousServiceApproachStore.SaveNow();
+			AutonomousStableCandidateStore.SaveNow();
+			AutonomousStagingAnchorStore.SaveNow();
+			AutonomousUnreachableServiceStore.SaveNow();
+			AutonomousFrontierPatrolStore.SaveNow();
+
 			GameEventMgr.Notify(ScriptEvent.Unloaded);
 			GameEventMgr.Notify(GameServerEvent.Stopped, this);
 			GameEventMgr.RemoveAllHandlers();

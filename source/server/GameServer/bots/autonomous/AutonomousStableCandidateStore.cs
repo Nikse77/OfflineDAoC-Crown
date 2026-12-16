@@ -19,8 +19,8 @@ public static class AutonomousStableCandidateStore
     public const int FileVersion = 1;
     public const string FileName = "stable-candidates.json";
 
-    /// <summary>Wait before a save, so several regions found together are written once. Tests shorten it.</summary>
-    public static int SaveDelayMilliseconds = 10_000;
+    /// <summary>Wait before a save, so several regions found together are written once. Owner 2026-12-16: one hour; GameServer.Stop writes a pending save at once. Tests shorten it.</summary>
+    public static int SaveDelayMilliseconds = 3_600_000;
 
     private static readonly Logger Log = LoggerManager.Create(typeof(AutonomousStableCandidateStore));
     private static readonly object Gate = new();
@@ -259,10 +259,25 @@ public static class AutonomousStableCandidateStore
         if (directory == null || Interlocked.Exchange(ref _saveScheduled, 1) == 1) return;
         Task.Run(async () =>
         {
+            await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
+            SaveNow();
+        });
+    }
+
+    private static readonly object SaveGate = new();
+
+    /// <summary>
+    /// Writes a pending save at once (owner 2026-12-16): GameServer.Stop calls it, so the hour-long wait loses nothing
+    /// on a normal stop. Nothing happens when no save is pending.
+    /// </summary>
+    public static void SaveNow()
+    {
+        string directory = _directory;
+        if (directory == null || Interlocked.Exchange(ref _saveScheduled, 0) == 0) return;
+        lock (SaveGate)
+        {
             try
             {
-                await Task.Delay(SaveDelayMilliseconds).ConfigureAwait(false);
-                Interlocked.Exchange(ref _saveScheduled, 0);
                 string stamp = AutonomousNavmeshFingerprint.Compute(directory);
                 if (stamp == null) return;
                 Entry[] entries = Snapshot();
@@ -274,9 +289,8 @@ public static class AutonomousStableCandidateStore
             }
             catch (Exception exception)
             {
-                Interlocked.Exchange(ref _saveScheduled, 0);
                 Say(true, $"STABLE_CANDIDATES_STORE could not be saved: {exception.Message}");
             }
-        });
+        }
     }
 }
