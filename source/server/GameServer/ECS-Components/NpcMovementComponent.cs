@@ -965,9 +965,9 @@ namespace DOL.GS
                 if (playerOwner == null || DragonCombatGeometry.IsRecoveringFromThrow(playerOwner))
                     return false;
 
-                // Owner 2026-12-16: a companion's pet never teleports through a closed keep door.
+                // Owner 2026-12-16: a companion's pet never teleports through a closed enemy keep door.
                 if (AutonomousBattlegroundDoors.Applies(component.Owner) &&
-                    AutonomousBattlegroundDoors.BlocksDoorLine(component.Owner, playerOwner))
+                    AutonomousBattlegroundDoors.BlocksTeleportDoorLine(component.Owner, playerOwner))
                     return false;
 
                 if (!component.Owner.IsWithinRadius(playerOwner, MAX_TELEPORT_TRIGGER_RANGE))
@@ -1205,10 +1205,10 @@ namespace DOL.GS
             TrySnapToMesh(ref landing);
             Vector3 from = _ownerPosition;
             _petStuckSince = 0;
-            // A battleground pet does not follow its bot through a closed keep door by teleport.
+            // A battleground pet does not follow its bot through a closed enemy keep door by teleport.
             // Only the door line is checked, so a pet stuck in rock still recovers to its owner.
             if (AutonomousBattlegroundDoors.Applies(Owner) &&
-                AutonomousBattlegroundDoors.BlocksDoorLine(Owner, bot))
+                AutonomousBattlegroundDoors.BlocksTeleportDoorLine(Owner, bot))
                 return false;
             if (!Owner.MoveInRegion(Owner.CurrentRegionID, (int) landing.X, (int) landing.Y, (int) landing.Z, Owner.Heading, true))
                 return false;

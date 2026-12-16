@@ -1646,8 +1646,8 @@ namespace DOL.GS
             if (CurrentRegionID == Owner.CurrentRegionID && CompanionRaidSiege.Holds(this))
                 return false;
 
-            // Owner 2026-12-16: a recall must not teleport a companion through a closed keep door.
-            if (AutonomousBattlegroundDoors.BlocksDoorLine(this, Owner))
+            // Owner 2026-12-16: a recall must not teleport a companion through a closed enemy keep door.
+            if (AutonomousBattlegroundDoors.BlocksTeleportDoorLine(this, Owner))
                 return false;
 
             Vector3 destination = TemporaryGroupStableTravel.FormationPoint(Owner, CompanionRaid.IsMember(this) ? Math.Max(0, GroupIndex - 1) : ObjectID % 6);

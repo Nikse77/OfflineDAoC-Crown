@@ -19,10 +19,18 @@ namespace DOL.GS;
 /// </summary>
 public static class AutonomousBattlegroundDoors
 {
-    /// <summary>True for an autonomous bot, a companion or their pets on a battleground or a frontier keep objective.</summary>
-    public static bool Applies(GameLiving living) =>
-        living != null && (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToBattlegroundBot(living)) ||
-                           CompanionDoorPolicy.IsCompanionActor(living) || IsFrontierKeepObjective(living));
+    /// <summary>True for an autonomous bot, a companion or their pets on a battleground or a frontier keep objective.
+    /// Owner 2026-12-17: a companion only uses the door rule in a region that actually has keep doors (or a battleground),
+    /// so ordinary PvE and city movement pays no per-step keep lookup.</summary>
+    public static bool Applies(GameLiving living)
+    {
+        if (living == null) return false;
+        if (CompanionDoorPolicy.IsCompanionActor(living))
+            return BattlegroundBrackets.IsBattlegroundRegion(living.CurrentRegionID) ||
+                   AttackDoors(living.CurrentRegionID).Length > 0;
+        return UsesDoorAwarePaths(living.CurrentRegionID, BelongsToBattlegroundBot(living)) ||
+               IsFrontierKeepObjective(living);
+    }
 
     public static bool UsesDoorAwarePaths(ushort regionId, bool battlegroundBot) =>
         battlegroundBot && BattlegroundBrackets.IsBattlegroundRegion(regionId);
@@ -96,7 +104,9 @@ public static class AutonomousBattlegroundDoors
     /// <summary>Owner 2026-12-03: the wider frontier gate match covers the side/jamb gap; a
     /// battleground keeps the original 256-unit match.</summary>
     private static int DoorMatchRadiusFor(GameLiving actor) =>
-        IsFrontierKeepObjective(actor) ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
+        IsFrontierKeepObjective(actor) ||
+        CompanionDoorPolicy.IsCompanionActor(actor) && actor.CurrentRegion?.IsFrontier == true
+            ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
 
     /// <summary>Owner 2026-12-02: a standing closed door blocks a line of sight, whatever its
     /// realm; an open or destroyed door does not. Movement keeps <see cref="DoorIsPassable"/>.</summary>
@@ -130,7 +140,14 @@ public static class AutonomousBattlegroundDoors
         if (living == null || living.CurrentRegion == null) return nav;
         if (UsesDoorAwarePaths(living.CurrentRegionID, BelongsToBattlegroundBot(living)) ||
             CompanionDoorPolicy.IsCompanionActor(living) && AttackDoors(living.CurrentRegionID).Length > 0)
-            return new DoorAwareNavigation(nav, living, living.CurrentRegion, null);
+        {
+            // Owner 2026-12-17: a companion in a frontier region gets the frontier keep-door rules
+            // (ordinary map doors away from the objective keep stay passable, wider outer-gate match,
+            // 200-unit movement height tolerance), not the battleground map-door rule.
+            bool companionFrontier = CompanionDoorPolicy.IsCompanionActor(living) &&
+                living.CurrentRegion.IsFrontier && !BattlegroundBrackets.IsBattlegroundRegion(living.CurrentRegionID);
+            return new DoorAwareNavigation(nav, living, living.CurrentRegion, null, companionFrontier);
+        }
         AbstractGameKeep target = FrontierKeepOf(living);
         return target == null ? nav : new DoorAwareNavigation(nav, living, living.CurrentRegion, target);
     }
@@ -257,6 +274,20 @@ public static class AutonomousBattlegroundDoors
             forSight: true, matchRadius: scope.MatchRadius, doors: scope.Doors);
     }
 
+    /// <summary>Owner 2026-12-17: recall, relocation and pet teleport may not cross a closed keep door
+    /// that is not passable for the actor's realm (<see cref="DoorIsPassable"/>), in either direction.
+    /// Own-realm, open and broken doors stay passable, matching ordinary movement.</summary>
+    public static bool BlocksTeleportDoorLine(GameLiving actor, GameLiving target)
+    {
+        if (!Applies(actor) || target == null || actor.CurrentRegionID != target.CurrentRegionID ||
+            target is GameKeepDoor || actor.CurrentZone == null ||
+            target.CurrentZone != actor.CurrentZone) return false;
+        var scope = DoorScope(actor);
+        return scope.Keep != null && DoorLineBlocks(actor, scope.Keep,
+            new Vector3(actor.X, actor.Y, actor.Z), new Vector3(target.X, target.Y, target.Z),
+            forSight: false, matchRadius: scope.MatchRadius, doors: scope.Doors, bothDirections: true);
+    }
+
     /// <summary>Owner 2026-12-02: the closed-door part of the line for bots, pets and mobs. They
     /// have no client line-of-sight check; a player keeps the client's check. A closed door blocks
     /// whatever its realm; an open or destroyed door passes.</summary>
@@ -310,7 +341,8 @@ public static class AutonomousBattlegroundDoors
         return bot.MoveInRegion(bot.CurrentRegionID, bot.X, bot.Y, door.Z, bot.Heading, true);
     }
 
-    private static GameKeepDoor NearestPassableDoor(GameLiving actor, Vector3 point, out bool inside)
+    private static GameKeepDoor NearestPassableDoor(GameLiving actor, Vector3 point, out bool inside,
+        int matchRadiusOverride = 0)
     {
         inside = false;
         GameKeepDoor[] doors;
@@ -326,7 +358,8 @@ public static class AutonomousBattlegroundDoors
             doors = AttackDoors(actor.CurrentRegionID);
         }
         GameKeepDoor nearest = null;
-        int matchRadius = target != null ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
+        int matchRadius = matchRadiusOverride > 0 ? matchRadiusOverride
+            : target != null ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
         float best = float.MaxValue;
         foreach (GameKeepDoor door in doors)
         {
@@ -402,7 +435,8 @@ public static class AutonomousBattlegroundDoors
         forSight ? actorOutside != targetOutside : actorOutside && !targetOutside;
 
     private static bool DoorLineBlocks(GameLiving actor, AbstractGameKeep keep, Vector3 from, Vector3 to,
-        bool forSight = false, int matchRadius = AttackDoorMatchRadius, GameKeepDoor[] doors = null)
+        bool forSight = false, int matchRadius = AttackDoorMatchRadius, GameKeepDoor[] doors = null,
+        bool bothDirections = false)
     {
         foreach (GameKeepDoor door in doors ?? AttackDoors(actor.CurrentRegionID))
         {
@@ -426,7 +460,8 @@ public static class AutonomousBattlegroundDoors
             // plane is a through-door move.
             bool actorOutside = IsOutsideDoorPlane(from.X, from.Y, door.X, door.Y, ox, oy);
             bool targetOutside = IsOutsideDoorPlane(to.X, to.Y, door.X, door.Y, ox, oy);
-            if (!BlocksCrossing(actorOutside, targetOutside, forSight)) continue;
+            if (!(bothDirections ? actorOutside != targetOutside
+                    : BlocksCrossing(actorOutside, targetOutside, forSight))) continue;
             double distance = DistanceToSegment(door.X, door.Y, from.X, from.Y, to.X, to.Y, out double t);
             int radius = DoorMatchRadius(matchRadius, door.DoorId % 100);
             if (distance > radius) continue;
@@ -445,7 +480,13 @@ public static class AutonomousBattlegroundDoors
         AbstractGameKeep target = FrontierKeepOf(actor);
         if (target != null)
             return (target, KeepDoors(target), FrontierDoorMatchRadius);
-        return (CentralKeep(actor.CurrentRegionID), AttackDoors(actor.CurrentRegionID), AttackDoorMatchRadius);
+        AbstractGameKeep keep = CentralKeep(actor.CurrentRegionID);
+        if (keep == null)
+            return (null, [], AttackDoorMatchRadius);
+        bool frontierCompanion = CompanionDoorPolicy.IsCompanionActor(actor) &&
+            actor.CurrentRegion?.IsFrontier == true;
+        return (keep, AttackDoors(actor.CurrentRegionID),
+            frontierCompanion ? FrontierDoorMatchRadius : AttackDoorMatchRadius);
     }
 
     private static GameKeepDoor[] KeepDoors(AbstractGameKeep keep)
@@ -478,10 +519,13 @@ public static class AutonomousBattlegroundDoors
         lock (AttackDoorsByRegion)
         {
             if (AttackDoorsByRegion.TryGetValue(regionId, out GameKeepDoor[] known)) return known;
-            var keeps = GameServer.KeepManager?.GetKeepsOfRegion(regionId);
+            var manager = GameServer.KeepManager;
+            var keeps = manager?.GetKeepsOfRegion(regionId);
             if (keeps == null) return [];
             GameKeepDoor[] doors = keeps.SelectMany(keep => keep.Doors.Values).ToArray();
-            if (doors.Length > 0) AttackDoorsByRegion[regionId] = doors;
+            // Owner 2026-12-17: cache empty regions too once the keeps are loaded (a PvE region
+            // has no keep doors; without this every companion walk step scanned all keeps).
+            if (doors.Length > 0 || (manager?.Keeps.Count ?? 0) > 0) AttackDoorsByRegion[regionId] = doors;
             return doors;
         }
     }
@@ -505,6 +549,7 @@ public static class AutonomousBattlegroundDoors
 
     private static AbstractGameKeep CentralKeep(ushort regionId)
     {
+        if (AttackDoors(regionId).Length == 0) return null;
         lock (KeepsByRegion)
         {
             if (KeepsByRegion.TryGetValue(regionId, out AbstractGameKeep known)) return known;
@@ -601,13 +646,14 @@ public static class AutonomousBattlegroundDoors
         private readonly int _doorMatchRadius;
         private readonly bool _frontier;
 
-        public DoorAwareNavigation(IPathfindingMgr nav, GameLiving mover, Region region, AbstractGameKeep target)
+        public DoorAwareNavigation(IPathfindingMgr nav, GameLiving mover, Region region, AbstractGameKeep target,
+            bool companionFrontier = false)
         {
             _nav = nav;
             _mover = mover;
-            _frontier = target != null;
-            _keep = _frontier ? target : CentralKeep(region.ID);
-            _doors = _frontier ? KeepDoors(target) : DoorsFor(region.ID);
+            _frontier = target != null || companionFrontier;
+            _keep = target ?? CentralKeep(region.ID);
+            _doors = target != null ? KeepDoors(target) : DoorsFor(region.ID);
             _doorMatchRadius = _frontier ? FrontierDoorMatchRadius : AttackDoorMatchRadius;
         }
 
@@ -645,7 +691,7 @@ public static class AutonomousBattlegroundDoors
                 WrappedPathfindingNode node = destination[i];
                 // The raised gate floor is often absent from the navmesh: lift the node to the
                 // door's own floor when the node lies inside a passable door.
-                GameKeepDoor floorDoor = NearestPassableDoor(_mover, node.Position, out bool insideDoor);
+                GameKeepDoor floorDoor = NearestPassableDoor(_mover, node.Position, out bool insideDoor, _doorMatchRadius);
                 if (floorDoor != null && insideDoor)
                 {
                     int difference = floorDoor.Z - (int)node.Position.Z;

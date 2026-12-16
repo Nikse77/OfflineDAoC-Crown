@@ -56,6 +56,7 @@ public class UT_AutonomousBattlegroundDoors
     {
         Assert.That(AutonomousBattlegroundDoors.BlocksAttack(null, null), Is.False);
         Assert.That(AutonomousBattlegroundDoors.ClosedDoorBlocks(null, null), Is.False);
+        Assert.That(AutonomousBattlegroundDoors.BlocksTeleportDoorLine(null, null), Is.False);
     }
 
     private static void SetBrains(GameNPC npc, object brain)
