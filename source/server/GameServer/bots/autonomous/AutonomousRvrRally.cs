@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using DOL.GS.Keeps;
@@ -13,6 +14,10 @@ public static class AutonomousRvrRally
     public const int CampRadius = 9000;
     public const int MinimumKeepDistance = 6500;
     public const int PostVariations = 24;
+
+    /// <summary>Bump whenever AttackerPost or PostVariations changes: saved rally posts from older rules are discarded.</summary>
+    public const int PostAlgorithmVersion = 1;
+
     private static readonly ConcurrentDictionary<(int Keep,eRealm Attacker,eRealm Defender), int> Orientations = new();
 
     /// <summary>The slots of one block (a post block holds eight, see <see cref="AttackerPost"/>).</summary>
@@ -61,6 +66,7 @@ public static class AutonomousRvrRally
         Vector3 center = new(keep.X, keep.Y, keep.Z);
         // Choose a shared pair of separated wings; both armies agree on it.
         int orientation = Orientations.GetOrAdd((keep.KeepID,order.Attacker,order.Defender), _ => ChooseOrientation(keep,order.Attacker));
+        bool primary = bot.Realm == order.Attacker;
         // Owner 2026-11-02: an army still at home reaches this keep through the frontier teleporter, so its post
         // has to be proven from that landing pad. The check used to run only when the bot already stood in the
         // keep's region, so a post was validated from a point the bot would never occupy: one on the wrong side
@@ -71,9 +77,15 @@ public static class AutonomousRvrRally
         Vector3? routeStart = RouteOriginFor(bot.CurrentRegionID, new(bot.X, bot.Y, bot.Z), keep.Region,
             passage == null ? null : new Vector3(passage.Location.X, passage.Location.Y, passage.Location.Z),
             (ushort)(passage?.Region ?? 0));
+        bool shared = CanSharePost(bot.CurrentRegionID, keep.Region);
+        var key = new AutonomousRvrRallyPostStore.Key(keep.KeepID, order.Attacker, order.Defender, bot.Realm, slot, orientation);
+        if (shared && AutonomousRvrRallyPostStore.TryGet(key, out Vector3 saved))
+        {
+            point = saved;
+            return true;
+        }
         for (int variation = 0; variation < PostVariations; variation++)
         {
-            bool primary = bot.Realm == order.Attacker;
             Vector3 raw = AttackerPost(center, OrientationFor(orientation, primary), primary, slot, variation);
             Zone zone = WorldMgr.GetRegion(keep.Region)?.GetZone((int)raw.X, (int)raw.Y);
             if (zone == null || !AutonomousRealmBoundary.Allows(bot.Realm, keep.Region, zone.ID) ||
@@ -82,13 +94,44 @@ public static class AutonomousRvrRally
             if (!floor.HasValue || Vector2.Distance(new(floor.Value.X, floor.Value.Y), new(center.X, center.Y)) < MinimumKeepDistance)
                 continue;
             if (!AutonomousRendezvousNavigation.HasLocalExit(nav, zone, floor.Value)) continue;
+            HashSet<ushort> visitedZones = shared ? new HashSet<ushort>() : null;
             if (routeStart.HasValue && !HasRoute(WorldMgr.GetRegion(keep.Region), nav, bot.Realm,
-                    routeStart.Value, floor.Value)) continue;
+                    routeStart.Value, floor.Value, visitedZones)) continue;
             point = floor.Value;
+            if (shared)
+            {
+                var zoneIds = new HashSet<ushort> { zone.ID };
+                if (visitedZones != null) zoneIds.UnionWith(visitedZones);
+                var prints = new List<AutonomousRvrRallyPostStore.ZonePrint>(zoneIds.Count);
+                bool complete = true;
+                foreach (ushort zoneId in zoneIds.OrderBy(id => id))
+                {
+                    if (!WorldMgr.Zones.TryGetValue(zoneId, out Zone printedZone))
+                    {
+                        complete = false;
+                        break;
+                    }
+                    string fingerprint = NavigationDoorFingerprint.ForZone(printedZone);
+                    if (string.IsNullOrEmpty(fingerprint))
+                    {
+                        complete = false;
+                        break;
+                    }
+                    prints.Add(new AutonomousRvrRallyPostStore.ZonePrint(zoneId, fingerprint));
+                }
+                if (complete)
+                    AutonomousRvrRallyPostStore.Remember(key, floor.Value, prints);
+            }
             return true;
         }
         return false;
     }
+
+    /// <summary>
+    /// Owner 2026-12-16: only a bot outside the keep's region has a fixed route origin (the frontier teleporter's
+    /// landing pad or no teleporter at all); a bot already in the region is validated from its own moving position.
+    /// </summary>
+    public static bool CanSharePost(ushort botRegionId, ushort keepRegionId) => botRegionId != keepRegionId;
 
     /// <summary>
     /// Where the route to a rally post is proven from: the bot itself when it already stands in the keep's region,
@@ -106,18 +149,25 @@ public static class AutonomousRvrRally
     // Diagnostics only (2026-11-09): the slow turns said "HasRoute" without saying who asked; they now carry the caller's name
     // (corridorBy=HasRoute<-Caller).
     public static bool HasRoute(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal,
-        [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
+        [System.Runtime.CompilerServices.CallerMemberName] string caller = "") =>
+        HasRoute(region, nav, realm, start, goal, null, caller);
+
+    public static bool HasRoute(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal,
+        ICollection<ushort> visitedZones, [System.Runtime.CompilerServices.CallerMemberName] string caller = "")
     {
         string previousScope = NavQueryProfile.Enter(RouteScopes.GetOrAdd(caller, name => "HasRoute<-" + name));
-        try { return HasRouteCore(region, nav, realm, start, goal); }
+        try { return HasRouteCore(region, nav, realm, start, goal, visitedZones); }
         finally { NavQueryProfile.Leave(previousScope); }
     }
 
-    private static bool HasRouteCore(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal)
+    private static bool HasRouteCore(Region region, IPathfindingMgr nav, eRealm realm, Vector3 start, Vector3 goal,
+        ICollection<ushort> visitedZones = null)
     {
         Zone from = region?.GetZone((int)start.X, (int)start.Y);
         Zone to = region?.GetZone((int)goal.X, (int)goal.Y);
         if (from == null || to == null || !AutonomousRealmBoundary.Allows(realm, region.ID, to.ID)) return false;
+        visitedZones?.Add(from.ID);
+        visitedZones?.Add(to.ID);
         for (int leg = 0; leg < 10; leg++)
         {
             if (from == to) return AutonomousZoneItinerary.HasCompleteCorridor(nav, from, start, goal);
@@ -126,6 +176,7 @@ public static class AutonomousRvrRally
             start = next.Outside;
             from = region.GetZone((int)start.X, (int)start.Y);
             if (from == null) return false;
+            visitedZones?.Add(from.ID);
         }
         return false;
     }
