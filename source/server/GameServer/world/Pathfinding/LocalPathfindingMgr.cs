@@ -397,9 +397,29 @@ namespace DOL.GS
             return updated;
         }
 
+        /// <summary>Owner 2026-12-16: one rule for the navmesh flags and for the door fingerprint.</summary>
+        public static bool IsBlockingDoor(GameDoorBase door) =>
+            door != null && door.State is eDoorState.Closed && !door.CanBeOpenedViaInteraction;
+
+        /// <summary>The (DoorId, Blocking) pairs of the doors registered in pathfinding for a zone.</summary>
+        internal static (int DoorId, bool Blocking)[] RegisteredDoorStates(Zone zone)
+        {
+            if (zone == null) return Array.Empty<(int, bool)>();
+            lock (_doorPolyRefsLock)
+            {
+                var states = new List<(int DoorId, bool Blocking)>();
+                foreach (GameDoorBase door in _doorPolyRefs.Keys)
+                {
+                    if (door.CurrentZone == zone)
+                        states.Add((door.DoorId, IsBlockingDoor(door)));
+                }
+                return states.ToArray();
+            }
+        }
+
         private static bool UpdateDoorFlags(nint meshPtr, ulong[] polyRefs, GameDoorBase door)
         {
-            bool isBlockingDoor = door.State is eDoorState.Closed && !door.CanBeOpenedViaInteraction;
+            bool isBlockingDoor = IsBlockingDoor(door);
             EDtPolyFlags flagsToRemove = isBlockingDoor ? EDtPolyFlags.Door : EDtPolyFlags.BlockingDoor;
             EDtPolyFlags flagsToAdd = isBlockingDoor ? EDtPolyFlags.BlockingDoor : EDtPolyFlags.Door;
             EDtStatus status = UpdateFlags(meshPtr, polyRefs, polyRefs.Length, flagsToRemove, flagsToAdd);
