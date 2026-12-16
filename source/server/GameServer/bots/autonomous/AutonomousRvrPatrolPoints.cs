@@ -23,15 +23,50 @@ public static class AutonomousRvrPatrolPoints
     /// <summary>Candidates closer than this to one another count as one.</summary>
     public const float MinimumSeparation = 300;
 
-    private sealed record Built(Vector3[] Points, long Tick, int FrontierStart = 0);
+    private sealed record Built(Vector3[] Points, long Tick, int FrontierStart,
+        AutonomousFrontierPatrolStore.ZonePrint[] Zones, bool FromDisk);
     private static readonly object Sync = new();
     private static readonly Dictionary<(ushort Region, ushort Zone), Built> Zones = new();
 
-    /// <summary>The fixed points of a zone; empty while the zone is not built yet.</summary>
+    private static bool ZonesStillMatch(AutonomousFrontierPatrolStore.ZonePrint[] zones) =>
+        AutonomousFrontierPatrolStore.EntryMatches(zones, id =>
+            WorldMgr.Zones.TryGetValue(id, out Zone zone) ? NavigationDoorFingerprint.ForZone(zone) : null);
+
+    private static AutonomousFrontierPatrolStore.ZonePrint[] ZonePrints(Zone zone)
+    {
+        if (zone == null) return Array.Empty<AutonomousFrontierPatrolStore.ZonePrint>();
+        string fingerprint = NavigationDoorFingerprint.ForZone(zone);
+        return string.IsNullOrEmpty(fingerprint)
+            ? Array.Empty<AutonomousFrontierPatrolStore.ZonePrint>()
+            : new[] { new AutonomousFrontierPatrolStore.ZonePrint(zone.ID, fingerprint) };
+    }
+
+    /// <summary>Loads persisted points and positive route answers into RAM at startup.</summary>
+    public static void LoadSaved()
+    {
+        foreach (AutonomousFrontierPatrolStore.PointEntry entry in AutonomousFrontierPatrolStore.PointsSnapshot())
+        {
+            lock (Sync)
+                Zones[(entry.Region, entry.Zone)] = new Built(entry.Points ?? Array.Empty<Vector3>(), 0, entry.FrontierStart,
+                    entry.Zones ?? Array.Empty<AutonomousFrontierPatrolStore.ZonePrint>(), true);
+        }
+        foreach (AutonomousFrontierPatrolStore.RouteEntry entry in AutonomousFrontierPatrolStore.RoutesSnapshot())
+        {
+            if (entry.Zones == null || entry.Zones.Length == 0) continue;
+            RouteCache[new RouteKey(entry.Region, (eRealm)entry.Realm, entry.StartZone, entry.Zone, entry.Index, entry.StartCell)] =
+                new RouteAnswer(true, 0, entry.Zones, true);
+        }
+    }
+
+    /// <summary>The fixed points of a zone; empty while the zone is not built yet or a disk entry's doors changed.</summary>
     public static Vector3[] PointsOf(ushort region, ushort zone)
     {
         lock (Sync)
-            return Zones.TryGetValue((region, zone), out Built built) ? built.Points : [];
+        {
+            if (!Zones.TryGetValue((region, zone), out Built built)) return [];
+            if (built.FromDisk && !ZonesStillMatch(built.Zones)) return [];
+            return built.Points;
+        }
     }
 
     /// <summary>The first point on the open-frontier side of a built ambush rectangle: the single entry a bot uses while it is
@@ -39,7 +74,9 @@ public static class AutonomousRvrPatrolPoints
     public static Vector3? EntryPoint(ushort region, ushort zone)
     {
         lock (Sync)
-            if (Zones.TryGetValue((region, zone), out Built built) && built.Points.Length > built.FrontierStart)
+            if (Zones.TryGetValue((region, zone), out Built built) &&
+                (!built.FromDisk || ZonesStillMatch(built.Zones)) &&
+                built.Points.Length > built.FrontierStart)
                 return built.Points[built.FrontierStart];
         return null;
     }
@@ -66,8 +103,12 @@ public static class AutonomousRvrPatrolPoints
             Vector3[] points = Spread(Candidates(nav, zone, camps.Where(c => c.Region == patrolZone.Region && c.Zone == patrolZone.Zone)
                 .Select(c => c.Point)), PointsPerZone,
                 (from, to) => AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, from, to));
+            AutonomousFrontierPatrolStore.ZonePrint[] zonePrints = ZonePrints(zone);
             lock (Sync)
-                Zones[(patrolZone.Region, patrolZone.Zone)] = new Built(points, now);
+                Zones[(patrolZone.Region, patrolZone.Zone)] = new Built(points, now, 0, zonePrints, false);
+            if (points.Length > 0 && zonePrints.Length > 0)
+                AutonomousFrontierPatrolStore.RememberPoints(new AutonomousFrontierPatrolStore.PointEntry(
+                    patrolZone.Region, patrolZone.Zone, zone.ID, 0, points, zonePrints));
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints));
             if (log.IsInfoEnabled)
                 log.Info($"RVR_PATROL_POINTS region={patrolZone.Region} zone={patrolZone.Zone} name=\"{zone.Description}\" points={points.Length} " +
@@ -90,8 +131,19 @@ public static class AutonomousRvrPatrolPoints
     // is per realm and per 2,048-unit start cell; a cell's failures are kept for the same ten minutes, so a moving ambusher does not
     // queue a fresh set of checks at every step. A patrol zone keeps the per-zone answer it had.
     private readonly record struct RouteKey(ushort Region, eRealm Realm, ushort StartZone, ushort Zone, int Index, long StartCell);
+    private readonly record struct RouteAnswer(bool Ok, long Tick, AutonomousFrontierPatrolStore.ZonePrint[] Zones, bool FromDisk);
     private sealed record RouteRequest(RouteKey Key, Region Region, eRealm Realm, Vector3 Start, Vector3 Goal);
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, (bool Ok, long Tick)> RouteCache = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, RouteAnswer> RouteCache = new();
+
+    /// <summary>Pure: a RAM answer keeps its 10-minute lifetime; a positive answer loaded from disk lives while its zone doors match.</summary>
+    public static bool RouteAnswerValid(bool ok, long tick, long now, bool fromDisk, bool zonesMatch) =>
+        fromDisk ? ok && zonesMatch : now >= tick && now - tick < RouteMemoryMilliseconds;
+
+    private static bool RouteAnswerValid(RouteAnswer answer, long now) =>
+        answer.FromDisk
+            ? RouteAnswerValid(answer.Ok, answer.Tick, now, true,
+                answer.Zones is { Length: > 0 } && ZonesStillMatch(answer.Zones))
+            : RouteAnswerValid(answer.Ok, answer.Tick, now, false, true);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<RouteKey, byte> Queued = new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<RouteRequest> Pending = new();
     private static System.Threading.Thread _worker;
@@ -118,7 +170,7 @@ public static class AutonomousRvrPatrolPoints
         for (int index = 0; index < points.Length; index++)
         {
             var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
-            if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+            if (RouteCache.TryGetValue(key, out RouteAnswer known) && RouteAnswerValid(known, now))
             {
                 if (known.Ok) result.Add((index, points[index]));
                 else knownFalse++;
@@ -149,7 +201,7 @@ public static class AutonomousRvrPatrolPoints
             return RouteState.Unreachable;
         long startCell = AutonomousRvrAmbushAreas.IsAmbushPointsZone(zone) ? AmbushStartCell(start) : 0;
         var key = new RouteKey(region.ID, realm, startZone, zone, index, startCell);
-        if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+        if (RouteCache.TryGetValue(key, out RouteAnswer known) && RouteAnswerValid(known, now))
             return known.Ok ? RouteState.Reachable : RouteState.Unreachable;
         if (Pending.Count < MaximumPending && Queued.TryAdd(key, 0))
             Pending.Enqueue(new RouteRequest(key, region, realm, start, points[index]));
@@ -171,7 +223,7 @@ public static class AutonomousRvrPatrolPoints
         Vector3 goal, long now)
     {
         var key = new RouteKey(region.ID, realm, startZone, goalZone, -1 - anchor, 0);
-        if (RouteCache.TryGetValue(key, out var known) && now - known.Tick < RouteMemoryMilliseconds)
+        if (RouteCache.TryGetValue(key, out RouteAnswer known) && RouteAnswerValid(known, now))
             return known.Ok;
         if (Pending.Count < MaximumPending && Queued.TryAdd(key, 0))
             Pending.Enqueue(new RouteRequest(key, region, realm, start, goal));
@@ -209,12 +261,19 @@ public static class AutonomousRvrPatrolPoints
                 continue;
             }
             bool ok = false;
-            try { ok = AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, request.Goal); }
+            var visited = new HashSet<ushort>();
+            try { ok = AutonomousRvrRally.HasRoute(request.Region, nav, request.Realm, request.Start, request.Goal, visited); }
             catch (Exception exception)
             {
                 DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints)).Warn("RVR_ROUTE_CHECK_FAILED", exception);
             }
-            RouteCache[request.Key] = (ok, GameLoop.GameLoopTime);
+            long tick = GameLoop.GameLoopTime;
+            AutonomousFrontierPatrolStore.ZonePrint[] zonePrints = RouteZonePrints(request, visited);
+            RouteCache[request.Key] = new RouteAnswer(ok, tick, zonePrints, false);
+            if (AutonomousFrontierPatrolStore.ShouldPersistRouteAnswer(ok, zonePrints.Length > 0))
+                AutonomousFrontierPatrolStore.RememberRoute(new AutonomousFrontierPatrolStore.RouteEntry(
+                    request.Key.Region, (int)request.Key.Realm, request.Key.StartZone, request.Key.Zone,
+                    request.Key.Index, request.Key.StartCell, zonePrints, DateTime.UtcNow.Ticks));
             Queued.TryRemove(request.Key, out _);
             System.Threading.Thread.Sleep(WorkerPauseMilliseconds);
         }
@@ -223,7 +282,30 @@ public static class AutonomousRvrPatrolPoints
     private static bool NeedsBuild(AutonomousRvrRoamZones.PatrolZone patrolZone, long now)
     {
         lock (Sync)
-            return !Zones.TryGetValue((patrolZone.Region, patrolZone.Zone), out Built old) || old.Points.Length == 0 && now - old.Tick >= RetryMilliseconds;
+        {
+            if (!Zones.TryGetValue((patrolZone.Region, patrolZone.Zone), out Built old)) return true;
+            if (old.FromDisk && !ZonesStillMatch(old.Zones)) return true;
+            return old.Points.Length == 0 && now - old.Tick >= RetryMilliseconds;
+        }
+    }
+
+    private static AutonomousFrontierPatrolStore.ZonePrint[] RouteZonePrints(RouteRequest request, ICollection<ushort> visited)
+    {
+        var ids = new HashSet<ushort>(visited ?? Array.Empty<ushort>());
+        if (WorldMgr.Zones.TryGetValue(request.Key.StartZone, out Zone startZone)) ids.Add(startZone.ID);
+        Zone fromZone = request.Region?.GetZone((int)request.Start.X, (int)request.Start.Y);
+        if (fromZone != null) ids.Add(fromZone.ID);
+        Zone goalZone = request.Region?.GetZone((int)request.Goal.X, (int)request.Goal.Y);
+        if (goalZone != null) ids.Add(goalZone.ID);
+        var prints = new List<AutonomousFrontierPatrolStore.ZonePrint>(ids.Count);
+        foreach (ushort id in ids.OrderBy(id => id))
+        {
+            if (!WorldMgr.Zones.TryGetValue(id, out Zone zone)) continue;
+            string fingerprint = NavigationDoorFingerprint.ForZone(zone);
+            if (!string.IsNullOrEmpty(fingerprint))
+                prints.Add(new AutonomousFrontierPatrolStore.ZonePrint(id, fingerprint));
+        }
+        return prints.ToArray();
     }
 
     private static List<Vector3> Candidates(IPathfindingMgr nav, Zone zone, IEnumerable<Vector3> camps)
@@ -301,8 +383,12 @@ public static class AutonomousRvrPatrolPoints
             Vector3[] entrySide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across <= 0).ToList(), PointsPerAmbushHalf, BothWays);
             Vector3[] frontierSide = Spread(snapped.Where(p => area.Local(p.X, p.Y).Across > 0).ToList(), PointsPerAmbushHalf, BothWays);
             Vector3[] points = [.. entrySide, .. frontierSide];
+            AutonomousFrontierPatrolStore.ZonePrint[] zonePrints = ZonePrints(zone);
             lock (Sync)
-                Zones[(area.Region, area.PointsZone)] = new Built(points, now, entrySide.Length);
+                Zones[(area.Region, area.PointsZone)] = new Built(points, now, entrySide.Length, zonePrints, false);
+            if (points.Length > 0 && zonePrints.Length > 0)
+                AutonomousFrontierPatrolStore.RememberPoints(new AutonomousFrontierPatrolStore.PointEntry(
+                    area.Region, area.PointsZone, zone.ID, entrySide.Length, points, zonePrints));
             var log = DOL.Logging.LoggerManager.Create(typeof(AutonomousRvrPatrolPoints));
             if (log.IsInfoEnabled)
                 log.Info($"RVR_AMBUSH_POINTS area=\"{area.Name}\" index={area.Index} region={area.Region} zone={area.Zone} " +

@@ -298,6 +298,9 @@ namespace DOL.GS
 				AutonomousUnreachableServiceStore.LoadSaved();
 				AutonomousStableCandidateStore.Configure(Path.Combine(Configuration.RootDirectory, "navmesh"));
 				AutonomousStableCandidateStore.LoadSaved();
+				AutonomousFrontierPatrolStore.Configure(Path.Combine(Configuration.RootDirectory, "navmesh"));
+				AutonomousFrontierPatrolStore.LoadSaved();
+				AutonomousRvrPatrolPoints.LoadSaved();
 				TemporaryCompanionRecovery.RegisterOwnerRelease();
 				//Manually set ThreadPool min thread count.
 				ThreadPool.GetMinThreads(out int minWorkerThreads, out int minIOCThreads);
