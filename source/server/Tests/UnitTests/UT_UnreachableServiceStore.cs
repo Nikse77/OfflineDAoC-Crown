@@ -56,6 +56,18 @@ public class UT_UnreachableServiceStore
     }
 
     [Test]
+    public void ZoneZeroIsARealZoneDistinctFromNoZone()
+    {
+        Assert.That(AutonomousServiceReachability.SharedSkipApplies(null, null, 0, "FP"), Is.True,
+            "no zone applies to every zone");
+        Assert.That(AutonomousServiceReachability.SharedSkipApplies((ushort)0, "FP", (ushort)0, "FP"), Is.True,
+            "zone 0 (Camelot Hills) is a real zone");
+        Assert.That(AutonomousServiceReachability.SharedSkipApplies((ushort)0, "FP", (ushort)0, "OTHER"), Is.False);
+        Assert.That(AutonomousServiceReachability.SharedSkipApplies((ushort)0, "FP", null, null), Is.False);
+        Assert.That(AutonomousServiceReachability.SharedSkipApplies((ushort)0, "FP", (ushort)1, "FP"), Is.False);
+    }
+
+    [Test]
     public void SkipEntriesRoundTripThroughTheFileText()
     {
         var entry = new AutonomousUnreachableServiceStore.Entry("npc-1@10,20,30", "Kel", 100, 10, 20, 30, 11, "DOORFP");

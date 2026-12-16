@@ -15,7 +15,7 @@ namespace DOL.GS
     {
         public const long SkipMilliseconds = 30 * 60_000;
 
-        private readonly record struct SharedSkip(ushort Zone, string DoorFingerprint);
+        private readonly record struct SharedSkip(ushort? Zone, string DoorFingerprint);
 
         private static readonly ConcurrentDictionary<(string Service, long Bot), long> BotSkips = new();
         private static readonly ConcurrentDictionary<string, (long Bot, long Until)> FirstFailures = new();
@@ -36,7 +36,7 @@ namespace DOL.GS
             BotSkips[(service, bot)] = now + SkipMilliseconds;
             if (FirstFailures.TryGetValue(service, out var first) && now < first.Until && first.Bot != bot)
             {
-                SharedSkips[service] = new SharedSkip(0, null);
+                SharedSkips[service] = new SharedSkip(null, null);
                 FirstFailures.TryRemove(service, out _);
                 return true;
             }
@@ -63,12 +63,17 @@ namespace DOL.GS
             return true;
         }
 
+        /// <summary>Pure: a skip without a zone applies everywhere; a real zone (including zone 0) needs its current door fingerprint.</summary>
+        public static bool SharedSkipApplies(ushort? skipZone, string skipFingerprint, ushort? currentZone, string currentFingerprint) =>
+            skipZone is null || (skipZone == currentZone &&
+                string.Equals(skipFingerprint, currentFingerprint, StringComparison.Ordinal));
+
         private static bool SharedSkipMatches(SharedSkip skip, Zone zone)
         {
-            if (skip.Zone == 0) return true;
-            if (zone == null && !WorldMgr.Zones.TryGetValue(skip.Zone, out zone)) return false;
-            return zone != null && zone.ID == skip.Zone &&
-                   string.Equals(skip.DoorFingerprint, NavigationDoorFingerprint.ForZone(zone), StringComparison.Ordinal);
+            if (skip.Zone is not ushort zoneId) return true;
+            if (zone == null && !WorldMgr.Zones.TryGetValue(zoneId, out zone)) return false;
+            return zone != null &&
+                   SharedSkipApplies(skip.Zone, skip.DoorFingerprint, zone.ID, NavigationDoorFingerprint.ForZone(zone));
         }
 
         public static bool IsSkipped(string service, long bot, long now)
