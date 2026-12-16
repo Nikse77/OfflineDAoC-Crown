@@ -185,7 +185,7 @@ public static class AutonomousFrontierPatrolStore
             foreach (RouteRow row in data.Routes ?? Array.Empty<RouteRow>())
             {
                 if (row == null || row.Region < 0 || row.Region > ushort.MaxValue || row.StartZone < 0 || row.StartZone > ushort.MaxValue ||
-                    row.Zone < 0 || row.Zone > ushort.MaxValue || row.Index < 0 || !Enum.IsDefined(typeof(eRealm), row.Realm) ||
+                    row.Zone < 0 || row.Zone > ushort.MaxValue || row.Index < 0 || !(row.Realm is >= 0 and <= byte.MaxValue && Enum.IsDefined(typeof(eRealm), (byte)row.Realm)) ||
                     !float.IsFinite(row.PointX) || !float.IsFinite(row.PointY) || !float.IsFinite(row.PointZ) ||
                     row.Zones == null || row.Zones.Length == 0 || !TryZones(row.Zones, out ZonePrint[] zonePrints))
                     return false;

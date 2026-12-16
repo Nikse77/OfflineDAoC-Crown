@@ -140,7 +140,7 @@ public static class AutonomousStableCandidateStore
             var parsed = new List<Entry>(data.Entries.Length);
             foreach (EntryRow row in data.Entries)
             {
-                if (row == null || row.Region < 0 || row.Region > ushort.MaxValue || !Enum.IsDefined(typeof(eRealm), row.Realm) ||
+                if (row == null || row.Region < 0 || row.Region > ushort.MaxValue || !(row.Realm is >= 0 and <= byte.MaxValue && Enum.IsDefined(typeof(eRealm), (byte)row.Realm)) ||
                     string.IsNullOrEmpty(row.Signature) || row.Zones == null || row.Candidates == null)
                     return false;
                 var zones = new List<ZonePrint>(row.Zones.Length);
