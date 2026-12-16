@@ -3783,8 +3783,10 @@ namespace DOL.AI.Brain
 
                 // Owner 2026-10-31: a spell caster never casts at a keep door; it walks up and hits it with its staff
                 // (companions /spawn included, whatever their no-staff rule: that rule is for monsters and players).
+                // Owner 2026-12-16: companions never use harmful magic on any door (GameKeepDoor or GameDoor).
                 bool keepsBardSong = BardKeepsCombatSong(IsBard(), BotBody?.Group?.MemberCount > 1);
-                bool casterAtDoor = CasterHitsDoorWithStaff(PrefersCurrentSpellRange(), Body.TargetObject is DOL.GS.Keeps.GameKeepDoor);
+                bool casterAtDoor = CasterHitsDoorWithStaff(PrefersCurrentSpellRange(), Body.TargetObject is DOL.GS.Keeps.GameKeepDoor) ||
+                    CompanionDoorPolicy.NeverCastsMagicAtDoor(Body, Body.TargetObject);
                 bool rangedCaster = PrefersCurrentSpellRange() && !casterAtDoor;
 
                 // A melee bot already chasing its own target at stick range keeps
@@ -4770,6 +4772,14 @@ namespace DOL.AI.Brain
         public virtual bool CheckSpells(eCheckSpellType type)
         {
             if (Body == null || Body.Spells == null || Body.Spells.Count <= 0)
+                return false;
+
+            // Owner 2026-12-16: companions never use harmful magic on doors. This also closes the
+            // NpcAttackAction.PrepareMeleeAttack call to CheckSpells before each swing, which used
+            // to bypass casterAtDoor. A pure caster still never casts at a keep door (owner 2026-10-31).
+            if (type == eCheckSpellType.Offensive &&
+                (CompanionDoorPolicy.NeverCastsMagicAtDoor(Body, Body.TargetObject) ||
+                 (Body.TargetObject is DOL.GS.Keeps.GameKeepDoor && PrefersCurrentSpellRange())))
                 return false;
 
             // CastSpell starts an asynchronous cast/animation. Re-entering

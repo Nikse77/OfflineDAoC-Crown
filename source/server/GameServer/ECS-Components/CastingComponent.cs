@@ -156,6 +156,11 @@ namespace DOL.GS
             if (!CanCastSpell())
                 return false;
 
+            // Owner 2026-12-16: companions and their pets never use harmful magic on doors (weapons and
+            // siege engines remain). This is the synchronous boundary of every CastSpell.
+            if (CompanionDoorPolicy.BlocksCast(Owner, spell, target))
+                return false;
+
             lock (_startSkillRequestsLock)
             {
                 if (Owner is GameBot bot && (_startSkillRequests.Count != 0 ||

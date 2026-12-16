@@ -1088,6 +1088,10 @@ namespace DOL.AI.Brain
             if (Body == null || Body.Spells == null || Body.Spells.Count == 0)
                 return false;
 
+            // Owner 2026-12-16: pets of companions never use harmful magic on doors; they go in melee.
+            if (type == eCheckSpellType.Offensive && CompanionDoorPolicy.NeverCastsMagicAtDoor(Body, Body.TargetObject))
+                return false;
+
             // Becomes true when:
             // * The NPC is currently casting or is about to cast a spell.
             // * The spell is waiting for LoS check.
