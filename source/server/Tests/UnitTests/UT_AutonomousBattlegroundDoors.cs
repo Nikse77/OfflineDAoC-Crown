@@ -14,6 +14,37 @@ namespace DOL.UnitTests;
 [TestFixture]
 public class UT_AutonomousBattlegroundDoors
 {
+    [Test]
+    public void ADoorApproachAnswerIsSharedForSixtySecondsWithinOneCell()
+    {
+        // Owner 2026-12-17: stormers of one realm on the same side of the walls share the door approach search.
+        AutonomousBattlegroundDoors.ForgetDoorApproaches();
+        var here = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1000, 2000, 0), true, false);
+        var sameCell = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1100, 2200, 50), true, false);
+        var otherCell = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1300, 2000, 0), true, false);
+        var inside = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, true, new Vector3(1000, 2000, 0), true, false);
+        var otherRealm = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Midgard, false, new Vector3(1000, 2000, 0), true, false);
+        var brokenDoor = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1000, 2000, 0), false, false);
+        Assert.That(sameCell, Is.EqualTo(here));
+        Assert.That(otherCell, Is.Not.EqualTo(here));
+        Assert.That(inside, Is.Not.EqualTo(here));
+        Assert.That(otherRealm, Is.Not.EqualTo(here));
+        Assert.That(brokenDoor, Is.Not.EqualTo(here));
+
+        var spot = new Vector3(5, 6, 7);
+        AutonomousBattlegroundDoors.RememberDoorApproach(here, true, spot, 1_000);
+        Assert.That(AutonomousBattlegroundDoors.TryRecallDoorApproach(sameCell, 1_000 + 59_999, out bool found, out Vector3 recalled), Is.True);
+        Assert.That(found, Is.True);
+        Assert.That(recalled, Is.EqualTo(spot));
+        Assert.That(AutonomousBattlegroundDoors.TryRecallDoorApproach(here, 1_000 + 60_000, out _, out _), Is.False, "expired");
+
+        AutonomousBattlegroundDoors.RememberDoorApproach(otherCell, false, spot, 1_000);
+        Assert.That(AutonomousBattlegroundDoors.TryRecallDoorApproach(otherCell, 2_000, out found, out recalled), Is.True);
+        Assert.That(found, Is.False);
+        Assert.That(recalled, Is.EqualTo(default(Vector3)));
+        AutonomousBattlegroundDoors.ForgetDoorApproaches();
+    }
+
     [TestCase(250, true)]
     [TestCase(251, true)]
     [TestCase(252, true)]

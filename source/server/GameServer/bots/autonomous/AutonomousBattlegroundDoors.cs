@@ -599,6 +599,87 @@ public static class AutonomousBattlegroundDoors
         IPathfindingMgr nav = PathfindingFor(bot);
         if (!nav.IsAvailable || !nav.HasNavmesh(zone)) return false;
 
+        // Owner 2026-12-17: one battleground assault made 579 slow AI turns in an hour, every stormer
+        // repeating this 15-spot search (about 13 corridor checks, 110 ms) every 10 s. Bots of one realm
+        // standing in the same cell, on the same side of the walls, share the answer for 60 s.
+        long now = GameLoop.GameLoopTime;
+        var key = DoorApproachKey.For(door.DoorId, bot.Realm, CompanionKeepChase.IsInside(keep, bot),
+            new Vector3(bot.X, bot.Y, bot.Z), door.IsAlive, door.State == eDoorState.Open);
+        if (TryRecallDoorApproach(key, now, out bool found, out Vector3 shared))
+        {
+            if (!found) return false;
+            // A shared spot is still proved from this bot before it is used.
+            if (AutonomousZoneItinerary.HasCompleteCorridor(nav, zone, new Vector3(bot.X, bot.Y, bot.Z), shared))
+            {
+                approach = shared;
+                return true;
+            }
+        }
+        bool foundNow = SearchDoorApproach(bot, keep, door, zone, nav, out approach);
+        RememberDoorApproach(key, foundNow, approach, now);
+        return foundNow;
+    }
+
+    /// <summary>Owner 2026-12-17: how long a door approach answer is shared.</summary>
+    public const int DoorApproachMemoryMilliseconds = 60_000;
+
+    /// <summary>Owner 2026-12-17: bots in the same square of this size share a door approach answer.</summary>
+    public const int DoorApproachCellSize = 256;
+
+    private const int DoorApproachMemoryPurgeCount = 4096;
+
+    /// <summary>
+    /// Owner 2026-12-17: what a shared door approach answer depends on: the door and its state (intact,
+    /// open), the bot's realm, whether the bot stands inside the walls and the 256-unit cell it stands in.
+    /// </summary>
+    public readonly record struct DoorApproachKey(int DoorId, eRealm Realm, bool Inside, int CellX, int CellY,
+        bool DoorAlive, bool DoorOpen)
+    {
+        public static DoorApproachKey For(int doorId, eRealm realm, bool inside, Vector3 position, bool doorAlive,
+            bool doorOpen) =>
+            new(doorId, realm, inside, (int)MathF.Floor(position.X / DoorApproachCellSize),
+                (int)MathF.Floor(position.Y / DoorApproachCellSize), doorAlive, doorOpen);
+    }
+
+    private readonly record struct DoorApproachAnswer(bool Found, Vector3 Spot, long ExpiresAt);
+
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<DoorApproachKey, DoorApproachAnswer>
+        DoorApproachMemory = new();
+
+    /// <summary>True when an answer for this key is still fresh; <paramref name="found"/> tells whether it was a spot.</summary>
+    public static bool TryRecallDoorApproach(DoorApproachKey key, long now, out bool found, out Vector3 spot)
+    {
+        found = false;
+        spot = default;
+        if (!DoorApproachMemory.TryGetValue(key, out DoorApproachAnswer answer)) return false;
+        if (now >= answer.ExpiresAt)
+        {
+            DoorApproachMemory.TryRemove(key, out _);
+            return false;
+        }
+        found = answer.Found;
+        spot = answer.Spot;
+        return true;
+    }
+
+    public static void RememberDoorApproach(DoorApproachKey key, bool found, Vector3 spot, long now)
+    {
+        if (DoorApproachMemory.Count >= DoorApproachMemoryPurgeCount)
+        {
+            foreach (var entry in DoorApproachMemory)
+                if (now >= entry.Value.ExpiresAt) DoorApproachMemory.TryRemove(entry.Key, out _);
+        }
+        DoorApproachMemory[key] = new DoorApproachAnswer(found, found ? spot : default, now + DoorApproachMemoryMilliseconds);
+    }
+
+    /// <summary>Tests only.</summary>
+    public static void ForgetDoorApproaches() => DoorApproachMemory.Clear();
+
+    private static bool SearchDoorApproach(GameBot bot, AbstractGameKeep keep, GameKeepDoor door, Zone zone,
+        IPathfindingMgr nav, out Vector3 approach)
+    {
+        approach = default;
+
         Vector2 outward = new(door.X - keep.X, door.Y - keep.Y);
         if (outward.LengthSquared() < 1) return false;
         outward = Vector2.Normalize(outward);
