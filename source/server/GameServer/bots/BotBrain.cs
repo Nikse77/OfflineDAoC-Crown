@@ -3740,6 +3740,9 @@ namespace DOL.AI.Brain
             GameLiving meleePet = MeleePetToControl();
             // Owner 2026-12-17: an RvR tank with nobody to protect assists its group's attackers (BotBrain.RvrTankProtection).
             GameLiving rvrAssist = forcedTarget == null && protectionTarget == null && UsesRvrTankRules ? FindRvrAssistTarget() : null;
+            // Like the pet's target above: in the aggro list, so the aggro state and the brief target hold keep it.
+            if (rvrAssist != null)
+                AddToAggroList(rvrAssist, Math.Max(1, rvrAssist.EffectiveLevel));
             GameLiving picked = forcedTarget ?? protectionTarget ?? rvrAssist ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateCompanionTarget();
             // The explicit order of a player is the only exception to the pet rule, so a forced target is never swapped; the pet being
             // stunned is kept even when a player is near, or the stun would never land.

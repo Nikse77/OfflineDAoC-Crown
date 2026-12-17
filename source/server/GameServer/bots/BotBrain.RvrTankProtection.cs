@@ -10,8 +10,9 @@ namespace DOL.AI.Brain
     /// It peels only for casters, healers and players, never for another melee member; an enemy in melee reach of such a
     /// member comes first, one closing within <see cref="RvrProtectApproachRadius"/> second, and one hitting it from range
     /// only when that enemy is within <see cref="RvrProtectRangedReach"/> of the tank. With nobody to protect, the tank takes
-    /// the enemy most of its group's attackers are on (<see cref="RvrAssistReach"/>). PvE and player-led companions keep
-    /// the general rule of <see cref="FindProtectionTarget"/>.
+    /// the enemy most of its group's attackers are on (<see cref="RvrAssistReach"/>): an enemy player or bot first; a door,
+    /// keep guard or monster only when no enemy player or bot is within that reach of the tank (owner: "se non ci sono nemici
+    /// va bene che picchi le porte"). PvE and player-led companions keep the general rule of <see cref="FindProtectionTarget"/>.
     /// </summary>
     public partial class BotBrain
     {
@@ -49,6 +50,18 @@ namespace DOL.AI.Brain
             if (enemyToTank <= RvrProtectRangedReach) return 2;
             return RvrNoThreat;
         }
+
+        /// <summary>Which targets of the attackers a tank may assist on.</summary>
+        public enum RvrAssistPool { None, EnemyCharacters, Others }
+
+        /// <summary>
+        /// Enemy players and bots the attackers are on come first; their other targets (doors, keep guards, monsters) only when
+        /// no enemy player or bot is near the tank. Pure.
+        /// </summary>
+        public static RvrAssistPool ChooseRvrAssistPool(bool attackersOnEnemyCharacter, bool attackersOnOther, bool enemyCharacterNear) =>
+            attackersOnEnemyCharacter ? RvrAssistPool.EnemyCharacters :
+            attackersOnOther && !enemyCharacterNear ? RvrAssistPool.Others :
+            RvrAssistPool.None;
 
         /// <summary>The assist choice: the target with the most attackers on it, the nearest to the tank on a tie; -1 when there is none. Pure.</summary>
         public static int PickRvrAssistIndex(IReadOnlyList<(int Attackers, float DistanceToTank)> options)
@@ -140,12 +153,36 @@ namespace DOL.AI.Brain
             if (counts.Count == 0)
                 return null;
 
-            GameLiving[] targets = counts.Keys
+            GameLiving[] reachable = counts.Keys
                 .Where(target => target.CurrentRegionID == Body.CurrentRegionID && Body.IsWithinRadius(target, RvrAssistReach) &&
                                  !AutonomousPetTargeting.IsPlayerPet(target) && CanAggroTarget(target))
                 .ToArray();
+            GameLiving[] characters = reachable.Where(IsEnemyCharacter).ToArray();
+            GameLiving[] others = reachable.Where(target => !IsEnemyCharacter(target)).ToArray();
+            RvrAssistPool pool = ChooseRvrAssistPool(characters.Length > 0, others.Length > 0,
+                others.Length > 0 && characters.Length == 0 && EnemyCharacterNear());
+            GameLiving[] targets = pool switch
+            {
+                RvrAssistPool.EnemyCharacters => characters,
+                RvrAssistPool.Others => others,
+                _ => [],
+            };
             int index = PickRvrAssistIndex(targets.Select(target => (counts[target], (float)Body.GetDistanceTo(target))).ToArray());
             return index < 0 ? null : targets[index];
+        }
+
+        private static bool IsEnemyCharacter(GameLiving living) => living is GamePlayer or GameBot;
+
+        /// <summary>An enemy player or bot the tank could fight is within <see cref="RvrAssistReach"/>.</summary>
+        private bool EnemyCharacterNear()
+        {
+            bool Enemy(GameLiving living) => living != Body && living.IsAlive && living.Realm != Body.Realm &&
+                living.ObjectState == GameObject.eObjectState.Active && CanAggroTarget(living);
+            foreach (GamePlayer player in Body.GetPlayersInRadius(RvrAssistReach))
+                if (Enemy(player)) return true;
+            foreach (GameNPC npc in Body.GetNPCsInRadius(RvrAssistReach))
+                if (npc is GameBot bot && Enemy(bot)) return true;
+            return false;
         }
 
         private void LogRvrTankProtect(string action, GameLiving victim, GameLiving enemy, string detail)

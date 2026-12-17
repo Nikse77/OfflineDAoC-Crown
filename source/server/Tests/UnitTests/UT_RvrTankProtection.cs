@@ -44,5 +44,21 @@ namespace DOL.UnitTests
                 Assert.That(BotBrain.PickRvrAssistIndex(new (int, float)[0]), Is.EqualTo(-1), "nothing to assist");
             });
         }
+
+        [Test]
+        public void DoorsAndGuardsOnlyWhenNoEnemyCharacterIsNear()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotBrain.ChooseRvrAssistPool(true, true, true), Is.EqualTo(BotBrain.RvrAssistPool.EnemyCharacters),
+                    "an enemy player or bot the attackers are on comes first");
+                Assert.That(BotBrain.ChooseRvrAssistPool(false, true, false), Is.EqualTo(BotBrain.RvrAssistPool.Others),
+                    "no enemy near: the door is fine");
+                Assert.That(BotBrain.ChooseRvrAssistPool(false, true, true), Is.EqualTo(BotBrain.RvrAssistPool.None),
+                    "an enemy near and the attackers on the door: no assist");
+                Assert.That(BotBrain.ChooseRvrAssistPool(false, false, false), Is.EqualTo(BotBrain.RvrAssistPool.None),
+                    "the attackers fight nothing");
+            });
+        }
     }
 }
