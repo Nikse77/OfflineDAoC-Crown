@@ -2891,18 +2891,32 @@ namespace DOL.GS
 		/// <returns></returns>
 		public static Spell FindSpell(int spellID, SpellLine line)
 		{
+			// Owner 2026-12-17: every melee hit looks up two weapon procs in "Item Effects"; copying the
+			// whole line (223 spells) for each lookup made about 8,200 Spell objects a second, a quarter of
+			// all allocations. Search the stored list under the read lock and copy only the match. The lock
+			// is released before GetSpellByID, which takes it again (no recursion on this lock).
 			Spell spell = null;
 
 			if (line != null)
 			{
-				List<Spell> spells = GetSpellList(line.KeyName);
-				foreach (Spell lineSpell in spells)
+				m_syncLockUpdates.EnterReadLock();
+				try
 				{
-					if (lineSpell.ID == spellID)
+					if (m_lineSpells.TryGetValue(line.KeyName, out List<Spell> spells))
 					{
-						spell = lineSpell;
-						break;
+						foreach (Spell lineSpell in spells)
+						{
+							if (lineSpell != null && lineSpell.ID == spellID)
+							{
+								spell = (Spell)lineSpell.Clone();
+								break;
+							}
+						}
 					}
+				}
+				finally
+				{
+					m_syncLockUpdates.ExitReadLock();
 				}
 			}
 
