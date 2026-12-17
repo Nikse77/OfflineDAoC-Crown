@@ -61,6 +61,13 @@ namespace DOL.GS
         private string _reportedEmptySharedCampId = string.Empty;
         private long _nextPlanTick;
         private long _nextMeetupPlanTick;
+        // Owner 2026-12-17: the camp of a meetup plan whose zone-step budget ran out; the retry keeps it.
+        private AutonomousBotGroupCoordinator.SharedCamp _deferredMeetupCamp;
+        private int _meetupPlanDeferrals;
+        public const long MeetupPlanRetryMilliseconds = 1_000;
+        /// <summary>After this many budgeted attempts in a row the next one runs the whole search, so a
+        /// party whose members keep moving (fresh positions miss the corridor cache) is never stuck.</summary>
+        public const int MaximumMeetupPlanDeferrals = 5;
         private long _nextTargetSearchTick;
         // The ranged-pull check before the camp point has its own throttle. It used to share _nextTargetSearchTick with WorkCamp:
         // whenever the check ran and declined (no firing point in reach, the five minutes of ordinary pulls after failed ranged
@@ -788,16 +795,35 @@ namespace DOL.GS
                         nowTick >= _nextMeetupPlanTick)
                     {
                         _nextMeetupPlanTick = nowTick + 30_000;
-                        SelectCamp(bot);
-                        AutonomousBotGroupCoordinator.SharedCamp planned = _camp != null ? ToSharedCamp(_camp) : null;
-                        if (_camp != null)
+                        AutonomousBotGroupCoordinator.SharedCamp planned;
+                        if (_deferredMeetupCamp != null)
                         {
-                            AutonomousGoalDiagnostics.End(bot, GoalAttemptEnd.GroupChanged, "Camp planned for the party meetup");
-                            _camp = null;
-                            _nextPlanTick = 0;
+                            planned = _deferredMeetupCamp;
+                            _deferredMeetupCamp = null;
                         }
-                        if (AutonomousBotGroupCoordinator.PlanMeetupNearCamp(bot, planned))
+                        else
+                        {
+                            SelectCamp(bot);
+                            planned = _camp != null ? ToSharedCamp(_camp) : null;
+                            if (_camp != null)
+                            {
+                                AutonomousGoalDiagnostics.End(bot, GoalAttemptEnd.GroupChanged, "Camp planned for the party meetup");
+                                _camp = null;
+                                _nextPlanTick = 0;
+                            }
+                        }
+                        bool budgeted = AutonomousBotGroupCoordinator.MayBudgetMeetupPlan(_meetupPlanDeferrals, MaximumMeetupPlanDeferrals);
+                        bool meetupPlanned = AutonomousBotGroupCoordinator.PlanMeetupNearCamp(bot, planned, budgeted, out bool meetupDeferred);
+                        _meetupPlanDeferrals = meetupDeferred ? _meetupPlanDeferrals + 1 : 0;
+                        if (meetupPlanned)
                             _groupDirective = AutonomousBotGroupCoordinator.Pulse(bot);
+                        else if (meetupDeferred)
+                        {
+                            // Owner 2026-12-17: the member proofs ran out of time this turn; resume them soon
+                            // with the same camp instead of in 30 s (solved zone steps are cached).
+                            _deferredMeetupCamp = planned;
+                            _nextMeetupPlanTick = nowTick + MeetupPlanRetryMilliseconds;
+                        }
                     }
                     return HandleGroupRendezvous(bot, _groupDirective);
                 }

@@ -110,14 +110,15 @@ public static class AutonomousRendezvousNavigation
         Zone memberZone,
         Zone slotZone,
         Vector3 memberPosition,
-        Vector3 slot)
+        Vector3 slot,
+        AutonomousZoneItinerary.ZoneStepBudget budget = null)
     {
         if (region == null || memberZone == null || slotZone == null)
             return false;
         if (memberZone == slotZone)
             return CanReachFrom(nav, slotZone, memberPosition, slot);
         return AutonomousZoneItinerary.TryNextStep(region, memberZone, slotZone,
-            memberPosition, slot, nav, out _);
+            memberPosition, slot, nav, out _, budget: budget);
     }
 
     /// <summary>Owner 2026-12-17: how far a party member may stand from a party member that already
