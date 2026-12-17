@@ -233,6 +233,7 @@ public static partial class AutonomousBotGroupCoordinator
             RealmEventNotices.Pulse(now);
             AutonomousRelicChat.Pulse(now);
             KeepCaptureChat.Pulse(now);
+            DragonRaidChat.Pulse(now);
             RealmEventControls.Pulse();
             AutonomousRealmRaid.Pulse(now);
             AutonomousRealmRaid.RecruitForcedParty(now);

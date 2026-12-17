@@ -48,7 +48,9 @@ coordinates at the first start); a GM may move them with `/mob movehere`, and th
   - the army falls: after the first 2 minutes of the fight, fewer than 25% of the army that marched are alive within 7,000 units
     of the dragon, for 60 seconds in a row.
 - The realm's players hear the call, the attack and the end ("... is slain! Our army returns in triumph." or "The dragon raid has
-  failed. ... still rules its lair."). The groups are then released to their own tasks.
+  failed. ... still rules its lair."). The groups are then released to their own tasks. After the end, the realm's bots and King
+  also react in faction chat with the texts of `dragon-chat.json` (pools `victory`, `defeat`, `king_victory`, `king_defeat`; switch
+  `autonomous.dragon_chat_enabled`), like `keep-chat.json` and `relic-chat.json`.
 
 ## 2. Settings
 

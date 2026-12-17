@@ -355,6 +355,7 @@ file the owner can edit.
 | King lookup | `GameServer/bots/autonomous/RealmCrownTracker.cs` |
 | Keep capture hooks | `GameServer/serverrules/NormalServerRules.cs`, `PvPServerRules.cs` |
 | Keep chat | `GameServer/bots/autonomous/KeepCaptureChat.cs`, `GameServer/bots/autonomous/data/keep-chat.json` |
+| Dragon raid chat | `GameServer/bots/autonomous/DragonRaidChat.cs`, `GameServer/bots/autonomous/data/dragon-chat.json` |
 
 ## 12. Checklist
 

@@ -512,6 +512,7 @@ namespace DOL.GS
             RealmEventNotices.Queue(state.TargetId, state.Realm, success
                 ? $"{state.Dragon?.Name} is slain! Our army returns in triumph."
                 : $"The dragon raid has failed. {state.Dragon?.Name} still rules its lair.");
+            DragonRaidChat.Schedule(state.Dragon?.Name, state.Realm, success);
             Log($"DRAGON_RAID_ENDED raid={state.RaidId} success={success} phase={state.Phase} reason=\"{reason}\"");
             return true;
         }
