@@ -14,9 +14,11 @@ namespace DOL.GS
         public const ushort TiaraHibernia = 1292;
 
         /// <summary>The torso model of each set; legs, arms, hands and feet follow in that order.
-        /// Owner 2026-12-06: the six Catacombs-only Royal Guard sets; leather keeps Royal Leather.</summary>
+        /// Owner 2026-12-06: the six Catacombs-only Royal Guard sets; leather keeps Royal Leather.
+        /// Owner 2026-12-17: Midgard companions wearing chain use Royal Guard Chain Mid (4897-4901).</summary>
         private const ushort RoyalGuardPlateTorso = 4867;
         private const ushort RoyalGuardChainTorso = 4872;
+        private const ushort RoyalGuardChainMidTorso = 4897;
         private const ushort RoyalGuardClothTorso = 4877;
         private const ushort RoyalStuddedLeatherTorso = 4882;
         private const ushort RoyalReinforcedLeatherTorso = 4887;
@@ -24,12 +26,12 @@ namespace DOL.GS
         private const ushort RoyalLeatherTorso = 4857;
 
         /// <summary>The model of a companion armor piece, or 0 when the slot or material has no new look.</summary>
-        public static ushort ModelFor(eObjectType armorType, int slot)
+        public static ushort ModelFor(eObjectType armorType, int slot, eRealm realm = eRealm.None)
         {
             ushort torso = armorType switch
             {
                 eObjectType.Plate => RoyalGuardPlateTorso,
-                eObjectType.Chain => RoyalGuardChainTorso,
+                eObjectType.Chain => realm == eRealm.Midgard ? RoyalGuardChainMidTorso : RoyalGuardChainTorso,
                 eObjectType.Cloth => RoyalGuardClothTorso,
                 eObjectType.Studded => RoyalStuddedLeatherTorso,
                 eObjectType.Reinforced => RoyalReinforcedLeatherTorso,
@@ -58,7 +60,7 @@ namespace DOL.GS
         {
             if (item == null || !CompanionBringAFriend.IsCompanion(living))
                 return 0;
-            return ModelFor((eObjectType)item.Object_Type, item.SlotPosition);
+            return ModelFor((eObjectType)item.Object_Type, item.SlotPosition, living.Realm);
         }
 
         /// <summary>The tiara model of the companion's realm, or 0 for no realm.</summary>

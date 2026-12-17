@@ -41,6 +41,22 @@ namespace DOL.UnitTests
             });
         }
 
+        [Test]
+        public void OnlyMidgardChainCompanionsWearRoyalGuardChainMid()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.TORSO, eRealm.Midgard), Is.EqualTo((ushort)4897));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.LEGS, eRealm.Midgard), Is.EqualTo((ushort)4898));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.ARMS, eRealm.Midgard), Is.EqualTo((ushort)4899));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.HANDS, eRealm.Midgard), Is.EqualTo((ushort)4900));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.FEET, eRealm.Midgard), Is.EqualTo((ushort)4901));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.TORSO, eRealm.Albion), Is.EqualTo((ushort)4872));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.TORSO, eRealm.Hibernia), Is.EqualTo((ushort)4872));
+                Assert.That(CompanionArmorAppearance.ModelFor(eObjectType.Chain, Slot.TORSO), Is.EqualTo((ushort)4872));
+            });
+        }
+
         [TestCase(eObjectType.Plate, "Royal Guard Plate")]
         [TestCase(eObjectType.Chain, "Royal Guard Chain")]
         [TestCase(eObjectType.Reinforced, "Royal Reinforced Leather")]
