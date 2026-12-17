@@ -131,7 +131,9 @@ public static class AutonomousRvrRallyPostStore
                 zones.Sort((a, b) => a.Zone.CompareTo(b.Zone));
                 for (int i = 1; i < zones.Count; i++)
                     if (zones[i].Zone == zones[i - 1].Zone) return false;
-                AddEntry(parsed, new Entry(
+                // Owner 2026-12-17: every row is kept here; LoadSaved applies the per-key limit key by key.
+                // AddEntry on this one flat list kept only three posts of the whole file (385 saved, 3 loaded).
+                parsed.Add(new Entry(
                     new Key(row.KeepId, (eRealm)row.Attacker, (eRealm)row.Defender, (eRealm)row.BotRealm, row.Slot, row.Orientation),
                     new Vector3((float)row.X, (float)row.Y, (float)row.Z), zones.ToArray()));
             }

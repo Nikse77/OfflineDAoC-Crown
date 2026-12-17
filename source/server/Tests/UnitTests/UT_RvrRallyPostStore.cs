@@ -32,6 +32,21 @@ public class UT_RvrRallyPostStore
     }
 
     [Test]
+    public void EveryPostOfTheFileIsReadBack()
+    {
+        // Owner 2026-12-17: 385 posts were saved and only 3 loaded; posts of different keys crossing the same zones all return.
+        var zones = new[] { new AutonomousRvrRallyPostStore.ZonePrint(1, "AAAA") };
+        var entries = new AutonomousRvrRallyPostStore.Entry[5];
+        for (int slot = 0; slot < entries.Length; slot++)
+            entries[slot] = new AutonomousRvrRallyPostStore.Entry(Key(50, slot, 17), new Vector3(slot, slot, slot), zones);
+        string text = AutonomousRvrRallyPostStore.Serialize("stamp", entries);
+        Assert.That(AutonomousRvrRallyPostStore.TryParse(text, "stamp", out List<AutonomousRvrRallyPostStore.Entry> read), Is.True);
+        Assert.That(read, Has.Count.EqualTo(entries.Length));
+        for (int slot = 0; slot < entries.Length; slot++)
+            Assert.That(read[slot].Key, Is.EqualTo(entries[slot].Key));
+    }
+
+    [Test]
     public void AFileForAnotherNavmeshAlgorithmOrVersionIsIgnored()
     {
         var entry = new AutonomousRvrRallyPostStore.Entry(Key(50, 3, 17), Vector3.One,
