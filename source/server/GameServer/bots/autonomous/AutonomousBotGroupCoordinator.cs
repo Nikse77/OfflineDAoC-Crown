@@ -539,14 +539,27 @@ public static partial class AutonomousBotGroupCoordinator
     /// shared so the first in-region member can reject a candidate before the rest of the party
     /// is tested.</summary>
     private static bool MemberCanReachFormationSlot(IPathfindingMgr nav, GameBot member, Region region, Zone zone,
-        Vector3 chosen, bool tight)
+        Vector3 chosen, bool tight, List<(ushort ZoneId, Vector3 Position)> proven)
     {
         Vector3 desired = DesiredFormationPoint(member, chosen, tight);
         if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, chosen, desired, out Vector3 slot))
             return false;
-        return member.CurrentRegion != region ||
-            AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, member.CurrentZone, zone,
-                new(member.X, member.Y, member.Z), slot);
+        if (member.CurrentRegion != region)
+            return true;
+        Zone memberZone = member.CurrentZone;
+        var position = new Vector3(member.X, member.Y, member.Z);
+        if (memberZone == null || memberZone == zone)
+            return AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, memberZone, zone, position, slot);
+        // Owner 2026-12-17: a member in another zone first tries to borrow the zone step a nearby party
+        // member already proved for this meetup (one local corridor instead of a 200-300 ms search).
+        // The slot itself is connected both ways to the meetup center by TryResolveFormationSlot.
+        if (AutonomousRendezvousNavigation.CanReachThroughProvenMember(memberZone.ID, position, proven,
+                target => AutonomousZoneItinerary.HasCompleteCorridor(nav, memberZone, position, target)))
+            return true;
+        if (!AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, memberZone, zone, position, slot))
+            return false;
+        proven?.Add((memberZone.ID, position));
+        return true;
     }
 
     private static bool TryChooseTownNear(GameBot leader, GameBot[] members, Region region, Vector3 camp,
@@ -570,13 +583,14 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-11-29: reject a town with one member already in the target region first.
             // A bad town used to cost the formation slot and corridor proof of every member.
             GameBot first = members.FirstOrDefault(member => member.CurrentRegion == region);
-            if (first != null && !MemberCanReachFormationSlot(nav, first, region, zone, chosen, tight))
+            var proven = new List<(ushort ZoneId, Vector3 Position)>();
+            if (first != null && !MemberCanReachFormationSlot(nav, first, region, zone, chosen, tight, proven))
                 continue;
             bool valid = true;
             foreach (GameBot member in members)
             {
                 if (member == first) continue;
-                if (!MemberCanReachFormationSlot(nav, member, region, zone, chosen, tight))
+                if (!MemberCanReachFormationSlot(nav, member, region, zone, chosen, tight, proven))
                 { valid = false; break; }
             }
             if (!valid) continue;
@@ -3546,7 +3560,8 @@ public static partial class AutonomousBotGroupCoordinator
             bool tight = zone?.IsDungeon == true;
             // Owner 2026-11-29: one in-region member first, then the rest only if the point passed.
             GameBot first = members.FirstOrDefault(member => member.CurrentRegion == targetRegion);
-            if (first != null && !MemberCanReachFormationSlot(nav, first, targetRegion, zone, chosen, tight))
+            var proven = new List<(ushort ZoneId, Vector3 Position)>();
+            if (first != null && !MemberCanReachFormationSlot(nav, first, targetRegion, zone, chosen, tight, proven))
                 return false;
             foreach (GameBot member in members)
             {
@@ -3554,7 +3569,7 @@ public static partial class AutonomousBotGroupCoordinator
                 // Cross-region members are validated by the authoritative
                 // zone-point graph while travelling. Members already in this
                 // region must prove a connected zone itinerary to their slot.
-                if (!MemberCanReachFormationSlot(nav, member, targetRegion, zone, chosen, tight))
+                if (!MemberCanReachFormationSlot(nav, member, targetRegion, zone, chosen, tight, proven))
                     return false;
             }
             return true;

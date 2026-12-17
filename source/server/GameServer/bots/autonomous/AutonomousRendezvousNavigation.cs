@@ -120,6 +120,31 @@ public static class AutonomousRendezvousNavigation
             memberPosition, slot, nav, out _);
     }
 
+    /// <summary>Owner 2026-12-17: how far a party member may stand from a party member that already
+    /// proved its zone step and still borrow that proof through a local corridor.</summary>
+    public const float ProvenMemberReach = 1000f;
+
+    /// <summary>
+    /// Owner 2026-12-17: a party choosing a meetup near a stable ran one zone-step search per member
+    /// (200-300 ms each, 1.1-1.85 s stalls): the members stood in different 512-unit cache cells.
+    /// A member in the same zone, within <see cref="ProvenMemberReach"/> of a member that already proved
+    /// its step toward this meetup, and with a complete local corridor to that member, can walk there and
+    /// follow the same proven step. When no such member exists the caller runs the normal search.
+    /// </summary>
+    public static bool CanReachThroughProvenMember(ushort memberZoneId, Vector3 memberPosition,
+        IReadOnlyList<(ushort ZoneId, Vector3 Position)> proven, Func<Vector3, bool> corridorTo)
+    {
+        if (proven == null || corridorTo == null) return false;
+        foreach ((ushort zoneId, Vector3 position) in proven)
+        {
+            if (zoneId != memberZoneId ||
+                Vector3.DistanceSquared(memberPosition, position) > ProvenMemberReach * ProvenMemberReach)
+                continue;
+            if (corridorTo(position)) return true;
+        }
+        return false;
+    }
+
     private static readonly Vector2[] ExitOffsets = [new(512, 0), new(0, 512), new(-512, 0), new(0, -512)];
 
     public static bool TryChoosePoint(IPathfindingMgr nav, Zone zone, Vector3 anchor, out Vector3 point)
