@@ -3738,7 +3738,9 @@ namespace DOL.AI.Brain
             // Owner 2026-11-25: a pet on a healer of the group is the one pet a member may take, and only to stun it (MeleePetToControl
             // returns it for a few seconds); every other pet is ignored in favour of any player or bot (rule 1).
             GameLiving meleePet = MeleePetToControl();
-            GameLiving picked = forcedTarget ?? protectionTarget ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateCompanionTarget();
+            // Owner 2026-12-17: an RvR tank with nobody to protect assists its group's attackers (BotBrain.RvrTankProtection).
+            GameLiving rvrAssist = forcedTarget == null && protectionTarget == null && UsesRvrTankRules ? FindRvrAssistTarget() : null;
+            GameLiving picked = forcedTarget ?? protectionTarget ?? rvrAssist ?? directAttacker ?? meleePet ?? activePetTarget ?? CalculateCompanionTarget();
             // The explicit order of a player is the only exception to the pet rule, so a forced target is never swapped; the pet being
             // stunned is kept even when a player is near, or the stun would never land.
             if (forcedTarget == null && picked != meleePet)
@@ -4628,6 +4630,9 @@ namespace DOL.AI.Brain
             Group protectGroup = Body?.Group;
             if (!IsTankClass || protectGroup == null)
                 return null;
+            // Owner 2026-12-17: in RvR the tank protects casters, healers and players only, melee threats first (BotBrain.RvrTankProtection).
+            if (UsesRvrTankRules)
+                return FindRvrProtectionTarget();
 
             // Owner 2026-11-23: the tank is not on its own protection list, and every
             // player outranks the other protected members. The monster hitting the tank
