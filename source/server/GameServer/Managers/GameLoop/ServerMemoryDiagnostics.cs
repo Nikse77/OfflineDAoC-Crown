@@ -160,6 +160,7 @@ namespace DOL.GS
                 FormattableString.Invariant($"allocMBperMin={allocMbPerMin:F0} gcs={gen0 - _lastGen0}/{gen1 - _lastGen1}/{gen2 - _lastGen2} {pauses} reasons=\"{reasons}\" ") +
                 FormattableString.Invariant($"pinned={info.PinnedObjectsCount} finalizable={info.FinalizationPendingCount} caches=\"{caches}\" ") +
                 $"roadSearches={AutonomousZoneRoads.TakeStats()} " +
+                $"spellObjects={{{SpellAllocationSampler.TakeReport()}}} " +
                 FormattableString.Invariant($"topAllocations=\"{top}\""));
             _lastGen0 = gen0; _lastGen1 = gen1; _lastGen2 = gen2;
             // Leak-hunting censuses (2026-10-15) only with runtime\server\memory-census.on present: test runs, never a release.

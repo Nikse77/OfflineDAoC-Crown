@@ -364,6 +364,7 @@ namespace DOL.GS
         public Spell(DbSpell dbspell, int requiredLevel, bool minotaur)
 			: base(dbspell.Name, dbspell.SpellID, OldClientSongIcons.For((ushort) dbspell.Icon, dbspell.Type, dbspell.SpellID), requiredLevel, dbspell.TooltipId)
 		{
+			SpellAllocationSampler.Note();
 			m_description = dbspell.Description;
 			m_target = Enum.Parse<eSpellTarget>(dbspell.Target, true);
             m_spelltype = Enum.Parse<eSpellType>(dbspell.Type, true);
@@ -419,6 +420,7 @@ namespace DOL.GS
 		public Spell(Spell spell, eSpellType spellType) :
 			base(spell.Name, spell.ID, spell.Icon, spell.Level, spell.InternalID)
 		{
+			SpellAllocationSampler.Note();
 			m_description = spell.Description;
 			m_target = spell.Target;
 			m_spelltype = spellType; // replace SpellType
@@ -469,11 +471,13 @@ namespace DOL.GS
 		/// <returns></returns>
 		public virtual Spell Copy()
 		{
+			SpellAllocationSampler.Note();
 			return (Spell)MemberwiseClone();
 		}
 
 		public override Skill Clone()
 		{
+			SpellAllocationSampler.Note();
 			return (Spell)MemberwiseClone();
 		}
 
