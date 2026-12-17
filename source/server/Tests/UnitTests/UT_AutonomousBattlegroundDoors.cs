@@ -20,7 +20,7 @@ public class UT_AutonomousBattlegroundDoors
         // Owner 2026-12-17: stormers of one realm on the same side of the walls share the door approach search.
         AutonomousBattlegroundDoors.ForgetDoorApproaches();
         var here = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1000, 2000, 0), true, false);
-        var sameCell = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1100, 2200, 50), true, false);
+        var sameCell = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(800, 1850, 50), true, false);
         var otherCell = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, false, new Vector3(1300, 2000, 0), true, false);
         var inside = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Albion, true, new Vector3(1000, 2000, 0), true, false);
         var otherRealm = AutonomousBattlegroundDoors.DoorApproachKey.For(1, eRealm.Midgard, false, new Vector3(1000, 2000, 0), true, false);
