@@ -485,19 +485,12 @@ public static partial class AutonomousBotGroupCoordinator
     /// Run 8: followers waited in place for the leader, then the assembled party travelled a median
     /// 102k units to its first camp, two thirds of them in another region.
     /// </summary>
-    public static bool PlanMeetupNearCamp(GameBot leader, SharedCamp camp) =>
-        PlanMeetupNearCamp(leader, camp, true, out _);
-
-    /// <summary>Owner 2026-12-17: the member proofs of one planning attempt share this many milliseconds of
-    /// zone-step search; a party of eight scattered bots took 3 s in one AI turn (and held <c>Sync</c>).</summary>
-    public const int MeetupPlanZoneStepMilliseconds = 100;
-
-    /// <param name="budgeted">False runs the whole search in one turn (the leader's last retry).</param>
-    /// <param name="deferred">True when the zone-step budget ran out before a town was proven or rejected:
-    /// nothing was changed and the leader retries soon with the same camp (the solved steps are cached).</param>
-    public static bool PlanMeetupNearCamp(GameBot leader, SharedCamp camp, bool budgeted, out bool deferred)
+    /// <remarks>Owner 2026-12-17: a 100 ms zone-step budget with 1 s retries was tried (0.3.16) and removed:
+    /// the members travel between retries and every town point is a random navmesh sample, so the cached
+    /// corridor answers never matched and the slices made no progress; after five slices the whole search
+    /// ran anyway. The distance check before the member proofs stayed.</remarks>
+    public static bool PlanMeetupNearCamp(GameBot leader, SharedCamp camp)
     {
-        deferred = false;
         if (leader?.Group == null) return false;
         lock (Sync)
         {
@@ -515,16 +508,7 @@ public static partial class AutonomousBotGroupCoordinator
             Vector3 point = default;
             string name = string.Empty;
             if (campRegion != null)
-            {
-                AutonomousZoneItinerary.ZoneStepBudget budget = budgeted
-                    ? new AutonomousZoneItinerary.ZoneStepBudget(MeetupPlanZoneStepMilliseconds) : null;
-                townFound = TryChooseTownNear(leader, members, campRegion, campPoint, current, budget, out point, out name);
-                if (!townFound && budget?.Deferred == true)
-                {
-                    deferred = true;
-                    return false;
-                }
-            }
+                townFound = TryChooseTownNear(leader, members, campRegion, campPoint, current, null, out point, out name);
             session.MeetupPlanned = true;
             session.PlannedCamp = camp;
             string where = session.RendezvousName;
@@ -591,9 +575,6 @@ public static partial class AutonomousBotGroupCoordinator
 
     /// <summary>Owner 2026-12-17: a town moves the meetup only when it is more than 5,000 units closer to the
     /// camp than the current one; checked before the member proofs, which used to run and then be discarded.</summary>
-    /// <summary>Owner 2026-12-17: budgeted meetup attempts until <paramref name="maximum"/> in a row were deferred.</summary>
-    public static bool MayBudgetMeetupPlan(int deferralsInARow, int maximum) => deferralsInARow < maximum;
-
     public static bool TownCanBeatCurrentMeetup(Vector3 town, Vector3 camp, float current) =>
         Vector3.Distance(town, camp) + 5_000 < current;
 
