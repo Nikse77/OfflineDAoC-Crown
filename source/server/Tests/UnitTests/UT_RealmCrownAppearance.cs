@@ -62,6 +62,18 @@ namespace DOL.UnitTests
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.ARMS, false), Is.EqualTo(4844));
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.HANDS, false), Is.EqualTo(4845));
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.FEET, false), Is.EqualTo(4846));
+
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.TORSO, false), Is.EqualTo(4934));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.LEGS, false), Is.EqualTo(4935));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.ARMS, false), Is.EqualTo(4936));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.HANDS, false), Is.EqualTo(4937));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.FEET, false), Is.EqualTo(4938));
+
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.TORSO, false), Is.EqualTo(4944));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.LEGS, false), Is.EqualTo(4945));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.ARMS, false), Is.EqualTo(4946));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.HANDS, false), Is.EqualTo(4947));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.FEET, false), Is.EqualTo(4948));
         }
 
         [Test]
@@ -76,14 +88,26 @@ namespace DOL.UnitTests
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.ARMS, true), Is.EqualTo(4849));
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.HANDS, true), Is.EqualTo(4850));
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.FEET, true), Is.EqualTo(4851));
+
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.TORSO, true), Is.EqualTo(4939));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.LEGS, true), Is.EqualTo(4940));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.ARMS, true), Is.EqualTo(4941));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.HANDS, true), Is.EqualTo(4942));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.FEET, true), Is.EqualTo(4943));
+
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.TORSO, true), Is.EqualTo(4949));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.LEGS, true), Is.EqualTo(4950));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.ARMS, true), Is.EqualTo(4951));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.HANDS, true), Is.EqualTo(4952));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.FEET, true), Is.EqualTo(4953));
         }
 
         [Test]
         public void HighKingInAnotherRealmLeavesTheGoldSet()
         {
             Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Albion, Slot.TORSO, false), Is.EqualTo(4842));
-            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.TORSO, false), Is.EqualTo(4842));
-            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.TORSO, false), Is.EqualTo(4842));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Midgard, Slot.TORSO, false), Is.EqualTo(4934));
+            Assert.That(RealmCrownAppearance.RoyalModel(eRealm.Hibernia, Slot.TORSO, false), Is.EqualTo(4944));
         }
 
         [Test]

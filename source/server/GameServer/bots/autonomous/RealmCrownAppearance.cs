@@ -12,6 +12,18 @@ namespace DOL.GS
         /// <summary>The body pieces are built on the Plate 1 mesh; the crown is a helmet and uses 0.</summary>
         public const byte PlateExtension = 1;
 
+        /// <summary>The torso model of the realm's royal armor: gold set for a King, silver set with a High King.
+        /// Legs, arms, hands and feet follow in that order. Owner 2026-12-17: Midgard and Hibernia use their own sets.</summary>
+        private static int RoyalTorso(eRealm realm, bool highKingPresent) => (realm, highKingPresent) switch
+        {
+            (eRealm.Midgard, false) => 4934,
+            (eRealm.Midgard, true) => 4939,
+            (eRealm.Hibernia, false) => 4944,
+            (eRealm.Hibernia, true) => 4949,
+            (_, false) => 4842,
+            _ => 4847,
+        };
+
         public static int RoyalModel(eRealm realm, int slot, bool highKingPresent)
         {
             if (!IsPlayerRealm(realm))
@@ -35,15 +47,16 @@ namespace DOL.GS
                 };
             }
 
-            return slot switch
+            int offset = slot switch
             {
-                Slot.TORSO => highKingPresent ? 4847 : 4842,
-                Slot.LEGS => highKingPresent ? 4848 : 4843,
-                Slot.ARMS => highKingPresent ? 4849 : 4844,
-                Slot.HANDS => highKingPresent ? 4850 : 4845,
-                Slot.FEET => highKingPresent ? 4851 : 4846,
-                _ => 0,
+                Slot.TORSO => 0,
+                Slot.LEGS => 1,
+                Slot.ARMS => 2,
+                Slot.HANDS => 3,
+                Slot.FEET => 4,
+                _ => -1,
             };
+            return offset < 0 ? 0 : RoyalTorso(realm, highKingPresent) + offset;
         }
 
         public static bool IsRoyalSlot(int slot) =>
