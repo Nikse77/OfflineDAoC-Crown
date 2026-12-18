@@ -119,7 +119,9 @@ disposizione uso quello", then "prima di tutto posizionale", then "un anytime", 
 all'aumento danno"): a combo follow-up or a reaction usable now (after a parry, block or evade, or the enemy's attack);
 else a positional style it is placed for; else an anytime style, combo openers included. Within the group the pick is
 random, each style as likely as its growth rate; one with no growth only when none has any, picked anew at every swing.
-A queued stealth opener, taunt or stun keeps its place, even over a combo (`BotMeleeStylePolicy.Select`). A bot
+A queued stealth opener, taunt or stun keeps its place, even over a combo (`BotMeleeStylePolicy.Select`). Shield styles
+serve only to stun (owner 2026-12-19): before any other pick, on a target that is not stunned, not mezzed and not stun
+immune, Slam when usable, else the usable shield style with the longest stun; never for damage. A bot
 that is not a tank uses no taunt style while it is in a group (owner 2026-12-19); alone it still may. In
 RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
 

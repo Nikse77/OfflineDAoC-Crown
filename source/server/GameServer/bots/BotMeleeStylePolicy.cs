@@ -56,7 +56,60 @@ namespace DOL.GS
             foreach (Style style in bot.Styles)
             {
                 if (!IsStunStyle(style) || !UsableFor(bot, style, lastAttack, target)) continue;
-                if (Better(style, best)) best = style;
+                if (BetterStun(style, best)) best = style;
+            }
+            return best;
+        }
+
+        /// <summary>The shield style Slam: the anytime shield stun (9 seconds), the first shield stun to use (owner 2026-12-19).</summary>
+        public const int SlamStyleId = 228;
+
+        /// <summary>A shield style (Shields line: every one of them carries a stun).</summary>
+        public static bool IsShieldStyle(Style style) => style?.WeaponTypeRequirement == (int)eObjectType.Shield;
+
+        /// <summary>The longest stun the style's procs apply, in milliseconds; 0 without one. Pure.</summary>
+        public static int StunMilliseconds(Style style) =>
+            style?.Procs.Where(proc => IsStunSpell(proc.Spell)).Select(proc => proc.Spell.Duration).DefaultIfEmpty(0).Max() ?? 0;
+
+        /// <summary>
+        /// Owner 2026-12-19: which stun style to use: Slam first, then the longest stun, then the ordinary rule (growth, level).
+        /// Pure.
+        /// </summary>
+        public static bool BetterStun(Style candidate, Style current)
+        {
+            if (current == null)
+                return true;
+            bool candidateSlam = candidate.ID == SlamStyleId, currentSlam = current.ID == SlamStyleId;
+            if (candidateSlam != currentSlam)
+                return candidateSlam;
+            int candidateStun = StunMilliseconds(candidate), currentStun = StunMilliseconds(current);
+            if (candidateStun != currentStun)
+                return candidateStun > currentStun;
+            return Better(candidate, current);
+        }
+
+        /// <summary>
+        /// Owner 2026-12-19: a target a shield stun is worth on: not stunned, not mezzed (the hit would break the group's mezz), no
+        /// stun immunity.
+        /// </summary>
+        public static bool Stunnable(GameLiving target) =>
+            target != null && !target.IsStunned && !target.IsMezzed && !StunImmune(target);
+
+        /// <summary>
+        /// Owner 2026-12-19 ("vanno usati gli stili scudo per applicare lo stun con priorità a slam"): the shield style to swing now
+        /// to stun the target, or null. Shield styles serve only to stun; Slam first, then the longest stun usable now.
+        /// </summary>
+        public static Style SelectShieldStun(GameBot bot, AttackData lastAttack, GameLiving target)
+        {
+            if (bot?.Styles == null || !Stunnable(target))
+                return null;
+            bool avoidsTaunt = AvoidsTauntStyles(bot);
+            Style best = null;
+            foreach (Style style in bot.Styles)
+            {
+                if (!IsShieldStyle(style) || !IsStunStyle(style) || avoidsTaunt && IsTauntStyle(bot, style) ||
+                    !UsableFor(bot, style, lastAttack, target)) continue;
+                if (BetterStun(style, best)) best = style;
             }
             return best;
         }
@@ -149,7 +202,7 @@ namespace DOL.GS
             Style anytime = null;
             foreach (Style style in bot.Styles)
             {
-                if (avoidsTaunt && IsTauntStyle(bot, style)) continue;
+                if (avoidsTaunt && IsTauntStyle(bot, style) || IsShieldStyle(style)) continue;
                 if (Usable(bot, style, lastAttack) && SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime))
                     anytime = style;
             }
@@ -201,7 +254,8 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-12-19: the style of the next swing. A combo follow-up or a reaction usable now comes first; then a positional
         /// style the bot is placed for; then an anytime style (combo openers included, so combos start). Within each group the
-        /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>), at every swing. Only a deliberate queued style keeps
+        /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>), at every swing. Before all of them, a shield stun
+        /// on a target it is worth on (<see cref="SelectShieldStun"/>); shield styles are never picked for damage. Only a deliberate queued style keeps
         /// its place, even over a combo: a stealth opener, a taunt, a stun (the melee pet control, the PvP stun); any other queued
         /// style is ignored.
         /// </summary>
@@ -227,7 +281,7 @@ namespace DOL.GS
             Style anytime = null;
             foreach (Style style in bot.Styles)
             {
-                if (avoidsTaunt && IsTauntStyle(bot, style)) continue;
+                if (avoidsTaunt && IsTauntStyle(bot, style) || IsShieldStyle(style)) continue;
                 if (!Usable(bot, style, lastAttack)) continue;
                 if (IsComboOrReaction(style)) combos.Add(style);
                 else if (IsPositional(style)) positionals.Add(style);
@@ -239,7 +293,8 @@ namespace DOL.GS
                 return queued;
             bot.styleComponent.NextCombatBackupStyle = anytime;
             Style opener = StealthOpenerNow(bot, bot.TargetObject as GameLiving, lastAttack);
-            return opener ?? PickWeighted(combos.Count > 0 ? combos : positionals.Count > 0 ? positionals : anytimes, roll);
+            return opener ?? SelectShieldStun(bot, lastAttack, bot.TargetObject as GameLiving) ??
+                PickWeighted(combos.Count > 0 ? combos : positionals.Count > 0 ? positionals : anytimes, roll);
         }
     }
 }

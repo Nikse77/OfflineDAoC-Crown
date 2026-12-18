@@ -392,6 +392,48 @@ namespace DOL.UnitTests
             });
         }
 
+        private static Style ShieldStun(int id, int seconds, int level, double growth = .7)
+        {
+            var style = new Style(new DbStyle { Name = "shield" + id, ID = id, SpecKeyName = "Shields", SpecLevelRequirement = level,
+                WeaponTypeRequirement = (int)eObjectType.Shield, GrowthRate = growth }, null);
+            style.Procs.Add(new StyleProcInfo(new Spell(new DbSpell { Name = "Stunned", SpellID = id, Type = eSpellType.StyleStun.ToString(),
+                Target = "ENEMY", Icon = 1, Duration = seconds }, 1), 0, 100));
+            return style;
+        }
+
+        [Test]
+        public void ShieldStylesStunSlamFirstThenTheLongestAndNeverForDamage()
+        {
+            var slam = ShieldStun(BotMeleeStylePolicy.SlamStyleId, 9, 42, growth: .759);
+            var brutalize = ShieldStun(229, 10, 50, growth: .85);
+            var numb = ShieldStun(221, 2, 3, growth: .047);
+            var bash = ShieldStun(226, 7, 29, growth: .85);
+            var target = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotMeleeStylePolicy.IsShieldStyle(slam), Is.True);
+                Assert.That(BotMeleeStylePolicy.IsShieldStyle(Style((int)eObjectType.Sword)), Is.False);
+                Assert.That(BotMeleeStylePolicy.StunMilliseconds(slam), Is.EqualTo(9000));
+                Assert.That(BotMeleeStylePolicy.StunMilliseconds(Style((int)eObjectType.Sword)), Is.Zero);
+                Assert.That(BotMeleeStylePolicy.BetterStun(slam, brutalize), Is.True, "Slam first, even over a longer stun");
+                Assert.That(BotMeleeStylePolicy.BetterStun(brutalize, slam), Is.False);
+                Assert.That(BotMeleeStylePolicy.BetterStun(bash, numb), Is.True, "without Slam: the longest stun");
+                Assert.That(BotMeleeStylePolicy.BetterStun(numb, bash), Is.False);
+                Assert.That(BotMeleeStylePolicy.Stunnable(target), Is.True);
+                target.IsMezzed = true;
+                Assert.That(BotMeleeStylePolicy.Stunnable(target), Is.False, "the hit would break the mezz");
+                target.IsMezzed = false;
+                target.IsStunned = true;
+                Assert.That(BotMeleeStylePolicy.Stunnable(target), Is.False, "already stunned");
+                Assert.That(BotMeleeStylePolicy.Stunnable(null), Is.False);
+            });
+            // A sword bot holds no shield: its shield styles are never picked, neither for damage nor to stun.
+            var bot = MeleeStyleBot();
+            var sword = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            bot.Styles = new List<Style> { slam, numb, sword };
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(sword));
+        }
+
         [Test]
         public void GroupedNonTankBotsSkipTauntStylesButTanksAndLoneBotsKeepThem()
         {
