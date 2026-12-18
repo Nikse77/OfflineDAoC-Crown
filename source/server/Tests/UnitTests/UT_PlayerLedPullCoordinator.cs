@@ -413,10 +413,10 @@ namespace DOL.UnitTests
         {
             var (player, tank, damage, healer, enemy) = Party();
             damage.TestClass = new ClassFriar();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
-            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy));
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
+            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy)); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.EqualTo(1));
             Assert.That(B(healer).Pulls, Is.Zero);
         }
@@ -456,13 +456,13 @@ namespace DOL.UnitTests
         {
             var (player, tank, damage, healer, enemy) = Party();
             PetBrain pet = AttachPet(player);
-            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("leads"));
+            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("leads")); RunPostedOrders();
             Assert.That(B(tank).Pulls, Is.EqualTo(1));
             Assert.That(B(damage).Pulls, Is.Zero);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
             Assert.That(pet.Attacks, Is.Zero);
-            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy));
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
+            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy)); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.EqualTo(1));
             Assert.That(B(healer).Pulls, Is.Zero);
             Assert.That(pet.Attacks, Is.EqualTo(1));
@@ -472,7 +472,7 @@ namespace DOL.UnitTests
         {
             var (player, tank, damage, healer, enemy) = Party();
             Remove(tank);
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.EqualTo(1));
             Assert.That(B(healer).Pulls, Is.Zero);
         }
@@ -482,16 +482,16 @@ namespace DOL.UnitTests
             Player player = Actor<Player>();
             Enemy enemy = Actor<Enemy>();
             PetBrain pet = AttachPet(player);
-            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Is.EqualTo("Pet pull ordered."));
+            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Is.EqualTo("Pet pull ordered.")); RunPostedOrders();
             Assert.That(pet.Attacks, Is.EqualTo(1));
         }
 
         [Test] public void HumanAttackOverridesTankWaitingWithoutSendingSupport()
         {
             var (player, _, damage, healer, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.LeaderEngaged(player, enemy);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.LeaderEngaged(player, enemy); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.EqualTo(1));
             Assert.That(B(healer).Pulls, Is.Zero);
         }
@@ -501,28 +501,28 @@ namespace DOL.UnitTests
             var (player, _, damage, _, enemy) = Party();
             Player other = Actor<Player>();
             Add(player.Group, other);
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.LeaderEngaged(other, enemy);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.LeaderEngaged(other, enemy); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
         }
 
         [Test] public void OutOfRangeSwingIsNotTankContact()
         {
             var (player, tank, damage, _, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             AttackData attack = Hit(tank, enemy);
             attack.AttackResult = eAttackResult.OutOfRange;
-            PlayerLedPullCoordinator.OnAttack(tank, attack);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            PlayerLedPullCoordinator.OnAttack(tank, attack); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
         }
 
         [Test] public void LostTankCancelsWithoutSendingDamageIn()
         {
             var (player, tank, damage, _, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             tank.Alive = false;
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
             Assert.That(B(tank).Cancellations, Is.EqualTo(1));
         }
@@ -530,14 +530,14 @@ namespace DOL.UnitTests
         [Test] public void ContactTimeoutCancelsOnceInsteadOfReleasingDamage()
         {
             var (player, tank, damage, _, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             object states = typeof(PlayerLedPullCoordinator).GetField("States", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             object[] args = { player.Group, null };
             Assert.That(states.GetType().GetMethod("TryGetValue").Invoke(states, args), Is.True);
             object order = args[1].GetType().GetField("Pending").GetValue(args[1]);
             order.GetType().GetField("Deadline").SetValue(order, -1L);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
             Assert.That(B(tank).Cancellations, Is.EqualTo(1));
         }
@@ -545,9 +545,9 @@ namespace DOL.UnitTests
         [Test] public void RemovedCompanionCannotReceiveDelayedContactOrder()
         {
             var (player, tank, damage, _, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             Remove(damage);
-            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy));
+            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy)); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
         }
 
@@ -555,9 +555,9 @@ namespace DOL.UnitTests
         {
             var (player, _, damage, _, enemy) = Party();
             PetBrain pet = AttachPet(damage);
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.OnAttack(pet.Body, Hit(pet.Body, enemy));
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.OnAttack(pet.Body, Hit(pet.Body, enemy)); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
         }
 
@@ -566,23 +566,23 @@ namespace DOL.UnitTests
             var (player, _, damage, _, enemy) = Party();
             PetBrain oldPet = AttachPet(player);
             AttachPet(player);
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.OnAttack(oldPet.Body, Hit(oldPet.Body, enemy));
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.OnAttack(oldPet.Body, Hit(oldPet.Body, enemy)); RunPostedOrders();
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
         }
 
         [Test] public void OldTankCannotReleaseANewGroupAfterLeaderLeaves()
         {
             var (player, tank, damage, _, enemy) = Party();
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             Remove(player);
             var nextGroup = new Group(player);
             Add(nextGroup, player);
             Bot nextDamage = MakeBot(new ClassWizard());
             Add(nextGroup, nextDamage);
             nextDamage.EnterPlayerLedGroup(player);
-            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy));
+            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy)); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
             Assert.That(B(nextDamage).Pulls, Is.Zero);
         }
@@ -591,7 +591,7 @@ namespace DOL.UnitTests
         {
             var (player, _, _, healer, enemy) = Party();
             int before = healer.Stops;
-            PlayerLedPullCoordinator.LeaderEngaged(player, enemy);
+            PlayerLedPullCoordinator.LeaderEngaged(player, enemy); RunPostedOrders();
             Assert.That(healer.Stops, Is.GreaterThan(before));
             Assert.That(B(healer).Pulls, Is.Zero);
         }
@@ -608,8 +608,8 @@ namespace DOL.UnitTests
         {
             var (player, tank, damage, _, enemy) = Party();
             damage.TestX = -1500; enemy.TestX = 1500;
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy));
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.OnAttack(tank, Hit(tank, enemy)); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.Zero);
         }
 
@@ -618,18 +618,18 @@ namespace DOL.UnitTests
             var (player, _, damage, _, enemy) = Party();
             PetBrain pet = AttachPet(damage);
             pet.OrderedAttackTarget = enemy;
-            PlayerLedPullCoordinator.Begin(player, enemy);
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
             Assert.That(pet.OrderedAttackTarget, Is.Null);
             Assert.That(pet.Stops, Is.GreaterThan(0));
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True);
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.True); RunPostedOrders();
         }
 
         [Test] public void HumanZombieAttackWakesAttackersAndNotSupport()
         {
             var (player, _, damage, healer, enemy) = Party();
             PetBrain pet = AttachPet(player);
-            PlayerLedPullCoordinator.Begin(player, enemy);
-            PlayerLedPullCoordinator.OnAttack(pet.Body, Hit(pet.Body, enemy));
+            PlayerLedPullCoordinator.Begin(player, enemy); RunPostedOrders();
+            PlayerLedPullCoordinator.OnAttack(pet.Body, Hit(pet.Body, enemy)); RunPostedOrders();
             Assert.That(B(damage).Pulls, Is.EqualTo(1));
             Assert.That(B(healer).Pulls, Is.Zero);
         }
@@ -689,12 +689,12 @@ namespace DOL.UnitTests
             }
             foreach (GameLiving member in Members(player.Group))
                 if (member is Bot bot) bot.BeginRecoveryRest();
-            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("PvP"));
+            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("PvP")); RunPostedOrders();
             foreach (GameLiving member in Members(player.Group))
                 if (member is Bot bot)
                 {
                     Assert.That(bot.IsTemporaryCompanionRestLocked, Is.False, bot.Name);
-                    Assert.That(PlayerLedPullCoordinator.IsWaiting(bot), Is.False);
+                    Assert.That(PlayerLedPullCoordinator.IsWaiting(bot), Is.False); RunPostedOrders();
                     if (bot != healer) Assert.That(B(bot).HasAggro, Is.True, bot.Name);
                 }
             Assert.That(B(healer).Pulls, Is.Zero, "Healers keep their support role.");
@@ -705,7 +705,7 @@ namespace DOL.UnitTests
         {
             var (player, _, damage, _, enemy) = PvpParty(false);
             GameLiving target = petTarget ? AttachPet(enemy).Body : enemy;
-            PlayerLedPullCoordinator.Begin(player, target);
+            PlayerLedPullCoordinator.Begin(player, target); RunPostedOrders();
             Assert.That(BotPvpCrowdControl.Protected(damage, target), Is.False);
             Assert.That(B(damage).HasAggro, Is.True);
         }
@@ -716,7 +716,7 @@ namespace DOL.UnitTests
             var pet = AttachPet(player);
             pet.OrderedAttackTarget = enemy;
             Assert.That(CompanionPvpEngagement.Focused(damage, enemy), Is.True);
-            CompanionPvpEngagement.Observe(damage);
+            CompanionPvpEngagement.Observe(damage); RunPostedOrders();
             Assert.That(B(damage).HasAggro, Is.True);
             Assert.That(player.IsAttacking, Is.False);
         }
@@ -726,7 +726,7 @@ namespace DOL.UnitTests
             var (player, _, damage, _, enemy) = PvpParty(false);
             player.Attacking = true;
             player.TargetObject = enemy;
-            CompanionPvpEngagement.Observe(damage);
+            CompanionPvpEngagement.Observe(damage); RunPostedOrders();
             Assert.That(B(damage).HasAggro, Is.True);
             Assert.That(CompanionPvpEngagement.Focused(damage, enemy), Is.True);
             Field(typeof(GameBot), damage, "<IsAutonomousWorldBot>k__BackingField", true);
@@ -766,12 +766,12 @@ namespace DOL.UnitTests
         {
             var (player, _, damage, _, enemy) = PvpParty(true);
             enemy.TestX = 1000;
-            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("Defensive mode"));
+            Assert.That(PlayerLedPullCoordinator.Begin(player, enemy), Does.Contain("Defensive mode")); RunPostedOrders();
             Assert.That(B(damage).HasAggro, Is.False);
-            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False);
+            Assert.That(PlayerLedPullCoordinator.IsWaiting(damage), Is.False); RunPostedOrders();
             enemy.TestX = 300;
             Assert.That(CompanionEngagementMode.NearbyPull(damage), Is.SameAs(enemy));
-            B(damage).AssistPlayerAttack(enemy);
+            B(damage).AssistPlayerAttack(enemy); RunPostedOrders();
             Assert.That(B(damage).HasAggro, Is.True);
         }
 
@@ -908,6 +908,22 @@ namespace DOL.UnitTests
             actor.effectListComponent = EffectListComponent.Create(actor);
             _actors.Add(actor);
             return actor;
+        }
+        /// <summary>
+        /// Owner 2026-12-18: an assist order given from outside a companion's own think turn is posted and run at the start of its
+        /// next turn (BotBrain.AssistOrders). In the game a player's command is read by ClientService.BeginTick, right before
+        /// NpcService in the same game-loop tick, so the companion runs it in that same tick; this plays those turns.
+        /// </summary>
+        private void RunPostedOrders()
+        {
+            MethodInfo runNow = typeof(BotBrain).GetMethod("AssistPlayerAttackNow", Hidden);
+            FieldInfo posted = typeof(BotBrain).GetField("_pendingAssistTarget", Hidden);
+            foreach (GameLiving actor in _actors.ToArray())
+                if (actor is GameBot { Brain: BotBrain brain } && posted.GetValue(brain) is GameLiving target)
+                {
+                    posted.SetValue(brain, null);
+                    runNow.Invoke(brain, new object[] { target });
+                }
         }
         private static Brain B(Bot bot) => (Brain)bot.Brain;
         private static List<GameLiving> Members(Group group) => (List<GameLiving>)typeof(Group).GetField("_groupMembers", Hidden).GetValue(group);
