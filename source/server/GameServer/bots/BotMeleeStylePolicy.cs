@@ -256,8 +256,8 @@ namespace DOL.GS
         /// style the bot is placed for; then an anytime style (combo openers included, so combos start). Within each group the
         /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>), at every swing. Before all of them, a shield stun
         /// on a target it is worth on (<see cref="SelectShieldStun"/>); shield styles are never picked for damage. Only a deliberate queued style keeps
-        /// its place, even over a combo: a stealth opener, a taunt, a stun (the melee pet control, the PvP stun); any other queued
-        /// style is ignored.
+        /// its place, even over a combo: a stealth opener, a taunt, a stun (the melee pet control, the PvP stun) on a target it
+        /// can still stun; a taunt or stun for one swing only. Any other queued style is ignored.
         /// </summary>
         public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued, double roll)
         {
@@ -288,9 +288,16 @@ namespace DOL.GS
                 else anytimes.Add(style);
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;
             }
-            if (preserveQueued && (IsTauntStyle(bot, queued) || IsStunStyle(queued)) && Usable(bot, queued, lastAttack) &&
-                !(avoidsTaunt && IsTauntStyle(bot, queued)))
-                return queued;
+            // Owner 2026-12-19: a queued taunt or stun is good for one swing (a bot's queue is not cleared after the swing, and a
+            // taunt kept there was swung for the rest of the fight); the brain queues it again while it is still needed. A
+            // queued stun is used only on a target it can still stun. Any other queued style (but a stealth opener) is dropped.
+            if (preserveQueued && queued != null && !IsStealthOpenerStyle(queued))
+            {
+                bot.styleComponent.NextCombatStyle = null;
+                if ((IsTauntStyle(bot, queued) || IsStunStyle(queued) && Stunnable(bot.TargetObject as GameLiving)) &&
+                    Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued)))
+                    return queued;
+            }
             bot.styleComponent.NextCombatBackupStyle = anytime;
             Style opener = StealthOpenerNow(bot, bot.TargetObject as GameLiving, lastAttack);
             return opener ?? SelectShieldStun(bot, lastAttack, bot.TargetObject as GameLiving) ??

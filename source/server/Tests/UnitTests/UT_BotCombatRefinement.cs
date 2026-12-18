@@ -386,9 +386,17 @@ namespace DOL.UnitTests
                 bot.styleComponent.NextCombatStyle = opener;
                 Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.Not.SameAs(opener),
                     "an ordinary queued style is not swung again: the swing picks anew");
+                Assert.That(bot.styleComponent.NextCombatStyle, Is.Null, "the ordinary queued style is dropped");
                 Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(followUp), "the combo follow-up");
                 bot.styleComponent.NextCombatStyle = stun;
                 Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(stun), "a queued stun beats the combo");
+                Assert.That(bot.styleComponent.NextCombatStyle, Is.Null, "a queued stun is good for one swing");
+                Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(followUp));
+                bot.styleComponent.NextCombatStyle = stun;
+                ((GameLiving)bot.TargetObject).IsStunned = true;
+                Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(followUp),
+                    "a queued stun is not used on a target already stunned");
+                Assert.That(bot.styleComponent.NextCombatStyle, Is.Null);
             });
         }
 
@@ -483,6 +491,8 @@ namespace DOL.UnitTests
             Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(taunt));
             bot.styleComponent.NextCombatStyle = taunt;
             Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.SameAs(taunt), "a queued taunt keeps its place");
+            Assert.That(bot.styleComponent.NextCombatStyle, Is.Null, "for one swing: the brain queues it again while needed");
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.SameAs(normal), "then the ordinary pick");
         }
 
         [Test]
