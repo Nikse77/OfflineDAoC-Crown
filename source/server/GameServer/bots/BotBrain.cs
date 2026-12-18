@@ -879,7 +879,8 @@ namespace DOL.AI.Brain
             return true;
         }
 
-        public void AssistPlayerAttack(GameLiving target)
+        /// <summary>The assist order itself, run on this brain's own think turn (see <see cref="AssistPlayerAttack"/>).</summary>
+        private void AssistPlayerAttackNow(GameLiving target)
         {
             CompanionEngagementMode.RememberPull(AssistedPlayer, target);
             if (!CompanionEngagementMode.Allows(Body, target)) return;
@@ -1480,7 +1481,8 @@ namespace DOL.AI.Brain
             FSM.SetCurrentState(eFSMStateType.IDLE);
         }
 
-        public override void Think()
+        /// <summary>One think turn of this brain; <see cref="Think"/> wraps it (BotBrain.AssistOrders.cs).</summary>
+        private void ThinkOwnTurn()
         {
             if (TryThinkDuel())
                 return;
