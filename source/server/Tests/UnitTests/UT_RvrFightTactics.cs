@@ -86,6 +86,16 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AHealerHealsBeforeOrDuringAnEscapeOnlyForAnEmergency()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.HealsDuringEscape(39), Is.True, "below 40%");
+                Assert.That(RvrFightTactics.HealsDuringEscape(40), Is.False, "40% and above: escape first");
+            });
+        }
+
+        [Test]
         public void TheThirdEscapeInTheWindowStartsAHold()
         {
             Assert.Multiple(() =>

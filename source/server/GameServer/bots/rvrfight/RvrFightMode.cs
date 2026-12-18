@@ -36,7 +36,12 @@ namespace DOL.GS
         public const long EscapeWindowMilliseconds = 20_000;
         /// <summary>...during which it fights back as before (instant spells, weapon) instead of escaping.</summary>
         public const long EscapeHoldMilliseconds = 15_000;
-        /// <summary>A bot's RVR_MELEE_ESCAPE line at most this often (one clock for escapes, one for holds).</summary>
+        /// <summary>
+        /// A healer heals before escaping, or stops its escape to heal, when the most hurt member of its group (itself included)
+        /// is below this: the emergency of the epic boss module's walk to its place (owner 2026-12-18).
+        /// </summary>
+        public const int EmergencyHealBelowPercent = 40;
+        /// <summary>A bot's RVR_MELEE_ESCAPE line at most this often (one clock each for escapes, holds and heals).</summary>
         public const long EscapeLogIntervalMilliseconds = 30_000;
 
         /// <summary>

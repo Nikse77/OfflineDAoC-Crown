@@ -13,7 +13,7 @@ namespace DOL.AI.Brain
     public partial class BotBrain
     {
         private long _nextRvrPeelLogTick, _nextRvrGuardLogTick, _nextRvrInterceptLogTick;
-        private long _nextRvrEscape, _rvrEscapeUntil, _rvrEscapeHoldUntil, _nextRvrEscapeLog, _nextRvrEscapeHoldLog;
+        private long _nextRvrEscape, _rvrEscapeUntil, _rvrEscapeHoldUntil, _nextRvrEscapeLog, _nextRvrEscapeHoldLog, _nextRvrEscapeHealLog;
         private readonly Queue<long> _rvrEscapes = new();
 
         /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>
@@ -30,11 +30,18 @@ namespace DOL.AI.Brain
             if (bot == null || !RvrFightMode.Applies(bot) || !RvrFightMode.KeepsDistance(bot))
                 return false;
             if (RvrEscaping)
+            {
+                // Owner 2026-12-18: a healer stops its escape to heal an emergency of its group (instant only while an enemy is on it).
+                TryRvrEmergencyHeal(RvrMeleeOnMe(), walking: true);
                 return true;
+            }
             long now = GameLoop.GameLoopTime;
             if (now < _nextRvrEscape || now < _rvrEscapeHoldUntil || Body.IsCasting || Body.IsMezzed || Body.IsStunned ||
                 Body.MaxSpeed <= 0 || RvrMeleeOnMe() is not GameLiving enemy)
                 return false;
+            // Owner 2026-12-18: an emergency of its group first; the escape waits for the next turn.
+            if (TryRvrEmergencyHeal(enemy, walking: false))
+                return true;
 
             while (_rvrEscapes.Count > 0 && now - _rvrEscapes.Peek() > RvrFightMode.EscapeWindowMilliseconds)
                 _rvrEscapes.Dequeue();
@@ -62,6 +69,29 @@ namespace DOL.AI.Brain
             _rvrEscapes.Enqueue(now);
             LogRvrEscape(tank != null ? "tank" : "away", ref _nextRvrEscapeLog, enemy, tank, spot);
             return true;
+        }
+
+        /// <summary>
+        /// A healer heals when the most hurt member of its group (itself included) is below
+        /// <see cref="RvrFightMode.EmergencyHealBelowPercent"/>: walking, it stops first (a step interrupts a cast); with an enemy on
+        /// it only an instant heal may go off, as when a healer is hit at its station. True when a heal went off.
+        /// </summary>
+        private bool TryRvrEmergencyHeal(GameLiving enemy, bool walking)
+        {
+            if (!IsHealer || !RvrFightTactics.HealsDuringEscape(LowestGroupHealthPercent()))
+                return false;
+            if (walking)
+            {
+                _rvrEscapeUntil = 0;
+                Body.StopMoving();
+            }
+            bool healed;
+            _healsInstantOnly = enemy != null;
+            try { healed = CheckHeals(); }
+            finally { _healsInstantOnly = false; }
+            if (healed)
+                LogRvrEscape("heal", ref _nextRvrEscapeHealLog, enemy, null, new System.Numerics.Vector3(Body.X, Body.Y, Body.Z));
+            return healed;
         }
 
         /// <summary>The nearest enemy that targets this bot and is on it in melee (players, bots, monsters; not pets, not mezzed or stunned).</summary>

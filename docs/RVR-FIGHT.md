@@ -58,6 +58,10 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
   - At most one escape every 4 seconds, each walked for at most 3 seconds. The RvR controller does not stop that walk.
   - After 3 escapes within 20 seconds with an enemy still on it, the bot stops escaping. For 15 seconds it fights back
     as before (instant spells, weapon).
+- **Healers first heal an emergency** (owner 2026-12-18):
+  - When the most hurt member of its group (itself included) is below 40%, a healer tries to heal before escaping.
+    With an enemy on it, only an instant heal may go off. If a heal goes off, the escape waits for the next turn.
+  - During an escape walk, the same emergency makes it stop and heal.
 
 ## 4. Log markers
 
@@ -70,6 +74,7 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
 | `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`) |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
+| `RVR_MELEE_ESCAPE action=heal` | a healer healed an emergency of its group (below 40%) before or during an escape |
 
 Each tank action is logged at most once every 10 seconds per tank, with its own clock. `RVR_MELEE_ESCAPE` is logged at most
-once every 30 seconds per bot, with one clock for escapes and one for holds.
+once every 30 seconds per bot, with one clock each for escapes, holds and heals.

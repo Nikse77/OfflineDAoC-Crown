@@ -15,7 +15,9 @@ namespace DOL.GS
     /// <item>A caster or healer an enemy is on in melee escapes (owner 2026-12-18): behind the nearest tank of its group, on the
     /// side away from the enemy, so the tank meets it; with no tank near, a step straight away from the enemy. At most one escape
     /// every <see cref="RvrFightMode.EscapeIntervalMilliseconds"/>; after <see cref="RvrFightMode.EscapesBeforeHold"/> escapes in
-    /// <see cref="RvrFightMode.EscapeWindowMilliseconds"/> it fights back as before for <see cref="RvrFightMode.EscapeHoldMilliseconds"/>.</item>
+    /// <see cref="RvrFightMode.EscapeWindowMilliseconds"/> it fights back as before for <see cref="RvrFightMode.EscapeHoldMilliseconds"/>.
+    /// A healer with a member of its group below <see cref="RvrFightMode.EmergencyHealBelowPercent"/> heals first (an instant heal
+    /// while an enemy is on it), and stops an escape walk to heal.</item>
     /// </list>
     /// </summary>
     public static class RvrFightTactics
@@ -59,6 +61,10 @@ namespace DOL.GS
         /// <summary>An enemy targeting a caster or healer is on it: within its melee reach plus <see cref="RvrFightMode.EscapeContactMargin"/>. Pure.</summary>
         public static bool IsMeleeContact(float enemyToBot, int enemyMeleeReach) =>
             enemyToBot <= enemyMeleeReach + RvrFightMode.EscapeContactMargin;
+
+        /// <summary>Whether a healer heals before or during an escape: the most hurt member of its group is in an emergency. Pure.</summary>
+        public static bool HealsDuringEscape(int lowestGroupHealthPercent) =>
+            lowestGroupHealthPercent < RvrFightMode.EmergencyHealBelowPercent;
 
         /// <summary>Whether the escapes so far in the window start a hold (the bot fights back instead). Pure.</summary>
         public static bool StartsEscapeHold(int escapesInWindow) => escapesInWindow >= RvrFightMode.EscapesBeforeHold;
