@@ -2038,7 +2038,8 @@ namespace DOL.GS
 
         #region IGamePlayer — Sprint
 
-        public bool IsSprinting => effectListComponent.ContainsEffectForEffectType(eEffect.Sprint);
+        // Null-safe: MaxSpeedCalculator reads it for every gamebot (owner 2026-12-18), components included or not.
+        public bool IsSprinting => effectListComponent?.ContainsEffectForEffectType(eEffect.Sprint) == true;
 
         public virtual bool Sprint(bool state)
         {
@@ -2074,8 +2075,14 @@ namespace DOL.GS
         /// </summary>
         protected override int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
         {
-            if (!IsSprinting || !IsMoving)
+            if (!IsSprinting)
                 return base.EnduranceRegenerationTimerCallback(selfRegenerationTimer);
+            if (!IsMoving)
+            {
+                // At full endurance the base stops the timer; a sprinting bot keeps it running to pay when it moves again.
+                int next = base.EnduranceRegenerationTimerCallback(selfRegenerationTimer);
+                return next > 0 ? next : GetEnduranceRegenerationInterval();
+            }
 
             int regen = GetModified(eProperty.EnduranceRegenerationAmount) - SprintEnduranceCostPerTick;
             if (regen != 0)

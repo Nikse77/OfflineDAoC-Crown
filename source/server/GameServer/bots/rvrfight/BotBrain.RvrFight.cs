@@ -117,6 +117,8 @@ namespace DOL.AI.Brain
             // A step to the near side on the way to the back is followed at once by the step to the back.
             _nextRvrFlank = offset == 2048 || !bot.CanUseBackStyles ? now + RvrFightMode.FlankIntervalMilliseconds : now;
             _rvrFlankUntil = now + RvrFightMode.FlankWalkMilliseconds;
+            // The melee follow of the attack would steer the bot straight back to the target's front at its next follow tick.
+            Body.StopFollowing();
             bot.WalkTo(spot, bot.MaxSpeed);
             if (now >= _nextRvrFlankLog && log.IsInfoEnabled)
             {

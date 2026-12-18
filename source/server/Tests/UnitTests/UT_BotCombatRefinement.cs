@@ -311,11 +311,12 @@ namespace DOL.UnitTests
             var stealth = new Style(new DbStyle { Name = "stealth", ID = 92, SpecKeyName = Specs.Sword,
                 SpecLevelRequirement = 5, WeaponTypeRequirement = (int)eObjectType.Sword,
                 StealthRequirement = true, GrowthRate = 8 }, null);
-            bot.Styles = new List<Style> { positional, tooHigh, wrongWeapon, stealth, anytime };
-
-            // Owner 2026-12-18: a positional style is eligible, but the bot does not stand behind this enemy (CanUseStyle).
+            // Owner 2026-12-18: a positional style is eligible; whether the bot stands behind, beside or in front of its target is
+            // the native angle check of StyleProcessor.CanUseStyle, which needs a placed bot (this one has no position), so the
+            // positional style is not offered to Select here.
             Assert.That(BotMeleeStylePolicy.IsEligible(positional), Is.True, "positional styles are eligible");
             Assert.That(BotMeleeStylePolicy.IsEligible(stealth), Is.False, "stealth styles stay with the stealth openers");
+            bot.Styles = new List<Style> { tooHigh, wrongWeapon, stealth, anytime };
             Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(anytime));
             Assert.That(bot.styleComponent.NextCombatBackupStyle, Is.SameAs(anytime));
         }

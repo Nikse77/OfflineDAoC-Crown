@@ -3759,8 +3759,10 @@ namespace DOL.AI.Brain
             if (forcedTarget == null && picked != meleePet)
                 picked = PreferPlayerOverPet(picked);
             // Owner 2026-12-18 ("non abbandonare un bersaglio che sta per morire"): a dying enemy is finished first, over the
-            // assist, the kill order and a new attacker; a player's order, group protection and the pet on a healer still win.
+            // assist, the kill order and a new attacker; a player's order (forced assist, or the pull, /engage or assist order a
+            // companion is carrying out: ActiveOrderedPullTarget), group protection and the pet on a healer still win.
             if (forcedTarget == null && protectionTarget == null && (meleePet == null || picked != meleePet) &&
+                (ActiveOrderedPullTarget is not { } ordered || picked != ordered) &&
                 KeepDyingTarget(previousAttackTarget, picked) is { } dying)
                 picked = dying;
             Body.TargetObject = HoldTargetBriefly(previousAttackTarget, picked,
