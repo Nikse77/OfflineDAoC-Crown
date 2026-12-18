@@ -313,6 +313,9 @@ namespace DOL.UnitTests
                 StealthRequirement = true, GrowthRate = 8 }, null);
             bot.Styles = new List<Style> { positional, tooHigh, wrongWeapon, stealth, anytime };
 
+            // Owner 2026-12-18: a positional style is eligible, but the bot does not stand behind this enemy (CanUseStyle).
+            Assert.That(BotMeleeStylePolicy.IsEligible(positional), Is.True, "positional styles are eligible");
+            Assert.That(BotMeleeStylePolicy.IsEligible(stealth), Is.False, "stealth styles stay with the stealth openers");
             Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(anytime));
             Assert.That(bot.styleComponent.NextCombatBackupStyle, Is.SameAs(anytime));
         }

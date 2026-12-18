@@ -7,8 +7,12 @@ namespace DOL.GS
     /// <summary>Shared companion/world-bot selection; native openings and costs remain authoritative.</summary>
     public static class BotMeleeStylePolicy
     {
-        public static bool IsEligible(Style style) => style != null &&
-            style.OpeningRequirementType != Style.eOpening.Positional && !style.StealthRequirement;
+        /// <summary>
+        /// A style the normal selector may pick. Owner 2026-12-18 ("stili posizionali"): positional styles (back, side,
+        /// front) are eligible too; StyleProcessor.CanUseStyle still checks the bot's real angle to the target at the
+        /// swing, so a bot uses one only when it actually stands there. Stealth styles stay with BotStealthOpeners.
+        /// </summary>
+        public static bool IsEligible(Style style) => style != null && !style.StealthRequirement;
 
         public static bool Better(Style candidate, Style current) => current == null ||
             candidate.GrowthRate > current.GrowthRate ||
@@ -38,8 +42,9 @@ namespace DOL.GS
             target?.effectListComponent?.ContainsEffectForEffectType(eEffect.NPCStunImmunity) == true;
 
         /// <summary>
-        /// The best stun style this bot can use now on this target, or null. Positional and stealth openings are left to the normal
-        /// selector; a target already stunned or under stun immunity is not worth another hit.
+        /// The best stun style this bot can use now on this target, or null. A positional stun counts only where the bot stands
+        /// (CanUseStyle); stealth openings are left to BotStealthOpeners; a target already stunned or under stun immunity is not
+        /// worth another hit.
         /// </summary>
         public static Style SelectStun(GameBot bot, AttackData lastAttack, GameLiving target)
         {
