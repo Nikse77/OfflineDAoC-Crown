@@ -147,7 +147,7 @@ namespace DOL.AI.Brain
 
         /// <summary>
         /// The aggro turn of a caster or healer in RvR (asked right after the boss fight module): an enemy on it in melee makes it
-        /// escape beside the nearest tank of its group, or step away with none near. True when the turn is used; false leaves it
+        /// step away, in a random direction within 90 degrees of straight away from the enemy. True when the turn is used; false leaves it
         /// to the ordinary rules (and to them during a hold, after too many escapes).
         /// </summary>
         private bool TryRvrFightTurn()
@@ -175,26 +175,18 @@ namespace DOL.AI.Brain
             {
                 _rvrEscapes.Clear();
                 _rvrEscapeHoldUntil = now + RvrFightMode.EscapeHoldMilliseconds;
-                LogRvrEscape("hold", ref _nextRvrEscapeHoldLog, enemy, null, Vector3.Zero);
+                LogRvrEscape("hold", ref _nextRvrEscapeHoldLog, enemy, Vector3.Zero);
                 return false;
             }
 
-            GameLiving tank = NearestRvrTank();
             Vector2 me = new(Body.X, Body.Y), foe = new(enemy.X, enemy.Y);
-            Vector2 straight = tank != null
-                ? RvrFightTactics.BehindTankPoint(new(tank.X, tank.Y), foe)
-                : RvrFightTactics.AwayPoint(me, foe);
-            // Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random;
-            // to a tank it goes to the tank's side, on the bot's own side of the enemy-tank line, out of the tank's melee
-            // ("fuga laterale (90 gradi rispetto al tank)"). A random spot with no navmesh floor near it falls back to the
-            // straight spot.
-            double turn = tank != null
-                ? RvrFightTactics.TankSideTurn(RvrFightTactics.TankSide(new(tank.X, tank.Y), foe, me), Util.RandomDouble())
-                : RvrFightTactics.EscapeTurn(Util.RandomDouble(), RvrFightMode.EscapeAwayMaxTurnDegrees);
-            float distance = tank != null
-                ? RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.TankSideMinDistance, RvrFightMode.TankSideMaxDistance)
-                : RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.EscapeAwayMinDistance, RvrFightMode.EscapeAwayMaxDistance);
-            Vector2 turned = RvrFightTactics.TurnedAwayPoint(tank != null ? new(tank.X, tank.Y) : me, foe, turn, distance);
+            Vector2 straight = RvrFightTactics.AwayPoint(me, foe);
+            // Owner 2026-12-18 ("eliminiamo la fuga verso il tank, lasciamo solo la fuga normale ma in una direzione casuale nei
+            // 180 gradi opposti a da dove arriva l'attaccante"): each escape turns at random within 90 degrees of straight away
+            // and stretches at random; a random spot with no navmesh floor near it falls back to the straight spot.
+            double turn = RvrFightTactics.EscapeTurn(Util.RandomDouble(), RvrFightMode.EscapeAwayMaxTurnDegrees);
+            float distance = RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.EscapeAwayMinDistance, RvrFightMode.EscapeAwayMaxDistance);
+            Vector2 turned = RvrFightTactics.TurnedAwayPoint(me, foe, turn, distance);
             Vector3 spot = OnTheFloor(new Vector3(turned.X, turned.Y, Body.Z));
             if (Vector2.Distance(new(spot.X, spot.Y), turned) > RvrFightMode.EscapeFloorTolerance)
             {
@@ -212,7 +204,7 @@ namespace DOL.AI.Brain
             _nextRvrEscape = now + RvrFightMode.EscapeIntervalMilliseconds;
             _rvrEscapeUntil = now + RvrFightMode.EscapeWalkMilliseconds;
             _rvrEscapes.Enqueue(now);
-            LogRvrEscape(tank != null ? "tank" : "away", ref _nextRvrEscapeLog, enemy, tank, spot, (int)Math.Round(turn), _rvrEscapeSprint);
+            LogRvrEscape("away", ref _nextRvrEscapeLog, enemy, spot, (int)Math.Round(turn), _rvrEscapeSprint);
             return true;
         }
 
@@ -235,7 +227,7 @@ namespace DOL.AI.Brain
             try { healed = CheckHeals(); }
             finally { _healsInstantOnly = false; }
             if (healed)
-                LogRvrEscape("heal", ref _nextRvrEscapeHealLog, enemy, null, new System.Numerics.Vector3(Body.X, Body.Y, Body.Z));
+                LogRvrEscape("heal", ref _nextRvrEscapeHealLog, enemy, new System.Numerics.Vector3(Body.X, Body.Y, Body.Z));
             return healed;
         }
 
@@ -300,14 +292,6 @@ namespace DOL.AI.Brain
             return started;
         }
 
-        /// <summary>The nearest living tank of this bot's group within <see cref="RvrFightMode.EscapeTankReach"/>.</summary>
-        private GameLiving NearestRvrTank() =>
-            Body.Group?.GetMembersInTheGroup()
-                .Where(member => member != Body && member?.IsAlive == true && member.CurrentRegionID == Body.CurrentRegionID &&
-                                 IsTankPatient(member) && Body.IsWithinRadius(member, RvrFightMode.EscapeTankReach))
-                .OrderBy(member => Body.GetDistanceTo(member))
-                .FirstOrDefault();
-
         /// <summary>Owner 2026-12-18: the escape's sprint ends with the escape (walked, stopped for a heal, or cut short).</summary>
         private void EndRvrEscapeSprint()
         {
@@ -317,7 +301,7 @@ namespace DOL.AI.Brain
             BotBody?.Sprint(false);
         }
 
-        private void LogRvrEscape(string action, ref long nextTick, GameLiving enemy, GameLiving tank, Vector3 spot,
+        private void LogRvrEscape(string action, ref long nextTick, GameLiving enemy, Vector3 spot,
             int turn = 0, bool sprint = false)
         {
             long now = GameLoop.GameLoopTime;
@@ -325,7 +309,7 @@ namespace DOL.AI.Brain
                 return;
             nextTick = now + RvrFightMode.EscapeLogIntervalMilliseconds;
             log.Info($"RVR_MELEE_ESCAPE bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" action={action} " +
-                     $"enemy=\"{enemy?.Name}\" enemyDistance={(enemy != null ? Body.GetDistanceTo(enemy) : -1)} tank=\"{tank?.Name}\" " +
+                     $"enemy=\"{enemy?.Name}\" enemyDistance={(enemy != null ? Body.GetDistanceTo(enemy) : -1)} " +
                      $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} turn={turn} sprint={sprint} region={Body.CurrentRegionID}");
         }
 

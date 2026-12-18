@@ -145,14 +145,11 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void TheEscapeGoesBehindTheTankAwayFromTheEnemy()
+        public void TheEscapeGoesStraightAwayFromTheEnemy()
         {
-            Vector2 behind = RvrFightTactics.BehindTankPoint(new Vector2(1000, 1000), new Vector2(1000, 700));
             Vector2 away = RvrFightTactics.AwayPoint(new Vector2(0, 0), new Vector2(-100, 0));
             Assert.Multiple(() =>
             {
-                Assert.That(behind.X, Is.EqualTo(1000).Within(0.01), "on the line from the enemy through the tank");
-                Assert.That(behind.Y, Is.EqualTo(1000 + RvrFightMode.BehindTankDistance).Within(0.01), "150 beyond the tank");
                 Assert.That(away.X, Is.EqualTo(RvrFightMode.EscapeAwayDistance).Within(0.01), "500 straight away from the enemy");
                 Assert.That(away.Y, Is.EqualTo(0).Within(0.01));
                 Assert.That(RvrFightTactics.AwayPoint(new Vector2(5, 5), new Vector2(5, 5)).X, Is.EqualTo(5 + RvrFightMode.EscapeAwayDistance).Within(0.01),
@@ -180,27 +177,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void AnEscapeToATankGoesToTheTanksSideOnTheBotsSide()
+        public void TheEscapeNeverGoesTowardsTheAttacker()
         {
-            // The enemy comes from the south towards the tank; one caster stands west of that line, one east.
-            Vector2 tank = new(1000, 1000), enemy = new(1000, 700), west = new(900, 800), east = new(1100, 800);
+            // The attacker comes from the west: every escape spot lies in the eastern half, within 90 degrees of straight away.
+            Vector2 bot = new(0, 0), enemy = new(-100, 0);
             Assert.Multiple(() =>
             {
-                foreach (Vector2 bot in new[] { west, east })
-                foreach (double roll in new[] { 0d, 0.25, 0.5, 0.75, 1d })
+                foreach (double roll in new[] { 0d, 0.1, 0.25, 0.5, 0.75, 0.9, 1d })
                 {
-                    int side = RvrFightTactics.TankSide(tank, enemy, bot);
-                    float distance = RvrFightTactics.EscapeDistance(roll, RvrFightMode.TankSideMinDistance, RvrFightMode.TankSideMaxDistance);
-                    Vector2 spot = RvrFightTactics.TurnedAwayPoint(tank, enemy, RvrFightTactics.TankSideTurn(side, roll), distance);
-                    Vector2 line = Vector2.Normalize(tank - enemy), toSpot = Vector2.Normalize(spot - tank);
-                    double angle = System.Math.Acos(System.Math.Clamp(Vector2.Dot(line, toSpot), -1f, 1f)) * 180 / System.Math.PI;
-                    Assert.That(angle, Is.InRange(70 - 0.01, 110 + 0.01), $"bot {bot}, roll {roll}: beside the tank");
-                    Assert.That(Vector2.Distance(spot, tank), Is.InRange(RvrFightMode.TankSideMinDistance - 0.01, RvrFightMode.TankSideMaxDistance + 0.01),
-                        "out of the tank's melee, still near it");
-                    Assert.That(System.Math.Sign(spot.X - tank.X), Is.EqualTo(System.Math.Sign(bot.X - tank.X)),
-                        $"bot {bot}: on its own side, without crossing the melee");
+                    double turn = RvrFightTactics.EscapeTurn(roll, RvrFightMode.EscapeAwayMaxTurnDegrees);
+                    Vector2 spot = RvrFightTactics.TurnedAwayPoint(bot, enemy, turn, RvrFightMode.EscapeAwayMaxDistance);
+                    Assert.That(System.Math.Abs(turn), Is.LessThanOrEqualTo(90 + 1e-9), $"roll {roll}: within 90 degrees");
+                    Assert.That(spot.X, Is.GreaterThanOrEqualTo(-0.01), $"roll {roll}: never towards the attacker");
+                    Assert.That(Vector2.Distance(spot, enemy), Is.GreaterThanOrEqualTo(Vector2.Distance(bot, enemy) - 0.01),
+                        $"roll {roll}: never closer to the attacker");
                 }
-                Assert.That(RvrFightTactics.TankSide(tank, enemy, new Vector2(1000, 800)), Is.EqualTo(1), "on the line: a fixed side");
             });
         }
 

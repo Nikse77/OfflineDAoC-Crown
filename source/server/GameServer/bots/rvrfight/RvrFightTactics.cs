@@ -13,8 +13,8 @@ namespace DOL.GS
     /// <item>With nobody to protect it assists: the enemy most of its group's attackers are on, an enemy player or bot first; a
     /// door, keep guard or monster only when no enemy player or bot is near the tank (owner: "se non ci sono nemici va bene che
     /// picchi le porte").</item>
-    /// <item>A caster or healer an enemy is on in melee escapes (owner 2026-12-18): beside the nearest tank of its group, out of
-    /// the tank's melee, so a chaser passes by the tank; with no tank near, a step straight away from the enemy. At most one escape
+    /// <item>A caster or healer an enemy is on in melee escapes (owner 2026-12-18): a step away from the enemy, in a random
+    /// direction within 90 degrees of straight away. At most one escape
     /// every <see cref="RvrFightMode.EscapeIntervalMilliseconds"/>; after <see cref="RvrFightMode.EscapesBeforeHold"/> escapes in
     /// <see cref="RvrFightMode.EscapeWindowMilliseconds"/> it fights back as before for <see cref="RvrFightMode.EscapeHoldMilliseconds"/>.
     /// A healer with a member of its group below <see cref="RvrFightMode.EmergencyHealBelowPercent"/> heals first (an instant heal
@@ -88,37 +88,15 @@ namespace DOL.GS
         /// <summary>Whether the escapes so far in the window start a hold (the bot fights back instead). Pure.</summary>
         public static bool StartsEscapeHold(int escapesInWindow) => escapesInWindow >= RvrFightMode.EscapesBeforeHold;
 
-        /// <summary>The spot <see cref="RvrFightMode.BehindTankDistance"/> behind the tank, on the line from the enemy through the tank. Pure.</summary>
-        public static Vector2 BehindTankPoint(Vector2 tank, Vector2 enemy) =>
-            tank + Away(tank, enemy) * RvrFightMode.BehindTankDistance;
-
         /// <summary>The spot <see cref="RvrFightMode.EscapeAwayDistance"/> from the bot, straight away from the enemy. Pure.</summary>
         public static Vector2 AwayPoint(Vector2 bot, Vector2 enemy) =>
             bot + Away(bot, enemy) * RvrFightMode.EscapeAwayDistance;
 
         /// <summary>
-        /// Owner 2026-12-18: the spot <paramref name="distance"/> from <paramref name="from"/> (the bot, or the tank it hides
-        /// behind), away from the enemy and turned by <paramref name="turnDegrees"/>. Pure.
+        /// Owner 2026-12-18: the spot <paramref name="distance"/> from <paramref name="from"/>, away from the enemy and turned by <paramref name="turnDegrees"/>. Pure.
         /// </summary>
         public static Vector2 TurnedAwayPoint(Vector2 from, Vector2 enemy, double turnDegrees, float distance) =>
             from + Rotate(Away(from, enemy), turnDegrees) * distance;
-
-        /// <summary>
-        /// Owner 2026-12-18: the side of the line from the enemy through the tank the bot stands on: +1 left (counter-clockwise),
-        /// -1 right; +1 on the line. Pure.
-        /// </summary>
-        public static int TankSide(Vector2 tank, Vector2 enemy, Vector2 bot)
-        {
-            Vector2 line = tank - enemy, toBot = bot - enemy;
-            return line.X * toBot.Y - line.Y * toBot.X < 0 ? -1 : 1;
-        }
-
-        /// <summary>
-        /// Owner 2026-12-18: the turn of an escape to a tank, from the line from the enemy through the tank: 90 degrees to
-        /// <paramref name="side"/>, give or take <see cref="RvrFightMode.TankSideMaxWobbleDegrees"/> from the roll. Pure.
-        /// </summary>
-        public static double TankSideTurn(int side, double roll) =>
-            (side < 0 ? -1 : 1) * (RvrFightMode.TankSideTurnDegrees + EscapeTurn(roll, RvrFightMode.TankSideMaxWobbleDegrees));
 
         /// <summary>A random turn from a roll in [0, 1): between -<paramref name="maxTurnDegrees"/> and +<paramref name="maxTurnDegrees"/>. Pure.</summary>
         public static double EscapeTurn(double roll, double maxTurnDegrees) =>
