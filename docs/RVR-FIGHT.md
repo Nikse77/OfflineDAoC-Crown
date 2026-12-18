@@ -61,7 +61,14 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
   - Behind the nearest living tank of its group within 1,500 units: 150 units beyond the tank, on the line from the
     enemy through the tank, so the chaser meets the tank.
   - With no tank near: 500 units straight away from the enemy.
+  - Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random. Behind a
+    tank it turns up to 45 degrees around the tank at 150 to 250 units, so the tank stays between the bot and the enemy;
+    with no tank near it turns up to 60 degrees either side of straight away, at 400 to 600 units. A random spot with no
+    navmesh floor within 150 units falls back to the straight spot.
   - The spot is put on the navmesh floor, as for the boss step back.
+  - Owner 2026-12-18 ("uso di sprint nelle fughe"): the bot sprints when it has more than 20% endurance, and stops
+    sprinting when the escape ends. A sprinting bot runs 30% faster and pays 5 endurance per tick while it moves, like a
+    player without Long Wind.
 - **Limits:**
   - At most one escape every 4 seconds, each walked for at most 3 seconds. The RvR controller does not stop that walk.
   - After 3 escapes within 20 seconds with an enemy still on it, the bot stops escaping. For 15 seconds it fights back
@@ -92,7 +99,7 @@ Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdContr
 | `RVR_TANK_PROTECT action=guard` | a tank put Guard on a protected member hit in melee |
 | `RVR_TANK_PROTECT action=intercept` | a tank intercepted for a protected member below 50% |
 
-| `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`) |
+| `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`, random `turn` in degrees, `sprint`) |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |

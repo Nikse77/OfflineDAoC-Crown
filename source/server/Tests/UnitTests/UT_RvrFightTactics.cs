@@ -159,5 +159,49 @@ namespace DOL.UnitTests
                     "enemy on the same spot: a fixed direction, never NaN");
             });
         }
+
+        [Test]
+        public void TheEscapeTurnsAndStretchesAtRandomWithinItsLimits()
+        {
+            Vector2 turned = RvrFightTactics.TurnedAwayPoint(new Vector2(0, 0), new Vector2(-100, 0), 60, 500);
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.EscapeTurn(0, 60), Is.EqualTo(-60).Within(1e-9), "lowest roll: full turn one way");
+                Assert.That(RvrFightTactics.EscapeTurn(0.5, 60), Is.EqualTo(0).Within(1e-9), "middle roll: straight");
+                Assert.That(RvrFightTactics.EscapeTurn(1, 60), Is.EqualTo(60).Within(1e-9), "highest roll: full turn the other way");
+                Assert.That(RvrFightTactics.EscapeTurn(7, 60), Is.EqualTo(60).Within(1e-9), "a roll out of range is clamped");
+                Assert.That(RvrFightTactics.EscapeDistance(0, 400, 600), Is.EqualTo(400).Within(0.01));
+                Assert.That(RvrFightTactics.EscapeDistance(1, 400, 600), Is.EqualTo(600).Within(0.01));
+                Assert.That(turned.X, Is.EqualTo(250).Within(0.01), "60 degrees off straight away");
+                Assert.That(turned.Y, Is.EqualTo(433.01).Within(0.01));
+                Assert.That(RvrFightTactics.TurnedAwayPoint(new Vector2(0, 0), new Vector2(-100, 0), 0, RvrFightMode.EscapeAwayDistance),
+                    Is.EqualTo(RvrFightTactics.AwayPoint(new Vector2(0, 0), new Vector2(-100, 0))), "no turn: the straight spot");
+            });
+        }
+
+        [Test]
+        public void BehindATankTheTankStaysBetweenTheBotAndTheEnemy()
+        {
+            Vector2 tank = new(1000, 1000), enemy = new(1000, 700);
+            foreach (double roll in new[] { 0d, 0.25, 0.5, 0.75, 1d })
+            {
+                double turn = RvrFightTactics.EscapeTurn(roll, RvrFightMode.BehindTankMaxTurnDegrees);
+                Vector2 spot = RvrFightTactics.TurnedAwayPoint(tank, enemy, turn, RvrFightMode.BehindTankMaxDistance);
+                Vector2 toEnemy = Vector2.Normalize(enemy - tank), toSpot = Vector2.Normalize(spot - tank);
+                double angle = System.Math.Acos(System.Math.Clamp(Vector2.Dot(toEnemy, toSpot), -1f, 1f)) * 180 / System.Math.PI;
+                Assert.That(angle, Is.GreaterThanOrEqualTo(180 - RvrFightMode.BehindTankMaxTurnDegrees - 0.01),
+                    $"roll {roll}: the spot is on the far side of the tank");
+            }
+        }
+
+        [Test]
+        public void AnEscapingBotSprintsOnlyWithEnduranceToSpare()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.SprintsOnEscape(RvrFightMode.EscapeSprintAboveEndurancePercent + 1), Is.True);
+                Assert.That(RvrFightTactics.SprintsOnEscape(RvrFightMode.EscapeSprintAboveEndurancePercent), Is.False);
+            });
+        }
     }
 }

@@ -74,6 +74,7 @@ namespace DOL.GS.PropertyCalc
             }
             else if (living is GameNPC npc)
             {
+                bool followsOwnerAtSprint = false;
                 // Special handling for pets.
                 if (npc.Brain is IControlledBrain brain)
                 {
@@ -104,8 +105,14 @@ namespace DOL.GS.PropertyCalc
                         // even in combat (This behavior has been confirmed on Uthgard for Necromancer and Cabalist pets),
                         // even if the catch up mechanic applies (to ensure it stays within the catch up radius).
                         speedIncrease *= SPRINT;
+                        followsOwnerAtSprint = true;
                     }
                 }
+
+                // Owner 2026-12-18 ("uso di sprint nelle fughe"): a sprinting gamebot (the RvR melee escape) runs 30% faster, like
+                // a sprinting player; a companion that already follows its owner at sprint speed is not sped up twice.
+                if (!followsOwnerAtSprint && npc is GameBot { IsSprinting: true })
+                    speedIncrease *= SPRINT;
 
                 double healthPercent = living.Health / (double) living.MaxHealth;
 

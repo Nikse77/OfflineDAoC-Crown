@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -15,6 +16,7 @@ namespace DOL.AI.Brain
         private long _nextRvrPeelLogTick, _nextRvrGuardLogTick, _nextRvrInterceptLogTick;
         private long _nextRvrEscape, _rvrEscapeUntil, _rvrEscapeHoldUntil, _nextRvrEscapeLog, _nextRvrEscapeHoldLog, _nextRvrEscapeHealLog;
         private readonly Queue<long> _rvrEscapes = new();
+        private bool _rvrEscapeSprint;
 
         /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>
         public bool RvrEscaping => GameLoop.GameLoopTime < _rvrEscapeUntil && Body?.IsMoving == true;
@@ -55,19 +57,35 @@ namespace DOL.AI.Brain
 
             GameLiving tank = NearestRvrTank();
             Vector2 me = new(Body.X, Body.Y), foe = new(enemy.X, enemy.Y);
-            Vector2 point = tank != null
+            Vector2 straight = tank != null
                 ? RvrFightTactics.BehindTankPoint(new(tank.X, tank.Y), foe)
                 : RvrFightTactics.AwayPoint(me, foe);
-            Vector3 spot = OnTheFloor(new Vector3(point.X, point.Y, Body.Z));
+            // Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random;
+            // a random spot with no navmesh floor near it falls back to the straight spot.
+            double turn = RvrFightTactics.EscapeTurn(Util.RandomDouble(),
+                tank != null ? RvrFightMode.BehindTankMaxTurnDegrees : RvrFightMode.EscapeAwayMaxTurnDegrees);
+            float distance = tank != null
+                ? RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.BehindTankDistance, RvrFightMode.BehindTankMaxDistance)
+                : RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.EscapeAwayMinDistance, RvrFightMode.EscapeAwayMaxDistance);
+            Vector2 turned = RvrFightTactics.TurnedAwayPoint(tank != null ? new(tank.X, tank.Y) : me, foe, turn, distance);
+            Vector3 spot = OnTheFloor(new Vector3(turned.X, turned.Y, Body.Z));
+            if (Vector2.Distance(new(spot.X, spot.Y), turned) > RvrFightMode.EscapeFloorTolerance)
+            {
+                spot = OnTheFloor(new Vector3(straight.X, straight.Y, Body.Z));
+                turn = 0;
+            }
             if (Body.attackComponent?.AttackState == true)
                 Body.StopAttack();
             StopWalkingToStation();
             Body.StopFollowing();
+            // Owner 2026-12-18 ("uso di sprint nelle fughe"): sprint while endurance allows; EndRvrEscapeSprint stops it.
+            if (RvrFightTactics.SprintsOnEscape(Body.EndurancePercent) && BotBody.Sprint(true))
+                _rvrEscapeSprint = true;
             BotBody.WalkTo(spot, BotBody.MaxSpeed);
             _nextRvrEscape = now + RvrFightMode.EscapeIntervalMilliseconds;
             _rvrEscapeUntil = now + RvrFightMode.EscapeWalkMilliseconds;
             _rvrEscapes.Enqueue(now);
-            LogRvrEscape(tank != null ? "tank" : "away", ref _nextRvrEscapeLog, enemy, tank, spot);
+            LogRvrEscape(tank != null ? "tank" : "away", ref _nextRvrEscapeLog, enemy, tank, spot, (int)Math.Round(turn), _rvrEscapeSprint);
             return true;
         }
 
@@ -163,7 +181,17 @@ namespace DOL.AI.Brain
                 .OrderBy(member => Body.GetDistanceTo(member))
                 .FirstOrDefault();
 
-        private void LogRvrEscape(string action, ref long nextTick, GameLiving enemy, GameLiving tank, Vector3 spot)
+        /// <summary>Owner 2026-12-18: the escape's sprint ends with the escape (walked, stopped for a heal, or cut short).</summary>
+        private void EndRvrEscapeSprint()
+        {
+            if (!_rvrEscapeSprint || RvrEscaping)
+                return;
+            _rvrEscapeSprint = false;
+            BotBody?.Sprint(false);
+        }
+
+        private void LogRvrEscape(string action, ref long nextTick, GameLiving enemy, GameLiving tank, Vector3 spot,
+            int turn = 0, bool sprint = false)
         {
             long now = GameLoop.GameLoopTime;
             if (now < nextTick || !log.IsInfoEnabled)
@@ -171,7 +199,7 @@ namespace DOL.AI.Brain
             nextTick = now + RvrFightMode.EscapeLogIntervalMilliseconds;
             log.Info($"RVR_MELEE_ESCAPE bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" action={action} " +
                      $"enemy=\"{enemy?.Name}\" enemyDistance={(enemy != null ? Body.GetDistanceTo(enemy) : -1)} tank=\"{tank?.Name}\" " +
-                     $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} region={Body.CurrentRegionID}");
+                     $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} turn={turn} sprint={sprint} region={Body.CurrentRegionID}");
         }
 
         /// <summary>The RvR tank rules apply: a tank fighting by the RvR rules.</summary>

@@ -15,7 +15,8 @@ namespace DOL.GS
         private int _idleTicks = 0;
 
         public override ushort Icon => 0x199;
-        public override string Name => LanguageMgr.GetTranslation(OwnerPlayer.Client, "Effects.SprintEffect.Name");
+        // Owner 2026-12-18: gamebots sprint too (the RvR melee escape); they have no client to translate for.
+        public override string Name => OwnerPlayer != null ? LanguageMgr.GetTranslation(OwnerPlayer.Client, "Effects.SprintEffect.Name") : "Sprint";
         public override bool HasPositiveEffect => true;
 
         public override long GetRemainingTimeForClient()

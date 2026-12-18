@@ -34,6 +34,7 @@ namespace DOL.AI.Brain
                 GameLiving pending = Interlocked.Exchange(ref _pendingAssistTarget, null);
                 if (pending != null)
                     AssistPlayerAttackNow(pending);
+                EndRvrEscapeSprint();
                 ThinkOwnTurn();
             }
             finally

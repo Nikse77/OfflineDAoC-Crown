@@ -27,6 +27,23 @@ namespace DOL.GS
         public const int BehindTankDistance = 150;
         /// <summary>With no tank near, how far it steps away from the enemy.</summary>
         public const int EscapeAwayDistance = 500;
+        /// <summary>
+        /// Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): an escape with no tank near turns at random up to
+        /// this many degrees either side of straight away from the enemy...
+        /// </summary>
+        public const double EscapeAwayMaxTurnDegrees = 60;
+        /// <summary>...and goes a random distance between this...</summary>
+        public const int EscapeAwayMinDistance = 400;
+        /// <summary>...and this.</summary>
+        public const int EscapeAwayMaxDistance = 600;
+        /// <summary>An escape behind a tank turns at random up to this many degrees around the tank, so the tank stays between...</summary>
+        public const double BehindTankMaxTurnDegrees = 45;
+        /// <summary>...at a random distance from <see cref="BehindTankDistance"/> to this.</summary>
+        public const int BehindTankMaxDistance = 250;
+        /// <summary>A random spot whose navmesh floor lies farther than this from it is dropped for the straight spot.</summary>
+        public const int EscapeFloorTolerance = 150;
+        /// <summary>Owner 2026-12-18 ("uso di sprint nelle fughe"): an escaping bot sprints with more endurance than this percent.</summary>
+        public const int EscapeSprintAboveEndurancePercent = 20;
         /// <summary>At most one escape per bot in this time.</summary>
         public const long EscapeIntervalMilliseconds = 4_000;
         /// <summary>An escape is walked for at most this long before the bot fights again.</summary>

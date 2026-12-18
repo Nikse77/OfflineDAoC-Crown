@@ -2052,6 +2052,8 @@ namespace DOL.GS
 
                 ECSGameEffectFactory.Create(new ECSGameEffectInitParams(this, 0, 1),
                     static (in ECSGameEffectInitParams i) => new SprintECSGameEffect(i));
+                // The endurance timer stops at full endurance; a sprint must run it to pay its cost.
+                StartEnduranceRegeneration();
                 return true;
             }
             else
@@ -2060,6 +2062,28 @@ namespace DOL.GS
                 effect?.End();
                 return false;
             }
+        }
+
+        /// <summary>Endurance a sprinting, moving bot pays per regeneration tick, like a player without Long Wind.</summary>
+        public const int SprintEnduranceCostPerTick = 5;
+
+        /// <summary>
+        /// Owner 2026-12-18 ("uso di sprint nelle fughe"): a sprinting bot that moves pays for it like a player
+        /// (GamePlayer.EnduranceRegenerationTimerCallback: the regeneration minus five per tick) and stops sprinting before
+        /// it runs out. Otherwise the ordinary regeneration.
+        /// </summary>
+        protected override int EnduranceRegenerationTimerCallback(ECSGameTimer selfRegenerationTimer)
+        {
+            if (!IsSprinting || !IsMoving)
+                return base.EnduranceRegenerationTimerCallback(selfRegenerationTimer);
+
+            int regen = GetModified(eProperty.EnduranceRegenerationAmount) - SprintEnduranceCostPerTick;
+            if (regen != 0)
+                ChangeEndurance(this, eEnduranceChangeType.Regenerate, regen);
+            if (Endurance - SprintEnduranceCostPerTick <= 0)
+                Sprint(false);
+            OnRegenerationTick();
+            return GetEnduranceRegenerationInterval();
         }
 
         #endregion

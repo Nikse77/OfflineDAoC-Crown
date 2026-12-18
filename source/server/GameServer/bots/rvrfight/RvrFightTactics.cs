@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -94,6 +95,31 @@ namespace DOL.GS
         /// <summary>The spot <see cref="RvrFightMode.EscapeAwayDistance"/> from the bot, straight away from the enemy. Pure.</summary>
         public static Vector2 AwayPoint(Vector2 bot, Vector2 enemy) =>
             bot + Away(bot, enemy) * RvrFightMode.EscapeAwayDistance;
+
+        /// <summary>
+        /// Owner 2026-12-18: the spot <paramref name="distance"/> from <paramref name="from"/> (the bot, or the tank it hides
+        /// behind), away from the enemy and turned by <paramref name="turnDegrees"/>. Pure.
+        /// </summary>
+        public static Vector2 TurnedAwayPoint(Vector2 from, Vector2 enemy, double turnDegrees, float distance) =>
+            from + Rotate(Away(from, enemy), turnDegrees) * distance;
+
+        /// <summary>A random turn from a roll in [0, 1): between -<paramref name="maxTurnDegrees"/> and +<paramref name="maxTurnDegrees"/>. Pure.</summary>
+        public static double EscapeTurn(double roll, double maxTurnDegrees) =>
+            (2 * Math.Clamp(roll, 0, 1) - 1) * maxTurnDegrees;
+
+        /// <summary>A random distance from a roll in [0, 1): between <paramref name="min"/> and <paramref name="max"/>. Pure.</summary>
+        public static float EscapeDistance(double roll, int min, int max) =>
+            (float)(min + Math.Clamp(roll, 0, 1) * (max - min));
+
+        /// <summary>Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>. Pure.</summary>
+        public static bool SprintsOnEscape(int endurancePercent) => endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent;
+
+        private static Vector2 Rotate(Vector2 vector, double degrees)
+        {
+            double radians = degrees * Math.PI / 180d;
+            double cos = Math.Cos(radians), sin = Math.Sin(radians);
+            return new((float)(vector.X * cos - vector.Y * sin), (float)(vector.X * sin + vector.Y * cos));
+        }
 
         private static Vector2 Away(Vector2 from, Vector2 enemy)
         {
