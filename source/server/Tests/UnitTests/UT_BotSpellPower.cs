@@ -785,18 +785,30 @@ namespace DOL.UnitTests
             Assert.That(brain.Normal, Is.Zero);
         }
 
-        [Test] public void QuickcastIsIgnoredByBotsButStillWorksForHumans()
+        /// <summary>
+        /// Owner 2026-12-18: a bot takes Quickcast only for the control spell the RvR fight module armed (RvrQuickCast.Take); that
+        /// cast pays twice, like a player's.
+        /// </summary>
+        [Test] public void QuickcastIsTakenByBotsOnlyWhenArmedAndPaysTwice()
         {
             Bot bot = MakeBot(typeof(ClassSpiritmaster), 50);
             Player player = Actor<Player>(); player.Class = bot.Class; player.Level = 50;
             var spell = S(30, 3);
+            var other = new Spell(new DbSpell { SpellID = 99982, Name = "Other control", Type = "Mesmerize", Target = "Enemy",
+                Power = 30, CastTime = 3, Range = 1500 }, 1);
             var line = new SpellLine("test", "test", "", true);
+            Assert.That(RvrQuickCast.Take(bot, spell), Is.Null, "nothing armed: no Quickcast");
+            RvrQuickCast.Arm(bot, other);
+            Assert.That(RvrQuickCast.Take(bot, spell), Is.Null, "armed for another spell: no Quickcast");
+            RvrQuickCast.Disarm(bot);
             foreach (GameLiving actor in new GameLiving[] { bot, player })
             {
                 var handler = new SpellHandler(actor, spell, line);
+                Assert.That(handler.IsQuickCasting, Is.False);
+                Assert.That(handler.PowerCost(actor), Is.EqualTo(30));
                 Field(typeof(SpellHandler), handler, "_quickcast", new QuickCastECSGameEffect(new(actor, 3000, 1)));
-                Assert.That(handler.IsQuickCasting, Is.EqualTo(actor is GamePlayer));
-                Assert.That(handler.PowerCost(actor), Is.EqualTo(actor is GamePlayer ? 60 : 30));
+                Assert.That(handler.IsQuickCasting, Is.True);
+                Assert.That(handler.PowerCost(actor), Is.EqualTo(60));
             }
         }
 

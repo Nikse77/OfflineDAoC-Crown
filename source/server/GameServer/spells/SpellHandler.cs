@@ -61,7 +61,8 @@ namespace DOL.GS.Spells
 		private long _calculatedCastTime;
 		private long _puslingSpellLastEndOfCastMessage;
 
-		public bool IsQuickCasting => Caster is not GameBot && _quickcast != null;
+		// A bot's _quickcast is only ever the control spell the RvR fight module armed (RvrQuickCast.Take below).
+		public bool IsQuickCasting => _quickcast != null;
 		public long CastStartTick => _castStartTick;
 		public bool StartReuseTimer => m_startReuseTimer;
 
@@ -507,7 +508,8 @@ namespace DOL.GS.Spells
 			}
 
 			CancelFocusSpells();
-			_quickcast = m_caster is GameBot ? null :
+			// Owner 2026-12-18: a bot quickcasts only the control spell the RvR fight module armed (RvrQuickCast).
+			_quickcast = m_caster is GameBot bot ? RvrQuickCast.Take(bot, Spell) :
 				EffectListService.GetAbilityEffectOnTarget(m_caster, eEffect.QuickCast) as QuickCastECSGameEffect;
 
 			if (IsQuickCasting)
@@ -1250,8 +1252,9 @@ namespace DOL.GS.Spells
 			if (syphon > 0 && Util.Chance(syphon))
 				return 0;
 
+			// Owner 2026-12-18: a bot's quickcast control spell (RvrQuickCast) costs twice, as for players.
 			if (Caster is GameBot botCaster)
-				return BotSpellPower.Cost(botCaster, Spell, SpellLine);
+				return (IsQuickCasting && Spell.CastTime > 0 ? 2 : 1) * BotSpellPower.Cost(botCaster, Spell, SpellLine);
 
 			double powerCost = m_spell.Power;
 			GamePlayer playerCaster = Caster as GamePlayer;

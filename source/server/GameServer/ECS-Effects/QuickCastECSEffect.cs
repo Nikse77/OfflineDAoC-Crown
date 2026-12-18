@@ -13,7 +13,10 @@ namespace DOL.GS
         public const int DURATION = 3000;
 
         public override ushort Icon => 0x0190;
-        public override string Name => LanguageMgr.GetTranslation(((GamePlayer) Owner).Client, "Effects.QuickCastEffect.Name");
+        // A bot can hold the effect too (RvrQuickCast): no client to translate for.
+        public override string Name => Owner is GamePlayer player
+            ? LanguageMgr.GetTranslation(player.Client, "Effects.QuickCastEffect.Name")
+            : "Quickcast";
         public override bool HasPositiveEffect => true;
 
         public override long GetRemainingTimeForClient()

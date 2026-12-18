@@ -123,6 +123,38 @@ namespace DOL.AI.Brain
             return nearest;
         }
 
+        private long _nextRvrQuickCastFailLog;
+
+        /// <summary>
+        /// A control spell an interruption would stop is cast with Quickcast in RvR (<see cref="RvrQuickCast"/>): asked by the
+        /// crowd control of BotBrain.PvpCrowdControl before it skips the spell.
+        /// </summary>
+        private bool RvrQuickCastsControl(Spell spell) =>
+            BotBody is GameBot bot && RvrFightMode.Applies(bot) &&
+            RvrFightTactics.UsesQuickCastForControl(spell.CastTime > 0, Body.IsBeingInterrupted, spell.Uninterruptible,
+                RvrQuickCast.IsReady(bot), Body.Mana >= 2 * BotBody.PowerCost(spell));
+
+        /// <summary>Arms Quickcast for the control spell, casts it and logs RVR_QUICKCAST_CONTROL; false when the cast did not start.</summary>
+        private bool CastRvrQuickControl(Spell spell, System.Func<bool> cast)
+        {
+            if (Body.attackComponent?.AttackState == true)
+                Body.StopAttack();
+            RvrQuickCast.Arm(BotBody, spell);
+            bool started = cast();
+            if (!started)
+                RvrQuickCast.Disarm(BotBody);
+            long now = GameLoop.GameLoopTime;
+            if ((started || now >= _nextRvrQuickCastFailLog) && log.IsInfoEnabled)
+            {
+                if (!started)
+                    _nextRvrQuickCastFailLog = now + RvrFightMode.EscapeLogIntervalMilliseconds;
+                log.Info($"RVR_QUICKCAST_CONTROL bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" " +
+                         $"spell=\"{spell.Name}\" type={spell.SpellType} target=\"{Body.TargetObject?.Name}\" started={started} " +
+                         $"mana={Body.Mana} region={Body.CurrentRegionID}");
+            }
+            return started;
+        }
+
         /// <summary>The nearest living tank of this bot's group within <see cref="RvrFightMode.EscapeTankReach"/>.</summary>
         private GameLiving NearestRvrTank() =>
             Body.Group?.GetMembersInTheGroup()

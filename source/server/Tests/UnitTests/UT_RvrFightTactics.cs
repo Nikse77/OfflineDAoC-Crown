@@ -101,6 +101,20 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void QuickcastOnlyForAControlSpellAnInterruptionWouldStop()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(true, true, false, true, true), Is.True, "interrupted, ready, power");
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(false, true, false, true, true), Is.False, "instant: no need");
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(true, false, false, true, true), Is.False, "not interrupted");
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(true, true, true, true, true), Is.False, "uninterruptible anyway");
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(true, true, false, false, true), Is.False, "Quickcast waiting or missing");
+                Assert.That(RvrFightTactics.UsesQuickCastForControl(true, true, false, true, false), Is.False, "not the power for twice");
+            });
+        }
+
+        [Test]
         public void AnEnemyWithinItsMeleeReachPlusTheMarginIsOnTheBot()
         {
             Assert.Multiple(() =>

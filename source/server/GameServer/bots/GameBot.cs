@@ -3363,8 +3363,8 @@ namespace DOL.GS
             else if (IsTemporaryGroupHelper && !BotSongTwistPolicy.IsMobileSong(this, spell))
                 (Brain as BotBrain)?.MarkTemporaryCompanionRestActivity();
 
-            // Quickcast is explicitly disabled for all bot kinds. Clear a
-            // lingering externally applied effect without changing human casts.
+            // Quickcast is disabled for bots, except the control spell the RvR fight module arms (RvrQuickCast, taken by the
+            // spell handler, which makes the effect itself). Clear a lingering effect without changing human casts.
             EffectListService.GetAbilityEffectOnTarget(this, eEffect.QuickCast)?.End();
 
             if (IsRecoveryResting && !IsTemporaryGroupHelper &&

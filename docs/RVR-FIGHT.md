@@ -71,7 +71,20 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
     With an enemy on it, only an instant heal may go off. If a heal goes off, the escape waits for the next turn.
   - During an escape walk, the same emergency makes it stop and heal.
 
-## 4. Log markers
+## 4. Casters: Quickcast for control spells (owner 2026-12-18)
+
+Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdControl`).
+
+- **When:** the bot fights by the RvR rules. A control spell (mezz, stun, root) with a cast time would be skipped
+  because the bot is being interrupted. The bot has Quickcast, its 30-second wait is over, and it has the power for
+  twice the cost.
+- **What:** the bot stops swinging its weapon, arms Quickcast for that spell only and casts it. The spell handler takes
+  the Quickcast for that cast (`RvrQuickCast.Take`). The cast cannot be interrupted and costs twice the power. Quickcast
+  then waits 30 seconds. A cast that does not start spends nothing.
+- **Who:** the classes with the Quickcast ability in the database (Theurgist, Wizard, Sorcerer, Cabalist, Spiritmaster,
+  Runemaster, Bonedancer, Bainshee, Eldritch, Enchanter, Mentalist, Animist). Healers have no Quickcast.
+
+## 5. Log markers
 
 | Marker | Meaning |
 |---|---|
@@ -82,6 +95,7 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
 | `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`) |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
+| `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |
 | `RVR_MELEE_ESCAPE action=heal` | a healer healed an emergency of its group (below 40%) before or during an escape |
 
 Each tank action is logged at most once every 10 seconds per tank, with its own clock. `RVR_MELEE_ESCAPE` is logged at most

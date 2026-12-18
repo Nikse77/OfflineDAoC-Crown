@@ -72,6 +72,14 @@ namespace DOL.GS
         /// </summary>
         public static bool FightsInMelee(bool attackOn, bool casting, bool rangedWeapon) => attackOn && !casting && !rangedWeapon;
 
+        /// <summary>
+        /// A caster uses Quickcast for a control spell (owner 2026-12-18): one with a cast time that an interruption would stop,
+        /// when the bot has Quickcast ready and the power for twice the cost. Pure.
+        /// </summary>
+        public static bool UsesQuickCastForControl(bool hasCastTime, bool interrupted, bool uninterruptible, bool quickCastReady,
+            bool powerForTwice) =>
+            hasCastTime && interrupted && !uninterruptible && quickCastReady && powerForTwice;
+
         /// <summary>Whether a healer heals before or during an escape: the most hurt member of its group is in an emergency. Pure.</summary>
         public static bool HealsDuringEscape(int lowestGroupHealthPercent) =>
             lowestGroupHealthPercent < RvrFightMode.EmergencyHealBelowPercent;
