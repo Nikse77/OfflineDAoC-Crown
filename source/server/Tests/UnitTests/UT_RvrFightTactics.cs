@@ -244,6 +244,21 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheGroupOpensOnlyWhileTheEnemyIsOutOfControlRange()
+        {
+            int range = RvrFightMode.IncSpreadDefaultCastRange;
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.SpreadsBeforeCastRange(4000, range), Is.True, "seen from far: open up first");
+                Assert.That(RvrFightTactics.SpreadsBeforeCastRange(range + RvrFightMode.IncSpreadRangeMargin + 1, range), Is.True);
+                Assert.That(RvrFightTactics.SpreadsBeforeCastRange(range + RvrFightMode.IncSpreadRangeMargin, range), Is.False,
+                    "at the edge of the margin: cast first");
+                Assert.That(RvrFightTactics.SpreadsBeforeCastRange(1200, range), Is.False, "already in range: no step, mezz and root first");
+                Assert.That(RvrFightMode.IncSpreadEnemyReach, Is.EqualTo(5000), "the bots' frontier enemy search radius");
+            });
+        }
+
+        [Test]
         public void AnEscapingBotSprintsOnlyWithEnduranceToSpare()
         {
             Assert.Multiple(() =>

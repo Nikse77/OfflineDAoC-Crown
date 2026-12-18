@@ -33,7 +33,15 @@ namespace DOL.AI.Brain
         private bool TryRvrIncSpread()
         {
             if (RvrSpreading)
-                return true;
+            {
+                // Owner 2026-12-18: mezz and root come before the step: an enemy within the control range ends it at once.
+                if (!EnemyCharacterWithin(RvrControlRange()))
+                    return true;
+                _rvrIncSpreadUntil = 0;
+                Body.StopMovingOnPath();
+                Body.StopMoving();
+                return false;
+            }
             long now = GameLoop.GameLoopTime;
             if (now < _nextRvrIncSpread || IsHealer || Body.IsCasting || Body.IsMezzed || Body.IsStunned || Body.MaxSpeed <= 0 ||
                 Body.Group == null || Body.TargetObject is not GameLiving foe || !foe.IsAlive || !IsEnemyCharacter(foe) ||
@@ -45,8 +53,12 @@ namespace DOL.AI.Brain
                                  Body.IsWithinRadius(member, RvrFightMode.IncSpreadGroupReach))
                 .OrderBy(member => member.ObjectID)
                 .ToArray();
-            // One look per fight: crowded or not, the next look waits for the next fight.
+            // One look per fight: crowded or not, already in range or not, the next look waits for the next fight.
             _nextRvrIncSpread = now + RvrFightMode.IncSpreadIntervalMilliseconds;
+            int controlRange = RvrControlRange();
+            if (!RvrFightTactics.SpreadsBeforeCastRange(Body.GetDistanceTo(foe), controlRange) ||
+                EnemyCharacterWithin(controlRange + RvrFightMode.IncSpreadRangeMargin))
+                return false;
             if (!members.Any(member => member != Body && Body.IsWithinRadius(member, RvrFightMode.IncSpreadCrowdRadius)))
                 return false;
 
@@ -67,7 +79,7 @@ namespace DOL.AI.Brain
             _rvrIncSpreadUntil = now + RvrFightMode.IncSpreadWalkMilliseconds;
             if (log.IsInfoEnabled)
                 log.Info($"RVR_INC_SPREAD bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" enemy=\"{foe.Name}\" " +
-                         $"enemyDistance={Body.GetDistanceTo(foe)} side={(side > 0 ? "right" : "left")} step={(int)distance} " +
+                         $"enemyDistance={Body.GetDistanceTo(foe)} controlRange={controlRange} side={(side > 0 ? "right" : "left")} step={(int)distance} " +
                          $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} region={Body.CurrentRegionID}");
             return true;
         }
@@ -416,15 +428,30 @@ namespace DOL.AI.Brain
         private static bool IsEnemyCharacter(GameLiving living) => living is GamePlayer or GameBot;
 
         /// <summary>An enemy player or bot the tank could fight is within <see cref="RvrFightMode.AssistReach"/>.</summary>
-        private bool EnemyCharacterNear()
+        private bool EnemyCharacterNear() => EnemyCharacterWithin(RvrFightMode.AssistReach);
+
+        /// <summary>An enemy player or bot this bot could fight is within <paramref name="radius"/>.</summary>
+        private bool EnemyCharacterWithin(int radius)
         {
             bool Enemy(GameLiving living) => living != Body && living.IsAlive && living.Realm != Body.Realm &&
                 living.ObjectState == GameObject.eObjectState.Active && CanAggroTarget(living);
-            foreach (GamePlayer player in Body.GetPlayersInRadius(RvrFightMode.AssistReach))
+            ushort reach = (ushort)Math.Clamp(radius, 0, ushort.MaxValue);
+            foreach (GamePlayer player in Body.GetPlayersInRadius(reach))
                 if (Enemy(player)) return true;
-            foreach (GameNPC npc in Body.GetNPCsInRadius(RvrFightMode.AssistReach))
+            foreach (GameNPC npc in Body.GetNPCsInRadius(reach))
                 if (npc is GameBot bot && Enemy(bot)) return true;
             return false;
+        }
+
+        /// <summary>Owner 2026-12-18: the caster's control range, its longest mezz or root (<see cref="RvrFightMode.IncSpreadDefaultCastRange"/> with none).</summary>
+        private int RvrControlRange()
+        {
+            int best = 0;
+            if (BotBody?.CrowdControlSpells != null)
+                foreach (Spell spell in BotBody.CrowdControlSpells)
+                    if (spell != null && spell.Target != eSpellTarget.SELF && spell.Range > 0)
+                        best = Math.Max(best, spell.CalculateEffectiveRange(Body));
+            return best > 0 ? best : RvrFightMode.IncSpreadDefaultCastRange;
         }
 
         /// <summary>RvR, for Guard and Intercept: an enemy player, bot or monster in melee reach is attacking this member.</summary>

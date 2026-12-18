@@ -114,6 +114,13 @@ namespace DOL.GS
         /// <summary>Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>. Pure.</summary>
         public static bool SprintsOnEscape(int endurancePercent) => endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent;
 
+        /// <summary>
+        /// Owner 2026-12-18 ("mezz e root devono venire prima dello spostamento"): a caster spreads only while the enemy is still out
+        /// of its control range (plus <see cref="RvrFightMode.IncSpreadRangeMargin"/>); within it, it casts first. Pure.
+        /// </summary>
+        public static bool SpreadsBeforeCastRange(float enemyDistance, int controlRange) =>
+            enemyDistance > controlRange + RvrFightMode.IncSpreadRangeMargin;
+
         /// <summary>Owner 2026-12-18: the side a group member steps to at the start of an inc, alternating by its place in the group. Pure.</summary>
         public static int IncSpreadSide(int groupIndex) => groupIndex % 2 == 0 ? 1 : -1;
 

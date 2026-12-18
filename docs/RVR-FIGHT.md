@@ -100,8 +100,13 @@ enemy's line.
 Hook: the same aggro turn as the escape (`BotBrain.TryRvrIncSpread`), when there is no melee enemy to escape.
 
 - **Who:** a bot that keeps its distance (section 3), not a healer (healers keep their station), in a group.
-- **When:** its target is an enemy character within 3,000 units and a member of its group stands within 150 units. At most
-  once every 30 seconds (one look per fight, crowded or not); not while casting, mezzed or stunned.
+- **When:** its target is an enemy character within 5,000 units (the bots' frontier enemy search radius) and a member of its
+  group stands within 150 units. At most once every 30 seconds (one look per fight, crowded or not); not while casting,
+  mezzed or stunned.
+- **Control first** (owner 2026-12-18: "mezz e root devono venire prima dello spostamento, ma di solito ci si vede da
+  lontano"): only while every enemy character is farther than the caster's control range (its longest mezz or root, 1,500
+  for a caster with none) plus 200 units. An enemy already in range means no step: the caster casts. An enemy entering
+  the control range during the step ends it at once, so mezz and root go off first.
 - **Where:** 250 to 350 units sideways, across the line from the enemy to the middle of its group (the members within
   1,500 units). Neighbours in the group (by object id) go to opposite sides, so the group opens like a fan. A spot with no
   navmesh floor within 150 units is skipped.
@@ -135,7 +140,7 @@ RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, 
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |
-| `RVR_INC_SPREAD` | a caster stepped aside at the start of an inc (`side` right or left, `step` in units, `to`) |
+| `RVR_INC_SPREAD` | a caster stepped aside at the start of an inc (`controlRange`, `side` right or left, `step` in units, `to`) |
 | `RVR_FLANK` | a melee attacker stepped round its target (`targetOn` whom the target fights, `angle` from the target's front, `to` back or side); at most once every 30 s per bot |
 | `RVR_MELEE_ESCAPE action=heal` | a healer healed an emergency of its group (below 40%) before or during an escape |
 

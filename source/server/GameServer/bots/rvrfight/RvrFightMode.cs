@@ -58,8 +58,16 @@ namespace DOL.GS
         public const long IncSpreadIntervalMilliseconds = 30_000;
         /// <summary>The spread step is walked for at most this long.</summary>
         public const long IncSpreadWalkMilliseconds = 2_500;
-        /// <summary>The enemy that starts the spread is within this.</summary>
-        public const int IncSpreadEnemyReach = 3000;
+        /// <summary>The enemy that starts the spread is within this: the bots' enemy search radius in the frontier
+        /// (AutonomousWorldBotController.TargetSearchRadius), so the group opens while the enemy is still far.</summary>
+        public const int IncSpreadEnemyReach = 5000;
+        /// <summary>
+        /// Owner 2026-12-18 ("mezz e root devono venire prima dello spostamento, ma di solito ci si vede da lontano"): the spread
+        /// starts only while the enemy is farther than the caster's control range plus this...
+        /// </summary>
+        public const int IncSpreadRangeMargin = 200;
+        /// <summary>...the control range being its longest mezz or root, or this for a caster with none.</summary>
+        public const int IncSpreadDefaultCastRange = 1500;
         /// <summary>The group's middle is taken from the members within this of the caster.</summary>
         public const int IncSpreadGroupReach = 1500;
 
