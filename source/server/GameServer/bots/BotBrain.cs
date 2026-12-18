@@ -3755,6 +3755,11 @@ namespace DOL.AI.Brain
             // stunned is kept even when a player is near, or the stun would never land.
             if (forcedTarget == null && picked != meleePet)
                 picked = PreferPlayerOverPet(picked);
+            // Owner 2026-12-18 ("non abbandonare un bersaglio che sta per morire"): a dying enemy is finished first, over the
+            // assist, the kill order and a new attacker; a player's order, group protection and the pet on a healer still win.
+            if (forcedTarget == null && protectionTarget == null && (meleePet == null || picked != meleePet) &&
+                KeepDyingTarget(previousAttackTarget, picked) is { } dying)
+                picked = dying;
             Body.TargetObject = HoldTargetBriefly(previousAttackTarget, picked,
                 forcedTarget == null && (protectionTarget != null || picked == meleePet));
             RedirectPetFromControlledTarget(Body.TargetObject as GameLiving);
