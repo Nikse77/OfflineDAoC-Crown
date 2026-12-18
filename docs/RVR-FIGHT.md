@@ -14,9 +14,11 @@ The ordinary brain asks the module at fixed points; when the module has nothing 
 In the frontier, a battleground or a battle region (`RvrFightMode.Applies`): every autonomous gamebot and, since
 2026-12-18, every companion in a player's group (the temporary helpers included). PvE keeps the ordinary rules.
 
-Companions follow every rule below except the tank assist (`RvrFightMode.AssistsAttackers`): a companion tank with nobody
-to protect keeps the companion target, which follows the group and the RvR kill order. The player is protected like a
-caster or healer, and a companion caster or healer escapes behind the player when the player is the nearest tank.
+Companions follow every rule below, like the autonomous bots (owner: "vorrei che i companion si comportassero come i
+bot"). The player's orders still come first: the forced assist when the player attacks an enemy character, `/engage`,
+and `/defensive`, which limits whom protection and assist may pick. The player is protected like a caster or healer, and a
+companion caster or healer escapes behind the player when the player is the nearest tank. The tank assist counts only
+the bot attackers of the group, not the player's target.
 
 ## 2. Tanks: protect first, then assist (owner 2026-12-17)
 
@@ -34,7 +36,7 @@ Tanks are Armsman, Paladin, Reaver, Warrior, Thane, Hero, Champion and Sluaghbin
   - In RvR they cover only those members.
   - Enemy players, bots and monsters in melee reach count as hitting them.
   - Guard needs a shield. Intercept is used for a member below 50% health.
-- **Assist** (hook: `BotBrain.AttackMostWanted`; not for companions):
+- **Assist** (hook: `BotBrain.AttackMostWanted`):
   - With nobody to protect, the tank takes the enemy most of its group's attackers are on, within 1,500 units. On a tie
     it takes the nearest.
   - Enemy players and bots come first. A door, keep guard or monster only when no enemy player or bot is within

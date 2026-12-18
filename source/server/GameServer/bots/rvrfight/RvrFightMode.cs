@@ -54,12 +54,6 @@ namespace DOL.GS
                 AutonomousWorldBotController.IsBattleground(bot));
 
         /// <summary>
-        /// A tank assists its group's attackers (<see cref="RvrFightTactics.ChooseAssistPool"/>) only outside a player's group: a
-        /// companion tank keeps the companion target, which follows the group and the RvR kill order.
-        /// </summary>
-        public static bool AssistsAttackers(GameBot bot) => bot != null && RvrFightTactics.AssistsAttackers(bot.IsPlayerLedGroup);
-
-        /// <summary>
         /// The casters and healers that keep away from melee in RvR: the classes that do so against an epic boss (spell-range
         /// casters, grouped Bards, Clerics, Druids, Healers) plus, in RvR only, every Shaman and every Bard (owner 2026-12-18:
         /// "Shaman non sa combattere in mischia", "solo rvr, anche il bardo"). Friars, Wardens and the other melee hybrids keep

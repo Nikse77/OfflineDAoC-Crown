@@ -32,9 +32,6 @@ namespace DOL.GS
         public static bool FightsByRvrRules(bool autonomous, bool playerLed, bool inRvrArea) =>
             inRvrArea && (autonomous || playerLed);
 
-        /// <summary>Whether an RvR tank assists its group's attackers: not as a companion of a player. Pure.</summary>
-        public static bool AssistsAttackers(bool playerLed) => !playerLed;
-
         /// <summary>Whom an RvR tank protects: players, healers and casters. Pure.</summary>
         public static bool IsProtectedVictim(bool victimIsPlayer, bool victimIsHealer, bool victimIsCaster) =>
             victimIsPlayer || victimIsHealer || victimIsCaster;

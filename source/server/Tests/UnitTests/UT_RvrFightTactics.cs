@@ -18,8 +18,6 @@ namespace DOL.UnitTests
                 Assert.That(RvrFightTactics.FightsByRvrRules(false, true, true), Is.True, "a temporary helper in a player's group");
                 Assert.That(RvrFightTactics.FightsByRvrRules(false, false, true), Is.False, "a bot with neither");
                 Assert.That(RvrFightTactics.FightsByRvrRules(true, true, false), Is.False, "outside RvR");
-                Assert.That(RvrFightTactics.AssistsAttackers(false), Is.True, "an autonomous tank assists");
-                Assert.That(RvrFightTactics.AssistsAttackers(true), Is.False, "a companion tank keeps the companion target");
             });
         }
 
