@@ -44,6 +44,17 @@ namespace DOL.GS
         public const int EscapeFloorTolerance = 150;
         /// <summary>Owner 2026-12-18 ("uso di sprint nelle fughe"): an escaping bot sprints with more endurance than this percent.</summary>
         public const int EscapeSprintAboveEndurancePercent = 20;
+
+        // ----- melee flank (owner 2026-12-18: "stili posizionali")
+
+        /// <summary>A melee attacker steps to this distance behind or beside its target (inside melee reach).</summary>
+        public const int FlankDistance = 120;
+        /// <summary>At most one flank move per bot in this time (a step to the near side on the way to the back is not counted).</summary>
+        public const long FlankIntervalMilliseconds = 6_000;
+        /// <summary>A flank step is walked for at most this long.</summary>
+        public const long FlankWalkMilliseconds = 1_500;
+        /// <summary>RVR_FLANK is logged at most this often per bot.</summary>
+        public const long FlankLogIntervalMilliseconds = 30_000;
         /// <summary>At most one escape per bot in this time.</summary>
         public const long EscapeIntervalMilliseconds = 4_000;
         /// <summary>An escape is walked for at most this long before the bot fights again.</summary>

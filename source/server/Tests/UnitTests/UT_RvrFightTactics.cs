@@ -195,6 +195,37 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AMeleeAttackerFlanksOnlyAnEnemyBusyElsewhere()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, true, 0, true, true), Is.True, "in front, enemy busy: go round");
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, true, 180, true, true), Is.False, "already behind");
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, true, 100, true, true), Is.True, "beside with a back style: go behind");
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, true, 100, false, true), Is.False, "beside with only side styles");
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, true, 0, false, false), Is.False, "no positional style");
+                Assert.That(RvrFightTactics.NeedsFlank(false, false, true, 0, true, true), Is.False, "the enemy fights this bot");
+                Assert.That(RvrFightTactics.NeedsFlank(true, true, true, 0, true, true), Is.False, "the enemy is moving");
+                Assert.That(RvrFightTactics.NeedsFlank(true, false, false, 0, true, true), Is.False, "not in melee yet");
+            });
+        }
+
+        [Test]
+        public void TheFlankPassesByTheNearSideBeforeTheBack()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.FlankHeadingOffset(true, 20), Is.EqualTo(1024), "front right: the right side first");
+                Assert.That(RvrFightTactics.FlankHeadingOffset(true, 340), Is.EqualTo(3072), "front left: the left side first");
+                Assert.That(RvrFightTactics.FlankHeadingOffset(true, 100), Is.EqualTo(2048), "beside: then the back");
+                Assert.That(RvrFightTactics.FlankHeadingOffset(false, 20), Is.EqualTo(1024), "side styles only: the near side");
+                Assert.That(RvrFightTactics.InBackArc(180) && !RvrFightTactics.InBackArc(150), Is.True, "the back arc of CanUseStyle");
+                Assert.That(RvrFightTactics.InSideArc(45) && RvrFightTactics.InSideArc(315) && !RvrFightTactics.InSideArc(30), Is.True,
+                    "the side arc of CanUseStyle");
+            });
+        }
+
+        [Test]
         public void AnEscapingBotSprintsOnlyWithEnduranceToSpare()
         {
             Assert.Multiple(() =>

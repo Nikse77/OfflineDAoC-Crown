@@ -17,6 +17,63 @@ namespace DOL.AI.Brain
         private long _nextRvrEscape, _rvrEscapeUntil, _rvrEscapeHoldUntil, _nextRvrEscapeLog, _nextRvrEscapeHoldLog, _nextRvrEscapeHealLog;
         private readonly Queue<long> _rvrEscapes = new();
         private bool _rvrEscapeSprint;
+        private long _nextRvrFlank, _rvrFlankUntil, _nextRvrFlankLog;
+
+        /// <summary>A melee attacker is stepping round its target: the RvR controller does not stop that walk.</summary>
+        public bool RvrFlanking => GameLoop.GameLoopTime < _rvrFlankUntil && Body?.IsMoving == true;
+
+        /// <summary>
+        /// Owner 2026-12-18 ("stili posizionali"): the aggro turn of a melee attacker in RvR (damage role, not fighting at range,
+        /// not hidden). When its enemy character fights someone else and stands still, it steps behind it (back styles) or
+        /// beside it (side styles only), passing by the near side when it starts in front. True while the step is walked.
+        /// </summary>
+        private bool TryRvrFlankTurn()
+        {
+            GameBot bot = BotBody;
+            if (bot?.CharacterClass == null || !RvrFightMode.Applies(bot) || RvrFightMode.KeepsDistance(bot) ||
+                BotPartyRoles.For((eCharacterClass)bot.CharacterClass.ID) != BotPartyRole.Damage ||
+                PrefersCurrentSpellRange() || Body.ActiveWeaponSlot == eActiveWeaponSlot.Distance || Body.IsStealthed)
+                return false;
+            if (RvrFlanking)
+                return true;
+            long now = GameLoop.GameLoopTime;
+            if (_rvrFlankUntil != 0)
+            {
+                _rvrFlankUntil = 0;
+                if (Body.TargetObject is GameLiving faced)
+                    Body.TurnTo(faced);
+            }
+            if (now < _nextRvrFlank || Body.IsCasting || Body.IsMezzed || Body.IsStunned || Body.MaxSpeed <= 0 ||
+                Body.TargetObject is not GameLiving target || !target.IsAlive || !IsEnemyCharacter(target) ||
+                target.CurrentRegion != Body.CurrentRegion)
+                return false;
+
+            double angle = target.GetAngle(Body);
+            bool fightsSomeoneElse = target.TargetObject is GameLiving victim && victim != Body;
+            bool inMelee = Body.IsWithinRadius(target, Body.MeleeAttackRange + 50);
+            if (!RvrFightTactics.NeedsFlank(fightsSomeoneElse, target.IsMoving, inMelee, angle, bot.CanUseBackStyles, bot.CanUseSideStyles))
+                return false;
+            int offset = RvrFightTactics.FlankHeadingOffset(bot.CanUseBackStyles, angle);
+            Point2D point = target.GetPointFromHeading((ushort)((target.Heading + offset) & 0xFFF), RvrFightMode.FlankDistance);
+            Vector3 spot = OnTheFloor(new Vector3(point.X, point.Y, target.Z));
+            if (Vector2.Distance(new(spot.X, spot.Y), new(point.X, point.Y)) > RvrFightMode.EscapeFloorTolerance)
+            {
+                _nextRvrFlank = now + RvrFightMode.FlankIntervalMilliseconds;
+                return false;
+            }
+            // A step to the near side on the way to the back is followed at once by the step to the back.
+            _nextRvrFlank = offset == 2048 || !bot.CanUseBackStyles ? now + RvrFightMode.FlankIntervalMilliseconds : now;
+            _rvrFlankUntil = now + RvrFightMode.FlankWalkMilliseconds;
+            bot.WalkTo(spot, bot.MaxSpeed);
+            if (now >= _nextRvrFlankLog && log.IsInfoEnabled)
+            {
+                _nextRvrFlankLog = now + RvrFightMode.FlankLogIntervalMilliseconds;
+                log.Info($"RVR_FLANK bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" target=\"{target.Name}\" " +
+                         $"targetOn=\"{(target.TargetObject as GameLiving)?.Name}\" angle={(int)angle} to={(offset == 2048 ? "back" : "side")} " +
+                         $"region={Body.CurrentRegionID}");
+            }
+            return true;
+        }
 
         /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>
         public bool RvrEscaping => GameLoop.GameLoopTime < _rvrEscapeUntil && Body?.IsMoving == true;

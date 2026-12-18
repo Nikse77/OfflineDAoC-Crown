@@ -91,6 +91,21 @@ Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdContr
 - **Who:** the classes with the Quickcast ability in the database (Theurgist, Wizard, Sorcerer, Cabalist, Spiritmaster,
   Runemaster, Bonedancer, Bainshee, Eldritch, Enchanter, Mentalist, Animist). Healers have no Quickcast.
 
+## 4b. Melee attackers: behind or beside a busy enemy (owner 2026-12-18)
+
+Bots use positional styles since 2026-12-18 (`BotMeleeStylePolicy.IsEligible`; `CanUseStyle` checks the real angle). In
+RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
+
+- **Who:** a bot of the damage role fighting by the RvR rules, not one that keeps its distance, not fighting at range and
+  not hidden, with a back or side style.
+- **When:** its target is an enemy character that fights someone else and stands still, and the bot is in melee (its melee
+  reach plus 50). With a back style it goes behind unless already there; with only side styles it goes beside.
+- **Where:** 120 units from the target, behind it or on its near side. Starting in the target's front half it first steps
+  to the near side and then at once to the back, so it walks round the target instead of through it. A spot with no navmesh
+  floor within 150 units is skipped.
+- **Limits:** one flank every 6 seconds (the near-side step on the way to the back is not counted), each walked for at most
+  1.5 seconds; then the bot faces its target. The RvR controller does not stop that walk.
+
 ## 5. Log markers
 
 | Marker | Meaning |
@@ -103,6 +118,7 @@ Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdContr
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |
+| `RVR_FLANK` | a melee attacker stepped round its target (`targetOn` whom the target fights, `angle` from the target's front, `to` back or side); at most once every 30 s per bot |
 | `RVR_MELEE_ESCAPE action=heal` | a healer healed an emergency of its group (below 40%) before or during an escape |
 
 Each tank action is logged at most once every 10 seconds per tank, with its own clock. `RVR_MELEE_ESCAPE` is logged at most

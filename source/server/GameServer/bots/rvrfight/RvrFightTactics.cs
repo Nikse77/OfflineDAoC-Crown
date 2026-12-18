@@ -114,6 +114,40 @@ namespace DOL.GS
         /// <summary>Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>. Pure.</summary>
         public static bool SprintsOnEscape(int endurancePercent) => endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent;
 
+        /// <summary>Behind the target: the back-style arc of StyleProcessor.CanUseStyle (angle from the target's front, degrees). Pure.</summary>
+        public static bool InBackArc(double angle) => angle > 150 && angle < 210;
+
+        /// <summary>Beside the target: the side-style arc of StyleProcessor.CanUseStyle. Pure.</summary>
+        public static bool InSideArc(double angle) => angle >= 45 && angle <= 150 || angle >= 210 && angle <= 315;
+
+        /// <summary>In the target's front half. Pure.</summary>
+        public static bool InFrontHalf(double angle) => angle < 90 || angle > 270;
+
+        /// <summary>
+        /// Owner 2026-12-18: a melee attacker moves round its target when the target fights someone else and stands still, the
+        /// attacker is in melee, and it has a back style and is not behind, or only a side style and is not beside. Pure.
+        /// </summary>
+        public static bool NeedsFlank(bool targetFightsSomeoneElse, bool targetMoving, bool inMelee, double angle, bool hasBackStyle,
+            bool hasSideStyle)
+        {
+            if (!targetFightsSomeoneElse || targetMoving || !inMelee)
+                return false;
+            if (hasBackStyle)
+                return !InBackArc(angle);
+            return hasSideStyle && !InSideArc(angle);
+        }
+
+        /// <summary>
+        /// Where to step, as an offset from the target's heading (4096 a turn): the back (2048), but from the target's front half
+        /// first its near side (1024 or 3072), so the attacker walks round the target instead of through it; with only side styles,
+        /// the near side. Pure.
+        /// </summary>
+        public static int FlankHeadingOffset(bool toBack, double angle)
+        {
+            int nearSide = angle < 180 ? 1024 : 3072;
+            return toBack && !InFrontHalf(angle) ? 2048 : nearSide;
+        }
+
         private static Vector2 Rotate(Vector2 vector, double degrees)
         {
             double radians = degrees * Math.PI / 180d;
