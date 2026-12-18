@@ -180,18 +180,28 @@ namespace DOL.UnitTests
         }
 
         [Test]
-        public void BehindATankTheTankStaysBetweenTheBotAndTheEnemy()
+        public void AnEscapeToATankGoesToTheTanksSideOnTheBotsSide()
         {
-            Vector2 tank = new(1000, 1000), enemy = new(1000, 700);
-            foreach (double roll in new[] { 0d, 0.25, 0.5, 0.75, 1d })
+            // The enemy comes from the south towards the tank; one caster stands west of that line, one east.
+            Vector2 tank = new(1000, 1000), enemy = new(1000, 700), west = new(900, 800), east = new(1100, 800);
+            Assert.Multiple(() =>
             {
-                double turn = RvrFightTactics.EscapeTurn(roll, RvrFightMode.BehindTankMaxTurnDegrees);
-                Vector2 spot = RvrFightTactics.TurnedAwayPoint(tank, enemy, turn, RvrFightMode.BehindTankMaxDistance);
-                Vector2 toEnemy = Vector2.Normalize(enemy - tank), toSpot = Vector2.Normalize(spot - tank);
-                double angle = System.Math.Acos(System.Math.Clamp(Vector2.Dot(toEnemy, toSpot), -1f, 1f)) * 180 / System.Math.PI;
-                Assert.That(angle, Is.GreaterThanOrEqualTo(180 - RvrFightMode.BehindTankMaxTurnDegrees - 0.01),
-                    $"roll {roll}: the spot is on the far side of the tank");
-            }
+                foreach (Vector2 bot in new[] { west, east })
+                foreach (double roll in new[] { 0d, 0.25, 0.5, 0.75, 1d })
+                {
+                    int side = RvrFightTactics.TankSide(tank, enemy, bot);
+                    float distance = RvrFightTactics.EscapeDistance(roll, RvrFightMode.TankSideMinDistance, RvrFightMode.TankSideMaxDistance);
+                    Vector2 spot = RvrFightTactics.TurnedAwayPoint(tank, enemy, RvrFightTactics.TankSideTurn(side, roll), distance);
+                    Vector2 line = Vector2.Normalize(tank - enemy), toSpot = Vector2.Normalize(spot - tank);
+                    double angle = System.Math.Acos(System.Math.Clamp(Vector2.Dot(line, toSpot), -1f, 1f)) * 180 / System.Math.PI;
+                    Assert.That(angle, Is.InRange(70 - 0.01, 110 + 0.01), $"bot {bot}, roll {roll}: beside the tank");
+                    Assert.That(Vector2.Distance(spot, tank), Is.InRange(RvrFightMode.TankSideMinDistance - 0.01, RvrFightMode.TankSideMaxDistance + 0.01),
+                        "out of the tank's melee, still near it");
+                    Assert.That(System.Math.Sign(spot.X - tank.X), Is.EqualTo(System.Math.Sign(bot.X - tank.X)),
+                        $"bot {bot}: on its own side, without crossing the melee");
+                }
+                Assert.That(RvrFightTactics.TankSide(tank, enemy, new Vector2(1000, 800)), Is.EqualTo(1), "on the line: a fixed side");
+            });
         }
 
         [Test]

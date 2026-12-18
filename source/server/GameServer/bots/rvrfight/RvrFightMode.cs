@@ -23,7 +23,7 @@ namespace DOL.GS
         public const int EscapeContactMargin = 150;
         /// <summary>A caster or healer escapes behind a tank of its group within this distance; with none, it steps away.</summary>
         public const int EscapeTankReach = 1500;
-        /// <summary>How far behind the tank, on the side away from the enemy.</summary>
+        /// <summary>The fallback spot of an escape to a tank: this far straight behind the tank, on the side away from the enemy.</summary>
         public const int BehindTankDistance = 150;
         /// <summary>With no tank near, how far it steps away from the enemy.</summary>
         public const int EscapeAwayDistance = 500;
@@ -36,10 +36,18 @@ namespace DOL.GS
         public const int EscapeAwayMinDistance = 400;
         /// <summary>...and this.</summary>
         public const int EscapeAwayMaxDistance = 600;
-        /// <summary>An escape behind a tank turns at random up to this many degrees around the tank, so the tank stays between...</summary>
-        public const double BehindTankMaxTurnDegrees = 45;
-        /// <summary>...at a random distance from <see cref="BehindTankDistance"/> to this.</summary>
-        public const int BehindTankMaxDistance = 250;
+        /// <summary>
+        /// Owner 2026-12-18 ("la fuga verso il tank si può cambiare in una fuga laterale (90 gradi rispetto al tank) altrimenti il
+        /// caster finisce nella mischia"): an escape to a tank goes to the tank's side, this many degrees off the line from the
+        /// enemy through the tank, on the side the bot already stands...
+        /// </summary>
+        public const double TankSideTurnDegrees = 90;
+        /// <summary>...give or take a random turn up to this...</summary>
+        public const double TankSideMaxWobbleDegrees = 20;
+        /// <summary>...at a random distance from the tank between this (out of its melee)...</summary>
+        public const int TankSideMinDistance = 400;
+        /// <summary>...and this.</summary>
+        public const int TankSideMaxDistance = 500;
         /// <summary>A random spot whose navmesh floor lies farther than this from it is dropped for the straight spot.</summary>
         public const int EscapeFloorTolerance = 150;
         /// <summary>Owner 2026-12-18 ("uso di sprint nelle fughe"): an escaping bot sprints with more endurance than this percent.</summary>

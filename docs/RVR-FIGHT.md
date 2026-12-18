@@ -58,12 +58,14 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
   - That enemy is within its melee reach plus 150 units.
   - The bot is not casting, is not mezzed or stunned, and can move.
 - **Where:**
-  - Behind the nearest living tank of its group within 1,500 units: 150 units beyond the tank, on the line from the
-    enemy through the tank, so the chaser meets the tank.
+  - Beside the nearest living tank of its group within 1,500 units (owner 2026-12-18: "la fuga verso il tank si può
+    cambiare in una fuga laterale (90 gradi rispetto al tank) altrimenti il caster finisce nella mischia"): 400 to 500
+    units from the tank, 90 degrees (give or take 20) off the line from the enemy through the tank, on the side of that
+    line the bot already stands, so it does not cross the melee and a chaser still passes by the tank. The old spot,
+    150 units straight behind the tank, is the fallback.
   - With no tank near: 500 units straight away from the enemy.
-  - Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random. Behind a
-    tank it turns up to 45 degrees around the tank at 150 to 250 units, so the tank stays between the bot and the enemy;
-    with no tank near it turns up to 60 degrees either side of straight away, at 400 to 600 units. A random spot with no
+  - Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random. Beside a
+    tank as above; with no tank near it turns up to 60 degrees either side of straight away, at 400 to 600 units. A random spot with no
     navmesh floor within 150 units falls back to the straight spot.
   - The spot is put on the navmesh floor, as for the boss step back.
   - Owner 2026-12-18 ("uso di sprint nelle fughe"): the bot sprints when it has more than 20% endurance, and stops
@@ -136,7 +138,7 @@ RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, 
 | `RVR_TANK_PROTECT action=guard` | a tank put Guard on a protected member hit in melee |
 | `RVR_TANK_PROTECT action=intercept` | a tank intercepted for a protected member below 50% |
 
-| `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`, random `turn` in degrees, `sprint`) |
+| `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped beside a tank of its group (`tank`, `to`, `turn` in degrees off the enemy-tank line, 0 for the straight fallback; `sprint`) |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |

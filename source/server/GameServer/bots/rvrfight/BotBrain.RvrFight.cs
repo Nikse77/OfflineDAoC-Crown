@@ -147,7 +147,7 @@ namespace DOL.AI.Brain
 
         /// <summary>
         /// The aggro turn of a caster or healer in RvR (asked right after the boss fight module): an enemy on it in melee makes it
-        /// escape behind the nearest tank of its group, or step away with none near. True when the turn is used; false leaves it
+        /// escape beside the nearest tank of its group, or step away with none near. True when the turn is used; false leaves it
         /// to the ordinary rules (and to them during a hold, after too many escapes).
         /// </summary>
         private bool TryRvrFightTurn()
@@ -185,11 +185,14 @@ namespace DOL.AI.Brain
                 ? RvrFightTactics.BehindTankPoint(new(tank.X, tank.Y), foe)
                 : RvrFightTactics.AwayPoint(me, foe);
             // Owner 2026-12-18 ("la fuga vorrei avesse una direzione più casuale"): each escape turns and stretches at random;
-            // a random spot with no navmesh floor near it falls back to the straight spot.
-            double turn = RvrFightTactics.EscapeTurn(Util.RandomDouble(),
-                tank != null ? RvrFightMode.BehindTankMaxTurnDegrees : RvrFightMode.EscapeAwayMaxTurnDegrees);
+            // to a tank it goes to the tank's side, on the bot's own side of the enemy-tank line, out of the tank's melee
+            // ("fuga laterale (90 gradi rispetto al tank)"). A random spot with no navmesh floor near it falls back to the
+            // straight spot.
+            double turn = tank != null
+                ? RvrFightTactics.TankSideTurn(RvrFightTactics.TankSide(new(tank.X, tank.Y), foe, me), Util.RandomDouble())
+                : RvrFightTactics.EscapeTurn(Util.RandomDouble(), RvrFightMode.EscapeAwayMaxTurnDegrees);
             float distance = tank != null
-                ? RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.BehindTankDistance, RvrFightMode.BehindTankMaxDistance)
+                ? RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.TankSideMinDistance, RvrFightMode.TankSideMaxDistance)
                 : RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.EscapeAwayMinDistance, RvrFightMode.EscapeAwayMaxDistance);
             Vector2 turned = RvrFightTactics.TurnedAwayPoint(tank != null ? new(tank.X, tank.Y) : me, foe, turn, distance);
             Vector3 spot = OnTheFloor(new Vector3(turned.X, turned.Y, Body.Z));
