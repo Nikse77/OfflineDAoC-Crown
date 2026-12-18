@@ -39,8 +39,9 @@ Tanks are Armsman, Paladin, Reaver, Warrior, Thane, Hero, Champion and Sluaghbin
 
 ## 3. Casters and healers: escape melee (owner 2026-12-18)
 
-Who: the same classes as against an epic boss (`RvrFightMode.KeepsDistance`): spell-range casters, grouped Bards, Clerics,
-Druids and Healers. Friars, Wardens, Shamans and the other melee hybrids keep their ordinary rules.
+Who (`RvrFightMode.KeepsDistance`): the classes that keep away from an epic boss (spell-range casters, grouped Bards,
+Clerics, Druids, Healers) plus, in RvR only, every Shaman and every Bard (owner 2026-12-18). Friars, Wardens and the other
+melee hybrids keep their ordinary rules. Outside RvR the Shaman keeps its hybrid melee (`ShamanBotCombatPolicy`).
 
 Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTurn`).
 

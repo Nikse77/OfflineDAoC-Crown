@@ -47,9 +47,13 @@ namespace DOL.GS
             bot is { IsAutonomousWorldBot: true, IsPlayerLedGroup: false } && AutonomousWorldBotController.IsBattleground(bot);
 
         /// <summary>
-        /// The casters and healers that keep away from melee: the same classes as against an epic boss (spell-range casters, grouped
-        /// Bards, Clerics, Druids, Healers). Friars, Wardens, Shamans and the other melee hybrids keep their ordinary rules.
+        /// The casters and healers that keep away from melee in RvR: the classes that do so against an epic boss (spell-range
+        /// casters, grouped Bards, Clerics, Druids, Healers) plus, in RvR only, every Shaman and every Bard (owner 2026-12-18:
+        /// "Shaman non sa combattere in mischia", "solo rvr, anche il bardo"). Friars, Wardens and the other melee hybrids keep
+        /// their ordinary rules.
         /// </summary>
-        public static bool KeepsDistance(GameBot bot) => BossFightMode.KeepsDistance(bot);
+        public static bool KeepsDistance(GameBot bot) =>
+            bot?.CharacterClass != null &&
+            RvrFightTactics.KeepsDistance(BossFightMode.KeepsDistance(bot), (eCharacterClass)bot.CharacterClass.ID);
     }
 }

@@ -52,6 +52,10 @@ namespace DOL.GS
             attackersOnOther && !enemyCharacterNear ? AssistPool.Others :
             AssistPool.None;
 
+        /// <summary>Whether a class keeps away from melee in RvR: the epic boss rule, or a Shaman or Bard. Pure.</summary>
+        public static bool KeepsDistance(bool keepsDistanceAgainstBoss, eCharacterClass characterClass) =>
+            keepsDistanceAgainstBoss || characterClass is eCharacterClass.Shaman or eCharacterClass.Bard;
+
         /// <summary>An enemy targeting a caster or healer is on it: within its melee reach plus <see cref="RvrFightMode.EscapeContactMargin"/>. Pure.</summary>
         public static bool IsMeleeContact(float enemyToBot, int enemyMeleeReach) =>
             enemyToBot <= enemyMeleeReach + RvrFightMode.EscapeContactMargin;

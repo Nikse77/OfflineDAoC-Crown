@@ -63,6 +63,19 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ShamansAndBardsAlsoKeepAwayFromMeleeInRvr()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.KeepsDistance(true, eCharacterClass.Cleric), Is.True, "the epic boss classes");
+                Assert.That(RvrFightTactics.KeepsDistance(false, eCharacterClass.Shaman), Is.True, "a Shaman");
+                Assert.That(RvrFightTactics.KeepsDistance(false, eCharacterClass.Bard), Is.True, "a Bard, grouped or not");
+                Assert.That(RvrFightTactics.KeepsDistance(false, eCharacterClass.Friar), Is.False, "a Friar keeps its rules");
+                Assert.That(RvrFightTactics.KeepsDistance(false, eCharacterClass.Warden), Is.False, "a Warden keeps its rules");
+            });
+        }
+
+        [Test]
         public void AnEnemyWithinItsMeleeReachPlusTheMarginIsOnTheBot()
         {
             Assert.Multiple(() =>
