@@ -405,6 +405,9 @@ namespace DOL.GS.Styles
 			else
 			{
 				perfect = true;
+				// Owner 2026-12-19: a bot's positional style that landed is counted and logged by the RvR fight module.
+				if (living is GameBot { Brain: DOL.AI.Brain.BotBrain botBrain } && style.OpeningRequirementType == Style.eOpening.Positional)
+					botBrain.OnRvrPositionalStyle(target, style);
 				double spec = living.GetModifiedSpecLevel(style.Spec);
 
 				// Two-handed weapons received a damage bonus in 1.82.

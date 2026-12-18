@@ -18,6 +18,8 @@ namespace DOL.AI.Brain
         private readonly Queue<long> _rvrEscapes = new();
         private bool _rvrEscapeSprint;
         private long _nextRvrFlank, _rvrFlankUntil, _nextRvrFlankLog;
+        private long _nextRvrPositionalStyleLog;
+        private int _rvrPositionalStyles;
         private long _nextRvrIncSpread, _rvrIncSpreadUntil;
 
         /// <summary>A caster is stepping aside at the start of an inc: the RvR controller does not stop that walk.</summary>
@@ -140,6 +142,28 @@ namespace DOL.AI.Brain
                          $"region={Body.CurrentRegionID}");
             }
             return true;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-19: a positional style of this bot landed (StyleProcessor.ExecuteStyle, on the bot's own attack). In RvR it
+        /// is counted and logged as RVR_POSITIONAL_STYLE at most once every
+        /// <see cref="RvrFightMode.PositionalStyleLogIntervalMilliseconds"/>, with the count since the last line.
+        /// </summary>
+        public void OnRvrPositionalStyle(GameLiving target, DOL.GS.Styles.Style style)
+        {
+            GameBot bot = BotBody;
+            if (bot == null || target == null || style == null || !RvrFightMode.Applies(bot))
+                return;
+            _rvrPositionalStyles++;
+            long now = GameLoop.GameLoopTime;
+            if (now < _nextRvrPositionalStyleLog || !log.IsInfoEnabled)
+                return;
+            _nextRvrPositionalStyleLog = now + RvrFightMode.PositionalStyleLogIntervalMilliseconds;
+            log.Info($"RVR_POSITIONAL_STYLE bot=\"{Body.Name}\" id={bot.DatabaseID} class=\"{bot.ClassName}\" style=\"{style.Name}\" " +
+                     $"position={RvrFightTactics.PositionName(style.OpeningRequirementValue)} target=\"{target.Name}\" " +
+                     $"targetMoving={target.IsMoving} angle={(int)target.GetAngle(Body)} count={_rvrPositionalStyles} " +
+                     $"region={Body.CurrentRegionID}");
+            _rvrPositionalStyles = 0;
         }
 
         /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>

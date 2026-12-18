@@ -260,6 +260,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void APositionalStyleIsLoggedByItsOpeningPosition()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.PositionName((int)DOL.GS.Styles.Style.eOpeningPosition.Back), Is.EqualTo("back"));
+                Assert.That(RvrFightTactics.PositionName((int)DOL.GS.Styles.Style.eOpeningPosition.Side), Is.EqualTo("side"));
+                Assert.That(RvrFightTactics.PositionName((int)DOL.GS.Styles.Style.eOpeningPosition.Front), Is.EqualTo("front"));
+                Assert.That(RvrFightTactics.PositionName(-1), Is.EqualTo("other"));
+            });
+        }
+
+        [Test]
         public void AnEscapingBotSprintsOnlyWithEnduranceToSpare()
         {
             Assert.Multiple(() =>

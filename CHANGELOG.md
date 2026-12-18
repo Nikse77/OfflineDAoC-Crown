@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- RvR log `RVR_POSITIONAL_STYLE` (owner 2026-12-19): a bot's or companion's positional style that landed (StyleProcessor.ExecuteStyle, executed perfectly) is counted per bot and logged at most once every 30 seconds, with `position`, `targetMoving` (a fleeing caster), `angle` and the `count` since the last line. No behaviour change.
+
 - RvR melee escape sprints in 65% of the escapes instead of always (owner 2026-12-19: "lo sprint per la fuga nel 65% delle volte anziché sempre"), still only above 20% endurance. `RvrFightMode.EscapeSprintChancePercent`; `SprintsOnEscape` takes the roll.
 
 - RvR melee escape: no more escape to a tank (owner 2026-12-18: "eliminiamo la fuga verso il tank, lasciamo solo la fuga normale ma in una direzione casuale nei 180 gradi opposti a da dove arriva l'attaccante"). The spot behind the tank lay in the tank's own melee, on the chaser's line, and the side spot tried in between was dropped before install. A caster or healer now always steps away from the enemy, turned at random up to 90 degrees either side of straight away (was 60), 400-600 units; the straight spot 500 away stays the fallback. Removed `NearestRvrTank`, `BehindTankPoint`, `EscapeTankReach`, `BehindTankDistance`; `RVR_MELEE_ESCAPE` logs only `away`/`hold`/`heal` and no `tank` field. Test `TheEscapeNeverGoesTowardsTheAttacker`.

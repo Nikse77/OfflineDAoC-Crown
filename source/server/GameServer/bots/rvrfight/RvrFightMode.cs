@@ -76,6 +76,8 @@ namespace DOL.GS
         public const long FlankWalkMilliseconds = 1_500;
         /// <summary>RVR_FLANK is logged at most this often per bot.</summary>
         public const long FlankLogIntervalMilliseconds = 30_000;
+        /// <summary>RVR_POSITIONAL_STYLE is logged at most this often per bot, with the count since its last line.</summary>
+        public const long PositionalStyleLogIntervalMilliseconds = 30_000;
         /// <summary>At most one escape per bot in this time.</summary>
         public const long EscapeIntervalMilliseconds = 4_000;
         /// <summary>An escape is walked for at most this long before the bot fights again.</summary>

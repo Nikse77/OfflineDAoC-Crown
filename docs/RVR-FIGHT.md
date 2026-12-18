@@ -134,6 +134,7 @@ RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, 
 | `RVR_TANK_PROTECT action=guard` | a tank put Guard on a protected member hit in melee |
 | `RVR_TANK_PROTECT action=intercept` | a tank intercepted for a protected member below 50% |
 
+| `RVR_POSITIONAL_STYLE` | a bot's positional style landed in RvR (`style`, `position` back/side/front, `target`, `targetMoving`, `angle`, `count` landed since the bot's last line); at most once every 30 seconds per bot |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away (`to`, random `turn` in degrees off straight away, 0 for the straight fallback; `sprint`) |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |

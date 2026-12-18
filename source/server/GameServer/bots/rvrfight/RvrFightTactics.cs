@@ -141,6 +141,15 @@ namespace DOL.GS
         /// <summary>Beside the target: the side-style arc of StyleProcessor.CanUseStyle. Pure.</summary>
         public static bool InSideArc(double angle) => angle >= 45 && angle <= 150 || angle >= 210 && angle <= 315;
 
+        /// <summary>Owner 2026-12-19: the log name of a positional style's opening position (back, side, front). Pure.</summary>
+        public static string PositionName(int openingRequirementValue) => openingRequirementValue switch
+        {
+            (int)DOL.GS.Styles.Style.eOpeningPosition.Back => "back",
+            (int)DOL.GS.Styles.Style.eOpeningPosition.Side => "side",
+            (int)DOL.GS.Styles.Style.eOpeningPosition.Front => "front",
+            _ => "other",
+        };
+
         /// <summary>In the target's front half. Pure.</summary>
         public static bool InFrontHalf(double angle) => angle < 90 || angle > 270;
 
