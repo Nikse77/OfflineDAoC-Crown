@@ -269,7 +269,8 @@ namespace DOL.UnitTests
             var low = Style(11, level: 2, growth: .7);
             var high = Style(11, level: 40, growth: .2);
             Assert.That(BotMeleeStylePolicy.IsEligible(low), Is.True);
-            Assert.That(BotMeleeStylePolicy.IsEligible(Style(11, opening: 2)), Is.False);
+            // Owner 2026-12-18 ("stili posizionali"): positional styles are eligible; CanUseStyle checks the real angle.
+            Assert.That(BotMeleeStylePolicy.IsEligible(Style(11, opening: 2)), Is.True);
             Assert.That(BotMeleeStylePolicy.IsEligible(Style(11, opening: 1)), Is.True);
             Assert.That(BotMeleeStylePolicy.Better(low, high), Is.True);
         }
