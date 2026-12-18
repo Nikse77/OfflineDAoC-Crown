@@ -114,6 +114,21 @@ namespace DOL.GS
         /// <summary>Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>. Pure.</summary>
         public static bool SprintsOnEscape(int endurancePercent) => endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent;
 
+        /// <summary>Owner 2026-12-18: the side a group member steps to at the start of an inc, alternating by its place in the group. Pure.</summary>
+        public static int IncSpreadSide(int groupIndex) => groupIndex % 2 == 0 ? 1 : -1;
+
+        /// <summary>
+        /// Owner 2026-12-18: the spot <paramref name="distance"/> from <paramref name="me"/>, across the line from the enemy to the
+        /// middle of the group, on <paramref name="side"/> (+1 or -1), so the group opens like a fan instead of standing in the
+        /// enemy's line. Pure.
+        /// </summary>
+        public static Vector2 IncSpreadPoint(Vector2 me, Vector2 groupMiddle, Vector2 enemy, int side, float distance)
+        {
+            Vector2 line = Away(groupMiddle, enemy);
+            Vector2 across = new(-line.Y, line.X);
+            return me + across * (side >= 0 ? 1 : -1) * distance;
+        }
+
         /// <summary>Behind the target: the back-style arc of StyleProcessor.CanUseStyle (angle from the target's front, degrees). Pure.</summary>
         public static bool InBackArc(double angle) => angle > 150 && angle < 210;
 

@@ -45,6 +45,24 @@ namespace DOL.GS
         /// <summary>Owner 2026-12-18 ("uso di sprint nelle fughe"): an escaping bot sprints with more endurance than this percent.</summary>
         public const int EscapeSprintAboveEndurancePercent = 20;
 
+        // ----- spread at the start of an inc (owner 2026-12-18: "il gruppo quando inizia l'inc non restasse nella linea di
+        // intercettazione ma si allargasse un po'")
+
+        /// <summary>A caster with a group member this close at the start of a fight is in a heap...</summary>
+        public const int IncSpreadCrowdRadius = 150;
+        /// <summary>...and steps sideways, across the line from the enemy to its group, a random distance from this...</summary>
+        public const int IncSpreadMinDistance = 250;
+        /// <summary>...to this.</summary>
+        public const int IncSpreadMaxDistance = 350;
+        /// <summary>One spread per fight: not again within this time.</summary>
+        public const long IncSpreadIntervalMilliseconds = 30_000;
+        /// <summary>The spread step is walked for at most this long.</summary>
+        public const long IncSpreadWalkMilliseconds = 2_500;
+        /// <summary>The enemy that starts the spread is within this.</summary>
+        public const int IncSpreadEnemyReach = 3000;
+        /// <summary>The group's middle is taken from the members within this of the caster.</summary>
+        public const int IncSpreadGroupReach = 1500;
+
         // ----- melee flank (owner 2026-12-18: "stili posizionali")
 
         /// <summary>A melee attacker steps to this distance behind or beside its target (inside melee reach).</summary>

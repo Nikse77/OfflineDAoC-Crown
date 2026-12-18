@@ -91,6 +91,23 @@ Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdContr
 - **Who:** the classes with the Quickcast ability in the database (Theurgist, Wizard, Sorcerer, Cabalist, Spiritmaster,
   Runemaster, Bonedancer, Bainshee, Eldritch, Enchanter, Mentalist, Animist). Healers have no Quickcast.
 
+## 3b. Casters: open up at the start of an inc (owner 2026-12-18)
+
+"il gruppo quando inizia l'inc non restasse nella linea di intercettazione ma si allargasse un po'". The travel formation
+is a tight ring of about 90 units around the leader; at the first contact the casters used to stay in that heap, in the
+enemy's line.
+
+Hook: the same aggro turn as the escape (`BotBrain.TryRvrIncSpread`), when there is no melee enemy to escape.
+
+- **Who:** a bot that keeps its distance (section 3), not a healer (healers keep their station), in a group.
+- **When:** its target is an enemy character within 3,000 units and a member of its group stands within 150 units. At most
+  once every 30 seconds (one look per fight, crowded or not); not while casting, mezzed or stunned.
+- **Where:** 250 to 350 units sideways, across the line from the enemy to the middle of its group (the members within
+  1,500 units). Neighbours in the group (by object id) go to opposite sides, so the group opens like a fan. A spot with no
+  navmesh floor within 150 units is skipped.
+- **Limits:** walked for at most 2.5 seconds; the RvR controller does not stop that walk. A melee enemy on the bot still
+  starts the escape.
+
 ## 4b. Melee attackers: behind or beside a busy enemy (owner 2026-12-18)
 
 Bots use positional styles since 2026-12-18 (`BotMeleeStylePolicy.IsEligible`; `CanUseStyle` checks the real angle). In
@@ -118,6 +135,7 @@ RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, 
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |
+| `RVR_INC_SPREAD` | a caster stepped aside at the start of an inc (`side` right or left, `step` in units, `to`) |
 | `RVR_FLANK` | a melee attacker stepped round its target (`targetOn` whom the target fights, `angle` from the target's front, `to` back or side); at most once every 30 s per bot |
 | `RVR_MELEE_ESCAPE action=heal` | a healer healed an emergency of its group (below 40%) before or during an escape |
 

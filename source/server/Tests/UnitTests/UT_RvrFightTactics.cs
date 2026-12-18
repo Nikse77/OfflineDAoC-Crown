@@ -226,6 +226,24 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void AtTheStartOfAnIncTheGroupOpensAcrossTheEnemysLine()
+        {
+            // The enemy comes from the south (y = -1000) towards the group's middle at the origin.
+            Vector2 enemy = new(0, -1000), middle = new(0, 0), me = new(10, 0);
+            Vector2 right = RvrFightTactics.IncSpreadPoint(me, middle, enemy, RvrFightTactics.IncSpreadSide(0), 300);
+            Vector2 left = RvrFightTactics.IncSpreadPoint(me, middle, enemy, RvrFightTactics.IncSpreadSide(1), 300);
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.IncSpreadSide(0), Is.EqualTo(1));
+                Assert.That(RvrFightTactics.IncSpreadSide(1), Is.EqualTo(-1), "neighbours in the group go to opposite sides");
+                Assert.That(right.Y, Is.EqualTo(0).Within(0.01), "across the line: no step towards or away from the enemy");
+                Assert.That(left.Y, Is.EqualTo(0).Within(0.01));
+                Assert.That(System.Math.Abs(right.X - left.X), Is.EqualTo(600).Within(0.01), "the two sides open 300 each way");
+                Assert.That(Vector2.Distance(right, me), Is.EqualTo(300).Within(0.01));
+            });
+        }
+
+        [Test]
         public void AnEscapingBotSprintsOnlyWithEnduranceToSpare()
         {
             Assert.Multiple(() =>

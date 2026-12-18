@@ -18,6 +18,59 @@ namespace DOL.AI.Brain
         private readonly Queue<long> _rvrEscapes = new();
         private bool _rvrEscapeSprint;
         private long _nextRvrFlank, _rvrFlankUntil, _nextRvrFlankLog;
+        private long _nextRvrIncSpread, _rvrIncSpreadUntil;
+
+        /// <summary>A caster is stepping aside at the start of an inc: the RvR controller does not stop that walk.</summary>
+        public bool RvrSpreading => GameLoop.GameLoopTime < _rvrIncSpreadUntil && Body?.IsMoving == true;
+
+        /// <summary>
+        /// Owner 2026-12-18 ("il gruppo quando inizia l'inc non restasse nella linea di intercettazione ma si allargasse un po'"):
+        /// at the start of a fight against an enemy character, a caster that keeps its distance (not a healer, which has its
+        /// station) with a group member within <see cref="RvrFightMode.IncSpreadCrowdRadius"/> steps sideways across the line
+        /// from the enemy to the group, to the side its place in the group gives. Once per fight
+        /// (<see cref="RvrFightMode.IncSpreadIntervalMilliseconds"/>). True while the step is walked.
+        /// </summary>
+        private bool TryRvrIncSpread()
+        {
+            if (RvrSpreading)
+                return true;
+            long now = GameLoop.GameLoopTime;
+            if (now < _nextRvrIncSpread || IsHealer || Body.IsCasting || Body.IsMezzed || Body.IsStunned || Body.MaxSpeed <= 0 ||
+                Body.Group == null || Body.TargetObject is not GameLiving foe || !foe.IsAlive || !IsEnemyCharacter(foe) ||
+                foe.CurrentRegion != Body.CurrentRegion || !Body.IsWithinRadius(foe, RvrFightMode.IncSpreadEnemyReach))
+                return false;
+
+            GameLiving[] members = Body.Group.GetMembersInTheGroup()
+                .Where(member => member?.IsAlive == true && member.CurrentRegionID == Body.CurrentRegionID &&
+                                 Body.IsWithinRadius(member, RvrFightMode.IncSpreadGroupReach))
+                .OrderBy(member => member.ObjectID)
+                .ToArray();
+            // One look per fight: crowded or not, the next look waits for the next fight.
+            _nextRvrIncSpread = now + RvrFightMode.IncSpreadIntervalMilliseconds;
+            if (!members.Any(member => member != Body && Body.IsWithinRadius(member, RvrFightMode.IncSpreadCrowdRadius)))
+                return false;
+
+            Vector2 middle = Vector2.Zero;
+            foreach (GameLiving member in members)
+                middle += new Vector2(member.X, member.Y);
+            middle /= members.Length;
+            int side = RvrFightTactics.IncSpreadSide(System.Array.IndexOf(members, Body));
+            float distance = RvrFightTactics.EscapeDistance(Util.RandomDouble(), RvrFightMode.IncSpreadMinDistance,
+                RvrFightMode.IncSpreadMaxDistance);
+            Vector2 point = RvrFightTactics.IncSpreadPoint(new(Body.X, Body.Y), middle, new(foe.X, foe.Y), side, distance);
+            Vector3 spot = OnTheFloor(new Vector3(point.X, point.Y, Body.Z));
+            if (Vector2.Distance(new(spot.X, spot.Y), point) > RvrFightMode.EscapeFloorTolerance)
+                return false;
+            StopWalkingToStation();
+            Body.StopFollowing();
+            BotBody.WalkTo(spot, BotBody.MaxSpeed);
+            _rvrIncSpreadUntil = now + RvrFightMode.IncSpreadWalkMilliseconds;
+            if (log.IsInfoEnabled)
+                log.Info($"RVR_INC_SPREAD bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" enemy=\"{foe.Name}\" " +
+                         $"enemyDistance={Body.GetDistanceTo(foe)} side={(side > 0 ? "right" : "left")} step={(int)distance} " +
+                         $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} region={Body.CurrentRegionID}");
+            return true;
+        }
 
         /// <summary>A melee attacker is stepping round its target: the RvR controller does not stop that walk.</summary>
         public bool RvrFlanking => GameLoop.GameLoopTime < _rvrFlankUntil && Body?.IsMoving == true;
@@ -97,7 +150,7 @@ namespace DOL.AI.Brain
             long now = GameLoop.GameLoopTime;
             if (now < _nextRvrEscape || now < _rvrEscapeHoldUntil || Body.IsCasting || Body.IsMezzed || Body.IsStunned ||
                 Body.MaxSpeed <= 0 || RvrMeleeOnMe() is not GameLiving enemy)
-                return false;
+                return TryRvrIncSpread();
             // Owner 2026-12-18: an emergency of its group first; the escape waits for the next turn.
             if (TryRvrEmergencyHeal(enemy, walking: false))
                 return true;
