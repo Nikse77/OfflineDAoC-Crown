@@ -37,6 +37,8 @@ namespace DOL.GS
         public const int EscapeFloorTolerance = 150;
         /// <summary>Owner 2026-12-18 ("uso di sprint nelle fughe"): an escaping bot sprints with more endurance than this percent.</summary>
         public const int EscapeSprintAboveEndurancePercent = 20;
+        /// <summary>Owner 2026-12-19 ("lo sprint per la fuga nel 65% delle volte anziché sempre"): the chance an escape sprints.</summary>
+        public const int EscapeSprintChancePercent = 65;
 
         // ----- spread at the start of an inc (owner 2026-12-18: "il gruppo quando inizia l'inc non restasse nella linea di
         // intercettazione ma si allargasse un po'")

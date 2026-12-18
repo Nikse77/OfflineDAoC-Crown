@@ -63,7 +63,8 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
     away, so it never goes towards the attacker, and goes 400 to 600 units. A random spot with no navmesh floor within
     150 units falls back to 500 units straight away. The tanks still peel the chaser (section 2).
   - The spot is put on the navmesh floor, as for the boss step back.
-  - Owner 2026-12-18 ("uso di sprint nelle fughe"): the bot sprints when it has more than 20% endurance, and stops
+  - Owner 2026-12-18 ("uso di sprint nelle fughe"): the bot sprints when it has more than 20% endurance, in 65% of
+    the escapes (owner 2026-12-19: "nel 65% delle volte anziché sempre"), and stops
     sprinting when the escape ends. A sprinting bot runs 30% faster and pays 5 endurance per tick while it moves, like a
     player without Long Wind.
 - **Limits:**

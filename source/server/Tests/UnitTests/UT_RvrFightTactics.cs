@@ -264,8 +264,13 @@ namespace DOL.UnitTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(RvrFightTactics.SprintsOnEscape(RvrFightMode.EscapeSprintAboveEndurancePercent + 1), Is.True);
-                Assert.That(RvrFightTactics.SprintsOnEscape(RvrFightMode.EscapeSprintAboveEndurancePercent), Is.False);
+                int enough = RvrFightMode.EscapeSprintAboveEndurancePercent + 1;
+                Assert.That(RvrFightTactics.SprintsOnEscape(enough, 0), Is.True, "lowest roll sprints");
+                Assert.That(RvrFightTactics.SprintsOnEscape(enough, 0.64), Is.True, "below 65%");
+                Assert.That(RvrFightTactics.SprintsOnEscape(enough, 0.65), Is.False, "at 65% and above: no sprint");
+                Assert.That(RvrFightTactics.SprintsOnEscape(enough, 0.99), Is.False);
+                Assert.That(RvrFightTactics.SprintsOnEscape(RvrFightMode.EscapeSprintAboveEndurancePercent, 0), Is.False,
+                    "too little endurance: never");
             });
         }
     }

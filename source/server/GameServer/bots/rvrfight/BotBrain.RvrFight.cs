@@ -198,7 +198,7 @@ namespace DOL.AI.Brain
             StopWalkingToStation();
             Body.StopFollowing();
             // Owner 2026-12-18 ("uso di sprint nelle fughe"): sprint while endurance allows; EndRvrEscapeSprint stops it.
-            if (RvrFightTactics.SprintsOnEscape(Body.EndurancePercent) && BotBody.Sprint(true))
+            if (RvrFightTactics.SprintsOnEscape(Body.EndurancePercent, Util.RandomDouble()) && BotBody.Sprint(true))
                 _rvrEscapeSprint = true;
             BotBody.WalkTo(spot, BotBody.MaxSpeed);
             _nextRvrEscape = now + RvrFightMode.EscapeIntervalMilliseconds;

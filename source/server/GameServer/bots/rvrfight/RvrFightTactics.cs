@@ -106,8 +106,12 @@ namespace DOL.GS
         public static float EscapeDistance(double roll, int min, int max) =>
             (float)(min + Math.Clamp(roll, 0, 1) * (max - min));
 
-        /// <summary>Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>. Pure.</summary>
-        public static bool SprintsOnEscape(int endurancePercent) => endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent;
+        /// <summary>
+        /// Whether an escaping bot sprints: more endurance than <see cref="RvrFightMode.EscapeSprintAboveEndurancePercent"/>, and
+        /// a roll in [0, 1) below <see cref="RvrFightMode.EscapeSprintChancePercent"/> (owner 2026-12-19). Pure.
+        /// </summary>
+        public static bool SprintsOnEscape(int endurancePercent, double roll) =>
+            endurancePercent > RvrFightMode.EscapeSprintAboveEndurancePercent && roll * 100 < RvrFightMode.EscapeSprintChancePercent;
 
         /// <summary>
         /// Owner 2026-12-18 ("mezz e root devono venire prima dello spostamento"): a caster spreads only while the enemy is still out
