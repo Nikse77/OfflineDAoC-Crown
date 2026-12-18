@@ -75,7 +75,7 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
 
 Bots never quickcast, except here (`RvrQuickCast`, hook: `BotBrain.PvpCrowdControl`).
 
-- **When:** the bot fights by the RvR rules. A control spell (mezz, stun, root) with a cast time would be skipped
+- **When:** the bot fights by the RvR rules. A control spell (mezz, or a root of 99% or more: the bot's crowd control list has no stuns) with a cast time would be skipped
   because the bot is being interrupted. The bot has Quickcast, its 30-second wait is over, and it has the power for
   twice the cost.
 - **What:** the bot stops swinging its weapon, arms Quickcast for that spell only and casts it. The spell handler takes

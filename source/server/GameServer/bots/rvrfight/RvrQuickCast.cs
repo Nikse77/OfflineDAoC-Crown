@@ -4,7 +4,7 @@ using DOL.GS.SkillHandler;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-12-18: a caster of the RvR fight module uses Quickcast for one thing only, a control spell (mezz, stun, root)
+    /// Owner 2026-12-18: a caster of the RvR fight module uses Quickcast for one thing only, a control spell (mezz, or a root of 99% or more: the bot's crowd control list has no stuns)
     /// that an interruption would otherwise stop (<see cref="RvrFightTactics.UsesQuickCastForControl"/>). Quickcast stays off for
     /// bots in every other case: the spell handler takes it only for the spell this class armed. As for players, the spell
     /// cannot be interrupted, costs twice the power, and Quickcast waits <see cref="QuickCastAbilityHandler.DISABLE_DURATION"/>.
