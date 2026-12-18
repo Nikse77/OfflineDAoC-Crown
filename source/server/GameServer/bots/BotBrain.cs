@@ -3742,7 +3742,9 @@ namespace DOL.AI.Brain
             // returns it for a few seconds); every other pet is ignored in favour of any player or bot (rule 1).
             GameLiving meleePet = MeleePetToControl();
             // Owner 2026-12-17: an RvR tank with nobody to protect assists its group's attackers (RvR fight module, bots/rvrfight).
-            GameLiving rvrAssist = forcedTarget == null && protectionTarget == null && UsesRvrTankRules ? FindRvrAssistTarget() : null;
+            // Owner 2026-12-18: a companion tank keeps the companion target (RvrFightMode.AssistsAttackers).
+            GameLiving rvrAssist = forcedTarget == null && protectionTarget == null && UsesRvrTankRules &&
+                                   RvrFightMode.AssistsAttackers(BotBody) ? FindRvrAssistTarget() : null;
             // Like the pet's target above: in the aggro list, so the aggro state and the brief target hold keep it.
             if (rvrAssist != null)
                 AddToAggroList(rvrAssist, Math.Max(1, rvrAssist.EffectiveLevel));

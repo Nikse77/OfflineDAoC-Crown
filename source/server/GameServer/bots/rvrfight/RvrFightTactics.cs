@@ -28,6 +28,13 @@ namespace DOL.GS
         /// <summary>Which targets of the attackers a tank may assist on.</summary>
         public enum AssistPool { None, EnemyCharacters, Others }
 
+        /// <summary>Who fights by the RvR rules: an autonomous bot or a companion of a player, in an RvR area. Pure.</summary>
+        public static bool FightsByRvrRules(bool autonomous, bool playerLed, bool inRvrArea) =>
+            inRvrArea && (autonomous || playerLed);
+
+        /// <summary>Whether an RvR tank assists its group's attackers: not as a companion of a player. Pure.</summary>
+        public static bool AssistsAttackers(bool playerLed) => !playerLed;
+
         /// <summary>Whom an RvR tank protects: players, healers and casters. Pure.</summary>
         public static bool IsProtectedVictim(bool victimIsPlayer, bool victimIsHealer, bool victimIsCaster) =>
             victimIsPlayer || victimIsHealer || victimIsCaster;

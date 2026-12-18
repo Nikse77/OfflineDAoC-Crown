@@ -45,11 +45,19 @@ namespace DOL.GS
         public const long EscapeLogIntervalMilliseconds = 30_000;
 
         /// <summary>
-        /// A bot fights by the RvR rules: an autonomous gamebot, not led by a player, in the frontier, a battleground or a battle
-        /// region. Player-led companions and PvE keep the ordinary rules.
+        /// A bot fights by the RvR rules in the frontier, a battleground or a battle region: an autonomous gamebot, and (owner
+        /// 2026-12-18: "vorrei che il nuovo modulo rvr fosse applicato anche ai companion") a companion in a player's group, the
+        /// temporary helpers included. PvE keeps the ordinary rules.
         /// </summary>
         public static bool Applies(GameBot bot) =>
-            bot is { IsAutonomousWorldBot: true, IsPlayerLedGroup: false } && AutonomousWorldBotController.IsBattleground(bot);
+            bot != null && RvrFightTactics.FightsByRvrRules(bot.IsAutonomousWorldBot, bot.IsPlayerLedGroup,
+                AutonomousWorldBotController.IsBattleground(bot));
+
+        /// <summary>
+        /// A tank assists its group's attackers (<see cref="RvrFightTactics.ChooseAssistPool"/>) only outside a player's group: a
+        /// companion tank keeps the companion target, which follows the group and the RvR kill order.
+        /// </summary>
+        public static bool AssistsAttackers(GameBot bot) => bot != null && RvrFightTactics.AssistsAttackers(bot.IsPlayerLedGroup);
 
         /// <summary>
         /// The casters and healers that keep away from melee in RvR: the classes that do so against an epic boss (spell-range
