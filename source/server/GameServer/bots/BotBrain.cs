@@ -3738,7 +3738,7 @@ namespace DOL.AI.Brain
             // Owner 2026-11-25: a pet on a healer of the group is the one pet a member may take, and only to stun it (MeleePetToControl
             // returns it for a few seconds); every other pet is ignored in favour of any player or bot (rule 1).
             GameLiving meleePet = MeleePetToControl();
-            // Owner 2026-12-17: an RvR tank with nobody to protect assists its group's attackers (BotBrain.RvrTankProtection).
+            // Owner 2026-12-17: an RvR tank with nobody to protect assists its group's attackers (RvR fight module, bots/rvrfight).
             GameLiving rvrAssist = forcedTarget == null && protectionTarget == null && UsesRvrTankRules ? FindRvrAssistTarget() : null;
             // Like the pet's target above: in the aggro list, so the aggro state and the brief target hold keep it.
             if (rvrAssist != null)
@@ -4633,7 +4633,7 @@ namespace DOL.AI.Brain
             Group protectGroup = Body?.Group;
             if (!IsTankClass || protectGroup == null)
                 return null;
-            // Owner 2026-12-17: in RvR the tank protects casters, healers and players only, melee threats first (BotBrain.RvrTankProtection).
+            // Owner 2026-12-17: in RvR the tank protects casters, healers and players only, melee threats first (RvR fight module, bots/rvrfight).
             if (UsesRvrTankRules)
                 return FindRvrProtectionTarget();
 

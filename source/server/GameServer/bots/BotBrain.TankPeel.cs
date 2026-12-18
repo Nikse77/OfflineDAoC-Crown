@@ -10,8 +10,8 @@ namespace DOL.AI.Brain
     /// goes to the tank; Guard, only with a shield in use, covers the squishiest member a monster is hitting in melee
     /// (otherwise the healer); Intercept, on its one-minute reuse, takes the blows for a squishy member below half health
     /// being hit next to the tank. The existing priority taunt still pulls monsters off group members.
-    /// Owner 2026-12-17: in RvR (UsesRvrTankRules) only casters, healers and players are covered, and enemy players and bots
-    /// in melee reach count as hitting them (the monster-only check never fired against players or bots).
+    /// Owner 2026-12-17: in RvR (the RvR fight module, bots/rvrfight) only casters, healers and players are covered, and enemy
+    /// players and bots in melee reach count as hitting them (the monster-only check never fired against players or bots).
     /// </summary>
     public partial class BotBrain
     {
@@ -48,7 +48,7 @@ namespace DOL.AI.Brain
                 Apply(eEffect.Protect, protectTarget);
             if (guard && ShieldInUse(bot) && (threatened ?? healer) is GameLiving guardTarget &&
                 Apply(eEffect.Guard, guardTarget) && rvr && guardTarget == threatened)
-                LogRvrTankProtect("guard", threatened, null, $"health={threatened.HealthPercent}");
+                LogRvrTankProtect("guard", ref _nextRvrGuardLogTick, threatened, null, $"health={threatened.HealthPercent}");
             if (intercept && threatened != null && threatened.HealthPercent < InterceptHealthPercent &&
                 bot.IsWithinRadius(threatened, InterceptAbilityHandler.INTERCEPT_DISTANCE) &&
                 bot.GetAbility(Abilities.Intercept) is Ability interceptAbility && bot.GetSkillDisabledDuration(interceptAbility) <= 0)
@@ -59,7 +59,7 @@ namespace DOL.AI.Brain
                     InterceptAbilityHandler.CancelOurEffectThenAddOnTarget(bot, threatened);
                     bot.DisableSkill(interceptAbility, InterceptAbilityHandler.REUSE_TIMER);
                     if (rvr)
-                        LogRvrTankProtect("intercept", threatened, null, $"health={threatened.HealthPercent}");
+                        LogRvrTankProtect("intercept", ref _nextRvrInterceptLogTick, threatened, null, $"health={threatened.HealthPercent}");
                 }
             }
         }
@@ -99,18 +99,6 @@ namespace DOL.AI.Brain
                 if (npc.IsAlive && npc.TargetObject == member && (npc.IsAttacking || npc.InCombat) &&
                     npc.IsWithinRadius(member, npc.MeleeAttackRange + 50) && npc is not GameBot)
                     return true;
-            return false;
-        }
-
-        /// <summary>RvR: an enemy player, bot or monster in melee reach is attacking this member.</summary>
-        private static bool BeingHitInMeleeRvr(GameLiving member)
-        {
-            bool Hits(GameLiving enemy) => enemy.IsAlive && enemy.Realm != member.Realm && enemy.TargetObject == member &&
-                (enemy.IsAttacking || enemy.InCombat) && enemy.IsWithinRadius(member, enemy.MeleeAttackRange + 50);
-            foreach (GamePlayer player in member.GetPlayersInRadius(400))
-                if (Hits(player)) return true;
-            foreach (GameNPC npc in member.GetNPCsInRadius(400))
-                if (!AutonomousPetTargeting.IsPlayerPet(npc) && Hits(npc)) return true;
             return false;
         }
 
