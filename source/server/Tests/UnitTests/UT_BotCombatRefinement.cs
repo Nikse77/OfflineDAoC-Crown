@@ -368,6 +368,31 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void EverySwingPicksAgainButADeliberateStunKeepsItsPlaceOverACombo()
+        {
+            var bot = MeleeStyleBot();
+            var opener = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            var other = Style((int)eObjectType.Sword, level: 11, growth: .5);
+            var followUp = new Style(new DbStyle { Name = "follow", ID = 96, SpecKeyName = Specs.Sword, SpecLevelRequirement = 12,
+                WeaponTypeRequirement = (int)eObjectType.Sword, OpeningRequirementValue = opener.ID,
+                AttackResultRequirement = (int)DOL.GS.Styles.Style.eAttackResultRequirement.Style, GrowthRate = .3 }, null);
+            var stun = Style((int)eObjectType.Sword, level: 13, growth: .1);
+            stun.Procs.Add(new StyleProcInfo(new Spell(new DbSpell { Name = "stun", SpellID = 1, Type = eSpellType.Stun.ToString(),
+                Target = "ENEMY", Icon = 1 }, 1), 0, 100));
+            bot.Styles = new List<Style> { opener, other, followUp, stun };
+            var afterOpener = new AttackData { AttackResult = eAttackResult.HitStyle, Style = opener };
+            Assert.Multiple(() =>
+            {
+                bot.styleComponent.NextCombatStyle = opener;
+                Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.Not.SameAs(opener),
+                    "an ordinary queued style is not swung again: the swing picks anew");
+                Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(followUp), "the combo follow-up");
+                bot.styleComponent.NextCombatStyle = stun;
+                Assert.That(BotMeleeStylePolicy.Select(bot, afterOpener, true, .5), Is.SameAs(stun), "a queued stun beats the combo");
+            });
+        }
+
+        [Test]
         public void GroupedNonTankBotsSkipTauntStylesButTanksAndLoneBotsKeepThem()
         {
             var bot = MeleeStyleBot();

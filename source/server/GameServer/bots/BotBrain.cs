@@ -4475,8 +4475,10 @@ namespace DOL.AI.Brain
                 Body.styleComponent.NextCombatStyle = stun;
                 return;
             }
-            Body.styleComponent.NextCombatStyle = BotMeleeStylePolicy.Select(BotBody,
-                Body.attackComponent.attackAction.LastAttackData, false);
+            // Owner 2026-12-19: an ordinary pick is no longer queued. A bot's queued style is not cleared after the swing (a
+            // player's is), so a queued pick was swung again and again and the per-swing choice (combo, positional, anytime at
+            // random by growth) never ran; NpcAttackAction picks it at every swing. Only deliberate styles stay queued: the stun
+            // above, the tank's taunt (TryPriorityTaunt), the stealth opener.
         }
 
         private bool SwitchToUsableMeleeWeapon()

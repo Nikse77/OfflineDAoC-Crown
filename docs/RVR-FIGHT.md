@@ -118,8 +118,8 @@ Since 2026-12-19 every bot and companion, everywhere, picks its style in this or
 disposizione uso quello", then "prima di tutto posizionale", then "un anytime", "a caso con maggiore probabilità
 all'aumento danno"): a combo follow-up or a reaction usable now (after a parry, block or evade, or the enemy's attack);
 else a positional style it is placed for; else an anytime style, combo openers included. Within the group the pick is
-random, each style as likely as its growth rate; one with no growth only when none has any. A stealth opener and a queued
-tank taunt keep their place; any other queued style gives way to a combo follow-up (`BotMeleeStylePolicy.Select`). A bot
+random, each style as likely as its growth rate; one with no growth only when none has any, picked anew at every swing.
+A queued stealth opener, taunt or stun keeps its place, even over a combo (`BotMeleeStylePolicy.Select`). A bot
 that is not a tank uses no taunt style while it is in a group (owner 2026-12-19); alone it still may. In
 RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
 

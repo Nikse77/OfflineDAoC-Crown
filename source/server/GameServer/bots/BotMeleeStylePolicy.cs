@@ -201,8 +201,9 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-12-19: the style of the next swing. A combo follow-up or a reaction usable now comes first; then a positional
         /// style the bot is placed for; then an anytime style (combo openers included, so combos start). Within each group the
-        /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>). A stealth opener and a queued tank taunt keep
-        /// their place; any other queued style gives way to a combo follow-up or reaction.
+        /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>), at every swing. Only a deliberate queued style keeps
+        /// its place, even over a combo: a stealth opener, a taunt, a stun (the melee pet control, the PvP stun); any other queued
+        /// style is ignored.
         /// </summary>
         public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued, double roll)
         {
@@ -233,8 +234,8 @@ namespace DOL.GS
                 else anytimes.Add(style);
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;
             }
-            if (preserveQueued && Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued)) &&
-                (combos.Count == 0 || combos.Contains(queued) || IsTauntStyle(bot, queued)))
+            if (preserveQueued && (IsTauntStyle(bot, queued) || IsStunStyle(queued)) && Usable(bot, queued, lastAttack) &&
+                !(avoidsTaunt && IsTauntStyle(bot, queued)))
                 return queued;
             bot.styleComponent.NextCombatBackupStyle = anytime;
             Style opener = StealthOpenerNow(bot, bot.TargetObject as GameLiving, lastAttack);
