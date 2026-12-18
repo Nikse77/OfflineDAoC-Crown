@@ -119,7 +119,8 @@ disposizione uso quello", then "prima di tutto posizionale", then "un anytime", 
 all'aumento danno"): a combo follow-up or a reaction usable now (after a parry, block or evade, or the enemy's attack);
 else a positional style it is placed for; else an anytime style, combo openers included. Within the group the pick is
 random, each style as likely as its growth rate; one with no growth only when none has any. A stealth opener and a queued
-tank taunt keep their place; any other queued style gives way to a combo follow-up (`BotMeleeStylePolicy.Select`). In
+tank taunt keep their place; any other queued style gives way to a combo follow-up (`BotMeleeStylePolicy.Select`). A bot
+that is not a tank uses no taunt style while it is in a group (owner 2026-12-19); alone it still may. In
 RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
 
 - **Who:** a bot of the damage role fighting by the RvR rules, not one that keeps its distance, not fighting at range and

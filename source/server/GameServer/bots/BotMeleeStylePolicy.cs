@@ -95,9 +95,13 @@ namespace DOL.GS
             return GameServer.ServerRules.IsObjectTypesEqual((eObjectType)style.WeaponTypeRequirement, type);
         }
 
-        /// <summary>Owner 2026-12-07: a temporary companion that is not a tank does not use an aggro (taunt) style.</summary>
+        /// <summary>
+        /// Owner 2026-12-07: a temporary companion that is not a tank does not use an aggro (taunt) style. Owner 2026-12-19: nor
+        /// does any other bot that is not a tank while it is in a group, so it does not pull the enemies off the group's tanks;
+        /// alone it still may (the enemies are its own anyway).
+        /// </summary>
         public static bool AvoidsTauntStyles(GameBot bot) =>
-            bot?.IsTemporaryGroupHelper == true && !BotPartyRoles.IsTank(bot);
+            bot != null && (bot.IsTemporaryGroupHelper || bot.Group != null) && !BotPartyRoles.IsTank(bot);
 
         private static bool IsTauntStyle(GameBot bot, Style style) =>
             style != null && bot?.StylesTaunt?.Contains(style) == true;

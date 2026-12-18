@@ -368,6 +368,27 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void GroupedNonTankBotsSkipTauntStylesButTanksAndLoneBotsKeepThem()
+        {
+            var bot = MeleeStyleBot();
+            var taunt = Style((int)eObjectType.Sword, level: 20, growth: .9);
+            var normal = Style((int)eObjectType.Sword, level: 10, growth: .5);
+            bot.Styles = new List<Style> { taunt, normal };
+            SetTauntStyles(bot, taunt);
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotMeleeStylePolicy.AvoidsTauntStyles(bot), Is.False, "alone: may taunt");
+                bot.Group = (Group)RuntimeHelpers.GetUninitializedObject(typeof(Group));
+                Assert.That(BotMeleeStylePolicy.AvoidsTauntStyles(bot), Is.True, "grouped non-tank");
+                Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(normal));
+                bot.styleComponent.NextCombatStyle = taunt;
+                Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(normal), "a queued taunt is dropped");
+                SetTankClass(bot);
+                Assert.That(BotMeleeStylePolicy.AvoidsTauntStyles(bot), Is.False, "a grouped tank keeps its taunt");
+            });
+        }
+
+        [Test]
         public void TemporaryTankCompanionsKeepTheirDeliberateTaunt()
         {
             var bot = MeleeStyleBot();
