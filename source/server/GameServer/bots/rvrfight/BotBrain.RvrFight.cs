@@ -94,7 +94,10 @@ namespace DOL.AI.Brain
             return healed;
         }
 
-        /// <summary>The nearest enemy that targets this bot and is on it in melee (players, bots, monsters; not pets, not mezzed or stunned).</summary>
+        /// <summary>
+        /// The nearest enemy that targets this bot and is on it in melee (players, bots, monsters; not pets, not mezzed or stunned),
+        /// fighting in melee (<see cref="RvrFightTactics.FightsInMelee"/>): not a caster casting from near it, not an archer.
+        /// </summary>
         private GameLiving RvrMeleeOnMe()
         {
             GameLiving nearest = null;
@@ -102,7 +105,9 @@ namespace DOL.AI.Brain
             void Consider(GameLiving enemy)
             {
                 if (enemy == null || !enemy.IsAlive || enemy.Realm == Body.Realm || enemy.TargetObject != Body ||
-                    enemy.IsMezzed || enemy.IsStunned || AutonomousPetTargeting.IsPlayerPet(enemy))
+                    enemy.IsMezzed || enemy.IsStunned || AutonomousPetTargeting.IsPlayerPet(enemy) ||
+                    !RvrFightTactics.FightsInMelee(enemy.attackComponent?.AttackState == true, enemy.IsCasting,
+                        enemy.ActiveWeaponSlot == eActiveWeaponSlot.Distance))
                     return;
                 float distance = Body.GetDistanceTo(enemy);
                 if (RvrFightTactics.IsMeleeContact(distance, enemy.MeleeAttackRange) && distance < nearestDistance)

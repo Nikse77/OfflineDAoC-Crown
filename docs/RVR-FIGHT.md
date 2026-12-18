@@ -47,6 +47,8 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
 
 - **When:**
   - An enemy (player, bot or monster; not a pet, not mezzed or stunned) targets the bot.
+  - That enemy fights in melee: its attack is on, it is not casting and it holds no ranged weapon. A caster casting from
+    near the bot and an archer do not start an escape.
   - That enemy is within its melee reach plus 150 units.
   - The bot is not casting, is not mezzed or stunned, and can move.
 - **Where:**

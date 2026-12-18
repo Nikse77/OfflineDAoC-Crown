@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- RvR melee escape only from enemies fighting in melee (owner 2026-12-18): in the first 30 minutes of 0.3.20, 127 of 1,113 escapes ran from enemy casters and healers casting from near the bot (two casters could chase each other off) and 6 from archers. The enemy must now have its attack on, not be casting and hold no ranged weapon (`RvrFightTactics.FightsInMelee`). Test: `UT_RvrFightTactics.OnlyAnEnemyFightingInMeleeStartsAnEscape` (not built or run yet).
+
 - RvR healers heal an emergency before and during a melee escape (owner 2026-12-18): when the most hurt member of its group (itself included) is below 40% (`RvrFightMode.EmergencyHealBelowPercent`, the epic boss module's walk emergency), a healer tries to heal before escaping (only an instant heal while an enemy is on it, as at its station); a heal that goes off delays the escape to the next turn. During an escape walk the same emergency stops it to heal. Log: `RVR_MELEE_ESCAPE action=heal`. Test: `UT_RvrFightTactics.AHealerHealsBeforeOrDuringAnEscapeOnlyForAnEmergency` (not built or run yet).
 
 - RvR Shamans and Bards escape melee too (owner 2026-12-18: "Shaman non sa combattere in mischia", "solo rvr, anche il bardo"): `RvrFightMode.KeepsDistance` adds every Shaman and every Bard (grouped or not) to the epic boss module's classes for the RvR melee escape. RvR only; outside RvR the Shaman keeps its hybrid melee (`ShamanBotCombatPolicy`). Test: `UT_RvrFightTactics.ShamansAndBardsAlsoKeepAwayFromMeleeInRvr` (not built or run yet).

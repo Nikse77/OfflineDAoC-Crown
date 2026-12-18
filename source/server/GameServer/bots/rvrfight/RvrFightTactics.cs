@@ -62,6 +62,12 @@ namespace DOL.GS
         public static bool IsMeleeContact(float enemyToBot, int enemyMeleeReach) =>
             enemyToBot <= enemyMeleeReach + RvrFightMode.EscapeContactMargin;
 
+        /// <summary>
+        /// An enemy fights in melee: its attack is on, it is not casting and it holds no ranged weapon. A caster casting from near
+        /// the bot or an archer is not one (owner 2026-12-18: 127 of the first 1,113 escapes ran from casters and healers). Pure.
+        /// </summary>
+        public static bool FightsInMelee(bool attackOn, bool casting, bool rangedWeapon) => attackOn && !casting && !rangedWeapon;
+
         /// <summary>Whether a healer heals before or during an escape: the most hurt member of its group is in an emergency. Pure.</summary>
         public static bool HealsDuringEscape(int lowestGroupHealthPercent) =>
             lowestGroupHealthPercent < RvrFightMode.EmergencyHealBelowPercent;

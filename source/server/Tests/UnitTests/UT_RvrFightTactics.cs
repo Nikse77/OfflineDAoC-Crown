@@ -76,6 +76,18 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void OnlyAnEnemyFightingInMeleeStartsAnEscape()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.FightsInMelee(true, false, false), Is.True, "attacking with a melee weapon");
+                Assert.That(RvrFightTactics.FightsInMelee(false, false, false), Is.False, "attack off: a caster standing near");
+                Assert.That(RvrFightTactics.FightsInMelee(true, true, false), Is.False, "casting");
+                Assert.That(RvrFightTactics.FightsInMelee(true, false, true), Is.False, "an archer");
+            });
+        }
+
+        [Test]
         public void AnEnemyWithinItsMeleeReachPlusTheMarginIsOnTheBot()
         {
             Assert.Multiple(() =>
