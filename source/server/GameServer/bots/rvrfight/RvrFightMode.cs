@@ -5,8 +5,8 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-12-18: the RvR fight module, built like the epic boss module (bots/bossfight). It holds when a bot fights by the
     /// RvR rules and every threshold of those rules; <see cref="RvrFightTactics"/> holds the rules and BotBrain.RvrFight.cs the
-    /// brain's side. The ordinary brain asks the module at a few fixed points (the tank's protection pick, its assist, Guard and
-    /// Intercept); when the module has nothing to say the ordinary rules apply, and outside RvR nothing changes.
+    /// brain's side. The ordinary brain asks the module at a few fixed points (the aggro turn, the tank's protection pick, its
+    /// assist, Guard and Intercept); when the module has nothing to say the ordinary rules apply, and outside RvR nothing changes.
     /// </summary>
     public static class RvrFightMode
     {
@@ -19,11 +19,37 @@ namespace DOL.GS
         /// <summary>At most one RVR_TANK_PROTECT line of each action (peel, guard, intercept) per tank in this time.</summary>
         public const long TankProtectLogIntervalMilliseconds = 10_000;
 
+        /// <summary>An enemy this much beyond its melee reach from a caster or healer is already on it.</summary>
+        public const int EscapeContactMargin = 150;
+        /// <summary>A caster or healer escapes behind a tank of its group within this distance; with none, it steps away.</summary>
+        public const int EscapeTankReach = 1500;
+        /// <summary>How far behind the tank, on the side away from the enemy.</summary>
+        public const int BehindTankDistance = 150;
+        /// <summary>With no tank near, how far it steps away from the enemy.</summary>
+        public const int EscapeAwayDistance = 500;
+        /// <summary>At most one escape per bot in this time.</summary>
+        public const long EscapeIntervalMilliseconds = 4_000;
+        /// <summary>An escape is walked for at most this long before the bot fights again.</summary>
+        public const long EscapeWalkMilliseconds = 3_000;
+        /// <summary>This many escapes within <see cref="EscapeWindowMilliseconds"/>, with the enemy still on it, start a hold...</summary>
+        public const int EscapesBeforeHold = 3;
+        public const long EscapeWindowMilliseconds = 20_000;
+        /// <summary>...during which it fights back as before (instant spells, weapon) instead of escaping.</summary>
+        public const long EscapeHoldMilliseconds = 15_000;
+        /// <summary>A bot's RVR_MELEE_ESCAPE line at most this often (one clock for escapes, one for holds).</summary>
+        public const long EscapeLogIntervalMilliseconds = 30_000;
+
         /// <summary>
         /// A bot fights by the RvR rules: an autonomous gamebot, not led by a player, in the frontier, a battleground or a battle
         /// region. Player-led companions and PvE keep the ordinary rules.
         /// </summary>
         public static bool Applies(GameBot bot) =>
             bot is { IsAutonomousWorldBot: true, IsPlayerLedGroup: false } && AutonomousWorldBotController.IsBattleground(bot);
+
+        /// <summary>
+        /// The casters and healers that keep away from melee: the same classes as against an epic boss (spell-range casters, grouped
+        /// Bards, Clerics, Druids, Healers). Friars, Wardens, Shamans and the other melee hybrids keep their ordinary rules.
+        /// </summary>
+        public static bool KeepsDistance(GameBot bot) => BossFightMode.KeepsDistance(bot);
     }
 }

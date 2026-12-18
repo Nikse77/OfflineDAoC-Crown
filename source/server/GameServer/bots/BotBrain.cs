@@ -3593,6 +3593,9 @@ namespace DOL.AI.Brain
                 // Owner 2026-12-15: a caster or healer fighting an epic boss plays by the boss fight module first (BossFightTactics).
                 if (_brain.TryBossFightTurn())
                     return;
+                // Owner 2026-12-18: a caster or healer in RvR escapes an enemy on it in melee (RvR fight module, bots/rvrfight).
+                if (_brain.TryRvrFightTurn())
+                    return;
 
                 if (_brain.HoldsExclusiveSupportRole())
                 {

@@ -2625,8 +2625,9 @@ namespace DOL.GS
                 enemy = null;
             if (enemy != null)
             {
-                // A support healer on its way to its place in the party keeps walking (BotBrain.PerformStationSupport).
-                if (!brain.WalkingToStation)
+                // A support healer on its way to its place in the party keeps walking (BotBrain.PerformStationSupport),
+                // and so does a caster or healer escaping a melee enemy (RvR fight module, BotBrain.RvrEscaping).
+                if (!brain.WalkingToStation && !brain.RvrEscaping)
                 {
                     bot.StopMovingOnPath();
                     bot.StopMoving();

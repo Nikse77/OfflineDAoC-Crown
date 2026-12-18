@@ -1,17 +1,111 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using DOL.GS;
 
 namespace DOL.AI.Brain
 {
     /// <summary>
     /// Owner 2026-12-17/18: the brain's side of the RvR fight module (<see cref="RvrFightMode"/>, <see cref="RvrFightTactics"/>).
-    /// The ordinary brain calls it from FindProtectionTarget (the tank's protection pick), AttackMostWanted (the tank's assist)
-    /// and MaintainTankPeel (Guard and Intercept).
+    /// The ordinary brain calls it from the aggro turn (the escape of casters and healers), FindProtectionTarget (the tank's
+    /// protection pick), AttackMostWanted (the tank's assist) and MaintainTankPeel (Guard and Intercept).
     /// </summary>
     public partial class BotBrain
     {
         private long _nextRvrPeelLogTick, _nextRvrGuardLogTick, _nextRvrInterceptLogTick;
+        private long _nextRvrEscape, _rvrEscapeUntil, _rvrEscapeHoldUntil, _nextRvrEscapeLog, _nextRvrEscapeHoldLog;
+        private readonly Queue<long> _rvrEscapes = new();
+
+        /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>
+        public bool RvrEscaping => GameLoop.GameLoopTime < _rvrEscapeUntil && Body?.IsMoving == true;
+
+        /// <summary>
+        /// The aggro turn of a caster or healer in RvR (asked right after the boss fight module): an enemy on it in melee makes it
+        /// escape behind the nearest tank of its group, or step away with none near. True when the turn is used; false leaves it
+        /// to the ordinary rules (and to them during a hold, after too many escapes).
+        /// </summary>
+        private bool TryRvrFightTurn()
+        {
+            GameBot bot = BotBody;
+            if (bot == null || !RvrFightMode.Applies(bot) || !RvrFightMode.KeepsDistance(bot))
+                return false;
+            if (RvrEscaping)
+                return true;
+            long now = GameLoop.GameLoopTime;
+            if (now < _nextRvrEscape || now < _rvrEscapeHoldUntil || Body.IsCasting || Body.IsMezzed || Body.IsStunned ||
+                Body.MaxSpeed <= 0 || RvrMeleeOnMe() is not GameLiving enemy)
+                return false;
+
+            while (_rvrEscapes.Count > 0 && now - _rvrEscapes.Peek() > RvrFightMode.EscapeWindowMilliseconds)
+                _rvrEscapes.Dequeue();
+            if (RvrFightTactics.StartsEscapeHold(_rvrEscapes.Count))
+            {
+                _rvrEscapes.Clear();
+                _rvrEscapeHoldUntil = now + RvrFightMode.EscapeHoldMilliseconds;
+                LogRvrEscape("hold", ref _nextRvrEscapeHoldLog, enemy, null, Vector3.Zero);
+                return false;
+            }
+
+            GameLiving tank = NearestRvrTank();
+            Vector2 me = new(Body.X, Body.Y), foe = new(enemy.X, enemy.Y);
+            Vector2 point = tank != null
+                ? RvrFightTactics.BehindTankPoint(new(tank.X, tank.Y), foe)
+                : RvrFightTactics.AwayPoint(me, foe);
+            Vector3 spot = OnTheFloor(new Vector3(point.X, point.Y, Body.Z));
+            if (Body.attackComponent?.AttackState == true)
+                Body.StopAttack();
+            StopWalkingToStation();
+            Body.StopFollowing();
+            BotBody.WalkTo(spot, BotBody.MaxSpeed);
+            _nextRvrEscape = now + RvrFightMode.EscapeIntervalMilliseconds;
+            _rvrEscapeUntil = now + RvrFightMode.EscapeWalkMilliseconds;
+            _rvrEscapes.Enqueue(now);
+            LogRvrEscape(tank != null ? "tank" : "away", ref _nextRvrEscapeLog, enemy, tank, spot);
+            return true;
+        }
+
+        /// <summary>The nearest enemy that targets this bot and is on it in melee (players, bots, monsters; not pets, not mezzed or stunned).</summary>
+        private GameLiving RvrMeleeOnMe()
+        {
+            GameLiving nearest = null;
+            float nearestDistance = float.MaxValue;
+            void Consider(GameLiving enemy)
+            {
+                if (enemy == null || !enemy.IsAlive || enemy.Realm == Body.Realm || enemy.TargetObject != Body ||
+                    enemy.IsMezzed || enemy.IsStunned || AutonomousPetTargeting.IsPlayerPet(enemy))
+                    return;
+                float distance = Body.GetDistanceTo(enemy);
+                if (RvrFightTactics.IsMeleeContact(distance, enemy.MeleeAttackRange) && distance < nearestDistance)
+                {
+                    nearest = enemy;
+                    nearestDistance = distance;
+                }
+            }
+            foreach (GamePlayer player in Body.GetPlayersInRadius(600))
+                Consider(player);
+            foreach (GameNPC npc in Body.GetNPCsInRadius(600))
+                Consider(npc);
+            return nearest;
+        }
+
+        /// <summary>The nearest living tank of this bot's group within <see cref="RvrFightMode.EscapeTankReach"/>.</summary>
+        private GameLiving NearestRvrTank() =>
+            Body.Group?.GetMembersInTheGroup()
+                .Where(member => member != Body && member?.IsAlive == true && member.CurrentRegionID == Body.CurrentRegionID &&
+                                 IsTankPatient(member) && Body.IsWithinRadius(member, RvrFightMode.EscapeTankReach))
+                .OrderBy(member => Body.GetDistanceTo(member))
+                .FirstOrDefault();
+
+        private void LogRvrEscape(string action, ref long nextTick, GameLiving enemy, GameLiving tank, Vector3 spot)
+        {
+            long now = GameLoop.GameLoopTime;
+            if (now < nextTick || !log.IsInfoEnabled)
+                return;
+            nextTick = now + RvrFightMode.EscapeLogIntervalMilliseconds;
+            log.Info($"RVR_MELEE_ESCAPE bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" action={action} " +
+                     $"enemy=\"{enemy?.Name}\" enemyDistance={(enemy != null ? Body.GetDistanceTo(enemy) : -1)} tank=\"{tank?.Name}\" " +
+                     $"to={(int)spot.X},{(int)spot.Y},{(int)spot.Z} region={Body.CurrentRegionID}");
+        }
 
         /// <summary>The RvR tank rules apply: a tank fighting by the RvR rules.</summary>
         private bool UsesRvrTankRules => IsTankClass && RvrFightMode.Applies(BotBody);

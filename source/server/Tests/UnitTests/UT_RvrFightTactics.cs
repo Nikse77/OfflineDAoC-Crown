@@ -1,3 +1,4 @@
+using System.Numerics;
 using DOL.GS;
 using NUnit.Framework;
 
@@ -58,6 +59,42 @@ namespace DOL.UnitTests
                     "an enemy near and the attackers on the door: no assist");
                 Assert.That(RvrFightTactics.ChooseAssistPool(false, false, false), Is.EqualTo(RvrFightTactics.AssistPool.None),
                     "the attackers fight nothing");
+            });
+        }
+
+        [Test]
+        public void AnEnemyWithinItsMeleeReachPlusTheMarginIsOnTheBot()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.IsMeleeContact(350, 200), Is.True, "reach 200 + margin 150");
+                Assert.That(RvrFightTactics.IsMeleeContact(351, 200), Is.False, "just beyond");
+            });
+        }
+
+        [Test]
+        public void TheThirdEscapeInTheWindowStartsAHold()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.StartsEscapeHold(2), Is.False, "two escapes so far: one more");
+                Assert.That(RvrFightTactics.StartsEscapeHold(3), Is.True, "three escapes so far: fight back instead");
+            });
+        }
+
+        [Test]
+        public void TheEscapeGoesBehindTheTankAwayFromTheEnemy()
+        {
+            Vector2 behind = RvrFightTactics.BehindTankPoint(new Vector2(1000, 1000), new Vector2(1000, 700));
+            Vector2 away = RvrFightTactics.AwayPoint(new Vector2(0, 0), new Vector2(-100, 0));
+            Assert.Multiple(() =>
+            {
+                Assert.That(behind.X, Is.EqualTo(1000).Within(0.01), "on the line from the enemy through the tank");
+                Assert.That(behind.Y, Is.EqualTo(1000 + RvrFightMode.BehindTankDistance).Within(0.01), "150 beyond the tank");
+                Assert.That(away.X, Is.EqualTo(RvrFightMode.EscapeAwayDistance).Within(0.01), "500 straight away from the enemy");
+                Assert.That(away.Y, Is.EqualTo(0).Within(0.01));
+                Assert.That(RvrFightTactics.AwayPoint(new Vector2(5, 5), new Vector2(5, 5)).X, Is.EqualTo(5 + RvrFightMode.EscapeAwayDistance).Within(0.01),
+                    "enemy on the same spot: a fixed direction, never NaN");
             });
         }
     }

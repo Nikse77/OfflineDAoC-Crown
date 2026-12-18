@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace DOL.GS
 {
@@ -11,6 +12,10 @@ namespace DOL.GS
     /// <item>With nobody to protect it assists: the enemy most of its group's attackers are on, an enemy player or bot first; a
     /// door, keep guard or monster only when no enemy player or bot is near the tank (owner: "se non ci sono nemici va bene che
     /// picchi le porte").</item>
+    /// <item>A caster or healer an enemy is on in melee escapes (owner 2026-12-18): behind the nearest tank of its group, on the
+    /// side away from the enemy, so the tank meets it; with no tank near, a step straight away from the enemy. At most one escape
+    /// every <see cref="RvrFightMode.EscapeIntervalMilliseconds"/>; after <see cref="RvrFightMode.EscapesBeforeHold"/> escapes in
+    /// <see cref="RvrFightMode.EscapeWindowMilliseconds"/> it fights back as before for <see cref="RvrFightMode.EscapeHoldMilliseconds"/>.</item>
     /// </list>
     /// </summary>
     public static class RvrFightTactics
@@ -46,6 +51,27 @@ namespace DOL.GS
             attackersOnEnemyCharacter ? AssistPool.EnemyCharacters :
             attackersOnOther && !enemyCharacterNear ? AssistPool.Others :
             AssistPool.None;
+
+        /// <summary>An enemy targeting a caster or healer is on it: within its melee reach plus <see cref="RvrFightMode.EscapeContactMargin"/>. Pure.</summary>
+        public static bool IsMeleeContact(float enemyToBot, int enemyMeleeReach) =>
+            enemyToBot <= enemyMeleeReach + RvrFightMode.EscapeContactMargin;
+
+        /// <summary>Whether the escapes so far in the window start a hold (the bot fights back instead). Pure.</summary>
+        public static bool StartsEscapeHold(int escapesInWindow) => escapesInWindow >= RvrFightMode.EscapesBeforeHold;
+
+        /// <summary>The spot <see cref="RvrFightMode.BehindTankDistance"/> behind the tank, on the line from the enemy through the tank. Pure.</summary>
+        public static Vector2 BehindTankPoint(Vector2 tank, Vector2 enemy) =>
+            tank + Away(tank, enemy) * RvrFightMode.BehindTankDistance;
+
+        /// <summary>The spot <see cref="RvrFightMode.EscapeAwayDistance"/> from the bot, straight away from the enemy. Pure.</summary>
+        public static Vector2 AwayPoint(Vector2 bot, Vector2 enemy) =>
+            bot + Away(bot, enemy) * RvrFightMode.EscapeAwayDistance;
+
+        private static Vector2 Away(Vector2 from, Vector2 enemy)
+        {
+            Vector2 away = from - enemy;
+            return away.LengthSquared() < 1e-6f ? Vector2.UnitX : Vector2.Normalize(away);
+        }
 
         /// <summary>The assist choice: the target with the most attackers on it, the nearest to the tank on a tie; -1 when there is none. Pure.</summary>
         public static int PickAssistIndex(IReadOnlyList<(int Attackers, float DistanceToTank)> options)

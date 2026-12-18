@@ -37,7 +37,28 @@ Tanks are Armsman, Paladin, Reaver, Warrior, Thane, Hero, Champion and Sluaghbin
     1,500 units of the tank.
   - The target joins the tank's aggro list.
 
-## 3. Log markers
+## 3. Casters and healers: escape melee (owner 2026-12-18)
+
+Who: the same classes as against an epic boss (`RvrFightMode.KeepsDistance`): spell-range casters, grouped Bards, Clerics,
+Druids and Healers. Friars, Wardens, Shamans and the other melee hybrids keep their ordinary rules.
+
+Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTurn`).
+
+- **When:**
+  - An enemy (player, bot or monster; not a pet, not mezzed or stunned) targets the bot.
+  - That enemy is within its melee reach plus 150 units.
+  - The bot is not casting, is not mezzed or stunned, and can move.
+- **Where:**
+  - Behind the nearest living tank of its group within 1,500 units: 150 units beyond the tank, on the line from the
+    enemy through the tank, so the chaser meets the tank.
+  - With no tank near: 500 units straight away from the enemy.
+  - The spot is put on the navmesh floor, as for the boss step back.
+- **Limits:**
+  - At most one escape every 4 seconds, each walked for at most 3 seconds. The RvR controller does not stop that walk.
+  - After 3 escapes within 20 seconds with an enemy still on it, the bot stops escaping. For 15 seconds it fights back
+    as before (instant spells, weapon).
+
+## 4. Log markers
 
 | Marker | Meaning |
 |---|---|
@@ -45,4 +66,9 @@ Tanks are Armsman, Paladin, Reaver, Warrior, Thane, Hero, Champion and Sluaghbin
 | `RVR_TANK_PROTECT action=guard` | a tank put Guard on a protected member hit in melee |
 | `RVR_TANK_PROTECT action=intercept` | a tank intercepted for a protected member below 50% |
 
-Each action is logged at most once every 10 seconds per tank, with its own clock.
+| `RVR_MELEE_ESCAPE action=tank` | a caster or healer escaped behind a tank of its group (`tank`, `to`) |
+| `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away, no tank near |
+| `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
+
+Each tank action is logged at most once every 10 seconds per tank, with its own clock. `RVR_MELEE_ESCAPE` is logged at most
+once every 30 seconds per bot, with one clock for escapes and one for holds.
