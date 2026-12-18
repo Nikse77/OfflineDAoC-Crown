@@ -113,7 +113,13 @@ Hook: the same aggro turn as the escape (`BotBrain.TryRvrIncSpread`), when there
 
 ## 4b. Melee attackers: behind or beside a busy enemy (owner 2026-12-18)
 
-Bots use positional styles since 2026-12-18 (`BotMeleeStylePolicy.IsEligible`; `CanUseStyle` checks the real angle). In
+Bots use positional styles since 2026-12-18 (`BotMeleeStylePolicy.IsEligible`; `CanUseStyle` checks the real angle).
+Since 2026-12-19 every bot and companion, everywhere, picks its style in this order (owner: "se ho uno stile combo a
+disposizione uso quello", then "prima di tutto posizionale", then "un anytime", "a caso con maggiore probabilità
+all'aumento danno"): a combo follow-up or a reaction usable now (after a parry, block or evade, or the enemy's attack);
+else a positional style it is placed for; else an anytime style, combo openers included. Within the group the pick is
+random, each style as likely as its growth rate; one with no growth only when none has any. A stealth opener and a queued
+tank taunt keep their place; any other queued style gives way to a combo follow-up (`BotMeleeStylePolicy.Select`). In
 RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
 
 - **Who:** a bot of the damage role fighting by the RvR rules, not one that keeps its distance, not fighting at range and

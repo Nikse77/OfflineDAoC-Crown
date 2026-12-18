@@ -1,3 +1,5 @@
+using System;
+using System.Collections.Generic;
 using System.Linq;
 using DOL.Database;
 using DOL.GS.Styles;
@@ -150,7 +152,55 @@ namespace DOL.GS
             return anytime;
         }
 
-        public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued = true)
+        /// <summary>
+        /// Owner 2026-12-19: a style that needs a moment: the follow-up of a combo (the style just landed, or a hit) or a reaction
+        /// (after the bot's own parry, block or evade, or the enemy's attack). Neither an anytime nor a positional style. Pure.
+        /// </summary>
+        public static bool IsComboOrReaction(Style style) =>
+            style != null && !SavageBotCombatPolicy.IsReliableAnytimeStyle(style) &&
+            style.OpeningRequirementType != Style.eOpening.Positional;
+
+        /// <summary>Owner 2026-12-19: a positional style (back, side, front). Pure.</summary>
+        public static bool IsPositional(Style style) => style?.OpeningRequirementType == Style.eOpening.Positional;
+
+        /// <summary>
+        /// Owner 2026-12-19 ("tra diversi stili possibili scelgo a caso con maggiore probabilità all'aumento danno"): one of the
+        /// styles at random from <paramref name="roll"/> in [0, 1), each as likely as its growth rate (the damage it adds); a style
+        /// with no growth only when none has any. Null for none. Pure.
+        /// </summary>
+        public static Style PickWeighted(IReadOnlyList<Style> styles, double roll)
+        {
+            if (styles == null || styles.Count == 0)
+                return null;
+            roll = Math.Clamp(roll, 0, 1);
+            double total = styles.Sum(style => Math.Max(0, style.GrowthRate));
+            if (total <= 0)
+                return styles[Math.Min(styles.Count - 1, (int)(roll * styles.Count))];
+            double point = roll * total, sum = 0;
+            Style last = null;
+            foreach (Style style in styles)
+            {
+                double weight = Math.Max(0, style.GrowthRate);
+                if (weight <= 0)
+                    continue;
+                last = style;
+                sum += weight;
+                if (point < sum)
+                    return style;
+            }
+            return last;
+        }
+
+        public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued = true) =>
+            Select(bot, lastAttack, preserveQueued, Util.RandomDouble());
+
+        /// <summary>
+        /// Owner 2026-12-19: the style of the next swing. A combo follow-up or a reaction usable now comes first; then a positional
+        /// style the bot is placed for; then an anytime style (combo openers included, so combos start). Within each group the
+        /// pick is random, weighted by growth rate (<see cref="PickWeighted"/>). A stealth opener and a queued tank taunt keep
+        /// their place; any other queued style gives way to a combo follow-up or reaction.
+        /// </summary>
+        public static Style Select(GameBot bot, AttackData lastAttack, bool preserveQueued, double roll)
         {
             if (bot?.Styles == null || !BotWeaponStats.FitsConfiguredSlot(bot, bot.ActiveWeapon,
                     bot.ActiveWeaponSlot == eActiveWeaponSlot.TwoHanded ? eInventorySlot.TwoHandWeapon : eInventorySlot.RightHandWeapon) ||
@@ -166,19 +216,25 @@ namespace DOL.GS
                 bot.styleComponent.NextCombatBackupStyle = SelectAnytime(bot, lastAttack);
                 return queued;
             }
-            if (preserveQueued && Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued))) return queued;
-            Style best = null;
+            var combos = new List<Style>();
+            var positionals = new List<Style>();
+            var anytimes = new List<Style>();
             Style anytime = null;
             foreach (Style style in bot.Styles)
             {
                 if (avoidsTaunt && IsTauntStyle(bot, style)) continue;
                 if (!Usable(bot, style, lastAttack)) continue;
-                if (Better(style, best)) best = style;
+                if (IsComboOrReaction(style)) combos.Add(style);
+                else if (IsPositional(style)) positionals.Add(style);
+                else anytimes.Add(style);
                 if (SavageBotCombatPolicy.IsReliableAnytimeStyle(style) && Better(style, anytime)) anytime = style;
             }
+            if (preserveQueued && Usable(bot, queued, lastAttack) && !(avoidsTaunt && IsTauntStyle(bot, queued)) &&
+                (combos.Count == 0 || combos.Contains(queued) || IsTauntStyle(bot, queued)))
+                return queued;
             bot.styleComponent.NextCombatBackupStyle = anytime;
             Style opener = StealthOpenerNow(bot, bot.TargetObject as GameLiving, lastAttack);
-            return opener ?? best;
+            return opener ?? PickWeighted(combos.Count > 0 ? combos : positionals.Count > 0 ? positionals : anytimes, roll);
         }
     }
 }

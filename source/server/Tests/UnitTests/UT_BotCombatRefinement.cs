@@ -264,6 +264,36 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void StylesArePickedComboFirstThenPositionalThenAnytimeWeightedByGrowth()
+        {
+            var sting = Style(11, growth: .57, level: 10);
+            var puncture = Style(11, growth: .31, level: 11);
+            var none = Style(11, growth: 0, level: 12);
+            var list = new List<Style> { sting, puncture, none };
+            var back = Style(11, opening: (int)DOL.GS.Styles.Style.eOpening.Positional, level: 13);
+            var followUp = new Style(new DbStyle { Name = "follow", ID = 93, SpecKeyName = Specs.Sword, WeaponTypeRequirement = 11,
+                OpeningRequirementValue = sting.ID, AttackResultRequirement = (int)DOL.GS.Styles.Style.eAttackResultRequirement.Style,
+                GrowthRate = .2 }, null);
+            var parry = new Style(new DbStyle { Name = "parry", ID = 94, SpecKeyName = Specs.Sword, WeaponTypeRequirement = 11,
+                AttackResultRequirement = (int)DOL.GS.Styles.Style.eAttackResultRequirement.Parry, GrowthRate = .3 }, null);
+            Assert.Multiple(() =>
+            {
+                Assert.That(BotMeleeStylePolicy.PickWeighted(list, 0), Is.SameAs(sting));
+                Assert.That(BotMeleeStylePolicy.PickWeighted(list, .64), Is.SameAs(sting), "0.57 of 0.88: about 65%");
+                Assert.That(BotMeleeStylePolicy.PickWeighted(list, .66), Is.SameAs(puncture));
+                Assert.That(BotMeleeStylePolicy.PickWeighted(list, 1), Is.SameAs(puncture), "no growth: never while others have some");
+                Assert.That(BotMeleeStylePolicy.PickWeighted(new List<Style> { none }, .5), Is.SameAs(none), "alone it is still used");
+                Assert.That(BotMeleeStylePolicy.PickWeighted(new List<Style>(), .5), Is.Null);
+                Assert.That(BotMeleeStylePolicy.IsComboOrReaction(followUp), Is.True, "combo follow-up");
+                Assert.That(BotMeleeStylePolicy.IsComboOrReaction(parry), Is.True, "reaction");
+                Assert.That(BotMeleeStylePolicy.IsComboOrReaction(back), Is.False);
+                Assert.That(BotMeleeStylePolicy.IsPositional(back), Is.True);
+                Assert.That(BotMeleeStylePolicy.IsComboOrReaction(sting), Is.False, "anytime, combo openers included");
+                Assert.That(BotMeleeStylePolicy.IsPositional(sting), Is.False);
+            });
+        }
+
+        [Test]
         public void NonPositionalSelectionKeepsLowLevelUsefulStylesAndPrefersGrowth()
         {
             var low = Style(11, level: 2, growth: .7);
@@ -348,7 +378,9 @@ namespace DOL.UnitTests
             bot.Styles = new List<Style> { taunt, normal };
             SetTauntStyles(bot, taunt);
 
-            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(taunt));
+            // Owner 2026-12-19: anytime styles are picked at random by growth; the taunt stays in the draw.
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(taunt));
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.SameAs(normal));
         }
 
         [Test]
@@ -360,7 +392,9 @@ namespace DOL.UnitTests
             bot.Styles = new List<Style> { taunt, normal };
             SetTauntStyles(bot, taunt);
 
-            Assert.That(BotMeleeStylePolicy.Select(bot, null), Is.SameAs(taunt));
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, 0), Is.SameAs(taunt));
+            bot.styleComponent.NextCombatStyle = taunt;
+            Assert.That(BotMeleeStylePolicy.Select(bot, null, true, .99), Is.SameAs(taunt), "a queued taunt keeps its place");
         }
 
         [Test]
