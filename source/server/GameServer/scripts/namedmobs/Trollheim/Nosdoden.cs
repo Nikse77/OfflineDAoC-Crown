@@ -161,7 +161,7 @@ namespace DOL.GS
 					add.X = player.X;
 					add.Y = player.Y;
 					add.Z = player.Z;
-					add.Size = (byte)player.Size;
+					add.Size = player is GamePlayer sizedPlayer ? (byte)sizedPlayer.Size : ((GameNPC)player).Size; // a bot is a GameNPC
 					add.Flags = eFlags.GHOST;
                     #region Set mob model
                     if (NamedMobVictims.RaceId(player) == (short)eRace.Norseman && player.Gender == eGender.Male)//norse male
