@@ -23,7 +23,21 @@ namespace DOL.GS
             Wait,
             /// <summary>The army attacks the dragon.</summary>
             Fight,
+            /// <summary>
+            /// Owner 2026-12-19 ("vorrei che festeggiassero per 20 secondi con emote festose e balletti rimanendo sparpagliati"):
+            /// the dragon is slain; the army stays where it fought and celebrates before the raid ends.
+            /// </summary>
+            Celebrate,
         }
+
+        /// <summary>Owner 2026-12-19: the army celebrates this long after the dragon's death...</summary>
+        public const long CelebrationMilliseconds = 20_000;
+
+        /// <summary>...and the raid ends at the latest this long after it ("al più dopo 1 minuto il raid va sciolto").</summary>
+        public const long CelebrationMaxMilliseconds = 60_000;
+
+        /// <summary>Each celebrating bot shows a festive emote every 4 to 6 seconds (the emotes' own gap is 4 s).</summary>
+        public const int CheerMinGapMilliseconds = 4_000, CheerMaxGapMilliseconds = 6_000;
 
         /// <summary>The dragon is at home within this distance of its lair (the old expedition's rule).</summary>
         public const int LairRadius = 2_000;
@@ -67,9 +81,12 @@ namespace DOL.GS
             /// <summary>Owner 2026-12-15: DRAGON_RAID_POSITIONED was logged for this engage.</summary>
             public bool PositionedLogged;
             public readonly RealmRaidLootOwner.Ledger Ledger = new();
+            /// <summary>Owner 2026-12-19: when each bot shows its next festive emote (Celebrate phase; the pulse is serial).</summary>
+            public readonly Dictionary<GameBot, long> NextCheer = new();
         }
 
-        private sealed record FinishedLoot(GameNPC Dragon, GameBot[] Members, RealmRaidLootOwner.Ledger Ledger, long Expires);
+        private sealed record FinishedLoot(GameNPC Dragon, GameBot[] Members, GamePlayer[] Players, RealmRaidLootOwner.Ledger Ledger,
+            long Expires);
 
         private static readonly object Sync = new();
         private static State _state;
@@ -151,6 +168,7 @@ namespace DOL.GS
                 Phase.Gather when marching => ("Marching", marchTick > 0 ? Left(marchTick + marchMilliseconds, now) : -1),
                 Phase.Gather => ("Muster", musterDeadline > 0 ? Left(musterDeadline, now) : -1),
                 Phase.Wait => ("Waiting for landing", -1),
+                Phase.Celebrate => ("Celebration", -1),
                 _ => ("Battle", -1),
             };
         }
@@ -257,6 +275,13 @@ namespace DOL.GS
         /// <summary>Owner 2026-12-11 (a): the dragon's death is a success only when the army was fighting it. Pure.</summary>
         public static bool DeathIsSuccess(Phase phase) => phase == Phase.Fight;
 
+        /// <summary>
+        /// Owner 2026-12-19: the celebration ends once it has lasted <see cref="CelebrationMilliseconds"/> and no raider fights any
+        /// more, and in any case after <see cref="CelebrationMaxMilliseconds"/>. Pure.
+        /// </summary>
+        public static bool CelebrationOver(long sinceDeath, bool anyFighting) =>
+            sinceDeath >= CelebrationMaxMilliseconds || sinceDeath >= CelebrationMilliseconds && !anyFighting;
+
         /// <summary>Starts the realm's dragon raid, or explains in English why it cannot start.</summary>
         public static bool Start(eRealm realm, string starter, out string reason)
         {
@@ -343,12 +368,30 @@ namespace DOL.GS
             if (info == null)
                 return; // the event ended; RaidLifecycle releases the groups and forgets the raid
             GameNPC dragon = state.Dragon;
+            if (state.Phase == Phase.Celebrate)
+            {
+                // Owner 2026-12-19: the engage leg stays on the slain dragon, so every raider stands where it fought
+                // (TryEngageRaidBoss, "the target is gone"): the army stays spread out, nobody gathers.
+                GameBot[] army = ArmyBots(state.RaidId);
+                bool fighting = army.Any(Fights);
+                if (CelebrationOver(now - state.PhaseSince, fighting))
+                {
+                    Log($"DRAGON_RAID_CELEBRATION raid={state.RaidId} state=end seconds={(now - state.PhaseSince) / 1000} stillFighting={fighting}");
+                    Finish(state, true, $"Dragon raid succeeded: {dragon?.Name} is slain", now);
+                }
+                else
+                    Celebrate(state, army, now);
+                return;
+            }
             if (dragon == null || !dragon.IsAlive || dragon.ObjectState != GameObject.eObjectState.Active)
             {
-                bool success = DeathIsSuccess(state.Phase);
-                Finish(state, success, success
-                    ? $"Dragon raid succeeded: {dragon?.Name} is slain"
-                    : $"Dragon raid failed: {dragon?.Name} was slain before the army fought it", now);
+                if (DeathIsSuccess(state.Phase))
+                {
+                    EnterPhase(state, Phase.Celebrate, now, $"{dragon?.Name} is slain; the army celebrates");
+                    Log($"DRAGON_RAID_CELEBRATION raid={state.RaidId} state=start army={ArmyBots(state.RaidId).Count(bot => bot.IsAlive)} alive");
+                    return;
+                }
+                Finish(state, false, $"Dragon raid failed: {dragon?.Name} was slain before the army fought it", now);
                 return;
             }
             if (state.ArmySize == 0 && info.Marching)
@@ -471,12 +514,38 @@ namespace DOL.GS
             {
                 GameBot[] nearby = ArmyBots(state.RaidId).Where(bot => bot.CurrentRegionID == victim.CurrentRegionID &&
                     bot.IsWithinRadius(victim, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
-                return nearby.Length == 0 ? null : new RealmRaidLootOwner(nearby, state.Ledger);
+                GamePlayer[] players = PlayersAt(state.Realm, victim);
+                return nearby.Length == 0 && players.Length == 0 ? null : new RealmRaidLootOwner(nearby, state.Ledger, players);
             }
             if (finished != null && finished.Dragon == victim && finished.Expires > GameLoop.GameLoopTime &&
                 contributors != null && contributors.Any(bot => finished.Members.Contains(bot)))
-                return new RealmRaidLootOwner(finished.Members, finished.Ledger);
+                return new RealmRaidLootOwner(finished.Members, finished.Ledger, finished.Players);
             return null;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-19 ("dividere i drop del drago tra i giocatori presenti prima che tra i bot", option A): the raid realm's
+        /// players within visibility range of the dragon, who receive its drops before the bots.
+        /// </summary>
+        private static GamePlayer[] PlayersAt(eRealm realm, GameObject dragon) =>
+            dragon.GetPlayersInRadius((ushort)WorldMgr.VISIBILITY_DISTANCE)
+                .Where(player => player != null && player.Realm == realm && player.ObjectState == GameObject.eObjectState.Active)
+                .ToArray();
+
+        /// <summary>A raider still fighting: attacking, or with an enemy on its aggro list.</summary>
+        private static bool Fights(GameBot bot) =>
+            bot.IsAlive && (bot.IsAttacking || (bot.Brain as DOL.AI.Brain.BotBrain)?.HasAggro == true);
+
+        /// <summary>Owner 2026-12-19: each raider alive and done fighting shows a festive emote now and then.</summary>
+        private static void Celebrate(State state, GameBot[] army, long now)
+        {
+            foreach (GameBot bot in army)
+            {
+                if (!bot.IsAlive || Fights(bot) || state.NextCheer.TryGetValue(bot, out long next) && now < next)
+                    continue;
+                if (BotEmotes.Celebrate(bot, Random.Shared.Next(1_000)))
+                    state.NextCheer[bot] = now + Random.Shared.Next(CheerMinGapMilliseconds, CheerMaxGapMilliseconds + 1);
+            }
         }
 
         /// <summary>The raid core forgets the raid once its end ran (groups released, slot waiting).</summary>
@@ -503,8 +572,9 @@ namespace DOL.GS
             {
                 GameBot[] members = ArmyBots(state.RaidId).Where(bot => bot.CurrentRegionID == state.Dragon.CurrentRegionID &&
                     bot.IsWithinRadius(state.Dragon, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
+                GamePlayer[] players = PlayersAt(state.Realm, state.Dragon);
                 lock (Sync)
-                    _finished = new FinishedLoot(state.Dragon, members, state.Ledger, now + CompletedLootMilliseconds);
+                    _finished = new FinishedLoot(state.Dragon, members, players, state.Ledger, now + CompletedLootMilliseconds);
             }
             if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
                 return false;

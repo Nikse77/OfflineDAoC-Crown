@@ -25,6 +25,7 @@ namespace DOL.GS
         public const double DingLineChance = 0.25;
 
         private static readonly eEmote[] IdleEmotes = [eEmote.Yawn, eEmote.Drink, eEmote.Ponder, eEmote.Smile];
+        private static readonly eEmote[] CelebrationEmotes = [eEmote.Dance, eEmote.Cheer, eEmote.Victory, eEmote.Clap];
         private static readonly string[] DingLines = ["ding!", "Ding!", "ding :)", "finally, ding", "ding! one more"];
 
         /// <summary>The bot's answer to a player's emote, or null when it lets it pass.</summary>
@@ -114,6 +115,21 @@ namespace DOL.GS
             state.NextIdle = now + Random.Shared.Next(IdleMinimumMilliseconds, IdleMaximumMilliseconds + 1);
             Act(bot, IdleEmotes[Random.Shared.Next(IdleEmotes.Length)], null);
         }
+
+        /// <summary>
+        /// Owner 2026-12-19 (dragon raid victory, "emote festose e balletti"): a festive emote for the roll; Midgard's bots also
+        /// bang on their shields. Pure.
+        /// </summary>
+        public static eEmote CelebrationEmote(eRealm realm, int roll)
+        {
+            int count = CelebrationEmotes.Length + (realm == eRealm.Midgard ? 1 : 0);
+            int index = Math.Abs(roll % count);
+            return index < CelebrationEmotes.Length ? CelebrationEmotes[index] : eEmote.BangOnShield;
+        }
+
+        /// <summary>7. A slain raid dragon: a festive emote (the bot fought until a moment ago, so its combat flag is not asked).</summary>
+        public static bool Celebrate(GameBot bot, int roll) =>
+            bot != null && !bot.IsAttacking && Act(bot, CelebrationEmote(bot.Realm, roll), null, allowCombat: true);
 
         /// <summary>6. A party sets out from its meeting point: its leader calls it on.</summary>
         public static void SetOut(GameBot leader)

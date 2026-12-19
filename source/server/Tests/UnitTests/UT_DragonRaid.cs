@@ -104,6 +104,24 @@ namespace DOL.UnitTests
             Assert.That(PhaseView(Phase.Gather, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Marching", 0L)));
             Assert.That(PhaseView(Phase.Wait, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Waiting for landing", -1L)));
             Assert.That(PhaseView(Phase.Fight, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Battle", -1L)));
+            Assert.That(PhaseView(Phase.Celebrate, true, 70_000, 100_000, 900_000, 600_000), Is.EqualTo(("Celebration", -1L)));
+        });
+
+        // Owner 2026-12-19: 20 s of celebration once nobody fights, and the raid ends after one minute at the latest.
+        [TestCase(0L, false, false)]
+        [TestCase(19_999L, false, false)]
+        [TestCase(20_000L, false, true)]
+        [TestCase(20_000L, true, false)]
+        [TestCase(59_999L, true, false)]
+        [TestCase(60_000L, true, true)]
+        public void TheArmyCelebratesTwentySecondsAndAMinuteAtMost(long sinceDeath, bool anyFighting, bool over) =>
+            Assert.That(CelebrationOver(sinceDeath, anyFighting), Is.EqualTo(over));
+
+        [Test]
+        public void OnlyTheFightsDeathStartsTheCelebration() => Assert.Multiple(() =>
+        {
+            Assert.That(DeathIsSuccess(Phase.Fight), Is.True);
+            Assert.That(DeathIsSuccess(Phase.Celebrate), Is.False, "the celebration follows the success, it is no second death");
         });
 
         [Test]

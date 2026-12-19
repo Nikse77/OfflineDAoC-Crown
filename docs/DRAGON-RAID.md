@@ -40,8 +40,16 @@ coordinates at the first start); a GM may move them with `/mob movehere`, and th
 
 ### 1.2 Success and failure
 
-- **Success:** the dragon dies during the fight. The raid's bots near it (within visibility range) share the loot, and the roster
-  that killed it keeps it for one minute after the end.
+- **Success:** the dragon dies during the fight.
+  - **Loot** (owner 2026-12-19, "dividere i drop del drago tra i giocatori presenti prima che tra i bot"): the realm's players within
+    visibility range of the dragon receive its items first, in turn, the one with the fewest items so far first (whatever their
+    autoloot setting). A raid bot near the dragon gets an item only when no player can take it (a full backpack). The money is
+    shared by the raid's bots as before. The roster that killed it keeps the loot for one minute after the end.
+  - **Celebration** (owner 2026-12-19, "festeggiassero per 20 secondi con emote festose e balletti rimanendo sparpagliati"): the
+    raid does not end at once. Its engage leg stays on the slain dragon, so every raider stays where it fought (nobody gathers);
+    each raider alive and done fighting shows a festive emote every 4-6 seconds (Dance, Cheer, Victory, Clap; Midgard also
+    BangOnShield). The raid ends after 20 seconds once no raider fights any more, and in any case one minute after the death.
+    The dashboard shows the phase as "Celebration".
 - **Failure:**
   - the army does not reach the post before the lair within `raid_march_minutes`;
   - the dragon dies before the fight (killed by someone else);
@@ -138,6 +146,7 @@ to say the ordinary rules apply, and outside an epic boss fight nothing changes.
 | `DRAGON_RAID_STARTED` | a dragon raid started: realm, dragon, who called it, groups, available bots, the King, muster and front |
 | `DRAGON_RAID_PHASE` | the raid entered a phase (Wait, Fight) and why (before the lair, landed, took off) |
 | `DRAGON_RAID_ARMY_FALLING` | fewer than 25% of the army are near the dragon: the 60-second count started |
+| `DRAGON_RAID_CELEBRATION` | `state=start` when the dragon is slain (raiders alive); `state=end` with its seconds and `stillFighting` |
 | `DRAGON_RAID_ENDED` | the raid ended: success, phase, reason |
 | `BOSS_FIGHT_SPREAD` | at the attack: casters and healers of the army, how many got a place, places rejected with no floor (`rejectedNoFloor`) or no line of sight from the cast check's height (`rejectedNoSight`) |
 | `BOSS_FIGHT_HEAL` | every 30 s per healer in a boss fight: mana, instant heals, outside-group heals and big heals held back; `cast=` the heals cast (instant/big/efficient/group/over time), `onTanks`, `coveredSkipped` (own choice left to another healer's reserved heal) |

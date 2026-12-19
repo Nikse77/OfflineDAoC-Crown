@@ -10,21 +10,48 @@ namespace DOL.GS
         public sealed class Ledger
         {
             internal readonly Dictionary<long, int> ItemsReceived = new();
+            /// <summary>Owner 2026-12-19: the items each player received, by the player's InternalID.</summary>
+            internal readonly Dictionary<string, int> PlayerItemsReceived = new();
         }
         private readonly GameBot[] _members;
+        private readonly GamePlayer[] _players;
         private readonly Ledger _ledger;
         internal IReadOnlyList<GameBot> Members => _members;
+        internal IReadOnlyList<GamePlayer> Players => _players;
         public string Name => "Realm expedition loot";
         public object GameStaticItemOwnerComparand => this;
-        public RealmRaidLootOwner(GameBot[] members, Ledger ledger) { _members = members.Where(b => b != null).Distinct().ToArray(); _ledger = ledger; }
+
+        /// <summary>
+        /// <paramref name="players"/> (owner 2026-12-19, the dragon raid: "dividere i drop del drago tra i giocatori presenti prima
+        /// che tra i bot", option A) receive each item first, the one with the fewest items so far first; a bot gets an item only
+        /// when no player can take it (a full backpack). The relic raids pass none. Money is shared by the bots as before.
+        /// </summary>
+        public RealmRaidLootOwner(GameBot[] members, Ledger ledger, GamePlayer[] players = null)
+        {
+            _members = members.Where(b => b != null).Distinct().ToArray();
+            _players = players?.Where(p => p != null).Distinct().ToArray() ?? [];
+            _ledger = ledger;
+        }
+
+        /// <summary>Recipients in turn: the fewest items received first, ties broken by <paramref name="tieBreak"/>. Pure.</summary>
+        public static IEnumerable<T> FewestFirst<T>(IEnumerable<T> recipients, Func<T, int> received, Func<T, int> tieBreak) =>
+            recipients.OrderBy(received).ThenBy(tieBreak);
 
         public TryPickUpResult TryAutoPickUpItem(WorldInventoryItem item)
         {
             item.AssertLockAcquisition();
             lock (_ledger)
             {
-                foreach (GameBot bot in _members.Where(b => Eligible(b, item))
-                    .OrderBy(b => _ledger.ItemsReceived.GetValueOrDefault(b.DatabaseID)).ThenBy(_ => Random.Shared.Next()))
+                // The player is given the item whatever its autoloot setting, else the bots would have it.
+                foreach (GamePlayer player in FewestFirst(_players.Where(p => PlayerEligible(p, item)),
+                             p => _ledger.PlayerItemsReceived.GetValueOrDefault(p.InternalID), _ => Random.Shared.Next()))
+                {
+                    if (player.TryPickUpItem(player, item) != TryPickUpResult.Success) continue;
+                    _ledger.PlayerItemsReceived[player.InternalID] = _ledger.PlayerItemsReceived.GetValueOrDefault(player.InternalID) + 1;
+                    return TryPickUpResult.Success;
+                }
+                foreach (GameBot bot in FewestFirst(_members.Where(b => Eligible(b, item)),
+                             b => _ledger.ItemsReceived.GetValueOrDefault(b.DatabaseID), _ => Random.Shared.Next()))
                 {
                     TryPickUpResult result = bot.TryAutoPickUpItem(item);
                     if (result != TryPickUpResult.Success) continue;
@@ -76,6 +103,9 @@ namespace DOL.GS
             bot.ObjectState == GameObject.eObjectState.Active && bot.CurrentRegionID == drop.CurrentRegionID &&
             bot.IsWithinRadius(drop, WorldMgr.VISIBILITY_DISTANCE) &&
             AutonomousBotRegistry.TryGet(bot.DatabaseID, out var current) && ReferenceEquals(current, bot);
+        private static bool PlayerEligible(GamePlayer player, GameObject drop) =>
+            player.ObjectState == GameObject.eObjectState.Active && player.CurrentRegionID == drop.CurrentRegionID &&
+            player.IsWithinRadius(drop, WorldMgr.VISIBILITY_DISTANCE);
         public TryPickUpResult TryPickUpMoney(GamePlayer source, GameMoney money) => TryPickUpResult.DoesNotWant;
         public TryPickUpResult TryPickUpItem(GamePlayer source, WorldInventoryItem item) => TryPickUpResult.DoesNotWant;
     }

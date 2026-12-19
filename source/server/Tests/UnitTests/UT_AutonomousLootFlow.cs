@@ -745,6 +745,16 @@ namespace DOL.UnitTests
             }
         }
 
+        // Owner 2026-12-19 (dragon raid, option A): each drop goes to the player with the fewest items so far, then the next.
+        [Test]
+        public void DragonDropsTakeTurnsAmongThePlayersFewestFirst()
+        {
+            var received = new Dictionary<string, int> { ["a"] = 2, ["b"] = 0, ["c"] = 1, ["d"] = 0 };
+            var tie = new Dictionary<string, int> { ["a"] = 0, ["b"] = 9, ["c"] = 5, ["d"] = 1 };
+            Assert.That(RealmRaidLootOwner.FewestFirst(received.Keys, k => received[k], k => tie[k]),
+                Is.EqualTo(new[] { "d", "b", "c", "a" }));
+        }
+
         [TestCase(1L)] [TestCase(197L)] [TestCase(1000000L)] [TestCase(long.MaxValue)]
         public void RealmExpeditionCurrencyConservesEveryCopper(long copper)
         {
