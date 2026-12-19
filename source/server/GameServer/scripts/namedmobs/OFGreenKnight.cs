@@ -598,7 +598,8 @@ namespace DOL.AI.Brain
             {
                 //spawning each tree in radius of 4000 on every player
                 List<GameLiving> player = new List<GameLiving>();
-                foreach (GamePlayer ppl in Body.GetPlayersInRadius(4000))
+                // Owner 2026-12-19: a tree grows on every bot too (players counted as before).
+                foreach (GameLiving ppl in System.Linq.Enumerable.Concat<GameLiving>(Body.GetPlayersInRadius(4000), System.Linq.Enumerable.OfType<GameBot>(Body.GetNPCsInRadius(4000))))
                 {
                     player.Add(ppl);
 

@@ -67,7 +67,7 @@ namespace DOL.GS.Scripts
 			return true;
 		}
 
-		public void Spawn(GamePlayer player)
+		public void Spawn(GameLiving player)
 		{
 			GameNPC mob = new GameNPC();
 			SetVariables(mob);
@@ -180,7 +180,8 @@ namespace DOL.GS.Scripts
 
 		private int CastTreant(ECSGameTimer timer, GamePlayer player)
 		{
-			foreach (GamePlayer enemy in this.GetPlayersInRadius(2500))
+			// Owner 2026-12-19: a treant comes for every bot too (players counted as before).
+			foreach (GameLiving enemy in System.Linq.Enumerable.Concat<GameLiving>(GetPlayersInRadius(2500), System.Linq.Enumerable.OfType<GameBot>(GetNPCsInRadius(2500))))
 			{
 				Spawn(enemy);
 			}
