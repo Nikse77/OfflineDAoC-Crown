@@ -800,7 +800,7 @@
 
               <CheckBox Grid.Row="12" Grid.Column="0" Grid.ColumnSpan="2" x:Name="FairplayMode" Content="Fairplay Mode"
                         FontWeight="SemiBold" VerticalAlignment="Center" IsChecked="True" />
-              <TextBlock Grid.Row="12" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
+              <TextBlock Grid.Row="12" Grid.Column="2" Text="Parties ignore solo players and bots, solos ignore parties that are not in combat. A solo may attack a party in combat; from then on anyone may attack it. Nobody picks a grey, nor one they are grey to (a grey that attacks is fought back). Bots only: players choose their own targets." Style="{StaticResource OptionHelp}" />
 
               <TextBlock Grid.Row="13" Grid.Column="0" Text="MANA REGEN ×" Style="{StaticResource OptionName}" />
               <TextBox Grid.Row="13" Grid.Column="1" x:Name="ManaRegenModifier" Style="{StaticResource SearchBox}" Width="88" HorizontalAlignment="Left"

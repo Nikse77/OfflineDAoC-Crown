@@ -27,6 +27,18 @@ namespace DOL.UnitTests
             Assert.That(AutonomousFairplay.MayAttack(enabled, viewerGrouped, targetGrouped, targetFightsGroup, targetPartyInCombat),
                 Is.EqualTo(mayAttack));
 
+        // Owner 2026-12-19: nobody fights a grey, at every level; for a 50 grey is 35 and below.
+        [TestCase(false, 50, 20, true)]  // the mode is off: the level does not matter
+        [TestCase(true, 50, 35, false)]  // a 50 leaves a grey alone
+        [TestCase(true, 50, 36, true)]   // green to a 50 is fair
+        [TestCase(true, 35, 50, false)]  // a grey leaves the 50 alone
+        [TestCase(true, 36, 50, true)]
+        [TestCase(true, 40, 25, false)]  // the rule holds at every level: for a 40, grey is 25 and below
+        [TestCase(true, 40, 26, true)]
+        [TestCase(true, 50, 50, true)]
+        public void TheGreyRule(bool enabled, int viewerLevel, int targetLevel, bool mayAttack) =>
+            Assert.That(AutonomousFairplay.LevelAllows(enabled, viewerLevel, targetLevel), Is.EqualTo(mayAttack));
+
         [Test]
         public void TheModeIsOnByDefault()
         {

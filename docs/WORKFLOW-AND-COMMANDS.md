@@ -631,8 +631,8 @@ Log line format: `MM/DD HH:MM:SS | LVL | Logger | message`. Markers worth knowin
 
 Fairplay Mode (server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server stopped;
 `AutonomousFairplay`): while it is on, a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that
-attacks a party in combat may then be attacked by anyone (it is fighting a party). It governs the bots' target choice; players choose their
-own targets.
+attacks a party in combat may then be attacked by anyone (it is fighting a party); and no bot picks a player or bot that is grey to it, nor one
+it is grey to, at every level (a grey that attacks is fought back). It governs the bots' target choice; players choose their own targets.
 
 Pets in PvP (owner 2026-11-25): every controlled pet is ignored except the necromancer's servant (its owner's body); a player or a bot is
 always chosen first and a pet is attacked only when no player or bot is available. A pet that attacks a healer of the group (Cleric, Friar,

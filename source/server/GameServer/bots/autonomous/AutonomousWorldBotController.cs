@@ -3131,6 +3131,7 @@ namespace DOL.GS
 
             GameLiving opponent = humans.Concat(worldBots)
                 .Where(candidate => candidate != null && !IsSafeArea(candidate))
+                .Where(candidate => AutonomousFairplay.MayAttackByLevel(bot, candidate)) // fairplay: no grey either way (owner 2026-12-19)
                 .Where(candidate => !candidate.IsStealthed && AutonomousDungeonPolicy.CanEngageLocalOpponent(
                     bot.Realm, candidate.Realm, bot.CurrentRegionID, candidate.CurrentRegionID,
                     candidate.IsAlive, GameServer.ServerRules.IsAllowedToAttack(bot, candidate, true)))

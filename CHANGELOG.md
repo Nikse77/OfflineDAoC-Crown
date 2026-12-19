@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Fairplay mode now also keeps the levels fair (owner 2026-12-19): no bot picks a player or bot that is grey to it, nor one it is grey to, at every level (for a 50, grey is 35 and below); a pet counts as its owner. It applies where the bots choose an enemy on their own: the frontier threat scan, the battleground hunt, the PvP mez/root pick, the companions' own pick near their player and the shared frontier dungeon's opponent pick. A grey that attacks is fought back; group defence, assists and a player's orders to companions are unchanged. Off with the mode. Dashboard help text updated.
 - The Spectral Provisioner of Caer Sidi appears when a bot comes near its spawner too, as for a player (owner 2026-12-19).
 - Queen Kula drops a mezzed or snared bot from her aggro list as she does a player, instead of hitting it and breaking the mez (owner 2026-12-19).
 - The Green Knight grows a tree on every bot near him and Elro the Ancient sends a treant at every bot, as for players (owner 2026-12-19): with companions there are as many more adds.

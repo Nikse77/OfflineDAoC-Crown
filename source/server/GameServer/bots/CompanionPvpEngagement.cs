@@ -170,7 +170,8 @@ namespace DOL.GS
             int radius = FrontierRaidAggroRadius(CompanionEngagementMode.DefensiveLeader(helper) != null);
             return candidates.Where(t => Live(leader, t) && !t.IsStealthed && t is not GameSiegeWeapon &&
                     leader.IsWithinRadius(t, radius) &&
-                    GameServer.ServerRules.IsAllowedToAttack(helper, t, true) && visible(leader, t))
+                    GameServer.ServerRules.IsAllowedToAttack(helper, t, true) && visible(leader, t) &&
+                    AutonomousFairplay.MayAttackByLevel(helper, t)) // fairplay: no grey either way (owner 2026-12-19)
                 .OrderBy(leader.GetDistanceTo).FirstOrDefault();
         }
 
@@ -180,7 +181,8 @@ namespace DOL.GS
             if (leader == null || CompanionEngagementMode.DefensiveLeader(helper) == null) return null;
             return candidates.Where(t => Live(leader, t) && !t.IsStealthed && t is not GameSiegeWeapon &&
                     leader.IsWithinRadius(t, CompanionEngagementMode.DefensiveRadius) &&
-                    GameServer.ServerRules.IsAllowedToAttack(helper, t, true) && visible(leader, t))
+                    GameServer.ServerRules.IsAllowedToAttack(helper, t, true) && visible(leader, t) &&
+                    AutonomousFairplay.MayAttackByLevel(helper, t)) // fairplay: no grey either way (owner 2026-12-19)
                 .OrderBy(leader.GetDistanceTo).FirstOrDefault();
         }
     }

@@ -87,8 +87,10 @@ In a playable folder:
   style the pet is ignored. An explicit player order to a companion wins.
 - **Fairplay Mode (owner 2026-11-25).** Server property `pvp/fairplay_mode`, on by default, set in the dashboard Options tab with the server
   stopped. While it is on: a party ignores a solo player or bot, a solo ignores a party that is not in combat, and a solo that attacks a party
-  in combat may then be attacked by anyone. It governs the bots' choice of target (`AutonomousFairplay`, used by the frontier threat scan, the
-  battleground hunt and the PvP crowd control).
+  in combat may then be attacked by anyone; and (owner 2026-12-19) no bot picks a player or bot that is grey to it, nor one it is grey to, at
+  every level (a pet counts as its owner; a grey that attacks is fought back, group defence, assists and orders still apply). It governs the
+  bots' choice of target (`AutonomousFairplay`, used by the frontier threat scan, the battleground hunt and the PvP crowd control; the grey
+  rule alone also by the companions' own pick near their player and the shared frontier dungeon's opponent pick).
 - **Tell bot types apart.** Real players, companion bots and autonomous gamebots are different.
   Check which one a change affects.
 - **PvE changes never touch the RvR (owner 2026-11-17, the most important rule).** Any change made for a PvE situation (leveling
