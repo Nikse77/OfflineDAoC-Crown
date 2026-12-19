@@ -384,9 +384,10 @@ namespace DOL.AI.Brain
                 }
                 if(Body.TargetObject != null)
                 {
-                    if (Body.TargetObject is GamePlayer)
+                    // Owner 2026-12-19: a mezzed or snared bot is dropped like a player (she kept hitting it, breaking the mez).
+                    if (Body.TargetObject is GamePlayer or GameBot)
                     {
-                        GamePlayer player = Body.TargetObject as GamePlayer;
+                        GameLiving player = (GameLiving)Body.TargetObject;
                         if (player.effectListComponent.ContainsEffectForEffectType(eEffect.Mez))
                         {
                             RemoveFromAggroList(player);
