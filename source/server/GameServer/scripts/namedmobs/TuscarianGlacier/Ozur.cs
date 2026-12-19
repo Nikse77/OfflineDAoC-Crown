@@ -171,11 +171,9 @@ namespace DOL.AI.Brain
             }
             if (Body.TargetObject != null && Body.InCombat && Body.Health != Body.MaxHealth && HasAggro)
             {
-                int countPlayer = 0;
-                foreach (GamePlayer player in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
-                {
-                    countPlayer++;
-                }
+                // Owner 2026-12-19: bots count like players for his rage thresholds (players counted as before, dead or alive).
+                int countPlayer = Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE).Count
+                    + System.Linq.Enumerable.Count(System.Linq.Enumerable.OfType<GameBot>(Body.GetNPCsInRadius(WorldMgr.VISIBILITY_DISTANCE)));
 
                 if (countPlayer <= _GettingNonZerkedStage)
                 {
