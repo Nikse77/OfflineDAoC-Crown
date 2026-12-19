@@ -68,7 +68,10 @@ namespace DOL.GS
 
         // ----- melee flank (owner 2026-12-18: "stili posizionali")
 
-        /// <summary>A melee attacker steps to this distance behind or beside its target (inside melee reach).</summary>
+        /// <summary>
+        /// A melee attacker steps to this distance behind or beside its target (inside melee reach), plus the target's body reach
+        /// (DragonCombatGeometry.TargetReach: dragons, epic bosses with a BodyReach; 0 for everyone else).
+        /// </summary>
         public const int FlankDistance = 120;
         /// <summary>At most one flank move per bot in this time (a step to the near side on the way to the back is not counted).</summary>
         public const long FlankIntervalMilliseconds = 6_000;

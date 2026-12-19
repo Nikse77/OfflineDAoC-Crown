@@ -133,7 +133,8 @@ bosses and dragons included (owner: "esteso anche al pve per bot e companion", "
   against a monster), not one that keeps its distance, not fighting at range and not hidden, with a back or side style.
 - **When:** its target is an enemy character or a monster (not a bot, not a pet) that fights someone else and stands still, and the bot is in melee (its melee
   reach plus 50). With a back style it goes behind unless already there; with only side styles it goes beside.
-- **Where:** 120 units from the target, behind it or on its near side. Starting in the target's front half it first steps
+- **Where:** 120 units from the target (from its body for a dragon or an epic boss with a body reach:
+  `DragonCombatGeometry.TargetReach`, 320 for a dragon), behind it or on its near side. Starting in the target's front half it first steps
   to the near side and then at once to the back, so it walks round the target instead of through it. A spot with no navmesh
   floor within 150 units is skipped.
 - **Limits:** one flank every 6 seconds (the near-side step on the way to the back is not counted), each walked for at most

@@ -125,7 +125,10 @@ namespace DOL.AI.Brain
             if (!RvrFightTactics.NeedsFlank(fightsSomeoneElse, target.IsMoving, inMelee, angle, bot.CanUseBackStyles, bot.CanUseSideStyles))
                 return false;
             int offset = RvrFightTactics.FlankHeadingOffset(bot.CanUseBackStyles, angle);
-            Point2D point = target.GetPointFromHeading((ushort)((target.Heading + offset) & 0xFFF), RvrFightMode.FlankDistance);
+            // Measured from the target's body, not its centre (review 2026-12-19): a dragon's body reach is 320 and some epic
+            // bosses have one (BodyReach); 0 for everyone else, so the step stays at FlankDistance.
+            Point2D point = target.GetPointFromHeading((ushort)((target.Heading + offset) & 0xFFF),
+                RvrFightMode.FlankDistance + DragonCombatGeometry.TargetReach(target));
             Vector3 spot = OnTheFloor(new Vector3(point.X, point.Y, target.Z));
             if (Vector2.Distance(new(spot.X, spot.Y), new(point.X, point.Y)) > RvrFightMode.EscapeFloorTolerance)
             {
@@ -149,9 +152,10 @@ namespace DOL.AI.Brain
         }
 
         /// <summary>
-        /// Owner 2026-12-19: a positional style of this bot landed (StyleProcessor.ExecuteStyle, on the bot's own attack). In RvR it
-        /// is counted and logged as RVR_POSITIONAL_STYLE at most once every
-        /// <see cref="RvrFightMode.PositionalStyleLogIntervalMilliseconds"/>, with the count since the last line.
+        /// Owner 2026-12-19: a positional style of this bot landed (StyleProcessor.ExecuteStyle, on the bot's own attack). On an
+        /// enemy character in RvR it is counted and logged as RVR_POSITIONAL_STYLE, on a monster (PvE or frontier) as
+        /// PVE_POSITIONAL_STYLE, each at most once every <see cref="RvrFightMode.PositionalStyleLogIntervalMilliseconds"/>, with
+        /// the count since its last line.
         /// </summary>
         public void OnRvrPositionalStyle(GameLiving target, DOL.GS.Styles.Style style)
         {
