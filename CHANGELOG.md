@@ -5,6 +5,7 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- The Spectral Provisioner of Caer Sidi appears when a bot comes near its spawner too, as for a player (owner 2026-12-19).
 - Queen Kula drops a mezzed or snared bot from her aggro list as she does a player, instead of hitting it and breaking the mez (owner 2026-12-19).
 - The Green Knight grows a tree on every bot near him and Elro the Ancient sends a treant at every bot, as for players (owner 2026-12-19): with companions there are as many more adds.
 - Ozur in Tuscarian Glacier counts bots like players for his rage thresholds (50 and 100 near him; owner 2026-12-19).

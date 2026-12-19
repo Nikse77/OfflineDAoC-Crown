@@ -359,9 +359,9 @@ namespace DOL.AI.Brain
             {
 				if(!CanSpawnProvisioner)
                 {
-					foreach(GamePlayer player in Body.GetPlayersInRadius(500))
+					foreach (GameLiving player in NamedMobVictims.InRadius(Body, 500))
                     {
-						if(player != null && player.IsAlive && player.Client.Account.PrivLevel == 1)
+						if(player != null && player.IsAlive && NamedMobVictims.Counts(player))
                         {
 							SpawnSpectralProvisioner(player);
 							CanSpawnProvisioner = true;
@@ -371,7 +371,7 @@ namespace DOL.AI.Brain
             }
 			base.Think();
 		}
-		public void SpawnSpectralProvisioner(GamePlayer player)
+		public void SpawnSpectralProvisioner(GameLiving player) // a bot sets it off too (owner 2026-12-19)
 		{
 			foreach (GameNPC npc in Body.GetNPCsInRadius(8000))
 			{
