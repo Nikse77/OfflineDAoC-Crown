@@ -451,15 +451,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -488,11 +488,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -627,13 +628,13 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
-        private GamePlayer RandomTarget
+        private GameLiving randomtarget = null;
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
         public int RandomAttackTarget(ECSGameTimer timer)
         {
             //IList enemies = new ArrayList(AggroTable.Keys);
@@ -660,11 +661,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -796,15 +798,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -833,11 +835,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -971,15 +974,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1008,11 +1011,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -1146,15 +1150,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1184,11 +1188,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -1322,15 +1327,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1360,11 +1365,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -1498,15 +1504,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1536,11 +1542,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -1674,15 +1681,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1712,11 +1719,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {
@@ -1850,15 +1858,15 @@ namespace DOL.AI.Brain
             }
         }
         public static bool switch_target = false;
-        private GamePlayer randomtarget = null;
+        private GameLiving randomtarget = null;
 
-        private GamePlayer RandomTarget
+        private GameLiving RandomTarget
         {
             get { return randomtarget; }
             set { randomtarget = value; }
         }
 
-        public List<GamePlayer> PlayersToAttack = new List<GamePlayer>();
+        public List<GameLiving> PlayersToAttack = new List<GameLiving>();
 
         public int RandomAttackTarget(ECSGameTimer timer)
         {
@@ -1888,11 +1896,12 @@ namespace DOL.AI.Brain
             }
             if (Body.InCombat)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort) AggroRange))
+                PlayersToAttack.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, (ushort) AggroRange))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                         {
                             if (!PlayersToAttack.Contains(player))
                             {

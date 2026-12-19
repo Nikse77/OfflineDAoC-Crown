@@ -156,7 +156,7 @@ namespace DOL.GS
 
         public override void OnAttackedByEnemy(AttackData ad)// on Boss actions
         {
-            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && ad.Attacker is GamePlayer)
+            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && (ad.Attacker is GamePlayer || ad.Attacker is GameBot))
             {
                 if(KingTuscar.KingTuscarCount == 0 || HealthPercent <= 50)
                 {

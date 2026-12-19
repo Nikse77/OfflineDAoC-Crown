@@ -470,11 +470,11 @@ namespace DOL.AI.Brain
 
         public override void Think()
         {
-            foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+            foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2000))
             {
                 if (player != null && player.IsAlive)
                 {
-                    if (player.CharacterClass.ID is 48 or 47 or 42 or 46) //bard,druid,menta,warden
+                    if (NamedMobVictims.ClassId(player) is 48 or 47 or 42 or 46) //bard,druid,menta,warden
                     {
                         if (Body.TargetObject != player)
                         {

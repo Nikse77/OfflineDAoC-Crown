@@ -485,7 +485,7 @@ namespace DOL.GS
 
         public override void OnAttackedByEnemy(AttackData ad)// on Boss being attacked
         {
-            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && ad.Attacker is GamePlayer)
+            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && (ad.Attacker is GamePlayer || ad.Attacker is GameBot))
             {
                 if (HealthPercent <= 50)
                 {
@@ -991,7 +991,7 @@ namespace DOL.GS
 
         public override void OnAttackedByEnemy(AttackData ad)// on Boss being attacked
         {
-            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && ad.Attacker is GamePlayer)
+            if (ad != null && ad.Damage > 0 && ad.Attacker != null && ad.Attacker.IsAlive && (ad.Attacker is GamePlayer || ad.Attacker is GameBot))
             {
                 if (HealthPercent <= 50)
                 {

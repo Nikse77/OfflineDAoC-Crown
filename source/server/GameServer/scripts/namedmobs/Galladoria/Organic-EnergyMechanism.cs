@@ -118,40 +118,20 @@ namespace DOL.AI.Brain
         #region OEM Dot
         public static bool CanCast = false;
         public static bool StartCastDOT = false;
-        public static GamePlayer randomtarget = null;
-        public static GamePlayer RandomTarget
-        {
-            get { return randomtarget; }
-            set { randomtarget = value; }
-        }
-        List<GamePlayer> Enemys_To_DOT = new List<GamePlayer>();
+        // Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the victim is picked afresh among live human
+        // players and live bots (NamedMobVictims); the never-emptied list is gone.
+        public static GameLiving RandomTarget;
         public int PickRandomTarget(ECSGameTimer timer)
         {
-            if (HasAggro)
+            if (HasAggro && !CanCast)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+                GameLiving Target = NamedMobVictims.PickRandom(Body, 2000);
+                if (Target != null)
                 {
-                    if (player != null)
-                    {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
-                        {
-                            if (!Enemys_To_DOT.Contains(player))
-                            {
-                                Enemys_To_DOT.Add(player);
-                            }
-                        }
-                    }
-                }
-                if (Enemys_To_DOT.Count > 0)
-                {
-                    if (CanCast == false)
-                    {
-                        GamePlayer Target = (GamePlayer)Enemys_To_DOT[Util.Random(0, Enemys_To_DOT.Count - 1)];//pick random target from list
-                        RandomTarget = Target;//set random target to static RandomTarget
-                        BroadcastMessage(String.Format(Body.Name + "looks sickly... powerfull magic essense will errupt on " + RandomTarget.Name + "!"));
-                        new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(CastDOT), 5000);
-                        CanCast = true;
-                    }
+                    RandomTarget = Target;
+                    BroadcastMessage(String.Format(Body.Name + "looks sickly... powerfull magic essense will errupt on " + RandomTarget.Name + "!"));
+                    new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(CastDOT), 5000);
+                    CanCast = true;
                 }
             }
             return 0;
@@ -160,7 +140,8 @@ namespace DOL.AI.Brain
         {
             if (HasAggro && RandomTarget != null)
             {
-                GamePlayer oldTarget = (GamePlayer)Body.TargetObject;//old target
+                // A bot tank is not a GamePlayer: the cast threw here and stopped the DoTs for good (2026-12-19).
+                GameObject oldTarget = Body.TargetObject;//old target
                 if (RandomTarget != null && RandomTarget.IsAlive)
                 {
                     Body.TargetObject = RandomTarget;

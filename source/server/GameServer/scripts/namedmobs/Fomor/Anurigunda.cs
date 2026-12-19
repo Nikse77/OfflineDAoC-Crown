@@ -96,10 +96,10 @@ namespace DOL.AI.Brain
 		public void BlockEntrance()
         {
 			Point3D entrance = new Point3D(31234, 33215, 15842);
-			foreach(GamePlayer player in Body.GetPlayersInRadius(Body.CurrentRegionID))
+			foreach (GameLiving player in NamedMobVictims.InRadius(Body, Body.CurrentRegionID))
             {
 				if (player == null) continue;
-				if(player.IsAlive && player.Client.Account.PrivLevel == (uint)ePrivLevel.Player)
+				if(player.IsAlive && NamedMobVictims.Counts(player))
                 {
 					if(player.IsWithinRadius(entrance,400))
                     {
