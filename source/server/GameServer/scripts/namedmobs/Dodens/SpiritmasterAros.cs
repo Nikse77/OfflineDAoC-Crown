@@ -146,8 +146,6 @@ namespace DOL.AI.Brain
 				Body.Health = Body.MaxHealth;
 				DebuffTarget = null;
 				CanCastDebuff = false;
-				if (Enemys_To_Debuff.Count > 0)
-					Enemys_To_Debuff.Clear();
 			}
 			if (HasAggro && Body.TargetObject != null)
 			{
@@ -229,35 +227,23 @@ namespace DOL.AI.Brain
 			}
 		}
 		#region Aros Debuff
-		public static bool CanCastDebuff = false;
-		List<GamePlayer> Enemys_To_Debuff = new List<GamePlayer>();
-		public static GamePlayer debufftarget = null;
-		public static GamePlayer DebuffTarget
-		{
-			get { return debufftarget; }
-			set { debufftarget = value; }
-		}
+		// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the victim list was emptied only when the boss
+		// reset, so a player once near him could be picked from anywhere; the state was static. Now per boss, the victim is
+		// picked afresh among live human players and live bots (NamedMobVictims); Necromancers (Disciples) are still spared.
+		private bool CanCastDebuff;
+		private GameLiving DebuffTarget;
+		private static bool IsDisciple(GameLiving victim) =>
+			(victim as GamePlayer)?.CharacterClass is ClassDisciple || (victim as GameBot)?.CharacterClass is ClassDisciple;
 		public int PickDebuffTarget(ECSGameTimer timer)
 		{
-			if (HasAggro)
+			if (HasAggro && !CanCastDebuff && Body.GetSkillDisabledDuration(Aros_Debuff) == 0)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+				GameLiving target = NamedMobVictims.PickRandom(Body, 2000, null, victim => !IsDisciple(victim));
+				if (target != null)
 				{
-					if (player != null && player.IsAlive && player.Client.Account.PrivLevel == 1 && player.CharacterClass is not ClassDisciple)
-					{
-						if (!Enemys_To_Debuff.Contains(player))
-							Enemys_To_Debuff.Add(player);
-					}
-				}
-				if (Enemys_To_Debuff.Count > 0)
-				{
-					if (CanCastDebuff == false && Body.GetSkillDisabledDuration(Aros_Debuff) == 0)
-					{
-						GamePlayer Target = Enemys_To_Debuff[Util.Random(0, Enemys_To_Debuff.Count - 1)];//pick random target from list
-						DebuffTarget = Target;//set random target to static RandomTarget
-						new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ResetDebuff), 5000);
-						CanCastDebuff = true;
-					}
+					DebuffTarget = target;
+					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ResetDebuff), 5000);
+					CanCastDebuff = true;
 				}
 			}
 			return 0;

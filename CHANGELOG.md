@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Dodens bosses count bots like players (owner 2026-12-19, shared `NamedMobVictims`): Hamar sends his snow vendos at bots as at players (with only bots near, they never started); Mistress of Runes picks her Nearsight victim among live players and bots within 2,000 units, afresh at each pick (her list was never emptied: a player once near her could be picked from anywhere and made her target), still skipping those already nearsighted or immune; Aros the Spiritmaster picks his debuff victim the same way, Necromancers (Disciples) still spared, players or bots. Their pick state is per boss instead of static.
+
 - Caer Sidi and Darkness Falls bosses count bots like players (owner 2026-12-19, shared `NamedMobVictims`): the roaming Crypt Lord and the roaming Host copies aggro bots within 400 units as they did human players only; Legion counts live bots within 2,000 units for the size of each add wave (one add per four, as for players; a dead player no longer counts) and heals 2.5% when he kills a bot, as for a player. Legion's throw to the platform still takes human players only, on purpose: the platform's only way down is a zone point bots cannot use.
 
 - Bots leave alone a monster immune to all damage, while it lasts (owner 2026-12-19): `BotBrain.IsUselessTarget` also covers the engine's `DamageImmunity` ability, which scripts give for a phase: Dra'argus while his Draugyn Sphere lives (bots drop him; that they then turn to the sphere is not verified), Blight while growing, the Parthanan farm bosses during a sacrifice, Evern returning home. The bot picks the monster again once the immunity ends.

@@ -122,19 +122,19 @@ namespace DOL.GS.Scripts
 					{
 						if (_startAttack)
 						{
+							// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the snow vendos are sent at bots
+							// as at players.
+							var victims = new System.Collections.Generic.List<GameLiving>(NamedMobVictims.InRadius(Body, 1000));
 							foreach (GameNPC vendos in Body.GetNPCsInRadius(1000))
 							{
 								if (vendos == null) 
 									return;
 							
-								foreach (GamePlayer player in Body.GetPlayersInRadius(1000))
+								foreach (GameLiving victim in victims)
 								{
-									if (player == null)
-										return;
-
 									if (vendos.Name.ToLower().Contains("snow vendo") && vendos.IsVisibleTo(Body))
 									{
-										vendos.StartAttack(player);
+										vendos.StartAttack(victim);
 										_startAttack = false;
 									}
 								}

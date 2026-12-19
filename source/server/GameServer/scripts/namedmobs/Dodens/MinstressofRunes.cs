@@ -143,51 +143,33 @@ namespace DOL.AI.Brain
 		};
 		#endregion
 		#region Nearsight
-		public static GamePlayer randomtarget = null;
-		public static GamePlayer RandomTarget
-		{
-			get { return randomtarget; }
-			set { randomtarget = value; }
-		}
-		public static bool CanCast = false;
-		public static bool StartCastNS = false;
-		List<GamePlayer> Enemys_To_NS = new List<GamePlayer>();
+		// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the victim list was never emptied, so a player
+		// once near the boss could be picked from anywhere and made the boss's target; the state was static. Now per boss, the
+		// victim is picked afresh among live human players and live bots (NamedMobVictims).
+		private GameLiving RandomTarget;
+		private bool CanCast;
+		private bool StartCastNS;
 		private int PickRandomTarget(ECSGameTimer timer)
 		{
-			foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+			GameLiving target = NamedMobVictims.PickRandom(Body, 2000, null, victim =>
+				!victim.effectListComponent.ContainsEffectForEffectType(eEffect.Nearsight) &&
+				!victim.effectListComponent.ContainsEffectForEffectType(eEffect.NearsightImmunity));
+			if (target == null)
 			{
-				if (player != null)
-				{
-					if (player.IsAlive && player.Client.Account.PrivLevel == 1
-						&& (!player.effectListComponent.ContainsEffectForEffectType(eEffect.Nearsight) 
-						&& (!player.effectListComponent.ContainsEffectForEffectType(eEffect.NearsightImmunity)))
-						&& !Enemys_To_NS.Contains(player))
-					{
-						Enemys_To_NS.Add(player);
-					}
-				}
-			}
-			if (Enemys_To_NS.Count > 0)
-			{
-				if (CanCast == false)
-				{
-					GamePlayer Target = Enemys_To_NS[Util.Random(0, Enemys_To_NS.Count - 1)];//pick random target from list
-					RandomTarget = Target;//set random target to static RandomTarget
-					BroadcastMessage(RandomTarget.Name + " can no longer see properly in the vicinity!");
-					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ResetDot), 2000);
-					CanCast = true;
-				}
-			}
-			else
 				StartCastNS = false;
+				return 0;
+			}
+			if (!CanCast)
+			{
+				RandomTarget = target;
+				BroadcastMessage(RandomTarget.Name + " can no longer see properly in the vicinity!");
+				new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ResetDot), 2000);
+				CanCast = true;
+			}
 			return 0;
 		}
 		public int ResetDot(ECSGameTimer timer)//reset here so boss can start dot again
 		{
-			if(RandomTarget != null && Enemys_To_NS.Contains(RandomTarget) && RandomTarget.effectListComponent.ContainsEffectForEffectType(eEffect.Nearsight))
-				Enemys_To_NS.Remove(RandomTarget);
-
-			//RandomTarget = null;
 			CanCast = false;
 			StartCastNS = false;
 			return 0;
