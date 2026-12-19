@@ -284,7 +284,7 @@ namespace DOL.AI.Brain
 
             GamePlayer defensiveLeader = CompanionEngagementMode.DefensiveLeader(Body);
             List<GameNPC> centres = Body.GetNPCsInRadius((ushort)(BotAoePolicy.PointBlankWalkLimit + BotAoePolicy.ApproachSlack))
-                .Where(npc => npc != Body && npc.IsAlive && !npc.IsMezzed && !IsUntargetable(npc) &&
+                .Where(npc => npc != Body && npc.IsAlive && !npc.IsMezzed && !IsUntargetable(npc) && !IsUselessTarget(npc) &&
                     GameServer.ServerRules.IsAllowedToAttack(Body, npc, true) && IsEngagedEnemy(npc) &&
                     (defensiveLeader == null || defensiveLeader.IsWithinRadius(npc, CompanionEngagementMode.DefensiveRadius)))
                 .OrderBy(npc => Body.GetDistanceTo(npc)).Take(8).ToList();

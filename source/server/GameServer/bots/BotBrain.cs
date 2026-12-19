@@ -213,9 +213,15 @@ namespace DOL.AI.Brain
         // whoever stands in them; 145 raiders by the Magical Earthmender were swinging at them and 2 at the Earthmender.
         public static bool IsUntargetable(GameLiving living) => living is GameNPC { Flags: var flags } && (flags & GameNPC.eFlags.CANTTARGET) != 0;
 
+        /// <summary>
+        /// Owner 2026-12-19 ("non devono prendere target inutili"): a monster no bot gains anything by fighting
+        /// (<see cref="IUselessBotTarget"/>: Sys'sro's Pit Monsters, immune to all but Essence) is neither picked nor kept.
+        /// </summary>
+        public static bool IsUselessTarget(GameLiving living) => living is IUselessBotTarget;
+
         public void ForceAddToAggroList(GameLiving living, long aggroAmount)
         {
-            if (IsUntargetable(living)) return;
+            if (IsUntargetable(living) || IsUselessTarget(living)) return;
             if (BotBody?.DuelPartner is GameLiving duelPartner && living != duelPartner) return;
             if (CompanionKeepChase.DropsTarget(BotBody, living)) return;
             if (!CompanionBattlegroundMelee.Allows(BotBody, living)) return;
@@ -369,7 +375,7 @@ namespace DOL.AI.Brain
                    living.ObjectState != GameObject.eObjectState.Active ||
                    living.CurrentRegion != Body.CurrentRegion ||
                    !Body.IsWithinRadius(living, MAX_AGGRO_LIST_DISTANCE) ||
-                   IsUntargetable(living) ||
+                   IsUselessTarget(living) ||
                    CompanionKeepChase.DropsTarget(BotBody, living) ||
                    !CompanionBattlegroundMelee.Allows(BotBody, living) ||
                    (!GameServer.ServerRules.IsAllowedToAttack(Body, living, true) && !living.effectListComponent.ContainsEffectForEffectType(eEffect.Shade));
@@ -882,6 +888,8 @@ namespace DOL.AI.Brain
         /// <summary>The assist order itself, run on this brain's own think turn (see <see cref="AssistPlayerAttack"/>).</summary>
         private void AssistPlayerAttackNow(GameLiving target)
         {
+            // Owner 2026-12-19: a companion does not follow its player onto a target no bot gains anything by fighting.
+            if (IsUselessTarget(target)) return;
             CompanionEngagementMode.RememberPull(AssistedPlayer, target);
             if (!CompanionEngagementMode.Allows(Body, target)) return;
             if (CompanionPvpEngagement.Enemy(CompanionPvpEngagement.Leader(Body), target))

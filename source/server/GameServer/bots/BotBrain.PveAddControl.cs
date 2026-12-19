@@ -78,7 +78,7 @@ namespace DOL.AI.Brain
 
             List<GameNPC> adds = bot.GetNPCsInRadius(1800)
                 .Where(npc => npc?.IsAlive == true && npc.Realm == eRealm.None && !BotPvpCrowdControl.PlayerLike(npc) &&
-                    !IsUntargetable(npc) && CanDefendAgainst(npc) &&
+                    !IsUntargetable(npc) && !IsUselessTarget(npc) && CanDefendAgainst(npc) &&
                     npc.TargetObject is GameLiving victim && members.Contains(victim) &&
                     !selectedTargets.Contains(npc) && npc != Body.TargetObject &&
                     !npc.IsMezzed && !npc.IsStunned && now >= _pveAddControlRetryUntil.GetValueOrDefault(npc))

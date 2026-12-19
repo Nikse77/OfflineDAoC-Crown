@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using DOL.AI.Brain;
 using DOL.Database;
 using DOL.Events;
@@ -223,48 +224,33 @@ namespace DOL.AI.Brain
 			AggroRange = 400;
 			ThinkInterval = 1500;
 		}
-		public static GamePlayer randomtarget = null;
-		public static GamePlayer RandomTarget
+		/// <summary>Where a thrown victim lands: the middle of the pit.</summary>
+		public const int PitX = 41489, PitY = 40699, PitZ = 8145;
+		public const ushort PitHeading = 2096;
+		/// <summary>The throw picks among the victims within this of the boss.</summary>
+		public const ushort ThrowRadius = 2500;
+
+		// Owner 2026-12-19 ("rgioniamo sullo script del boss che mi sembra sbagliato"): the throw state was static and the victim
+		// list was never emptied, so a player once near the boss could be thrown from anywhere, even from another region, and a
+		// throw with nobody to throw never armed the next. Now per boss, the victims are looked up at each throw and the next
+		// throw is armed whatever happened.
+		private bool _throwArmed;
+		private bool _pulled;
+
+		private int ThrowVictim(ECSGameTimer timer)
 		{
-			get { return randomtarget; }
-			set { randomtarget = value; }
-		}
-		public static bool IsTargetPicked = false;
-		public static bool IsPulled = false;
-		List<GamePlayer> Port_Enemys = new List<GamePlayer>();
-		public int ThrowPlayer(ECSGameTimer timer)
-		{
-			if (Body.IsAlive)
-			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
-				{
-					if (player != null)
-					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
-						{
-							if (!Port_Enemys.Contains(player))
-							{
-								if (player != Body.TargetObject)
-								{
-									Port_Enemys.Add(player);
-								}
-							}
-						}
-					}
-				}
-				if (Port_Enemys.Count > 0)
-				{
-					GamePlayer Target = (GamePlayer)Port_Enemys[Util.Random(0, Port_Enemys.Count - 1)];
-					RandomTarget = Target;
-					if (RandomTarget.IsAlive && RandomTarget != null)
-					{
-						RandomTarget.MoveTo(50, 41489, 40699, 8145, 2096);
-						Port_Enemys.Remove(RandomTarget);
-						RandomTarget = null;//reset random target to null
-						IsTargetPicked = false;
-					}
-				}
-			}
+			_throwArmed = false;
+			if (!Body.IsAlive || !HasAggro)
+				return 0;
+			// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): a live human player or a live gamebot
+			// (companion or autonomous) near the boss, not its current target.
+			List<GameLiving> victims = NamedMobVictims.InRadius(Body, ThrowRadius)
+				.Where(victim => victim != Body.TargetObject)
+				.ToList();
+			if (victims.Count == 0)
+				return 0;
+			GameLiving thrown = victims[Util.Random(0, victims.Count - 1)];
+			thrown.MoveTo(Body.CurrentRegionID, PitX, PitY, PitZ, PitHeading);
 			return 0;
 		}
 		public override void Think()
@@ -274,18 +260,16 @@ namespace DOL.AI.Brain
 				//set state to RETURN TO SPAWN
 				FSM.SetCurrentState(eFSMStateType.RETURN_TO_SPAWN);
 				Body.Health = Body.MaxHealth;
-				IsTargetPicked = false;
-				IsPulled = false;
-				RandomTarget = null;
+				_pulled = false;
 			}
 			if (HasAggro && Body.TargetObject != null)
 			{
-				if (IsTargetPicked == false)
-                {
-					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowPlayer), Util.Random(10000, 15000));//timer to port and pick player
-					IsTargetPicked = true;
-                }
-				if (IsPulled == false)
+				if (!_throwArmed)
+				{
+					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowVictim), Util.Random(10000, 15000));//timer to port and pick a victim
+					_throwArmed = true;
+				}
+				if (!_pulled)
 				{
 					foreach (GameNPC npc in WorldMgr.GetNPCsFromRegion(Body.CurrentRegionID))
 					{
@@ -297,7 +281,7 @@ namespace DOL.AI.Brain
 							}
 						}
 					}
-					IsPulled = true;
+					_pulled = true;
 				}
 			}
 			base.Think();
@@ -307,7 +291,11 @@ namespace DOL.AI.Brain
 //////////////////////////////////////////////////////////////////////Pit snare mobs//////////////////////////////////////
 namespace DOL.GS
 {
-	public class PitMonster : GameNPC
+	/// <summary>
+	/// Immune to every damage type but Essence: owner 2026-12-19 ("non devono prendere target inutili"), bots leave it alone
+	/// (<see cref="IUselessBotTarget"/>).
+	/// </summary>
+	public class PitMonster : GameNPC, IUselessBotTarget
 	{
 		public PitMonster() : base() { }
 		public override void TakeDamage(GameObject source, eDamageType damageType, int damageAmount, int criticalAmount)
@@ -429,18 +417,13 @@ namespace DOL.AI.Brain
 		}
 		public override void Think()
 		{
-			foreach(GamePlayer player in Body.GetPlayersInRadius((ushort)Body.attackComponent.AttackRange))
-            {
-				if(player != null)
-                {
-					if(player.IsAlive && player.Client.Account.PrivLevel == 1 && !AggroList.ContainsKey(player))
-						AddToAggroList(player, 200);
-                }
-				if(player == null || !player.IsAlive)
-                {
-					ClearAggroList();
-                }
-            }
+			// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): bots in reach are fought like players. The dead
+			// leave the aggro list by the ordinary rules; one death no longer wipes the whole list.
+			foreach (GameLiving victim in NamedMobVictims.InRadius(Body, (ushort)Body.attackComponent.AttackRange))
+			{
+				if (!AggroList.ContainsKey(victim))
+					AddToAggroList(victim, 200);
+			}
 			base.Think();
 		}
 	}
