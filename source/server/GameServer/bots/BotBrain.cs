@@ -214,10 +214,13 @@ namespace DOL.AI.Brain
         public static bool IsUntargetable(GameLiving living) => living is GameNPC { Flags: var flags } && (flags & GameNPC.eFlags.CANTTARGET) != 0;
 
         /// <summary>
-        /// Owner 2026-12-19 ("non devono prendere target inutili"): a monster no bot gains anything by fighting
-        /// (<see cref="IUselessBotTarget"/>: Sys'sro's Pit Monsters, immune to all but Essence) is neither picked nor kept.
+        /// Owner 2026-12-19 ("non devono prendere target inutili"): a monster no bot gains anything by fighting is neither
+        /// picked nor kept: one marked <see cref="IUselessBotTarget"/> (Sys'sro's Pit Monsters, immune to all but Essence),
+        /// and one immune to all damage right now (<see cref="Abilities.DamageImmunity"/>: Dra'argus while his sphere lives,
+        /// Blight while growing, the Parthanan farm bosses during a sacrifice, Evern returning home), only until that ends.
         /// </summary>
-        public static bool IsUselessTarget(GameLiving living) => living is IUselessBotTarget;
+        public static bool IsUselessTarget(GameLiving living) =>
+            living is IUselessBotTarget || living?.HasAbility(Abilities.DamageImmunity) == true;
 
         public void ForceAddToAggroList(GameLiving living, long aggroAmount)
         {
