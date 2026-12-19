@@ -824,7 +824,7 @@ namespace DOL.UnitTests
         {
             var actor = (T)RuntimeHelpers.GetUninitializedObject(typeof(T));
             actor.ObjectState = GameObject.eObjectState.Active;
-            foreach (string mutex in new[] { "_changeHealthLock", "_changeManaLock", "_changeEnduranceLock", "_disabledSkillsLock" })
+            foreach (string mutex in new[] { "_changeHealthLock", "_changeManaLock", "_changeEnduranceLock", "_disabledSkillsLock", "_abilitiesLock" })
                 Field(typeof(GameLiving), actor, mutex, new System.Threading.Lock());
             foreach (string p in new[] { "ItemBonus", "AbilityBonus", "BaseBuffBonusCategory", "SpecBuffBonusCategory", "OtherBonus", "DebuffCategory", "SpecDebuffCategory" })
                 Field(typeof(GameLiving), actor, "<" + p + ">k__BackingField", new PropertyIndexer());

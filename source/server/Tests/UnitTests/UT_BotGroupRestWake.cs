@@ -251,6 +251,9 @@ namespace DOL.UnitTests
             attacker.Level = 1;
             attacker.Realm = eRealm.Midgard;
             Field(typeof(GameLiving), attacker, "<TempProperties>k__BackingField", new PropertyCollection());
+            // BotBrain.IsUselessTarget reads a target's abilities (DamageImmunity, 2026-12-19).
+            Field(typeof(GameLiving), attacker, "_abilitiesLock", new System.Threading.Lock());
+            Field(typeof(GameLiving), attacker, "m_abilities", new System.Collections.Generic.Dictionary<string, DOL.GS.Ability>());
             Field(typeof(GameNPC), attacker, "m_brains", new ArrayList());
             attacker.effectListComponent = EffectListComponent.Create(attacker);
             _actors.Add(attacker);

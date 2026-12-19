@@ -899,6 +899,9 @@ namespace DOL.UnitTests
             if (actor is Enemy enemy) enemy.Level = 1;
             actor.ObjectState = GameObject.eObjectState.Active;
             Field(typeof(GameLiving), actor, "<TempProperties>k__BackingField", new PropertyCollection());
+            // BotBrain.IsUselessTarget reads a target's abilities (DamageImmunity, 2026-12-19).
+            Field(typeof(GameLiving), actor, "_abilitiesLock", new System.Threading.Lock());
+            Field(typeof(GameLiving), actor, "m_abilities", new System.Collections.Generic.Dictionary<string, DOL.GS.Ability>());
             if (actor is GameNPC npc)
             {
                 Field(typeof(GameNPC), actor, "m_brains", new ArrayList());

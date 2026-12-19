@@ -108,6 +108,9 @@ public class UT_DragonEncounterAdds
         actor.ObjectState=GameObject.eObjectState.Active;
         typeof(GameNPC).GetField("m_brains",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(actor,new ArrayList());
         typeof(GameLiving).GetField("<TempProperties>k__BackingField",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(actor,new PropertyCollection());
+        // BotBrain.IsUselessTarget reads a target's abilities (DamageImmunity, 2026-12-19).
+        typeof(GameLiving).GetField("_abilitiesLock",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(actor,new System.Threading.Lock());
+        typeof(GameLiving).GetField("m_abilities",BindingFlags.Instance|BindingFlags.NonPublic).SetValue(actor,new System.Collections.Generic.Dictionary<string, DOL.GS.Ability>());
         actor.effectListComponent=EffectListComponent.Create(actor);
         return actor;
     }
