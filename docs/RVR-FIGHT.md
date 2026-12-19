@@ -124,11 +124,14 @@ for one swing only (the brain queues it again while needed), a stun only on a ta
 serve only to stun (owner 2026-12-19): before any other pick, on a target that is not stunned, not mezzed and not stun
 immune, Slam when usable, else the usable shield style with the longest stun; never for damage. A bot
 that is not a tank uses no taunt style while it is in a group (owner 2026-12-19); alone it still may. In
-RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape):
+RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, the aggro turn right after the escape),
+and since 2026-12-19 an autonomous bot or companion does so round a monster as well, in PvE and in the frontier, epic
+bosses and dragons included (owner: "esteso anche al pve per bot e companion", "includerei anche i boss epici";
+`RvrFightTactics.FlankMode`):
 
-- **Who:** a bot of the damage role fighting by the RvR rules, not one that keeps its distance, not fighting at range and
-  not hidden, with a back or side style.
-- **When:** its target is an enemy character that fights someone else and stands still, and the bot is in melee (its melee
+- **Who:** a bot of the damage role (fighting by the RvR rules against an enemy character; any autonomous bot or companion
+  against a monster), not one that keeps its distance, not fighting at range and not hidden, with a back or side style.
+- **When:** its target is an enemy character or a monster (not a bot, not a pet) that fights someone else and stands still, and the bot is in melee (its melee
   reach plus 50). With a back style it goes behind unless already there; with only side styles it goes beside.
 - **Where:** 120 units from the target, behind it or on its near side. Starting in the target's front half it first steps
   to the near side and then at once to the back, so it walks round the target instead of through it. A spot with no navmesh
@@ -144,7 +147,9 @@ RvR a melee attacker also moves to where they work (`BotBrain.TryRvrFlankTurn`, 
 | `RVR_TANK_PROTECT action=guard` | a tank put Guard on a protected member hit in melee |
 | `RVR_TANK_PROTECT action=intercept` | a tank intercepted for a protected member below 50% |
 
-| `RVR_POSITIONAL_STYLE` | a bot's positional style landed in RvR (`style`, `position` back/side/front, `target`, `targetMoving`, `angle`, `count` landed since the bot's last line); at most once every 30 seconds per bot |
+| `RVR_POSITIONAL_STYLE` | a bot's positional style landed on an enemy character in RvR (`style`, `position` back/side/front, `target`, `targetMoving`, `angle`, `count` landed since the bot's last line); at most once every 30 seconds per bot |
+| `PVE_POSITIONAL_STYLE` | the same, on a monster (PvE or frontier), with its own count and 30-second clock |
+| `PVE_FLANK` | as `RVR_FLANK`, a melee attacker stepping round a monster |
 | `RVR_MELEE_ESCAPE action=away` | a caster or healer stepped away (`to`, random `turn` in degrees off straight away, 0 for the straight fallback; `sprint`) |
 | `RVR_MELEE_ESCAPE action=hold` | three escapes in 20 s: the bot fights back for 15 s |
 | `RVR_QUICKCAST_CONTROL` | a caster quickcast a control spell (`spell`, `type`, `target`, `started`); a failed start at most once every 30 s per bot |

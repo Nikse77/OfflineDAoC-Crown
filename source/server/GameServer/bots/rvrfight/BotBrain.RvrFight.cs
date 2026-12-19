@@ -18,8 +18,8 @@ namespace DOL.AI.Brain
         private readonly Queue<long> _rvrEscapes = new();
         private bool _rvrEscapeSprint;
         private long _nextRvrFlank, _rvrFlankUntil, _nextRvrFlankLog;
-        private long _nextRvrPositionalStyleLog;
-        private int _rvrPositionalStyles;
+        private long _nextRvrPositionalStyleLog, _nextPvePositionalStyleLog;
+        private int _rvrPositionalStyles, _pvePositionalStyles;
         private long _nextRvrIncSpread, _rvrIncSpreadUntil;
 
         /// <summary>A caster is stepping aside at the start of an inc: the RvR controller does not stop that walk.</summary>
@@ -90,14 +90,16 @@ namespace DOL.AI.Brain
         public bool RvrFlanking => GameLoop.GameLoopTime < _rvrFlankUntil && Body?.IsMoving == true;
 
         /// <summary>
-        /// Owner 2026-12-18 ("stili posizionali"): the aggro turn of a melee attacker in RvR (damage role, not fighting at range,
-        /// not hidden). When its enemy character fights someone else and stands still, it steps behind it (back styles) or
-        /// beside it (side styles only), passing by the near side when it starts in front. True while the step is walked.
+        /// Owner 2026-12-18 ("stili posizionali"): the aggro turn of a melee attacker (damage role, not fighting at range, not
+        /// hidden). When its target fights someone else and stands still, it steps behind it (back styles) or beside it (side
+        /// styles only), passing by the near side when it starts in front. The target is an enemy character in RvR, or (owner
+        /// 2026-12-19) a monster, epic bosses and dragons included, for any autonomous bot or companion
+        /// (<see cref="RvrFightTactics.FlankMode"/>). True while the step is walked.
         /// </summary>
         private bool TryRvrFlankTurn()
         {
             GameBot bot = BotBody;
-            if (bot?.CharacterClass == null || !RvrFightMode.Applies(bot) || RvrFightMode.KeepsDistance(bot) ||
+            if (bot?.CharacterClass == null || !(bot.IsAutonomousWorldBot || bot.IsPlayerLedGroup) || RvrFightMode.KeepsDistance(bot) ||
                 BotPartyRoles.For((eCharacterClass)bot.CharacterClass.ID) != BotPartyRole.Damage ||
                 PrefersCurrentSpellRange() || Body.ActiveWeaponSlot == eActiveWeaponSlot.Distance || Body.IsStealthed)
                 return false;
@@ -111,8 +113,10 @@ namespace DOL.AI.Brain
                     Body.TurnTo(faced);
             }
             if (now < _nextRvrFlank || Body.IsCasting || Body.IsMezzed || Body.IsStunned || Body.MaxSpeed <= 0 ||
-                Body.TargetObject is not GameLiving target || !target.IsAlive || !IsEnemyCharacter(target) ||
-                target.CurrentRegion != Body.CurrentRegion)
+                Body.TargetObject is not GameLiving target || !target.IsAlive || target.CurrentRegion != Body.CurrentRegion)
+                return false;
+            string mode = FlankMode(bot, target);
+            if (mode == null)
                 return false;
 
             double angle = target.GetAngle(Body);
@@ -137,7 +141,7 @@ namespace DOL.AI.Brain
             if (now >= _nextRvrFlankLog && log.IsInfoEnabled)
             {
                 _nextRvrFlankLog = now + RvrFightMode.FlankLogIntervalMilliseconds;
-                log.Info($"RVR_FLANK bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" target=\"{target.Name}\" " +
+                log.Info($"{(mode == "pve" ? "PVE" : "RVR")}_FLANK bot=\"{Body.Name}\" id={BotBody?.DatabaseID} class=\"{BotBody?.ClassName}\" target=\"{target.Name}\" " +
                          $"targetOn=\"{(target.TargetObject as GameLiving)?.Name}\" angle={(int)angle} to={(offset == 2048 ? "back" : "side")} " +
                          $"region={Body.CurrentRegionID}");
             }
@@ -152,19 +156,39 @@ namespace DOL.AI.Brain
         public void OnRvrPositionalStyle(GameLiving target, DOL.GS.Styles.Style style)
         {
             GameBot bot = BotBody;
-            if (bot == null || target == null || style == null || !RvrFightMode.Applies(bot))
+            if (bot == null || target == null || style == null)
                 return;
-            _rvrPositionalStyles++;
+            // Owner 2026-12-19: a positional style on a monster is counted apart, as PVE_POSITIONAL_STYLE.
+            string mode = FlankMode(bot, target);
+            if (mode == null)
+                return;
+            bool pve = mode == "pve";
+            int count = pve ? ++_pvePositionalStyles : ++_rvrPositionalStyles;
             long now = GameLoop.GameLoopTime;
-            if (now < _nextRvrPositionalStyleLog || !log.IsInfoEnabled)
+            if (now < (pve ? _nextPvePositionalStyleLog : _nextRvrPositionalStyleLog) || !log.IsInfoEnabled)
                 return;
-            _nextRvrPositionalStyleLog = now + RvrFightMode.PositionalStyleLogIntervalMilliseconds;
-            log.Info($"RVR_POSITIONAL_STYLE bot=\"{Body.Name}\" id={bot.DatabaseID} class=\"{bot.ClassName}\" style=\"{style.Name}\" " +
+            if (pve)
+                _nextPvePositionalStyleLog = now + RvrFightMode.PositionalStyleLogIntervalMilliseconds;
+            else
+                _nextRvrPositionalStyleLog = now + RvrFightMode.PositionalStyleLogIntervalMilliseconds;
+            log.Info($"{(pve ? "PVE" : "RVR")}_POSITIONAL_STYLE bot=\"{Body.Name}\" id={bot.DatabaseID} class=\"{bot.ClassName}\" style=\"{style.Name}\" " +
                      $"position={RvrFightTactics.PositionName(style.OpeningRequirementValue)} target=\"{target.Name}\" " +
-                     $"targetMoving={target.IsMoving} angle={(int)target.GetAngle(Body)} count={_rvrPositionalStyles} " +
+                     $"targetMoving={target.IsMoving} angle={(int)target.GetAngle(Body)} count={count} " +
                      $"region={Body.CurrentRegionID}");
-            _rvrPositionalStyles = 0;
+            if (pve)
+                _pvePositionalStyles = 0;
+            else
+                _rvrPositionalStyles = 0;
         }
+
+        /// <summary>"rvr", "pve" or null: whom this bot steps round and how its positional styles are logged (FlankMode).</summary>
+        private static string FlankMode(GameBot bot, GameLiving target) =>
+            RvrFightTactics.FlankMode(RvrFightMode.Applies(bot), bot.IsAutonomousWorldBot || bot.IsPlayerLedGroup,
+                IsEnemyCharacter(target), IsMonster(target));
+
+        /// <summary>A monster: a non-player character that is not a bot and not someone's pet (epic bosses and guards included).</summary>
+        private static bool IsMonster(GameLiving living) =>
+            living is GameNPC npc && npc is not GameBot && npc.Brain is not IControlledBrain;
 
         /// <summary>A caster or healer is walking its escape: the RvR controller does not stop that walk.</summary>
         public bool RvrEscaping => GameLoop.GameLoopTime < _rvrEscapeUntil && Body?.IsMoving == true;

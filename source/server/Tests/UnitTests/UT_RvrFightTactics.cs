@@ -212,6 +212,20 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void BotsAndCompanionsFlankMonstersEverywhereButEnemyCharactersOnlyByTheRvrRules()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.FlankMode(true, true, true, false), Is.EqualTo("rvr"), "enemy character in RvR");
+                Assert.That(RvrFightTactics.FlankMode(false, true, true, false), Is.Null, "enemy character outside the RvR rules");
+                Assert.That(RvrFightTactics.FlankMode(false, true, false, true), Is.EqualTo("pve"), "monster in PvE, epic bosses included");
+                Assert.That(RvrFightTactics.FlankMode(true, true, false, true), Is.EqualTo("pve"), "monster in the frontier");
+                Assert.That(RvrFightTactics.FlankMode(false, false, false, true), Is.Null, "neither autonomous nor a companion");
+                Assert.That(RvrFightTactics.FlankMode(true, true, false, false), Is.Null, "a pet or a door");
+            });
+        }
+
+        [Test]
         public void TheFlankPassesByTheNearSideBeforeTheBack()
         {
             Assert.Multiple(() =>

@@ -3598,7 +3598,8 @@ namespace DOL.AI.Brain
                 // Owner 2026-12-18: a caster or healer in RvR escapes an enemy on it in melee (RvR fight module, bots/rvrfight).
                 if (_brain.TryRvrFightTurn())
                     return;
-                // Owner 2026-12-18: a melee attacker in RvR steps behind or beside an enemy fighting someone else (bots/rvrfight).
+                // Owner 2026-12-18: a melee attacker in RvR steps behind or beside an enemy fighting someone else (bots/rvrfight);
+                // owner 2026-12-19: a bot or companion does the same round a monster, epic bosses and dragons included.
                 if (_brain.TryRvrFlankTurn())
                     return;
 

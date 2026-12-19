@@ -154,6 +154,16 @@ namespace DOL.GS
         public static bool InFrontHalf(double angle) => angle < 90 || angle > 270;
 
         /// <summary>
+        /// Owner 2026-12-19 ("l'uso degli stili posizionali può essere esteso anche al pve per bot e companion", "includerei anche
+        /// i boss epici"): whom a melee attacker steps round. An enemy character only by the RvR rules ("rvr"); a monster, epic
+        /// bosses and dragons included, for any autonomous bot or companion, in PvE and in the frontier alike ("pve"); else
+        /// nobody (null). Pure.
+        /// </summary>
+        public static string FlankMode(bool fightsByRvrRules, bool autonomousOrCompanion, bool targetIsEnemyCharacter,
+            bool targetIsMonster) =>
+            targetIsEnemyCharacter ? (fightsByRvrRules ? "rvr" : null) : targetIsMonster && autonomousOrCompanion ? "pve" : null;
+
+        /// <summary>
         /// Owner 2026-12-18: a melee attacker moves round its target when the target fights someone else and stands still, the
         /// attacker is in melee, and it has a back style and is not behind, or only a side style and is not beside. Pure.
         /// </summary>
