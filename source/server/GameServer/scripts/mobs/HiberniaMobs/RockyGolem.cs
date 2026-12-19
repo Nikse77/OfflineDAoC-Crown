@@ -54,6 +54,11 @@ namespace DOL.GS
 			new ECSGameTimer(this, new ECSGameTimer.ECSTimerCallback(TeleportPlayers), 3000);
 			return 0;
         }
+		// The pads carry bots like players, so companions can follow their leader between the levels (owner 2026-12-19).
+		// Everyone on the pad is listed first: MoveTo changes who is near while the loop runs.
+		private System.Collections.Generic.List<GameLiving> PadRiders() =>
+			System.Linq.Enumerable.ToList(System.Linq.Enumerable.Concat<GameLiving>(GetPlayersInRadius(100), System.Linq.Enumerable.OfType<GameBot>(GetNPCsInRadius(100))));
+
 		private protected int TeleportPlayers(ECSGameTimer timer)
         {
 			//region 224
@@ -77,14 +82,14 @@ namespace DOL.GS
 				switch (Util.Random(1, 2))
 				{
 					case 1:
-						foreach (GamePlayer player in GetPlayersInRadius(100))
+						foreach (GameLiving player in PadRiders())
 						{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1a, 70))
 									player.MoveTo(CurrentRegionID, 34173, 30381, 15310, 1999);
 						}
 						break;
 					case 2:
-						foreach (GamePlayer player in GetPlayersInRadius(100))
+						foreach (GameLiving player in PadRiders())
 						{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1a, 70))
 									player.MoveTo(CurrentRegionID, 34171, 30381, 16366, 2017);
@@ -96,14 +101,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1b, 70))
 									player.MoveTo(CurrentRegionID, 34172, 30368, 14748, 16);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1b, 70))
 									player.MoveTo(CurrentRegionID, 34171, 30381, 16366, 2017);
@@ -115,14 +120,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1c, 70))
 									player.MoveTo(CurrentRegionID, 34172, 30368, 14748, 16);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port1c, 70))
 									player.MoveTo(CurrentRegionID, 34173, 30381, 15310, 1999);
@@ -136,14 +141,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2a, 70))
 									player.MoveTo(CurrentRegionID, 30878, 32133, 16410, 3042);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2a, 70))
 									player.MoveTo(CurrentRegionID, 30900, 32131, 15654, 997);
@@ -155,14 +160,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2b, 70))
 									player.MoveTo(CurrentRegionID, 30876, 32132, 14492, 3058);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2b, 70))
 									player.MoveTo(CurrentRegionID, 30900, 32131, 15654, 997);
@@ -174,14 +179,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2c, 70))
 									player.MoveTo(CurrentRegionID, 30876, 32132, 14492, 3058);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port2c, 70))
 									player.MoveTo(CurrentRegionID, 30878, 32133, 16393, 3042);
@@ -195,14 +200,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3a, 70))
 									player.MoveTo(CurrentRegionID, 30131, 32643, 14940, 1029);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3a, 70))
 									player.MoveTo(CurrentRegionID, 30131, 32643, 13021, 865);
@@ -214,14 +219,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3b, 70))
 									player.MoveTo(CurrentRegionID, 30112, 32645, 13980, 3018);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3b, 70))
 									player.MoveTo(CurrentRegionID, 30131, 32643, 13021, 865);
@@ -233,14 +238,14 @@ namespace DOL.GS
 					switch (Util.Random(1, 2))
 					{
 						case 1:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3c, 70))
 									player.MoveTo(CurrentRegionID, 30112, 32645, 13980, 3018);
 							}
 							break;
 						case 2:
-							foreach (GamePlayer player in GetPlayersInRadius(100))
+							foreach (GameLiving player in PadRiders())
 							{
 								if (player != null && player.IsAlive && player.IsWithinRadius(port3c, 70))
 									player.MoveTo(CurrentRegionID, 30131, 32643, 14940, 1029);

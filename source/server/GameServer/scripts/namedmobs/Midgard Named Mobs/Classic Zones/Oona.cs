@@ -106,32 +106,33 @@ namespace DOL.GS
 		}
 		public override void EnemyKilled(GameLiving enemy)
         {
-			GamePlayer player = enemy as GamePlayer;
-			if (enemy is GamePlayer)
+			// Owner 2026-12-19: a killed bot rises as an undead soldier too.
+			GameLiving player = enemy is GamePlayer || enemy is GameBot ? enemy : null;
+			if (player != null)
 			{
 				if (player != null)
 				{
 					OonaUndeadAdd npc = new OonaUndeadAdd();
-					npc.Name = "undead " + player.RaceName;
-					if (player.Race == (int)eRace.Dwarf && player.Gender == eGender.Male)
+					npc.Name = "undead " + NamedMobVictims.RaceName(player);
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Dwarf && player.Gender == eGender.Male)
 						npc.Model = 185;
-					if (player.Race == (int)eRace.Dwarf && player.Gender == eGender.Female)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Dwarf && player.Gender == eGender.Female)
 						npc.Model = 194;
-					if (player.Race == (int)eRace.Norseman && player.Gender == eGender.Male)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Norseman && player.Gender == eGender.Male)
 						npc.Model = 153;
-					if (player.Race == (int)eRace.Norseman && player.Gender == eGender.Female)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Norseman && player.Gender == eGender.Female)
 						npc.Model = 162;
-					if (player.Race == (int)eRace.Kobold && player.Gender == eGender.Male)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Kobold && player.Gender == eGender.Male)
 						npc.Model = 169;
-					if (player.Race == (int)eRace.Kobold && player.Gender == eGender.Female)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Kobold && player.Gender == eGender.Female)
 						npc.Model = 178;
-					if (player.Race == (int)eRace.Troll && player.Gender == eGender.Male)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Troll && player.Gender == eGender.Male)
 						npc.Model = 137;
-					if (player.Race == (int)eRace.Troll && player.Gender == eGender.Female)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Troll && player.Gender == eGender.Female)
 						npc.Model = 146;
-					if (player.Race == (int)eRace.Valkyn && player.Gender == eGender.Male)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Valkyn && player.Gender == eGender.Male)
 						npc.Model = 773;
-					if (player.Race == (int)eRace.Valkyn && player.Gender == eGender.Female)
+					if (NamedMobVictims.RaceId(player) == (int)eRace.Valkyn && player.Gender == eGender.Female)
 						npc.Model = 782;
 					npc.Gender = player.Gender;
 					npc.X = player.X;

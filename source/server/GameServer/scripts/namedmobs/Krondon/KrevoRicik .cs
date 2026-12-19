@@ -103,7 +103,7 @@ namespace DOL.AI.Brain
 		}
         public override void OnAttackedByEnemy(AttackData ad)
         {
-			if(ad != null && ad.Attacker is GamePlayer && ad.Damage > 0)
+			if(ad != null && (ad.Attacker is GamePlayer || ad.Attacker is GameBot) && ad.Damage > 0) // bots like players (owner 2026-12-19)
             {
 				if(Util.Chance(10))
 					ad.Attacker.MoveTo(Body.CurrentRegionID, Body.X, Body.Y, Body.Z + 400, Body.Heading);

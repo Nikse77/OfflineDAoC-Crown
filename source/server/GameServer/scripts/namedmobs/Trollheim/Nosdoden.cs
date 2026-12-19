@@ -150,8 +150,9 @@ namespace DOL.GS
 		}
 		public override void EnemyKilled(GameLiving enemy)
         {
-			GamePlayer player = enemy as GamePlayer;
-			if (enemy is GamePlayer)
+			// Owner 2026-12-19: a killed bot leaves a spirit too, dressed in its own gear.
+			GameLiving player = enemy is GamePlayer || enemy is GameBot ? enemy : null;
+			if (player?.Inventory != null)
 			{
 				if (player != null)
 				{
@@ -163,25 +164,25 @@ namespace DOL.GS
 					add.Size = (byte)player.Size;
 					add.Flags = eFlags.GHOST;
                     #region Set mob model
-                    if (player.Race == (short)eRace.Norseman && player.Gender == eGender.Male)//norse male
+                    if (NamedMobVictims.RaceId(player) == (short)eRace.Norseman && player.Gender == eGender.Male)//norse male
 						add.Model = (ushort)Util.Random(153, 160);
-					if (player.Race == (short)eRace.Norseman && player.Gender == eGender.Female)//norse female
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Norseman && player.Gender == eGender.Female)//norse female
 						add.Model = (ushort)Util.Random(161, 168);
-					if (player.Race == (short)eRace.Troll && player.Gender == eGender.Male)//troll male
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Troll && player.Gender == eGender.Male)//troll male
 						add.Model = (ushort)Util.Random(137, 144);
-					if (player.Race == (short)eRace.Troll && player.Gender == eGender.Female)//troll female
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Troll && player.Gender == eGender.Female)//troll female
 						add.Model = (ushort)Util.Random(145, 152);
-					if (player.Race == (short)eRace.Kobold && player.Gender == eGender.Male)//kobolt male
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Kobold && player.Gender == eGender.Male)//kobolt male
 						add.Model = (ushort)Util.Random(169, 176);
-					if (player.Race == (short)eRace.Kobold && player.Gender == eGender.Female)//kobolt female
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Kobold && player.Gender == eGender.Female)//kobolt female
 						add.Model = (ushort)Util.Random(177, 184);
-					if (player.Race == (short)eRace.Valkyn && player.Gender == eGender.Male)//valkyn male
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Valkyn && player.Gender == eGender.Male)//valkyn male
 						add.Model = (ushort)Util.Random(773, 780);
-					if (player.Race == (short)eRace.Valkyn && player.Gender == eGender.Female)//valkyn female
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Valkyn && player.Gender == eGender.Female)//valkyn female
 						add.Model = (ushort)Util.Random(781, 788);
-					if (player.Race == (short)eRace.Dwarf && player.Gender == eGender.Male)//dwarf male
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Dwarf && player.Gender == eGender.Male)//dwarf male
 						add.Model = (ushort)Util.Random(185, 192);
-					if (player.Race == (short)eRace.Dwarf && player.Gender == eGender.Female)//dwarf female
+					if (NamedMobVictims.RaceId(player) == (short)eRace.Dwarf && player.Gender == eGender.Female)//dwarf female
 						add.Model = (ushort)Util.Random(193, 200);
                     #endregion
                     add.Heading = Heading;
@@ -239,7 +240,7 @@ namespace DOL.GS
 						{
 							template.AddNPCEquipment(eInventorySlot.RightHandWeapon, righthand.Model, righthand.Color, righthand.Effect);
 							#region Styles for Warrior and Thane
-							if (player.CharacterClass.ID == (int)eCharacterClass.Warrior || player.CharacterClass.ID == (int)eCharacterClass.Thane)
+							if (NamedMobVictims.ClassId(player) == (int)eCharacterClass.Warrior || NamedMobVictims.ClassId(player) == (int)eCharacterClass.Thane)
 							{
 								if (righthand.Object_Type == (int)eObjectType.Axe)
 								{
@@ -259,7 +260,7 @@ namespace DOL.GS
 							}
 							#endregion
 							#region Styles for Savage
-							if (player.CharacterClass.ID == (int)eCharacterClass.Savage)
+							if (NamedMobVictims.ClassId(player) == (int)eCharacterClass.Savage)
 							{
 								if (righthand.Object_Type == (int)eObjectType.HandToHand || lefthand.Object_Type == (int)eObjectType.HandToHand)
 								{
@@ -286,14 +287,14 @@ namespace DOL.GS
 						{
 							template.AddNPCEquipment(eInventorySlot.TwoHandWeapon, twohand.Model, twohand.Color, twohand.Effect);
 							#region Styles for Savage 2h
-							if (player.CharacterClass.ID == (int)eCharacterClass.Savage && righthand == null)
+							if (NamedMobVictims.ClassId(player) == (int)eCharacterClass.Savage && righthand == null)
 							{
 								if (!add.Styles.Contains(NosdodenGhostAddBrain.Taunt2h))
 									add.Styles.Add(NosdodenGhostAddBrain.Taunt2h);
 							}
 							#endregion
 							#region Styles for Hunter Spear 2h
-							if (player.CharacterClass.ID == (int)eCharacterClass.Hunter && twohand.Object_Type == (int)eObjectType.Spear)
+							if (NamedMobVictims.ClassId(player) == (int)eCharacterClass.Hunter && twohand.Object_Type == (int)eObjectType.Spear)
 							{
 								if (!add.Styles.Contains(NosdodenGhostAddBrain.TauntSpearHunt))
 									add.Styles.Add(NosdodenGhostAddBrain.TauntSpearHunt);
@@ -346,7 +347,7 @@ namespace DOL.GS
 						add.VisibleActiveWeaponSlots = 51;
 					}
 					#endregion
-					add.PackageID = "NosdodenGhost" + player.CharacterClass.Name;
+					add.PackageID = "NosdodenGhost" + ((player as GamePlayer)?.CharacterClass?.Name ?? (player as GameBot)?.CharacterClass?.Name);
 					add.AddToWorld();
 					BroadcastMessage(String.Format("Life essense of " + enemy.Name + " has turned into spirit."));
 				}
@@ -524,8 +525,8 @@ namespace DOL.AI.Brain
 			get { return spiritmob; }
 			set { spiritmob = value; }
 		}
-		public static GamePlayer playerrezzed = null;
-		public static GamePlayer PlayerRezzed
+		public static GameLiving playerrezzed = null;
+		public static GameLiving PlayerRezzed
 		{
 			get { return playerrezzed; }
 			set { playerrezzed = value; }
@@ -635,7 +636,7 @@ namespace DOL.AI.Brain
 					StartCastDD = true;
 				}
 
-				foreach (GamePlayer player in Body.GetPlayersInRadius(5000))
+				foreach (GameLiving player in NamedMobVictims.InRadius(Body, 5000)) // a rezzed bot frees its spirit too (2026-12-19)
 				{
 					if (player != null && player.IsAlive)
 					{

@@ -61,9 +61,9 @@ namespace DOL.AI.Brain
 		}
 		public override void Think()
 		{
-			foreach(GamePlayer player in Body.GetPlayersInRadius(500))
+			foreach (GameLiving player in NamedMobVictims.InRadius(Body, 500))
             {
-				if(player != null && player.IsAlive && player.Client.Account.PrivLevel == 1)
+				if(player != null && player.IsAlive && NamedMobVictims.Counts(player))
 					playerInRoom = true;
             }
 			if (playerInRoom)

@@ -6,7 +6,8 @@ using DOL.GS.PacketHandler;
 
 namespace DOL.GS
 {
-    public class FallingIce : GameNPC
+    // Immune and untargetable: now that bots set it off too, they must not waste attacks on it (2026-12-19).
+    public class FallingIce : GameNPC, IUselessBotTarget
     {
         public FallingIce() : base() { }
         public override void TakeDamage(GameObject source, eDamageType damageType, int damageAmount, int criticalAmount)
@@ -87,9 +88,9 @@ namespace DOL.AI.Brain
         
         public override void Think()
         {
-            foreach(GamePlayer ppls in Body.GetPlayersInRadius(800))
+            foreach (GameLiving ppls in NamedMobVictims.InRadius(Body, 800))
             {
-                if (ppls == null || !ppls.IsAlive || ppls.Client.Account.PrivLevel != 1 || isDisabled)
+                if (ppls == null || !ppls.IsAlive || !NamedMobVictims.Counts(ppls) || isDisabled)
                     continue;
 
                 AggroList.TryAdd(ppls, new(100));

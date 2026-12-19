@@ -64,5 +64,16 @@ namespace DOL.GS
             GameBot bot => bot.CharacterClass?.ID ?? 0,
             _ => 0,
         };
+
+        /// <summary>A victim's race id, for a player as for a bot (a bot keeps it in RaceId; 0 for neither).</summary>
+        public static int RaceId(GameLiving living) => living switch
+        {
+            GamePlayer player => player.Race,
+            GameBot bot => bot.RaceId,
+            _ => 0,
+        };
+
+        /// <summary>A victim's race name: the player's own, the race's name for a bot.</summary>
+        public static string RaceName(GameLiving living) => living is GamePlayer player ? player.RaceName : ((eRace)RaceId(living)).ToString();
     }
 }

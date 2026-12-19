@@ -130,7 +130,7 @@ namespace DOL.AI.Brain
             }
             else
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius(350))
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, 350)) // bots drained like players (owner 2026-12-19)
                 {
                     player.Mana -= (int) (player.MaxMana * 0.05);
                     player.UpdateHealthManaEndu();
@@ -251,7 +251,7 @@ namespace DOL.AI.Brain
             }
             else
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius(350))
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, 350)) // bots drained like players (owner 2026-12-19)
                 {
                     player.Mana -= (int) (player.MaxMana * 0.05);
                     player.UpdateHealthManaEndu();

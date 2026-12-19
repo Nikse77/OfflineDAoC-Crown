@@ -66,7 +66,7 @@ namespace DOL.GS
 		}
         public override void EnemyKilled(GameLiving enemy)
         {
-			if (enemy != null && enemy is GamePlayer)
+			if (enemy is GamePlayer or GameBot) // a killed bot leaves an apparition too (owner 2026-12-19)
             {
 				GameNPC add = new GameNPC();
 				add.Name = "Apparition of " + enemy.Name;

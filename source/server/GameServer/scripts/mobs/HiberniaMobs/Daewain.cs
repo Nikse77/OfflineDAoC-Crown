@@ -49,9 +49,9 @@ namespace DOL.AI.Brain
 		{
 			if(Body.IsAlive)
             {
-				foreach (GamePlayer player in Body.GetPlayersInRadius(800))
+				foreach (GameLiving player in NamedMobVictims.InRadius(Body, 800))
 				{
-					if (player != null && player.IsAlive && player.Client.Account.PrivLevel == 1)
+					if (player != null && player.IsAlive && NamedMobVictims.Counts(player))
 						playerOnBridge = true;
 				}
 				if (playerOnBridge)

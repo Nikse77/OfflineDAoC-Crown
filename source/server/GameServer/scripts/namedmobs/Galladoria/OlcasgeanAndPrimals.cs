@@ -1271,11 +1271,11 @@ namespace DOL.AI.Brain
 
         public override void Think()
         {
-            foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+            foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2500))
             {
                 if (player != null)
                 {
-                    if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                    if (player.IsAlive && NamedMobVictims.Counts(player))
                         AggroList.TryAdd(player, new(100));
                 }
             }
@@ -1906,11 +1906,11 @@ namespace DOL.AI.Brain
             if (Body.IsAlive)
             {
                 Body.CastSpell(FireDS, SkillBase.GetSpellLine(GlobalSpellsLines.Mob_Spells));//cast dmg shield every 60s
-                foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+                foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2500))
                 {
                     if (player != null)
                     {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+                        if (player.IsAlive && NamedMobVictims.Counts(player))
                             AggroList.TryAdd(player, new(100));
                     }
                 }
