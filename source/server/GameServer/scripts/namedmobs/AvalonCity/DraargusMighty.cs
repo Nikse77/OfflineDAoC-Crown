@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Linq;
 using DOL.AI.Brain;
 using DOL.Database;
 using DOL.Events;
@@ -259,19 +260,12 @@ namespace DOL.AI.Brain
 				Body.SetGroundTarget(Body.X, Body.Y, Body.Z);
 				Body.CastSpell(Sphere_pbaoe, SkillBase.GetSpellLine(GlobalSpellsLines.Mob_Spells));
 
-				foreach(GamePlayer player in Body.GetPlayersInRadius(300))
-                {
-					if(player != null)
-                    {
-						if(player.IsAlive && AggroList.ContainsKey(player) && player.Client.Account.PrivLevel == 1)
-                        {
-							if(!player.IsWithinRadius(Body,200))
-                            {
-								player.MoveTo(Body.CurrentRegionID, Body.X, Body.Y, Body.Z, Body.Heading);
-                            }
-                        }
-                    }
-                }
+				// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the sphere pulls bots in like players.
+				foreach (GameLiving victim in NamedMobVictims.InRadius(Body, 300).ToList())
+				{
+					if (AggroList.ContainsKey(victim) && !victim.IsWithinRadius(Body, 200))
+						victim.MoveTo(Body.CurrentRegionID, Body.X, Body.Y, Body.Z, Body.Heading);
+				}
 			}
 			base.Think();
 		}

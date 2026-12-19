@@ -165,27 +165,17 @@ namespace DOL.AI.Brain
 			ThinkInterval = 1500;
 		}
         #region Check Flags/Port,DD list/broadcast
-        public static GamePlayer randomtarget = null;
-		public static GamePlayer RandomTarget
-		{
-			get { return randomtarget; }
-			set { randomtarget = value; }
-		}
-		public static GamePlayer randomtarget2 = null;
-		public static GamePlayer RandomTarget2
-		{
-			get { return randomtarget2; }
-			set { randomtarget2 = value; }
-		}
-		public static bool IsTargetPicked = false;
-		public static bool IsTargetPicked2 = false;
+		// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): the throw and glare state was static and their
+		// victim lists were never emptied, so a player once near the boss could be thrown or glared at from anywhere, and a
+		// glare with nobody to glare at never armed the next. Now per boss, the victim is picked afresh among live human
+		// players and live bots (NamedMobVictims) and the next throw and glare are armed whatever happened.
+		private bool _throwArmed, _glareArmed;
+		private GameLiving _glareTarget;
 		public static bool Bomb1 = false;
 		public static bool Bomb2 = false;
 		public static bool Bomb3 = false;
 		public static bool Bomb4 = false;
 		private bool RemoveAdds = false;
-        System.Collections.Generic.List<GamePlayer> Port_Enemys = new System.Collections.Generic.List<GamePlayer>();
-		System.Collections.Generic.List<GamePlayer> DD_Enemys = new System.Collections.Generic.List<GamePlayer>();
 		public void BroadcastMessage(String message)
 		{
 			foreach (GamePlayer player in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
@@ -198,35 +188,15 @@ namespace DOL.AI.Brain
         #region Throw player
         public int ThrowPlayer(ECSGameTimer timer)
 		{
-			if (Body.IsAlive)
+			_throwArmed = false;
+			if (Body.IsAlive && HasAggro)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+				GameLiving thrown = NamedMobVictims.PickRandom(Body, 2500, Body.TargetObject);
+				if (thrown != null)
 				{
-					if (player != null)
-					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
-						{
-							if (!Port_Enemys.Contains(player))
-							{
-								if (player != Body.TargetObject)
-									Port_Enemys.Add(player);
-							}
-						}
-					}
+					BroadcastMessage(thrown.Name + " is hurled into the air!");
+					thrown.MoveTo(Body.CurrentRegionID, 32338, 32387, 16539, 1830);
 				}
-				if (Port_Enemys.Count > 0)
-				{
-					GamePlayer Target = Port_Enemys[Util.Random(0, Port_Enemys.Count - 1)];
-					RandomTarget = Target;
-					if (RandomTarget.IsAlive && RandomTarget != null && HasAggro)
-					{
-						BroadcastMessage(RandomTarget.Name + " is hurled into the air!");
-						RandomTarget.MoveTo(62, 32338, 32387, 16539, 1830);
-						Port_Enemys.Remove(RandomTarget);
-					}
-				}
-				RandomTarget = null;//reset random target to null
-				IsTargetPicked = false;
 			}
 			return 0;
 		}
@@ -235,43 +205,31 @@ namespace DOL.AI.Brain
         #region Pick Glare Target
         public int GlarePlayer(ECSGameTimer timer)
 		{
-			if (Body.IsAlive)
+			// Necromancers (class 12) are never glared at, players or bots.
+			_glareTarget = Body.IsAlive && HasAggro
+				? NamedMobVictims.PickRandom(Body, 2500, null, victim => NamedMobVictims.ClassId(victim) != (int)eCharacterClass.Necromancer)
+				: null;
+			if (_glareTarget == null)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
-				{
-					if (player != null)
-					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1 && player.CharacterClass.ID != 12)
-						{
-							if (!DD_Enemys.Contains(player))
-									DD_Enemys.Add(player);
-						}
-					}
-				}
-				if (DD_Enemys.Count > 0)
-				{
-					GamePlayer Target = DD_Enemys[Util.Random(0, DD_Enemys.Count - 1)];
-					RandomTarget2 = Target;
-					if (RandomTarget2.IsAlive && RandomTarget2 != null && HasAggro)
-					{
-						BroadcastMessage("Xanxicar preparing glare at "+ RandomTarget2.Name +"!");
-						new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(DoGlare), 5000);
-					}
-				}
+				_glareArmed = false;
+				return 0;
 			}
+			BroadcastMessage("Xanxicar preparing glare at " + _glareTarget.Name + "!");
+			new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(DoGlare), 5000);
 			return 0;
 		}
 		public int DoGlare(ECSGameTimer timer)
 		{
+			GameLiving glared = _glareTarget;
+			_glareTarget = null;
+			_glareArmed = false;
+			if (glared == null || !glared.IsAlive || !Body.IsAlive || !HasAggro || glared.CurrentRegion != Body.CurrentRegion)
+				return 0;
 			GameObject oldTarget = Body.TargetObject;
-			Body.TargetObject = RandomTarget2;
-			Body.TurnTo(RandomTarget2);
-			if (Body.TargetObject != null && RandomTarget2.IsAlive)
-				Body.CastSpell(XanxicarGlare, SkillBase.GetSpellLine(GlobalSpellsLines.Mob_Spells));
-
+			Body.TargetObject = glared;
+			Body.TurnTo(glared);
+			Body.CastSpell(XanxicarGlare, SkillBase.GetSpellLine(GlobalSpellsLines.Mob_Spells));
 			if (oldTarget != null) Body.TargetObject = oldTarget;
-			RandomTarget2 = null;//reset random target to null
-			IsTargetPicked2 = false;
 			return 0;
 		}
         #endregion
@@ -297,10 +255,7 @@ namespace DOL.AI.Brain
 				//set state to RETURN TO SPAWN
 				FSM.SetCurrentState(eFSMStateType.RETURN_TO_SPAWN);
 				Body.Health = Body.MaxHealth;
-				RandomTarget = null;//throw
-				RandomTarget2 = null;//glare
-				IsTargetPicked = false;//throw
-				IsTargetPicked2 = false;//glare
+				_glareTarget = null;//glare
 				Bomb1 = false;
 				Bomb2 = false;
 				Bomb3 = false;
@@ -324,15 +279,15 @@ namespace DOL.AI.Brain
 			if (Body.InCombat && Body.IsAlive && HasAggro)
 			{
 				RemoveAdds = false;
-				if (IsTargetPicked == false)
+				if (!_throwArmed)
 				{
-					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowPlayer), Util.Random(20000, 40000));//timer to port and pick player
-					IsTargetPicked = true;
+					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(ThrowPlayer), Util.Random(20000, 40000));//timer to port and pick a victim
+					_throwArmed = true;
 				}
-				if (IsTargetPicked2 == false)
+				if (!_glareArmed)
 				{
-					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(GlarePlayer), Util.Random(35000, 45000));//timer to glare at player
-					IsTargetPicked2 = true;
+					new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(GlarePlayer), Util.Random(35000, 45000));//timer to glare at a victim
+					_glareArmed = true;
 				}
 				if(Body.HealthPercent <= 80 && Bomb1 == false)
                 {

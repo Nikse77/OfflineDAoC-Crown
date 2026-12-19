@@ -26,6 +26,20 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void TheSharedPickCoversEveryVictimEvenly()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(NamedMobVictims.PickIndex(4, 0.0), Is.EqualTo(0));
+                Assert.That(NamedMobVictims.PickIndex(4, 0.26), Is.EqualTo(1));
+                Assert.That(NamedMobVictims.PickIndex(4, 0.74), Is.EqualTo(2));
+                Assert.That(NamedMobVictims.PickIndex(4, 0.9999), Is.EqualTo(3), "the last victim can be picked");
+                Assert.That(NamedMobVictims.PickIndex(1, 0.5), Is.EqualTo(0), "a lone victim");
+                Assert.That(NamedMobVictims.ClassId(null), Is.EqualTo(0));
+            });
+        }
+
+        [Test]
         public void BotsLeaveSyssrosPitMonstersAlone()
         {
             Assert.Multiple(() =>

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -39,5 +40,29 @@ namespace DOL.GS
             origin.GetPlayersInRadius(radius).Cast<GameLiving>()
                 .Concat(origin.GetNPCsInRadius(radius).OfType<GameBot>())
                 .Where(Counts);
+
+        /// <summary>
+        /// Owner 2026-12-19 (one shared pick instead of a copy in every script): a victim picked at random now among
+        /// <see cref="InRadius"/>, other than <paramref name="exclude"/> (usually the monster's current target) and passing
+        /// <paramref name="filter"/>; null when there is none. Looked up afresh at every call: no list kept between picks.
+        /// </summary>
+        public static GameLiving PickRandom(GameObject origin, ushort radius, GameObject exclude = null, Func<GameLiving, bool> filter = null)
+        {
+            List<GameLiving> victims = InRadius(origin, radius)
+                .Where(victim => victim != exclude && (filter == null || filter(victim)))
+                .ToList();
+            return victims.Count == 0 ? null : victims[PickIndex(victims.Count, Util.RandomDouble())];
+        }
+
+        /// <summary>The index a roll in [0, 1) picks among <paramref name="count"/> victims. Pure.</summary>
+        public static int PickIndex(int count, double roll) => Math.Clamp((int)(roll * count), 0, count - 1);
+
+        /// <summary>A victim's class id, for a player as for a bot (0 for neither).</summary>
+        public static int ClassId(GameLiving living) => living switch
+        {
+            GamePlayer player => player.CharacterClass?.ID ?? 0,
+            GameBot bot => bot.CharacterClass?.ID ?? 0,
+            _ => 0,
+        };
     }
 }

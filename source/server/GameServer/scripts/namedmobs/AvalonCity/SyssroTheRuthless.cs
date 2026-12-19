@@ -244,13 +244,8 @@ namespace DOL.AI.Brain
 				return 0;
 			// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): a live human player or a live gamebot
 			// (companion or autonomous) near the boss, not its current target.
-			List<GameLiving> victims = NamedMobVictims.InRadius(Body, ThrowRadius)
-				.Where(victim => victim != Body.TargetObject)
-				.ToList();
-			if (victims.Count == 0)
-				return 0;
-			GameLiving thrown = victims[Util.Random(0, victims.Count - 1)];
-			thrown.MoveTo(Body.CurrentRegionID, PitX, PitY, PitZ, PitHeading);
+			GameLiving thrown = NamedMobVictims.PickRandom(Body, ThrowRadius, Body.TargetObject);
+			thrown?.MoveTo(Body.CurrentRegionID, PitX, PitY, PitZ, PitHeading);
 			return 0;
 		}
 		public override void Think()
