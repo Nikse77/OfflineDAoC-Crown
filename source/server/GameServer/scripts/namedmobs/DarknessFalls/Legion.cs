@@ -159,7 +159,8 @@ namespace DOL.GS.Scripts
         }
         public override void EnemyKilled(GameLiving enemy)
         {
-            if (enemy != null && enemy is GamePlayer)
+            // Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): a bot's soul heals him too.
+            if (enemy is GamePlayer or GameBot)
             {
                 BroadcastMessage("Legion says, \"Your soul give me new strength.\"");
                 Health += MaxHealth / 40; //heals if boss kill enemy player for 2.5% of his max health
@@ -597,12 +598,10 @@ namespace DOL.AI.Brain
         {
             if (Body.InCombat && Body.IsAlive && HasAggro)
             {
-                foreach (GamePlayer playerNearby in Body.GetPlayersInRadius(2000))
+                // Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): bots count towards the adds like players.
+                foreach (GameLiving playerNearby in NamedMobVictims.InRadius(Body, 2000))
                 {
-                    if (playerNearby != null && playerNearby.Client.Account.PrivLevel == 1)
-                    {
-                        PlayerCountInLegionLair++;
-                    }
+                    PlayerCountInLegionLair++;
                     if (PlayerCountInLegionLair < 4)
                         spawnAmount = 1;
                     if (PlayerCountInLegionLair > 4)

@@ -236,23 +236,9 @@ namespace DOL.AI.Brain
         {
             if(Body.IsMoving)
             {
-                foreach (GamePlayer player in Body.GetPlayersInRadius((ushort)AggroRange))
-                {
-                    if (player != null)
-                    {
-                        if (player.IsAlive && player.Client.Account.PrivLevel == 1)
-                        {
-                            AddToAggroList(player, 10);//aggro players if roaming
-                        }
-                    }
-                   /* if(player == null || !player.IsAlive || player.Client.Account.PrivLevel != 1)
-                    {
-                        if(AggroTable.Count>0)
-                        {
-                            ClearAggroList();//clear list if it contain any aggroed players
-                        }
-                    }*/
-                }
+                // Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): bots are aggroed while roaming too.
+                foreach (GameLiving victim in NamedMobVictims.InRadius(Body, (ushort)AggroRange))
+                    AddToAggroList(victim, 10);//aggro players and bots if roaming
             }
             if (Body.InCombatInLast(60 * 1000) == false && this.Body.InCombatInLast(65 * 1000))
             {
