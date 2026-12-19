@@ -18,6 +18,9 @@ On the dashboard, click + Lv.1 or + Lv.50 under a faction:
 /tc
   Teleports you to your realm's Realm Exchange NPC.
 
+/tbk
+  Teleports you to your realm's border keep (Castle Sauvage, Svasud Faste or Druim Ligen).
+
 /stables
   Lists every stablemaster horse route in your realm, one page at a time,
   including the neutral dragonfly, gryphon and wyvern routes.

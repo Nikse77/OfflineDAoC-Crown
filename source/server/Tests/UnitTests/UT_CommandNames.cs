@@ -30,6 +30,13 @@ public sealed class UT_CommandNames
     }
 
     [Test]
+    public void SlashTbkIsTheBorderKeepTeleport()
+    {
+        Assert.That(Names.Where(entry => entry.Name == "&tbk").Select(entry => entry.Handler),
+            Is.EqualTo(new[] { typeof(TeleportToBorderKeepCommandHandler) }));
+    }
+
+    [Test]
     public void SlashTcIsTheRealmExchangeTeleport()
     {
         Assert.That(Names.Where(entry => entry.Name == "&tc").Select(entry => entry.Handler),

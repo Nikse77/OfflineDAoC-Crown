@@ -31,6 +31,7 @@ namespace DOL.UnitTests
         }
 
         [TestCase(typeof(TeleportToExchangeCommandHandler), "&tc")]
+        [TestCase(typeof(TeleportToBorderKeepCommandHandler), "&tbk")]
         [TestCase(typeof(MobsCommandHandler), "&mobs")]
         [TestCase(typeof(TeleportToBotCommandHandler), "&tele")]
         [TestCase(typeof(SpawnTemporaryGroupBotCommandHandler), "&spawn")]

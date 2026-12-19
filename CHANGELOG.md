@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- New player command `/tbk` (owner 2026-12-19): teleports to the realm's border keep - Castle Sauvage (Albion, region 1), Svasud Faste (Midgard, region 100) or Druim Ligen (Hibernia, region 200) - at the database `Teleport` point the game already uses for the battleground return; like `/tc` it requires the player alive and off a horse route, stops MobNavigator and `/grind`, and uses native `MoveTo` so companions follow. No combat restriction, like `/tc`. Tests: `UT_TeleportToBorderKeep`, command registration and name uniqueness (not built or run yet).
+
 - Fairplay mode now also keeps the levels fair (owner 2026-12-19): no bot picks a player or bot that is grey to it, nor one it is grey to, at every level (for a 50, grey is 35 and below); a pet counts as its owner. It applies where the bots choose an enemy on their own: the frontier threat scan, the battleground hunt, the PvP mez/root pick, the companions' own pick near their player and the shared frontier dungeon's opponent pick. A grey that attacks is fought back; group defence, assists and a player's orders to companions are unchanged. Off with the mode. Dashboard help text updated.
 - The Spectral Provisioner of Caer Sidi appears when a bot comes near its spawner too, as for a player (owner 2026-12-19).
 - Queen Kula drops a mezzed or snared bot from her aggro list as she does a player, instead of hitting it and breaking the mez (owner 2026-12-19).
