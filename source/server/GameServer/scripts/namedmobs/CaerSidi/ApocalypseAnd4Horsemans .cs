@@ -2192,7 +2192,7 @@ namespace DOL.GS
         public static int KilledEnemys = 0;
         public override void EnemyKilled(GameLiving enemy)
         {
-            if(enemy is GamePlayer)
+            if(enemy is GamePlayer || enemy is GameBot) // bots count like players (owner 2026-12-19)
             {
                 ++KilledEnemys;
             }
@@ -2612,7 +2612,7 @@ namespace DOL.GS
         }
         public override void EnemyKilled(GameLiving enemy)
         {
-            if (enemy is GamePlayer)
+            if (enemy is GamePlayer || enemy is GameBot) // bots count like players (owner 2026-12-19)
             {
                 ++Apocalypse.KilledEnemys;
             }
@@ -2686,9 +2686,9 @@ namespace DOL.AI.Brain
             }
             base.Think();
         }
-        List<GamePlayer> ApocPlayerList = new List<GamePlayer>();
-        public GamePlayer dd_Target = null;
-        public GamePlayer DD_Target
+        List<GameLiving> ApocPlayerList = new List<GameLiving>();
+        public GameLiving dd_Target = null;
+        public GameLiving DD_Target
         {
             get { return dd_Target; }
             set { dd_Target = value; }
@@ -2697,7 +2697,8 @@ namespace DOL.AI.Brain
         public static bool reset_cast = false;
         public void PickTarget()
         {
-            foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+            ApocPlayerList.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+            foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2500))
             {
                 if (player != null)
                 {
@@ -2714,7 +2715,7 @@ namespace DOL.AI.Brain
             {
                 if (cast_dd == false)
                 {
-                    GamePlayer ptarget = ((GamePlayer)(ApocPlayerList[Util.Random(1, ApocPlayerList.Count) - 1]));
+                    GameLiving ptarget = ApocPlayerList[Util.Random(1, ApocPlayerList.Count) - 1];
                     DD_Target = ptarget;
                     new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(CastDD), 6000);
                     cast_dd = true;

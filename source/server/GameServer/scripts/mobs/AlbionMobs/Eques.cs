@@ -66,18 +66,15 @@ namespace DOL.AI.Brain
 			Point3D point8 = new Point3D(33748, 41983, 15007);
 			if (Body.IsMoving)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius((ushort)AggroRange))
+				// Owner 2026-12-19 ("i bot vanno equiparati ai player in questi casi"): bots are aggroed while roaming too,
+				// and a dead bot clears the list as a dead player does.
+				ushort range = (ushort)AggroRange;
+				foreach (GameLiving living in System.Linq.Enumerable.Concat<GameLiving>(Body.GetPlayersInRadius(range), System.Linq.Enumerable.OfType<GameBot>(Body.GetNPCsInRadius(range))))
 				{
-					if (player != null)
-					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
-							AddToAggroList(player, 10);//aggro players if roaming
-					}
-					if (player == null || !player.IsAlive || player.Client.Account.PrivLevel != 1)
-					{
-						if (HasAggro)
-							ClearAggroList();//clear list if it contain any aggroed players
-					}
+					if (NamedMobVictims.Counts(living))
+						AddToAggroList(living, 10);//aggro players if roaming
+					else if (HasAggro)
+						ClearAggroList();//clear list if it contain any aggroed players
 				}
 			}
 			if (!Body.InCombat && !HasAggro)

@@ -386,22 +386,23 @@ namespace DOL.AI.Brain
 		#region Worm Dot
 		public static bool CanCast2 = false;
 		public static bool StartCastDOT = false;
-		public static GamePlayer randomtarget2 = null;
-		public static GamePlayer RandomTarget2
+		public static GameLiving randomtarget2 = null;
+		public static GameLiving RandomTarget2
 		{
 			get { return randomtarget2; }
 			set { randomtarget2 = value; }
 		}
-		List<GamePlayer> Enemys_To_DOT = new List<GamePlayer>();
+		List<GameLiving> Enemys_To_DOT = new List<GameLiving>();
 		public int PickRandomTarget2(ECSGameTimer timer)
 		{
 			if (HasAggro)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+				Enemys_To_DOT.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+				foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2000))
 				{
 					if (player != null)
 					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+						if (player.IsAlive && NamedMobVictims.Counts(player))
 						{
 							if (!Enemys_To_DOT.Contains(player))
 							{
@@ -414,7 +415,7 @@ namespace DOL.AI.Brain
 				{
 					if (CanCast2 == false)
 					{
-						GamePlayer Target = (GamePlayer)Enemys_To_DOT[Util.Random(0, Enemys_To_DOT.Count - 1)];//pick random target from list
+						GameLiving Target = Enemys_To_DOT[Util.Random(0, Enemys_To_DOT.Count - 1)];//pick random target from list
 						RandomTarget2 = Target;//set random target to static RandomTarget
 						new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(CastDOT), 2000);
 						CanCast2 = true;
@@ -451,22 +452,23 @@ namespace DOL.AI.Brain
 		#region Worm DD
 		public static bool CanCast = false;
 		public static bool StartCastDD = false;
-		public static GamePlayer randomtarget = null;
-		public static GamePlayer RandomTarget
+		public static GameLiving randomtarget = null;
+		public static GameLiving RandomTarget
 		{
 			get { return randomtarget; }
 			set { randomtarget = value; }
 		}
-		List<GamePlayer> Enemys_To_DD = new List<GamePlayer>();
+		List<GameLiving> Enemys_To_DD = new List<GameLiving>();
 		public int PickRandomTarget(ECSGameTimer timer)
 		{
 			if (HasAggro)
 			{
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+				Enemys_To_DD.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+				foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2000))
 				{
 					if (player != null)
 					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+						if (player.IsAlive && NamedMobVictims.Counts(player))
 						{
 							if (!Enemys_To_DD.Contains(player))
 							{
@@ -479,7 +481,7 @@ namespace DOL.AI.Brain
 				{
 					if (CanCast == false)
 					{
-						GamePlayer Target = (GamePlayer)Enemys_To_DD[Util.Random(0, Enemys_To_DD.Count - 1)];//pick random target from list
+						GameLiving Target = Enemys_To_DD[Util.Random(0, Enemys_To_DD.Count - 1)];//pick random target from list
 						RandomTarget = Target;//set random target to static RandomTarget
 						new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(CastDD), 5000);
 						BroadcastMessage(String.Format(Body.Name + " starts casting void magic at " + RandomTarget.Name + "."));
@@ -1561,22 +1563,23 @@ namespace DOL.AI.Brain
 		}
 		#endregion
 		#region Mob Class Healer
-		private protected GamePlayer randomhealertarget = null;
-		private protected GamePlayer RandomHealerTarget
+		private protected GameLiving randomhealertarget = null;
+		private protected GameLiving RandomHealerTarget
 		{
 			get { return randomhealertarget; }
 			set { randomhealertarget = value; }
 		}
-		private protected List<GamePlayer> HealerEnemys_To_Mezz = new List<GamePlayer>();
+		private protected List<GameLiving> HealerEnemys_To_Mezz = new List<GameLiving>();
 		private protected void PickTargetToMezz()
         {
 			if(HasAggro)
             {
-				foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+				HealerEnemys_To_Mezz.Clear(); // looked up afresh at every pick (owner 2026-12-19)
+				foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2500))
 				{
 					if (player != null)
 					{
-						if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+						if (player.IsAlive && NamedMobVictims.Counts(player))
 						{
 							if (!HealerEnemys_To_Mezz.Contains(player) && (!player.effectListComponent.ContainsEffectForEffectType(eEffect.MezImmunity) || !player.effectListComponent.ContainsEffectForEffectType(eEffect.Mez)))
 								HealerEnemys_To_Mezz.Add(player);
@@ -1587,7 +1590,7 @@ namespace DOL.AI.Brain
 				{
 					if (Body.GetSkillDisabledDuration(Healer_Mezz) == 0)
 					{
-						GamePlayer Target = HealerEnemys_To_Mezz[Util.Random(0, HealerEnemys_To_Mezz.Count - 1)];//pick random target from list
+						GameLiving Target = HealerEnemys_To_Mezz[Util.Random(0, HealerEnemys_To_Mezz.Count - 1)];//pick random target from list
 						RandomHealerTarget = Target;
 						if (RandomHealerTarget != null && RandomHealerTarget.IsAlive
 							&& (!RandomHealerTarget.effectListComponent.ContainsEffectForEffectType(eEffect.Mez) || !RandomHealerTarget.effectListComponent.ContainsEffectForEffectType(eEffect.MezImmunity)))
@@ -1672,7 +1675,7 @@ namespace DOL.AI.Brain
 														}
 														if (npc.HealthPercent == 100)
 														{
-															if (oldtarget != null && oldtarget != Body && !HealerEnemys_To_Mezz.Contains(Body.TargetObject as GamePlayer))
+															if (oldtarget != null && oldtarget != Body && !HealerEnemys_To_Mezz.Contains(Body.TargetObject as GameLiving))
 															{
 																Body.TargetObject = CalculateNextAttackTarget();
 																Body.TurnTo(Body.TargetObject);

@@ -214,20 +214,20 @@ namespace DOL.AI.Brain
 			}
 			base.Think();
 		}
-		public static GamePlayer randomtarget = null;
-		public static GamePlayer RandomTarget
+		public static GameLiving randomtarget = null;
+		public static GameLiving RandomTarget
 		{
 			get { return randomtarget; }
 			set { randomtarget = value; }
 		}
-		List<GamePlayer> Enemys_To_DD = new List<GamePlayer>();
+		List<GameLiving> Enemys_To_DD = new List<GameLiving>();
 		public void PickRandomTarget()
 		{
-			foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+			foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2500))
 			{
 				if (player != null)
 				{
-					if (player.IsAlive && player.Client.Account.PrivLevel == 1)
+					if (player.IsAlive && NamedMobVictims.Counts(player))
 					{
 						if (!Enemys_To_DD.Contains(player) && !AggroList.ContainsKey(player))
 						{
@@ -237,9 +237,11 @@ namespace DOL.AI.Brain
 					}
 				}
 			}
+			// The list keeps everyone once met (only newcomers are added), minus the dead and departed (owner 2026-12-19).
+			Enemys_To_DD.RemoveAll(living => !NamedMobVictims.Counts(living) || !living.IsWithinRadius(Body, 2500));
 			if (Enemys_To_DD.Count > 0)
 			{
-				GamePlayer Target = Enemys_To_DD[Util.Random(0, Enemys_To_DD.Count - 1)];//pick random target from list
+				GameLiving Target = Enemys_To_DD[Util.Random(0, Enemys_To_DD.Count - 1)];//pick random target from list
 				RandomTarget = Target;//set random target to static RandomTarget
 				new ECSGameTimer(Body, new ECSGameTimer.ECSTimerCallback(StartCast), 3000);
 			}
