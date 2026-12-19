@@ -200,7 +200,7 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
 
 ### 4.1 Remotes and branches
 
-- `origin` = `https://github.com/Nikse77/OfflineDAoC-Crown.git` (this project; private for now).
+- `origin` = `https://github.com/Nikse77/OfflineDAoC-Crown.git` (this project; public since 2026-12-19).
 - `base` = `https://github.com/zomboden/OfflineDAoC-Original.git` (the original project this one came from, formerly
   `shadowofze/OfflineDAoC`, deleted and restored by its author; **read only**: its push address
   is disabled on purpose). Nothing is fetched from it unless the owner asks to look at something.
