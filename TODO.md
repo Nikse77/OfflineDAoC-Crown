@@ -3,6 +3,7 @@
 - [ ] Review of the stealth classes
 - [ ] /duel — implemented; needs tuning.
 - [ ] Realm raid: Dragon — implemented; tuning still missing
+- [ ] Dragon raid: bot management after the dragon is slain (loot, group release, return and idle behaviour).
 - [ ] Realm raid: RELIC — implemented; tuning still missing
 - [ ] Server-dashboard push notifications on set events (events configurable on the server side).
 - [ ] Event: dragon in the frontier
