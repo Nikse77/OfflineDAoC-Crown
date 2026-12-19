@@ -111,11 +111,16 @@ namespace DOL.AI.Brain
                 {
                     if (_aggroStart)
                     {
+                        // Owner 2026-12-19: the camp also turns on bots, and only the camp's own monsters are sent (bots
+                        // and pets near him were told to attack players too).
+                        var victims = new List<GameLiving>(NamedMobVictims.InRadius(Body, 2250));
                         foreach (GameNPC npc in Body.GetNPCsInRadius(1500))
                         {
-                            foreach (GamePlayer player in Body.GetPlayersInRadius(2250))
+                            if (!IsCampMob(npc))
+                                continue;
+                            foreach (GameLiving victim in victims)
                             {
-                                npc.StartAttack(player);
+                                npc.StartAttack(victim);
                             }
                         }
 
@@ -139,73 +144,32 @@ namespace DOL.AI.Brain
             base.Think();
         }
 
+        private bool IsCampMob(GameNPC npc) => npc != null && npc != Body && npc is not GameBot && npc.Brain is not IControlledBrain && npc.Realm == Body.Realm;
+
+        // Every player and bot within 2,000 units is tossed to one of three camps, as before for players only (owner 2026-12-19).
         public int TeleportPlayerAway(ECSGameTimer timer)
         {
-            string gender;
-            foreach (GamePlayer player in Body.GetPlayersInRadius(2000))
+            foreach (GameLiving victim in new List<GameLiving>(NamedMobVictims.InRadius(Body, 2000)))
             {
-                if (player == null)
-                    return 0;
-
-                List<GamePlayer> portPlayer = new List<GamePlayer>();
-                portPlayer.Add(player);
-                int ranPlayer = Util.Random(0, portPlayer.Count - 1);
-                
-                if (player.IsAlive && ranPlayer >= 0)
+                string gender = victim.Gender switch
                 {
-                    switch(portPlayer[ranPlayer].Gender)
-                    {
-                        case eGender.Female:
-                            gender = "her";
-                            break;
-                        case eGender.Male:
-                            gender = "him";
-                            break;
-                        case eGender.Neutral:
-                            gender = "it";
-                            break;
-                        default:
-                            gender = "it";
-                            break;
-                    }
-                    
-                    switch (Util.Random(1, 3))
-                    {
-                        case 1:
-                            BroadcastMessage(String.Format("{0} picked up {1} on gust of winds and tossed {2} away! ", Body.Name, portPlayer[ranPlayer].Name, gender));
-                            portPlayer[ranPlayer].Out.SendSpellEffectAnimation(portPlayer[ranPlayer], portPlayer[ranPlayer], 1735, 0, false, 1);
-                            portPlayer[ranPlayer].MoveTo(1, 401943, 753091, 222, 3499);
-                            foreach (GameNPC npc in portPlayer[ranPlayer].GetNPCsInRadius(2000))
-                            {
-                                npc.StartAttack(portPlayer[ranPlayer]);
-                            }
-                            portPlayer.Clear();
-                            break;
-                        case 2:
-                            BroadcastMessage(String.Format("{0} picked up {1} on gust of winds and tossed {2} away! ", Body.Name, portPlayer[ranPlayer].Name, gender));
-                            portPlayer[ranPlayer].Out.SendSpellEffectAnimation(portPlayer[ranPlayer], portPlayer[ranPlayer], 1735, 0, false, 1);
-                            portPlayer[ranPlayer].MoveTo(1, 406787, 749150, 213, 3926);
-                            foreach (GameNPC npc in portPlayer[ranPlayer].GetNPCsInRadius(2000))
-                            {
-                                npc.StartAttack(portPlayer[ranPlayer]);
-                            }
-                            portPlayer.Clear();
-                            break;
-                        case 3:
-                            BroadcastMessage(String.Format("{0} picked up {1} on gust of winds and tossed {2} away! ", Body.Name, portPlayer[ranPlayer].Name, gender));
-                            portPlayer[ranPlayer].Out.SendSpellEffectAnimation(portPlayer[ranPlayer], portPlayer[ranPlayer], 1735, 0, false, 1);
-                            portPlayer[ranPlayer].MoveTo(1, 401061, 755882, 469, 3050);
-                            foreach (GameNPC npc in portPlayer[ranPlayer].GetNPCsInRadius(2000))
-                            {
-                                npc.StartAttack(portPlayer[ranPlayer]);
-                            }
-                            portPlayer.Clear();
-                            break;
-                        default:
-                            break;
-                    }
+                    eGender.Female => "her",
+                    eGender.Male => "him",
+                    _ => "it",
+                };
+                BroadcastMessage(String.Format("{0} picked up {1} on gust of winds and tossed {2} away! ", Body.Name, victim.Name, gender));
+                (victim as GamePlayer)?.Out.SendSpellEffectAnimation(victim, victim, 1735, 0, false, 1);
+                switch (Util.Random(1, 3))
+                {
+                    case 1: victim.MoveTo(1, 401943, 753091, 222, 3499); break;
+                    case 2: victim.MoveTo(1, 406787, 749150, 213, 3926); break;
+                    default: victim.MoveTo(1, 401061, 755882, 469, 3050); break;
                 }
-                portPlayer.Clear();
+                foreach (GameNPC npc in victim.GetNPCsInRadius(2000))
+                {
+                    if (IsCampMob(npc))
+                        npc.StartAttack(victim);
+                }
             }
             return 0;
         }

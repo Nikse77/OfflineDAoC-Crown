@@ -124,9 +124,10 @@ namespace DOL.AI.Brain
                 {
                     if (npc.Name.ToLower().Contains("drakulv"))
                     {
-                        foreach (GamePlayer player in Body.GetPlayersInRadius(2500))
+                        // Owner 2026-12-19: the drakulv go for bots as for players.
+                        foreach (GameLiving victim in NamedMobVictims.InRadius(Body, 2500))
                         {
-                            npc.StartAttack(player);
+                            npc.StartAttack(victim);
                         }
                     }
                 }

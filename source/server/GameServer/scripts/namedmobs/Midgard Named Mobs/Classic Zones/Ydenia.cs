@@ -145,51 +145,21 @@ namespace DOL.AI.Brain
         }
 		private void YdeniaPort(GameLiving target)
         {
-			if(target != null && target.IsAlive && target is GamePlayer player)
+			// Owner 2026-12-19: bots are thrown into the water like players. The splash now shows to everyone near
+			// (it was sent to the victim once per nearby player).
+			if(target != null && target.IsAlive && (target is GamePlayer || target is GameBot))
             {
 				switch(Util.Random(1,4))
                 {
-					case 1: 
-						player.MoveTo(100, 664713, 896689, 1553, 2373);
-						player.TakeDamage(player, eDamageType.Cold, player.MaxHealth / 7, 0);
-						foreach (GamePlayer players in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
-						{
-							if (players != null)
-								player.Out.SendSpellEffectAnimation(player, player, 4074, 0, false, 1);
-						}
-						player.Out.SendMessage("Ydenia of the Seithkona throws you into water and you take damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
-						break;
-					case 2:
-						player.MoveTo(100, 667220, 894261, 1543, 692);
-						player.TakeDamage(player, eDamageType.Cold, player.MaxHealth / 7, 0);
-						foreach (GamePlayer players in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
-						{
-							if (players != null)
-								player.Out.SendSpellEffectAnimation(player, player, 4074, 0, false, 1);
-						}
-						player.Out.SendMessage("Ydenia of the Seithkona throws you into water and you take damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
-						break;
-					case 3:
-						player.MoveTo(100, 665968, 892792, 1561, 235);
-						player.TakeDamage(player, eDamageType.Cold, player.MaxHealth / 7, 0);
-						foreach (GamePlayer players in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
-						{
-							if (players != null)
-								player.Out.SendSpellEffectAnimation(player, player, 4074, 0, false, 1);
-						}
-						player.Out.SendMessage("Ydenia of the Seithkona throws you into water and you take damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
-						break;
-					case 4:
-						player.MoveTo(100, 663895, 893446, 1554, 3482);
-						player.TakeDamage(player, eDamageType.Cold, player.MaxHealth / 7, 0);
-						foreach (GamePlayer players in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
-						{
-							if (players != null)
-								player.Out.SendSpellEffectAnimation(player, player, 4074, 0, false, 1);
-						}
-						player.Out.SendMessage("Ydenia of the Seithkona throws you into water and you take damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
-						break;
+					case 1: target.MoveTo(100, 664713, 896689, 1553, 2373); break;
+					case 2: target.MoveTo(100, 667220, 894261, 1543, 692); break;
+					case 3: target.MoveTo(100, 665968, 892792, 1561, 235); break;
+					case 4: target.MoveTo(100, 663895, 893446, 1554, 3482); break;
 				}
+				target.TakeDamage(target, eDamageType.Cold, target.MaxHealth / 7, 0);
+				foreach (GamePlayer players in Body.GetPlayersInRadius(WorldMgr.VISIBILITY_DISTANCE))
+					players.Out.SendSpellEffectAnimation(target, target, 4074, 0, false, 1);
+				(target as GamePlayer)?.Out.SendMessage("Ydenia of the Seithkona throws you into water and you take damage!", eChatType.CT_Important, eChatLoc.CL_ChatWindow);
             }
 			canPort = false;
         }

@@ -338,12 +338,12 @@ namespace DOL.AI.Brain
         }
         public override void Think()
         {
-            foreach(GamePlayer player in Body.GetPlayersInRadius(2000))
+            foreach (GameLiving player in NamedMobVictims.InRadius(Body, 2000))
             {
                 if(player != null)
                 {
-                    if(player.IsAlive && player.IsVisibleTo(Body) && player.Client.Account.PrivLevel == 1 && (player.CharacterClass.ID == 6 || player.CharacterClass.ID == 10 || player.CharacterClass.ID == 48
-                    || player.CharacterClass.ID == 46 || player.CharacterClass.ID == 47 || player.CharacterClass.ID == 42 || player.CharacterClass.ID == 28 || player.CharacterClass.ID == 26))
+                    if(player.IsAlive && player.IsVisibleTo(Body) && NamedMobVictims.Counts(player) && (NamedMobVictims.ClassId(player) == 6 || NamedMobVictims.ClassId(player) == 10 || NamedMobVictims.ClassId(player) == 48
+                    || NamedMobVictims.ClassId(player) == 46 || NamedMobVictims.ClassId(player) == 47 || NamedMobVictims.ClassId(player) == 42 || NamedMobVictims.ClassId(player) == 28 || NamedMobVictims.ClassId(player) == 26))
                     {
                         if (AggroList.TryAdd(player, new(150)))
                             Body.StartAttack(player);
