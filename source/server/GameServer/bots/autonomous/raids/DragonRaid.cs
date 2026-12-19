@@ -83,6 +83,8 @@ namespace DOL.GS
             public readonly RealmRaidLootOwner.Ledger Ledger = new();
             /// <summary>Owner 2026-12-19: when each bot shows its next festive emote (Celebrate phase; the pulse is serial).</summary>
             public readonly Dictionary<GameBot, long> NextCheer = new();
+            /// <summary>The realm's players near the dragon when it died, kept for the loot after the end (the corpse may be gone).</summary>
+            public GamePlayer[] PlayersAtDeath = [];
         }
 
         private sealed record FinishedLoot(GameNPC Dragon, GameBot[] Members, GamePlayer[] Players, RealmRaidLootOwner.Ledger Ledger,
@@ -232,15 +234,23 @@ namespace DOL.GS
                 reason = $"No dragon raid is running on {name}.";
                 return false;
             }
-            RaidLifecycle.MarkStopped(state.RaidId);
-            if (!Finish(state, false, "Dragon raid stopped from the dashboard", GameLoop.GameLoopTime))
+            // Owner 2026-12-19: a STOP during the celebration ends it as the success it is (the dragon is slain, its wait applies).
+            bool slain = state.Phase == Phase.Celebrate;
+            if (!slain)
+                RaidLifecycle.MarkStopped(state.RaidId);
+            if (!Finish(state, slain, slain
+                    ? $"Dragon raid succeeded: {state.Dragon?.Name} is slain (celebration ended from the dashboard)"
+                    : "Dragon raid stopped from the dashboard", GameLoop.GameLoopTime))
             {
                 // The raid had already ended on its own (its end is queued): it keeps its own outcome and wait.
-                RaidLifecycle.UnmarkStopped(state.RaidId);
+                if (!slain)
+                    RaidLifecycle.UnmarkStopped(state.RaidId);
                 reason = $"No dragon raid is running on {name}.";
                 return false;
             }
-            reason = $"The dragon raid on {name} was stopped: its groups are released, and a new raid may start at once.";
+            reason = slain
+                ? $"The celebration of {name}'s fall was ended: the groups are released."
+                : $"The dragon raid on {name} was stopped: its groups are released, and a new raid may start at once.";
             return true;
         }
 
@@ -387,6 +397,7 @@ namespace DOL.GS
             {
                 if (DeathIsSuccess(state.Phase))
                 {
+                    state.PlayersAtDeath = dragon == null ? [] : PlayersAt(state.Realm, dragon);
                     EnterPhase(state, Phase.Celebrate, now, $"{dragon?.Name} is slain; the army celebrates");
                     Log($"DRAGON_RAID_CELEBRATION raid={state.RaidId} state=start army={ArmyBots(state.RaidId).Count(bot => bot.IsAlive)} alive");
                     return;
@@ -572,9 +583,8 @@ namespace DOL.GS
             {
                 GameBot[] members = ArmyBots(state.RaidId).Where(bot => bot.CurrentRegionID == state.Dragon.CurrentRegionID &&
                     bot.IsWithinRadius(state.Dragon, WorldMgr.VISIBILITY_DISTANCE)).ToArray();
-                GamePlayer[] players = PlayersAt(state.Realm, state.Dragon);
                 lock (Sync)
-                    _finished = new FinishedLoot(state.Dragon, members, players, state.Ledger, now + CompletedLootMilliseconds);
+                    _finished = new FinishedLoot(state.Dragon, members, state.PlayersAtDeath, state.Ledger, now + CompletedLootMilliseconds);
             }
             if (!AutonomousRvrEventLayer.EndRaidEvent(state.RaidId, success, reason, now))
                 return false;

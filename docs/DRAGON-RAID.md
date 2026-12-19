@@ -49,7 +49,8 @@ coordinates at the first start); a GM may move them with `/mob movehere`, and th
     raid does not end at once. Its engage leg stays on the slain dragon, so every raider stays where it fought (nobody gathers);
     each raider alive and done fighting shows a festive emote every 4-6 seconds (Dance, Cheer, Victory, Clap; Midgard also
     BangOnShield). The raid ends after 20 seconds once no raider fights any more, and in any case one minute after the death.
-    The dashboard shows the phase as "Celebration".
+    The dashboard shows the phase as "Celebration"; its STOP then ends the raid as the success it is (the wait after a
+    success applies).
 - **Failure:**
   - the army does not reach the post before the lair within `raid_march_minutes`;
   - the dragon dies before the fight (killed by someone else);
