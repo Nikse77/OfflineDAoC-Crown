@@ -466,7 +466,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -640,7 +640,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -813,7 +813,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -989,7 +989,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -1165,7 +1165,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -1342,7 +1342,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -1519,7 +1519,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -1696,7 +1696,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {
@@ -1873,7 +1873,7 @@ namespace DOL.AI.Brain
             //IList enemies = new ArrayList(AggroTable.Keys);
             if (PlayersToAttack.Count == 0)
             {
-                //do nothing
+                switch_target = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
             }
             else
             {

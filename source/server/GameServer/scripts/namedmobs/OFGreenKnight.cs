@@ -316,6 +316,7 @@ namespace DOL.AI.Brain
                                 }
                             }
                         }
+                        if (healer.Count == 0) Pick_healer = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
                         if (healer.Count > 0)
                         {
                             GamePlayer Target =(GamePlayer) healer[Util.Random(0, healer.Count - 1)]; //pick random target from list

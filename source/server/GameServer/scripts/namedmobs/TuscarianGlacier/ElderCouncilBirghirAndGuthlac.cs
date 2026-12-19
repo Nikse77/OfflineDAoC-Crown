@@ -495,6 +495,7 @@ namespace DOL.AI.Brain
                             Enemys_To_Root.Add(player);
                     }
                 }
+                if (Enemys_To_Root.Count == 0) StartCastRoot = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
                 if (Enemys_To_Root.Count > 0)
                 {
                     if (CanCast == false)

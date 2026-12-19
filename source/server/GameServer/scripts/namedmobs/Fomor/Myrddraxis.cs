@@ -348,6 +348,7 @@ namespace DOL.AI.Brain
 						}
 					}
 				}
+				if (Enemys_To_DOT.Count == 0) StartCastDOT = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
 				if (Enemys_To_DOT.Count > 0)
 				{
 					if (CanCast2 == false)
@@ -409,6 +410,7 @@ namespace DOL.AI.Brain
 						}
 					}
 				}
+				if (Enemys_To_DD.Count == 0) StartCastDD = false; // nobody in reach: restart the turn, else the move stopped for the rest of the fight (2026-12-19)
 				if (Enemys_To_DD.Count > 0)
 				{
 					if (CanCast == false)
