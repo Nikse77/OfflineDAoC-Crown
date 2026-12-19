@@ -37,7 +37,7 @@ Claude Code as `CLAUDE.md`.
 
 Offline DAoC Crown is a single-player DAoC server (OpenDAoC fork, .NET 10, SQLite) with autonomous
 gamebots, companion bots and a Windows dashboard. It continues on its own from the original Offline DAoC
-(`shadowofze/OfflineDAoC`) and takes nothing more from it. There is no public release and no release system yet: the current
+(`zomboden/OfflineDAoC-Original`, formerly `shadowofze/OfflineDAoC`) and takes nothing more from it. There is no public release and no release system yet: the current
 development base is in `VERSION` (the closed bases are tagged `v0.1`, `v0.2`). Releases 0.3 to 0.37c belong to the original
 project. The game plays with the original DAoC client.
 

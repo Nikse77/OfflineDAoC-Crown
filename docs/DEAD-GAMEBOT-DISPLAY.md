@@ -33,7 +33,7 @@ and comes back active beside the cleric. The body then disappears after a few se
   `StateFlags.DEAD`. An NPC has nothing like it: `SendNPCCreate` carries no health or dead state, and
   the health byte of `SendObjectUpdate` does not change the pose.
 
-`upstream/main` (shadowofze) and the Living Server fork (chris4aker) have this same code. The fork
+`upstream/main` (shadowofze, now `zomboden/OfflineDAoC-Original`) and the Living Server fork (chris4aker) have this same code. The fork
 fixed the corpse being moved (its `73348b1`, the same one-line change as ours) and nothing else:
 there, and in our first build with it, a dead gamebot stands where it fell and can be targeted.
 

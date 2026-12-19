@@ -20,7 +20,7 @@ that runs entirely on your own PC. The three realms are filled with autonomous g
 group, found guilds, trade and fight on their own, and you can recruit companion bots to adventure with you.
 
 It is built on the open-source [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core) server and continues on
-its own from the original [Offline DAoC](https://github.com/shadowofze/OfflineDAoC) project (see
+its own from the original [Offline DAoC](https://github.com/zomboden/OfflineDAoC-Original) project (see
 [Origin and credits](#origin-and-credits)). The customizations were developed with AI tools (Codex, then
 Claude) and directed and play-tested by the project owner.
 
@@ -118,10 +118,10 @@ see [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## Origin and credits
 
-- **[Offline DAoC](https://github.com/shadowofze/OfflineDAoC)** by `shadowofze`: this project began as a fork
+- **[Offline DAoC](https://github.com/zomboden/OfflineDAoC-Original)** by `zomboden` (published as `shadowofze`): this project began as a fork
   of it and keeps its full commit history, with its authors, up to the point where it went its own way; it no
-  longer takes anything from it. Its releases 0.3 to 0.37c are on
-  [its Releases page](https://github.com/shadowofze/OfflineDAoC/releases); they are not releases of this
+  longer takes anything from it. The original repository was deleted and restored by its author as a source archive; its
+  releases 0.3 to 0.37c are [its tags](https://github.com/zomboden/OfflineDAoC-Original/tags); they are not releases of this
   project and are not maintained here. Its own history is in
   [CHANGELOG-ORIGINAL-PROJECT.md](CHANGELOG-ORIGINAL-PROJECT.md).
 - **[OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core)**, an ECS rewrite of

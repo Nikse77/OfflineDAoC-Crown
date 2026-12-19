@@ -1,10 +1,10 @@
 # Changelog of the original project (up to 0.37c)
 
-This is the changelog of Offline DAoC by `shadowofze` (https://github.com/shadowofze/OfflineDAoC), the project this
+This is the changelog of Offline DAoC by `zomboden`, published as `shadowofze` (https://github.com/zomboden/OfflineDAoC-Original), the project this
 one continues from, up to its release 0.37c. This project's own changelog is [CHANGELOG.md](CHANGELOG.md).
 
 The newest version is first. For the full detail of every earlier update, see
-[CHANGELOG-0.3-to-0.32b.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/CHANGELOG-0.3-to-0.32b.md) in the original project.
+[CHANGELOG-0.3-to-0.32b.md](https://github.com/zomboden/OfflineDAoC-Original/blob/main/docs/history/CHANGELOG-0.3-to-0.32b.md) in the original project.
 
 ## 0.37 / 0.37b / 0.37c — 2026-10-18
 
@@ -615,7 +615,7 @@ Everything added since 0.35, in one complete download, and a new game client. Th
 ## 0.35 / 0.35b — 2026-10-08
 
 Everything added since 0.34, in one complete download. The overview is in
-[RELEASE-0.35.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/RELEASE-0.35.md) in the original project; every change is listed below.
+[RELEASE-0.35.md](https://github.com/zomboden/OfflineDAoC-Original/blob/main/docs/history/RELEASE-0.35.md) in the original project; every change is listed below.
 
 **Download and setup**
 - One complete download in checked parts, with two editions, as in 0.34:
@@ -1398,7 +1398,7 @@ know these changes.
 
 ## 0.33 / 0.33b — 2026-09-30
 
-The full notes are in [RELEASE-0.33.md](https://github.com/shadowofze/OfflineDAoC/blob/main/docs/history/RELEASE-0.33.md) in the original project. In short:
+The full notes are in [RELEASE-0.33.md](https://github.com/zomboden/OfflineDAoC-Original/blob/main/docs/history/RELEASE-0.33.md) in the original project. In short:
 
 **Download and setup**
 - One complete download, about 5 GB in checked parts, with two editions:

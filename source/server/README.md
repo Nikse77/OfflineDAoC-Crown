@@ -5,7 +5,7 @@ emulator for one player, with autonomous gamebots and companion bots. It runs on
 
 It is built on [OpenDAoC](https://github.com/OpenDAoC/OpenDAoC-Core), an ECS rewrite of
 [DOLSharp](https://github.com/Dawn-of-Light/DOLSharp) (Dawn of Light), through the original
-[Offline DAoC](https://github.com/shadowofze/OfflineDAoC) project, and it keeps their licenses and notices.
+[Offline DAoC](https://github.com/zomboden/OfflineDAoC-Original) project, and it keeps their licenses and notices.
 
 ## Projects
 

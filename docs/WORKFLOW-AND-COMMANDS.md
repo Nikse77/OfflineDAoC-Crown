@@ -144,7 +144,7 @@ cd "$REPO"
 git status --short                    # must be empty, otherwise find out whose changes these are before editing
 git branch --show-current             # main
 git log --oneline -15                 # what was done last
-git remote -v                         # origin = Nikse77/OfflineDAoC-Crown; base = shadowofze/OfflineDAoC (read only, push disabled)
+git remote -v                         # origin = Nikse77/OfflineDAoC-Crown; base = zomboden/OfflineDAoC-Original (read only, push disabled)
 cat AGENTS.md docs/DEVELOPMENT.md docs/WORKFLOW-AND-COMMANDS.md   # the rules, the layout, this file
 ```
 
@@ -201,7 +201,8 @@ controller is `AutonomousWorldBotController` (partial class in many files). Grou
 ### 4.1 Remotes and branches
 
 - `origin` = `https://github.com/Nikse77/OfflineDAoC-Crown.git` (this project; private for now).
-- `base` = `https://github.com/shadowofze/OfflineDAoC.git` (the original project this one came from; **read only**: its push address
+- `base` = `https://github.com/zomboden/OfflineDAoC-Original.git` (the original project this one came from, formerly
+  `shadowofze/OfflineDAoC`, deleted and restored by its author; **read only**: its push address
   is disabled on purpose). Nothing is fetched from it unless the owner asks to look at something.
 - `main` is the working branch. A version is closed with `tools/dev-workflow/version.ps1` (it creates `v<base>`); the tag is pushed with the branch. The full history of the original project is part of `main`.
 

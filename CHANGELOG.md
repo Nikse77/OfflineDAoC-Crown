@@ -1069,7 +1069,7 @@ The newest version is first. The history of the original project, up to its rele
 - The server no longer leaks memory on pathfinding (about 250 MB an hour on the fork's runs): route queries are now
   shared per zone instead of kept forever for every thread, and freed when a zone unloads. Bot logins no longer leak
   a system handle each (about 1,500 an hour). (From the chris4aker/OfflineDAoC-LivingServer fork.)
-- No more lag spikes near medallion merchants ([issue #25](https://github.com/shadowofze/OfflineDAoC/issues/25)). A
+- No more lag spikes near medallion merchants (issue #25 of the original project). A
   bot far from its merchant ran up to 18 failing route searches every 15 seconds; it now searches only within 2,000
   units of the merchant, walks toward it from farther away, and waits 30 seconds after a failed search. (From the
   chris4aker/OfflineDAoC-LivingServer fork.)
