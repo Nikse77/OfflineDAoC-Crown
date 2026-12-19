@@ -88,6 +88,13 @@ namespace DOL.GS
         /// <summary>Whether the escapes so far in the window start a hold (the bot fights back instead). Pure.</summary>
         public static bool StartsEscapeHold(int escapesInWindow) => escapesInWindow >= RvrFightMode.EscapesBeforeHold;
 
+        /// <summary>
+        /// Owner 2026-12-19 ("un bot senza gruppo non deve scappare"): only a bot with at least one group-mate escapes from melee;
+        /// a bot alone (no group, or the only member) fights by the ordinary rules - solo healers levelling in the frontier zones
+        /// kept running from the monster they had pulled. Pure.
+        /// </summary>
+        public static bool EscapesFromMelee(int groupMemberCount) => groupMemberCount >= 2;
+
         /// <summary>The spot <see cref="RvrFightMode.EscapeAwayDistance"/> from the bot, straight away from the enemy. Pure.</summary>
         public static Vector2 AwayPoint(Vector2 bot, Vector2 enemy) =>
             bot + Away(bot, enemy) * RvrFightMode.EscapeAwayDistance;

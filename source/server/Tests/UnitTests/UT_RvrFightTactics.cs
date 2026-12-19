@@ -145,6 +145,17 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void OnlyABotWithAGroupMateEscapes()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(RvrFightTactics.EscapesFromMelee(0), Is.False, "no group: fights");
+                Assert.That(RvrFightTactics.EscapesFromMelee(1), Is.False, "alone in its group: fights");
+                Assert.That(RvrFightTactics.EscapesFromMelee(2), Is.True, "a group-mate: escapes");
+            });
+        }
+
+        [Test]
         public void TheEscapeGoesStraightAwayFromTheEnemy()
         {
             Vector2 away = RvrFightTactics.AwayPoint(new Vector2(0, 0), new Vector2(-100, 0));

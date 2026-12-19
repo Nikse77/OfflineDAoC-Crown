@@ -215,7 +215,8 @@ namespace DOL.AI.Brain
             }
             long now = GameLoop.GameLoopTime;
             if (now < _nextRvrEscape || now < _rvrEscapeHoldUntil || Body.IsCasting || Body.IsMezzed || Body.IsStunned ||
-                Body.MaxSpeed <= 0 || RvrMeleeOnMe() is not GameLiving enemy)
+                Body.MaxSpeed <= 0 || !RvrFightTactics.EscapesFromMelee(Body.Group?.MemberCount ?? 0) ||
+                RvrMeleeOnMe() is not GameLiving enemy)
                 return TryRvrIncSpread();
             // Owner 2026-12-18: an emergency of its group first; the escape waits for the next turn.
             if (TryRvrEmergencyHeal(enemy, walking: false))

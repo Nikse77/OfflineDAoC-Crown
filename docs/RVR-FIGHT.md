@@ -56,6 +56,9 @@ Hook: the aggro turn, right after the boss fight module (`BotBrain.TryRvrFightTu
     near the bot and an archer do not start an escape.
   - That enemy is within its melee reach plus 150 units.
   - The bot is not casting, is not mezzed or stunned, and can move.
+  - The bot has at least one group-mate (owner 2026-12-19: "un bot senza gruppo non deve scappare";
+    `RvrFightTactics.EscapesFromMelee`). A bot alone - no group, or the only member - never escapes and fights by the
+    ordinary rules: solo healers and Shamans levelling in the frontier zones kept running from the monster they had pulled.
 - **Where:**
   - Away from the enemy, never to a tank (owner 2026-12-18: "eliminiamo la fuga verso il tank, lasciamo solo la fuga
     normale ma in una direzione casuale nei 180 gradi opposti a da dove arriva l'attaccante"; the escape behind or beside
