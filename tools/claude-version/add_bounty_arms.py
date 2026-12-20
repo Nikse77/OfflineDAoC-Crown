@@ -143,11 +143,15 @@ def class_kinds(con, class_id):
     return kinds, shield
 
 
+# Owner 2026-12-20: the Cleric's arms give Dexterity instead of its tertiary Strength.
+ATTRIBUTE_OVERRIDE = {'Cleric': {'STR': 'DEX'}}
+
+
 def attributes(name, stats):
     """The three attributes of a class as (stat property, cap property) pairs; Acuity for its casting stat when that works."""
     out = []
     for key in ('primary', 'secondary', 'tertiary'):
-        stat = stats[key]
+        stat = ATTRIBUTE_OVERRIDE.get(name, {}).get(stats[key], stats[key])
         if stat == stats['mana'] and name not in NO_ACUITY and stat in ('INT', 'PIE', 'EMP', 'CHR'):
             pair = (ACUITY, ACUITY_CAP)
         else:

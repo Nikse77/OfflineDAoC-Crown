@@ -3,7 +3,8 @@ namespace DOL.GS
     /// <summary>
     /// Owner 2026-10-30, two rules for the buffs a bot casts that cost concentration:
     /// the caster's own dexterity buffs are cast on itself before the others (the rest then go in the usual order, as the concentration
-    /// allows), and an acuity buff only goes to the pure casters (the mages).
+    /// allows), and an acuity buff goes only to the classes that use acuity (casters, priests/healers and mana hybrids; owner
+    /// 2026-12-20: healers use acuity too, not only the pure casters).
     /// </summary>
     public static class BotBuffRules
     {
@@ -65,10 +66,12 @@ namespace DOL.GS
         ];
 
         /// <summary>
-        /// Acuity goes to the pure casters only: not to priests (Cleric, Druid, Shaman...), hybrids, melee classes or pets.
+        /// Acuity goes to every class whose acuity reaches its mana stat (casters, priests/healers and mana hybrids),
+        /// not to pure melee classes or the stealthers excluded from acuity.
         /// </summary>
         public static bool UsesAcuity(ICharacterClass characterClass) =>
-            characterClass != null && PureCasters.Contains((eCharacterClass)characterClass.ID);
+            characterClass != null && characterClass.ManaStat != eStat.UNDEFINED &&
+            DOL.GS.PropertyCalc.StatCalculator.IsClassAffectedByAcuityAbility(characterClass);
 
         public static bool UsesAcuity(GameLiving living) => living switch
         {

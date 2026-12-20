@@ -100,7 +100,9 @@ namespace DOL.GS.PropertyCalc
             {
                 if (property == (eProperty) player.CharacterClass.ManaStat)
                 {
-                    if (player.CharacterClass.ClassType == eClassType.ListCaster)
+                    // Owner 2026-12-20: acuity buffs raise the mana stat of every class that uses acuity (healers too),
+                    // the same classes that already receive item acuity.
+                    if (IsClassAffectedByAcuityAbility(player.CharacterClass))
                         specBuffBonus += player.BaseBuffBonusCategory[eProperty.Acuity];
                 }
             }
@@ -108,7 +110,7 @@ namespace DOL.GS.PropertyCalc
             {
                 if (igp.CharacterClass != null && property == (eProperty) igp.CharacterClass.ManaStat)
                 {
-                    if (igp.CharacterClass.ClassType == eClassType.ListCaster)
+                    if (IsClassAffectedByAcuityAbility(igp.CharacterClass))
                         specBuffBonus += living.BaseBuffBonusCategory[eProperty.Acuity];
                 }
             }

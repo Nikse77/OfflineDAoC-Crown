@@ -4,7 +4,7 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-10-30: self dexterity buffs first; acuity buffs only for the casters who use acuity.</summary>
+    /// <summary>Owner 2026-10-30: self dexterity buffs first; acuity buffs only for the classes that use acuity (owner 2026-12-20: healers too).</summary>
     [TestFixture]
     public class UT_BotBuffRules
     {
@@ -37,24 +37,25 @@ namespace DOL.UnitTests
         public void NoSpellIsNotADexterityBuff() => Assert.That(BotBuffRules.IsOwnDexterityBuff(null), Is.False);
 
         [Test]
-        public void OnlyThePureCastersUseAcuity()
+        public void CastersHealersAndManaHybridsUseAcuityWhileMeleeAndStealthersDoNot()
         {
             Assert.That(BotBuffRules.UsesAcuity(new ClassWizard()), Is.True);
             Assert.That(BotBuffRules.UsesAcuity(new ClassNecromancer()), Is.True);
             Assert.That(BotBuffRules.UsesAcuity(new ClassMentalist()), Is.True);
             Assert.That(BotBuffRules.UsesAcuity(new ClassAnimist()), Is.True);
             Assert.That(BotBuffRules.UsesAcuity(new ClassRunemaster()), Is.True);
-            Assert.That(BotBuffRules.UsesAcuity(new ClassCleric()), Is.False, "a priest is not a pure caster");
-            Assert.That(BotBuffRules.UsesAcuity(new ClassDruid()), Is.False);
-            Assert.That(BotBuffRules.UsesAcuity(new ClassShaman()), Is.False);
-            Assert.That(BotBuffRules.UsesAcuity(new ClassValewalker()), Is.False);
+            Assert.That(BotBuffRules.UsesAcuity(new ClassCleric()), Is.True, "healers use acuity too");
+            Assert.That(BotBuffRules.UsesAcuity(new ClassDruid()), Is.True);
+            Assert.That(BotBuffRules.UsesAcuity(new ClassShaman()), Is.True);
+            Assert.That(BotBuffRules.UsesAcuity(new ClassHealer()), Is.True);
+            Assert.That(BotBuffRules.UsesAcuity(new ClassValewalker()), Is.True);
+            Assert.That(BotBuffRules.UsesAcuity(new ClassPaladin()), Is.True);
             Assert.That(BotBuffRules.UsesAcuity(new ClassArmsman()), Is.False);
             Assert.That(BotBuffRules.UsesAcuity(new ClassHunter()), Is.False);
-            Assert.That(BotBuffRules.UsesAcuity(new ClassPaladin()), Is.False);
         }
 
         [Test]
-        public void AcuityBuffsAreWastedOnAnythingButAPureCaster()
+        public void AcuityBuffsAreWastedOnTargetsThatDoNotUseAcuity()
         {
             Assert.That(BotBuffRules.UsesAcuity((ICharacterClass)null), Is.False);
             Assert.That(BotBuffRules.UsesAcuity((GameLiving)null), Is.False);
