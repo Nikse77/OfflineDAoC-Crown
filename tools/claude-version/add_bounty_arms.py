@@ -143,8 +143,8 @@ def class_kinds(con, class_id):
     return kinds, shield
 
 
-# Owner 2026-12-20: the Cleric's arms give Dexterity instead of its tertiary Strength.
-ATTRIBUTE_OVERRIDE = {'Cleric': {'STR': 'DEX'}}
+# Owner 2026-12-20: the Cleric, Druid, Healer and Shaman arms give Dexterity instead of their tertiary Strength.
+ATTRIBUTE_OVERRIDE = {name: {'STR': 'DEX'} for name in ('Cleric', 'Druid', 'Healer', 'Shaman')}
 
 
 def attributes(name, stats):
