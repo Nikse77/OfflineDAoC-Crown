@@ -50,33 +50,10 @@ namespace DOL.GS
 
 		public override void TakeDamage(GameObject source, eDamageType damageType, int damageAmount, int criticalAmount)
 		{
+			// Owner 2026-12-20: the dragon takes damage wherever it stands. Its old lair-only check (LairRadius 2000)
+			// zeroed every hit once the dragon chased a raider outside the lair, while the bots kept attacking it.
 			if (DragonLairPlacement.CanReceiveDamageFrom(source))
-			{
-				if (!IsWithinRadius(spawnPoint, LairRadius))//dragon take 0 dmg is it's out of his lair
-				{
-					if (damageType == eDamageType.Body || damageType == eDamageType.Cold ||
-						damageType == eDamageType.Energy || damageType == eDamageType.Heat
-						|| damageType == eDamageType.Matter || damageType == eDamageType.Spirit ||
-						damageType == eDamageType.Crush || damageType == eDamageType.Thrust
-						|| damageType == eDamageType.Slash)
-					{
-						GamePlayer truc;
-						if (source is GamePlayer)
-							truc = (source as GamePlayer);
-						else
-							truc = (source as GameSummonedPet)?.Owner as GamePlayer;
-						if (truc != null)
-							truc.Out.SendMessage(Name + " is immune to any damage!", eChatType.CT_System,
-								eChatLoc.CL_ChatWindow);
-						base.TakeDamage(source, damageType, 0, 0);
-						return;
-					}
-				}
-				else //take dmg
-				{
-					base.TakeDamage(source, damageType, damageAmount, criticalAmount);
-				}
-			}
+				base.TakeDamage(source, damageType, damageAmount, criticalAmount);
 		}
 		public void BroadcastMessage(String message)
 		{
