@@ -112,8 +112,18 @@ namespace DOL.GS.Spells
 			if (IsPerfectRecovery())
 				return 0;
 
-			float factor = Math.Max (0.1f, 0.5f + (target.Level - m_caster.Level) / (float)m_caster.Level);
-			return (int) (m_caster.MaxMana * factor);
+			return ResurrectionPowerCost(m_caster.MaxMana, target.Level, m_caster.Level);
+		}
+
+		/// <summary>
+		/// Owner 2026-12-21: a variable cost, as on live ("Cost: Variable"), starting from 20% of the caster's maximum power
+		/// for a target of the caster's level and scaling with the target's level (target level / caster level), at least
+		/// 5%. It was 50% plus the level difference over the caster's level. The database Power value is not used. Pure.
+		/// </summary>
+		public static int ResurrectionPowerCost(int maxMana, int targetLevel, int casterLevel)
+		{
+			double factor = Math.Max(0.05, 0.20 * targetLevel / Math.Max(1, casterLevel));
+			return (int) (maxMana * factor);
 		}
 
 		/// <summary>
