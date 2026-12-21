@@ -23,6 +23,44 @@ namespace DOL.GS.Spells
 
 		public ResurrectSpellHandler(GameLiving caster, Spell spell, SpellLine line) : base(caster, spell, line) { }
 
+		/// <summary>
+		/// Owner 2026-12-21: a player cannot target a dead gamebot, so a player's resurrection without a dead target takes the
+		/// nearest dead member of the realm in range and in sight: players first, then the player's companions, then the
+		/// group, then the rest of the realm. A selected dead target is kept.
+		/// </summary>
+		protected override GameLiving PickTargetForPlayer(GamePlayer caster, GameLiving selected)
+		{
+			if (selected != null && !selected.IsAlive)
+				return null;
+			int range = Spell.CalculateEffectiveRange(caster);
+			if (range <= 0 || caster.CurrentRegion == null)
+				return null;
+			var candidates = new List<(GameLiving item, ResurrectionAutoTarget.Rank rank, long distanceSquared)>();
+			void Consider(GameLiving dead, bool isPlayer)
+			{
+				if (dead == null || dead == caster || dead.IsAlive || dead.ObjectState != GameObject.eObjectState.Active ||
+					dead.CurrentRegion != caster.CurrentRegion || !GameServer.ServerRules.IsSameRealm(caster, dead, true) ||
+					dead.TempProperties.GetProperty<GameLiving>(RESURRECT_CASTER_PROPERTY) != null ||
+					!caster.IsWithinRadius(dead, range) || CombatLineOfSight.Blocks(caster, dead))
+					return;
+				bool sameGroup = caster.Group != null && dead.Group == caster.Group;
+				bool companion = dead is GameBot { IsTemporaryGroupHelper: true };
+				long dx = dead.X - caster.X, dy = dead.Y - caster.Y;
+				candidates.Add((dead, ResurrectionAutoTarget.RankOf(isPlayer, companion, sameGroup), dx * dx + dy * dy));
+			}
+			foreach (GamePlayer player in caster.GetPlayersInRadius((ushort)Math.Min(range, ushort.MaxValue)))
+				Consider(player, true);
+			foreach (GameNPC npc in caster.GetNPCsInRadius((ushort)Math.Min(range, ushort.MaxValue)))
+				if (npc is GameBot bot)
+					Consider(bot, false);
+			var picked = ResurrectionAutoTarget.Pick(candidates);
+			if (picked.item == null)
+				return null;
+			MessageToCaster($"You begin to resurrect {picked.item.GetName(0, false)}, the nearest fallen ally.", eChatType.CT_Spell);
+			ResurrectionAutoTarget.Log(caster, picked.item, picked.rank, (int)Math.Sqrt(picked.distanceSquared), candidates.Count);
+			return picked.item;
+		}
+
 		public override void FinishSpellCast(GameLiving target)
 		{
 			m_caster.Mana -= PowerCost(target);

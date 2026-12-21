@@ -93,6 +93,13 @@ the release. Do not change that order: a bot moved while dead would be drawn as 
   A longer body would need the server to send the dead-body sequence again every few seconds, and each
   time the bot would show standing for an instant before it falls. Not done.
 - A player who comes into range sees the body only for the same few seconds.
+- Player healers (owner 2026-12-21): since the body cannot be targeted, a player's resurrection spell cast without a
+  dead target (no target, or a living one) is aimed by the server: `ResurrectSpellHandler.PickTargetForPlayer` takes the
+  nearest dead member of the realm within the spell's range and in sight (`CombatLineOfSight`, walls and closed doors
+  block), in this order: players, the player's companions (helpers in the player's group), the rest of the group, the
+  rest of the realm (`ResurrectionAutoTarget`). A selected dead target is kept. The client's LoS checks are skipped for
+  that cast (the client does not know the object). The caster reads "You begin to resurrect X, the nearest fallen ally."
+  and the log has `PLAYER_RESURRECT_AUTO_TARGET`. Not checked yet: whether the client sends the cast with no target.
 - Not checked: the new client (Godot) and the 1124 packet library path; companions in a group that
   leaves the zone while dead; a dead gamebot on a stable route.
 

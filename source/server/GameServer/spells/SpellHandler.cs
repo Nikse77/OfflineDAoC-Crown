@@ -448,6 +448,16 @@ namespace DOL.GS.Spells
 			if (Target == null && RealmBuffDefaultsToCaster)
 				Target = Caster;
 
+			// Owner 2026-12-21: a player cannot target a dead gamebot (its body is client-side only), so some spells let the
+			// server choose the target (ResurrectSpellHandler). The client knows nothing of it: no client LoS checks then.
+			TargetPickedByServer = false;
+			if (playerCaster != null && PickTargetForPlayer(playerCaster, Target) is GameLiving picked && picked != Target)
+			{
+				Target = picked;
+				TargetPickedByServer = true;
+				LosChecker = null;
+			}
+
 			// Owner 2026-12-16: companions and their pets never use harmful magic on doors. The
 			// synchronous guard is in CastingComponent; this covers any other way a handler starts.
 			if (DOL.GS.CompanionDoorPolicy.BlocksCast(Caster, Spell, Target))
@@ -468,7 +478,8 @@ namespace DOL.GS.Spells
 			{
 				// This may be wrong. This is the LoS state at the time the player used the spell, not necessarily for the target the spell is being cast on, assuming it can change.
 				// It should be fine since it's updated at the same time as `TargetObject`, and the spell handler doesn't receive a target explicitly. But it needs more testing.
-				HasLos = Caster.TargetInView;
+				// A target the server picked was checked against walls when it was picked.
+				HasLos = TargetPickedByServer || Caster.TargetInView;
 			}
 			else if (Caster is GameNPC npcOwner)
 			{
@@ -2759,6 +2770,15 @@ namespace DOL.GS.Spells
 		public virtual SpellCostType CostType => SpellCostType.Power;
 
 		public GamePlayer LosChecker { get; set; }
+
+		/// <summary>True when <see cref="PickTargetForPlayer"/> chose this cast's target instead of the client.</summary>
+		protected bool TargetPickedByServer { get; private set; }
+
+		/// <summary>
+		/// Owner 2026-12-21: a target the server chooses for a player's cast, or null to keep <paramref name="selected"/>
+		/// (the client's target). Only the resurrection spells choose one.
+		/// </summary>
+		protected virtual GameLiving PickTargetForPlayer(GamePlayer caster, GameLiving selected) => null;
 
         /// <summary>
         /// Is the spell being cast?
