@@ -51,7 +51,11 @@ public class UT_DragonEncounterAdds
     [Test]
     public void TheDragonsDeathClearsEveryMessengerAndAdd()
     {
-        var adds = new List<GameNPC> { null, new GameNPC(), new GameNPC() };
+        var inactive = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        var deleted = (GameNPC)RuntimeHelpers.GetUninitializedObject(typeof(GameNPC));
+        inactive.ObjectState = GameObject.eObjectState.Inactive;
+        deleted.ObjectState = GameObject.eObjectState.Deleted;
+        var adds = new List<GameNPC> { null, inactive, deleted };
         Assert.That(DragonEncounterAdds.RemoveMessengersAndAdds(adds), Is.Zero, "Nobody in the world: nothing to remove");
         Assert.That(adds, Is.Empty);
         Assert.That(DragonEncounterAdds.RemoveMessengersAndAdds(null), Is.Zero);
