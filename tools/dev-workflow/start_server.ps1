@@ -16,6 +16,19 @@ Log "driving $($launcher.ProcessName) pid $($launcher.Id)"
 if (Get-Process -Name 'CoreServer' -ErrorAction SilentlyContinue) { Log "ABORT: a CoreServer is already running"; exit 2 }
 $lpid = $launcher.Id
 
+# Rotated server logs (server/warn/error/gm-action.YYYY-MM-DD.N.log) dated before the day before yesterday are deleted before
+# each start (owner 2026-12-21): NLog's maxArchiveDays did not remove them. The date in the name decides; current .log files stay.
+$logDir = Join-Path (Split-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) -Parent) 'playable\runtime\server\logs'
+if (Test-Path -LiteralPath $logDir) {
+    $keepFrom = (Get-Date).Date.AddDays(-2)
+    $old = @(Get-ChildItem -LiteralPath $logDir -File | Where-Object {
+        $_.Name -match '^(server|warn|error|gm-action)\.(\d{4}-\d{2}-\d{2})\.\d+\.log$' -and
+        [datetime]::ParseExact($Matches[2], 'yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) -lt $keepFrom })
+    $bytes = [double]($old | Measure-Object -Property Length -Sum).Sum
+    $old | Remove-Item -Force
+    Log ("old logs: {0} file(s) deleted, {1:N0} MB freed (kept from {2:yyyy-MM-dd})" -f $old.Count, ($bytes / 1MB), $keepFrom)
+}
+
 function Get-LauncherWindows {
     $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ProcessIdProperty, $lpid)
     return $AE::RootElement.FindAll($TS::Children, $cond)
