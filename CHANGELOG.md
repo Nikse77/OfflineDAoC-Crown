@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Acuity buff back to the live rule (owner 2026-12-21): the Acuity buff again raises the casting stat only for pure casters (`ListCaster`), not healers or mana hybrids; the item Acuity bonus still raises the casting stat of every class that uses it (healers included), and Augmented Acuity is unchanged. `StatCalculator.CalcValueFromBuffs` and `BotBuffRules.UsesAcuity` restored to the pure-caster rule; `UT_AcuityBuff` and `UT_BotBuffRules` updated; the TODO item is closed. Not built or run yet.
+
 - Acuity buffs work on healers and mana hybrids too (owner 2026-12-20): `StatCalculator.CalcValueFromBuffs` now maps the Acuity buff to the casting stat for every class that uses acuity (`IsClassAffectedByAcuityAbility`), as item acuity already did, instead of `ListCaster` classes only; Cleric/Druid/Healer/Shaman/Warden/Friar/Bard and mana hybrids get Piety/Empathy/Charisma/Intelligence from their Acuity buffs. `BotBuffRules.UsesAcuity` follows the same rule (pure melee and the excluded stealthers still do not use it); `UT_BotBuffRules` updated, new `UT_AcuityBuff`. Not built or run yet.
 
 - Healers' Bounty Armsmaster arms give Dexterity instead of Strength (owner 2026-12-20): `tools/claude-version/add_bounty_arms.py` generates Dexterity (type 2, cap 202) in place of Strength (type 1, cap 201) for the tertiary attribute of Cleric, Druid, Healer and Shaman, so their `bp_` weapons and shields give Acuity, Constitution and Dexterity (values 13/13 or 26/26) instead of Acuity, Constitution and Strength. The live database templates and the existing unique copies are updated during installation (server stopped, backup first). Not built or run yet.
