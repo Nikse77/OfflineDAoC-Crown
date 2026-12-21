@@ -537,6 +537,8 @@ internal sealed class WebActions
                 CreationMinutes = p.CreationMinutes,
                 CreationBatch = p.CreationBatch,
                 CapMinutes = p.CapMinutes,
+                // A request without the field (an older page) keeps the saved maximum instead of deleting every parked bot.
+                MaxParkedPerBand = p.MaxParkedPerBand ?? PopulationSettings.Load(_install.Database).MaxParkedPerBand,
             };
             await Task.Run(() => settings.Save(_install.Database, _server.IsFullyStopped));
             await _window.PopulationSettingsChangedAsync();

@@ -266,6 +266,28 @@ internal static class PopulationPlan
             .First();
     }
 
+    /// <summary>
+    /// Owner 2026-12-21: the parked bots of one realm's band beyond <paramref name="maxParked"/>, to be deleted. The parked
+    /// backlog grew by about 60 bots a day (898 at level 36 on 2026-12-21) because creation never stops and a band entrant at
+    /// level 36 is parked. The kept ones are those <see cref="ChooseHighestParked"/> resumes first (highest level, then the
+    /// longest parked); only bots the server has really parked and that are offline are deleted. Pure.
+    /// </summary>
+    internal static IReadOnlyList<PopulationBotState> ChooseExcessParked(IEnumerable<PopulationBotState> states,
+        int realm, PopulationBand band, int maxParked)
+    {
+        var parked = states.Where(bot => bot.Realm == realm && bot.Band == band && !bot.IsRetired && IsParked(bot.Desired))
+            .ToList();
+        int excess = parked.Count - Math.Max(0, maxParked);
+        if (excess <= 0) return Array.Empty<PopulationBotState>();
+        return parked
+            .Where(bot => !bot.IsOnline && string.Equals(bot.Effective, ParkedState, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(bot => bot.Level)
+            .ThenByDescending(bot => ParkedAtUtc(bot) ?? DateTime.MaxValue)
+            .ThenByDescending(bot => bot.BotId)
+            .Take(excess)
+            .ToList();
+    }
+
     private static DateTime? ParkedAtUtc(PopulationBotState bot) =>
         TryParseUtc(bot.EffectiveUtc, out DateTime effective) ? effective :
         TryParseUtc(bot.DesiredUtc, out DateTime desired) ? desired : null;

@@ -82,7 +82,7 @@ internal sealed record RecordDto(string Id, string EventId, string Name, string 
 internal sealed record RecordPageDto(int Total, int Page, int PageSize, IReadOnlyList<RecordDto> Records);
 
 internal sealed record PopulationSettingsDto(bool Enabled, int TargetPerRealm, int Cap36To49, int Cap50,
-    int TotalCap, int CreationMinutes, int CreationBatch, int CapMinutes);
+    int TotalCap, int CreationMinutes, int CreationBatch, int CapMinutes, int? MaxParkedPerBand = null);
 
 internal sealed record OptionsDto(double PlayerXpRate, double BotXpRate, bool MakeMeGm, bool RvrAnnouncements, bool PveAnnouncements,
     int LoginMinimumLevel, int LoginMaximumLevel, int StartupRampMinutes, bool PopulationEnabled, bool AutoFace,

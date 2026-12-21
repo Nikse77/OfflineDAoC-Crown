@@ -110,7 +110,9 @@ public sealed class PopulationManager
     private void CreateIfNeeded()
     {
         PopulationSettings settings = _settings;
-        if (!settings.Enabled || settings.TargetPerRealm <= 0) return;
+        if (!settings.Enabled) return;
+        DeleteExcessParked(settings);
+        if (settings.TargetPerRealm <= 0) return;
 
         int total = Count("SELECT COUNT(*) FROM offline_world_bots WHERE IsRetired=0");
         int created = 0;
@@ -135,6 +137,46 @@ public sealed class PopulationManager
         }
 
         if (created > 0) _changed?.Invoke();
+    }
+
+    /// <summary>
+    /// Owner 2026-12-21: at each creation cycle, the parked bots beyond the per-realm, per-band maximum are deleted
+    /// (PopulationPlan.ChooseExcessParked) with the dashboard's ordinary deletion: retired and queued for the server.
+    /// </summary>
+    private void DeleteExcessParked(PopulationSettings settings)
+    {
+        if (!_serverReady()) return;
+        IReadOnlyList<PopulationBotState> states = _parking.ReadStates();
+        if (!_parking.ParkingTableExists) return;
+        var deleted = new List<string>();
+        int failed = 0;
+        foreach (int realm in new[] { 1, 2, 3 })
+            foreach (PopulationBand band in new[] { PopulationBand.Levels36To49, PopulationBand.Level50 })
+            {
+                IReadOnlyList<PopulationBotState> excess =
+                    PopulationPlan.ChooseExcessParked(states, realm, band, settings.MaxParkedPerBand);
+                int count = 0;
+                foreach (PopulationBotState bot in excess)
+                {
+                    try
+                    {
+                        _roster.DeleteBot(bot.BotId);
+                        count++;
+                    }
+                    catch (Exception)
+                    {
+                        failed++;
+                    }
+                }
+                if (count > 0)
+                    deleted.Add($"{RealmName(realm)} {(band == PopulationBand.Levels36To49 ? "36–49" : "50")}: {count}");
+            }
+        if (deleted.Count == 0 && failed == 0) return;
+        string message = $"Auto population: deleted parked bots over {settings.MaxParkedPerBand} per realm and band" +
+                         (deleted.Count > 0 ? " (" + string.Join(", ", deleted) + ")" : "") +
+                         (failed > 0 ? $"; {failed} could not be deleted" : "") + ".";
+        _status?.Invoke(message);
+        _changed?.Invoke();
     }
 
     private void ReconcileCaps()

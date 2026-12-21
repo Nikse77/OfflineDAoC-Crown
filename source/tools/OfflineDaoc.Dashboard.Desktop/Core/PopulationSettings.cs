@@ -18,6 +18,7 @@ public sealed class PopulationSettings
     public const int DefaultCreationMinutes = 30;
     public const int DefaultCreationBatch = 8;
     public const int DefaultCapMinutes = 5;
+    public const int DefaultMaxParkedPerBand = 50;
 
     public bool Enabled { get; set; } = true;
     public int TargetPerRealm { get; set; } = DefaultTargetPerRealm;
@@ -27,6 +28,8 @@ public sealed class PopulationSettings
     public int CreationMinutes { get; set; } = DefaultCreationMinutes;
     public int CreationBatch { get; set; } = DefaultCreationBatch;
     public int CapMinutes { get; set; } = DefaultCapMinutes;
+    /// <summary>Owner 2026-12-21: parked bots kept per realm in each capped band; the rest are deleted at each creation cycle.</summary>
+    public int MaxParkedPerBand { get; set; } = DefaultMaxParkedPerBand;
 
     public PopulationSettings Clamped() => new()
     {
@@ -38,6 +41,7 @@ public sealed class PopulationSettings
         CreationMinutes = Math.Clamp(CreationMinutes, 1, 1440),
         CreationBatch = Math.Clamp(CreationBatch, 1, 80),
         CapMinutes = Math.Clamp(CapMinutes, 1, 60),
+        MaxParkedPerBand = Math.Clamp(MaxParkedPerBand, 0, 10_000),
     };
 
     public static PopulationSettings Load(string database)
@@ -56,6 +60,7 @@ public sealed class PopulationSettings
             CreationMinutes = ReadInt(connection, "AutoPopulationCreationMinutes", defaults.CreationMinutes),
             CreationBatch = ReadInt(connection, "AutoPopulationCreationBatch", defaults.CreationBatch),
             CapMinutes = ReadInt(connection, "AutoPopulationCapMinutes", defaults.CapMinutes),
+            MaxParkedPerBand = ReadInt(connection, "AutoPopulationMaxParked", defaults.MaxParkedPerBand),
         }.Clamped();
     }
 
@@ -88,6 +93,7 @@ public sealed class PopulationSettings
         Write(connection, transaction, "AutoPopulationCreationMinutes", values.CreationMinutes.ToString(CultureInfo.InvariantCulture));
         Write(connection, transaction, "AutoPopulationCreationBatch", values.CreationBatch.ToString(CultureInfo.InvariantCulture));
         Write(connection, transaction, "AutoPopulationCapMinutes", values.CapMinutes.ToString(CultureInfo.InvariantCulture));
+        Write(connection, transaction, "AutoPopulationMaxParked", values.MaxParkedPerBand.ToString(CultureInfo.InvariantCulture));
 
         if (!serverStopped())
         {

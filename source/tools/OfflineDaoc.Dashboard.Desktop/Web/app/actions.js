@@ -401,22 +401,24 @@ wrapTab('goals', async content => {
   const target = number(p.targetPerRealm, 0, 1000), cap36 = number(p.cap36To49, 0, 10000),
     cap50 = number(p.cap50, 0, 10000), total = number(p.totalCap, 0, 1000000),
     creation = number(p.creationMinutes, 1, 1440), batch = number(p.creationBatch, 1, 80),
-    capCheck = number(p.capMinutes, 1, 60);
+    capCheck = number(p.capMinutes, 1, 60), maxParked = number(p.maxParkedPerBand, 0, 10000);
   const autoSave = el('button', { type: 'button', class: 'primary', onclick: async () => {
     await runNow('Save auto population', 'PUT', '/population-settings', {
       enabled: enabled.checked, targetPerRealm: Number(target.value), cap36To49: Number(cap36.value),
       cap50: Number(cap50.value), totalCap: Number(total.value), creationMinutes: Number(creation.value),
       creationBatch: Number(batch.value), capMinutes: Number(capCheck.value),
+      maxParkedPerBand: Number(maxParked.value),
     });
   } }, 'SAVE AUTO POPULATION');
-  lockFields(locked, enabled, target, cap36, cap50, total, creation, batch, capCheck);
+  lockFields(locked, enabled, target, cap36, cap50, total, creation, batch, capCheck, maxParked);
   autoSave.disabled = locked;
   const auto = el('div', null,
     el('h2', null, 'AUTO POPULATION'),
     el('dl', { class: 'kv' },
       field('Enabled', enabled), field('Target normal 1–14 / realm', target), field('Cap 36–49 / realm', cap36),
       field('Cap 50 / realm', cap50), field('Total database cap', total), field('Creation every (min)', creation),
-      field('Creation batch / realm', batch), field('Cap check (min)', capCheck)),
+      field('Creation batch / realm', batch), field('Cap check (min)', capCheck),
+      field('Max parked / realm / band (deleted beyond, at each creation)', maxParked)),
     el('div', { class: 'toolbar' }, autoSave),
     el('p', { class: 'note' }, locked ? 'Locked: stop the server to change auto population.'
       : 'Dashboard-owned; saved only with the server fully stopped. The 1–14 target counts normal bots; the 3% stealth quota is additional.'));

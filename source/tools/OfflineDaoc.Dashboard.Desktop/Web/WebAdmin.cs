@@ -116,6 +116,7 @@ internal static class WebAdmin
         if (p.CreationMinutes is < 1 or > 1440) return "The creation interval must be 1 to 1440 minutes.";
         if (p.CreationBatch is < 1 or > 80) return "The creation batch must be 1 to 80.";
         if (p.CapMinutes is < 1 or > 60) return "The cap check must be 1 to 60 minutes.";
+        if (p.MaxParkedPerBand is < 0 or > 10_000) return "The parked maximum must be 0 to 10000.";
         return null;
     }
 

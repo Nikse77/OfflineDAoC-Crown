@@ -15,7 +15,7 @@ public partial class MainWindow
     private bool _syncingPopulationBand;
     private PopulationManager? _populationManager;
     private PopulationSettings _populationSettings = new();
-    private TextBox? _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes;
+    private TextBox? _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes, _autoMaxParked;
     private CheckBox? _autoEnabled;
     private Button? _autoSave;
     private TextBlock? _autoStatus;
@@ -519,7 +519,7 @@ public partial class MainWindow
         };
         var description = new TextBlock
         {
-            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. The target counts normal bots; the 3% stealth quota is additional. Caps count every bot that is not parked, including those still logging in. Parameters are saved only while the server is stopped.",
+            Text = "Creates level-1 bots in the 1–14 band (classes over the whole realm) and lets the server load them without a restart. The target counts normal bots; the 3% stealth quota is additional. Caps count every bot that is not parked, including those still logging in. At each creation cycle the parked bots beyond the maximum per realm and band are deleted, the lowest levels first. Parameters are saved only while the server is stopped.",
             Style = (Style)FindResource("MutedText"),
             TextWrapping = TextWrapping.Wrap,
             Margin = new Thickness(0, 0, 0, 6),
@@ -532,6 +532,7 @@ public partial class MainWindow
         _autoMinutes = AddAutoSetting(fields, "Creation every (min)", _populationSettings.CreationMinutes);
         _autoBatch = AddAutoSetting(fields, "Batch / realm", _populationSettings.CreationBatch);
         _autoCapMinutes = AddAutoSetting(fields, "Cap check (min)", _populationSettings.CapMinutes);
+        _autoMaxParked = AddAutoSetting(fields, "Max parked / realm / band", _populationSettings.MaxParkedPerBand);
 
         _autoEnabled = new CheckBox
         {
@@ -620,6 +621,7 @@ public partial class MainWindow
         CreationMinutes = AutoNumber(_autoMinutes, PopulationSettings.DefaultCreationMinutes),
         CreationBatch = AutoNumber(_autoBatch, PopulationSettings.DefaultCreationBatch),
         CapMinutes = AutoNumber(_autoCapMinutes, PopulationSettings.DefaultCapMinutes),
+        MaxParkedPerBand = AutoNumber(_autoMaxParked, PopulationSettings.DefaultMaxParkedPerBand),
     }.Clamped();
 
     private void SavePopulationSettings()
@@ -661,13 +663,14 @@ public partial class MainWindow
         _autoMinutes!.Text = settings.CreationMinutes.ToString();
         _autoBatch!.Text = settings.CreationBatch.ToString();
         _autoCapMinutes!.Text = settings.CapMinutes.ToString();
+        _autoMaxParked!.Text = settings.MaxParkedPerBand.ToString();
     }
 
     private void UpdatePopulationSettingsState()
     {
         if (_autoSave == null) return;
         bool stopped = _server.IsFullyStopped();
-        foreach (TextBox? box in new[] { _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes })
+        foreach (TextBox? box in new[] { _autoTarget, _autoCap36To49, _autoCap50, _autoTotal, _autoMinutes, _autoBatch, _autoCapMinutes, _autoMaxParked })
             if (box != null) box.IsEnabled = stopped;
         if (_autoEnabled != null) _autoEnabled.IsEnabled = stopped;
         _autoSave.IsEnabled = stopped;

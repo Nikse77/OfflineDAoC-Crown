@@ -85,7 +85,7 @@ internal static class WebMapper
 
     public static PopulationSettingsDto AutoPopulation(PopulationSettings settings) => new(settings.Enabled,
         settings.TargetPerRealm, settings.Cap36To49, settings.Cap50, settings.TotalCap,
-        settings.CreationMinutes, settings.CreationBatch, settings.CapMinutes);
+        settings.CreationMinutes, settings.CreationBatch, settings.CapMinutes, settings.MaxParkedPerBand);
 
     public static OptionsDto Options(DashboardSnapshot snapshot) => new(snapshot.PlayerXpRate, snapshot.BotXpRate, snapshot.MakeMeGm,
         snapshot.RvrAnnouncements, snapshot.PveAnnouncements, snapshot.LoginMinimumLevel, snapshot.LoginMaximumLevel,

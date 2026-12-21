@@ -555,6 +555,7 @@ async function renderGoals() {
     ['Creation every (min)', p.creationMinutes],
     ['Creation batch / realm', p.creationBatch],
     ['Cap check (min)', p.capMinutes],
+    ['Max parked / realm / band', p.maxParkedPerBand],
   ];
   return el('div', null,
     el('h2', null, 'AUTO POPULATION'),

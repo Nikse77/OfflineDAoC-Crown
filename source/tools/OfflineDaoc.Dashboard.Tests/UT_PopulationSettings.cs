@@ -26,6 +26,7 @@ public sealed class UT_PopulationSettings
             Assert.That(settings.CreationMinutes, Is.EqualTo(30));
             Assert.That(settings.CreationBatch, Is.EqualTo(8));
             Assert.That(settings.CapMinutes, Is.EqualTo(5));
+            Assert.That(settings.MaxParkedPerBand, Is.EqualTo(50));
         });
     }
 
