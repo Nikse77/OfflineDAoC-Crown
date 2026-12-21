@@ -76,6 +76,7 @@ $ClientSharedDesktopPaths = @(
     'source/tools/OfflineDaoc.Dashboard.Desktop/Core/ClientCredentials.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/PortableCredentials.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientSessionDiagnostics.cs',
+    'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/GameExecutable.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/AppVersion.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/ClientUpdate.cs',
     'source/tools/OfflineDaoc.Dashboard.Desktop/Shared/GameClientUpdate.cs',
