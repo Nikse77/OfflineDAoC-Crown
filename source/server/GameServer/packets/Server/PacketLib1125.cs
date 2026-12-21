@@ -486,6 +486,8 @@ namespace DOL.GS.PacketHandler
 
 				if (player != null && player.ControlledBrain is NecromancerPet necromancerPet)
 					effects.AddRange(necromancerPet.effectListComponent.GetEffects().Where(e => e.TriggersImmunity));
+				// Owner 2026-12-21: base buffs, then spec buffs in a fixed order, then other buffs, then the negative effects.
+				effects = GroupBuffIconOrder.Order(effects, e => e.EffectType, e => e.HasPositiveEffect);
 
 				foreach (var effect in effects)//.Effects.Values)
 												//foreach (ECSGameEffect effect in effects)

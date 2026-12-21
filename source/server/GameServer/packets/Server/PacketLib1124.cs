@@ -831,6 +831,8 @@ namespace DOL.GS.PacketHandler
 				var effects = living.effectListComponent.GetEffects();
 				if (living is GamePlayer necro && necro.CharacterClass is ClassDisciple && necro.HasShadeModel)
 					effects.AddRange(necro.ControlledBrain.Body.effectListComponent.GetEffects().Where(e => e.TriggersImmunity));
+				// Owner 2026-12-21: base buffs, then spec buffs in a fixed order, then other buffs, then the negative effects.
+				effects = GroupBuffIconOrder.Order(effects, e => e.EffectType, e => e.HasPositiveEffect);
 				foreach (var effect in effects)
 				{
 					if (effect is ECSGameEffect && !effect.IsDisabled)
