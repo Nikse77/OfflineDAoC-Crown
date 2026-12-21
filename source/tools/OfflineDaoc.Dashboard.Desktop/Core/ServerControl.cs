@@ -104,6 +104,9 @@ internal sealed class ServerControl
     public void Start()
     {
         Directory.CreateDirectory(_install.LogsDirectory);
+        // Owner 2026-12-21: rotated server logs older than the day before yesterday go before each start. A failure never stops the start.
+        try { OldServerLogs.Delete(Path.Combine(_install.ServerDirectory, "logs"), DateTime.Now); }
+        catch (Exception) { }
         var startInfo = new ProcessStartInfo(_install.ServerExecutable)
         {
             WorkingDirectory = _install.ServerDirectory,
