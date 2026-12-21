@@ -5,6 +5,7 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json;
 using OfflineDaoc.Dashboard.Desktop.Web;
+using OfflineDaoc.Launcher;
 
 namespace OfflineDaoc.Dashboard.Desktop;
 
@@ -51,7 +52,7 @@ internal static class GameClientUpdater
     public static bool IsGameRunning(string clientDirectory)
     {
         string directory = clientDirectory.TrimEnd('\\') + "\\";
-        foreach (string name in new[] { "connect", "game" })
+        foreach (string name in new[] { "connect", GameExecutable.ProcessName, GameExecutable.LegacyProcessName })
         {
             foreach (Process process in Process.GetProcessesByName(name))
             {

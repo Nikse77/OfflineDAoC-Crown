@@ -160,14 +160,20 @@ public sealed class ArmorInstaller
     }
 }
 
-/// <summary>Whether the game runs on this PC: any process named "game" (game.exe) counts.</summary>
+/// <summary>Whether the game runs on this PC: any process named "daoccrown" (daoccrown.exe, owner 2026-12-21) or "game"
+/// (the old game.exe) counts.</summary>
 public static class GameProcess
 {
     public static bool IsRunning()
     {
-        var processes = System.Diagnostics.Process.GetProcessesByName("game");
-        foreach (var process in processes) process.Dispose();
-        return processes.Length > 0;
+        int count = 0;
+        foreach (string name in new[] { "daoccrown", "game" })
+        {
+            var processes = System.Diagnostics.Process.GetProcessesByName(name);
+            foreach (var process in processes) process.Dispose();
+            count += processes.Length;
+        }
+        return count > 0;
     }
 }
 

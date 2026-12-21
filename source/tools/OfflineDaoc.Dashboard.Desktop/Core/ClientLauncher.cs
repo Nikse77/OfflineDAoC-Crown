@@ -35,25 +35,38 @@ internal sealed class ClientLauncher
 
     /// <summary>
     /// Owner 2026-11-12: graphics-driver control panels (AMD Adrenalin) only take a program ending in .exe, so the client is started as
-    /// game.exe, a copy of game.dll kept beside it (same bytes; the copy is made again when game.dll is newer or of another size).
-    /// Returns the name to start; game.dll itself if the copy cannot be made.
+    /// a copy of game.dll kept beside it (same bytes; the copy is made again when game.dll is newer or of another size). Owner
+    /// 2026-12-21: the copy is daoccrown.exe (it was game.exe); the old game.exe is removed. Returns the name to start; game.dll
+    /// itself if the copy cannot be made.
     /// </summary>
     internal static string EnsureGameExecutable(string clientDirectory)
     {
-        string dll = Path.Combine(clientDirectory, "game.dll");
-        string exe = Path.Combine(clientDirectory, "game.exe");
+        string dll = Path.Combine(clientDirectory, GameExecutable.Library);
+        string exe = Path.Combine(clientDirectory, GameExecutable.FileName);
         try
         {
             var source = new FileInfo(dll);
             var copy = new FileInfo(exe);
             if (!copy.Exists || copy.Length != source.Length || copy.LastWriteTimeUtc < source.LastWriteTimeUtc)
                 File.Copy(dll, exe, overwrite: true);
-            return "game.exe";
+            RemoveLegacyCopy(clientDirectory);
+            return GameExecutable.FileName;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return "game.dll";
         }
+    }
+
+    /// <summary>The old game.exe copy goes once daoccrown.exe exists; a copy still running or locked stays for the next start.</summary>
+    private static void RemoveLegacyCopy(string clientDirectory)
+    {
+        try
+        {
+            string legacy = Path.Combine(clientDirectory, GameExecutable.LegacyFileName);
+            if (File.Exists(legacy)) File.Delete(legacy);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException) { }
     }
 
     public void LaunchClassic()

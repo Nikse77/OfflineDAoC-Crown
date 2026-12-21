@@ -50,10 +50,11 @@ namespace DOL.GS.Commands
                 IntPtr window = GetForegroundWindow();
                 GetWindowThreadProcessId(window, out uint id);
                 using Process process = Process.GetProcessById((int)id);
-                // The launcher starts game.exe (a copy of game.dll) or game.dll; do not send input to the launcher,
-                // a browser, a terminal, or an unrelated game.
+                // The launcher starts daoccrown.exe (a copy of game.dll; game.exe before 2026-12-21) or game.dll; do not
+                // send input to the launcher, a browser, a terminal, or an unrelated game.
                 string program = Path.GetFileName(process.MainModule?.FileName);
                 if (!string.Equals(program, "game.dll", StringComparison.OrdinalIgnoreCase) &&
+                    !string.Equals(program, "daoccrown.exe", StringComparison.OrdinalIgnoreCase) &&
                     !string.Equals(program, "game.exe", StringComparison.OrdinalIgnoreCase))
                     return false;
                 string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),

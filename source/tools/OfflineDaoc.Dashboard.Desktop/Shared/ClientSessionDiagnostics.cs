@@ -33,6 +33,7 @@ public static class ClientSessionDiagnostics
             ConfigureLocalDumps("connect.exe", dumpDirectory);
             ConfigureLocalDumps("game.dll", dumpDirectory);
             ConfigureLocalDumps("game.exe", dumpDirectory);
+            ConfigureLocalDumps(GameExecutable.FileName, dumpDirectory);
         }
         catch (Exception exception)
         {
@@ -176,9 +177,7 @@ public static class ClientSessionDiagnostics
             return false;
         try
         {
-            string fileName = Path.GetFileName(candidatePath);
-            if (!fileName.Equals("game.dll", StringComparison.OrdinalIgnoreCase) &&
-                !fileName.Equals("game.exe", StringComparison.OrdinalIgnoreCase))
+            if (!GameExecutable.IsGameFile(candidatePath))
                 return false;
             return string.Equals(Path.GetFullPath(Path.GetDirectoryName(candidatePath) ?? string.Empty)
                     .TrimEnd(Path.DirectorySeparatorChar),

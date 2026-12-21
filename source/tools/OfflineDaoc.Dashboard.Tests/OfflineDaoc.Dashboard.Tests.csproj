@@ -40,6 +40,7 @@
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\SingleInstanceGuard.cs" Link="Dashboard\SingleInstanceGuard.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\ShutdownWatchdog.cs" Link="Dashboard\ShutdownWatchdog.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\OldServerLogs.cs" Link="Dashboard\OldServerLogs.cs" />
+    <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Shared\GameExecutable.cs" Link="Dashboard\GameExecutable.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebPolicy.cs" Link="Dashboard\WebPolicy.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebBody.cs" Link="Dashboard\WebBody.cs" />
     <Compile Include="..\OfflineDaoc.Dashboard.Desktop\Web\WebSettings.cs" Link="Dashboard\WebSettings.cs" />
