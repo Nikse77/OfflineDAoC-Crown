@@ -5,11 +5,11 @@ using System.Linq;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-12-21: the order of a group member's icons in the BUFFS window (group_buffs.xml). First the base buffs and
-    /// then the spec buffs, always in the same order, then the other positive effects, then the negative ones; within a rank
-    /// the effects keep their start order. Pure.
+    /// Owner 2026-12-21: the order of the effect icons, both a group member's icons in the BUFFS window (group_buffs.xml) and
+    /// the player's own icons at the top of the screen. First the base buffs and then the spec buffs, always in the same order,
+    /// then the other positive effects, then the negative ones; within a rank the effects keep their start order. Pure.
     /// </summary>
-    public static class GroupBuffIconOrder
+    public static class BuffIconOrder
     {
         private static readonly eEffect[] FixedOrder =
         [

@@ -97,7 +97,11 @@ namespace DOL.GS.PacketHandler
 				pak.WriteByte(Icons); // unknown
 				pak.WriteByte(0); // unknown
 
-				foreach (ECSGameEffect effect in m_gameClient.Player.effectListComponent.GetEffects().Where(e => e.EffectType != eEffect.Pulse))
+				// Owner 2026-12-21: base buffs, then spec buffs in a fixed order, then other buffs, then the negative effects. The order is
+				// applied here, before the slot numbers are counted, so a partial update uses the same slots as a full one.
+				foreach (ECSGameEffect effect in BuffIconOrder.Order(
+					m_gameClient.Player.effectListComponent.GetEffects().Where(e => e.EffectType != eEffect.Pulse),
+					e => e.EffectType, e => e.HasPositiveEffect))
 				{
 					if (effect.Icon == 0)
 						continue;

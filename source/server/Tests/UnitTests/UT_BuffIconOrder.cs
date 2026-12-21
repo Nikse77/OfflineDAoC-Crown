@@ -4,9 +4,9 @@ using NUnit.Framework;
 
 namespace DOL.UnitTests
 {
-    /// <summary>Owner 2026-12-21: the BUFFS window shows base buffs, then spec buffs, then other buffs, then negative effects.</summary>
+    /// <summary>Owner 2026-12-21: the BUFFS window and the player's own icons show base buffs, then spec buffs, then other buffs, then negative effects.</summary>
     [TestFixture]
-    public class UT_GroupBuffIconOrder
+    public class UT_BuffIconOrder
     {
         [Test]
         public void BaseThenSpecBuffsAlwaysInTheSameOrderThenOtherBuffsThenNegatives()
@@ -29,7 +29,7 @@ namespace DOL.UnitTests
                 (eEffect.BaseAFBuff, true),
             };
 
-            List<(eEffect Type, bool Positive)> ordered = GroupBuffIconOrder.Order(effects, e => e.Type, e => e.Positive);
+            List<(eEffect Type, bool Positive)> ordered = BuffIconOrder.Order(effects, e => e.Type, e => e.Positive);
 
             Assert.That(ordered.ConvertAll(e => e.Type), Is.EqualTo(new[]
             {
@@ -43,7 +43,7 @@ namespace DOL.UnitTests
         [Test]
         public void ABuffTypeOnANegativeEffectGoesWithTheNegatives()
         {
-            Assert.That(GroupBuffIconOrder.Rank(eEffect.StrengthBuff, false), Is.EqualTo(GroupBuffIconOrder.NegativeRank));
+            Assert.That(BuffIconOrder.Rank(eEffect.StrengthBuff, false), Is.EqualTo(BuffIconOrder.NegativeRank));
         }
     }
 }
