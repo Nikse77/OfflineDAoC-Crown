@@ -35,6 +35,8 @@ namespace DOL.GS
         // Owner 2026-12-05: next time a group member's walking speed may be re-checked for its catch-up bonus.
         private long _nextCatchUpSpeedCheck;
         private long _orderSerial;
+        // Owner 2026-12-21: the order serial of a bot's walk or path given at its maximum speed of that moment (-1: none).
+        private long _fullSpeedOrderSerial = -1;
         private int? _groundTravelArrivalMilliseconds;
         private PathVisualization _pathVisualization;
         private long _lastPositionUpdateTick = -1;
@@ -257,9 +259,12 @@ namespace DOL.GS
             // Owner 2026-12-05: a group member's catch-up bonus starts and ends at once, not at the next node or AI turn.
             // A walk keeps the speed it was given, so re-walk the current leg when the capped speed changed.
             // Checked at most every 200 ms, so a leg the mover refuses to re-walk is not retried every tick.
+            // Owner 2026-12-21: a bot's full-speed order also re-walks the leg when its maximum speed rose (a speed song that
+            // started after the order was given).
             if (IsFlagSet(MovementState.WalkTo) && CurrentSpeed > 0 && Owner is GameBot chaser &&
-                AutonomousGroupPace.HasMemberChase(chaser) && GameServiceUtils.ShouldTick(_nextCatchUpSpeedCheck) &&
-                Math.Min(_currentMovementDesiredSpeed, MaxSpeed) != CurrentSpeed)
+                GameServiceUtils.ShouldTick(_nextCatchUpSpeedCheck) &&
+                (AutonomousGroupPace.HasMemberChase(chaser) && Math.Min(_currentMovementDesiredSpeed, MaxSpeed) != CurrentSpeed ||
+                 RaisedDesiredSpeed(IsFullSpeedOrder, _currentMovementDesiredSpeed, MaxSpeed) != _currentMovementDesiredSpeed))
             {
                 _nextCatchUpSpeedCheck = GameLoop.GameLoopTime + 200;
                 RestartCurrentMovement();
@@ -330,6 +335,7 @@ namespace DOL.GS
         public void WalkTo(Vector3 destination, short speed)
         {
             _orderSerial++;
+            NoteFullSpeedOrder(speed);
             _seamContinuation = null;
             _fallContinuation = null;
             _movementRequest.Set(MovementRequestType.Walk, destination, speed);
@@ -347,6 +353,7 @@ namespace DOL.GS
                 Vector3.DistanceSquared(destination, fall.Final) <= 64 * 64)
                 return;
             _orderSerial++;
+            NoteFullSpeedOrder(speed);
             _seamContinuation = null;
             _fallContinuation = null;
             _movementRequest.Set(MovementRequestType.Path, destination, speed);
@@ -548,8 +555,26 @@ namespace DOL.GS
         public void RestartCurrentMovement()
         {
             if (IsDestinationValid && !IsAtDestination)
-                WalkToInternal(new(_destination.X, _destination.Y, _destination.Z), _currentMovementDesiredSpeed);
+                WalkToInternal(new(_destination.X, _destination.Y, _destination.Z),
+                    RaisedDesiredSpeed(IsFullSpeedOrder, _currentMovementDesiredSpeed, MaxSpeed));
         }
+
+        private bool IsFullSpeedOrder => _fullSpeedOrderSerial == _orderSerial;
+
+        /// <summary>
+        /// Owner 2026-12-21: a bot ordered to walk at its maximum speed of that moment keeps that speed fixed in the order, so
+        /// a leader that left a fight before its Minstrel speed song restarted walked to its border keep at 195 while its
+        /// maximum was 488, its group behind it. The order is marked here; a new order, a stop or a follow clears the mark.
+        /// </summary>
+        private void NoteFullSpeedOrder(short speed)
+        {
+            if (Owner is GameBot && speed > 0 && speed >= MaxSpeed)
+                _fullSpeedOrderSerial = _orderSerial;
+        }
+
+        /// <summary>Owner 2026-12-21: a full-speed order rises to a higher maximum speed; any other order keeps its own. Pure.</summary>
+        public static short RaisedDesiredSpeed(bool fullSpeedOrder, short desired, short maxSpeed) =>
+            fullSpeedOrder && maxSpeed > desired ? maxSpeed : desired;
 
         public void TurnTo(GameObject target, int duration = 0)
         {
