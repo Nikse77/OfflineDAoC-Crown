@@ -86,7 +86,8 @@ namespace DOL.UnitTests
             public IPacketLib Packets;
             public override IPacketLib Out => Packets ?? base.Out;
             public short? SpeedForFollow;
-            public override short MaxSpeed => SpeedForFollow ?? base.MaxSpeed;
+            // The stub has no movement component: its own speed is the base run speed (a bot's full-speed order reads it).
+            public override short MaxSpeed => SpeedForFollow ?? 191;
             private Player() : base(null, null) { }
             public bool Moving = true;
             public int PositionX = 100;
