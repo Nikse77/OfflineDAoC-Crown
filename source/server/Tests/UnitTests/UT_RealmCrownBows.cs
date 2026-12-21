@@ -26,11 +26,16 @@ namespace DOL.UnitTests
             Assert.That(RealmCrownBows.IsInOwnCapital(alive, active, rulerRealm, crownRealm, regionId, isCapitalCity),
                 Is.EqualTo(expected));
 
-        [TestCase(eGender.Male, eEmote.Bow)]
-        [TestCase(eGender.Female, eEmote.Curtsey)]
-        [TestCase(eGender.Neutral, eEmote.Bow)]
-        public void MalesBowFemalesCurtseyAndNeutralsBow(eGender gender, eEmote expected) =>
-            Assert.That(RealmCrownBows.EmoteFor(gender), Is.EqualTo(expected));
+        [TestCase(eGender.Male, 0, eEmote.Bow)]
+        [TestCase(eGender.Male, 59, eEmote.Bow)]
+        [TestCase(eGender.Male, 60, eEmote.Military)]
+        [TestCase(eGender.Male, 99, eEmote.Military)]
+        [TestCase(eGender.Neutral, 59, eEmote.Bow)]
+        [TestCase(eGender.Neutral, 60, eEmote.Military)]
+        [TestCase(eGender.Female, 0, eEmote.Curtsey)]
+        [TestCase(eGender.Female, 99, eEmote.Curtsey)]
+        public void MalesAndNeutralsBowOrSaluteFemalesCurtsey(eGender gender, int roll, eEmote expected) =>
+            Assert.That(RealmCrownBows.EmoteFor(gender, roll), Is.EqualTo(expected));
 
         [Test]
         public void OnlyAnEligibleSubjectGreetsTheRuler()

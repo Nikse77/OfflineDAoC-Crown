@@ -10,7 +10,7 @@ namespace DOL.GS
 {
     /// <summary>
     /// Owner 2026-12-12: while a realm's High King (player) or King (bot) is in its own capital, every bot and NPC
-    /// within 350 units greets them once, turning to face them: a bow for males, a curtsey for females. The greeting is once per subject
+    /// within 350 units greets them once, turning to face them: a bow (60%) or a military salute (40%, owner 2026-12-21) for males, a curtsey for females. The greeting is once per subject
     /// and ruler for each entry into the capital; nothing is saved, and a ruler that leaves and returns starts a new
     /// entry. Light by design: one game-loop timer, a ruler that moved is scanned on the next second, a stationary one
     /// every five seconds.
@@ -150,7 +150,7 @@ namespace DOL.GS
                     continue;
 
                 npc.TurnTo(ruler, TurnMilliseconds);
-                npc.Emote(EmoteFor(npc.Gender));
+                npc.Emote(EmoteFor(npc.Gender, Random.Shared.Next(100)));
             }
         }
 
@@ -167,8 +167,13 @@ namespace DOL.GS
             _ => 0,
         };
 
-        /// <summary>Pure: males bow, females curtsey, neutral NPCs bow.</summary>
-        public static eEmote EmoteFor(eGender gender) => gender == eGender.Female ? eEmote.Curtsey : eEmote.Bow;
+        /// <summary>Owner 2026-12-21: of the subjects that bow, this share (in percent) bows; the rest give the military salute.</summary>
+        public const int BowPercent = 60;
+
+        /// <summary>Pure: females curtsey; males and neutral NPCs bow when <paramref name="roll"/> (0-99) is below
+        /// <see cref="BowPercent"/>, otherwise they give the military salute.</summary>
+        public static eEmote EmoteFor(eGender gender, int roll) =>
+            gender == eGender.Female ? eEmote.Curtsey : roll < BowPercent ? eEmote.Bow : eEmote.Military;
 
         /// <summary>Pure: who greets a ruler.</summary>
         public static bool ShouldBow(bool isRuler, bool alive, bool active, bool inCombat, bool stealthed,

@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Greeting the realm's rulers in the capital (owner 2026-12-21): males and neutral NPCs now bow 60% of the time and give the military salute 40% of the time (was always a bow); females still curtsey. `RealmCrownBows.EmoteFor(gender, roll)`, `BowPercent`; `UT_RealmCrownBows` updated. Not built or run yet.
+
 - Bot emotes (owner 2026-12-21): a bot's level-up animation is now always followed by its "ding" line (was one in four), and a bot cheers four realm kills out of five (was one in four), still only when it fights nobody else. `BotEmotes.DingLineChance` 1.0, `BotEmotes.VictoryChance` 0.8. Not built or run yet.
 
 - Old server logs deleted at each start (owner 2026-12-21): before the server starts, from the dashboard (window or web) or from `tools\dev-workflow\start_server.ps1`, the rotated `server`, `warn`, `error` and `gm-action` logs in `runtime\server\logs` dated before the day before yesterday are deleted; today, yesterday and the day before yesterday stay, and so do the current `.log` files. NLog's `maxArchiveDays` had left files 18 days old (2.1 GB). New `OldServerLogs`; test `UT_OldServerLogs`. Not built or run yet.
