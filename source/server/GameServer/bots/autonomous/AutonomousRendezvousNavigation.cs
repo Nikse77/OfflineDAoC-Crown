@@ -121,6 +121,16 @@ public static class AutonomousRendezvousNavigation
             memberPosition, slot, nav, out _, budget: budget);
     }
 
+    /// <summary>
+    /// Owner 2026-12-21: a party moving its meetup to a town near its camp proves the town once, from the meetup it
+    /// already has, instead of once per member. Every member in that region was proven to reach the first meetup when
+    /// the party formed (TryChooseRendezvous), so whatever reaches the town from there reaches it through there. The
+    /// per-member searches cost up to 4.7 s in one AI turn (Unariaena, 585 corridors, 2026-12-21). The formation slots
+    /// around the town, local and cheap, are resolved first; the one zone-step search runs only when they all resolve.
+    /// </summary>
+    public static bool PartyReachesTownThroughMeetup(Func<bool> slotsResolve, Func<bool> meetupReachesTown) =>
+        slotsResolve() && meetupReachesTown();
+
     /// <summary>Owner 2026-12-17: how far a party member may stand from a party member that already
     /// proved its zone step and still borrow that proof through a local corridor.</summary>
     public const float ProvenMemberReach = 1000f;

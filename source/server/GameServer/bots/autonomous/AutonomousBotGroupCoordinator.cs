@@ -509,7 +509,8 @@ public static partial class AutonomousBotGroupCoordinator
             Vector3 point = default;
             string name = string.Empty;
             if (campRegion != null)
-                townFound = TryChooseTownNear(leader, members, campRegion, campPoint, current, null, out point, out name);
+                townFound = TryChooseTownNear(leader, members, campRegion, campPoint, current, null,
+                    session.Rendezvous, session.RendezvousRegion, out point, out name);
             session.MeetupPlanned = true;
             session.PlannedCamp = camp;
             string where = session.RendezvousName;
@@ -580,7 +581,8 @@ public static partial class AutonomousBotGroupCoordinator
         Vector3.Distance(town, camp) + 5_000 < current;
 
     private static bool TryChooseTownNear(GameBot leader, GameBot[] members, Region region, Vector3 camp,
-        float current, AutonomousZoneItinerary.ZoneStepBudget budget, out Vector3 point, out string name)
+        float current, AutonomousZoneItinerary.ZoneStepBudget budget, Vector3 meetup, ushort meetupRegion,
+        out Vector3 point, out string name)
     {
         point = default;
         name = string.Empty;
@@ -598,6 +600,21 @@ public static partial class AutonomousBotGroupCoordinator
             if (!AutonomousRendezvousNavigation.TryChoosePoint(nav, zone, new(npc.X, npc.Y, npc.Z), out Vector3 chosen)) continue;
             if (!TownCanBeatCurrentMeetup(chosen, camp, current)) continue;
             bool tight = zone?.IsDungeon == true;
+            // Owner 2026-12-21: with the current meetup in this region, one search from it proves the town for the
+            // whole party (every member there was proven to reach it when the party formed).
+            if (meetupRegion == region.ID)
+            {
+                Zone meetupZone = region.GetZone((int)meetup.X, (int)meetup.Y);
+                bool reached = AutonomousRendezvousNavigation.PartyReachesTownThroughMeetup(
+                    () => members.All(member => AutonomousRendezvousNavigation.TryResolveFormationSlot(
+                        nav, zone, chosen, DesiredFormationPoint(member, chosen, tight), out _)),
+                    () => AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, meetupZone, zone, meetup, chosen, budget));
+                if (budget?.Deferred == true) return false;
+                if (!reached) continue;
+                point = chosen;
+                name = TownName(npc);
+                return true;
+            }
             // Owner 2026-11-29: reject a town with one member already in the target region first.
             // A bad town used to cost the formation slot and corridor proof of every member.
             GameBot first = members.FirstOrDefault(member => member.CurrentRegion == region);
