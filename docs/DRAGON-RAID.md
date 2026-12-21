@@ -51,6 +51,9 @@ coordinates at the first start); a GM may move them with `/mob movehere`, and th
     BangOnShield). The raid ends after 20 seconds once no raider fights any more, and in any case one minute after the death.
     The dashboard shows the phase as "Celebration"; its STOP then ends the raid as the success it is (the wait after a
     success applies).
+  - **Adds after the death** (owner 2026-12-21): when the dragon dies, all its messengers and every add they summoned leave
+    the world at once, fighting or not (the dragon's own adds already did). Before, messengers on the road kept summoning
+    adds up to 40 seconds after the death, so the celebration always ran to its one-minute cap.
 - **Failure:**
   - the army does not reach the post before the lair within `raid_march_minutes`;
   - the dragon dies before the fight (killed by someone else);

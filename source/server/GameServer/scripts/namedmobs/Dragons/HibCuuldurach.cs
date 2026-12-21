@@ -101,6 +101,7 @@ namespace DOL.GS
 		public override void Die(GameObject killer)
 		{
             if (Brain is HibCuuldurachBrain encounterBrain) encounterBrain.EncounterAdds.Reset();
+            DragonEncounterAdds.RemoveMessengersAndAdds(HibCuuldurachBrain.DragonAdds);
 				// debug
 				if (killer == null)
 					log.Error("Dragon Killed: killer is null!");

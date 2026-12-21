@@ -47,6 +47,16 @@ public class UT_DragonEncounterAdds
         Assert.That(a.Spawned,Is.EqualTo(1)); Assert.That(b.Spawned,Is.Zero);
     }
 
+    /// <summary>Owner 2026-12-21: the dragon's death empties the messenger list; nothing outside the world is touched.</summary>
+    [Test]
+    public void TheDragonsDeathClearsEveryMessengerAndAdd()
+    {
+        var adds = new List<GameNPC> { null, new GameNPC(), new GameNPC() };
+        Assert.That(DragonEncounterAdds.RemoveMessengersAndAdds(adds), Is.Zero, "Nobody in the world: nothing to remove");
+        Assert.That(adds, Is.Empty);
+        Assert.That(DragonEncounterAdds.RemoveMessengersAndAdds(null), Is.Zero);
+    }
+
     /// <summary>Owner 2026-12-14: three messengers per wave, each summoning two adds.</summary>
     [Test]
     public void MessengerWavesAreThreeWithTwoAddsEach() => Assert.Multiple(() =>

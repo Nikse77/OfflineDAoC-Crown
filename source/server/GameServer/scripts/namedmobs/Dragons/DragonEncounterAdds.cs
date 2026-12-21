@@ -33,6 +33,23 @@ namespace DOL.GS
         public static bool JoinsDragonFight(bool arrivedAtDragon, bool hasAggro, bool inCombat) =>
             arrivedAtDragon && !hasAggro && !inCombat;
 
+        /// <summary>
+        /// Owner 2026-12-21: when the dragon dies, every messenger and every add it summoned leaves the world, fighting
+        /// or not, so no add reaches the army after the death. The list is shared with the messengers, so it is copied
+        /// before the walk. Returns how many were removed.
+        /// </summary>
+        public static int RemoveMessengersAndAdds(List<GameNPC> dragonAdds)
+        {
+            if (dragonAdds == null) return 0;
+            GameNPC[] snapshot = dragonAdds.ToArray();
+            dragonAdds.Clear();
+            int removed = 0;
+            foreach (GameNPC npc in snapshot)
+                if (npc != null && npc.ObjectState == GameObject.eObjectState.Active && npc.RemoveFromWorld())
+                    removed++;
+            return removed;
+        }
+
         private readonly DragonAddBudget _budget = new();
         private readonly List<GameNPC> _adds = new(DragonAddBudget.Maximum);
         private long _nextAttempt;
