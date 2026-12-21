@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Camp target search no longer stalls the server (owner 2026-12-21): where a camp needs a proved walking route to its target (dungeons, audited camps, camps without bestiary data), one search now proves each candidate once across its three passes, proves at most twelve candidates (the rest wait for the next turn), and every class remembers a failed proof for six seconds while bot and target stay put (only solo Savages did). A solo Blademaster at a rock sheerie camp had made 702 corridor checks in one turn (3.6 s, twice in 30 s). New `AutonomousCampTargetRouteChecks`, used by `FindCampTarget`; test `UT_AutonomousCampTargetRouteChecks`. Not built or run yet.
+
 - Greeting the realm's rulers in the capital (owner 2026-12-21): males and neutral NPCs now bow 60% of the time and give the military salute 40% of the time (was always a bow); females still curtsey. `RealmCrownBows.EmoteFor(gender, roll)`, `BowPercent`; `UT_RealmCrownBows` updated. Not built or run yet.
 
 - Bot emotes (owner 2026-12-21): a bot's level-up animation is now always followed by its "ding" line (was one in four), and a bot cheers four realm kills out of five (was one in four), still only when it fights nobody else. `BotEmotes.DingLineChance` 1.0, `BotEmotes.VictoryChance` 0.8. Not built or run yet.

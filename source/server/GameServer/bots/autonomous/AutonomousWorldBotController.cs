@@ -4686,7 +4686,7 @@ namespace DOL.GS
                     _failedSavageMeleePullTargets.Remove(id);
                 _nextFailedSavageMeleePullPruneTick = nowTick + 10_000;
             }
-            if (soloSavage && nowTick >= _nextFailedSoloPullRoutePruneTick)
+            if (nowTick >= _nextFailedSoloPullRoutePruneTick)
             {
                 foreach (ushort id in _failedSoloPullRoutes
                     .Where(pair => nowTick < pair.Value.FailedAtTick ||
@@ -4696,6 +4696,8 @@ namespace DOL.GS
                     _failedSoloPullRoutes.Remove(id);
                 _nextFailedSoloPullRoutePruneTick = nowTick + 10_000;
             }
+            // Owner 2026-12-21: one proof per candidate across the three passes below, at most twelve per search.
+            var routeChecks = new AutonomousCampTargetRouteChecks();
             GameNPC FindWithin(ushort radius, bool honorSetAside = true) => bot.GetNPCsInRadius(radius)
                 // A monster the party's ranged pull could not draw is set aside for a while: the next target is pulled.
                 .Where(npc => !honorSetAside || !AutonomousDefensivePull.IsTargetBlocked(bot.Group, npc))
@@ -4747,25 +4749,26 @@ namespace DOL.GS
                     Vector3 target = new(npc.X, npc.Y, npc.Z);
                     int originZoneId = bot.CurrentZone?.ID ?? 0;
                     int targetZoneId = npc.CurrentZone?.ID ?? 0;
-                    if (soloSavage && _failedSoloPullRoutes.TryGetValue(npc.ObjectID, out var failure) &&
+                    // Owner 2026-12-21: a failed proof is remembered for every class, not only solo Savages.
+                    if (_failedSoloPullRoutes.TryGetValue(npc.ObjectID, out var failure) &&
                         SavageBotCombatPolicy.ShouldDelayFailedSoloPullRetry(failure,
                             nowTick, bot.CurrentRegionID, originZoneId, targetZoneId, origin, target))
                         return false;
 
-                    bool reachable = AutonomousDungeonTargetRoute.CanReach(
-                        PathfindingProvider.Instance, bot.CurrentZone, origin, target);
-                    if (!reachable && (npc.Flags & GameNPC.eFlags.FLYING) != 0 &&
-                        AutonomousDefensivePull.CanAttemptFlyingHandoff(bot, npc))
-                        reachable = true;
-                    if (soloSavage)
+                    return routeChecks.IsReachable(npc.ObjectID, () =>
                     {
+                        bool reachable = AutonomousDungeonTargetRoute.CanReach(
+                            PathfindingProvider.Instance, bot.CurrentZone, origin, target);
+                        if (!reachable && (npc.Flags & GameNPC.eFlags.FLYING) != 0 &&
+                            AutonomousDefensivePull.CanAttemptFlyingHandoff(bot, npc))
+                            reachable = true;
                         if (reachable)
                             _failedSoloPullRoutes.Remove(npc.ObjectID);
                         else
                             _failedSoloPullRoutes[npc.ObjectID] = new(nowTick, bot.CurrentRegionID,
                                 originZoneId, targetZoneId, origin, target);
-                    }
-                    return reachable;
+                        return reachable;
+                    });
                 });
 
             // Preserve the old cheap local lookup for ordinary pulls. Only an
