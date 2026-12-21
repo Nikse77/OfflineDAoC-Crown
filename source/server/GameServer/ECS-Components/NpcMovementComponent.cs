@@ -260,14 +260,24 @@ namespace DOL.GS
             // A walk keeps the speed it was given, so re-walk the current leg when the capped speed changed.
             // Checked at most every 200 ms, so a leg the mover refuses to re-walk is not retried every tick.
             // Owner 2026-12-21: a bot's full-speed order also re-walks the leg when its maximum speed rose (a speed song that
-            // started after the order was given).
+            // started after the order was given); that check, unlike the chase, runs at most every 200 ms.
             if (IsFlagSet(MovementState.WalkTo) && CurrentSpeed > 0 && Owner is GameBot chaser &&
-                GameServiceUtils.ShouldTick(_nextCatchUpSpeedCheck) &&
-                (AutonomousGroupPace.HasMemberChase(chaser) && Math.Min(_currentMovementDesiredSpeed, MaxSpeed) != CurrentSpeed ||
-                 RaisedDesiredSpeed(IsFullSpeedOrder, _currentMovementDesiredSpeed, MaxSpeed) != _currentMovementDesiredSpeed))
+                GameServiceUtils.ShouldTick(_nextCatchUpSpeedCheck))
             {
-                _nextCatchUpSpeedCheck = GameLoop.GameLoopTime + 200;
-                RestartCurrentMovement();
+                bool chase = AutonomousGroupPace.HasMemberChase(chaser);
+                bool fullSpeed = IsFullSpeedOrder;
+                if (chase || fullSpeed)
+                {
+                    short maxSpeed = MaxSpeed;
+                    if (chase && Math.Min(_currentMovementDesiredSpeed, maxSpeed) != CurrentSpeed ||
+                        RaisedDesiredSpeed(fullSpeed, _currentMovementDesiredSpeed, maxSpeed) != _currentMovementDesiredSpeed)
+                    {
+                        _nextCatchUpSpeedCheck = GameLoop.GameLoopTime + 200;
+                        RestartCurrentMovement();
+                    }
+                    else if (!chase)
+                        _nextCatchUpSpeedCheck = GameLoop.GameLoopTime + 200;
+                }
             }
 
             if (IsFlagSet(MovementState.WalkTo))
