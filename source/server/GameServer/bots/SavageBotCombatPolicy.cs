@@ -11,7 +11,6 @@ namespace DOL.GS;
 /// </summary>
 public static class SavageBotCombatPolicy
 {
-    public const int FailedSoloPullRouteRetryMilliseconds = 6_000;
     public const int FailedMeleePullRetryMilliseconds = 90_000;
     // 2026-11-18 log: a party's puller tried the same monster 30 times in two hours, one try every 90 seconds, and the walk found no path to it every
     // time (a monster on a ledge 200-300 units higher). A group does not give up its camp as a solo bot does, so such a monster is set aside longer.
@@ -91,30 +90,6 @@ public static class SavageBotCombatPolicy
             return MeleePullDecision.RetryApproach;
         return MeleePullDecision.Continue;
     }
-
-    // A normal short patrol step must not force the same failed native path
-    // probe on the next brain tick. A materially new approach still retries.
-    private const int FailedSoloPullOriginMovement = 512;
-    private const int FailedSoloPullTargetMovement = 64;
-
-    public readonly record struct FailedSoloPullRoute(long FailedAtTick, ushort RegionId,
-        int OriginZoneId, int TargetZoneId, Vector3 Origin, Vector3 Target);
-
-    // Only cache a failed native corridor. A reachable target is always
-    // rechecked before a new pull, and movement or a zone change retries a
-    // failed path immediately instead of trusting an old negative answer.
-    public static bool ShouldDelayFailedSoloPullRetry(FailedSoloPullRoute failure,
-        long nowTick, ushort regionId, int originZoneId, int targetZoneId,
-        Vector3 origin, Vector3 target) =>
-        nowTick >= failure.FailedAtTick &&
-        nowTick - failure.FailedAtTick < FailedSoloPullRouteRetryMilliseconds &&
-        failure.RegionId == regionId &&
-        failure.OriginZoneId == originZoneId &&
-        failure.TargetZoneId == targetZoneId &&
-        Vector3.DistanceSquared(failure.Origin, origin) <=
-            FailedSoloPullOriginMovement * FailedSoloPullOriginMovement &&
-        Vector3.DistanceSquared(failure.Target, target) <=
-            FailedSoloPullTargetMovement * FailedSoloPullTargetMovement;
 
     // Ordinary outdoor melee camps already use the live-target search and
     // watchdog used by Warriors and Berserkers. Requiring a reversible dungeon

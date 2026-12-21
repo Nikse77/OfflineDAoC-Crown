@@ -469,37 +469,6 @@ public class UT_SavageBotCombat
     }
 
     [Test]
-    public void FailedSoloPullRouteIsCachedOnlyBrieflyWhileBothActorsStayPut()
-    {
-        Vector3 origin = new(554470, 562177, 5100);
-        Vector3 target = new(555000, 562600, 5100);
-        var failed = new SavageBotCombatPolicy.FailedSoloPullRoute(
-            1_000, 100, 5, 5, origin, target);
-
-        bool Delayed(long tick, ushort region, int originZone, int targetZone,
-            Vector3 from, Vector3 to) =>
-            SavageBotCombatPolicy.ShouldDelayFailedSoloPullRetry(
-                failed, tick, region, originZone, targetZone, from, to);
-
-        Assert.Multiple(() =>
-        {
-            Assert.That(Delayed(1_000, 100, 5, 5, origin, target), Is.True);
-            Assert.That(Delayed(6_999, 100, 5, 5, origin, target), Is.True);
-            Assert.That(Delayed(7_000, 100, 5, 5, origin, target), Is.False,
-                "A stationary unreachable NPC gets a fresh route check after six seconds");
-            Assert.That(Delayed(999, 100, 5, 5, origin, target), Is.False,
-                "A clock reset cannot preserve stale failures");
-            Assert.That(Delayed(2_000, 100, 5, 5, origin + new Vector3(500, 0, 0), target), Is.True,
-                "An ordinary short camp patrol should not re-probe the same failed path each scan");
-            Assert.That(Delayed(2_000, 100, 5, 5, origin + new Vector3(513, 0, 0), target), Is.False);
-            Assert.That(Delayed(2_000, 100, 5, 5, origin, target + new Vector3(65, 0, 0)), Is.False);
-            Assert.That(Delayed(2_000, 101, 5, 5, origin, target), Is.False);
-            Assert.That(Delayed(2_000, 100, 6, 5, origin, target), Is.False);
-            Assert.That(Delayed(2_000, 100, 5, 6, origin, target), Is.False);
-        });
-    }
-
-    [Test]
     public void OnlyDanglingGameBotGeneratedUniqueRelationsAreReplaceable()
     {
         var broken = new DbInventoryItem

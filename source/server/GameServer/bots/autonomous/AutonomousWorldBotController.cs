@@ -67,8 +67,8 @@ namespace DOL.GS
         // pulls), it re-armed the throttle, WorkCamp found it closed on every turn and returned without pulling, and the party
         // stood at its camp (2026-10-29: seven bots 30 minutes with no kill, five more 3 minutes and counting).
         private long _nextRangedPullCheckTick;
-        private long _nextFailedSoloPullRoutePruneTick;
-        private readonly Dictionary<ushort, SavageBotCombatPolicy.FailedSoloPullRoute> _failedSoloPullRoutes = new();
+        private long _nextFailedTargetRoutePruneTick;
+        private readonly Dictionary<ushort, AutonomousCampTargetRouteChecks.FailedTargetRoute> _failedTargetRoutes = new();
         private long _nextFailedSavageMeleePullPruneTick;
         private readonly Dictionary<ushort, long> _failedSavageMeleePullTargets = new();
         private GameNPC _savageMeleePullTarget;
@@ -4686,15 +4686,15 @@ namespace DOL.GS
                     _failedSavageMeleePullTargets.Remove(id);
                 _nextFailedSavageMeleePullPruneTick = nowTick + 10_000;
             }
-            if (nowTick >= _nextFailedSoloPullRoutePruneTick)
+            if (nowTick >= _nextFailedTargetRoutePruneTick)
             {
-                foreach (ushort id in _failedSoloPullRoutes
+                foreach (ushort id in _failedTargetRoutes
                     .Where(pair => nowTick < pair.Value.FailedAtTick ||
                         nowTick - pair.Value.FailedAtTick >=
-                            SavageBotCombatPolicy.FailedSoloPullRouteRetryMilliseconds)
+                            AutonomousCampTargetRouteChecks.FailedRouteRetryMilliseconds)
                     .Select(pair => pair.Key).ToArray())
-                    _failedSoloPullRoutes.Remove(id);
-                _nextFailedSoloPullRoutePruneTick = nowTick + 10_000;
+                    _failedTargetRoutes.Remove(id);
+                _nextFailedTargetRoutePruneTick = nowTick + 10_000;
             }
             // Owner 2026-12-21: one proof per candidate across the three passes below, at most twelve per search.
             var routeChecks = new AutonomousCampTargetRouteChecks();
@@ -4750,8 +4750,8 @@ namespace DOL.GS
                     int originZoneId = bot.CurrentZone?.ID ?? 0;
                     int targetZoneId = npc.CurrentZone?.ID ?? 0;
                     // Owner 2026-12-21: a failed proof is remembered for every class, not only solo Savages.
-                    if (_failedSoloPullRoutes.TryGetValue(npc.ObjectID, out var failure) &&
-                        SavageBotCombatPolicy.ShouldDelayFailedSoloPullRetry(failure,
+                    if (_failedTargetRoutes.TryGetValue(npc.ObjectID, out var failure) &&
+                        AutonomousCampTargetRouteChecks.ShouldDelayRetry(failure,
                             nowTick, bot.CurrentRegionID, originZoneId, targetZoneId, origin, target))
                         return false;
 
@@ -4763,9 +4763,9 @@ namespace DOL.GS
                             AutonomousDefensivePull.CanAttemptFlyingHandoff(bot, npc))
                             reachable = true;
                         if (reachable)
-                            _failedSoloPullRoutes.Remove(npc.ObjectID);
+                            _failedTargetRoutes.Remove(npc.ObjectID);
                         else
-                            _failedSoloPullRoutes[npc.ObjectID] = new(nowTick, bot.CurrentRegionID,
+                            _failedTargetRoutes[npc.ObjectID] = new(nowTick, bot.CurrentRegionID,
                                 originZoneId, targetZoneId, origin, target);
                         return reachable;
                     });

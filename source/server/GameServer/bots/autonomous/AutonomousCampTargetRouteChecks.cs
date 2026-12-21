@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Numerics;
 
 namespace DOL.GS
 {
@@ -13,6 +14,33 @@ namespace DOL.GS
     public sealed class AutonomousCampTargetRouteChecks
     {
         public const int MaxChecksPerSearch = 12;
+
+        /// <summary>A failed proof is trusted this long while bot and target stay put (moved from the Savage policy 2026-12-21).</summary>
+        public const int FailedRouteRetryMilliseconds = 6_000;
+
+        // A normal short patrol step must not force the same failed native path
+        // probe on the next brain tick. A materially new approach still retries.
+        private const int FailedRouteOriginMovement = 512;
+        private const int FailedRouteTargetMovement = 64;
+
+        public readonly record struct FailedTargetRoute(long FailedAtTick, ushort RegionId,
+            int OriginZoneId, int TargetZoneId, Vector3 Origin, Vector3 Target);
+
+        // Only cache a failed native corridor. A reachable target is always
+        // rechecked before a new pull, and movement or a zone change retries a
+        // failed path immediately instead of trusting an old negative answer.
+        public static bool ShouldDelayRetry(FailedTargetRoute failure,
+            long nowTick, ushort regionId, int originZoneId, int targetZoneId,
+            Vector3 origin, Vector3 target) =>
+            nowTick >= failure.FailedAtTick &&
+            nowTick - failure.FailedAtTick < FailedRouteRetryMilliseconds &&
+            failure.RegionId == regionId &&
+            failure.OriginZoneId == originZoneId &&
+            failure.TargetZoneId == targetZoneId &&
+            Vector3.DistanceSquared(failure.Origin, origin) <=
+                FailedRouteOriginMovement * FailedRouteOriginMovement &&
+            Vector3.DistanceSquared(failure.Target, target) <=
+                FailedRouteTargetMovement * FailedRouteTargetMovement;
 
         private readonly Dictionary<ushort, bool> _results = new();
 
