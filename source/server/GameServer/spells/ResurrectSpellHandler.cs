@@ -56,13 +56,15 @@ namespace DOL.GS.Spells
 			var picked = ResurrectionAutoTarget.Pick(candidates);
 			if (picked.item == null)
 				return null;
-			MessageToCaster($"You begin to resurrect {picked.item.GetName(0, false)}, the nearest fallen ally.", eChatType.CT_Spell);
 			ResurrectionAutoTarget.Log(caster, picked.item, picked.rank, (int)Math.Sqrt(picked.distanceSquared), candidates.Count);
 			return picked.item;
 		}
 
 		public override void FinishSpellCast(GameLiving target)
 		{
+			if (m_caster is GamePlayer player)
+				ResurrectionAutoTarget.LogOutcome(player, target, "CAST",
+					$"picked={TargetPickedByServer} cost={PowerCost(target)} mana={player.Mana}");
 			m_caster.Mana -= PowerCost(target);
 			base.FinishSpellCast(target);
 		}
@@ -306,13 +308,17 @@ namespace DOL.GS.Spells
 		public override bool CheckBeginCast(GameLiving target)
 		{
 			if (!base.CheckBeginCast(target))
+			{
+				LogPlayerFailure("FAILED", "reason=check");
 				return false;
+			}
 
             //Lifeflight, the base call to Checkbegincast uses its own power check, which is bad for rez spells
             //so I added another check here.
             if (m_caster.Mana < PowerCost(Target))
             {
                 MessageToCaster("You don't have enough power to cast that!", eChatType.CT_SpellResisted);
+				LogPlayerFailure("FAILED", "reason=power");
 				return false;
             }
 
@@ -321,10 +327,34 @@ namespace DOL.GS.Spells
 			{
 				//already considering resurrection - do nothing
 				MessageToCaster("Your target is already considering a resurrection!", eChatType.CT_SpellResisted);
+				LogPlayerFailure("FAILED", "reason=already-offered");
 				return false;
 			}
 
+			// Owner 2026-12-21: the auto-target is announced only once every check has passed (it used to come before
+			// "You don't have enough power to cast that!").
+			if (TargetPickedByServer)
+				MessageToCaster($"You begin to resurrect {Target.GetName(0, false)}, the nearest fallen ally.", eChatType.CT_Spell);
 			return true;
+		}
+
+		/// <summary>Owner 2026-12-21: a player's resurrection that does not raise anyone leaves its reason in the log.</summary>
+		private void LogPlayerFailure(string stage, string reason)
+		{
+			if (m_caster is not GamePlayer player)
+				return;
+			int cost = Target == null ? 0 : PowerCost(Target);
+			int distance = Target == null ? -1 : (int)player.GetDistanceTo(Target);
+			ResurrectionAutoTarget.LogOutcome(player, Target, stage,
+				$"{reason} picked={TargetPickedByServer} mana={player.Mana} cost={cost} distance={distance} " +
+				$"inCombat={player.InCombat} moving={player.IsMoving} hasLos={HasLos}");
+		}
+
+		protected override void InterruptCasting(bool isMoving)
+		{
+			if (!m_interrupted && CastState is eCastState.Casting or eCastState.CastingRetry)
+				LogPlayerFailure("INTERRUPTED", isMoving ? "reason=moving" : "reason=interrupted");
+			base.InterruptCasting(isMoving);
 		}
 
 		/// <summary>
@@ -339,9 +369,15 @@ namespace DOL.GS.Spells
 			{
 				//already considering resurrection - do nothing
 				MessageToCaster("Your target is already considering a resurrection!", eChatType.CT_SpellResisted);
+				LogPlayerFailure("FAILED", "reason=already-offered-at-end");
 				return false;
 			}
-			return base.CheckEndCast(target);
+			if (!base.CheckEndCast(target))
+			{
+				LogPlayerFailure("FAILED", "reason=end-check");
+				return false;
+			}
+			return true;
 		}
 
 		/// <summary>

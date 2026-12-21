@@ -29,5 +29,16 @@ namespace DOL.GS.Spells
 				log.Info($"PLAYER_RESURRECT_AUTO_TARGET player=\"{caster.Name}\" target=\"{target.Name}\" rank={rank} " +
 					$"distance={distance} candidates={candidates} region={caster.CurrentRegionID}");
 		}
+
+		/// <summary>
+		/// Owner 2026-12-21: why a player's resurrection did not raise anyone (stage begin, end or interrupt), or that it was
+		/// cast. A failed check's message already reached the player; this line keeps it for the log check.
+		/// </summary>
+		public static void LogOutcome(GamePlayer caster, GameLiving target, string stage, string detail)
+		{
+			if (log.IsInfoEnabled)
+				log.Info($"PLAYER_RESURRECT_{stage} player=\"{caster.Name}\" target=\"{target?.Name ?? "none"}\" {detail} " +
+					$"region={caster.CurrentRegionID}");
+		}
 	}
 }
