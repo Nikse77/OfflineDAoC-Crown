@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Bot emotes (owner 2026-12-21): a bot's level-up animation is now always followed by its "ding" line (was one in four), and a bot cheers four realm kills out of five (was one in four), still only when it fights nobody else. `BotEmotes.DingLineChance` 1.0, `BotEmotes.VictoryChance` 0.8. Not built or run yet.
+
 - Old server logs deleted at each start (owner 2026-12-21): before the server starts, from the dashboard (window or web) or from `tools\dev-workflow\start_server.ps1`, the rotated `server`, `warn`, `error` and `gm-action` logs in `runtime\server\logs` dated before the day before yesterday are deleted; today, yesterday and the day before yesterday stay, and so do the current `.log` files. NLog's `maxArchiveDays` had left files 18 days old (2.1 GB). New `OldServerLogs`; test `UT_OldServerLogs`. Not built or run yet.
 
 - Player healers can raise dead gamebots (owner 2026-12-21): a dead gamebot's body is client-side only and cannot be targeted, so a player's resurrection spell cast without a dead target (no target, or a living one) now takes the nearest dead member of the realm in range and in sight, in this order: players, the player's companions, the rest of the group, the rest of the realm. A selected dead target is kept. The client's line-of-sight checks are skipped for a target the server picked (the server's wall and door check is used instead). Message "You begin to resurrect X, the nearest fallen ally."; log `PLAYER_RESURRECT_AUTO_TARGET`. `SpellHandler.PickTargetForPlayer`, `ResurrectSpellHandler`, new `ResurrectionAutoTarget`; test `UT_ResurrectionAutoTarget`. Not built or run yet.

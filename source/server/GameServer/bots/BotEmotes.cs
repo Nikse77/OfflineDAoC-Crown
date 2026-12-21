@@ -21,8 +21,10 @@ namespace DOL.GS
         public const int IdleJitterMilliseconds = 3_000;
         public const int IdleMinimumMilliseconds = 30_000;
         public const int IdleMaximumMilliseconds = 90_000;
-        public const double VictoryChance = 0.25;
-        public const double DingLineChance = 0.25;
+        /// <summary>Owner 2026-12-21: four realm kills out of five.</summary>
+        public const double VictoryChance = 0.8;
+        /// <summary>Owner 2026-12-21: the "ding" line follows every level-up animation.</summary>
+        public const double DingLineChance = 1.0;
 
         private static readonly eEmote[] IdleEmotes = [eEmote.Yawn, eEmote.Drink, eEmote.Ponder, eEmote.Smile];
         private static readonly eEmote[] CelebrationEmotes = [eEmote.Dance, eEmote.Cheer, eEmote.Victory, eEmote.Clap];
@@ -57,7 +59,7 @@ namespace DOL.GS
             Schedule(bot, Random.Shared.Next(1_000, 2_000), () => Act(bot, reply, player));
         }
 
-        /// <summary>2. A level gained: the level-up animation, and sometimes a "ding".</summary>
+        /// <summary>2. A level gained: the level-up animation and a "ding" line.</summary>
         public static void LevelUp(GameBot bot)
         {
             if (bot == null) return;
@@ -80,7 +82,7 @@ namespace DOL.GS
         }
 
         /// <summary>
-        /// 4. A realm kill: sometimes a victory gesture a second or two later, when the bot attacks nobody and no enemy
+        /// 4. A realm kill: four times out of five a victory gesture a second or two later, when the bot attacks nobody and no enemy
         /// is on its aggro list. The game counts it in combat for ten seconds after the last blow, so that flag is not
         /// asked here.
         /// </summary>
