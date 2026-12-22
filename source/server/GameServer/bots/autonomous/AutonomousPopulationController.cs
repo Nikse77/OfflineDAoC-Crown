@@ -30,7 +30,7 @@ public static class AutonomousPopulationController
     private const float MaximumStartupGroundDelta = 96f;
     private static readonly Logger Log = LoggerManager.Create(MethodBase.GetCurrentMethod().DeclaringType);
     private static readonly ConcurrentDictionary<long, byte> PendingSpawns = new();
-    private static readonly ConcurrentDictionary<long, byte> PendingCommands = new();
+    private static readonly ConcurrentDictionary<long, AutonomousOwnerCommandPlan.Running> PendingCommands = new();
     private static System.Threading.Timer _timer;
     private static DateTime _startedUtc;
     private static DateTime _nextRosterRefreshUtc;
@@ -443,9 +443,17 @@ public static class AutonomousPopulationController
     private static volatile bool _populationSatisfied;
     private static volatile bool _rampFinished;
 
+    /// <summary>
+    /// Owner 2026-12-22: the dashboard asks for hundreds of resumes at once (285-397 a few minutes after a start) and all
+    /// of them ran in one game tick at about 12 ms of database work each: 4-7 s stalls, 23.5 s with 748 deletions.
+    /// Resumes, which only touch the parking table, now run here on the population timer thread, after the database lock is
+    /// released; deletions and parkings stay on the game loop, a few per pass (AutonomousOwnerCommandPlan).
+    /// </summary>
     private static void QueueOwnerCommands(bool repairOrphans)
     {
         bool lockTaken = false;
+        int generation = Volatile.Read(ref _loginGeneration);
+        IReadOnlyList<AutonomousOwnerCommandPlan.Command> background;
         try
         {
             // A status flush or server-wide save owns SQLite. A population poll
@@ -485,23 +493,34 @@ public static class AutonomousPopulationController
             }
         }
 
-        foreach (OfflineBotCommandRecord command in DOLDB<OfflineBotCommandRecord>
-                     .SelectObjects(DB.Column("State").IsEqualTo("Pending"))
-                     .OrderBy(command => command.CommandId))
-        {
-            if (!PendingCommands.TryAdd(command.CommandId, 0))
-                continue;
-            NpcService.Instance.Post(ProcessOwnerCommandOnGameLoop, command.CommandId);
-        }
+        // Read before the rows: a command finished in between is still seen as running and waits for the next pass.
+        AutonomousOwnerCommandPlan.Running[] running = PendingCommands.Values.ToArray();
+        (background, IReadOnlyList<AutonomousOwnerCommandPlan.Command> gameLoop) = AutonomousOwnerCommandPlan.Next(
+            DOLDB<OfflineBotCommandRecord>.SelectObjects(DB.Column("State").IsEqualTo("Pending"))
+                .Select(command => new AutonomousOwnerCommandPlan.Command(command.CommandId, command.BotId, command.CommandType)),
+            running);
+        foreach (AutonomousOwnerCommandPlan.Command command in gameLoop)
+            if (PendingCommands.TryAdd(command.CommandId, command.AsRunning()))
+                NpcService.Instance.Post(ProcessOwnerCommand, command.CommandId);
         }
         finally
         {
             if (lockTaken)
                 Monitor.Exit(AutonomousBotStatusPersistence.DatabaseWriteLock);
         }
+
+        foreach (AutonomousOwnerCommandPlan.Command command in background)
+        {
+            // A stopping server leaves the rest pending; the next start runs them.
+            if (generation != Volatile.Read(ref _loginGeneration) || _timer == null)
+                return;
+            if (PendingCommands.TryAdd(command.CommandId, command.AsRunning()))
+                ProcessOwnerCommand(command.CommandId);
+        }
     }
 
-    private static void ProcessOwnerCommandOnGameLoop(long commandId)
+    /// <summary>Runs one command: a resume on the population timer thread, every other kind on the game loop.</summary>
+    private static void ProcessOwnerCommand(long commandId)
     {
         OfflineBotCommandRecord command = null;
         try
