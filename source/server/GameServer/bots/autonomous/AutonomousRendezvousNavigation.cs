@@ -123,38 +123,24 @@ public static class AutonomousRendezvousNavigation
 
     /// <summary>
     /// Owner 2026-12-21: a party moving its meetup to a town near its camp proves the town once, from the meetup it
-    /// already has, instead of once per member. Every member in that region was proven to reach the first meetup when
-    /// the party formed (TryChooseRendezvous), so whatever reaches the town from there reaches it through there. The
+    /// already has, instead of once per member. One member was proven to reach the first meetup when the party formed
+    /// (TryChooseRendezvous), so whoever gets there reaches the town through there. The
     /// per-member searches cost up to 4.7 s in one AI turn (Unariaena, 585 corridors, 2026-12-21). The formation slots
     /// around the town, local and cheap, are resolved first; the one zone-step search runs only when they all resolve.
     /// </summary>
     public static bool PartyReachesTownThroughMeetup(Func<bool> slotsResolve, Func<bool> meetupReachesTown) =>
         slotsResolve() && meetupReachesTown();
 
-    /// <summary>Owner 2026-12-17: how far a party member may stand from a party member that already
-    /// proved its zone step and still borrow that proof through a local corridor.</summary>
-    public const float ProvenMemberReach = 1000f;
-
     /// <summary>
-    /// Owner 2026-12-17: a party choosing a meetup near a stable ran one zone-step search per member
-    /// (200-300 ms each, 1.1-1.85 s stalls): the members stood in different 512-unit cache cells.
-    /// A member in the same zone, within <see cref="ProvenMemberReach"/> of a member that already proved
-    /// its step toward this meetup, and with a complete local corridor to that member, can walk there and
-    /// follow the same proven step. When no such member exists the caller runs the normal search.
+    /// Owner 2026-12-22: one party member (the leader, else the first one in the meetup's region) proves the walk to a
+    /// candidate meetup; the others only need a usable formation slot there. They travel by town teleporter or horse when
+    /// that is faster, and a member that finds no route is put on the meetup (ReportUnreachableRendezvous), so a long
+    /// walking search for each of eight members held every bot for up to 5 s for nothing. The slots, local and cheap,
+    /// come first. No <paramref name="walker"/> (nobody in that region yet) means no walk to prove, as before.
     /// </summary>
-    public static bool CanReachThroughProvenMember(ushort memberZoneId, Vector3 memberPosition,
-        IReadOnlyList<(ushort ZoneId, Vector3 Position)> proven, Func<Vector3, bool> corridorTo)
-    {
-        if (proven == null || corridorTo == null) return false;
-        foreach ((ushort zoneId, Vector3 position) in proven)
-        {
-            if (zoneId != memberZoneId ||
-                Vector3.DistanceSquared(memberPosition, position) > ProvenMemberReach * ProvenMemberReach)
-                continue;
-            if (corridorTo(position)) return true;
-        }
-        return false;
-    }
+    public static bool PartyCanUseMeetup<T>(IEnumerable<T> members, T walker, Func<T, bool> slotResolves,
+        Func<T, bool> walkerReaches) where T : class =>
+        members.All(slotResolves) && (walker == null || walkerReaches(walker));
 
     private static readonly Vector2[] ExitOffsets = [new(512, 0), new(0, 512), new(-512, 0), new(0, -512)];
 

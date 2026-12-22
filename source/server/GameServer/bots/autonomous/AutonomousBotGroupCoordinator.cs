@@ -230,15 +230,20 @@ public static partial class AutonomousBotGroupCoordinator
         if (Interlocked.Read(ref _lastMaintenanceTick) == now || now < Interlocked.Read(ref _maintenanceRetryTick)) return;
         try
         {
+            long lap = SlowSerialWork.Start();
             RealmEventNotices.Pulse(now);
             AutonomousRelicChat.Pulse(now);
             KeepCaptureChat.Pulse(now);
             DragonRaidChat.Pulse(now);
             RealmEventControls.Pulse();
+            lap = SlowSerialWork.Lap("event notices and chat", lap);
             AutonomousRealmRaid.Pulse(now);
             AutonomousRealmRaid.RecruitForcedParty(now);
+            lap = SlowSerialWork.Lap("realm raid", lap);
             AutonomousRvrEventLayer.PulseDefense(now);
+            lap = SlowSerialWork.Lap("RvR defense", lap);
             RealmWarbandSupport.Pulse(now);
+            lap = SlowSerialWork.Lap("warband support", lap);
             // Owner 2026-12-07: raid ends queued by the siege layer release their groups here, outside both locks.
             RaidLifecycle.Pulse();
             RelicRaid.Pulse(now);
@@ -249,9 +254,12 @@ public static partial class AutonomousBotGroupCoordinator
             // Owner 2026-12-08: once after start, relic keeps whose gate 1 and door 10 or 11 were loaded open open every door.
             Keeps.RelicKeepDoors.CheckAllOnce();
             AutonomousRvrEventLayer.PulseRelicChases(now);
+            lap = SlowSerialWork.Lap("relic and dragon raids", lap);
             AutonomousObjectiveAssignments.ReconcileIfDue();
+            lap = SlowSerialWork.Lap("objective assignments", lap);
             // Outside Sync: its group changes call back into OnMemberRemoved, which takes Sync.
             AutonomousBattlegroundSquads.Pulse(now);
+            lap = SlowSerialWork.Lap("battleground squads", lap);
             lock (Sync)
             {
                 if (_lastMaintenanceTick == now) return;
@@ -264,7 +272,9 @@ public static partial class AutonomousBotGroupCoordinator
                     _nextBrokenSessionSweep = now + BrokenSessionSweepMilliseconds;
                     RemoveBrokenSessions();
                 }
+                lap = SlowSerialWork.Lap("broken group sweep", lap);
                 TryFormGroups();
+                SlowSerialWork.Lap("group formation", lap);
             }
         }
         catch (Exception exception)
@@ -546,33 +556,20 @@ public static partial class AutonomousBotGroupCoordinator
         }
     }
 
-    /// <summary>One member's formation slot and, when it is already in the target region, the
-    /// corridor from where it stands. Owner 2026-11-29: the same checks as the old inline loop,
-    /// shared so the first in-region member can reject a candidate before the rest of the party
-    /// is tested.</summary>
-    private static bool MemberCanReachFormationSlot(IPathfindingMgr nav, GameBot member, Region region, Zone zone,
-        Vector3 chosen, bool tight, List<(ushort ZoneId, Vector3 Position)> proven,
-        AutonomousZoneItinerary.ZoneStepBudget budget = null)
+    /// <summary>Every member has a usable formation slot at the meetup, and one member already in its region (the leader
+    /// when it is there) can walk to its own (see AutonomousRendezvousNavigation.PartyCanUseMeetup). A slot is connected
+    /// both ways to the meetup center by TryResolveFormationSlot.</summary>
+    private static bool PartyCanUseMeetup(IPathfindingMgr nav, GameBot leader, GameBot[] members, Region region, Zone zone,
+        Vector3 chosen, AutonomousZoneItinerary.ZoneStepBudget budget = null)
     {
-        Vector3 desired = DesiredFormationPoint(member, chosen, tight);
-        if (!AutonomousRendezvousNavigation.TryResolveFormationSlot(nav, zone, chosen, desired, out Vector3 slot))
-            return false;
-        if (member.CurrentRegion != region)
-            return true;
-        Zone memberZone = member.CurrentZone;
-        var position = new Vector3(member.X, member.Y, member.Z);
-        if (memberZone == null || memberZone == zone)
-            return AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, memberZone, zone, position, slot);
-        // Owner 2026-12-17: a member in another zone first tries to borrow the zone step a nearby party
-        // member already proved for this meetup (one local corridor instead of a 200-300 ms search).
-        // The slot itself is connected both ways to the meetup center by TryResolveFormationSlot.
-        if (AutonomousRendezvousNavigation.CanReachThroughProvenMember(memberZone.ID, position, proven,
-                target => AutonomousZoneItinerary.HasCompleteCorridor(nav, memberZone, position, target)))
-            return true;
-        if (!AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region, memberZone, zone, position, slot, budget))
-            return false;
-        proven?.Add((memberZone.ID, position));
-        return true;
+        bool tight = zone?.IsDungeon == true;
+        GameBot walker = leader?.CurrentRegion == region
+            ? leader : members.FirstOrDefault(member => member.CurrentRegion == region);
+        bool Slot(GameBot member, out Vector3 slot) => AutonomousRendezvousNavigation.TryResolveFormationSlot(
+            nav, zone, chosen, DesiredFormationPoint(member, chosen, tight), out slot);
+        return AutonomousRendezvousNavigation.PartyCanUseMeetup(members, walker, member => Slot(member, out _),
+            member => Slot(member, out Vector3 slot) && AutonomousRendezvousNavigation.CanReachFormationSlot(nav, region,
+                member.CurrentZone, zone, new Vector3(member.X, member.Y, member.Z), slot, budget));
     }
 
     /// <summary>Owner 2026-12-17: a town moves the meetup only when it is more than 5,000 units closer to the
@@ -601,7 +598,7 @@ public static partial class AutonomousBotGroupCoordinator
             if (!TownCanBeatCurrentMeetup(chosen, camp, current)) continue;
             bool tight = zone?.IsDungeon == true;
             // Owner 2026-12-21: with the current meetup in this region, one search from it proves the town for the
-            // whole party (every member there was proven to reach it when the party formed).
+            // whole party (one member was proven to reach it when the party formed).
             if (meetupRegion == region.ID)
             {
                 Zone meetupZone = region.GetZone((int)meetup.X, (int)meetup.Y);
@@ -615,22 +612,8 @@ public static partial class AutonomousBotGroupCoordinator
                 name = TownName(npc);
                 return true;
             }
-            // Owner 2026-11-29: reject a town with one member already in the target region first.
-            // A bad town used to cost the formation slot and corridor proof of every member.
-            GameBot first = members.FirstOrDefault(member => member.CurrentRegion == region);
-            var proven = new List<(ushort ZoneId, Vector3 Position)>();
-            if (first != null && !MemberCanReachFormationSlot(nav, first, region, zone, chosen, tight, proven, budget))
-            {
-                if (budget?.Deferred == true) return false;
-                continue;
-            }
-            bool valid = true;
-            foreach (GameBot member in members)
-            {
-                if (member == first) continue;
-                if (!MemberCanReachFormationSlot(nav, member, region, zone, chosen, tight, proven, budget))
-                { valid = false; break; }
-            }
+            // Owner 2026-12-22: one member proves the walk, not each of them.
+            bool valid = PartyCanUseMeetup(nav, leader, members, region, zone, chosen, budget);
             // A spent budget is not a failed town: stop here and let the leader retry.
             if (budget?.Deferred == true) return false;
             if (!valid) continue;
@@ -2321,7 +2304,13 @@ public static partial class AutonomousBotGroupCoordinator
             }
 
             rendezvousChecks++;
+            long sessionStart = SlowSerialWork.Start();
             Session session = NewSession(group, leader, rolledSize, objectiveKind);
+            if (SlowSerialWork.IsSlow(sessionStart))
+                SlowSerialWork.Lap($"group meetup realm={GlobalConstants.RealmToName(leader.Realm)} objective={objectiveKind} " +
+                                   $"leader={leader.Name} at={leader.CurrentRegionID}:{leader.X},{leader.Y},{leader.Z} size={rolledSize} " +
+                                   (session == null ? "meetup=none" : $"meetup={session.RendezvousName} {session.RendezvousRegion}:" +
+                                       $"{(int)session.Rendezvous.X},{(int)session.Rendezvous.Y},{(int)session.Rendezvous.Z}"), sessionStart);
             if (session == null)
             {
                 GameBot[] unmatched = BotMembers(group);
@@ -3597,22 +3586,8 @@ public static partial class AutonomousBotGroupCoordinator
             // Local exits on two polygons do not imply a path between them.
             // Test once while forming the party, not every AI turn. A roof or
             // disconnected platform must not trap eight bots in an impossible meetup.
-            bool tight = zone?.IsDungeon == true;
-            // Owner 2026-11-29: one in-region member first, then the rest only if the point passed.
-            GameBot first = members.FirstOrDefault(member => member.CurrentRegion == targetRegion);
-            var proven = new List<(ushort ZoneId, Vector3 Position)>();
-            if (first != null && !MemberCanReachFormationSlot(nav, first, targetRegion, zone, chosen, tight, proven))
-                return false;
-            foreach (GameBot member in members)
-            {
-                if (member == first) continue;
-                // Cross-region members are validated by the authoritative
-                // zone-point graph while travelling. Members already in this
-                // region must prove a connected zone itinerary to their slot.
-                if (!MemberCanReachFormationSlot(nav, member, targetRegion, zone, chosen, tight, proven))
-                    return false;
-            }
-            return true;
+            // Owner 2026-12-22: the leader proves it for the party, not each member.
+            return PartyCanUseMeetup(nav, leader, members, targetRegion, zone, chosen);
         }
 
         if (objectiveKind == eAutonomousObjectiveKind.RvR &&

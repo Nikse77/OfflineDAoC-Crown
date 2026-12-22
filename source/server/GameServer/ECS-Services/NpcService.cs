@@ -24,13 +24,19 @@ namespace DOL.GS
 
         public override void Tick()
         {
+            long lap = SlowSerialWork.Start();
             ProcessPostedActionsParallel();
+            lap = SlowSerialWork.Lap("posted actions", lap);
             AutonomousBotRegistry.PrepareBrainTick();
+            lap = SlowSerialWork.Lap("bot registry", lap);
             AutonomousWorldBotController.PrepareRvrPlanningTick();
+            lap = SlowSerialWork.Lap("RvR planning", lap);
             AutonomousBotGroupCoordinator.PrepareCoordinatorTick();
+            lap = SlowSerialWork.Lap("group coordinator", lap);
             // Owner 2026-11-01: the RvR group leaders declare their next objective in the faction chat.
             AutonomousRvrChatAnnouncer.Tick();
             AutonomousWorldBotController.PrepareCampPlanningTick();
+            SlowSerialWork.Lap("RvR chat and camp planning", lap);
             int lastValidIndex;
 
             try
