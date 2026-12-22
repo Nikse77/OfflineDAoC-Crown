@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- A bot walking to its group's meetup speeds up when its speed song comes back (owner 2026-12-22): the full-speed mark added on 2026-12-21 was lost at the next AI turn, because the meetup code calls `StopFollowing` at every turn and that counted as a new order. Giselalanne (Minstrel, leader of albion-463029-009, `/checkbot` 17:03) walked from a siege to Castle Sauvage at 195 of 488. `NpcMovementComponent.StopFollowing` now keeps the mark of the walk under way; a stop, a new order or a follow still clears it. `UT_FullSpeedOrder`. Not built or run yet.
+
 - `/buffgroup base` and `/buffgroup spec` (owner 2026-12-22): the first casts only Constitution, Dexterity, Strength and base AF, the second only Dexterity/Quickness, Strength/Constitution, Acuity and spec AF; `/buffgroup` alone still casts all eight. Any other word shows the syntax. `GroupBuffPlan.TryParseSet`, `UT_GroupBuffPlan`. Not built or run yet.
 
 - Players are no longer limited to 20 concentration buffs (owner 2026-12-22): only the concentration points count, as already for the bots (`SpellHandler.CheckConcentrationCost`, `/buffgroup`). The client's concentration window still gets at most the first 20 buffs (`PacketLib168.MaxConcentrationRows`), since it never received more; the others work, count towards the points and appear as rows free. Not built or run yet.

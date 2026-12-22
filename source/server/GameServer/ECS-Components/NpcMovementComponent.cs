@@ -443,7 +443,13 @@ namespace DOL.GS
 
         public void StopFollowing()
         {
+            // Owner 2026-12-22: a bot walking to its group's meetup is told to stop following at every AI turn. Its walk goes on,
+            // so the full-speed mark moves to the new serial: a leader whose speed song came back later walked all the way at 195.
+            // A follow never carries the mark, and StopMoving has already cleared it when it gets here.
+            bool fullSpeedOrder = IsFullSpeedOrder;
             _orderSerial++;
+            if (fullSpeedOrder)
+                _fullSpeedOrderSerial = _orderSerial;
             UnsetFlag(MovementState.Follow);
             FollowTarget = null;
         }
@@ -574,7 +580,8 @@ namespace DOL.GS
         /// <summary>
         /// Owner 2026-12-21: a bot ordered to walk at its maximum speed of that moment keeps that speed fixed in the order, so
         /// a leader that left a fight before its Minstrel speed song restarted walked to its border keep at 195 while its
-        /// maximum was 488, its group behind it. The order is marked here; a new order, a stop or a follow clears the mark.
+        /// maximum was 488, its group behind it. The order is marked here; a new order, a stop or a follow clears the mark
+        /// (StopFollowing keeps it: the walk goes on).
         /// </summary>
         private void NoteFullSpeedOrder(short speed)
         {
