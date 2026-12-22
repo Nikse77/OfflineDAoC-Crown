@@ -3028,6 +3028,12 @@ namespace DOL.GS.PacketHandler
 			}
 		}
 
+		/// <summary>
+		/// Owner 2026-12-22: only the concentration points limit a player's buffs, no longer a count of 20. The client never got more
+		/// than 20 rows before, so its window keeps showing the first 20; the others work and move up as rows free.
+		/// </summary>
+		protected const int MaxConcentrationRows = 20;
+
 		public virtual void SendConcentrationList()
 		{
 			if (m_gameClient.Player == null)
@@ -3036,12 +3042,13 @@ namespace DOL.GS.PacketHandler
 			using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.ConcentrationList)))
 			{
 				List<ECSGameSpellEffect> concentrationEffects = m_gameClient.Player.effectListComponent.GetConcentrationEffects();
-				pak.WriteByte((byte) concentrationEffects.Count);
+				int count = Math.Min(concentrationEffects.Count, MaxConcentrationRows);
+				pak.WriteByte((byte) count);
 				pak.WriteByte(0); // unknown
 				pak.WriteByte(0); // unknown
 				pak.WriteByte(0); // unknown
 
-				for (int i = 0; i < concentrationEffects.Count; i++)
+				for (int i = 0; i < count; i++)
 				{
 					IConcentrationEffect effect = concentrationEffects[i];
 					pak.WriteByte((byte) i);

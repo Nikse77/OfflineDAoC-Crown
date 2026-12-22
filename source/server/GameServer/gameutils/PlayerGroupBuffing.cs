@@ -193,8 +193,7 @@ namespace DOL.GS
                 return false;
             }
 
-            if (_player.Concentration < spell.Concentration ||
-                spell.IsConcentration && _player.effectListComponent.GetConcentrationEffects().Count >= SpellHandler.MAX_CONC_SPELLS)
+            if (_player.Concentration < spell.Concentration)
             {
                 Stop("you have no concentration left");
                 return false;

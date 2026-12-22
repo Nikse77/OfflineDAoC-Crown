@@ -91,12 +91,13 @@ namespace DOL.GS.PacketHandler
 			using (var pak = PooledObjectFactory.GetForTick<GSTCPPacketOut>().Init(GetPacketCode(eServerPackets.ConcentrationList)))
 			{
 				List<ECSGameSpellEffect> concentrationEffects = m_gameClient.Player.effectListComponent.GetConcentrationEffects();
-				pak.WriteByte((byte) concentrationEffects.Count);
+				int count = Math.Min(concentrationEffects.Count, MaxConcentrationRows);
+				pak.WriteByte((byte) count);
 				pak.WriteByte(0); // unknown
 				pak.WriteByte(0); // unknown
 				pak.WriteByte(0); // unknown
 
-				for (int i = 0; i < concentrationEffects.Count; i++)
+				for (int i = 0; i < count; i++)
 				{
 					IConcentrationEffect effect = concentrationEffects[i];
 					pak.WriteByte((byte) i);

@@ -30,8 +30,6 @@ namespace DOL.GS.Spells
 		// Minimum lower variance bound. Not supposed to be changed.
 		private const double MIN_LOWER_VARIANCE_BOUND = 0.208;
 
-		// Maximum number of Concentration spells that a single caster is allowed to cast.
-		internal const int MAX_CONC_SPELLS = 20;
 		private const int PULSING_SPELL_END_OF_CAST_MESSAGE_INTERVAL = 2000;
 
 		public virtual string ShortDescription => Spell.Description;
@@ -853,14 +851,6 @@ namespace DOL.GS.Spells
 			{
 				if (!quiet && m_caster is not GameBot)
 					MessageToCaster($"This spell requires {m_spell.Concentration} concentration points to cast!", eChatType.CT_SpellResisted);
-
-				return false;
-			}
-
-			if (m_caster is not GameBot && m_caster.effectListComponent.GetConcentrationEffects().Count >= MAX_CONC_SPELLS)
-			{
-				if (!quiet)
-					MessageToCaster($"You can only cast up to {MAX_CONC_SPELLS} simultaneous concentration spells!", eChatType.CT_SpellResisted);
 
 				return false;
 			}
