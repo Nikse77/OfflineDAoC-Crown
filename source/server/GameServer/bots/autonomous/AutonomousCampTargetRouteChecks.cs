@@ -15,6 +15,21 @@ namespace DOL.GS
     {
         public const int MaxChecksPerSearch = 12;
 
+        /// <summary>
+        /// Owner 2026-12-22: no new proof starts once a search has spent this long. An unreachable candidate costs about 40
+        /// corridor checks (the direct route, then every melee approach around it): twelve of them took 2.2 s, three turns in
+        /// a row (Wilisred at a stonecrush rockgrinder camp, 480 corridor checks each). The proof under way always finishes.
+        /// </summary>
+        public const int MaxSearchMilliseconds = 100;
+
+        private readonly Func<long> _clock;
+        private long _startedAt = -1;
+
+        public AutonomousCampTargetRouteChecks(Func<long> clock = null)
+        {
+            _clock = clock ?? (() => Environment.TickCount64);
+        }
+
         /// <summary>A failed proof is trusted this long while bot and target stay put (moved from the Savage policy 2026-12-21).</summary>
         public const int FailedRouteRetryMilliseconds = 6_000;
 
@@ -56,6 +71,11 @@ namespace DOL.GS
             if (_results.TryGetValue(objectId, out bool known))
                 return known;
             if (Checks >= MaxChecksPerSearch)
+                return false;
+            long now = _clock();
+            if (_startedAt < 0)
+                _startedAt = now;
+            else if (now - _startedAt >= MaxSearchMilliseconds)
                 return false;
             Checks++;
             bool reachable = prove();

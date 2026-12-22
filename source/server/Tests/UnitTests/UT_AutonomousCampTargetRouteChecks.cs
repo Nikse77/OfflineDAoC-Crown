@@ -59,6 +59,28 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void NoNewProofStartsAfterTheSearchTimeIsSpent()
+        {
+            long now = 1_000;
+            var checks = new AutonomousCampTargetRouteChecks(() => now);
+            Assert.That(checks.IsReachable(1, () => { now += 60; return false; }), Is.False);
+            Assert.That(checks.IsReachable(2, () => { now += 60; return false; }), Is.False, "started at 60 ms, so it finishes");
+            int proofs = 0;
+            Assert.That(checks.IsReachable(3, () => { proofs++; return true; }), Is.False, "120 ms spent");
+            Assert.That(proofs, Is.EqualTo(0));
+            Assert.That(checks.Checks, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void AKnownResultIsStillAnsweredAfterTheTimeIsSpent()
+        {
+            long now = 0;
+            var checks = new AutonomousCampTargetRouteChecks(() => now);
+            checks.IsReachable(1, () => { now += 500; return true; });
+            Assert.That(checks.IsReachable(1, () => false), Is.True);
+        }
+
+        [Test]
         public void AFailedRouteIsRememberedOnlyBrieflyWhileBothStayPut()
         {
             Vector3 origin = new(554470, 562177, 5100);
