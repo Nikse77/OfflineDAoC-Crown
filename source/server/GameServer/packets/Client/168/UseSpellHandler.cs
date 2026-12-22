@@ -89,6 +89,7 @@ namespace DOL.GS.PacketHandler.Client.v168
             if (sk is Spell spell && sl != null)
             {
                 player.StyleSequence.StopManualSpell(spell.Name);
+                player.GroupBuffing.StopManualSpell(spell.Name);
                 player.CastSpell(spell, sl);
             }
             else if (sk is Styles.Style style)

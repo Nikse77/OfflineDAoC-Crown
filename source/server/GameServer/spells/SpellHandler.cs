@@ -31,7 +31,7 @@ namespace DOL.GS.Spells
 		private const double MIN_LOWER_VARIANCE_BOUND = 0.208;
 
 		// Maximum number of Concentration spells that a single caster is allowed to cast.
-		private const int MAX_CONC_SPELLS = 20;
+		internal const int MAX_CONC_SPELLS = 20;
 		private const int PULSING_SPELL_END_OF_CAST_MESSAGE_INTERVAL = 2000;
 
 		public virtual string ShortDescription => Spell.Description;
@@ -2776,9 +2776,9 @@ namespace DOL.GS.Spells
 
 		/// <summary>
 		/// Owner 2026-12-21: a target the server chooses for a player's cast, or null to keep <paramref name="selected"/>
-		/// (the client's target). Only the resurrection spells choose one.
+		/// (the client's target). The resurrection spells choose one, and a buff cast by /buffgroup goes to the member it is for.
 		/// </summary>
-		protected virtual GameLiving PickTargetForPlayer(GamePlayer caster, GameLiving selected) => null;
+		protected virtual GameLiving PickTargetForPlayer(GamePlayer caster, GameLiving selected) => caster.GroupBuffing.TargetFor(Spell);
 
         /// <summary>
         /// Is the spell being cast?

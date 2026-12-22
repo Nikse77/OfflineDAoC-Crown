@@ -189,6 +189,7 @@ namespace DOL.GS.Commands
             BuffCommandSpell buffCommandSpell = CreateBuffCommandSpell(buffsToCast);
             SpellLine spellLine = SkillBase.GetSpellLine(GlobalSpellsLines.Reserved_Spells);
             client.Player.StyleSequence.StopManualSpell(buffCommandSpell.Name);
+            client.Player.GroupBuffing.StopManualSpell(buffCommandSpell.Name);
             client.Player.CastSpell(buffCommandSpell, spellLine);
 
             bool IsInAllowedArea()

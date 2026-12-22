@@ -50,6 +50,9 @@ namespace DOL.GS
         /// </summary>
         public PlayerStyleSequence StyleSequence { get; }
 
+        /// <summary>The casts of /buffgroup.</summary>
+        public PlayerGroupBuffing GroupBuffing { get; }
+
         public override eGameObjectType GameObjectType => eGameObjectType.PLAYER;
         public double SpecLock { get; set; }
         public long NextWorldUpdate { get; set; }
@@ -829,6 +832,7 @@ namespace DOL.GS
                 _owner.Out.SendPlayerQuit(false);
                 _owner.Quit(true);
                 _owner.StyleSequence.StopSilently();
+                _owner.GroupBuffing.StopSilently();
                 CraftingProgressMgr.FlushAndSaveInstance(_owner);
                 _owner.SaveIntoDatabase();
                 _onQuitTimerEnd();
@@ -13567,6 +13571,7 @@ namespace DOL.GS
         {
             m_characterClass = charClass;
             StyleSequence = new PlayerStyleSequence(this);
+            GroupBuffing = new PlayerGroupBuffing(this);
         }
 
         /// <summary>
@@ -13579,6 +13584,7 @@ namespace DOL.GS
             movementComponent ??= base.movementComponent as PlayerMovementComponent;
             styleComponent ??= base.styleComponent as PlayerStyleComponent;
             StyleSequence = new PlayerStyleSequence(this);
+            GroupBuffing = new PlayerGroupBuffing(this);
 
             m_steed = new WeakRef(null);
             m_client = client;

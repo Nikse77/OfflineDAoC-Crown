@@ -87,6 +87,7 @@ namespace DOL.GS.PacketHandler.Client.v168
                 if (sksib is SpellLine spellLine)
                 {
                     player.StyleSequence.StopManualSpell(spell.Name);
+                    player.GroupBuffing.StopManualSpell(spell.Name);
                     player.CastSpell(spell, spellLine);
                 }
             }
