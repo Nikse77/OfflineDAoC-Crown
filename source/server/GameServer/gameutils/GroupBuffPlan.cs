@@ -3,6 +3,14 @@ using System.Collections.Generic;
 
 namespace DOL.GS
 {
+    /// <summary>Which buffs a /buffgroup casts: /buffgroup, /buffgroup base, /buffgroup spec.</summary>
+    public enum eGroupBuffSet
+    {
+        All,
+        Base,
+        Spec
+    }
+
     /// <summary>
     /// What /buffgroup casts and in which order (owner 2026-12-22): the four spec buffs Dexterity/Quickness, Strength/Constitution, Acuity
     /// and spec AF, and the four base buffs Constitution, Strength, Dexterity and base AF. Pure rules, no world state.
@@ -16,9 +24,26 @@ namespace DOL.GS
             eSpellType.BaseArmorFactorBuff, eSpellType.SpecArmorFactorBuff
         ];
 
-        /// <summary>One of the eight buffs, in the version that can be cast on another member (not a self, pet or pulsing one).</summary>
-        public static bool IsGroupBuff(Spell spell) =>
-            spell != null && spell.Target is eSpellTarget.REALM && !spell.IsPulsing && Array.IndexOf(Order, spell.SpellType) >= 0;
+        /// <summary>One of the set's buffs, in the version that can be cast on another member (not a self, pet or pulsing one).</summary>
+        public static bool IsGroupBuff(Spell spell, eGroupBuffSet set = eGroupBuffSet.All) =>
+            spell != null && spell.Target is eSpellTarget.REALM && !spell.IsPulsing && Array.IndexOf(Order, spell.SpellType) >= 0 &&
+            (set is eGroupBuffSet.All || IsSpec(spell.SpellType) == set is eGroupBuffSet.Spec);
+
+        private static bool IsSpec(eSpellType type) =>
+            type is eSpellType.DexterityQuicknessBuff or eSpellType.StrengthConstitutionBuff or eSpellType.AcuityBuff or eSpellType.SpecArmorFactorBuff;
+
+        /// <summary>The set of a command's argument (null: none given); false when it is not a known one.</summary>
+        public static bool TryParseSet(string argument, out eGroupBuffSet set)
+        {
+            set = argument?.ToLowerInvariant() switch
+            {
+                "base" => eGroupBuffSet.Base,
+                "spec" => eGroupBuffSet.Spec,
+                _ => eGroupBuffSet.All
+            };
+
+            return argument == null || set is not eGroupBuffSet.All;
+        }
 
         /// <summary>True when <paramref name="candidate"/> replaces <paramref name="best"/> as the buff to cast of its type.</summary>
         public static bool IsStronger(Spell candidate, Spell best) =>

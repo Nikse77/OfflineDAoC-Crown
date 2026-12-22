@@ -23,6 +23,7 @@ namespace DOL.GS
         private readonly HashSet<string> _unreached = new();
         private ECSGameTimer _timer;
         private bool _active;
+        private eGroupBuffSet _set;
         private int _castCount;
 
         // The cast under way. Read and written by the casting service too, through the cast events and TargetFor.
@@ -44,7 +45,7 @@ namespace DOL.GS
             return pending != null && spell != null && pending.ID == spell.ID ? _pendingTarget : null;
         }
 
-        public void Start()
+        public void Start(eGroupBuffSet set)
         {
             if (_active)
             {
@@ -64,11 +65,12 @@ namespace DOL.GS
                 return;
             }
 
+            _set = set;
             FindSpells();
 
             if (_spells.Count == 0)
             {
-                Send("You have no buff to cast on your group.");
+                Send($"You have no {SetName}buff to cast on your group.");
                 return;
             }
 
@@ -106,7 +108,7 @@ namespace DOL.GS
 
             void Consider(Spell spell, SpellLine line)
             {
-                if (line == null || !GroupBuffPlan.IsGroupBuff(spell))
+                if (line == null || !GroupBuffPlan.IsGroupBuff(spell, _set))
                     return;
 
                 _spells.TryGetValue(spell.SpellType, out (Spell Spell, SpellLine Line) best);
@@ -292,7 +294,7 @@ namespace DOL.GS
             else if (unreached.Length > 0)
                 Send($"No buff cast.{unreached}");
             else
-                Send("Your group already has all your buffs.");
+                Send($"Your group already has all your {SetName}buffs.");
 
             End();
         }
@@ -302,9 +304,16 @@ namespace DOL.GS
             if (!_active)
                 return;
 
-            Send($"Group buffs stopped: {reason}. {_castCount} cast.{Unreached()} Use /buffgroup to continue.");
+            Send($"Group buffs stopped: {reason}. {_castCount} cast.{Unreached()} Use /buffgroup{(_set is eGroupBuffSet.All ? string.Empty : $" {SetName.TrimEnd()}")} to continue.");
             End();
         }
+
+        private string SetName => _set switch
+        {
+            eGroupBuffSet.Base => "base ",
+            eGroupBuffSet.Spec => "spec ",
+            _ => string.Empty
+        };
 
         private string Unreached() =>
             _unreached.Count == 0 ? string.Empty : $" Too far or out of sight: {string.Join(", ", _unreached)}.";

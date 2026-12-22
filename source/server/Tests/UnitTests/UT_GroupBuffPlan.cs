@@ -35,6 +35,35 @@ namespace DOL.UnitTests
             Assert.That(GroupBuffPlan.IsGroupBuff(null), Is.False);
         }
 
+        [TestCase(eSpellType.ConstitutionBuff, false)]
+        [TestCase(eSpellType.DexterityBuff, false)]
+        [TestCase(eSpellType.StrengthBuff, false)]
+        [TestCase(eSpellType.BaseArmorFactorBuff, false)]
+        [TestCase(eSpellType.DexterityQuicknessBuff, true)]
+        [TestCase(eSpellType.StrengthConstitutionBuff, true)]
+        [TestCase(eSpellType.AcuityBuff, true)]
+        [TestCase(eSpellType.SpecArmorFactorBuff, true)]
+        public void EachBuffIsBaseOrSpec(eSpellType type, bool spec)
+        {
+            Assert.That(GroupBuffPlan.IsGroupBuff(NewSpell(type), eGroupBuffSet.Spec), Is.EqualTo(spec));
+            Assert.That(GroupBuffPlan.IsGroupBuff(NewSpell(type), eGroupBuffSet.Base), Is.EqualTo(!spec));
+        }
+
+        [TestCase(eGroupBuffSet.Base)]
+        [TestCase(eGroupBuffSet.Spec)]
+        public void OtherBuffsAreInNeitherSet(eGroupBuffSet set) =>
+            Assert.That(GroupBuffPlan.IsGroupBuff(NewSpell(eSpellType.CombatSpeedBuff), set), Is.False);
+
+        [TestCase(null, true, eGroupBuffSet.All)]
+        [TestCase("base", true, eGroupBuffSet.Base)]
+        [TestCase("SPEC", true, eGroupBuffSet.Spec)]
+        [TestCase("other", false, eGroupBuffSet.All)]
+        public void TheArgumentChoosesTheSet(string argument, bool known, eGroupBuffSet expected)
+        {
+            Assert.That(GroupBuffPlan.TryParseSet(argument, out eGroupBuffSet set), Is.EqualTo(known));
+            Assert.That(set, Is.EqualTo(expected));
+        }
+
         [Test]
         public void TheStrongestVersionWins()
         {
