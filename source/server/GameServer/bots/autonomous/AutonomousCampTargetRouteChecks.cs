@@ -8,8 +8,9 @@ namespace DOL.GS
     /// Owner 2026-12-21: the reachability proofs of one camp target search. A solo Blademaster at a source-empty rock sheerie
     /// camp made 702 corridor checks (3.6 s, twice in 30 s) because every unreachable candidate was proved again in each of
     /// the search's three passes. Within one search a candidate is proved at most once, and at most
-    /// <see cref="MaxChecksPerSearch"/> candidates are proved; the rest wait for the next turn (the failures are remembered
-    /// by the caller, so the next turn proves the next candidates). Pure.
+    /// <see cref="MaxChecksPerSearch"/> candidates are proved, and none starts after <see cref="MaxSearchMilliseconds"/>
+    /// (owner 2026-12-22); the rest wait for the next turn (the failures are remembered by the caller, so the next turn
+    /// proves the next candidates). Pure.
     /// </summary>
     public sealed class AutonomousCampTargetRouteChecks
     {
@@ -32,9 +33,13 @@ namespace DOL.GS
         /// <summary>The scrap check runs at most this often per bot.</summary>
         public const int FloorStepRetryMilliseconds = 10_000;
 
-        /// <summary>True when the search should check for a cut-off scrap under the bot (and step off it).</summary>
-        public static bool ShouldTryFloorStep(int checks, int reached, bool busy, long now, long nextAllowedTick) =>
-            !busy && checks >= FloorStepAfterFailures && reached == 0 && now >= nextAllowedTick;
+        /// <summary>
+        /// True when the search should check for a cut-off scrap under the bot (and step off it). Outdoors only: in a
+        /// dungeon targets behind a wall or on another floor fail all the time, and the floor search (512-unit exit probes,
+        /// 256 units of height) could put the bot through a wall or onto another floor.
+        /// </summary>
+        public static bool ShouldTryFloorStep(int checks, int reached, bool busy, bool dungeon, long now, long nextAllowedTick) =>
+            !busy && !dungeon && checks >= FloorStepAfterFailures && reached == 0 && now >= nextAllowedTick;
 
         private readonly Func<long> _clock;
         private long _startedAt = -1;

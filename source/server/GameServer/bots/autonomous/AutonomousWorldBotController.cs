@@ -4793,7 +4793,7 @@ namespace DOL.GS
             bool busy = bot.InCombat || bot.IsAttacking || bot.IsCasting || bot.IsOnStableMasterRoute ||
                 (bot.Brain as BotBrain)?.HasAggro == true;
             if (!AutonomousCampTargetRouteChecks.ShouldTryFloorStep(routeChecks.Checks, routeChecks.Reached, busy,
-                    nowTick, _nextCampSearchFloorStepTick))
+                    bot.CurrentZone?.IsDungeon != false, nowTick, _nextCampSearchFloorStepTick))
                 return;
             _nextCampSearchFloorStepTick = nowTick + AutonomousCampTargetRouteChecks.FloorStepRetryMilliseconds;
             Vector3 current = new(bot.X, bot.Y, bot.Z);

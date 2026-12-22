@@ -96,11 +96,12 @@ namespace DOL.UnitTests
         {
             Assert.Multiple(() =>
             {
-                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, 100, 0), Is.True);
-                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(1, 0, false, 100, 0), Is.False, "one failure");
-                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(3, 1, false, 100, 0), Is.False, "one reached");
-                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, true, 100, 0), Is.False, "fighting");
-                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, 100, 101), Is.False, "too soon");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, false, 100, 0), Is.True);
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(1, 0, false, false, 100, 0), Is.False, "one failure");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(3, 1, false, false, 100, 0), Is.False, "one reached");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, true, false, 100, 0), Is.False, "fighting");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, true, 100, 0), Is.False, "dungeon");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, false, 100, 101), Is.False, "too soon");
             });
         }
 
