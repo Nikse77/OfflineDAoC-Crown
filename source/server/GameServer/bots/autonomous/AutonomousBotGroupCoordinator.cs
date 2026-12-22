@@ -87,6 +87,7 @@ public static partial class AutonomousBotGroupCoordinator
         public ushort RendezvousRegion { get; init; }
         public string LeaderName { get; init; } = string.Empty;
         public string RendezvousName { get; init; } = string.Empty;
+        public bool AvoidsFrontierCamps { get; init; }
         public GameBot Puller { get; init; }
         public bool LeaderReadyForAssembly { get; init; }
         /// <summary>Owner 2026-11-14: the group's time is up and its destination is the nearest border keep, where it dissolves.</summary>
@@ -211,6 +212,8 @@ public static partial class AutonomousBotGroupCoordinator
         public Dictionary<long, (int Deaths, long SinceTick)> CorpseCombatClearSince { get; } = new();
         /// <summary>The camp of the wipe that is being waited out was already set aside (once per wipe).</summary>
         public bool WipeRecorded { get; set; }
+        /// <summary>This PvE group was wiped out at (or on the way to) an outdoor frontier camp: its next camps lie outside the frontier.</summary>
+        public bool AvoidsFrontierCamps { get; set; }
         /// <summary>The members that died (or released and are on their way back) in the casualty episode being waited out.</summary>
         public HashSet<long> WipeEpisode { get; } = new();
         public string PhaseBeforeCasualty { get; set; } = string.Empty;
@@ -2711,6 +2714,14 @@ public static partial class AutonomousBotGroupCoordinator
                              $"zone=\"{session.Camp.ZoneName}\" phase=\"{session.PhaseBeforeCasualty}\" size={members.Length} " +
                              $"levels=\"{string.Join(",", members.Select(member => (int)member.Level))}\" " +
                              $"benchMinutes={WipedCampBenchMilliseconds / 60_000}");
+                    // Owner 2026-12-22: the group may try the frontier, but once wiped out there it hunts elsewhere until its task ends.
+                    if (!session.AvoidsFrontierCamps &&
+                        AutonomousFrontierCampPolicy.IsOutdoorFrontierCamp(session.Camp.IsFrontier, session.Camp.IsDungeon))
+                    {
+                        session.AvoidsFrontierCamps = true;
+                        Log.Info($"AUTONOMOUS_GROUP_LEAVES_FRONTIER group={session.Id} zone=\"{session.Camp.ZoneName}\" " +
+                                 "next camps are chosen outside the frontier while one fits");
+                    }
                 }
                 session.RecoveringBetweenPulls = true;
                 foreach (GameBot member in members.Where(member => member.IsAlive))
@@ -4073,6 +4084,7 @@ public static partial class AutonomousBotGroupCoordinator
             RendezvousRegion = session.RendezvousRegion,
             LeaderName = leader?.Name ?? string.Empty,
             RendezvousName = session.RendezvousName,
+            AvoidsFrontierCamps = session.AvoidsFrontierCamps,
             Puller = puller,
             LeaderReadyForAssembly = session.LeaderReadyForAssembly,
             Disbanding = session.Disbanding,

@@ -5041,6 +5041,10 @@ namespace DOL.GS
                     if (inside.Length > 0)
                         legal = inside;
                 }
+                // Before the environment and the level are drawn: the best level may exist only in the frontier.
+                if (pveGroup && _groupDirective.AvoidsFrontierCamps)
+                    legal = AutonomousFrontierCampPolicy.OutsideFrontierFirst(legal.ToArray(),
+                        camp => AutonomousFrontierCampPolicy.IsOutdoorFrontierCamp(camp.IsFrontier, camp.IsDungeon));
                 // Pick dungeon versus outdoor while every valid group level is
                 // still present. Selecting the exact level first could remove
                 // every dungeon candidate before the preference was rolled.
