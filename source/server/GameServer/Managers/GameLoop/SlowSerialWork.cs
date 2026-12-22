@@ -5,8 +5,9 @@ using DOL.Timing;
 namespace DOL.GS
 {
     /// <summary>
-    /// Owner 2026-12-22: names the slow step of the serial work NpcService does before the AI turns. Every bot waits for
-    /// it, and SERVER_STALL knows only the turns: stalls of 5-6 s after a start had no cause in the log. A step of
+    /// Owner 2026-12-22: names the slow step of an NpcService tick: the serial work before the AI turns, which every bot
+    /// waits for, the update of the brain list, and all the AI turns together. SERVER_STALL knows only the single turns:
+    /// stalls of 5-6 s after a start had no cause in the log. A step of
     /// <see cref="SlowMilliseconds"/> or more writes one SERVER_SLOW_STEP line; a slow inner step is also inside the line
     /// of the step around it.
     /// </summary>

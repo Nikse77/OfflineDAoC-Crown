@@ -36,7 +36,7 @@ namespace DOL.GS
             // Owner 2026-11-01: the RvR group leaders declare their next objective in the faction chat.
             AutonomousRvrChatAnnouncer.Tick();
             AutonomousWorldBotController.PrepareCampPlanningTick();
-            SlowSerialWork.Lap("RvR chat and camp planning", lap);
+            lap = SlowSerialWork.Lap("RvR chat and camp planning", lap);
             int lastValidIndex;
 
             try
@@ -51,7 +51,9 @@ namespace DOL.GS
                 return;
             }
 
+            lap = SlowSerialWork.Lap("brain list update", lap);
             GameLoop.ExecuteForEach(_list, lastValidIndex + 1, TickInternal);
+            SlowSerialWork.Lap("all AI turns", lap);
 
             if (Diagnostics.CheckServiceObjectCount)
                 Diagnostics.PrintServiceObjectCount(ServiceName, ref EntityCount, _list.Count);

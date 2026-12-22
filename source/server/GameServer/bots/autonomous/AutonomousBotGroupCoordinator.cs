@@ -492,7 +492,7 @@ public static partial class AutonomousBotGroupCoordinator
     /// <summary>
     /// Called once by the leader of a forming PvE party with the camp it would choose (null when none).
     /// The rendezvous moves to the safe town nearest that camp when one is closer than the original
-    /// town and valid for every member, and every member travels at once (no leader-first staging).
+    /// town, every member has a formation slot there and one of them can walk to it, and every member travels at once (no leader-first staging).
     /// Run 8: followers waited in place for the leader, then the assembled party travelled a median
     /// 102k units to its first camp, two thirds of them in another region.
     /// </summary>
