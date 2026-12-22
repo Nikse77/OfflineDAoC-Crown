@@ -492,7 +492,7 @@ namespace DOL.UnitTests
         }
 
         [TestCase(false)] [TestCase(true)]
-        public void BotConcentrationSpellCountIsUncappedButHumanLimitRemains(bool temporary)
+        public void ConcentrationSpellCountIsUncappedForBotsAndPlayers(bool temporary)
         {
             Bot bot = MakeBot(typeof(ClassShaman), 50, temporary);
             Player human = Actor<Player>(); human.Class = bot.Class; human.Level = 50;
@@ -506,9 +506,9 @@ namespace DOL.UnitTests
                 foreach (int count in new[] { 19, 20, 40 })
                 {
                     effects.Clear();
-                    // Only count is read by the cap; do not start real effects or timers.
+                    // Owner 2026-12-22: no count limit for players either. Do not start real effects or timers.
                     effects.AddRange(new ECSGameSpellEffect[count]);
-                    Assert.That(handler.CheckConcentrationCost(true), Is.EqualTo(caster is GameBot || count < 20));
+                    Assert.That(handler.CheckConcentrationCost(true), Is.True, $"{count} buffs, {caster.GetType().Name}");
                 }
                 Field(typeof(EffectListComponent), caster.effectListComponent, "_usedConcentration", caster.MaxConcentration);
                 Assert.That(handler.CheckConcentrationCost(true), Is.False, "Point budget remains authoritative.");
