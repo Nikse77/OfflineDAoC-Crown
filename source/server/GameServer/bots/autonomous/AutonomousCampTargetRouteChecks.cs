@@ -22,6 +22,20 @@ namespace DOL.GS
         /// </summary>
         public const int MaxSearchMilliseconds = 100;
 
+        /// <summary>
+        /// Owner 2026-12-22: a search that proved at least this many candidates and reached none asks whether the bot
+        /// stands on a cut-off scrap of navmesh (Wilisred, Dartmoor: from his spot none of 30 rockgrinders was
+        /// reachable, from 50 units east all of them were).
+        /// </summary>
+        public const int FloorStepAfterFailures = 2;
+
+        /// <summary>The scrap check runs at most this often per bot.</summary>
+        public const int FloorStepRetryMilliseconds = 10_000;
+
+        /// <summary>True when the search should check for a cut-off scrap under the bot (and step off it).</summary>
+        public static bool ShouldTryFloorStep(int checks, int reached, bool busy, long now, long nextAllowedTick) =>
+            !busy && checks >= FloorStepAfterFailures && reached == 0 && now >= nextAllowedTick;
+
         private readonly Func<long> _clock;
         private long _startedAt = -1;
 
@@ -62,6 +76,9 @@ namespace DOL.GS
         /// <summary>The proofs run so far in this search.</summary>
         public int Checks { get; private set; }
 
+        /// <summary>The proofs of this search that found a route.</summary>
+        public int Reached { get; private set; }
+
         /// <summary>
         /// The result for <paramref name="objectId"/>: the earlier proof of this search, else a new one while the budget
         /// lasts, else false (not proved this turn).
@@ -79,6 +96,8 @@ namespace DOL.GS
                 return false;
             Checks++;
             bool reachable = prove();
+            if (reachable)
+                Reached++;
             _results[objectId] = reachable;
             return reachable;
         }

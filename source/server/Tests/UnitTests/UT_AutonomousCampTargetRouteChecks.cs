@@ -81,6 +81,30 @@ namespace DOL.UnitTests
         }
 
         [Test]
+        public void ReachedCountsOnlyNewProofsThatFoundARoute()
+        {
+            var checks = new AutonomousCampTargetRouteChecks();
+            checks.IsReachable(1, () => false);
+            checks.IsReachable(2, () => true);
+            checks.IsReachable(2, () => true);
+            Assert.That(checks.Reached, Is.EqualTo(1));
+            Assert.That(checks.Checks, Is.EqualTo(2));
+        }
+
+        [Test]
+        public void TheFloorStepIsTriedOnlyAfterTwoFailedProofsAndNoSuccess()
+        {
+            Assert.Multiple(() =>
+            {
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, 100, 0), Is.True);
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(1, 0, false, 100, 0), Is.False, "one failure");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(3, 1, false, 100, 0), Is.False, "one reached");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, true, 100, 0), Is.False, "fighting");
+                Assert.That(AutonomousCampTargetRouteChecks.ShouldTryFloorStep(2, 0, false, 100, 101), Is.False, "too soon");
+            });
+        }
+
+        [Test]
         public void AFailedRouteIsRememberedOnlyBrieflyWhileBothStayPut()
         {
             Vector3 origin = new(554470, 562177, 5100);

@@ -68,6 +68,7 @@ namespace DOL.GS
         // stood at its camp (2026-10-29: seven bots 30 minutes with no kill, five more 3 minutes and counting).
         private long _nextRangedPullCheckTick;
         private long _nextFailedTargetRoutePruneTick;
+        private long _nextCampSearchFloorStepTick;
         private readonly Dictionary<ushort, AutonomousCampTargetRouteChecks.FailedTargetRoute> _failedTargetRoutes = new();
         private long _nextFailedSavageMeleePullPruneTick;
         private readonly Dictionary<ushort, long> _failedSavageMeleePullTargets = new();
@@ -4774,8 +4775,36 @@ namespace DOL.GS
             // Preserve the old cheap local lookup for ordinary pulls. Only an
             // empty local ring pays for the requested 5,000-unit expansion.
             // Only when every target is set aside is one of them pulled again.
-            return FindWithin(ImmediateTargetSearchRadius) ?? FindWithin(TargetSearchRadius) ??
+            GameNPC found = FindWithin(ImmediateTargetSearchRadius) ?? FindWithin(TargetSearchRadius) ??
                    FindWithin(TargetSearchRadius, honorSetAside: false);
+            if (found == null)
+                TryCampSearchFloorStep(bot, routeChecks, nowTick);
+            return found;
+        }
+
+        /// <summary>
+        /// Owner 2026-12-22: every proved candidate failed. A bot left on a cut-off scrap of navmesh (it can be walked
+        /// onto, nothing leads off it) failed all of them, turn after turn, until a move order happened to fail and the
+        /// route recovery stepped it off (Wilisred, Dartmoor: three 2.2 s turns). The same floor step runs here: it does
+        /// nothing when the bot has a local exit.
+        /// </summary>
+        private void TryCampSearchFloorStep(GameBot bot, AutonomousCampTargetRouteChecks routeChecks, long nowTick)
+        {
+            bool busy = bot.InCombat || bot.IsAttacking || bot.IsCasting || bot.IsOnStableMasterRoute ||
+                (bot.Brain as BotBrain)?.HasAggro == true;
+            if (!AutonomousCampTargetRouteChecks.ShouldTryFloorStep(routeChecks.Checks, routeChecks.Reached, busy,
+                    nowTick, _nextCampSearchFloorStepTick))
+                return;
+            _nextCampSearchFloorStepTick = nowTick + AutonomousCampTargetRouteChecks.FloorStepRetryMilliseconds;
+            Vector3 current = new(bot.X, bot.Y, bot.Z);
+            if (!AutonomousNavigationSurface.TryNearestWalkableFloor(PathfindingProvider.Instance, bot.CurrentZone,
+                    current, 300, out Vector3 floorStep) ||
+                !bot.MoveInRegion(bot.CurrentRegionID, (int)floorStep.X, (int)floorStep.Y, (int)floorStep.Z, bot.Heading, true))
+                return;
+            Log.Info($"AUTONOMOUS_FLOOR_STEP bot={bot.Name} id={bot.DatabaseID} region={bot.CurrentRegionID} " +
+                     $"from={(int)current.X},{(int)current.Y},{(int)current.Z} to={(int)floorStep.X},{(int)floorStep.Y},{(int)floorStep.Z} " +
+                     $"distance={Vector2.Distance(new(current.X, current.Y), new(floorStep.X, floorStep.Y)):0} " +
+                     $"reason=campSearch failedProofs={routeChecks.Checks}");
         }
 
         private void PatrolCamp(GameBot bot)
