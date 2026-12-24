@@ -70,6 +70,19 @@ and a directory entry (`tools/`) includes its files recursively. The list itself
 - A file whose hash does not match the server's stops the game client update and restores what was replaced. `game.dll` must be the
   already patched file on the server; the client only verifies its hash, it never patches the DLL.
 
+### The new client
+
+**NEW CLIENT** (under ENTER REALM) is one button for the new client (Crown Client), the program that will replace the original game client.
+It lives in `runtime\client-opendaoc\crown-client`, listed in `client-sync-files.txt` like the game client files.
+
+- Pressing it fetches the files of the new client that differ from the server's (only those: the original game may be running), checks every
+  hash, and starts `CrownClient.exe`. If a download fails, the version already there stays and the window says why.
+- It logs in with the server, the account and the password of this window. They are handed over on the program's standard input, never on
+  its command line, and its log (`crown-client\crown-client.log`) holds neither of them.
+- For now it logs in and shows the account's characters; it does not enter the world. An account can be in the game only once: close the
+  original client first when it uses the same account.
+- On the server PC it is started as it is, without looking for an update.
+
 ## A second account (a second player)
 
 - Accounts are created at the first login (`AutoAccountCreation` = True, and `allow_auto_account_creation`). A new `Account:` name in

@@ -13,6 +13,30 @@ namespace OfflineDaoc.Dashboard.Desktop.Web;
 internal sealed record GameClientManifestDto(string? Version, IReadOnlyList<ClientManifestFile> Files);
 
 /// <summary>
+/// Owner 2026-12-24: the new client (Crown Client), a program of its own that will replace the original game client. It lives in
+/// <c>runtime\client-opendaoc\crown-client</c>, is kept equal to the server's through the same list as the game client, and is started by
+/// the NEW CLIENT button. It gets the address, the account and the password on its standard input, never on the command line.
+/// </summary>
+internal static class NewClient
+{
+    public const string FolderName = "crown-client";
+    public const string FileName = "CrownClient.exe";
+    public const string ProcessName = "CrownClient";
+
+    public static bool IsOwnFile(string path) => path.StartsWith(FolderName + "/", StringComparison.OrdinalIgnoreCase);
+
+    public static List<ClientManifestFile> FilesOf(IEnumerable<ClientManifestFile> files) => files.Where(file => IsOwnFile(file.Path)).ToList();
+
+    /// <summary>The three lines the program reads; a line break inside a value would shift the others, so it is refused.</summary>
+    public static string InputFor(string address, string account, string password)
+    {
+        if (new[] { address, account, password }.Any(value => string.IsNullOrEmpty(value) || value.IndexOfAny(['\r', '\n']) >= 0))
+            throw new ArgumentException("The server address, the account or the password is not usable.");
+        return address + "\n" + account + "\n" + password + "\n";
+    }
+}
+
+/// <summary>
 /// Owner 2026-11-26: the server side of the game client sync. The server reads
 /// <c>runtime\client-opendaoc\client-sync-files.txt</c>; every line is a path relative to
 /// <c>runtime\client-opendaoc</c> (forward slashes in the manifest, Windows separators accepted in the list). Comments and blank lines are

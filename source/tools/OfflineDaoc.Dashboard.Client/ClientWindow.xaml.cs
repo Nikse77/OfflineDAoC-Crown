@@ -50,6 +50,7 @@ public partial class ClientWindow : Window
         CheckButton.Click += async (_, _) => await CheckServerAsync();
         UpdateButton.Click += async (_, _) => await UpdateAsync();
         EnterButton.Click += async (_, _) => await EnterRealmAsync();
+        NewClientButton.Click += async (_, _) => await StartNewClientAsync();
         Activated += async (_, _) =>
         {
             ShowGameState();
@@ -158,7 +159,7 @@ public partial class ClientWindow : Window
     {
         if (_busy) return;
         _busy = true;
-        EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
+        EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
         NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
         NoticeText.Text = "Checking every file against the server…";
         bool restarting = false;
@@ -199,7 +200,7 @@ public partial class ClientWindow : Window
             _busy = false;
             if (!restarting)
             {
-                EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+                EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
                 await RefreshGameClientStatusAsync(force: true);
             }
         }
@@ -359,7 +360,7 @@ public partial class ClientWindow : Window
     {
         if (_busy) return;
         _busy = true;
-        EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
+        EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
         NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
         NoticeText.Text = string.Empty;
         try
@@ -425,7 +426,68 @@ public partial class ClientWindow : Window
         finally
         {
             _busy = false;
-            EnterButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+            EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>
+    /// NEW CLIENT (owner 2026-12-24): one button that brings the new client up to date with the server and starts it with the server and the
+    /// account of this window. The original game client is not touched and may be running.
+    /// </summary>
+    private async Task StartNewClientAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = false;
+        NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+        NoticeText.Text = string.Empty;
+        try
+        {
+            string address = AddressBox.Text.Trim();
+            string account = AccountBox.Text.Trim();
+            string password = PasswordBox.Password;
+            if (!ServerAddress.IsValid(address)) { NoticeText.Text = "Enter the server's host name or IP address."; return; }
+            if (!ClientCredentials.IsValid(account, password))
+            {
+                NoticeText.Text = "Enter the account and the password (up to 20 characters each).";
+                return;
+            }
+
+            if (GameClientUpdater.IsNewClientRunning(_install))
+            {
+                NoticeText.Text = "The new client is already running.";
+                return;
+            }
+
+            if (!await CheckServerAsync())
+            {
+                NoticeText.Text = $"The server does not answer on {address}:{GamePort}. Is it running, and is the firewall open?";
+                return;
+            }
+
+            ServerAddress.Write(_install.Runtime, address);
+            ClientCredentials.WriteIfChanged(_install.Runtime, account, password);
+
+            NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Muted");
+            NoticeText.Text = "New client: checking for an update…";
+            GameClientCheckResult update = await GameClientUpdater.UpdateNewClientAsync(_install);
+            bool ready = update.Status is GameClientStatus.UpToDate or GameClientStatus.Local;
+            NoticeText.Foreground = (System.Windows.Media.Brush)FindResource(ready ? "Muted" : "Bad");
+            NoticeText.Text = update.Status == GameClientStatus.Local ? string.Empty : update.Message;
+            if (!ready) return;
+
+            _client.LaunchNewClient();
+            SetConnectionPanelVisible(false);
+        }
+        catch (Exception exception)
+        {
+            NoticeText.Foreground = (System.Windows.Media.Brush)FindResource("Bad");
+            NoticeText.Text = exception.Message;
+        }
+        finally
+        {
+            _busy = false;
+            EnterButton.IsEnabled = NewClientButton.IsEnabled = CheckButton.IsEnabled = UpdateButton.IsEnabled = true;
         }
     }
 

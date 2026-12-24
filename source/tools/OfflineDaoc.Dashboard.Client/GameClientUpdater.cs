@@ -72,11 +72,36 @@ internal static class GameClientUpdater
         return false;
     }
 
+    public static string NewClientFolder(Install install) => Path.Combine(ClientFolder(install), NewClient.FolderName);
+
+    public static bool IsNewClientRunning(Install install)
+    {
+        string program = Path.Combine(NewClientFolder(install), NewClient.FileName);
+        foreach (Process process in Process.GetProcessesByName(NewClient.ProcessName))
+        {
+            using (process)
+            {
+                try
+                {
+                    if (string.Equals(process.MainModule?.FileName, program, StringComparison.OrdinalIgnoreCase))
+                        return true;
+                }
+                catch (Exception) { /* a process we may not inspect is not ours */ }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>NEW CLIENT (owner 2026-12-24): only the files of the new client, so that nothing else is hashed or needs to be closed.</summary>
+    public static Task<GameClientCheckResult> UpdateNewClientAsync(Install install) =>
+        RunAsync(install, verifyAll: true, apply: true, newClientOnly: true);
+
     public static Task<GameClientCheckResult> CheckAsync(Install install) => RunAsync(install, verifyAll: false, apply: false);
 
     public static Task<GameClientCheckResult> UpdateAsync(Install install) => RunAsync(install, verifyAll: true, apply: true);
 
-    private static async Task<GameClientCheckResult> RunAsync(Install install, bool verifyAll, bool apply)
+    private static async Task<GameClientCheckResult> RunAsync(Install install, bool verifyAll, bool apply, bool newClientOnly = false)
     {
         string address = ServerAddress.Read(install.Runtime);
         if (address == ServerAddress.Local)
@@ -100,6 +125,14 @@ internal static class GameClientUpdater
             if (manifest.Files == null)
                 return new(GameClientStatus.Failed, "The server returned no game client file list.");
 
+            if (newClientOnly)
+            {
+                List<ClientManifestFile> own = NewClient.FilesOf(manifest.Files);
+                if (own.Count == 0)
+                    return new(GameClientStatus.NotConfigured, "The server does not offer the new client yet.");
+                manifest = manifest with { Files = own };
+            }
+
             var planManifest = new ClientManifestDto(manifest.Version, manifest.Files);
             string? localVersion = ReadVersion(versionFile);
             bool quickVersionMatches = !verifyAll && localVersion != null &&
@@ -107,13 +140,19 @@ internal static class GameClientUpdater
             bool sizesDiffer = quickVersionMatches && SizesDiffer(root, manifest.Files);
             List<ClientManifestFile> plan = await Task.Run(() =>
                 ClientUpdate.Plan(root, planManifest, localVersion, verifyAll || sizesDiffer));
+            // The version stands for the whole list: an update of the new client alone must not say that the rest is up to date too.
+            string what = newClientOnly ? "New client" : "Game client";
             if (plan.Count == 0)
             {
-                WriteVersion(versionFile, manifest.Version);
-                return new(GameClientStatus.UpToDate, "Game client is up to date.");
+                if (!newClientOnly) WriteVersion(versionFile, manifest.Version);
+                return new(GameClientStatus.UpToDate, $"{what} is up to date.");
             }
 
-            if (IsGameRunning(ClientProgramFolder(install)))
+            if (plan.Any(file => NewClient.IsOwnFile(file.Path)) && IsNewClientRunning(install))
+                return new(GameClientStatus.GameRunning,
+                    apply ? $"{what} not updated: close the new client." : "Game client update available — close the new client, then press UPDATE.",
+                    plan.Count);
+            if (!newClientOnly && IsGameRunning(ClientProgramFolder(install)))
                 return new(GameClientStatus.GameRunning,
                     apply ? "Game client not updated: close the game." : "Game client update available — close the game, then press UPDATE.",
                     plan.Count);
@@ -129,20 +168,21 @@ internal static class GameClientUpdater
                 UpdateWindow progressWindow = new();
                 window = progressWindow;
                 progressWindow.Show();
-                progressWindow.Report($"Updating game client ({plan.Count} files)…", 0);
+                string updating = newClientOnly ? "new client" : "game client";
+                progressWindow.Report($"Updating {updating} ({plan.Count} files)…", 0);
                 var progress = new Progress<(int Done, int Total)>(step =>
-                    progressWindow.Report($"Updating game client… {step.Done}/{step.Total}", (double)step.Done / step.Total));
+                    progressWindow.Report($"Updating {updating}… {step.Done}/{step.Total}", (double)step.Done / step.Total));
                 await ClientUpdate.StageAsync(plan, staging,
                     async (path, cancel) => await http.GetStreamAsync($"{GameClientManifest.FileRoute}?path={Uri.EscapeDataString(path)}", cancel),
                     progress, CancellationToken.None);
                 await Task.Run(() => ClientUpdate.Backup(root, plan, backup));
-                progressWindow.Report("Applying game client files…", 1);
+                progressWindow.Report($"Applying {updating} files…", 1);
                 await Task.Run(() => Apply(root, staging, backup, plan));
-                WriteVersion(versionFile, manifest.Version);
-                ClientUpdate.Log(updateFolder, $"game client: updated {plan.Count} files for {manifest.Version}");
+                if (!newClientOnly) WriteVersion(versionFile, manifest.Version);
+                ClientUpdate.Log(updateFolder, $"{updating}: updated {plan.Count} files for {manifest.Version}");
                 TryDelete(staging);
                 TryDelete(backup);
-                return new(GameClientStatus.UpToDate, $"Game client updated ({plan.Count} file(s)).", 0, Changed: true);
+                return new(GameClientStatus.UpToDate, $"{what} updated ({plan.Count} file(s)).", 0, Changed: true);
             }
             catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or OperationCanceledException or IOException
                                            or UnauthorizedAccessException or InvalidDataException or JsonException or Win32Exception)
@@ -150,7 +190,7 @@ internal static class GameClientUpdater
                 ClientUpdate.Log(updateFolder, $"game client no update: {ex.GetType().Name}: {ex.Message}");
                 TryDelete(staging);
                 TryDelete(backup);
-                return new(GameClientStatus.Failed, $"Game client update failed: {ex.Message}");
+                return new(GameClientStatus.Failed, $"{what} update failed: {ex.Message}");
             }
             finally
             {

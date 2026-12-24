@@ -32,6 +32,28 @@ namespace DOL.UnitTests
         [TearDown]
         public void TearDown() => Directory.Delete(_root, true);
 
+        [Test]
+        public void NewClient_FilesAreToldApartFromTheGameClient()
+        {
+            Write("crown-client/CrownClient.exe", "new client");
+            Write("crown-client/data/look.bin", "look");
+            WriteList("app/game.dll", "crown-client");
+
+            var files = NewClient.FilesOf(GameClientManifest.Build(_root, _list).Files);
+
+            Assert.That(files.Select(file => file.Path), Is.EquivalentTo(new[] { "crown-client/CrownClient.exe", "crown-client/data/look.bin" }));
+            Assert.That(NewClient.IsOwnFile("crown-client-old/CrownClient.exe"), Is.False);
+            Assert.That(NewClient.IsOwnFile("app/crown-client/CrownClient.exe"), Is.False);
+        }
+
+        [Test]
+        public void NewClient_InputIsThreeLinesAndRefusesALineBreak()
+        {
+            Assert.That(NewClient.InputFor("192.168.1.2", "tester", "secret"), Is.EqualTo("192.168.1.2\ntester\nsecret\n"));
+            Assert.Throws<ArgumentException>(() => NewClient.InputFor("192.168.1.2", "tester", "sec\nret"));
+            Assert.Throws<ArgumentException>(() => NewClient.InputFor("192.168.1.2", "", "secret"));
+        }
+
         private void Write(string relative, string text)
         {
             string path = Path.Combine(_root, relative.Replace('/', Path.DirectorySeparatorChar));

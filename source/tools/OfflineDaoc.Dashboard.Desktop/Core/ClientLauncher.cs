@@ -88,6 +88,29 @@ internal sealed class ClientLauncher
             ClientSessionDiagnostics.Start(client, ClassicDirectory, _install.LogsDirectory);
     }
 
+    /* ---------------- new client ---------------- */
+
+    private string NewClientProgram => Path.Combine(_install.Runtime, Web.GameClientManifest.RootFolderName, Web.NewClient.FolderName, Web.NewClient.FileName);
+
+    /// <summary>Owner 2026-12-24: starts the new client; address, account and password go through its standard input, never on the command line.</summary>
+    public void LaunchNewClient()
+    {
+        if (!File.Exists(NewClientProgram))
+            throw new FileNotFoundException("The new client is not installed yet.");
+
+        var credentials = PortableCredentials.ReadOrCreate(_install.Runtime);
+        string input = Web.NewClient.InputFor(ServerAddress.Read(_install.Runtime), credentials.Account, credentials.Password);
+        using Process client = Process.Start(new ProcessStartInfo(NewClientProgram)
+        {
+            WorkingDirectory = Path.GetDirectoryName(NewClientProgram)!,
+            UseShellExecute = false,
+            RedirectStandardInput = true,
+            StandardInputEncoding = System.Text.Encoding.Latin1,
+        }) ?? throw new InvalidOperationException("The new client did not start.");
+        client.StandardInput.Write(input);
+        client.StandardInput.Close();
+    }
+
     // Use this installation's own client profile (paths.dat settings=), never another copy's preferences.
     private void EnsureBorderlessFullscreen()
     {

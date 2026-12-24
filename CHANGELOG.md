@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- NEW CLIENT button in the client dashboard (owner 2026-12-24): updates and starts the new client (Crown Client), the program that will replace the original game client; for now it logs in and shows the account's characters. Only the files under `client-opendaoc\crown-client` are compared and fetched, so the original game may stay open; address, account and password go through the program's standard input, never on the command line. UPDATE keeps those files equal too, and waits when the new client is running (`NewClient`, `GameClientUpdater.UpdateNewClientAsync`, `ClientLauncher.LaunchNewClient`; see docs/LAN-PLAY.md)
+
 - A bot walking to its group's meetup speeds up when its speed song comes back (owner 2026-12-22): the full-speed mark added on 2026-12-21 was lost at the next AI turn, because the meetup code calls `StopFollowing` at every turn and that counted as a new order. Giselalanne (Minstrel, leader of albion-463029-009, `/checkbot` 17:03) walked from a siege to Castle Sauvage at 195 of 488. `NpcMovementComponent.StopFollowing` now keeps the mark of the walk under way; a stop, a new order or a follow still clears it. `UT_FullSpeedOrder`. Not built or run yet.
 
 - `/buffgroup base` and `/buffgroup spec` (owner 2026-12-22): the first casts only Constitution, Dexterity, Strength and base AF, the second only Dexterity/Quickness, Strength/Constitution, Acuity and spec AF; `/buffgroup` alone still casts all eight. Any other word shows the syntax. `GroupBuffPlan.TryParseSet`, `UT_GroupBuffPlan`. Not built or run yet.
