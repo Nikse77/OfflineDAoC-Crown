@@ -107,6 +107,24 @@ public sealed class UT_RealmExchangeInterface
     }
 
     [Test]
+    public void FindExchangeItems_FindsStrengthWhoseNumberIsZero()
+    {
+        DbInventoryItem strong = Listing("Strong gloves", RealmExchangeBroker.HiberniaOwnerLot, eObjectType.Leather, 15);
+        strong.Bonus1Type = (int)eProperty.Strength;
+        strong.Bonus1 = 10;
+        Add(strong);
+
+        DbInventoryItem quick = Listing("Quick gloves", RealmExchangeBroker.HiberniaOwnerLot, eObjectType.Leather, 15);
+        quick.Bonus1Type = (int)eProperty.Quickness;
+        quick.Bonus1 = 10;
+        Add(quick);
+
+        MarketSearch.SearchData search = new() { name = string.Empty, bonus1 = 1, bonus1Value = 0, levelMax = 50 };
+
+        Assert.That(new MarketSearch(null).FindExchangeItems(search, RealmExchangeBroker.HiberniaOwnerLot), Is.EqualTo(new[] { strong }));
+    }
+
+    [Test]
     public void FindExchangeItems_ReturnsAllMatchesBeyondHousingCapInStableOrder()
     {
         for (int index = 0; index < 301; index++)

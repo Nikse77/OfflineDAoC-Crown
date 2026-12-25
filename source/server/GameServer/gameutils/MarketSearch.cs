@@ -920,7 +920,7 @@ namespace DOL.GS
 
         protected virtual bool CheckForBonus(DbInventoryItem item, int bonus)
         {
-            if (bonus > 0)
+            if (bonus >= 0) // 0 is Strength
             {
                 switch (bonus)
                 {
