@@ -7,7 +7,7 @@ namespace OfflineDaoc.ArmorSets;
 /// </summary>
 public static class Dds
 {
-    // The header of the owner's textures in mskin097.mpk (originally the stock crown texture's): height, width, top level size
+    // The header of the owner's textures (originally the stock crown texture's): height, width, top level size
     // and mip count are written per texture. The last 8 bytes ("DDSX" area, all 0xFF) are kept as the stock header has them.
     private const string HeaderHex =
         "444453207c00000007100a00000200000001000000000100000000000a000000" +

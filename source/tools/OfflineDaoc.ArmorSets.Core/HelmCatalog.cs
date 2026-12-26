@@ -14,29 +14,25 @@ public sealed record HelmShape(int StockObjectId, string Name, string Models);
 /// <summary>One item of a helm look: its objects.csv id, its name and its shape's models.</summary>
 public sealed record HelmPiece(int ObjectId, string Name, string Models);
 
-/// <summary>A helm look of the owner: one texture in items/pskins/pskin097.mpk worn by one item per shape.</summary>
-public sealed record HelmLook(string Name, int PSkinId, string Texture, HelmLayout? Layout, IReadOnlyList<HelmPiece> Pieces);
+/// <summary>A helm look of the owner: one texture worn by one item per shape.</summary>
+public sealed record HelmLook(string Name, string Texture, HelmLayout? Layout, IReadOnlyList<HelmPiece> Pieces);
 
-/// <summary>What a new helm look or new shapes add: the objects rows, and for a new look its pskins row.</summary>
-public sealed record HelmPlan(string Name, string Texture, int PSkinId, HelmLayout Layout, IReadOnlyList<HelmPiece> Pieces,
-    IReadOnlyList<string[]> ObjectRows, string[]? PSkinRow);
+/// <summary>What a new helm look or new shapes add: the items and their rows of the list.</summary>
+public sealed record HelmPlan(string Name, string Texture, HelmLayout Layout, IReadOnlyList<HelmPiece> Pieces, IReadOnlyList<SetRow> Rows);
 
 /// <summary>
-/// Owner 2026-12-13: the owner's helm looks. A helm item has its texture in objects.csv column 12 (Helm) and its twelve Catacombs
-/// models in columns 79-90; column 91 (Cata Helm Texture) gives the Catacombs models a texture of their own. A look is a pskins
-/// row "&lt;look&gt; Helm" on "helm_&lt;look&gt;.dds" in the owner's archive items/pskins/pskin097.mpk, and copies of stock helms (one per
-/// shape the owner picks) with that row in columns 12, 22 and 91: the "Test Helm Red" of 2026-12-13 showed red on the Catacombs
-/// models that way. Helms sharing one model also share their texture layout, so the shapes of a layout are the models linked,
-/// through the textures they wear, to its template. The stock helms, the crowns and the armor sets are never changed.
+/// Owner 2026-12-13: the owner's helm looks. A stock helm has its texture in objects.csv column 12 (Helm) and its twelve Catacombs
+/// models in columns 79-90. A look is one picture "helm_&lt;look&gt;" worn by things shaped as stock helms, one per shape the owner
+/// picks; since 2026-12-26 they are rows of <see cref="SetList"/>. Helms sharing one model also share their texture layout, so the
+/// shapes of a layout are the models linked, through the textures they wear, to its template. The stock helms, the crowns and the
+/// armor sets are never changed.
 /// </summary>
 public static class HelmCatalog
 {
     public const int HelmColumn = 12;
-    public const int TextureColumn = 22;
     public const int FirstModelColumn = 79;
     public const int ModelColumns = 12;
     public const int CataTextureColumn = 91;
-    public const int OwnerArchive = 97;
     public const string TexturePrefix = "helm_";
 
     /// <summary>
@@ -92,7 +88,7 @@ public static class HelmCatalog
         int.TryParse(field, out int id) && data.PSkins.Rows.TryGetValue(id, out string[]? row) && row.Length > 4 ? row : null;
 
     private static bool IsOwnerTexture(string[]? pskin) =>
-        pskin != null && pskin[4] == OwnerArchive.ToString() && TextureName(pskin[2]).StartsWith(TexturePrefix, StringComparison.Ordinal);
+        pskin != null && pskin[4] == ArmorCatalog.OwnerArchive.ToString() && TextureName(pskin[2]).StartsWith(TexturePrefix, StringComparison.Ordinal);
 
     /// <summary>The shapes of a layout, by the id of their stock helm. The owner's helms are not shapes.</summary>
     public static IReadOnlyList<HelmShape> Shapes(GameData data, HelmLayout layout)
@@ -125,7 +121,7 @@ public static class HelmCatalog
             .Select(row => PSkin(data, row[HelmColumn])).Where(pskin => pskin != null && !IsOwnerTexture(pskin))
             .GroupBy(pskin => TextureName(pskin![2]))
             .Select(group => (group.Key, (IReadOnlyList<int>)group.Select(p => int.TryParse(p![4], out int n) ? n : -1)
-                .Where(n => n >= 0 && n != OwnerArchive).Distinct().ToArray()))
+                .Where(n => n >= 0 && n != ArmorCatalog.OwnerArchive).Distinct().ToArray()))
             .Where(t => t.Item2.Count > 0).OrderBy(t => t.Key, StringComparer.Ordinal).ToArray();
     }
 
@@ -154,122 +150,91 @@ public static class HelmCatalog
         return $"{layout.Name.ToLowerInvariant().Replace(' ', '-')}-{(label.Length > 0 ? label + "-" : "")}{texture}.png";
     }
 
-    /// <summary>The owner's helm looks: every pskins row on a helm_ texture of pskin097.mpk, with the items that wear it.</summary>
-    public static IReadOnlyList<HelmLook> OwnerHelms(GameData data)
-    {
-        var looks = new List<HelmLook>();
-        foreach (var (id, pskin) in data.PSkins.Rows.OrderBy(pair => pair.Key))
+    /// <summary>The owner's helm looks: the rows of the list that wear one helm picture.</summary>
+    public static IReadOnlyList<HelmLook> OwnerHelms(GameData data, SetList list) =>
+        list.Rows.Where(row => row.Helm != null).GroupBy(row => row.Helm!).Select(group =>
         {
-            if (!IsOwnerTexture(pskin)) continue;
-            var pieces = data.Objects.Rows.Where(pair => pair.Value.Length > HelmColumn && pair.Value[HelmColumn] == id.ToString())
-                .OrderBy(pair => pair.Key).Select(pair => new HelmPiece(pair.Key, pair.Value[1], Models(pair.Value))).ToArray();
-            string name = pskin[1].EndsWith(" Helm", StringComparison.Ordinal) ? pskin[1][..^5] : pskin[1];
+            var pieces = group.Select(row => new HelmPiece(row.Model, row.Name,
+                data.Objects.Rows.TryGetValue(row.Like, out string[]? stock) ? Models(stock) : "")).ToArray();
+            string first = pieces[0].Name;
+            int at = first.IndexOf(PieceWord, StringComparison.Ordinal);
             HelmLayout? layout = Layouts.FirstOrDefault(l => Shapes(data, l).Any(shape => pieces.Any(piece => piece.Models == shape.Models)));
-            looks.Add(new HelmLook(name, id, TextureName(pskin[2]), layout, pieces));
-        }
-        return looks;
-    }
+            return new HelmLook(at > 0 ? first[..at] : first, group.Key, layout, pieces);
+        }).ToArray();
+
+    private const string PieceWord = " Helm - ";
 
     /// <summary>The item name of a look's shape: "&lt;look&gt; Helm - &lt;stock helm name&gt;".</summary>
-    public static string PieceName(string look, HelmShape shape) => $"{look} Helm - {shape.Name}";
+    public static string PieceName(string look, HelmShape shape) => $"{look}{PieceWord}{shape.Name}";
 
     /// <summary>
-    /// Plans a new helm look: a pskins row on helm_&lt;look&gt;.dds in pskin097.mpk and one copy of each chosen shape's stock helm.
-    /// Refuses a bad or used name, a used texture name, no shape, and a shape of another layout.
+    /// Plans a new helm look: the picture helm_&lt;look&gt; and one thing for each chosen shape. Refuses a bad or used name, a used
+    /// texture name, no shape, and a shape of another layout.
     /// </summary>
-    public static HelmPlan PlanNewLook(GameData data, string name, HelmLayout layout, IReadOnlyList<HelmShape> shapes)
+    public static HelmPlan PlanNewLook(GameData data, SetList list, string name, HelmLayout layout, IReadOnlyList<HelmShape> shapes)
     {
         name = name.Trim();
         if (!ArmorCatalog.IsValidName(name))
             throw new ArgumentException("The look name must be 3 to 40 letters, digits, spaces, apostrophes or dashes, starting with a letter.");
-        if (OwnerHelms(data).Any(look => string.Equals(look.Name, name, StringComparison.OrdinalIgnoreCase)))
+        if (OwnerHelms(data, list).Any(look => string.Equals(look.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"A helm look named \"{name}\" already exists.");
         string texture = TexturePrefix + ArmorCatalog.Look(name);
-        if (data.PSkins.Rows.Values.Any(row => row.Length > 2 && TextureName(row[2]) == texture))
+        if (list.Rows.Any(row => row.Helm == texture))
             throw new ArgumentException($"The texture {texture}.dds already exists; choose another name.");
-        int pskinId = data.PSkins.MaxId + 1;
-        string[] pskin = [pskinId.ToString(), $"{name} Helm", $"{texture}.dds", "0", OwnerArchive.ToString(), "0", "0", "", ""];
-        var (pieces, rows) = Copies(data, name, layout, shapes, pskinId, new HashSet<string>());
-        return new HelmPlan(name, texture, pskinId, layout, pieces, rows, pskin);
+        return Plan(data, list, name, texture, layout, shapes, new HashSet<string>());
     }
 
-    /// <summary>Plans more shapes for one of the owner's looks: copies of their stock helms on the look's texture.</summary>
-    public static HelmPlan PlanAddShapes(GameData data, HelmLook look, IReadOnlyList<HelmShape> shapes)
+    /// <summary>Plans more shapes for one of the owner's looks: things shaped as their stock helms, with the look's picture.</summary>
+    public static HelmPlan PlanAddShapes(GameData data, SetList list, HelmLook look, IReadOnlyList<HelmShape> shapes)
     {
-        HelmLook owned = Owned(data, look);
+        HelmLook owned = Owned(data, list, look);
         HelmLayout layout = owned.Layout ?? throw new InvalidDataException($"{owned.Name} has no known layout.");
-        var (pieces, rows) = Copies(data, owned.Name, layout, shapes, owned.PSkinId, owned.Pieces.Select(p => p.Models).ToHashSet());
-        return new HelmPlan(owned.Name, owned.Texture, owned.PSkinId, layout, pieces, rows, null);
+        return Plan(data, list, owned.Name, owned.Texture, layout, shapes, owned.Pieces.Select(p => p.Models).ToHashSet());
     }
 
-    private static (IReadOnlyList<HelmPiece>, IReadOnlyList<string[]>) Copies(GameData data, string name, HelmLayout layout,
-        IReadOnlyList<HelmShape> shapes, int pskinId, ISet<string> existing)
+    private static HelmPlan Plan(GameData data, SetList list, string name, string texture, HelmLayout layout, IReadOnlyList<HelmShape> shapes,
+        IReadOnlySet<string> existing)
     {
         if (shapes.Count == 0) throw new ArgumentException("Choose at least one shape.");
         var allowed = Shapes(data, layout).Select(shape => shape.Models).ToHashSet();
-        var names = data.Objects.Rows.Values.Select(row => row.Length > 1 ? row[1] : "").ToHashSet(StringComparer.OrdinalIgnoreCase);
-        int next = data.Objects.MaxId + 1;
+        var names = list.NamesInUse(data, new HashSet<int>());
+        int next = list.NextModel(data);
         var pieces = new List<HelmPiece>();
-        var rows = new List<string[]>();
+        var rows = new List<SetRow>();
         foreach (HelmShape shape in shapes.DistinctBy(s => s.Models).OrderBy(s => s.StockObjectId))
         {
             if (!allowed.Contains(shape.Models)) throw new ArgumentException($"{shape.Name} is not a {layout.Name} shape.");
             if (existing.Contains(shape.Models)) throw new ArgumentException($"{name} already has the shape {shape.Name}.");
             string pieceName = PieceName(name, shape);
             if (names.Contains(pieceName)) throw new ArgumentException($"An item named \"{pieceName}\" already exists.");
-            string[] row = (string[])data.Objects.Rows[shape.StockObjectId].Clone();
-            string stockSkin = row[HelmColumn];
-            row[0] = next.ToString();
-            row[1] = pieceName;
-            row[HelmColumn] = pskinId.ToString();
-            if (row[TextureColumn] == stockSkin) row[TextureColumn] = pskinId.ToString();
-            row[CataTextureColumn] = pskinId.ToString();
-            rows.Add(row);
+            rows.Add(new SetRow(next, shape.StockObjectId, pieceName, [(SetRow.HelmPart, texture)]));
             pieces.Add(new HelmPiece(next, pieceName, shape.Models));
             next++;
         }
-        return (pieces, rows);
+        return new HelmPlan(name, texture, layout, pieces, rows);
     }
 
-    /// <summary>Adds a plan's rows to the tables.</summary>
-    public static void AddRows(GameData data, HelmPlan plan)
-    {
-        if (plan.PSkinRow != null) data.PSkins.Add(plan.PSkinRow);
-        foreach (string[] row in plan.ObjectRows) data.Objects.Add(row);
-    }
-
-    private static HelmLook Owned(GameData data, HelmLook look) =>
-        OwnerHelms(data).SingleOrDefault(l => l.PSkinId == look.PSkinId && l.Name == look.Name)
+    private static HelmLook Owned(GameData data, SetList list, HelmLook look) =>
+        OwnerHelms(data, list).SingleOrDefault(l => l.Texture == look.Texture && l.Name == look.Name)
         ?? throw new ArgumentException($"{look.Name} is not one of your helm looks.");
 
     /// <summary>
-    /// Renames one of the owner's helm looks: its pskins row becomes "&lt;new&gt; Helm" and its items "&lt;new&gt; Helm - &lt;shape&gt;". Ids and
-    /// the texture name do not change. Refuses a bad name, the same name and a name another look or item has.
+    /// The list with one of the owner's helm looks renamed: its things become "&lt;new&gt; Helm - &lt;shape&gt;". Model numbers and the
+    /// texture name do not change. Refuses a bad name, the same name and a name another look or item has.
     /// </summary>
-    public static void Rename(GameData data, HelmLook look, string newName)
+    public static SetList Rename(GameData data, SetList list, HelmLook look, string newName)
     {
         newName = newName.Trim();
-        HelmLook owned = Owned(data, look);
+        HelmLook owned = Owned(data, list, look);
         if (!ArmorCatalog.IsValidName(newName))
             throw new ArgumentException("The look name must be 3 to 40 letters, digits, spaces, apostrophes or dashes, starting with a letter.");
         if (newName == owned.Name) throw new ArgumentException("The new name is the same as the old one.");
-        if (OwnerHelms(data).Any(l => l.PSkinId != owned.PSkinId && string.Equals(l.Name, newName, StringComparison.OrdinalIgnoreCase)))
+        if (OwnerHelms(data, list).Any(l => l.Texture != owned.Texture && string.Equals(l.Name, newName, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"A helm look named \"{newName}\" already exists.");
-        var ownIds = owned.Pieces.Select(p => p.ObjectId).ToHashSet();
-        var otherNames = data.Objects.Rows.Where(pair => !ownIds.Contains(pair.Key)).Select(pair => pair.Value.Length > 1 ? pair.Value[1] : "")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        string oldPrefix = $"{owned.Name} Helm - ", newPrefix = $"{newName} Helm - ";
-        var renamed = new List<string[]>();
-        foreach (HelmPiece piece in owned.Pieces)
-        {
-            string[] row = (string[])data.Objects.Rows[piece.ObjectId].Clone();
-            row[1] = row[1].StartsWith(oldPrefix, StringComparison.Ordinal) ? newPrefix + row[1][oldPrefix.Length..] : $"{newName} Helm";
-            if (otherNames.Contains(row[1])) throw new ArgumentException($"An item named \"{row[1]}\" already exists.");
-            renamed.Add(row);
-        }
-        foreach (string[] row in renamed) data.Objects.Replace(row);
-        string[] pskin = (string[])data.PSkins.Rows[owned.PSkinId].Clone();
-        pskin[1] = $"{newName} Helm";
-        data.PSkins.Replace(pskin);
+        var others = list.NamesInUse(data, owned.Pieces.Select(p => p.ObjectId).ToHashSet());
+        var names = owned.Pieces.ToDictionary(p => p.ObjectId, p => p.Name.StartsWith(owned.Name + PieceWord, StringComparison.Ordinal)
+            ? newName + p.Name[owned.Name.Length..] : $"{newName}{PieceWord}{p.ObjectId}");
+        if (names.Values.FirstOrDefault(others.Contains) is { } used) throw new ArgumentException($"An item named \"{used}\" already exists.");
+        return list.Renamed(names);
     }
 }

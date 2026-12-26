@@ -8,38 +8,6 @@ namespace OfflineDaoc.ArmorSets.Tests;
 public class CoreTests
 {
     [Test]
-    public void TheCrcIsZlibs() => Assert.That(Crc32.Of(Encoding.ASCII.GetBytes("123456789")), Is.EqualTo(0xCBF43926u));
-
-    [Test]
-    public void AnArchiveReadsBackWhatWasWritten()
-    {
-        var archive = new Mpk("MPAK\u0002"u8.ToArray(), "test.mpk",
-            [new MpkEntry("a.dds", 7, 4, [1, 2, 3]), new MpkEntry("b.csv", 7, 4, Encoding.ASCII.GetBytes("1,x\r\n"))]);
-        Mpk read = Mpk.Read(archive.Write());
-        Assert.Multiple(() =>
-        {
-            Assert.That(read.ArchiveName, Is.EqualTo("test.mpk"));
-            Assert.That(read.Entries.Select(e => e.Name), Is.EqualTo(new[] { "a.dds", "b.csv" }));
-            Assert.That(read.Entries[0].Data, Is.EqualTo(new byte[] { 1, 2, 3 }));
-            Assert.That(read.Entries[1].Field0, Is.EqualTo(7u));
-            Assert.That(read.Entries[1].Field1, Is.EqualTo(4u));
-            // A rewrite keeps a file's compressed bytes as they were read.
-            Assert.That(Mpk.Read(read.Write()).Entries[1].Compressed, Is.EqualTo(read.Entries[1].Compressed));
-        });
-    }
-
-    [Test]
-    public void AnArchiveIsSortedByNameCaseIgnored()
-    {
-        var archive = new Mpk("MPAK\u0002"u8.ToArray(), "t.mpk",
-            [new MpkEntry("cata_b.dds", 0, 0, [1]), new MpkEntry("Cata_A.dds", 0, 0, [1]), new MpkEntry("cata_c.dds", 0, 0, [1])]);
-        Assert.That(archive.IsSortedAndUnique(), Is.False);
-        archive.SortByName();
-        Assert.That(archive.Entries.Select(e => e.Name), Is.EqualTo(new[] { "Cata_A.dds", "cata_b.dds", "cata_c.dds" }));
-        Assert.That(archive.IsSortedAndUnique(), Is.True);
-    }
-
-    [Test]
     public void AFlatBlockHasOneColourAndNoIndexes()
     {
         var block = Enumerable.Repeat((200, 100, 50), 16).ToArray();
@@ -110,37 +78,54 @@ public class CoreTests
     }
 
     [Test]
-    public void RowsAreOnlyAddedAtTheEnd()
+    public void ATableGivesItsRowsByNumber()
     {
-        byte[] original = Encoding.Latin1.GetBytes("Information,,Skin\r\n5,a,b\r\n7,c,d\r\n");
-        var table = new GameTable("pskins.csv", original);
+        var table = new GameTable("pskins.csv", Encoding.Latin1.GetBytes("Information,,Skin\r\n5,a,b\r\n7,c,d\r\n"));
         Assert.That(table.MaxId, Is.EqualTo(7));
-        Assert.Throws<InvalidOperationException>(() => table.Add(["5", "x", "y"]));
-        Assert.Throws<ArgumentException>(() => table.Add(["8", "x,y", "z"]));
-        table.Add(["8", "x", "y"]);
-        Assert.That(table.Bytes(), Is.EqualTo(original.Concat(Encoding.Latin1.GetBytes("8,x,y\r\n")).ToArray()));
+        Assert.That(table.Rows.Keys, Is.EquivalentTo(new[] { 5, 7 }));
+        Assert.That(table.Rows[7], Is.EqualTo(new[] { "7", "c", "d" }));
+    }
+
+    private const string List = "model;like;name;pictures\n4842;46;Royal Armor Breast;man=cata_royal_a woman=cata_royal_b\n" +
+                                "4907;63;Red Helm - Cap;helm=helm_red\n";
+
+    [Test]
+    public void AListComesBackAsItWasWritten()
+    {
+        SetList list = SetList.Read(Encoding.ASCII.GetBytes(List));
+        Assert.Multiple(() =>
+        {
+            Assert.That(Encoding.ASCII.GetString(list.Write()), Is.EqualTo(List));
+            Assert.That(Encoding.ASCII.GetString(SetList.Read(Encoding.ASCII.GetBytes(List.Replace("\n", "\r\n"))).Write()), Is.EqualTo(List), "line ends of Windows");
+            Assert.That(list.MaxModel, Is.EqualTo(4907));
+            Assert.That(list.Rows[0].Helm, Is.Null);
+            Assert.That(list.Rows[0].Pictures, Is.EqualTo(new[] { ("man", "cata_royal_a"), ("woman", "cata_royal_b") }));
+            Assert.That(list.Rows[1].Helm, Is.EqualTo("helm_red"));
+        });
     }
 
     [Test]
-    public void ARowIsReplacedInPlaceAndTheOthersKeepTheirBytes()
+    public void AChangeGivesANewListAndLeavesTheOldOne()
     {
-        byte[] original = Encoding.Latin1.GetBytes("Information,,Skin\r\n5,a,b\r\n7,c,d\r\n");
-        var table = new GameTable("pskins.csv", original);
-        Assert.Throws<InvalidOperationException>(() => table.Replace(["6", "x", "y"]));
-        Assert.Throws<ArgumentException>(() => table.Replace(["5", "x,y", "z"]));
-        table.Replace(["5", "renamed", "b"]);
-        table.Add(["8", "x", "y"]);
-        Assert.That(table.Changed, Is.True);
-        Assert.That(Encoding.Latin1.GetString(table.Bytes()), Is.EqualTo("Information,,Skin\r\n5,renamed,b\r\n7,c,d\r\n8,x,y\r\n"));
-        Assert.Throws<InvalidOperationException>(() => table.Replace(["8", "z", "z"]), "an added row is not an original one");
+        SetList list = SetList.Read(Encoding.ASCII.GetBytes(List));
+        SetList more = list.With([new SetRow(4908, 62, "Blue Helm - Hood", [("helm", "helm_blue")])]);
+        SetList renamed = more.Renamed(new Dictionary<int, string> { [4907] = "Pink Helm - Cap" });
+        Assert.Multiple(() =>
+        {
+            Assert.That(list.Rows, Has.Count.EqualTo(2));
+            Assert.That(more.Rows.Select(r => r.Model), Is.EqualTo(new[] { 4842, 4907, 4908 }));
+            Assert.That(renamed.Rows.Select(r => r.Name), Is.EqualTo(new[] { "Royal Armor Breast", "Pink Helm - Cap", "Blue Helm - Hood" }));
+            Assert.Throws<InvalidDataException>(() => list.With([new SetRow(4842, 46, "Twice", [("arms", "x")])]), "a number twice");
+            Assert.Throws<ArgumentException>(() => list.With([new SetRow(5000, 46, "Semi;colon", [("arms", "x")])]).Write());
+        });
     }
 
-    [Test]
-    public void AnIdOnTwoLinesIsNotReplaced()
-    {
-        var table = new GameTable("pskins.csv", Encoding.Latin1.GetBytes("5,a\r\n5,b\r\n"));
-        Assert.Throws<InvalidOperationException>(() => table.Replace(["5", "c"]));
-    }
+    [TestCase("4842;46;No Pictures;")]
+    [TestCase("4842;46;Three Fields")]
+    [TestCase("x;46;No Number;man=a")]
+    [TestCase("4842;46;No Part;man")]
+    public void ABrokenLineIsRefused(string line) =>
+        Assert.Throws<InvalidDataException>(() => SetList.Read(Encoding.ASCII.GetBytes($"model;like;name;pictures\n{line}\n")));
 
     [TestCase("Royal Dragon Plate", true)]
     [TestCase("King's Guard-2", true)]

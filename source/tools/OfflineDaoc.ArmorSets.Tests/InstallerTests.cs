@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text;
 using NUnit.Framework;
 
 namespace OfflineDaoc.ArmorSets.Tests;
@@ -9,19 +8,18 @@ public class InstallerTests
 {
     private string _runtime = "";
     private string Client => Path.Combine(_runtime, "client-opendaoc");
+    private string Sets => Path.Combine(Client, "crown-client", "sets");
+    private string Looks => Path.Combine(_runtime, "data", "armor_set_looks.csv");
 
     [SetUp]
     public void MakeClient()
     {
         _runtime = Path.Combine(Path.GetTempPath(), "armorset-test-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(Path.Combine(Client, "app", "figures", "Mskins"));
-        Directory.CreateDirectory(Path.Combine(Client, "tools", "skins"));
-        Directory.CreateDirectory(Path.Combine(_runtime, "data"));
+        Directory.CreateDirectory(Path.Combine(Client, "app"));
+        Directory.CreateDirectory(Sets);
         File.WriteAllBytes(Path.Combine(Client, "app", "gamedata.mpk"), [1, 1]);
-        File.WriteAllBytes(Path.Combine(Client, "app", "figures", "Mskins", "mskin097.mpk"), [9, 7]);
-        File.WriteAllBytes(Path.Combine(Client, "tools", "skins", "cata_old_x.png"), [5]);
-        File.WriteAllText(Path.Combine(Client, "client-sync-files.txt"), "# Client files\r\napp/gamedata.mpk\r\ntools/skins/cata_old_x.png\r\n");
-        File.WriteAllText(Path.Combine(Client, "tools", "CHECKSUMS.txt"), $"{new string('0', 64)}  tools/skins/cata_old_x.png\r\n");
+        File.WriteAllBytes(Path.Combine(Sets, "sets.csv"), [9, 7]);
+        File.WriteAllBytes(Path.Combine(Sets, "cata_old_x.dds"), [5]);
     }
 
     [TearDown]
@@ -30,80 +28,61 @@ public class InstallerTests
         if (Directory.Exists(_runtime)) Directory.Delete(_runtime, recursive: true);
     }
 
-    private ArmorInstaller Installer(bool gameRunning = false, int second = 0) =>
-        new(Client, () => gameRunning, () => new DateTime(2026, 12, 12, 10, 0, second));
+    private ArmorInstaller Installer() => new(Client, () => new DateTime(2026, 12, 12, 10, 0, 0));
 
     private static InstallRequest Request() => new("Dragon Plate",
-        [("gamedata.mpk", [2, 2]), ("figures/Mskins/mskin097.mpk", [8, 8])],
-        [("cata_old_x.png", [6]), ("cata_new_y.png", [7])],
+        [("cata_old_x.dds", [6]), ("cata_new_y.dds", [7]), ("sets.csv", [8, 8])],
+        [("cata_new_y.png", [4])],
         "id;name;category\n4897;Dragon Plate Breast;torso\n");
 
     [Test]
-    public void AnInstallWritesEveryFileAndKeepsABackupOfWhatItReplaced()
+    public void AnInstallWritesTheSetsThePaintingsAndTheReskinFileAndKeepsABackup()
     {
-        string backup = Installer().Install(Request());
+        ArmorInstaller installer = Installer();
+        string[] before = Directory.GetFiles(Path.Combine(Client, "app"), "*", SearchOption.AllDirectories);
+        string backup = installer.Install(Request());
         Assert.Multiple(() =>
         {
-            Assert.That(Path.GetFileName(backup), Is.EqualTo("client-opendaoc-backup-armorset-dragon-plate-20261212-100000"));
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "gamedata.mpk")), Is.EqualTo(new byte[] { 2, 2 }));
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "figures", "Mskins", "mskin097.mpk")), Is.EqualTo(new byte[] { 8, 8 }));
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "tools", "skins", "cata_new_y.png")), Is.EqualTo(new byte[] { 7 }));
-            Assert.That(File.ReadAllText(Path.Combine(_runtime, "data", "armor_set_looks.csv")), Does.Contain("4897;Dragon Plate Breast;torso"));
-            Assert.That(File.ReadAllText(Path.Combine(Client, "client-sync-files.txt")),
-                Is.EqualTo("# Client files\r\napp/gamedata.mpk\r\ntools/skins/cata_old_x.png\r\ntools/skins/cata_new_y.png\r\n"));
-            string checksums = File.ReadAllText(Path.Combine(Client, "tools", "CHECKSUMS.txt"));
-            Assert.That(checksums.Split("\r\n", StringSplitOptions.RemoveEmptyEntries), Has.Length.EqualTo(2), "one line per file");
-            Assert.That(checksums, Does.Not.Contain(new string('0', 64)), "the replaced painting's hash is updated");
-            Assert.That(File.ReadAllBytes(Path.Combine(backup, "app", "gamedata.mpk")), Is.EqualTo(new byte[] { 1, 1 }));
-            Assert.That(File.ReadAllBytes(Path.Combine(backup, "tools", "skins", "cata_old_x.png")), Is.EqualTo(new byte[] { 5 }));
-            Assert.That(File.Exists(Path.Combine(backup, "RESTORE.txt")), Is.True);
-            Assert.That(Directory.GetFiles(Client, "*.armorset-tmp", SearchOption.AllDirectories), Is.Empty, "no temporary file left");
+            Assert.That(backup, Is.EqualTo(Path.Combine(_runtime, "armor-sets", "backups", "dragon-plate-20261212-100000")));
+            Assert.That(File.ReadAllBytes(Path.Combine(Sets, "sets.csv")), Is.EqualTo(new byte[] { 8, 8 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(Sets, "cata_old_x.dds")), Is.EqualTo(new byte[] { 6 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(Sets, "cata_new_y.dds")), Is.EqualTo(new byte[] { 7 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(installer.PaintingsFolder, "cata_new_y.png")), Is.EqualTo(new byte[] { 4 }));
+            Assert.That(File.ReadAllText(Looks), Does.Contain("4897;Dragon Plate Breast;torso"));
+            Assert.That(File.ReadAllBytes(Path.Combine(backup, "sets", "sets.csv")), Is.EqualTo(new byte[] { 9, 7 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(backup, "sets", "cata_old_x.dds")), Is.EqualTo(new byte[] { 5 }));
+            Assert.That(Directory.GetFiles(_runtime, "*.armorset-tmp", SearchOption.AllDirectories), Is.Empty, "no temporary file left");
+            Assert.That(Directory.GetFiles(Path.Combine(Client, "app"), "*", SearchOption.AllDirectories), Is.EqualTo(before), "the original client is not touched");
+            Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "gamedata.mpk")), Is.EqualTo(new byte[] { 1, 1 }));
         });
+    }
+
+    [Test]
+    public void TheQuestionNamesEveryFileThatIsWritten()
+    {
+        ArmorInstaller installer = Installer();
+        var targets = installer.Targets(Request());
+        installer.Install(Request());
+        Assert.That(targets, Has.Count.EqualTo(5));
+        Assert.That(targets.All(File.Exists), Is.True);
     }
 
     [Test]
     public void ARestorePutsEveryFileBackAndRemovesTheNewOnes()
     {
         ArmorInstaller installer = Installer();
-        string syncBefore = File.ReadAllText(Path.Combine(Client, "client-sync-files.txt"));
         string backup = installer.Install(Request());
         Assert.That(installer.Backups(), Is.EqualTo(new[] { backup }));
 
         installer.Restore(backup);
         Assert.Multiple(() =>
         {
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "gamedata.mpk")), Is.EqualTo(new byte[] { 1, 1 }));
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "figures", "Mskins", "mskin097.mpk")), Is.EqualTo(new byte[] { 9, 7 }));
-            Assert.That(File.ReadAllBytes(Path.Combine(Client, "tools", "skins", "cata_old_x.png")), Is.EqualTo(new byte[] { 5 }));
-            Assert.That(File.Exists(Path.Combine(Client, "tools", "skins", "cata_new_y.png")), Is.False, "new painting removed");
-            Assert.That(File.Exists(Path.Combine(_runtime, "data", "armor_set_looks.csv")), Is.False, "the looks file did not exist before");
-            Assert.That(File.ReadAllText(Path.Combine(Client, "client-sync-files.txt")), Is.EqualTo(syncBefore));
+            Assert.That(File.ReadAllBytes(Path.Combine(Sets, "sets.csv")), Is.EqualTo(new byte[] { 9, 7 }));
+            Assert.That(File.ReadAllBytes(Path.Combine(Sets, "cata_old_x.dds")), Is.EqualTo(new byte[] { 5 }));
+            Assert.That(File.Exists(Path.Combine(Sets, "cata_new_y.dds")), Is.False, "new texture removed");
+            Assert.That(File.Exists(Path.Combine(installer.PaintingsFolder, "cata_new_y.png")), Is.False, "new painting removed");
+            Assert.That(File.Exists(Looks), Is.False, "the looks file did not exist before");
         });
-    }
-
-    [Test]
-    public void NothingIsWrittenWhileTheGameRuns()
-    {
-        Assert.Throws<InvalidOperationException>(() => Installer(gameRunning: true).Install(Request()));
-        Assert.That(File.ReadAllBytes(Path.Combine(Client, "app", "gamedata.mpk")), Is.EqualTo(new byte[] { 1, 1 }));
-        Assert.That(Installer().Backups(), Is.Empty);
-    }
-
-    [Test]
-    public void TheSyncListGetsAPathOnlyOnce()
-    {
-        byte[] list = Encoding.UTF8.GetBytes("a\r\nTools/Skins/X.png\r\n");
-        Assert.That(Encoding.UTF8.GetString(ArmorInstaller.UpdatedSyncList(list, ["tools/skins/x.png", "tools/skins/y.png", "tools/skins/y.png"])),
-            Is.EqualTo("a\r\nTools/Skins/X.png\r\ntools/skins/y.png\r\n"));
-        Assert.That(Encoding.UTF8.GetString(ArmorInstaller.UpdatedSyncList(Encoding.UTF8.GetBytes("a"), ["b"])), Is.EqualTo("a\r\nb\r\n"));
-    }
-
-    [Test]
-    public void TheChecksumOfAFileIsItsSha256()
-    {
-        byte[] result = ArmorInstaller.UpdatedChecksums([], [("tools/skins/abc.png", Encoding.ASCII.GetBytes("abc"))]);
-        Assert.That(Encoding.UTF8.GetString(result),
-            Is.EqualTo("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad  tools/skins/abc.png\r\n"));
     }
 
     [TestCase("Dragon Plate", "dragon-plate")]

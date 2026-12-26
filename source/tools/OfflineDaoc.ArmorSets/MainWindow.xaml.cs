@@ -30,8 +30,6 @@ public partial class MainWindow : Window
         Loaded += (_, _) => Start();
     }
 
-    private string AppFolder => Path.Combine(_client, "app");
-
     private void Start()
     {
         string? client = ClientLocator.Find();
@@ -40,7 +38,7 @@ public partial class MainWindow : Window
             var dialog = new OpenFolderDialog { Title = "Choose the client-opendaoc folder of the install (runtime\\client-opendaoc)" };
             if (dialog.ShowDialog(this) != true || !ClientLocator.IsClient(dialog.FolderName))
             {
-                MessageBox.Show(this, "No client-opendaoc folder with app\\gamedata.mpk was chosen.", "Armor Set Studio");
+                MessageBox.Show(this, "No client-opendaoc folder with app\\gamedata.mpk and crown-client\\sets\\sets.csv was chosen.", "Armor Set Studio");
                 Close();
                 return;
             }
@@ -54,7 +52,7 @@ public partial class MainWindow : Window
 
     private void Reload(string? select)
     {
-        _workspace = new ArmorWorkspace(AppFolder);
+        _workspace = new ArmorWorkspace(_client);
         ClientText.Text = $"Client: {_client}    Reskin file: {new ArmorInstaller(_client).LooksPath}";
         var sets = _workspace.OwnerSets();
         SetsList.ItemsSource = sets.Select(s => new ListBoxItem
@@ -89,7 +87,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// Owner 2026-12-14: both tabs stay open, and both write gamedata.mpk. The tab shown reads the files again when the other tab
+    /// Owner 2026-12-14: both tabs stay open, and both write the list of the sets. The tab shown reads the files again when the other tab
     /// (or a restore) changed them since, keeping what was on screen; the old-read guard before every write stays.
     /// </summary>
     private void Tabs_SelectionChanged(object sender, SelectionChangedEventArgs e)
@@ -117,12 +115,12 @@ public partial class MainWindow : Window
         MaterialBox.IsEnabled = false;
         _filling = false;
         CurrentButton.IsEnabled = true;
-        // Owner 2026-12-12: a texture missing from mskin097.mpk is shown as missing (loading its picture puts it back), not a crash.
+        // Owner 2026-12-12: a missing texture is shown as missing (loading its picture puts it back), not a crash.
         _slots = set.Textures.Select(t => _workspace!.TryOwnerTexture(t.Texture) is { } now
             ? new SlotView(t.Column, t.StockTexture, _workspace.GameSize(t), Images.ToBitmap(Dds.DecodeTopLevel(now)), "Now in the game") { Texture = t.Texture }
-            : new SlotView(t.Column, t.StockTexture, _workspace.GameSize(t), null, "Missing from mskin097.mpk: load the picture") { Texture = t.Texture }).ToList();
+            : new SlotView(t.Column, t.StockTexture, _workspace.GameSize(t), null, "Missing: load the picture") { Texture = t.Texture }).ToList();
         int missing = _slots.Count(s => s.CurrentImage == null);
-        if (missing > 0) Log($"{set.Name}: {missing} texture(s) missing from mskin097.mpk. Load their pictures (tools\\skins keeps the last installed ones) and Install.");
+        if (missing > 0) Log($"{set.Name}: {missing} texture(s) missing. Load their pictures ({new ArmorInstaller(_client).PaintingsFolder} keeps the last installed ones) and Install.");
         SlotsList.ItemsSource = _slots;
         InfoText.Text = $"Editing {set.Name} ({set.Material}): items {string.Join(", ", set.Pieces.Select(p => $"{p.ObjectId} {p.Slot}"))}. " +
                         "Load the textures you want to change; the others stay as they are. To rename the set, type the new name and press Rename.";
@@ -183,7 +181,7 @@ public partial class MainWindow : Window
             string name = NameBox.Text.Trim();
             try
             {
-                if (name.Length > 0) _plan = ArmorCatalog.PlanNewSet(_workspace.Data, name, SelectedMaterial);
+                if (name.Length > 0) _plan = ArmorCatalog.PlanNewSet(_workspace.Data, _workspace.List, name, SelectedMaterial);
             }
             catch (ArgumentException exception)
             {
@@ -320,34 +318,28 @@ public partial class MainWindow : Window
         string name = _set?.Name ?? _plan?.Name ?? "";
         try
         {
-            if (GameProcess.IsRunning()) throw new InvalidOperationException("The game is running on this PC: close it before installing.");
             var paintings = loaded.ToDictionary(s => s.Texture, s => s.Painting!);
             ArmorChange change = _set != null ? _workspace.BuildEdit(_set, paintings) : _workspace.BuildNewSet(_plan!, paintings);
-            byte[]? gamedata = change.Files.FirstOrDefault(f => f.RelativePath == ArmorWorkspace.GameDataPath).Bytes;
-            GameData data = gamedata != null ? new GameData(Mpk.Read(gamedata)) : _workspace.Data;
             var installer = new ArmorInstaller(_client);
+            var request = new InstallRequest(name, change.Files, loaded.Select(s => ($"{s.Texture}.png", s.PngBytes!)).ToArray(), OwnerLooks.Generate(change.List));
             string summary =
                 (_set != null ? $"Change {loaded.Length} texture(s) of {name}." : $"Add the new set {name} ({_plan!.Material.Name}).") + "\n\nFiles written:\n" +
-                string.Join("\n", change.Files.Select(f => $"  app\\{f.RelativePath.Replace('/', '\\')}")) + "\n" +
-                string.Join("\n", loaded.Select(s => $"  tools\\skins\\{s.Texture}.png")) +
-                $"\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
-                "A backup of every replaced file is made first. Install?";
+                string.Join("\n", installer.Targets(request).Select(path => $"  {path}")) + "\n\nA backup of every replaced file is made first. Install?";
             if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
-            string backup = installer.Install(new InstallRequest(name, change.Files,
-                loaded.Select(s => ($"{s.Texture}.png", s.PngBytes!)).ToArray(), OwnerLooks.Generate(data)));
+            string backup = installer.Install(request);
             Log($"Backup: {backup}");
             Verify(name, change.Textures);
             Log($"Installed {name}: {change.Textures.Count} texture(s). The Bounty Reskin Master offers it at the next hand-over; " +
-                "the LAN PCs get the files with the client update.");
+                "the new client shows it after its next start, the LAN PCs after the client update.");
             Reload(name);
         }
         catch (Exception exception) { Fail(exception); }
     }
 
     /// <summary>
-    /// Owner 2026-12-12: renames the set on screen to the typed name: gamedata.mpk (its objects and pskins rows) and the reskin file,
+    /// Owner 2026-12-12: renames the set on screen to the typed name: the list of the sets and the reskin file,
     /// after a backup. Ids and textures do not change; loaded textures are not installed by a rename.
     /// </summary>
     private void Rename_Click(object sender, RoutedEventArgs e)
@@ -356,30 +348,27 @@ public partial class MainWindow : Window
         string oldName = _set.Name, newName = NameBox.Text.Trim();
         try
         {
-            if (GameProcess.IsRunning()) throw new InvalidOperationException("The game is running on this PC: close it before renaming.");
             ArmorChange change = _workspace.BuildRename(_set, newName);
-            GameData data = new(Mpk.Read(change.Files.Single().Bytes));
             var installer = new ArmorInstaller(_client);
+            var request = new InstallRequest($"rename-{oldName}", change.Files, [], OwnerLooks.Generate(change.List));
             string summary = $"Rename {oldName} to {newName}?\n\nItems: " +
                              string.Join(", ", _set.Pieces.Select(p => $"{p.ObjectId} \"{newName} {p.Slot}\"")) +
-                             $"\n\nFiles written:\n  app\\{ArmorWorkspace.GameDataPath}\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
-                             "Ids and textures do not change. A backup of every replaced file is made first.";
+                             "\n\nFiles written:\n" + string.Join("\n", installer.Targets(request).Select(path => $"  {path}")) +
+                             "\n\nIds and textures do not change. A backup of every replaced file is made first.";
             if (MessageBox.Show(this, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
-            string backup = installer.Install(new InstallRequest($"rename-{oldName}", change.Files, [], OwnerLooks.Generate(data)));
+            string backup = installer.Install(request);
             Log($"Backup: {backup}");
             Verify(newName, []);
-            if (new ArmorWorkspace(AppFolder).OwnerSets().Any(s => s.Name == oldName))
-                throw new InvalidDataException($"{oldName} is still in the new gamedata.mpk.");
-            Log($"Renamed {oldName} to {newName}. The Bounty Reskin Master shows the new name at the next hand-over; " +
-                "the LAN PCs get the files with the client update.");
+            if (new ArmorWorkspace(_client).OwnerSets().Any(s => s.Name == oldName))
+                throw new InvalidDataException($"{oldName} is still in the list.");
+            Log($"Renamed {oldName} to {newName}. The Bounty Reskin Master shows the new name at the next hand-over.");
             Reload(newName);
         }
         catch (Exception exception) { Fail(exception); }
     }
 
-    /// <summary>Reads the written files back: the set is there, its textures are in the archive, the archive is sorted.</summary>
     /// <summary>
     /// Owner 2026-12-12: before writing, the files the change was built from must still be on disk as read. Otherwise nothing is
     /// written, the files are read again and the owner makes the change again (a change from an old read undoes later installs).
@@ -388,7 +377,7 @@ public partial class MainWindow : Window
     {
         var changed = _workspace!.ChangedOnDisk();
         if (changed.Count == 0) return false;
-        string files = string.Join(", ", changed.Select(path => $"app\\{path.Replace('/', '\\')}"));
+        string files = string.Join(", ", changed);
         Log($"Not installed: {files} changed since the studio read them. Read again.");
         MessageBox.Show(this, $"{files} changed since Armor Set Studio read them (another install, a restore or a client update).\n\n" +
                               "Nothing was written. The files are read again: make the change again.", "Armor Set Studio",
@@ -397,13 +386,12 @@ public partial class MainWindow : Window
         return true;
     }
 
+    /// <summary>Reads the written files back: the set is listed, its textures are there, the reskin file lists it.</summary>
     private void Verify(string name, IReadOnlyList<string> textures)
     {
-        var check = new ArmorWorkspace(AppFolder);
-        ArmorSet set = check.OwnerSets().SingleOrDefault(s => s.Name == name) ?? throw new InvalidDataException($"{name} is not in the new gamedata.mpk.");
+        var check = new ArmorWorkspace(_client);
+        ArmorSet set = check.OwnerSets().SingleOrDefault(s => s.Name == name) ?? throw new InvalidDataException($"{name} is not in the list.");
         foreach (string texture in textures) check.OwnerTexture(texture);
-        if (!Mpk.Read(File.ReadAllBytes(Path.Combine(AppFolder, ArmorWorkspace.OwnerArchivePath))).IsSortedAndUnique())
-            throw new InvalidDataException("mskin097.mpk is not sorted.");
         if (!File.ReadAllText(new ArmorInstaller(_client).LooksPath).Contains($"{set.Pieces[0].ObjectId};"))
             throw new InvalidDataException("The reskin file does not list the set.");
         Log($"Verified: {name} has {set.Textures.Count} textures, items {set.Pieces.Min(p => p.ObjectId)}-{set.Pieces.Max(p => p.ObjectId)}.");
@@ -421,7 +409,7 @@ public partial class MainWindow : Window
         var dialog = new OpenFolderDialog
         {
             Title = "Choose a backup made by Armor Set Studio",
-            InitialDirectory = Path.GetDirectoryName(_client),
+            InitialDirectory = installer.BackupsFolder,
             FolderName = backups[0],
         };
         if (dialog.ShowDialog(this) != true) return;

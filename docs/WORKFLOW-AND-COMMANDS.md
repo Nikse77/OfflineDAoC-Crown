@@ -181,7 +181,7 @@ document is written so that nothing in it is required, but it records rules the 
 | Companion bots, class combat AI, bot casting | `source/server/GameServer/bots/` (`BotBrain.cs`, `GameBot.cs`, ...) |
 | Keeps, doors, claims | `source/server/GameServer/keeps/` and `.../gameobjects/GameKeep*.cs` |
 | Server tests | `source/server/Tests/UnitTests/` (NUnit) |
-| Armor Set Studio tests | `source/tools/OfflineDaoc.ArmorSets.Tests/` (NUnit; MPK, DXT1, the owner's sets read-only on the install's client files, install and restore on a temporary folder). Run with the studio install, or `dotnet test -c Release` in that folder. See [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md) |
+| Armor Set Studio tests | `source/tools/OfflineDaoc.ArmorSets.Tests/` (NUnit; DXT1, the list of the sets, the owner's sets read-only on the install's client files, install and restore on a temporary folder). Run with the studio install, or `dotnet test -c Release` in that folder. See [ARMOR-SET-STUDIO.md](ARMOR-SET-STUDIO.md) |
 | Dashboard tests | `source/tools/OfflineDaoc.Dashboard.Tests/` (NUnit; the web service's pure parts, the client package and self-update, bot class choice, maps). Run: `dotnet test -c Release` in that folder |
 | The WPF dashboard (the old launcher is gone) | `source/tools/OfflineDaoc.Dashboard.Desktop/` (`MainWindow.*.cs` per tab, `Core/`, `Shared/`) |
 | The client-only program | `source/tools/OfflineDaoc.Dashboard.Client/` (`ClientWindow.*`, shares files of the dashboard) |

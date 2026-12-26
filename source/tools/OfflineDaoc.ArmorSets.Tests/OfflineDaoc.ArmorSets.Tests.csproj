@@ -2,7 +2,7 @@
 
   <!--
     Owner 2026-12-12: the tests of Armor Set Studio's core. The synthetic ones run anywhere; the ones on the real client files
-    (gamedata.mpk, mskin097.mpk, the owner's paintings in tools/skins) look for the install next to the repository
+    (the stock tables and archives, the owner's sets in crown-client/sets) look for the install next to the repository
     (..\playable\runtime\client-opendaoc, or the OFFLINEDAOC_CLIENT folder) and are ignored without it.
   -->
   <PropertyGroup>

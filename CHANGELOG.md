@@ -5,6 +5,8 @@ The newest version is first. The history of the original project, up to its rele
 
 ## 0.3 (in development)
 
+- Armor Set Studio works for the new client alone (owner 2026-12-26): sets and helms are written to `client-opendaoc\crown-client\sets` (a list and one DDS per picture) and no longer into the original client's `gamedata.mpk`, `mskin097.mpk` and `pskin097.mpk`, which are only read for the stock layouts. The new client shows a set after its next start, without any conversion; the LAN PCs get some hundred KB. Backups and paintings are kept in `runtime\armor-sets`. See [docs/ARMOR-SET-STUDIO.md](docs/ARMOR-SET-STUDIO.md). Not built or run yet.
+
 - The Realm Exchange search finds items with a Strength bonus (owner 2026-12-25): Strength has number 0 in the search message and `MarketSearch.CheckForBonus` only accepted greater numbers, so that filter always came back empty. Test in `UT_RealmExchangeInterface`. Not built or run yet.
 
 - NEW CLIENT button in the client dashboard (owner 2026-12-24): updates and starts the new client (Crown Client), the program that will replace the original game client; for now it logs in and shows the account's characters. Only the files under `client-opendaoc\crown-client` are compared and fetched, so the original game may stay open; address, account and password go through the program's standard input, never on the command line. UPDATE keeps those files equal too, and waits when the new client is running (`NewClient`, `GameClientUpdater.UpdateNewClientAsync`, `ClientLauncher.LaunchNewClient`; see docs/LAN-PLAY.md)

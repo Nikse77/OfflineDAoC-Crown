@@ -38,7 +38,7 @@ public sealed class SlotView : INotifyPropertyChanged
 
     public string FileName => Texture.Length > 0 ? $"{Texture}.png" : $"(name the set first) ...{StockTexture}.png";
 
-    /// <summary>The owner's PNG as painted (saved to tools\skins) and its picture.</summary>
+    /// <summary>The owner's PNG as painted (kept in runtime\armor-sets\paintings) and its picture.</summary>
     public byte[]? PngBytes { get; private set; }
     public RgbImage? Painting { get; private set; }
 

@@ -3,34 +3,37 @@ using System.Text.RegularExpressions;
 
 namespace OfflineDaoc.ArmorSets;
 
-/// <summary>One texture of a Catacombs armor: the objects.csv column that names it (66 male body .. 71 boots) and its file.</summary>
-public sealed record ArmorTexture(int Column, string Texture, string StockTexture, int PSkinId, int MSkinId);
+/// <summary>One texture of a Catacombs armor: the objects.csv column of its part (66 male body .. 71 boots), its file and the stock layout.</summary>
+public sealed record ArmorTexture(int Column, string Texture, string StockTexture);
 
 /// <summary>One item of a set: its objects.csv id and its slot word (Breast, Legs, Arms, Gloves, Boots).</summary>
 public sealed record ArmorPiece(int ObjectId, string Slot);
 
-/// <summary>An armor set of the owner: its pieces and its six Catacombs textures in mskin097.mpk.</summary>
+/// <summary>An armor set of the owner: its pieces and its six Catacombs textures.</summary>
 public sealed record ArmorSet(string Name, string Material, IReadOnlyList<ArmorPiece> Pieces, IReadOnlyList<ArmorTexture> Textures);
 
 /// <summary>A stock material a new set is copied from: five stock objects (Breast, Legs, Arms, Gloves, Boots).</summary>
 public sealed record ArmorMaterial(string Name, IReadOnlyList<ArmorPiece> Sources);
 
-/// <summary>What a new set adds: the rows of the three tables and the texture of each column, with its stock layout.</summary>
+/// <summary>What a new set adds: its pieces, the texture of each column with its stock layout, and the rows of the list.</summary>
 public sealed record NewSetPlan(string Name, ArmorMaterial Material, IReadOnlyList<ArmorPiece> Pieces, IReadOnlyList<ArmorTexture> Textures,
-    IReadOnlyList<string[]> ObjectRows, IReadOnlyList<string[]> PSkinRows, IReadOnlyList<string[]> MSkinRows);
+    IReadOnlyList<SetRow> Rows);
 
 /// <summary>
-/// Owner 2026-12-12: the owner's Catacombs armor sets. A set is a copy of five stock objects whose Catacombs skin columns (66-71)
-/// point to new pskins rows, whose material is a new mskins row in the owner's archive figures/Mskins/mskin097.mpk. The classic
-/// columns stay stock: only Catacombs figure models are handled. The stock sets and the crowns are never touched.
+/// Owner 2026-12-12: the owner's Catacombs armor sets. A set is five things shaped as five stock objects, which wear the owner's
+/// pictures in place of those of the Catacombs skin columns (66-71). Since 2026-12-26 they are rows of <see cref="SetList"/>.
+/// The stock sets and the crowns are never touched.
 /// </summary>
 public static class ArmorCatalog
 {
-    /// <summary>The owner's texture archive: figures/Mskins/mskin097.mpk.</summary>
+    /// <summary>The archives (mskin097.mpk, pskin097.mpk) that held the owner's textures until 2026-12-26: never a stock layout.</summary>
     public const int OwnerArchive = 97;
 
     /// <summary>objects.csv: 66 Body, 67 Fem body, 68 Arms, 69 Gloves, 70 Legs, 71 Boots (the CataSkin columns).</summary>
     public static readonly int[] CataColumns = [66, 67, 68, 69, 70, 71];
+
+    /// <summary>How the list calls the part of each column.</summary>
+    private static readonly string[] Parts = ["man", "woman", "arms", "gloves", "legs", "boots"];
 
     public static string ColumnName(int column) => column switch
     {
@@ -58,8 +61,8 @@ public static class ArmorCatalog
         Material("Cloth", 139, 140, 141, 142, 143),
     ];
 
-    /// <summary>The texture file (lower case, no .dds) a pskins id leads to, and the mskins row: (texture, mskins id, archive).</summary>
-    private static (string Texture, int MSkinId, int Archive)? Follow(GameData data, string pskinField)
+    /// <summary>The texture file (lower case, no .dds) a pskins id leads to, and its archive.</summary>
+    private static (string Texture, int Archive)? Follow(GameData data, string pskinField)
     {
         if (!int.TryParse(pskinField, out int pskinId) || pskinId == 0 || !data.PSkins.Rows.TryGetValue(pskinId, out string[]? pskin))
             return null;
@@ -67,7 +70,7 @@ public static class ArmorCatalog
         if (pskin.Length < 7 || pskin[3] != "0" || pskin[4] != "0" || pskin[5] != "0" || !int.TryParse(pskin[6], out int mskinId) ||
             !data.MSkins.Rows.TryGetValue(mskinId, out string[]? mskin) || mskin.Length < 5 || !int.TryParse(mskin[4], out int archive))
             return null;
-        return (TextureName(mskin[2]), mskinId, archive);
+        return (TextureName(mskin[2]), archive);
     }
 
     public static string TextureName(string file) =>
@@ -87,35 +90,21 @@ public static class ArmorCatalog
         return result.OrderBy(t => t.Item1).ToArray();
     }
 
-    /// <summary>
-    /// The owner's sets: every object with a Catacombs column on a texture in the owner's archive, grouped by its name without the
-    /// last word (the slot). The crowns have no such column and are never listed.
-    /// </summary>
-    public static IReadOnlyList<ArmorSet> OwnerSets(GameData data)
-    {
-        var stock = Materials.ToDictionary(m => m.Name, m => StockTextures(data, m).Select(t => t.Texture).ToHashSet());
-        var groups = new Dictionary<string, (List<ArmorPiece> Pieces, List<ArmorTexture> Textures)>(StringComparer.Ordinal);
-        foreach (var (id, row) in data.Objects.Rows.OrderBy(pair => pair.Key))
+    /// <summary>The owner's sets: the rows of the list that are no helms, grouped by their name without the last word (the slot).</summary>
+    public static IReadOnlyList<ArmorSet> OwnerSets(SetList list) =>
+        list.Rows.Where(row => row.Helm == null).GroupBy(row => SplitName(row.Name).Set).Select(group =>
         {
-            var textures = new List<ArmorTexture>();
-            foreach (int column in CataColumns)
-                if (column < row.Length && Follow(data, row[column]) is { Archive: OwnerArchive } texture)
-                    textures.Add(new ArmorTexture(column, texture.Texture, StockOf(texture.Texture), int.Parse(row[column]), texture.MSkinId));
-            if (textures.Count == 0) continue;
-            string name = row[1];
-            int space = name.LastIndexOf(' ');
-            string setName = space > 0 ? name[..space] : name;
-            string slot = space > 0 ? name[(space + 1)..] : "";
-            if (!groups.TryGetValue(setName, out var group)) groups[setName] = group = ([], []);
-            group.Pieces.Add(new ArmorPiece(id, slot));
-            group.Textures.AddRange(textures);
-        }
-        return groups.Select(pair =>
-        {
-            var textures = pair.Value.Textures.OrderBy(t => t.Column).ToArray();
-            string material = stock.FirstOrDefault(m => textures.All(t => m.Value.Contains(t.StockTexture))).Key ?? "Mixed";
-            return new ArmorSet(pair.Key, material, pair.Value.Pieces, textures);
+            var textures = group.SelectMany(row => row.Pictures)
+                .Select(p => new ArmorTexture(CataColumns[Array.IndexOf(Parts, p.Part) is >= 0 and var at ? at : throw new InvalidDataException($"{group.Key}: unknown part {p.Part}.")],
+                    p.Picture, StockOf(p.Picture))).OrderBy(t => t.Column).ToArray();
+            string material = Materials.FirstOrDefault(m => group.All(row => m.Sources.Any(source => source.ObjectId == row.Like)))?.Name ?? "Mixed";
+            return new ArmorSet(group.Key, material, group.Select(row => new ArmorPiece(row.Model, SplitName(row.Name).Slot)).ToArray(), textures);
         }).ToArray();
+
+    private static (string Set, string Slot) SplitName(string name)
+    {
+        int space = name.LastIndexOf(' ');
+        return space > 0 ? (name[..space], name[(space + 1)..]) : (name, "");
     }
 
     /// <summary>"cata_royal_pltbody01_03_m" gives "pltbody01_03_m": the owner's texture names are cata_&lt;look&gt;_&lt;stock texture&gt;.</summary>
@@ -133,96 +122,58 @@ public static class ArmorCatalog
     public static string Look(string name) => new(name.ToLowerInvariant().Where(char.IsAsciiLetterOrDigit).ToArray());
 
     /// <summary>
-    /// Plans a new set: copies of the material's five stock objects named "&lt;name&gt; &lt;slot&gt;", with new pskins and mskins rows for
-    /// the six Catacombs columns (ids after the last ones, in column order, as build_crown_royal.py gave them). Refuses a bad or
-    /// used name and a look whose textures already exist.
+    /// Plans a new set: things shaped as the material's five stock objects, named "&lt;name&gt; &lt;slot&gt;", with the first free model
+    /// numbers. Refuses a bad or used name and a look whose textures already exist.
     /// </summary>
-    public static NewSetPlan PlanNewSet(GameData data, string name, ArmorMaterial material)
+    public static NewSetPlan PlanNewSet(GameData data, SetList list, string name, ArmorMaterial material)
     {
         name = name.Trim();
         if (!IsValidName(name))
             throw new ArgumentException("The set name must be 3 to 40 letters, digits, spaces, apostrophes or dashes, starting with a letter.");
-        var names = data.Objects.Rows.Values.Select(row => row.Length > 1 ? row[1] : "").ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var names = list.NamesInUse(data, new HashSet<int>());
         if (material.Sources.Any(source => names.Contains($"{name} {source.Slot}")) ||
-            OwnerSets(data).Any(set => string.Equals(set.Name, name, StringComparison.OrdinalIgnoreCase)))
+            OwnerSets(list).Any(set => string.Equals(set.Name, name, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"A set or item named \"{name}\" already exists.");
-        string look = Look(name);
-        string prefix = $"cata_{look}_";
-        if (data.MSkins.Rows.Values.Any(row => row.Length > 2 && TextureName(row[2]).StartsWith(prefix, StringComparison.Ordinal)))
+        string prefix = $"cata_{Look(name)}_";
+        if (list.Rows.SelectMany(row => row.Pictures).Any(p => p.Picture.StartsWith(prefix, StringComparison.Ordinal)))
             throw new ArgumentException($"Textures named {prefix}... already exist; choose another name.");
 
-        int firstObject = data.Objects.MaxId + 1, firstPSkin = data.PSkins.MaxId + 1, firstMSkin = data.MSkins.MaxId + 1;
-        var objects = new List<string[]>();
-        var pieces = new List<ArmorPiece>();
+        int next = list.NextModel(data);
+        var rows = new List<SetRow>();
         var textures = new List<ArmorTexture>();
-        for (int i = 0; i < material.Sources.Count; i++)
+        foreach (ArmorPiece source in material.Sources)
         {
-            ArmorPiece source = material.Sources[i];
-            string[] row = (string[])data.Objects.Rows[source.ObjectId].Clone();
-            int id = firstObject + i;
-            row[0] = id.ToString();
-            row[1] = $"{name} {source.Slot}";
-            foreach (int column in CataColumns)
-            {
-                if (column >= row.Length || Follow(data, row[column]) is not { } stock) continue;
-                if (textures.Any(t => t.Column == column))
-                    throw new InvalidDataException($"Two objects of {material.Name} use column {column}.");
-                int offset = column - CataColumns[0];
-                textures.Add(new ArmorTexture(column, $"{prefix}{stock.Texture}", stock.Texture, firstPSkin + offset, firstMSkin + offset));
-                row[column] = (firstPSkin + offset).ToString();
-            }
-            objects.Add(row);
-            pieces.Add(new ArmorPiece(id, source.Slot));
+            string[] stockRow = data.Objects.Rows[source.ObjectId];
+            var own = CataColumns.Where(column => column < stockRow.Length)
+                .Select(column => (Column: column, Stock: Follow(data, stockRow[column])?.Texture)).Where(t => t.Stock != null)
+                .Select(t => new ArmorTexture(t.Column, $"{prefix}{t.Stock}", t.Stock!)).ToArray();
+            textures.AddRange(own);
+            rows.Add(new SetRow(next + rows.Count, source.ObjectId, $"{name} {source.Slot}",
+                own.Select(t => (Parts[t.Column - CataColumns[0]], t.Texture)).ToArray()));
         }
-        if (textures.Count != CataColumns.Length)
-            throw new InvalidDataException($"{material.Name} does not cover the six Catacombs columns.");
         textures.Sort((a, b) => a.Column.CompareTo(b.Column));
-        // Same shape as the stock rows: "4036,Cata Plate,pltBody01_03_m.dds,0,0,0,756,," and "756,<tex>,<tex>,0,18,4,".
-        var pskins = textures.Select(t => new[] { t.PSkinId.ToString(), $"{name} Cata", $"{t.Texture}.dds", "0", "0", "0", t.MSkinId.ToString(), "", "" }).ToArray();
-        var mskins = textures.Select(t => new[] { t.MSkinId.ToString(), $"{t.Texture}.dds", $"{t.Texture}.dds", "0", OwnerArchive.ToString(), "4", "" }).ToArray();
-        return new NewSetPlan(name, material, pieces, textures, objects, pskins, mskins);
+        if (!textures.Select(t => t.Column).SequenceEqual(CataColumns))
+            throw new InvalidDataException($"{material.Name} does not cover the six Catacombs columns once each.");
+        return new NewSetPlan(name, material, rows.Zip(material.Sources, (row, source) => new ArmorPiece(row.Model, source.Slot)).ToArray(), textures, rows);
     }
 
     /// <summary>
-    /// Owner 2026-12-12: renames one of the owner's sets in the tables: its objects become "&lt;new name&gt; &lt;slot&gt;" and its pskins rows
-    /// named "&lt;old name&gt; Cata" become "&lt;new name&gt; Cata". Ids, columns and texture names do not change (the textures keep the
-    /// old look word). Refuses a set that is not the owner's, a bad name, and a name another set or item already has.
+    /// Owner 2026-12-12: the list with one of the owner's sets renamed: its things become "&lt;new name&gt; &lt;slot&gt;". Model numbers and
+    /// textures do not change (the textures keep the old look word). Refuses a set that is not the owner's, a bad name, and a name
+    /// another set or item already has.
     /// </summary>
-    public static void Rename(GameData data, ArmorSet set, string newName)
+    public static SetList Rename(GameData data, SetList list, ArmorSet set, string newName)
     {
         newName = newName.Trim();
-        ArmorSet owned = OwnerSets(data).SingleOrDefault(s => s.Name == set.Name && s.Pieces.Select(p => p.ObjectId).SequenceEqual(set.Pieces.Select(p => p.ObjectId)))
+        ArmorSet owned = OwnerSets(list).SingleOrDefault(s => s.Name == set.Name && s.Pieces.SequenceEqual(set.Pieces))
             ?? throw new ArgumentException($"{set.Name} is not one of your sets.");
         if (!IsValidName(newName))
             throw new ArgumentException("The set name must be 3 to 40 letters, digits, spaces, apostrophes or dashes, starting with a letter.");
         if (newName == owned.Name) throw new ArgumentException("The new name is the same as the old one.");
-        var ownIds = owned.Pieces.Select(p => p.ObjectId).ToHashSet();
-        var otherNames = data.Objects.Rows.Where(pair => !ownIds.Contains(pair.Key)).Select(pair => pair.Value.Length > 1 ? pair.Value[1] : "")
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (owned.Pieces.Any(piece => otherNames.Contains($"{newName} {piece.Slot}")) ||
-            OwnerSets(data).Any(s => s.Name != owned.Name && string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase)))
+        var others = list.NamesInUse(data, owned.Pieces.Select(p => p.ObjectId).ToHashSet());
+        if (owned.Pieces.Any(piece => others.Contains($"{newName} {piece.Slot}")) ||
+            OwnerSets(list).Any(s => s.Name != owned.Name && string.Equals(s.Name, newName, StringComparison.OrdinalIgnoreCase)))
             throw new ArgumentException($"A set or item named \"{newName}\" already exists.");
-
-        foreach (ArmorPiece piece in owned.Pieces)
-        {
-            string[] row = (string[])data.Objects.Rows[piece.ObjectId].Clone();
-            row[1] = piece.Slot.Length > 0 ? $"{newName} {piece.Slot}" : newName;
-            data.Objects.Replace(row);
-        }
-        foreach (int id in owned.Textures.Select(t => t.PSkinId).Distinct())
-            if (data.PSkins.Rows.TryGetValue(id, out string[]? pskin) && pskin.Length > 1 && pskin[1] == $"{owned.Name} Cata")
-            {
-                string[] row = (string[])pskin.Clone();
-                row[1] = $"{newName} Cata";
-                data.PSkins.Replace(row);
-            }
-    }
-
-    /// <summary>Adds a planned set's rows to the tables.</summary>
-    public static void AddRows(GameData data, NewSetPlan plan)
-    {
-        foreach (string[] row in plan.ObjectRows) data.Objects.Add(row);
-        foreach (string[] row in plan.PSkinRows) data.PSkins.Add(row);
-        foreach (string[] row in plan.MSkinRows) data.MSkins.Add(row);
+        return list.Renamed(owned.Pieces.ToDictionary(p => p.ObjectId, p => $"{newName} {p.Slot}".TrimEnd()));
     }
 }

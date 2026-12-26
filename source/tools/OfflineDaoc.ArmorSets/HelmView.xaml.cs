@@ -52,11 +52,9 @@ public partial class HelmView : UserControl
         Reload(_look?.Name);
     }
 
-    private string AppFolder => Path.Combine(_client, "app");
-
     private void Reload(string? select)
     {
-        _workspace = new ArmorWorkspace(AppFolder);
+        _workspace = new ArmorWorkspace(_client);
         LooksList.ItemsSource = _workspace.OwnerHelms().Select(l => new ListBoxItem
         {
             Content = $"{l.Name}  -  {l.Layout?.Name ?? "?"}  -  {l.Pieces.Count} helm(s)",
@@ -103,10 +101,10 @@ public partial class HelmView : UserControl
         _filling = false;
         CurrentButton.IsEnabled = true;
         ClearPainting();
-        byte[]? now = _workspace!.TryOwnerHelmTexture(look.Texture);
-        CurrentLabel.Text = now != null ? "Now in the game" : "Missing from pskin097.mpk: load the picture";
+        byte[]? now = _workspace!.TryOwnerTexture(look.Texture);
+        CurrentLabel.Text = now != null ? "Now in the game" : "Missing: load the picture";
         CurrentImage.Source = now != null ? Images.ToBitmap(Dds.DecodeTopLevel(now)) : null;
-        if (now == null) Log($"{look.Name}: its texture is missing from pskin097.mpk. Load its picture (tools\\skins keeps the last installed one) and Install.");
+        if (now == null) Log($"{look.Name}: its texture is missing. Load its picture ({new ArmorInstaller(_client).PaintingsFolder} keeps the last installed one) and Install.");
         BuildShapes();
         Refresh();
     }
@@ -279,7 +277,7 @@ public partial class HelmView : UserControl
             string message = "";
             try
             {
-                if (name.Length > 0 && newShapes.Count > 0) _plan = HelmCatalog.PlanNewLook(_workspace.Data, name, SelectedLayout, newShapes);
+                if (name.Length > 0 && newShapes.Count > 0) _plan = HelmCatalog.PlanNewLook(_workspace.Data, _workspace.List, name, SelectedLayout, newShapes);
             }
             catch (ArgumentException exception) { message = exception.Message; }
             TextureText.Text = _plan != null ? $"{_plan.Texture}.png" : "(name the look first)";
@@ -338,7 +336,7 @@ public partial class HelmView : UserControl
         if (dialog.ShowDialog(Owner) != true) return;
         try
         {
-            byte[] dds = _workspace.TryOwnerHelmTexture(_look.Texture) ?? throw new FileNotFoundException($"{_look.Texture}.dds is missing from pskin097.mpk.");
+            byte[] dds = _workspace.OwnerTexture(_look.Texture);
             using (Stream stream = File.Create(dialog.FileName)) Png.Save(Dds.DecodeTopLevel(dds), stream);
             Log($"Saved {dialog.FileName}");
         }
@@ -389,7 +387,6 @@ public partial class HelmView : UserControl
         if (_workspace == null) return;
         try
         {
-            if (GameProcess.IsRunning()) throw new InvalidOperationException("The game is running on this PC: close it before installing.");
             var newShapes = NewShapes;
             ArmorChange change;
             string name, texture, what;
@@ -406,22 +403,17 @@ public partial class HelmView : UserControl
                 (name, texture) = (_look.Name, _look.Texture);
                 what = $"Change {name}: {(_painting != null ? "new picture" : "same picture")}, {newShapes.Count} new helm(s).";
             }
-            byte[]? gamedata = change.Files.FirstOrDefault(f => f.RelativePath == ArmorWorkspace.GameDataPath).Bytes;
-            GameData data = gamedata != null ? new GameData(Mpk.Read(gamedata)) : _workspace.Data;
             var installer = new ArmorInstaller(_client);
-            var paintings = _png != null ? new[] { ($"{texture}.png", _png) } : [];
-            string summary = what + "\n\nFiles written:\n" +
-                             string.Join("\n", change.Files.Select(f => $"  app\\{f.RelativePath.Replace('/', '\\')}")) + "\n" +
-                             string.Join("\n", paintings.Select(p => $"  tools\\skins\\{p.Item1}")) +
-                             $"\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
-                             "A backup of every replaced file is made first. Install?";
+            var request = new InstallRequest($"helm-{name}", change.Files, _png != null ? [($"{texture}.png", _png)] : [], OwnerLooks.Generate(change.List));
+            string summary = what + "\n\nFiles written:\n" + string.Join("\n", installer.Targets(request).Select(path => $"  {path}")) +
+                             "\n\nA backup of every replaced file is made first. Install?";
             if (MessageBox.Show(Owner!, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
-            string backup = installer.Install(new InstallRequest($"helm-{name}", change.Files, paintings, OwnerLooks.Generate(data)));
+            string backup = installer.Install(request);
             Log($"Backup: {backup}");
             Verify(name, _painting != null);
-            Log($"Installed {name}. The Bounty Reskin Master offers its helms at the next hand-over; the LAN PCs get the files with the client update.");
+            Log($"Installed {name}. The Bounty Reskin Master offers its helms at the next hand-over; the new client shows them after its next start, the LAN PCs after the client update.");
             Reload(name);
         }
         catch (Exception exception) { Fail(exception); }
@@ -433,22 +425,22 @@ public partial class HelmView : UserControl
         string oldName = _look.Name, newName = NameBox.Text.Trim();
         try
         {
-            if (GameProcess.IsRunning()) throw new InvalidOperationException("The game is running on this PC: close it before renaming.");
             ArmorChange change = _workspace.BuildHelmRename(_look, newName);
-            GameData data = new(Mpk.Read(change.Files.Single().Bytes));
             var installer = new ArmorInstaller(_client);
+            var request = new InstallRequest($"rename-helm-{oldName}", change.Files, [], OwnerLooks.Generate(change.List));
+            var names = change.List.Rows.ToDictionary(row => row.Model, row => row.Name);
             string summary = $"Rename {oldName} to {newName}?\n\nItems: " +
-                             string.Join(", ", _look.Pieces.Select(p => $"{p.ObjectId} \"{data.Objects.Rows[p.ObjectId][1]}\"")) +
-                             $"\n\nFiles written:\n  app\\{ArmorWorkspace.GameDataPath}\n  {ArmorInstaller.SyncList}\n  tools\\CHECKSUMS.txt\n  {installer.LooksPath}\n\n" +
-                             "Ids and texture do not change. A backup of every replaced file is made first.";
+                             string.Join(", ", _look.Pieces.Select(p => $"{p.ObjectId} \"{names[p.ObjectId]}\"")) +
+                             "\n\nFiles written:\n" + string.Join("\n", installer.Targets(request).Select(path => $"  {path}")) +
+                             "\n\nIds and texture do not change. A backup of every replaced file is made first.";
             if (MessageBox.Show(Owner!, summary, "Armor Set Studio", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
             if (ReadAgainIfChanged()) return;
 
-            string backup = installer.Install(new InstallRequest($"rename-helm-{oldName}", change.Files, [], OwnerLooks.Generate(data)));
+            string backup = installer.Install(request);
             Log($"Backup: {backup}");
             Verify(newName, false);
-            if (new ArmorWorkspace(AppFolder).OwnerHelms().Any(l => l.Name == oldName))
-                throw new InvalidDataException($"{oldName} is still in the new gamedata.mpk.");
+            if (new ArmorWorkspace(_client).OwnerHelms().Any(l => l.Name == oldName))
+                throw new InvalidDataException($"{oldName} is still in the list.");
             Log($"Renamed {oldName} to {newName}.");
             Reload(newName);
         }
@@ -460,7 +452,7 @@ public partial class HelmView : UserControl
     {
         var changed = _workspace!.ChangedOnDisk();
         if (changed.Count == 0) return false;
-        string files = string.Join(", ", changed.Select(path => $"app\\{path.Replace('/', '\\')}"));
+        string files = string.Join(", ", changed);
         Log($"Not installed: {files} changed since the studio read them. Read again.");
         MessageBox.Show(Owner!, $"{files} changed since Armor Set Studio read them (another install, a restore or a client update).\n\n" +
                               "Nothing was written. The files are read again: make the change again.", "Armor Set Studio",
@@ -469,15 +461,13 @@ public partial class HelmView : UserControl
         return true;
     }
 
-    /// <summary>Reads the written files back: the look and its helms are there, its texture is in the sorted archive, the reskin file lists them.</summary>
+    /// <summary>Reads the written files back: the look and its helms are listed, its texture is there, the reskin file lists them.</summary>
     private void Verify(string name, bool texture)
     {
-        var check = new ArmorWorkspace(AppFolder);
-        HelmLook look = check.OwnerHelms().SingleOrDefault(l => l.Name == name) ?? throw new InvalidDataException($"{name} is not in the new gamedata.mpk.");
+        var check = new ArmorWorkspace(_client);
+        HelmLook look = check.OwnerHelms().SingleOrDefault(l => l.Name == name) ?? throw new InvalidDataException($"{name} is not in the list.");
         if (look.Pieces.Count == 0) throw new InvalidDataException($"{name} has no helm.");
-        if (texture && check.TryOwnerHelmTexture(look.Texture) == null) throw new InvalidDataException($"{look.Texture}.dds is not in pskin097.mpk.");
-        if (!Mpk.Read(File.ReadAllBytes(Path.Combine(AppFolder, ArmorWorkspace.OwnerHelmArchivePath))).IsSortedAndUnique())
-            throw new InvalidDataException("pskin097.mpk is not sorted.");
+        if (texture) check.OwnerTexture(look.Texture);
         string looks = File.ReadAllText(new ArmorInstaller(_client).LooksPath);
         if (look.Pieces.Any(p => !looks.Contains($"{p.ObjectId};")))
             throw new InvalidDataException("The reskin file does not list every helm of the look.");

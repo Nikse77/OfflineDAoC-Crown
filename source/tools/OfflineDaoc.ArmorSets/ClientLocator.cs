@@ -10,7 +10,7 @@ public static class ClientLocator
 
     public static bool IsClient(string? folder) => !string.IsNullOrWhiteSpace(folder) &&
         File.Exists(Path.Combine(folder, "app", ArmorWorkspace.GameDataPath)) &&
-        File.Exists(Path.Combine(folder, "app", ArmorWorkspace.OwnerArchivePath));
+        File.Exists(Path.Combine(folder, ArmorWorkspace.SetsFolder, SetList.FileName));
 
     /// <summary>
     /// The given folder; else the install the program sits in (runtime\armor-set-studio next to runtime\client-opendaoc, found
